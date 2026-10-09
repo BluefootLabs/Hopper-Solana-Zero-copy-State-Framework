@@ -405,7 +405,8 @@ fn initialization_refusals_preserve_all_accounts() {
             "insufficient rent payer" => accounts[0].1.lamports = 1,
             _ => unreachable!(),
         }
-        h.rejected(name, &ix, &accounts, None);
+        let error = (name == "unsigned book").then_some(InstructionError::PrivilegeEscalation);
+        h.rejected(name, &ix, &accounts, error);
     }
     let extra = Pubkey::new_unique();
     let mut accounts = h.initial.clone();
