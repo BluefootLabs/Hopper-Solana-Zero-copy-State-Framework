@@ -1,0 +1,6 @@
+Framework,SourceRevision,ProgramId,AuthorizeCu,AuthorizeMissingSignatureCu,CounterAccessCu,DepositCu,WithdrawCu,AuthorizeVsHopper,CounterAccessVsHopper,DepositVsHopper,WithdrawVsHopper,BinarySizeBytes,BinarySizeKiB,UnsignedDepositRejected,UnsignedWithdrawRejected,WrongPdaDepositRejected,WrongPdaWithdrawRejected,WrongSystemProgramDepositRejected,OverdrawWithdrawRejected
+hopper,620c0c9 + working-tree scoped field changes,33333333333333333333333333333333333333333333,341,46,392,1555,381,0,0,0,0,5280,5.16,true,true,true,true,true,true
+pinocchio,crates.io pinocchio 0.11.2 + pinocchio-system 0.6.1 (Cargo.lock),33333333333333333333333333333333333333333333,2511,52,2539,3701,2545,2170,2147,2146,2164,7208,7.04,true,true,true,true,true,true
+hopper-transfers-only,620c0c9 + working-tree scoped field changes,33333333333333333333333333333333333333333333,,,,1555,379,,,0,-2,4256,4.16,true,true,true,true,true,true
+quasar,03617018c2665340abc63dc9f7becda55a25ce48,33333333333333333333333333333333333333333333,,,,1755,593,,,200,212,4824,4.71,true,true,true,true,true,true
+anchor-v2,e8d0e47d3ad3825982a399ef9d2769bc1f124259,33333333333333333333333333333333333333333333,,,,1804,627,,,249,246,6176,6.03,true,true,true,true,true,true

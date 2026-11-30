@@ -1,0 +1,13 @@
+{
+  "verifier": {
+    "address": "Bg6wP1f3Y4KSWjdHwbqZyRQ7cMUMxr4Nq7ERyz9SgYs1",
+    "elfBytes": 24008,
+    "sha256": "4b537ad0109dc3350c57c7177070dfd5270b9b13cb2ff115fc8ee675d40a6002",
+    "deploymentSignature": "rPeYpf2N1ifSXG3Q9zij8VuyPnWmt43GzEVMux1mHSPvpqgYZHCNrAR5fpq6No9hFuXf99DNhQPRHxprZ28mfQ6"
+  },
+  "publisher": {
+    "address": "Auq5aEdSUhiLWgUx4aKArH4yqXPMa5uEBERicmikUKVr",
+    "elfBytes": 51280,
+    "sha256": "ed83c70d9a7021f629b56e7077524749431bfe0e3b46aa52a20d6efc47ee66b7"
+  }
+}

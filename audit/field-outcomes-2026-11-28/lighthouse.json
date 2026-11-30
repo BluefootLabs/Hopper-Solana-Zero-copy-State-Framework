@@ -1,0 +1,231 @@
+{
+  "cluster": "devnet",
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "program": "H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY",
+  "lighthouse": "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95",
+  "vault": "9jseRgdWXV9u5xn9umn6ZXgGDiGu1matJ8YXyQSisNsL",
+  "blockhash": "DfsHG8oen1sjtGSQ2HsJfFhNqKghRrZX1etSoP6adJWv",
+  "minContextSlot": 527226589,
+  "contracts": {
+    "counter": {
+      "pubkey": "9jseRgdWXV9u5xn9umn6ZXgGDiGu1matJ8YXyQSisNsL",
+      "relation": "credit",
+      "argument": "expected_count",
+      "field": {
+        "field": "deposit_count",
+        "layout": "Vault",
+        "layoutId": "606267a6bbe318f7",
+        "offset": 56,
+        "role": "vault",
+        "size": 4,
+        "type": "WireU32"
+      },
+      "expectedType": "u32",
+      "expectedHex": "01000000"
+    },
+    "deposit": {
+      "pubkey": "9jseRgdWXV9u5xn9umn6ZXgGDiGu1matJ8YXyQSisNsL",
+      "relation": "credit",
+      "argument": "expected_credit",
+      "field": {
+        "field": "balance",
+        "layout": "Vault",
+        "layoutId": "606267a6bbe318f7",
+        "offset": 48,
+        "role": "vault",
+        "size": 8,
+        "type": "WireU64"
+      },
+      "expectedType": "u64",
+      "expectedHex": "0b00000000000000"
+    }
+  },
+  "results": {
+    "initialize": {
+      "slot": 527226591,
+      "cu": 1691,
+      "error": null,
+      "logs": [
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 1691 of 200000 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success"
+      ]
+    },
+    "counter-ordinary": {
+      "slot": 527226591,
+      "cu": 2416,
+      "error": null,
+      "logs": [
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 1691 of 400000 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program data: egEAAQEAAACATAAAAA==",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 725 of 398309 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success"
+      ]
+    },
+    "counter-checked": {
+      "slot": 527226591,
+      "cu": 2448,
+      "error": null,
+      "logs": [
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 1691 of 400000 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program data: egEAAQEAAACATAAAAA==",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 757 of 398309 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success"
+      ]
+    },
+    "counter-external": {
+      "slot": 527226591,
+      "cu": 3744,
+      "error": null,
+      "logs": [
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 1691 of 800000 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 664 of 798309 compute units",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program data: egEAAQEAAACATAAAAA==",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 725 of 797645 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 664 of 796920 compute units",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success"
+      ]
+    },
+    "counter-external-wrong": {
+      "slot": 527226591,
+      "cu": 3781,
+      "error": {
+        "InstructionError": [
+          3,
+          {
+            "Custom": 6001
+          }
+        ]
+      },
+      "logs": [
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 1691 of 800000 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 664 of 798309 compute units",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program data: egEAAQEAAACATAAAAA==",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 725 of 797645 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 701 of 796920 compute units",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 failed: custom program error: 0x1771"
+      ]
+    },
+    "deposit-ordinary": {
+      "slot": 527226591,
+      "cu": 3637,
+      "error": null,
+      "logs": [
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 1691 of 400000 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program data: AQ== CwAAAAAAAAALAAAAAAAAAAEAAADf1mwfAAAAAA==",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 1946 of 398309 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success"
+      ]
+    },
+    "deposit-checked": {
+      "slot": 527226592,
+      "cu": 3713,
+      "error": null,
+      "logs": [
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 1691 of 400000 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program data: AQ== CwAAAAAAAAALAAAAAAAAAAEAAADg1mwfAAAAAA==",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 2022 of 398309 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success"
+      ]
+    },
+    "deposit-external": {
+      "slot": 527226592,
+      "cu": 4963,
+      "error": null,
+      "logs": [
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 1691 of 800000 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 663 of 798309 compute units",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program data: AQ== CwAAAAAAAAALAAAAAAAAAAEAAADg1mwfAAAAAA==",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 1946 of 797646 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 663 of 795700 compute units",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success"
+      ]
+    },
+    "deposit-external-wrong": {
+      "slot": 527226592,
+      "cu": 5000,
+      "error": {
+        "InstructionError": [
+          3,
+          {
+            "Custom": 6001
+          }
+        ]
+      },
+      "logs": [
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 1691 of 800000 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 663 of 798309 compute units",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program data: AQ== CwAAAAAAAAALAAAAAAAAAAEAAADg1mwfAAAAAA==",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 1946 of 797646 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 700 of 795700 compute units",
+        "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 failed: custom program error: 0x1771"
+      ]
+    }
+  }
+}

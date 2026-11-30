@@ -1,0 +1,149 @@
+{
+  "placement": {
+    "schema": "hopper.index-placement.v1",
+    "layout": "Book",
+    "field": "balances",
+    "slots": 16,
+    "pageMask": 4
+  },
+  "unavoidablePairs": 0,
+  "candidates": [
+    {
+      "pageMask": 0,
+      "conflictingPairs": 1,
+      "pageReferences": 2,
+      "writablePageReferences": 2,
+      "pages": 1,
+      "peakTransactionPages": 1
+    },
+    {
+      "pageMask": 1,
+      "conflictingPairs": 1,
+      "pageReferences": 4,
+      "writablePageReferences": 4,
+      "pages": 2,
+      "peakTransactionPages": 2
+    },
+    {
+      "pageMask": 2,
+      "conflictingPairs": 1,
+      "pageReferences": 4,
+      "writablePageReferences": 4,
+      "pages": 2,
+      "peakTransactionPages": 2
+    },
+    {
+      "pageMask": 3,
+      "conflictingPairs": 1,
+      "pageReferences": 6,
+      "writablePageReferences": 6,
+      "pages": 3,
+      "peakTransactionPages": 3
+    },
+    {
+      "pageMask": 4,
+      "conflictingPairs": 0,
+      "pageReferences": 2,
+      "writablePageReferences": 2,
+      "pages": 2,
+      "peakTransactionPages": 1
+    },
+    {
+      "pageMask": 5,
+      "conflictingPairs": 0,
+      "pageReferences": 4,
+      "writablePageReferences": 4,
+      "pages": 4,
+      "peakTransactionPages": 2
+    },
+    {
+      "pageMask": 6,
+      "conflictingPairs": 0,
+      "pageReferences": 4,
+      "writablePageReferences": 4,
+      "pages": 4,
+      "peakTransactionPages": 2
+    },
+    {
+      "pageMask": 7,
+      "conflictingPairs": 0,
+      "pageReferences": 6,
+      "writablePageReferences": 6,
+      "pages": 6,
+      "peakTransactionPages": 3
+    },
+    {
+      "pageMask": 8,
+      "conflictingPairs": 1,
+      "pageReferences": 2,
+      "writablePageReferences": 2,
+      "pages": 1,
+      "peakTransactionPages": 1
+    },
+    {
+      "pageMask": 9,
+      "conflictingPairs": 1,
+      "pageReferences": 4,
+      "writablePageReferences": 4,
+      "pages": 2,
+      "peakTransactionPages": 2
+    },
+    {
+      "pageMask": 10,
+      "conflictingPairs": 1,
+      "pageReferences": 4,
+      "writablePageReferences": 4,
+      "pages": 2,
+      "peakTransactionPages": 2
+    },
+    {
+      "pageMask": 11,
+      "conflictingPairs": 1,
+      "pageReferences": 6,
+      "writablePageReferences": 6,
+      "pages": 3,
+      "peakTransactionPages": 3
+    },
+    {
+      "pageMask": 12,
+      "conflictingPairs": 0,
+      "pageReferences": 2,
+      "writablePageReferences": 2,
+      "pages": 2,
+      "peakTransactionPages": 1
+    },
+    {
+      "pageMask": 13,
+      "conflictingPairs": 0,
+      "pageReferences": 4,
+      "writablePageReferences": 4,
+      "pages": 4,
+      "peakTransactionPages": 2
+    },
+    {
+      "pageMask": 14,
+      "conflictingPairs": 0,
+      "pageReferences": 4,
+      "writablePageReferences": 4,
+      "pages": 4,
+      "peakTransactionPages": 2
+    },
+    {
+      "pageMask": 15,
+      "conflictingPairs": 0,
+      "pageReferences": 6,
+      "writablePageReferences": 6,
+      "pages": 6,
+      "peakTransactionPages": 3
+    }
+  ],
+  "validation": {
+    "unavoidablePairs": 0,
+    "withinBudget": true,
+    "conflictingPairs": 1,
+    "pageReferences": 4,
+    "writablePageReferences": 4,
+    "pages": 2,
+    "peakTransactionPages": 2
+  }
+}

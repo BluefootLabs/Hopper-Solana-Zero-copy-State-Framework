@@ -1,0 +1,220 @@
+{
+  "name": "hopper-account-facts",
+  "version": "0.1.0",
+  "description": "Share a checked SPL balance across independently deployed programs",
+  "layouts": [
+    {
+      "name": "Snapshot",
+      "disc": 104,
+      "version": 1,
+      "layoutId": "7dd8719423ec3475",
+      "totalSize": 88,
+      "hasDynamicTail": false,
+      "fieldCount": 3,
+      "fields": [
+        { "name": "wallet", "type": "Address", "size": 32, "offset": 16, "intent": "custom" },
+        { "name": "mint", "type": "Address", "size": 32, "offset": 48, "intent": "custom" },
+        { "name": "amount", "type": "WireU64", "size": 8, "offset": 80, "intent": "custom" }
+      ],
+      "semanticFingerprint": "7ff4cb93948833a0"
+    },
+    {
+      "name": "ApprovalRecord",
+      "disc": 105,
+      "version": 1,
+      "layoutId": "e0b76c9937ea8e4d",
+      "totalSize": 152,
+      "hasDynamicTail": false,
+      "fieldCount": 5,
+      "fields": [
+        { "name": "holding", "type": "Address", "size": 32, "offset": 16, "intent": "custom" },
+        { "name": "mint", "type": "Address", "size": 32, "offset": 48, "intent": "custom" },
+        { "name": "delegate", "type": "Address", "size": 32, "offset": 80, "intent": "custom" },
+        { "name": "owner", "type": "Address", "size": 32, "offset": 112, "intent": "custom" },
+        { "name": "amount", "type": "WireU64", "size": 8, "offset": 144, "intent": "custom" }
+      ],
+      "semanticFingerprint": "e38e4da46749b604"
+    }
+  ],
+  "instructions": [
+    {
+      "name": "apply",
+      "tag": 0,
+      "discriminatorBytes": [0],
+      "args": [
+        { "name": "at", "type": "u16", "size": 2, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "instructions", "writable": false, "signer": false },
+        { "name": "snapshot", "writable": true, "signer": false, "layoutRef": "Snapshot" }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "direct",
+      "tag": 1,
+      "discriminatorBytes": [1],
+      "args": [],
+      "accounts": [
+        { "name": "snapshot", "writable": true, "signer": false, "layoutRef": "Snapshot" },
+        { "name": "a", "writable": false, "signer": false },
+        { "name": "b", "writable": false, "signer": false },
+        { "name": "c", "writable": false, "signer": false },
+        { "name": "d", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "forward",
+      "tag": 2,
+      "discriminatorBytes": [2],
+      "args": [
+        { "name": "at", "type": "u16", "size": 2, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "consumer", "writable": false, "signer": false },
+        { "name": "instructions", "writable": false, "signer": false },
+        { "name": "snapshot", "writable": true, "signer": false }
+      ],
+      "remainingAccountsMax": 1,
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "record_approval",
+      "tag": 3,
+      "discriminatorBytes": [3],
+      "args": [
+        { "name": "at", "type": "u16", "size": 2, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "instructions", "writable": false, "signer": false },
+        { "name": "record", "writable": true, "signer": false, "layoutRef": "ApprovalRecord" }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "events": [],
+  "policies": [],
+  "layoutMetadata": [],
+  "contexts": [
+    {
+      "name": "Apply",
+      "accounts": [
+        { "name": "instructions", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "snapshot", "kind": "Snapshot", "writable": true, "signer": false, "layoutRef": "Snapshot", "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "apply"
+      ],
+      "policies": [],
+      "receiptsExpected": true,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "Direct",
+      "accounts": [
+        { "name": "snapshot", "kind": "Snapshot", "writable": true, "signer": false, "layoutRef": "Snapshot", "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "a", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "b", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "c", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "d", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "direct"
+      ],
+      "policies": [],
+      "receiptsExpected": true,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "Forward",
+      "accounts": [
+        { "name": "consumer", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "instructions", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "snapshot", "kind": "UncheckedAccount", "writable": true, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "forward"
+      ],
+      "policies": [],
+      "receiptsExpected": false,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "ObserveApproval",
+      "accounts": [
+        { "name": "instructions", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "record", "kind": "ApprovalRecord", "writable": true, "signer": false, "layoutRef": "ApprovalRecord", "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "record_approval"
+      ],
+      "policies": [],
+      "receiptsExpected": true,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "compatRules": [],
+  "receiptSchema": {
+    "size": 72,
+    "legacySize": 64,
+    "fields": [
+      { "name": "layout_id", "type": "bytes", "offset": 0, "size": 8 },
+      { "name": "changed_fields", "type": "u64", "offset": 8, "size": 8 },
+      { "name": "changed_bytes", "type": "u32", "offset": 16, "size": 4 },
+      { "name": "changed_regions", "type": "u16", "offset": 20, "size": 2 },
+      { "name": "old_size", "type": "u32", "offset": 22, "size": 4 },
+      { "name": "new_size", "type": "u32", "offset": 26, "size": 4 },
+      { "name": "invariants_checked", "type": "u16", "offset": 30, "size": 2 },
+      { "name": "flags", "type": "u8", "offset": 32, "size": 1 },
+      { "name": "before_fingerprint", "type": "bytes", "offset": 33, "size": 8 },
+      { "name": "after_fingerprint", "type": "bytes", "offset": 41, "size": 8 },
+      { "name": "segment_changed_mask", "type": "u16", "offset": 49, "size": 2 },
+      { "name": "policy_flags", "type": "u32", "offset": 51, "size": 4 },
+      { "name": "journal_appends", "type": "u16", "offset": 55, "size": 2 },
+      { "name": "cpi_count", "type": "u8", "offset": 57, "size": 1 },
+      { "name": "phase", "type": "u8", "offset": 58, "size": 1 },
+      { "name": "validation_bundle_id", "type": "u16", "offset": 59, "size": 2 },
+      { "name": "compat_impact", "type": "u8", "offset": 61, "size": 1 },
+      { "name": "migration_flags", "type": "u8", "offset": 62, "size": 1 },
+      { "name": "failed_invariant_idx", "type": "u8", "offset": 63, "size": 1 },
+      { "name": "failed_error_code", "type": "u32", "offset": 64, "size": 4 },
+      { "name": "failure_stage", "type": "u8", "offset": 68, "size": 1 },
+      { "name": "reserved", "type": "bytes", "offset": 69, "size": 3 }
+    ]
+  },
+  "sourceCalls": {"handlers":[{"name":"apply","sites":[],"unknowns":[{"expression":"as_account","guards":[],"reason":"method body unavailable","via":[]},{"expression":"control flow","guards":[],"reason":"unevaluated or conditional subtree","via":[]},{"expression":"with","guards":[],"reason":"method body unavailable","via":[]}]},{"name":"direct","sites":[],"unknowns":[{"expression":"get_mut","guards":[],"reason":"method body unavailable","via":[]},{"expression":"as_account","guards":[],"reason":"method body unavailable","via":[]},{"expression":"observed","guards":[],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"set","guards":[],"reason":"method body unavailable","via":[]},{"expression":"Ok","guards":[],"reason":"callee body unavailable or ambiguous","via":[]}]},{"name":"forward","sites":[],"unknowns":[{"expression":"key","guards":[],"reason":"method body unavailable","via":[]},{"expression":"hopper :: cpi :: DynCpi :: < 2, 3 > :: new","guards":[],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"as_account","guards":[],"reason":"method body unavailable","via":[]},{"expression":"check_executable","guards":[],"reason":"method body unavailable","via":[]},{"expression":"push_account","guards":[],"reason":"method body unavailable","via":[]},{"expression":"push_byte","guards":[],"reason":"method body unavailable","via":[]},{"expression":"to_le_bytes","guards":[],"reason":"method body unavailable","via":[]},{"expression":"push_data","guards":[],"reason":"method body unavailable","via":[]},{"expression":"invoke","guards":[],"reason":"receiver is not an inline named builder","via":[]}]},{"name":"record_approval","sites":[],"unknowns":[{"expression":"as_account","guards":[],"reason":"method body unavailable","via":[]},{"expression":"control flow","guards":[],"reason":"unevaluated or conditional subtree","via":[]},{"expression":"with","guards":[],"reason":"method body unavailable","via":[]}]}],"schema":"hopper.source-calls.v1"},
+  "toolingHints": []
+}
