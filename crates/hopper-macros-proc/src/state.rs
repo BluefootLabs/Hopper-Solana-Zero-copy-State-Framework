@@ -6,6 +6,7 @@
 //! layout fingerprints, typed load helpers, and schema export hooks.
 
 use proc_macro2::TokenStream;
+mod index;
 use quote::{format_ident, quote, ToTokens};
 use sha2::{Digest, Sha256};
 use syn::{
@@ -15,6 +16,7 @@ use syn::{
 
 #[derive(Clone)]
 struct StateOptions {
+    index: Option<index::Index>,
     disc: Option<u8>,
     version: u8,
     /// Target schema epoch (`LayoutContract::SCHEMA_EPOCH`), the version
@@ -55,6 +57,7 @@ struct StateOptions {
 impl Default for StateOptions {
     fn default() -> Self {
         Self {
+            index: None,
             disc: None,
             version: 1,
             schema_epoch: 1,
@@ -360,7 +363,11 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
                 .as_ref()
                 .map(|ty| format!("type:{}", ty.to_token_stream().to_string().replace(' ', "")))
         });
-    let layout_id = layout_id_bytes(&name, version, fields, dynamic_tail_fingerprint.as_deref());
+    let mut layout_id =
+        layout_id_bytes(&name, version, fields, dynamic_tail_fingerprint.as_deref());
+    if let Some(index) = &options.index {
+        inherent_items.push(index.generate(&name, fields, false, &mut layout_id)?);
+    }
     // Default discriminator: first byte of the layout_id fingerprint.
     // If that byte is zero (1-in-256 chance given SHA-256 uniformity)
     // we fall through to the first non-zero byte so the compile-time
@@ -1129,7 +1136,11 @@ fn expand_compact(options: StateOptions, item: TokenStream) -> Result<TokenStrea
         } else {
             None
         });
-    let layout_id = layout_id_bytes(&name, version, fields, dynamic_tail_fingerprint.as_deref());
+    let mut layout_id =
+        layout_id_bytes(&name, version, fields, dynamic_tail_fingerprint.as_deref());
+    if let Some(index) = &options.index {
+        inherent_items.push(index.generate(&name, fields, true, &mut layout_id)?);
+    }
     let disc = options.disc.unwrap_or_else(|| {
         for byte in layout_id.iter() {
             if *byte != 0 {
@@ -2297,6 +2308,13 @@ fn parse_state_options(attr: TokenStream) -> Result<StateOptions> {
 
     let mut options = StateOptions::default();
     let parser = syn::meta::parser(|meta| {
+        if meta.path.is_ident("indexed") {
+            if options.index.is_some() {
+                return Err(meta.error("duplicate indexed declaration"));
+            }
+            options.index = Some(index::Index::parse(meta)?);
+            return Ok(());
+        }
         if meta.path.is_ident("disc") || meta.path.is_ident("discriminator") {
             let value: LitInt = meta.value()?.parse()?;
             options.disc = Some(value.base10_parse()?);
@@ -2616,11 +2634,11 @@ mod fingerprint_tests {
     fn size_bearing_generic_arguments_fold_into_the_stem() {
         // A generic Pod overlay's parameters can shift the wire shape:
         // `Pair<WireU32>` and `Pair<WireU64>` are different byte
-        // layouts and MUST produce different stems. (Batch 4 audit
-        // finding: the pre-fix algorithm stripped ALL generic
-        // arguments, so these collided, and `Pack<WireU64, WireU32>`
-        // vs `Pack<WireU32, WireU64>` even collided at equal total
-        // size, defeating the foreign-lens drift check entirely.)
+        // layouts and MUST produce different stems. Stripping the
+        // generic arguments would make these collide, and
+        // `Pack<WireU64, WireU32>` vs `Pack<WireU32, WireU64>` would
+        // collide at equal total size, defeating the foreign-lens
+        // drift check.
         assert_ne!(
             fp(parse_quote!(Pair<WireU32>)),
             fp(parse_quote!(Pair<WireU64>)),
@@ -2667,11 +2685,11 @@ mod fingerprint_tests {
 }
 
 // ══════════════════════════════════════════════════════════════════════
-//  Field-attribute parsing. regression tests (Task 18)
+//  Field-attribute parsing. regression tests
 // ══════════════════════════════════════════════════════════════════════
 //
-// These tests lock in the per-field declarative surface introduced to
-// close the "Anchor has no field intent" gap. Three properties matter:
+// These tests lock in the per-field declarative surface. Three
+// properties matter:
 //
 //   1. Both `#[role = "..."]` and `#[role(...)]` work and agree.
 //   2. Role strings map to the correct `FieldIntent` variant path, and

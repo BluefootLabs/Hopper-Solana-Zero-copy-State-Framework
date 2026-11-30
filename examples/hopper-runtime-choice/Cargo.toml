@@ -1,0 +1,16 @@
+[package]
+name = "hopper-runtime-choice"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Route a typed CPI result within a merchant's signed set of inventory bins"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+hopper = { path = "../..", package = "hopper-lang", default-features = false, features = ["proc-macros"] }
+
+[lints]
+workspace = true

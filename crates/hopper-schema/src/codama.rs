@@ -527,7 +527,7 @@ pub const MANIFEST_EXPORT_END: &str = "<<<hopper-manifest-json-end>>>";
 
 impl<'a> fmt::Display for ManifestJson<'a> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write_manifest(f, self.0, &[])
+        write_manifest(f, self.0, &[], &[], ManifestTables::default(), None, None)
     }
 }
 
@@ -539,7 +539,114 @@ pub struct ManifestJsonWithRules<'a>(pub &'a ProgramManifest, pub &'a [crate::La
 
 impl<'a> fmt::Display for ManifestJsonWithRules<'a> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write_manifest(f, self.0, self.1)
+        write_manifest(
+            f,
+            self.0,
+            self.1,
+            &[],
+            ManifestTables::default(),
+            None,
+            None,
+        )
+    }
+}
+
+/// Source-generated manifest including logical array addressing contracts.
+pub struct ManifestJsonWithIndexes<'a>(
+    pub &'a ProgramManifest,
+    pub &'a [crate::LayoutRules],
+    pub &'a [Option<crate::LayoutIndex>],
+);
+
+impl fmt::Display for ManifestJsonWithIndexes<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write_manifest(
+            f,
+            self.0,
+            self.1,
+            self.2,
+            ManifestTables::default(),
+            None,
+            None,
+        )
+    }
+}
+
+impl<'a> ManifestJsonWithIndexes<'a> {
+    /// Include the pre-serialized JSON object produced by the host program
+    /// macro. Its source descriptions are advisory and outside the on-chain
+    /// interface commitment. Callers loading a manifest must parse the object
+    /// before passing its serialized form here.
+    pub fn with_source_calls(self, calls_json: &'a str) -> impl fmt::Display + 'a {
+        self.with_extensions(Some(calls_json), None)
+    }
+
+    /// Include validated JSON for source calls and canonical PDA derivations.
+    pub fn with_extensions(
+        self,
+        calls: Option<&'a str>,
+        recipes: Option<&'a str>,
+    ) -> impl fmt::Display + 'a {
+        self.with_placements(calls, recipes, &[])
+    }
+
+    /// Emit both classic lane counts and indexes with a sparse page mask.
+    pub fn with_placements(
+        self,
+        calls: Option<&'a str>,
+        recipes: Option<&'a str>,
+        masks: &'a [Option<crate::MaskedLayoutIndex>],
+    ) -> impl fmt::Display + 'a {
+        self.with_index_tables(calls, recipes, masks, &[])
+    }
+
+    /// Include the complete address contracts in the program manifest.
+    pub fn with_index_tables(
+        self,
+        calls: Option<&'a str>,
+        recipes: Option<&'a str>,
+        masks: &'a [Option<crate::MaskedLayoutIndex>],
+        banks: &'a [Option<crate::BankedLayoutIndex>],
+    ) -> impl fmt::Display + 'a {
+        self.with_contracts(calls, recipes, masks, banks, None)
+    }
+
+    /// Include the account fact contracts exported by the program's host printer.
+    pub fn with_contracts(
+        self,
+        calls: Option<&'a str>,
+        recipes: Option<&'a str>,
+        masks: &'a [Option<crate::MaskedLayoutIndex>],
+        banks: &'a [Option<crate::BankedLayoutIndex>],
+        facts: Option<&'a str>,
+    ) -> impl fmt::Display + 'a {
+        struct WithExtensions<'a>(
+            ManifestJsonWithIndexes<'a>,
+            Option<&'a str>,
+            Option<&'a str>,
+            ManifestTables<'a>,
+        );
+        impl fmt::Display for WithExtensions<'_> {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                let WithExtensions(
+                    ManifestJsonWithIndexes(program, rules, indexes),
+                    calls,
+                    recipes,
+                    tables,
+                ) = self;
+                write_manifest(f, program, rules, indexes, *tables, *calls, *recipes)
+            }
+        }
+        WithExtensions(
+            self,
+            calls,
+            recipes,
+            ManifestTables {
+                masks,
+                banks,
+                facts,
+            },
+        )
     }
 }
 
@@ -586,10 +693,21 @@ fn write_field_rules(f: &mut fmt::Formatter<'_>, layouts: &[crate::LayoutRules])
     write!(f, "]")
 }
 
+#[derive(Clone, Copy, Default)]
+struct ManifestTables<'a> {
+    masks: &'a [Option<crate::MaskedLayoutIndex>],
+    banks: &'a [Option<crate::BankedLayoutIndex>],
+    facts: Option<&'a str>,
+}
+
 fn write_manifest(
     f: &mut fmt::Formatter<'_>,
     p: &ProgramManifest,
     field_rules: &[crate::LayoutRules],
+    indexes: &[Option<crate::LayoutIndex>],
+    tables: ManifestTables<'_>,
+    source_calls: Option<&str>,
+    address_recipes: Option<&str>,
 ) -> fmt::Result {
     writeln!(f, "{{")?;
     write!(f, "  \"name\": ")?;
@@ -648,6 +766,70 @@ fn write_manifest(
         write!(f, "  \"fieldRules\": ")?;
         write_field_rules(f, field_rules)?;
         writeln!(f, ",")?;
+    }
+
+    let mut indexes = indexes
+        .iter()
+        .flatten()
+        .map(|i| (i, None, None))
+        .chain(
+            tables
+                .masks
+                .iter()
+                .flatten()
+                .map(|m| (&m.index, Some(m.page_mask), None)),
+        )
+        .chain(
+            tables
+                .banks
+                .iter()
+                .flatten()
+                .map(|b| (&b.index, None, Some(b.bank_bits))),
+        )
+        .peekable();
+    if indexes.peek().is_some() {
+        write!(f, "  \"indexes\": [")?;
+        while let Some((index, mask, banks)) = indexes.next() {
+            write!(f, "{{\"layout\":")?;
+            write_json_str(f, index.layout)?;
+            write!(f, ",\"field\":")?;
+            write_json_str(f, index.field)?;
+            let scheme = if let Some(bits) = banks {
+                write!(f, ",\"bankBits\":[")?;
+                for (i, byte) in bits.iter().enumerate() {
+                    if i > 0 {
+                        write!(f, ",")?;
+                    }
+                    write!(f, "{byte}")?;
+                }
+                write!(f, "]")?;
+                hopper_core::placement::BANK_SCHEME
+            } else if let Some(mask) = mask {
+                write!(f, ",\"pageMask\":{mask}")?;
+                hopper_core::placement::MASK_SCHEME
+            } else {
+                "hopper-index-v1"
+            };
+            write!(
+                f,
+                ",\"scheme\":\"{scheme}\",\"slots\":{},\"lanes\":{}}}",
+                index.slots, index.lanes
+            )?;
+            if indexes.peek().is_some() {
+                write!(f, ",")?;
+            }
+        }
+        writeln!(f, "],")?;
+    }
+
+    if let Some(calls) = source_calls {
+        writeln!(f, "  \"sourceCalls\": {calls},")?;
+    }
+    if let Some(recipes) = address_recipes {
+        writeln!(f, "  \"addressRecipes\": {recipes},")?;
+    }
+    if let Some(facts) = tables.facts {
+        writeln!(f, "  \"accountFacts\": {facts},")?;
     }
 
     // Tooling hints
@@ -1352,6 +1534,8 @@ impl<'a> fmt::Display for IdlJsonFromManifest<'a> {
                 write_indent(f, 3)?;
                 writeln!(f, "\"tag\": {},", ix.tag)?;
                 write_indent(f, 3)?;
+                writeln!(f, "\"discriminatorBytes\": {:?},", ix.discriminator)?;
+                write_indent(f, 3)?;
                 write!(f, "\"args\": ")?;
                 write_args_json(f, ix.args, 3)?;
                 writeln!(f, ",")?;
@@ -1424,7 +1608,7 @@ impl<'a> fmt::Display for CodamaJsonFromManifest<'a> {
         write_json_str(f, p.version)?;
         writeln!(f, ",")?;
 
-        // Instructions (Codama: name, discriminator=tag, args, accounts as flat entries)
+        // Preserve the legacy tag and include the complete dispatch prefix.
         write!(f, "  \"instructions\": ")?;
         if p.instructions.is_empty() {
             writeln!(f, "[],")?;
@@ -1439,6 +1623,8 @@ impl<'a> fmt::Display for CodamaJsonFromManifest<'a> {
                 writeln!(f, ",")?;
                 write_indent(f, 3)?;
                 writeln!(f, "\"discriminator\": {},", ix.tag)?;
+                write_indent(f, 3)?;
+                writeln!(f, "\"discriminatorBytes\": {:?},", ix.discriminator)?;
                 write_indent(f, 3)?;
                 write!(f, "\"args\": ")?;
                 write_args_json(f, ix.args, 3)?;

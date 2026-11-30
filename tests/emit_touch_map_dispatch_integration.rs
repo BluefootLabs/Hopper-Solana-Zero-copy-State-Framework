@@ -1,7 +1,6 @@
-//! I7 self-describing transactions: the touch-map emit fires on the
+//! Self-describing transactions: the touch-map emit fires on the
 //! handler's **Ok** path ONLY, driven by the generated dispatcher, never
-//! from a `Drop` (which would fire on `?`/`Err` returns too, the CONFIRMED
-//! P2).
+//! from a `Drop`, which would fire on `?`/`Err` returns too.
 //!
 //! This is the end-to-end proof the unit tests cannot give: it compiles a
 //! real `#[hopper::program]` module whose typed handler binds an
@@ -68,7 +67,7 @@ mod bump_prog {
 
     /// Err path: touches state, then FAILS. The dispatcher must NOT emit a
     /// touch map, `?` on `handler(...)` short-circuits before the finish
-    /// call, so a rolled-back instruction advertises nothing (P2 fix).
+    /// call, so a rolled-back instruction advertises nothing.
     #[instruction(1)]
     #[allow(unused_mut, unused_variables)]
     fn bump_fail(ctx: Context<Bump>) -> ProgramResult {

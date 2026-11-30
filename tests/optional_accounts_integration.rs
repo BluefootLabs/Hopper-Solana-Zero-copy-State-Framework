@@ -128,6 +128,13 @@ fn tip_required_handler<'info>(
 // ── Fixtures ───────────────────────────────────────────────────────
 
 const PROGRAM_ID: Address = Address::new_from_array([9u8; 32]);
+const FOREIGN_OWNER: Address = Address::new_from_array([7u8; 32]);
+
+#[derive(hopper::Accounts)]
+pub struct Observe<'info> {
+    #[account(owner = FOREIGN_OWNER)]
+    pub jar: Account<'info, TipJar>,
+}
 
 fn jar_fixture(addr_byte: u8) -> AccountFixture {
     jar_fixture_owned_by(addr_byte, PROGRAM_ID)
@@ -165,6 +172,238 @@ fn signer_fixture(addr_byte: u8) -> AccountFixture {
 
 fn jar_total(fixture: &AccountFixture) -> u64 {
     u64::from_le_bytes(fixture.data[HEADER_LEN..HEADER_LEN + 8].try_into().unwrap())
+}
+
+#[hopper::program(entrypoint = false)]
+mod approvals {
+    use super::*;
+
+    #[instruction(0)]
+    pub fn credit(ctx: Ctx<Tip>, amount: u64) -> ProgramResult {
+        let approver = hopper::guards::account_when(ctx.accounts.bonus_authority, amount > 10)?;
+        if let Some(signer) = approver {
+            if signer.key() != &Address::new_from_array([0x54; 32]) {
+                return Err(ProgramError::IncorrectAuthority);
+            }
+        }
+        ctx.accounts
+            .jar
+            .with_mut(|jar| jar.total.checked_add_assign(amount))
+    }
+
+    // An endorsement also awards a bonus below the required-signature threshold.
+    #[instruction(1)]
+    pub fn credit_with_endorsement(ctx: Ctx<Tip>, amount: u64) -> ProgramResult {
+        let signer = &ctx.accounts.bonus_authority;
+        hopper::guards::account_when(signer.as_ref(), amount > 10)?;
+        let bonus = u64::from(signer.is_some());
+        ctx.accounts.jar.with_mut(|jar| {
+            jar.total.checked_add_assign(amount)?;
+            jar.total.checked_add_assign(bonus)
+        })
+    }
+
+    #[instruction(2)]
+    #[outcome(credit(jar.total) = expected)]
+    pub fn checked_endorsement(ctx: Ctx<Tip>, amount: u64, expected: u64) -> ProgramResult {
+        credit_with_endorsement(ctx, amount)
+    }
+
+    #[instruction(3)]
+    #[outcome(credit(jar.total) = amount, equals(jar.total) = final_total)]
+    pub fn checked_bump(ctx: Ctx<Tip>, amount: u64, final_total: WireU64) -> ProgramResult {
+        ctx.accounts.jar.with_mut(|jar| {
+            if amount == 0 {
+                return Ok(());
+            }
+            jar.total.checked_add_assign(1)
+        })
+    }
+
+    #[instruction(4)]
+    #[outcome(debit(jar.total) = debit, credit(referral.total) = credit)]
+    pub fn transfer(ctx: Ctx<TipRequired>, debit: u64, credit: u64) -> ProgramResult {
+        ctx.accounts
+            .jar
+            .with_mut(|jar| jar.total.checked_sub_assign(3))?;
+        ctx.accounts
+            .referral
+            .with_mut(|jar| jar.total.checked_add_assign(3))
+    }
+
+    #[instruction(5)]
+    #[outcome(equals(jar.total) = final_total)]
+    pub fn observe(_ctx: Ctx<Observe>, final_total: WireU64) -> ProgramResult {
+        Ok(())
+    }
+
+    #[instruction(6)]
+    #[transition(debit(jar.total) = amount)]
+    pub fn withdraw(ctx: Ctx<Tip>, amount: u64) -> ProgramResult {}
+
+    #[instruction(7)]
+    #[transition(equals(jar.total) = final_total)]
+    pub fn set_total(ctx: Ctx<Tip>, final_total: WireU64) -> ProgramResult {}
+}
+
+#[test]
+fn compiled_transitions_set_and_debit_the_declared_field() {
+    let run = |tag, amount: u64| {
+        let mut jar = jar_fixture(0x52);
+        jar.data[HEADER_LEN..HEADER_LEN + 8].copy_from_slice(&11u64.to_le_bytes());
+        let bytes = [&[tag][..], &amount.to_le_bytes()].concat();
+        HopperSvm::new().process_instruction(
+            PROGRAM_ID,
+            &bytes,
+            &[signer_fixture(0x51), jar],
+            |id, views, bytes| approvals::process_instruction(&mut Context::new(id, views, bytes)),
+        )
+    };
+    let debit = run(6, 10);
+    assert_eq!(debit.program_result, Ok(()));
+    assert_eq!(jar_total(&debit.resulting_accounts[1]), 1);
+    assert_eq!(
+        run(6, 12).program_result,
+        Err(ProgramError::ArithmeticOverflow)
+    );
+    let set = run(7, 41);
+    assert_eq!(set.program_result, Ok(()));
+    assert_eq!(jar_total(&set.resulting_accounts[1]), 41);
+    use hopper::__macro_support::TransitionInteger;
+    let mut signed = WireI64::new(-3);
+    assert_eq!(signed.credit(5), Ok(()));
+    assert_eq!(signed.get(), 2);
+    assert_eq!(signed.debit(-1), Err(ProgramError::InvalidInstructionData));
+    assert_eq!(signed.get(), 2);
+}
+
+#[test]
+fn field_outcomes_follow_actual_optional_paths_and_original_errors() {
+    let run = |tag: u8, first: u64, second: u64, accounts: &[AccountFixture]| {
+        let data = [&[tag][..], &first.to_le_bytes(), &second.to_le_bytes()].concat();
+        HopperSvm::new()
+            .process_instruction(PROGRAM_ID, &data, accounts, |id, views, bytes| {
+                approvals::process_instruction(&mut Context::new(id, views, bytes))
+            })
+            .program_result
+    };
+    let mut jar = jar_fixture(0x52);
+    jar.data[HEADER_LEN..HEADER_LEN + 8].copy_from_slice(&5u64.to_le_bytes());
+    let absent = [signer_fixture(0x51), jar.clone()];
+    let present = [
+        signer_fixture(0x51),
+        jar.clone(),
+        absent_fixture(),
+        signer_fixture(0x54),
+    ];
+    let mismatch = Err(ProgramError::InvalidAccountData);
+    assert_eq!(run(2, 10, 10, &absent), Ok(()));
+    assert_eq!(run(2, 10, 11, &absent), mismatch);
+    assert_eq!(run(2, 10, 11, &present), Ok(()));
+    assert_eq!(run(2, 10, 10, &present), mismatch);
+    assert_eq!(
+        run(2, 12, 12, &absent),
+        Err(ProgramError::NotEnoughAccountKeys)
+    );
+    assert_eq!(run(3, 1, 6, &absent), Ok(()));
+    assert_eq!(run(3, 2, 6, &absent), mismatch);
+    assert_eq!(run(3, 0, 5, &absent), Ok(()));
+    assert_eq!(run(3, 0, 0, &absent), mismatch);
+    let mut full = jar.clone();
+    full.data[HEADER_LEN..HEADER_LEN + 8].copy_from_slice(&u64::MAX.to_le_bytes());
+    assert_eq!(
+        run(3, 1, 0, &[signer_fixture(0x51), full]),
+        Err(ProgramError::ArithmeticOverflow)
+    );
+    let pair = [
+        signer_fixture(0x51),
+        jar,
+        jar_fixture(0x53),
+        signer_fixture(0x54),
+    ];
+    assert_eq!(run(4, 3, 3, &pair), Ok(()));
+    assert_eq!(run(4, 2, 3, &pair), mismatch);
+    assert_eq!(run(4, 3, 4, &pair), mismatch);
+}
+
+#[test]
+fn field_outcome_preserves_the_contexts_declared_foreign_owner() {
+    let run = |owner: Address, total: u64| {
+        let mut jar = jar_fixture_owned_by(0x52, owner);
+        jar.is_writable = false;
+        let data = [&[5][..], &total.to_le_bytes()].concat();
+        HopperSvm::new()
+            .process_instruction(PROGRAM_ID, &data, &[jar], |id, views, bytes| {
+                approvals::process_instruction(&mut Context::new(id, views, bytes))
+            })
+            .program_result
+    };
+    assert_eq!(run(FOREIGN_OWNER, 0), Ok(()));
+    assert_eq!(run(FOREIGN_OWNER, 1), Err(ProgramError::InvalidAccountData));
+    assert!(run(PROGRAM_ID, 0).is_err());
+}
+
+#[test]
+fn a_conditional_signer_enforces_a_threshold_before_mutation() {
+    fn dispatch<'a>(
+        program: &'a Address,
+        accounts: &'a [AccountView<'a>],
+        data: &'a [u8],
+    ) -> ProgramResult {
+        approvals::process_instruction(&mut Context::new(program, accounts, data))
+    }
+    let execute = |tag: u8, amount: u64, signer: Option<AccountFixture>| {
+        let mut accounts = vec![signer_fixture(0x51), jar_fixture(0x52)];
+        if let Some(signer) = signer {
+            accounts.extend([absent_fixture(), signer]);
+        }
+        let data = [&[tag][..], &amount.to_le_bytes()].concat();
+        HopperSvm::new().process_instruction(PROGRAM_ID, &data, &accounts, dispatch)
+    };
+    let run = |amount, signer| execute(0, amount, signer);
+    let small = run(10, None);
+    assert_eq!(small.program_result, Ok(()));
+    assert_eq!(jar_total(&small.resulting_accounts[1]), 10);
+    let missing = run(11, None);
+    assert_eq!(
+        missing.program_result,
+        Err(ProgramError::NotEnoughAccountKeys)
+    );
+    assert_eq!(jar_total(&missing.resulting_accounts[1]), 0);
+    assert_eq!(
+        run(11, Some(signer_fixture(0x55))).program_result,
+        Err(ProgramError::IncorrectAuthority)
+    );
+    let mut unsigned = signer_fixture(0x54);
+    unsigned.is_signer = false;
+    assert_eq!(
+        run(11, Some(unsigned)).program_result,
+        Err(ProgramError::MissingRequiredSignature)
+    );
+    let approved = run(11, Some(signer_fixture(0x54)));
+    assert_eq!(approved.program_result, Ok(()));
+    assert_eq!(jar_total(&approved.resulting_accounts[1]), 11);
+    let report: serde_json::Value =
+        serde_json::from_str(approvals::__HOPPER_SOURCE_CALLS_JSON).unwrap();
+    let rules = report["handlers"][0]["accountConditions"]
+        .as_array()
+        .unwrap();
+    assert_eq!(rules.len(), 1);
+    assert_eq!(rules[0]["role"], "bonus_authority");
+    assert_eq!(
+        rules[0]["condition"].as_str().unwrap().replace(' ', ""),
+        "amount>10"
+    );
+    assert_eq!(
+        report["handlers"][1]["accountConditions"],
+        report["handlers"][0]["accountConditions"]
+    );
+    let unendorsed = execute(1, 10, None);
+    let endorsed = execute(1, 10, Some(signer_fixture(0x54)));
+    assert_eq!(unendorsed.program_result, Ok(()));
+    assert_eq!(endorsed.program_result, Ok(()));
+    assert_eq!(jar_total(&unendorsed.resulting_accounts[1]), 10);
+    assert_eq!(jar_total(&endorsed.resulting_accounts[1]), 11);
 }
 
 // ── Arm 1: absent → None, zero checks ──────────────────────────────

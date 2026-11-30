@@ -1,5 +1,5 @@
-//! End-to-end test for `#[hopper::state(dynamic_tail = T)]`. audit
-//! innovation I5 (hybrid serialization).
+//! End-to-end test for `#[hopper::state(dynamic_tail = T)]`: a fixed
+//! zero-copy body followed by a typed dynamic tail.
 //!
 //! The declared layout stays fully zero-copy for its fixed body while
 //! gaining `tail_len`, `tail_read`, and `tail_write` helpers that

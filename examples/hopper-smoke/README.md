@@ -21,18 +21,39 @@ historical devnet run from an earlier build.
 | `strict_writes` static write policy from `mut(balance)` | `Withdraw` |
 | Self-describing tx: Ok-only `emit_touch_map` opt-in | `Withdraw` |
 
-Instructions: `0` initialize, `1` deposit, `2` withdraw, `3` close.
+Tags 0–3 initialize, deposit, withdraw, and close. Tag 4 emits a receipt, tag 5 increments the counter, and tags 6–7 create and migrate a note. Tags 8–9 check a caller-specified counter increment or deposit credit.
+
+## Caller-specified field outcomes
+
+The unreleased framework can make a named state change part of the instruction a caller signs. Both deposit handlers call the same Rust method, which transfers lamports through the System Program and updates the vault.
+
+```rust
+#[instruction(9)]
+#[outcome(credit(vault.balance) = expected_credit)]
+pub fn deposit_checked(ctx: Ctx<Deposit>, amount: u64, expected_credit: u64) -> ProgramResult {
+    ctx.accounts.deposit(amount)
+}
+```
+
+With `amount = 11` and `expected_credit = 10`, the deposit body can succeed and the instruction still returns `InvalidAccountData`. Solana rolls back the transaction when that error reaches the top level. The field being checked here is the program's recorded balance. A contract about an external token account would also need to observe that account.
+
+- `credit(role.field) = arg` and `debit(role.field) = arg` require an exact, nonnegative change in a wire-integer field. Supply the corresponding native integer argument.
+- `equals(role.field) = arg` compares the final field to an instruction argument of a compatible type. Separate clauses with commas to require them together.
+- For a handler consisting of one `ctx.accounts.role.with_mut(...)` call, the generated check can use the existing typed borrow. Across helpers and CPIs, Hopper retains each observed scalar, releases its borrow, and checks the original account binding, owner and layout on return. Handler errors propagate before outcome checks.
+
+The interval starts after typed account binding and ends on successful return from the handler. A later instruction can change the same field again. Use a trusted source manifest matching the deployed program when interpreting `describeInstructionCalls(ix, programId).outcomes`. It returns the account key and a copy of the expected operand bytes when the argument has a statically known position. For fields described by the manifest it also returns the layout fingerprint, field type, byte offset and size. The [Lighthouse comparison](../../scripts/compare-field-outcomes-devnet.cjs) uses those locations to check the ordinary handlers independently.
+
+On public devnet, checking the counter added 32 CU (725 to 757). Checking the deposit added 76 CU (1,946 to 2,022). An eleven-lamport deposit with a requested ten-unit credit reached the System Program, returned `InvalidAccountData`, and preserved the depositor's lamports, the vault's lamports, and all vault bytes. The separate fee payer paid the transaction fee. Another transaction successfully incremented the counter again after a checked bump. [Nine finalized transactions](../../audit/field-outcomes-2026-11-28/evidence.json) · [Rejected deposit on Explorer](https://explorer.solana.com/tx/3nzqxUR8tyD6MweHkysiv8fgdk7Ac5UrtvQ6AGJeNerMtJUNiN4PJuQpaJq7SKQ2qkYuyM3H39RrwJBwSdYoKmQP?cluster=devnet)
+
+The November 28 sBPF v3 build was 45,560 bytes. Its SHA-256 was `48d7d73b601dc1e268ef38faf377ae92b30c0c4d4c7ddc575d44926f53626b2d`. The runner compared the deployed bytes with the local ELF before and after the finalized transactions. The read-only comparison can run against the same deployment with a newly generated TypeScript SDK and the public evidence file. [Devnet deployment](https://explorer.solana.com/tx/5b9QtrAMzDdvi9eiiwMARJSqz2EHMdexFkFbgJ6FRcJR1ZmW7XsTUSxTNXNr35ph51C52DFaQuuyRYEeSfCQ1XBw?cluster=devnet) · [On-chain test runner](../../scripts/test-field-outcomes-devnet.cjs)
 
 ## Build
 
 ```sh
-cargo build-sbf            # emits target/deploy/hopper_smoke.so (~27 KiB)
+cargo build-sbf            # emits target/deploy/hopper_smoke.so
 ```
 
-The binary carries the opt-in touch-map machinery (`touch-map` feature +
-segment-lease write policy), which is why it is larger than the earlier
-20 KiB build. The emission is per-context opt-in precisely so programs
-that do not ask for it never pay this size or the per-record CU.
+This example enables the `touch-map` feature. Each context opts into emission independently.
 
 ## Self-describing withdraw (touch map)
 
@@ -59,8 +80,7 @@ cargo test -p hopper-smoke      # e2e: one record on Ok, zero on Err
 
 ## Historical devnet evidence
 
-The deployment below used the earlier 20,280-byte build. It does not attest the
-current approximately 27 KiB touch-map build or the 0.3.0 release source.
+The deployment below used an earlier 20,280-byte build.
 It was deployed from authority
 `HoppRy1HbNcHus9rmubDdXejDqAmhi55AURiCrq6tvxT`:
 

@@ -319,6 +319,62 @@ impl<'info> AccountView<'info> {
 
     // ── Segment-aware access ───────────────────────────────────────
 
+    /// Read one fixed-width field under a shared account-data borrow.
+    #[inline(always)]
+    pub fn with_field_bytes<const N: usize, R>(
+        &self,
+        offset: u32,
+        read: impl FnOnce(&[u8; N]) -> Result<R, ProgramError>,
+    ) -> Result<R, ProgramError> {
+        let size = u32::try_from(N).map_err(|_| ProgramError::ArithmeticOverflow)?;
+        let end = offset
+            .checked_add(size)
+            .ok_or(ProgramError::ArithmeticOverflow)?;
+        let data = self.try_borrow()?;
+        let field = data
+            .get(offset as usize..end as usize)
+            .and_then(|bytes| bytes.try_into().ok())
+            .ok_or(ProgramError::AccountDataTooSmall)?;
+        #[cfg(feature = "touch-map")]
+        crate::segment_borrow::touch_log::record_range(
+            self.address(),
+            offset,
+            size,
+            crate::segment_borrow::AccessKind::Read,
+        );
+        read(field)
+    }
+
+    /// Edit one fixed-width field while holding an exclusive account-data borrow.
+    /// Only the field is exposed and authorized; even disjoint borrows are excluded
+    /// until `edit` returns. Use segment guards when several ranges must coexist.
+    #[inline(always)]
+    pub fn with_field_bytes_mut<const N: usize, R>(
+        &self,
+        offset: u32,
+        edit: impl FnOnce(&mut [u8; N]) -> Result<R, ProgramError>,
+    ) -> Result<R, ProgramError> {
+        let size = u32::try_from(N).map_err(|_| ProgramError::ArithmeticOverflow)?;
+        let end = offset
+            .checked_add(size)
+            .ok_or(ProgramError::ArithmeticOverflow)?;
+        self.require_writable()?;
+        crate::write_policy::check_data_mutation(self.address(), offset, size)?;
+        let mut data = self.try_borrow_mut_ungated()?;
+        let field = data
+            .get_mut(offset as usize..end as usize)
+            .and_then(|bytes| bytes.try_into().ok())
+            .ok_or(ProgramError::AccountDataTooSmall)?;
+        #[cfg(feature = "touch-map")]
+        crate::segment_borrow::touch_log::record_range(
+            self.address(),
+            offset,
+            size,
+            crate::segment_borrow::AccessKind::Write,
+        );
+        edit(field)
+    }
+
     /// Project a typed segment from this account with segment-level
     /// borrow tracking.
     ///
@@ -792,6 +848,23 @@ impl<'info> AccountView<'info> {
         let ptr = unsafe { data.as_bytes_mut_ptr().add(T::TYPE_OFFSET) as *mut T };
         // SAFETY: Header and length validated above. `ptr` points into the borrowed bytes.
         Ok(unsafe { data.project(ptr) })
+    }
+
+    /// Borrow the current layout under the same checks as [`Self::load`].
+    /// An earlier borrow may have ended before an in-place migration.
+    #[inline(always)]
+    pub fn load_validated<T: LayoutContract + crate::Pod>(
+        &self,
+    ) -> Result<Ref<'_, T>, ProgramError> {
+        self.load::<T>()
+    }
+
+    /// Mutable twin of [`load_validated`](Self::load_validated).
+    #[inline(always)]
+    pub fn load_mut_validated<T: LayoutContract + crate::Pod>(
+        &self,
+    ) -> Result<RefMut<'_, T>, ProgramError> {
+        self.load_mut::<T>()
     }
 
     /// Mutably borrow a typed layout for the duration of a closure.
@@ -3014,11 +3087,51 @@ mod tests {
         assert_eq!(from_le_u64(view.a), 42);
     }
 
-    /// `zero_range` demands authority over EXACTLY the bytes it clears,
-    /// not the whole account. This is what lets a narrow declaration
-    /// zero-fill inside its own grant (the `realloc_zero` lifecycle on a
-    /// `tail(seq)` account); a whole-account borrow would be refused by
-    /// the account's own tail-only policy.
+    #[test]
+    #[cfg(not(feature = "unguarded-raw-surfaces"))]
+    fn scoped_field_bounds_policy_and_borrow_are_independent() {
+        use crate::write_policy::{
+            install_lamport_gate, write_policy_violation, WritePolicy, WriteRange,
+        };
+        let (_backing, account) = make_account(16, 94);
+        let accounts = [account];
+        let a = &accounts[0];
+        static FIELD: WritePolicy = WritePolicy::new(&[WriteRange::new(0, 4, 4)]);
+        let _gate = install_lamport_gate(&accounts, &FIELD);
+        assert_eq!(
+            a.with_field_bytes_mut::<4, _>(3, |_| Ok(())),
+            Err(write_policy_violation(0))
+        );
+        assert_eq!(
+            a.with_field_bytes::<4, _>(14, |_| Ok(())),
+            Err(ProgramError::AccountDataTooSmall)
+        );
+        assert_eq!(
+            a.with_field_bytes::<4, _>(u32::MAX, |_| Ok(())),
+            Err(ProgramError::ArithmeticOverflow)
+        );
+        a.with_field_bytes_mut(4, |field| {
+            assert!(a.with_field_bytes::<4, _>(0, |_| Ok(())).is_err());
+            *field = [1, 2, 3, 4];
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(a.with_field_bytes(4, |field| Ok(*field)), Ok([1, 2, 3, 4]));
+        #[cfg(feature = "touch-map")]
+        {
+            let mut touches = std::vec::Vec::new();
+            crate::segment_borrow::touch_log::for_each(|t| {
+                if t.key == *a.address() {
+                    touches.push((t.offset, t.size, t.kind));
+                }
+            });
+            assert!(touches.contains(&(4, 4, crate::segment_borrow::AccessKind::Write)));
+            assert!(touches.iter().all(|t| (t.0, t.1) == (4, 4)));
+        }
+    }
+
+    /// `zero_range` demands authority over exactly the bytes it clears,
+    /// so a tail-only policy permits a write within the tail.
     #[test]
     #[cfg(not(feature = "unguarded-raw-surfaces"))]
     fn zero_range_is_gated_over_exactly_the_cleared_bytes() {

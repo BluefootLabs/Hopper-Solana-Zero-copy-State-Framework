@@ -18,6 +18,8 @@ hopper = { path = "../..", package = "hopper-lang", default-features = false }
 # strict-writes programs sharing this workspace.
 unguarded-raw-surfaces = ["hopper/unguarded-raw-surfaces"]
 default = []
+# Diagnostic ELF for the two instructions shared with the Quasar and Anchor v2 fixtures.
+transfers-only = []
 # Forwarded intrinsic overrides (builtins). Off by default: the primary CU
 # baseline is measured without them; a later phase builds the variant.
 builtins = ["hopper/builtins"]

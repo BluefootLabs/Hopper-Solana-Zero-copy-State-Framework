@@ -42,17 +42,18 @@ impl<'a, T: Pod, const N: usize> BoundedSlice<'a, T, N> {
     /// failure, including when a later element is malformed.
     #[inline]
     pub fn parse_prefix(input: &'a [u8]) -> Result<(Self, &'a [u8]), ProgramError> {
-        let prefix = input.get(..2).ok_or(ProgramError::InvalidInstructionData)?;
-        let count = u16::from_le_bytes([prefix[0], prefix[1]]) as usize;
+        let (prefix, body) = input
+            .split_first_chunk::<2>()
+            .ok_or(ProgramError::InvalidInstructionData)?;
+        let count = u16::from_le_bytes(*prefix) as usize;
         if count > N || size_of::<T>() == 0 {
             return Err(ProgramError::InvalidInstructionData);
         }
-        let end = count
+        let len = count
             .checked_mul(size_of::<T>())
-            .and_then(|bytes| bytes.checked_add(2))
             .ok_or(ProgramError::InvalidInstructionData)?;
-        let bytes = input
-            .get(2..end)
+        let (bytes, rest) = body
+            .split_at_checked(len)
             .ok_or(ProgramError::InvalidInstructionData)?;
         // SAFETY: Pod guarantees alignment 1, no padding/pointers, and valid
         // Rust values for every bit pattern. `bytes` is a live, non-null slice
@@ -64,7 +65,7 @@ impl<'a, T: Pod, const N: usize> BoundedSlice<'a, T, N> {
                 .validate_value()
                 .map_err(|_| ProgramError::InvalidInstructionData)?;
         }
-        Ok((Self { values }, &input[end..]))
+        Ok((Self { values }, rest))
     }
 
     /// Parse a sequence occupying the entire input; refuse trailing bytes.

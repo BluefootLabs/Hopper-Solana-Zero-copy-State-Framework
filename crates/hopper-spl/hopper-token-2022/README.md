@@ -105,6 +105,21 @@ explicit application resolution. Validate the list account's owner and PDA
 before trusting it. Resolution returns errors for reserved kinds and invalid
 seed bounds, and leaves the output buffer unchanged on failure.
 
+In the 0.6 source workspace, `list.execute_key_requirements()?` inspects the
+entire Execute list before an amount is known. If both `amount` and
+`account_data` are false, the five base keys, hook program and current list
+determine the extra keys. If `amount` is true, a PDA recipe reads at least one
+byte of the amount. If `account_data` is true, resolution must read the account
+bytes requested by a recipe. References to earlier extra keys carry their
+input dependencies forward. Invalid or forward references return an error.
+If the mint, hook configuration or base keys change, analyze the new inputs.
+A transfer still needs the requested privileges and the hook's approval.
+
+Run `hopper-topology hook-inputs execute-TLV.bin` on the raw binary data
+of the mint's validated extra-account-metas account. The command prints
+`entries`, `requiresAmount` and `requiresAccountData` as JSON. The SPL
+interface's four-entry test list yields `4`, `true` and `false` respectively.
+
 `TokenBatch` uses fixed-capacity buffers and at most 255 data bytes per inner
 instruction. It permits account reuse across instructions while rejecting
 repeated writable accounts within one instruction. Send larger payloads or

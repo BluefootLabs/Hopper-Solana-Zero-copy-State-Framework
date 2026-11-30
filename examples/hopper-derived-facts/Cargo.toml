@@ -1,0 +1,19 @@
+[package]
+name = "hopper-derived-facts"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Compose a policy decision with a classic SPL Token approval across programs"
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+consumer = []
+
+[dependencies]
+hopper = { path = "../..", package = "hopper-lang", default-features = false, features = ["proc-macros"] }
+
+[lints]
+workspace = true

@@ -254,6 +254,33 @@ impl<'a> Context<'a> {
         self.accounts
     }
 
+    /// Resolve an address operand without giving the handler an extra account.
+    /// Zero selects a trailing transport account. Other bytes select an
+    /// existing instruction account using its one-based position.
+    #[doc(hidden)]
+    #[inline(always)]
+    pub fn with_key_argument<T>(
+        &mut self,
+        selector: u8,
+        call: impl FnOnce(&mut Self, Address) -> Result<T, ProgramError>,
+    ) -> Result<T, ProgramError> {
+        if let Some(index) = selector.checked_sub(1) {
+            let key = *self.account(usize::from(index))?.address();
+            return call(self, key);
+        }
+        let all = self.accounts;
+        let (transport, visible) = all.split_last().ok_or(ProgramError::NotEnoughAccountKeys)?;
+        struct Restore<'ctx, 'info>(&'ctx mut Context<'info>, &'info [AccountView<'info>]);
+        impl Drop for Restore<'_, '_> {
+            fn drop(&mut self) {
+                self.0.accounts = self.1;
+            }
+        }
+        self.accounts = visible;
+        let restore = Restore(self, all);
+        call(restore.0, *transport.address())
+    }
+
     /// Access the instruction-scoped segment borrow registry.
     #[inline(always)]
     pub fn borrows(&self) -> &SegmentBorrowRegistry {

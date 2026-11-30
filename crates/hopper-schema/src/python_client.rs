@@ -317,7 +317,11 @@ fn fmt_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fm
     writeln!(f, ")")?;
     writeln!(f, "    import builtins as _hopper_builtins")?;
     writeln!(f, "    import struct")?;
-    writeln!(f, "    parts = [_hopper_builtins.bytes([{}])]", ix.tag)?;
+    writeln!(
+        f,
+        "    parts = [_hopper_builtins.bytes({:?})]",
+        ix.discriminator
+    )?;
     for (index, a) in ix.args.iter().enumerate() {
         writeln!(f, "    value = _hopper_args[{}]", index)?;
         match a.encoding {

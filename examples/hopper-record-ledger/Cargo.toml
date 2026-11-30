@@ -1,0 +1,22 @@
+[package]
+name = "hopper-record-ledger"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "One ledger settlement over logical records on one or several Solana pages"
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+grouped = []
+profiled = []
+two-lane = []
+linear = []
+
+[dependencies]
+hopper = { path = "../..", package = "hopper-lang", default-features = false, features = ["proc-macros"] }
+
+[lints]
+workspace = true

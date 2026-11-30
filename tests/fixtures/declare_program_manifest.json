@@ -40,6 +40,13 @@
         }
       ],
       "receipt_expected": true
+    },
+    {
+      "name": "CheckPrefix",
+      "tag": 171,
+      "discriminatorBytes": [171, 205],
+      "accounts": [],
+      "args": [{ "name": "value", "type": "u16", "size": 2 }]
     }
   ]
 }

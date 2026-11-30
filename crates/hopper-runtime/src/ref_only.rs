@@ -38,8 +38,8 @@ mod sealed {
 ///
 /// Use this as a bound on APIs that must accept only drop-guarded
 /// borrows. A naked `&T` or `&mut T` will fail the bound at compile
-/// time, which is the closure proof for Finding 2 of the audit
-/// ("borrow safety compile-proven, not just runtime-enforced").
+/// time, so borrow safety is proven by the compiler as well as
+/// enforced at runtime.
 ///
 /// [`Ref`]: crate::borrow::Ref
 /// [`RefMut`]: crate::borrow::RefMut

@@ -181,6 +181,9 @@ pub fn address_eq(a: &Address, b: &Address) -> bool {
 /// Usage: `const MY_ADDR: Address = address!("11111111111111111111111111111111");`
 #[macro_export]
 macro_rules! address {
+    ( $literal:literal ) => {
+        const { $crate::address::Address::new_from_array($crate::address::decode_base58_32($literal)) }
+    };
     ( $literal:expr ) => {
         $crate::address::Address::new_from_array($crate::address::decode_base58_32($literal))
     };

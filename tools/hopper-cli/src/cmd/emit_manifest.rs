@@ -68,15 +68,23 @@ fn locate_package_dir(package: &str, cwd: &Path) -> Result<PathBuf, String> {
 /// markers are absent, which means the crate has no printer test (no
 /// `program_manifest!` invocation) or the filter matched nothing.
 fn extract_manifest_json(stdout: &str) -> Option<String> {
-    let begin = stdout.find(MANIFEST_EXPORT_BEGIN)? + MANIFEST_EXPORT_BEGIN.len();
-    let end = begin + stdout[begin..].find(MANIFEST_EXPORT_END)?;
-    Some(stdout[begin..end].trim().to_string())
+    let mut lines = stdout.split_inclusive('\n');
+    lines.find(|line| line.trim_end() == MANIFEST_EXPORT_BEGIN)?;
+    let mut json = String::new();
+    for line in lines {
+        if line.trim_end() == MANIFEST_EXPORT_END {
+            return Some(json.trim().to_owned());
+        }
+        json.push_str(line);
+    }
+    None
 }
 
 /// Generate `hopper.manifest.json` from the package's `program_manifest!`
 /// block. Returns the path written.
 pub fn emit_manifest_from_source(
     package: &str,
+    features: Option<&str>,
     out: Option<&Path>,
     cwd: &Path,
 ) -> Result<PathBuf, String> {
@@ -86,9 +94,14 @@ pub fn emit_manifest_from_source(
         "running the manifest printer for `{package}` (cargo test --lib; the first run builds \
          the package)..."
     );
-    let output = Command::new("cargo")
+    let mut command = Command::new("cargo");
+    command
         .args(["test", "--quiet", "--lib", "--manifest-path"])
-        .arg(pkg_dir.join("Cargo.toml"))
+        .arg(pkg_dir.join("Cargo.toml"));
+    if let Some(features) = features {
+        command.arg("--features").arg(features);
+    }
+    let output = command
         .args(["--", PRINTER_TEST_FILTER, "--nocapture"])
         .output()
         .map_err(|e| format!("could not run cargo test for the manifest printer: {e}"))?;
@@ -144,6 +157,9 @@ mod tests {
             Some("{\n  \"name\": \"p\"\n}")
         );
         assert_eq!(extract_manifest_json("running 0 tests\n"), None);
+        let payload = format!(r#"{{"expression":"{MANIFEST_EXPORT_END}"}}"#);
+        let stdout = format!("{MANIFEST_EXPORT_BEGIN}\r\n{payload}\r\n{MANIFEST_EXPORT_END}\r\n");
+        assert_eq!(extract_manifest_json(&stdout), Some(payload));
         assert_eq!(
             extract_manifest_json(&format!("{MANIFEST_EXPORT_BEGIN}\n{{ truncated")),
             None

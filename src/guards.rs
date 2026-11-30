@@ -29,6 +29,19 @@
 
 use hopper_runtime::{AccountView, Address, LayoutContract, ProgramError, ProgramResult};
 
+/// Select an optional account using a condition evaluated on chain. A true
+/// condition requires the caller to have supplied the account. A false one
+/// yields `None` even when the account was supplied. Evaluate this before
+/// effects that depend on the choice.
+#[inline(always)]
+pub fn account_when<T>(account: Option<T>, required: bool) -> Result<Option<T>, ProgramError> {
+    if required {
+        account.map(Some).ok_or(ProgramError::NotEnoughAccountKeys)
+    } else {
+        Ok(None)
+    }
+}
+
 /// Require a boolean condition, returning `err` if false.
 #[inline(always)]
 pub fn require(cond: bool, err: ProgramError) -> ProgramResult {

@@ -542,3 +542,58 @@ fn in_place_setters_keep_a_raw_final_field_intact() {
         "a different, longer note body"
     );
 }
+
+type ShortLabel = HopperString<8>;
+
+#[hopper::account(discriminator = 31, version = 1)]
+pub struct TaggedNote<'a> {
+    pub revision: u8,
+    pub tags: Vec<'a, ShortLabel, 4>,
+    pub body: TailBytes<'a>,
+}
+
+#[test]
+fn remove_validates_the_whole_vector_and_erases_only_the_first_matching_span() {
+    let a = ShortLabel::from_str("a").unwrap();
+    let wide = ShortLabel::from_str("longer").unwrap();
+    let tags = HopperVec::from_slice(&[a, wide, a]).unwrap();
+    let body = [7, 8, 9];
+    let mut data = vec![0xa5; TaggedNote::space_for_tail(body.len())];
+    TaggedNote::tail_write(
+        &mut data,
+        &TaggedNoteTail {
+            tags,
+            body: TailBytes::new(&body),
+        },
+    )
+    .unwrap();
+
+    // Corrupt the last element's length after an earlier match.
+    let mut malformed = data.clone();
+    let third = TaggedNote::TAIL_PREFIX_OFFSET + 4 + 2 + (2 + 1) + (2 + 6);
+    malformed[third..third + 2].copy_from_slice(&9u16.to_le_bytes());
+    let before = malformed.clone();
+    assert_eq!(
+        TaggedNote::remove_tag(&mut malformed, &a),
+        Err(ProgramError::InvalidAccountData)
+    );
+    assert_eq!(malformed, before);
+
+    assert_eq!(TaggedNote::remove_tag(&mut data, &a), Ok(true));
+    let mut expected = vec![2, 0, 6, 0];
+    expected.extend(b"longer");
+    expected.extend([1, 0, b'a']);
+    expected.extend(body);
+    let start = TaggedNote::TAIL_PREFIX_OFFSET + 4;
+    assert_eq!(
+        TaggedNote::tail_len(&data).unwrap() as usize,
+        expected.len()
+    );
+    assert_eq!(&data[start..start + expected.len()], expected);
+    let before = data.clone();
+    assert_eq!(
+        TaggedNote::remove_tag(&mut data, &ShortLabel::from_str("missing").unwrap()),
+        Ok(false)
+    );
+    assert_eq!(data, before);
+}

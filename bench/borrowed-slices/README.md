@@ -25,6 +25,13 @@ batches, authority/owner/writable errors, and arithmetic overflow. Refusals
 must preserve every supplied account. Sampled CU values describe this fixture
 only; manual and generated paths perform the same transition.
 
+In the November 30 development build, keeping the unconsumed argument slice
+as the dispatch cursor reduced the sBPF v3 fixture from 6,592 to 6,456 bytes
+(cargo-build-sbf 4.4.0, platform-tools v1.57). With 1, 16 and 32 orders, the
+generated handler used 280, 580 and 900 CU, down from 283, 583 and 903.
+This removes a second bounds check when advancing past a validated batch;
+the cost of validating each order is unchanged.
+
 Generated clients can be checked with locally installed compiler/SDK packages:
 
 ```sh

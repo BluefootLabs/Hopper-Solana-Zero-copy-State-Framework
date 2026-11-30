@@ -85,7 +85,7 @@
 
 use hopper_schema::accounts::{AccountLifecycle, ContextAccountDescriptor, ContextDescriptor};
 use hopper_schema::c_client::CClientGen;
-use hopper_schema::clientgen::{KtClientGen, TsClientGen};
+use hopper_schema::clientgen::KtClientGen;
 use hopper_schema::go_client::GoClientGen;
 use hopper_schema::python_client::PyClientGen;
 use hopper_schema::{
@@ -127,8 +127,10 @@ use std::process;
 mod bench;
 mod cmd;
 mod config;
+mod indexed_manifest;
 mod interactive;
 mod rpc;
+mod sdk_dir;
 mod style;
 mod workspace;
 
@@ -435,8 +437,10 @@ enum CompileManifestSource {
 
 struct CompileOptions {
     source: CompileManifestSource,
+    features: Option<String>,
     filters: RustEmitFilters,
     out: Option<PathBuf>,
+    out_dir: Option<PathBuf>,
     force: bool,
     /// Inline `hopper lint` after the artifact emit. Errors fail the
     /// command; warnings are printed but pass.
@@ -484,7 +488,7 @@ fn cmd_compile(args: &[String]) {
         eprintln!("{err}");
         process::exit(1);
     });
-    let options = parse_compile_options(&args[2..]).unwrap_or_else(|err| {
+    let options = parse_compile_options(target, &args[2..]).unwrap_or_else(|err| {
         eprintln!("hopper compile failed: {err}");
         process::exit(1);
     });
@@ -501,7 +505,12 @@ fn cmd_compile(args: &[String]) {
             }
         };
         let out = options.out.as_deref().map(std::path::Path::new);
-        match cmd::emit_manifest::emit_manifest_from_source(&package, out, &cwd) {
+        match cmd::emit_manifest::emit_manifest_from_source(
+            &package,
+            options.features.as_deref(),
+            out,
+            &cwd,
+        ) {
             Ok(path) => {
                 println!("wrote {}", path.display());
                 println!(
@@ -517,11 +526,34 @@ fn cmd_compile(args: &[String]) {
         }
     }
 
-    let prog = load_compile_manifest(&options.source, &cwd).unwrap_or_else(|err| {
+    let document = load_compile_manifest(&options.source, &cwd).unwrap_or_else(|err| {
         eprintln!("hopper compile failed: {err}");
         process::exit(1);
     });
 
+    if let Some(dir) = &options.out_dir {
+        let destination = cwd.join(dir);
+        sdk_dir::write(&destination, document.typescript_files()).unwrap_or_else(|err| {
+            eprintln!("hopper compile failed: {}: {err}", destination.display());
+            process::exit(1);
+        });
+        println!("Wrote TypeScript client SDK to {}", destination.display());
+    } else {
+        emit_compile_bundle(target, &document, &options, &cwd);
+    }
+
+    if options.lint {
+        run_compile_lint(&cwd, options.lint_fail_on_warn);
+    }
+}
+
+fn emit_compile_bundle(
+    target: &str,
+    document: &indexed_manifest::ManifestDocument,
+    options: &CompileOptions,
+    cwd: &std::path::Path,
+) {
+    let prog = document.program;
     let (artifact, label): (String, &'static str) = match target {
         "rust" => match render_program_rust_preview(&prog, &options.filters) {
             Ok(text) => (text, "lowered Rust preview"),
@@ -530,7 +562,7 @@ fn cmd_compile(args: &[String]) {
                 process::exit(1);
             }
         },
-        "ts" => (format!("{}", TsClientGen(&prog)), "TypeScript client SDK"),
+        "ts" => (document.typescript(), "TypeScript client SDK"),
         "kt" => (format!("{}", KtClientGen(&prog)), "Kotlin client SDK"),
         "py" => (format!("{}", PyClientGen(&prog)), "Python client SDK"),
         "go" => (format!("{}", GoClientGen(&prog)), "Go client SDK"),
@@ -547,10 +579,7 @@ fn cmd_compile(args: &[String]) {
             format!("{}", hopper_schema::codama::CodamaJsonFromManifest(&prog)),
             "Codama JSON",
         ),
-        "schema" => (
-            format!("{}", hopper_schema::codama::ManifestJson(&prog)),
-            "Hopper manifest JSON",
-        ),
+        "schema" => (document.normalized(), "Hopper manifest JSON"),
         other => {
             eprintln!("Unsupported emit target: {}", other);
             eprintln!(
@@ -560,12 +589,8 @@ fn cmd_compile(args: &[String]) {
         }
     };
 
-    if let Some(path) = options.out {
-        let output_path = if path.is_absolute() {
-            path
-        } else {
-            cwd.join(path)
-        };
+    if let Some(path) = &options.out {
+        let output_path = cwd.join(path);
         workspace::write_text_file(&output_path, &artifact, options.force).unwrap_or_else(|err| {
             eprintln!("hopper compile failed: {err}");
             process::exit(1);
@@ -574,46 +599,47 @@ fn cmd_compile(args: &[String]) {
     } else {
         print!("{artifact}");
     }
+}
 
+fn run_compile_lint(cwd: &std::path::Path, fail_on_warn: bool) {
     // Optional inline lint pass. Mirrors `hopper lint` over the same
     // project tree so authors don't need a second invocation in
     // tight build/iterate loops. Errors fail the command; warnings
     // print but pass unless `--lint-fail-on-warn` is set.
-    if options.lint {
-        let project_root = workspace::find_project_root(&cwd).unwrap_or_else(|err| {
-            eprintln!("hopper compile --lint failed: {err}");
-            process::exit(1);
-        });
-        match cmd::lint::run_lint_diagnostics(&project_root) {
-            Ok(summary) => {
-                for line in &summary.lines {
-                    println!("{line}");
-                }
-                eprintln!(
-                    "[hopper compile --lint] {} error(s), {} warning(s)",
-                    summary.errors, summary.warnings,
-                );
-                let fail =
-                    summary.errors > 0 || (options.lint_fail_on_warn && summary.warnings > 0);
-                if fail {
-                    process::exit(1);
-                }
+    let project_root = workspace::find_project_root(cwd).unwrap_or_else(|err| {
+        eprintln!("hopper compile --lint failed: {err}");
+        process::exit(1);
+    });
+    match cmd::lint::run_lint_diagnostics(&project_root) {
+        Ok(summary) => {
+            for line in &summary.lines {
+                println!("{line}");
             }
-            Err(err) => {
-                eprintln!("hopper compile --lint failed: {err}");
+            eprintln!(
+                "[hopper compile --lint] {} error(s), {} warning(s)",
+                summary.errors, summary.warnings,
+            );
+            let fail = summary.errors > 0 || (fail_on_warn && summary.warnings > 0);
+            if fail {
                 process::exit(1);
             }
+        }
+        Err(err) => {
+            eprintln!("hopper compile --lint failed: {err}");
+            process::exit(1);
         }
     }
 }
 
-fn parse_compile_options(args: &[String]) -> Result<CompileOptions, String> {
+fn parse_compile_options(target: &str, args: &[String]) -> Result<CompileOptions, String> {
     let mut explicit_manifest = None;
+    let mut features = None;
     let mut package = None;
     let mut program_id = None;
     let mut rpc_override = None;
     let mut filters = RustEmitFilters::default();
     let mut out = None;
+    let mut out_dir = None;
     let mut force = false;
     let mut lint = false;
     let mut lint_fail_on_warn = false;
@@ -621,6 +647,17 @@ fn parse_compile_options(args: &[String]) -> Result<CompileOptions, String> {
 
     while i < args.len() {
         match args[i].as_str() {
+            "--features" => {
+                if target != "manifest" || features.is_some() {
+                    return Err("--features is supported once with --emit manifest".into());
+                }
+                let names = args
+                    .get(i + 1)
+                    .filter(|s| !s.trim().is_empty() && !s.starts_with('-'))
+                    .ok_or("--features requires a Cargo feature list")?;
+                features = Some(names.clone());
+                i += 2;
+            }
             "--program-id" => {
                 if i + 1 >= args.len() {
                     return Err("--program-id requires a base58 program address".to_string());
@@ -664,10 +701,20 @@ fn parse_compile_options(args: &[String]) -> Result<CompileOptions, String> {
                 i += 2;
             }
             "--out" => {
-                if i + 1 >= args.len() {
+                if args.get(i + 1).is_none_or(|path| path == "--out-dir") {
                     return Err("--out requires a file path".to_string());
                 }
                 out = Some(PathBuf::from(&args[i + 1]));
+                i += 2;
+            }
+            "--out-dir" => {
+                let path = args
+                    .get(i + 1)
+                    .filter(|path| !path.is_empty() && !path.starts_with("--"))
+                    .ok_or("--out-dir requires a directory path")?;
+                if out_dir.replace(PathBuf::from(path)).is_some() {
+                    return Err("provide --out-dir only once".into());
+                }
                 i += 2;
             }
             "--force" => {
@@ -696,6 +743,14 @@ fn parse_compile_options(args: &[String]) -> Result<CompileOptions, String> {
         }
     }
 
+    if out_dir.is_some() {
+        if target != "ts" {
+            return Err("--out-dir requires --emit ts".into());
+        }
+        if out.is_some() || force {
+            return Err("--out-dir cannot be combined with --out or --force".into());
+        }
+    }
     if rpc_override.is_some() && program_id.is_none() {
         return Err("--rpc is only valid together with --program-id".to_string());
     }
@@ -724,8 +779,10 @@ fn parse_compile_options(args: &[String]) -> Result<CompileOptions, String> {
 
     Ok(CompileOptions {
         source,
+        features,
         filters,
         out,
+        out_dir,
         force,
         lint,
         lint_fail_on_warn,
@@ -735,33 +792,27 @@ fn parse_compile_options(args: &[String]) -> Result<CompileOptions, String> {
 fn load_compile_manifest(
     source: &CompileManifestSource,
     cwd: &std::path::Path,
-) -> Result<ProgramManifest, String> {
-    match source {
-        CompileManifestSource::Explicit(arg) => Ok(load_program_manifest(arg)),
+) -> Result<indexed_manifest::ManifestDocument, String> {
+    let json = match source {
+        CompileManifestSource::Explicit(arg) => program_manifest_input(arg)?,
         CompileManifestSource::CurrentPackage => {
             let manifest_path = workspace::infer_program_manifest_for_project(cwd)?;
-            load_program_manifest_from_path(&manifest_path)
+            std::fs::read_to_string(&manifest_path)
+                .map_err(|err| format!("read {}: {err}", manifest_path.display()))?
         }
         CompileManifestSource::Package(package) => {
             let workspace_root = workspace::find_workspace_root(cwd)?;
             let manifest_path =
                 workspace::infer_program_manifest_for_package(&workspace_root, package)?;
-            load_program_manifest_from_path(&manifest_path)
+            std::fs::read_to_string(&manifest_path)
+                .map_err(|err| format!("read {}: {err}", manifest_path.display()))?
         }
         CompileManifestSource::ProgramId {
             program_id,
             rpc_override,
-        } => {
-            let json = fetch_manifest_json(program_id, rpc_override.as_deref());
-            Ok(load_program_manifest_from_json(&json))
-        }
-    }
-}
-
-fn load_program_manifest_from_path(path: &std::path::Path) -> Result<ProgramManifest, String> {
-    let json = std::fs::read_to_string(path)
-        .map_err(|err| format!("Failed to read {}: {err}", path.display()))?;
-    Ok(load_program_manifest_from_json(&json))
+        } => fetch_manifest_json(program_id, rpc_override.as_deref()),
+    };
+    indexed_manifest::ManifestDocument::parse(&json)
 }
 
 fn cmd_client_gen(args: &[String]) {
@@ -781,11 +832,16 @@ fn cmd_client_gen(args: &[String]) {
         ("--ts", &args[0])
     };
 
-    let manifest = load_program_manifest(manifest_arg);
+    let document =
+        indexed_manifest::ManifestDocument::from_input(manifest_arg).unwrap_or_else(|err| {
+            eprintln!("client generation: {err}");
+            process::exit(1)
+        });
+    let manifest = document.program;
 
     match lang {
         "--ts" => {
-            println!("{}", TsClientGen(&manifest));
+            println!("{}", document.typescript());
         }
         "--kt" => {
             println!("{}", KtClientGen(&manifest));
@@ -2390,11 +2446,12 @@ fn pascal_case(value: &str) -> String {
 }
 
 fn print_compile_usage() {
-    eprintln!("Usage: hopper compile --emit <target> [<manifest> | --package <name> | --program-id <id>] [--rpc <url>] [--layout <L>] [--instruction <I>] [--context <C>] [--out <path>] [--force] [--lint] [--lint-fail-on-warn]");
+    eprintln!("Usage: hopper compile --emit <target> [<manifest> | --package <name> | --program-id <id>] [--rpc <url>] [--layout <L>] [--instruction <I>] [--context <C>] [--out <path> | --out-dir <directory>] [--force] [--lint] [--lint-fail-on-warn]");
     eprintln!();
     eprintln!("Supported targets:");
     eprintln!("  rust    Lowered Rust preview (accessors, offsets, pointer path)");
     eprintln!("  ts      TypeScript client SDK");
+    eprintln!("          --out-dir writes importable modules into a new or empty directory");
     eprintln!("  kt      Kotlin client SDK");
     eprintln!("  py      Python client SDK");
     eprintln!("  go      Go client SDK");
@@ -2428,6 +2485,9 @@ fn print_compile_usage() {
     eprintln!("  hopper compile --emit c --package vault --out vault_client.h --force");
     eprintln!("  hopper compile --emit schema @hopper.manifest.json --out normalized.json --force");
     eprintln!("  hopper compile --emit manifest --package vault");
+    eprintln!(
+        "  hopper compile --emit manifest --package hopper-indexed-inventory --features linear"
+    );
     eprintln!("  hopper compile --emit rust --package vault --lint    # one-shot build + lint");
 }
 
@@ -3586,8 +3646,12 @@ fn cmd_schema_export_family(args: &[String]) {
                 eprintln!("Usage: hopper schema export --manifest <manifest-json>");
                 process::exit(1);
             }
-            let prog = load_program_manifest(&args[1]);
-            println!("{}", hopper_schema::codama::ManifestJson(&prog));
+            let doc =
+                indexed_manifest::ManifestDocument::from_input(&args[1]).unwrap_or_else(|e| {
+                    eprintln!("schema export: {e}");
+                    process::exit(1)
+                });
+            println!("{}", doc.normalized());
         }
         "--idl" => {
             if args.len() < 2 {
@@ -5045,15 +5109,21 @@ fn cmd_interactive(args: &[String]) {
     }
 }
 
-fn load_program_manifest(arg: &str) -> ProgramManifest {
-    let resolved = if std::path::Path::new(arg).is_file() {
-        std::fs::read_to_string(arg).unwrap_or_else(|error| {
-            eprintln!("Could not read manifest file '{arg}': {error}");
-            process::exit(1);
-        })
+fn program_manifest_input(arg: &str) -> Result<String, String> {
+    if let Some(path) = arg.strip_prefix('@') {
+        std::fs::read_to_string(path).map_err(|e| format!("read {path}: {e}"))
+    } else if std::path::Path::new(arg).is_file() {
+        std::fs::read_to_string(arg).map_err(|e| format!("read {arg}: {e}"))
     } else {
-        resolve_manifest_arg(arg)
-    };
+        Ok(arg.to_owned())
+    }
+}
+
+fn load_program_manifest(arg: &str) -> ProgramManifest {
+    let resolved = program_manifest_input(arg).unwrap_or_else(|e| {
+        eprintln!("{e}");
+        process::exit(1)
+    });
     load_program_manifest_from_json(&resolved)
 }
 
@@ -5068,13 +5138,24 @@ fn load_program_manifest_from_json(json: &str) -> ProgramManifest {
 }
 
 fn load_program_manifest_source(args: &[String], usage: &str) -> (ProgramManifest, usize) {
+    let (json, consumed) = load_program_manifest_text(args, usage);
+    (load_program_manifest_from_json(&json), consumed)
+}
+
+fn load_program_manifest_text(args: &[String], usage: &str) -> (String, usize) {
     if args.is_empty() {
         eprintln!("Usage: {usage}");
         process::exit(1);
     }
 
     if args[0] != "--program-id" {
-        return (load_program_manifest(&args[0]), 1);
+        return (
+            program_manifest_input(&args[0]).unwrap_or_else(|error| {
+                eprintln!("{error}");
+                process::exit(1);
+            }),
+            1,
+        );
     }
 
     if args.len() < 2 {
@@ -5103,7 +5184,7 @@ fn load_program_manifest_source(args: &[String], usage: &str) -> (ProgramManifes
     }
 
     let json = fetch_manifest_json(&args[1], rpc_override.as_deref());
-    (load_program_manifest_from_json(&json), consumed)
+    (json, consumed)
 }
 
 fn cmd_manager_summary(args: &[String]) {
@@ -5263,7 +5344,8 @@ fn decode_layout_from_source(args: &[String], usage: &str, heading: &str) {
 
 fn cmd_manager_instruction(args: &[String]) {
     let usage = "hopper manager instruction <manifest> <tag|name> | --program-id <program-id> [--rpc <url>] <tag|name>";
-    let (prog, consumed) = load_program_manifest_source(args, usage);
+    let (json, consumed) = load_program_manifest_text(args, usage);
+    let prog = load_program_manifest_from_json(&json);
     if args.len() <= consumed {
         eprintln!("Usage: {usage}");
         process::exit(1);
@@ -5293,7 +5375,22 @@ fn cmd_manager_instruction(args: &[String]) {
         }
     };
 
-    let ix = match prog.find_instruction(tag) {
+    let document = if json.contains("\"accountKeyForm\"") {
+        Some(
+            indexed_manifest::ManifestDocument::parse(&json).unwrap_or_else(|error| {
+                eprintln!("{error}");
+                process::exit(1)
+            }),
+        )
+    } else {
+        None
+    };
+    let forms = || document.iter().flat_map(|doc| doc.key_forms());
+    let packed = forms().find(|(_, _, packed_tag)| *packed_tag == tag);
+    let ix = match packed
+        .and_then(|(name, _, _)| prog.instructions.iter().find(|i| i.name == name))
+        .or_else(|| prog.find_instruction(tag))
+    {
         Some(ix) => ix,
         None => {
             eprintln!("No instruction with tag {}", tag);
@@ -5301,7 +5398,10 @@ fn cmd_manager_instruction(args: &[String]) {
         }
     };
 
-    println!("=== Instruction: {} (tag {}) ===", ix.name, ix.tag);
+    println!("=== Instruction: {} (tag {}) ===", ix.name, tag);
+    if let Some((_, argument, form_tag)) = forms().find(|(name, _, _)| *name == ix.name) {
+        println!("  Account-key form uses tag {form_tag} for {argument}. Selector 0 consumes the trailing account. Other values refer to one-based instruction account positions.");
+    }
     println!();
 
     if !ix.accounts.is_empty() {
@@ -5337,7 +5437,12 @@ fn cmd_manager_instruction(args: &[String]) {
     }
 
     if !ix.args.is_empty() {
-        println!("  Arguments ({}):", ix.args.len());
+        let label = if packed.is_some() {
+            "Logical arguments"
+        } else {
+            "Arguments"
+        };
+        println!("  {label} ({}):", ix.args.len());
         for arg in ix.args.iter() {
             println!(
                 "    {:20} : {} ({} bytes)",

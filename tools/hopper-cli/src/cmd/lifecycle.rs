@@ -544,6 +544,9 @@ pub fn cmd_build(args: &[String]) {
                     Ok(command_args) => run_cargo_command(&workspace_root, &command_args),
                     Err(err) => {
                         eprintln!("hopper build failed: {err}");
+                        if !watch_mode {
+                            process::exit(1);
+                        }
                         return;
                     }
                 }
@@ -2222,6 +2225,7 @@ fn print_build_usage() {
     eprintln!("Common cargo args that pass through:");
     eprintln!("  --features <NAME[,NAME]>   enable cargo features");
     eprintln!("  --no-default-features      disable the package's default features");
+    eprintln!("  --arch v3                  target sBPF v3 (SBF mode)");
     eprintln!("  --release                  build with optimisations (host mode only)");
     eprintln!("  -p, --package <NAME>       build a specific workspace member");
     eprintln!();

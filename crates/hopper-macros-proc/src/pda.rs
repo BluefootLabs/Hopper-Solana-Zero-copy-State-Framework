@@ -29,13 +29,18 @@ impl Parse for LiteralPda {
     }
 }
 
-fn derive(input: &LiteralPda) -> syn::Result<([u8; 32], u8)> {
+pub(crate) fn program_bytes(literal: &LitStr) -> syn::Result<[u8; 32]> {
     let invalid_program =
-        || syn::Error::new(input.program.span(), "expected a 32-byte base58 program ID");
-    let program = bs58::decode(input.program.value())
+        || syn::Error::new(literal.span(), "expected a 32-byte base58 program ID");
+    bs58::decode(literal.value())
         .into_vec()
-        .map_err(|_| invalid_program())?;
-    let program: [u8; 32] = program.try_into().map_err(|_| invalid_program())?;
+        .map_err(|_| invalid_program())?
+        .try_into()
+        .map_err(|_| invalid_program())
+}
+
+fn derive(input: &LiteralPda) -> syn::Result<([u8; 32], u8)> {
+    let program = program_bytes(&input.program)?;
     if input.seeds.len() >= 16 {
         return Err(syn::Error::new(
             input.seeds[15].span(),

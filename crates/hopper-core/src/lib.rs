@@ -68,6 +68,8 @@ pub mod field_map;
 pub mod invariant;
 pub mod manifest;
 pub mod math;
+pub mod once;
+pub mod placement;
 pub mod segment_map;
 pub mod state;
 pub mod sysvar;

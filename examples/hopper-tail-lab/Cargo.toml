@@ -20,6 +20,10 @@ solana-pubkey = "=4.2.1"
 
 [features]
 default = []
+# Rebuild the two-setter control for tests/cu.rs.
+bench-sequential-rewrite = []
+# Compare the previous two-step lookup and append with the generated unique edit.
+bench-separate-lookup = []
 
 [lints]
 workspace = true

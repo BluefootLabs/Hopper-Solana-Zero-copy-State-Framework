@@ -144,16 +144,14 @@ macro_rules! program_entrypoint {
 ///
 /// Uses the SVM's second entrypoint register (`r2`), which carries a
 /// direct pointer to instruction data under [SIMD-0321], letting the
-/// entrypoint skip locating the instruction tail. Measured honestly
-/// (2026-07-21, post the 2026-07-07 fused single-pass walk): the fused
-/// scanning entrypoint already hops records by their `data_len` headers
+/// entrypoint skip locating the instruction tail. The scanning
+/// entrypoint already hops records by their `data_len` headers
 /// without touching account data, so on programs whose accounts fit the
-/// declared maximum the r2 path is CU-neutral (+/- 2 CU in controlled
-/// A/Bs) and costs ~368 bytes for carrying both paths. The historical
-/// "~30-40 CU" figure described the pre-fusion two-pass scanner. The r2
-/// path earns its keep as the base of the SIMD-0449 O(1) account-pointer
-/// table, and for instructions whose transaction carries many more
-/// accounts than the program materializes.
+/// declared maximum the r2 path measured CU-neutral (+/- 2 CU in A/B
+/// runs on 2026-07-21) and costs ~368 bytes for carrying both paths. The
+/// r2 path earns its keep as the base of the SIMD-0449 O(1)
+/// account-pointer table, and for instructions whose transaction carries
+/// many more accounts than the program materializes.
 ///
 /// # Feature gating (`simd-0321`)
 ///
@@ -319,17 +317,25 @@ macro_rules! fast_entrypoint {
 }
 
 /// Declare the canonical lazy program entrypoint that defers account parsing.
+///
+/// The loader passes the instruction-data pointer in VM register `r2`
+/// (SIMD-0321, active on mainnet-beta, devnet and testnet), so reading the
+/// instruction or the program ID visits no account record. A loader without
+/// that ABI leaves `r2` zero, and the context then walks the account records
+/// on first access.
 #[macro_export]
 macro_rules! hopper_lazy_entrypoint {
     ( $process:expr ) => {
         /// # Safety
         ///
-        /// Called by the Solana runtime; `input` is a valid BPF input buffer.
+        /// The loader must supply a valid input frame. Its second argument is
+        /// the SIMD-0321 instruction-data pointer, or zero without that ABI.
         #[no_mangle]
-        pub unsafe extern "C" fn entrypoint(input: *mut u8) -> u64 {
-            // SAFETY: `input` is the loader's input buffer (the entrypoint's
-            // contract), which is what `lazy_deserialize` requires.
-            let mut ctx = unsafe { $crate::lazy::lazy_deserialize(input) };
+        pub unsafe extern "C" fn entrypoint(input: *mut u8, ix_data: *const u8) -> u64 {
+            // SAFETY: the loader supplies the frame and either its
+            // instruction-data pointer or zero.
+            let mut ctx =
+                unsafe { $crate::lazy::lazy_deserialize_with_instruction_data(input, ix_data) };
             match $process(&mut ctx) {
                 Ok(()) => $crate::SUCCESS,
                 Err(error) => $crate::entrypoint::err_to_u64(error),

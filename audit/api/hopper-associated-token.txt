@@ -62,3 +62,9 @@ pub struct hopper_associated_token::instructions::Create<'a> {}
 pub struct hopper_associated_token::instructions::CreateIdempotent<'a> {}
 pub struct hopper_associated_token::instructions::RecoverNested<'a> {}
 pub use hopper_associated_token::ATA_PROGRAM_ID = hopper_solana::constants::ATA_PROGRAM_ID
+pub use hopper_associated_token::derive_ata = hopper_solana::ata::derive_ata
+pub use hopper_associated_token::derive_ata_2022 = hopper_solana::ata::derive_ata_2022
+pub use hopper_associated_token::derive_ata_for_program = hopper_solana::ata::derive_ata_for_program
+pub use hopper_associated_token::verify_ata = hopper_solana::ata::verify_ata
+pub use hopper_associated_token::verify_ata_2022 = hopper_solana::ata::verify_ata_2022
+pub use hopper_associated_token::verify_ata_any = hopper_solana::ata::verify_ata_any

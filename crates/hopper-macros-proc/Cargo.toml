@@ -17,11 +17,14 @@ categories = ["no-std", "development-tools::procedural-macro-helpers"]
 proc-macro = true
 
 [dependencies]
-syn = { version = "2", features = ["full", "extra-traits"] }
+hopper-core = { workspace = true }
+hopper-schema = { workspace = true, default-features = false, features = ["fact-json"] }
+syn = { version = "2", features = ["full", "extra-traits", "visit"] }
 quote = "1"
 proc-macro2 = "1"
 sha2 = "0.10"
 serde_json = "1"
+serde = { version = "1", features = ["derive"] }
 # Host-only expansion, compatible with the older SBF toolchain's host Rust.
 bs58 = "0.5"
 curve25519-dalek = { version = "4", default-features = false, features = ["alloc"] }

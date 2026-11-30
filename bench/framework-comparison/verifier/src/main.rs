@@ -13,7 +13,7 @@
 //!
 //! ```text
 //! framework-verifier --so <PATH> --program-id <BASE58> --case <hello|counter>
-//!                    [--hello-data <HEX>] [--expect-log <TEXT>]
+//!                    [--hello-data <HEX>] [--hello-accounts <1..=64>] [--expect-log <TEXT>]
 //!                    [--initialize-data <HEX>] [--increment-data <HEX>]
 //!                    [--initialize-takes-bump]
 //!                    [--account-size <N>] [--account-discriminator <HEX>]
@@ -67,11 +67,13 @@ fn main() {
 
     match arguments.case.as_str() {
         "hello" => {
-            let result = process(
-                &mollusk,
-                &hello_instruction(&program_id, &arguments.hello_data),
-                &[(
-                    Pubkey::new_from_array(AUTHORITY_SEED),
+            let mut accounts = Vec::new();
+            let mut metas = Vec::new();
+            for index in 1..=arguments.hello_accounts {
+                let key = Pubkey::new_from_array([index; 32]);
+                metas.push(AccountMeta::new_readonly(key, index == 1));
+                accounts.push((
+                    key,
                     Account {
                         lamports: 1_000_000,
                         data: vec![],
@@ -79,8 +81,10 @@ fn main() {
                         executable: false,
                         rent_epoch: 0,
                     },
-                )],
-            );
+                ));
+            }
+            let instruction = Instruction::new_with_bytes(program_id, &arguments.hello_data, metas);
+            let result = process(&mollusk, &instruction, &accounts);
             steps.push(step(
                 "hello",
                 &result,
@@ -192,6 +196,7 @@ struct Arguments {
     program_id: String,
     case: String,
     hello_data: Vec<u8>,
+    hello_accounts: u8,
     initialize_data: Vec<u8>,
     increment_data: Vec<u8>,
     initialize_takes_bump: bool,
@@ -209,6 +214,7 @@ impl Arguments {
             program_id: String::new(),
             case: "hello".to_owned(),
             hello_data: Vec::new(),
+            hello_accounts: 1,
             initialize_data: Vec::new(),
             increment_data: Vec::new(),
             initialize_takes_bump: false,
@@ -230,6 +236,13 @@ impl Arguments {
                 "--program-id" => arguments.program_id = value(),
                 "--case" => arguments.case = value(),
                 "--hello-data" => arguments.hello_data = decode_hex(&value()),
+                "--hello-accounts" => {
+                    arguments.hello_accounts = value()
+                        .parse::<u8>()
+                        .ok()
+                        .filter(|n| (1..=64).contains(n))
+                        .unwrap_or_else(|| fail("--hello-accounts needs an integer in 1..=64"));
+                }
                 "--initialize-data" => arguments.initialize_data = decode_hex(&value()),
                 "--increment-data" => arguments.increment_data = decode_hex(&value()),
                 "--initialize-takes-bump" => arguments.initialize_takes_bump = true,
@@ -335,18 +348,6 @@ fn logs(mollusk: &Mollusk) -> Vec<String> {
         .as_ref()
         .map(|logger| logger.borrow().get_recorded_content().to_vec())
         .unwrap_or_default()
-}
-
-/// The addressed user is the first instruction account in every framework.
-fn hello_instruction(program_id: &Pubkey, data: &[u8]) -> Instruction {
-    Instruction::new_with_bytes(
-        *program_id,
-        data,
-        vec![AccountMeta::new_readonly(
-            Pubkey::new_from_array(AUTHORITY_SEED),
-            true,
-        )],
-    )
 }
 
 /// Asserts `initialize` left the account the layout describes: the expected

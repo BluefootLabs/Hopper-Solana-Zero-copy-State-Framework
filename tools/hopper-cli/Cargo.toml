@@ -18,7 +18,8 @@ name = "hopper"
 path = "src/main.rs"
 
 [dependencies]
-hopper-schema = { workspace = true, features = ["receipt", "policy"] }
+hopper-core = { workspace = true }
+hopper-schema = { workspace = true, features = ["receipt", "policy", "fact-json"] }
 hopper-manager = { workspace = true }
 # The independent effect verifier powers `hopper verify --effects` (the C7
 # release gate). `cli` pulls the offline evidence-bundle parser; the CLI is

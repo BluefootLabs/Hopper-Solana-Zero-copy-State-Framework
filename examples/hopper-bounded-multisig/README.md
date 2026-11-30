@@ -89,6 +89,31 @@ Run the compiled suite with `HOPPER_MULTISIG_SBF` and `HOPPER_TREASURY_SBF` set:
 cargo test -p hopper-framework-verifier --test governance_sbf -- --ignored --nocapture
 ```
 
+## Measure a membership removal
+
+The `multisig_remove_member_cost` fixture initializes three distinct members with a threshold of two. It submits the same two approvals to remove the first, middle, or last member, starting each case from the same state. A fourth call asks to remove an absent member and must return `InvalidArgument`. The verifier checks every returned account, including the policy epoch, the ordered membership list, the reserved bytes, and all lamport balances. Both direct-mapping feature gates are required.
+
+The November 27, 2026 local Mollusk 0.15.1 comparison used cargo-build-sbf 4.4.0, platform-tools v1.57, and the workspace release profile for both sBPF v3 builds.
+
+| Requested member | Previous generator (CU) | Single-pass remover (CU) |
+| --- | ---: | ---: |
+| First | 1,363 | 1,275 |
+| Middle | 1,390 | 1,292 |
+| Last | 1,417 | 1,309 |
+| Absent, rejected | 1,110 | 1,116 |
+
+The control ELF was 58,160 bytes with SHA-256 `c4c9449bdf29dac4f3bb3faa290322e7bc491e330d951e6d750c654591fd5070`. The candidate was 57,368 bytes with SHA-256 `d5d22938faab07a080829c4d8f233c652db5fd4ac9155f2c4d982acb5ab753cc`. These counts include authorization and the example’s membership policy. The example rejects an absent member before calling the generated remover.
+
+From the framework checkout, run:
+
+```powershell
+cargo build-sbf --arch v3 --manifest-path examples/hopper-bounded-multisig/Cargo.toml --sbf-out-dir target/removal/candidate
+$env:HOPPER_MULTISIG_SBF = "$PWD/target/removal/candidate/hopper_bounded_multisig.so"
+cargo test --locked -p hopper-framework-verifier --test governance_sbf multisig_remove_member_cost -- --ignored --nocapture
+```
+
+To compare revisions, keep both ELFs and run the same verifier with the full path of each ELF in `HOPPER_MULTISIG_SBF`.
+
 ## Finalized devnet validation
 
 The September 26 run finalized 44 transactions across this multisig, the
