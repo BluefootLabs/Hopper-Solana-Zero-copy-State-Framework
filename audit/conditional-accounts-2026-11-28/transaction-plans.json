@@ -1,0 +1,934 @@
+{
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "escrowProgram": "7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq",
+  "lighthouse": "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95",
+  "comparisons": {
+    "unguarded": [
+      {
+        "name": "ten",
+        "slot": 527214460,
+        "credit": 10,
+        "units": 150
+      },
+      {
+        "name": "eleven",
+        "slot": 527214460,
+        "credit": 11,
+        "units": 150
+      }
+    ],
+    "ten": {
+      "minimalGrants": [
+        "ten"
+      ],
+      "blockhash": "HsVMS2bqBsT1yoV1d224fEeKTxRZztGvmft5hr13VrDa",
+      "results": [
+        {
+          "status": "passed",
+          "name": "ten",
+          "accounts": [
+            {
+              "address": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "11111111111111111111111111111111",
+              "signer": false,
+              "writable": false
+            }
+          ],
+          "slot": 527214461,
+          "unitsConsumed": 6232,
+          "messageSha256": "757a786d9c22fb5f611d38bc4281387032af8e4db114f8028bdcb85d65d30693"
+        },
+        {
+          "status": "rejected",
+          "name": "eleven",
+          "slot": 527214461,
+          "error": {
+            "InstructionError": [
+              2,
+              {
+                "Custom": 6001
+              }
+            ]
+          },
+          "logs": [
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+            "Program log: Instruction: AssertAccountInfo",
+            "Program log: Result (Passed): Some(2000000) == Some(2000000)",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 3041 of 403000 compute units",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success",
+            "Program 11111111111111111111111111111111 invoke [1]",
+            "Program 11111111111111111111111111111111 success",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+            "Program log: Instruction: AssertAccountInfo",
+            "Program log: Result (Failed): Some(2000011) == Some(2000010)",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 3073 of 399809 compute units",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 failed: custom program error: 0x1771"
+          ]
+        },
+        {
+          "status": "rejected",
+          "name": "eleven-extra-write",
+          "slot": 527214461,
+          "error": {
+            "InstructionError": [
+              3,
+              {
+                "Custom": 6001
+              }
+            ]
+          },
+          "logs": [
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+            "Program log: Instruction: AssertAccountInfo",
+            "Program log: Result (Passed): Some(2000000) == Some(2000000)",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 3041 of 406000 compute units",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success",
+            "Program 11111111111111111111111111111111 invoke [1]",
+            "Program 11111111111111111111111111111111 success",
+            "Program 11111111111111111111111111111111 invoke [1]",
+            "Program 11111111111111111111111111111111 success",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+            "Program log: Instruction: AssertAccountInfo",
+            "Program log: Result (Failed): Some(2000011) == Some(2000010)",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 3073 of 402659 compute units",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 failed: custom program error: 0x1771"
+          ]
+        }
+      ]
+    },
+    "eleven": {
+      "minimalGrants": [
+        "eleven"
+      ],
+      "blockhash": "Gns2rowkVBKwtLk28mYBQ1MUEgsLxKuc2ecb6gvo2GxF",
+      "results": [
+        {
+          "status": "rejected",
+          "name": "ten",
+          "slot": 527214461,
+          "error": {
+            "InstructionError": [
+              2,
+              {
+                "Custom": 6001
+              }
+            ]
+          },
+          "logs": [
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+            "Program log: Instruction: AssertAccountInfo",
+            "Program log: Result (Passed): Some(2000000) == Some(2000000)",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 3041 of 403000 compute units",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success",
+            "Program 11111111111111111111111111111111 invoke [1]",
+            "Program 11111111111111111111111111111111 success",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+            "Program log: Instruction: AssertAccountInfo",
+            "Program log: Result (Failed): Some(2000010) == Some(2000011)",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 3073 of 399809 compute units",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 failed: custom program error: 0x1771"
+          ]
+        },
+        {
+          "status": "passed",
+          "name": "eleven",
+          "accounts": [
+            {
+              "address": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "11111111111111111111111111111111",
+              "signer": false,
+              "writable": false
+            }
+          ],
+          "slot": 527214461,
+          "unitsConsumed": 6232,
+          "messageSha256": "a62c527f4fc72f6ed4151631a22ee23e2ddee1b1360cf3c327abdacf94e89613"
+        },
+        {
+          "status": "passed",
+          "name": "eleven-extra-write",
+          "accounts": [
+            {
+              "address": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "FqcbzF4pCf5rzpLvk1Ht6nEX26SHEVpKoyQYgcLahDAB",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "11111111111111111111111111111111",
+              "signer": false,
+              "writable": false
+            }
+          ],
+          "slot": 527214461,
+          "unitsConsumed": 6382,
+          "messageSha256": "903e956ba60c966d86eb09be97e7177020cedeaf92a8262e76e3d66ac1a1b22d"
+        }
+      ]
+    },
+    "escrowExact": {
+      "minimalGrants": [
+        "make-take-narrow",
+        "make-take-broad"
+      ],
+      "blockhash": "2MKxbH5ba1SZPse6ye1pmCip5YVFmzLzjwYs1EyfzvWD",
+      "results": [
+        {
+          "status": "passed",
+          "name": "make-take-narrow",
+          "accounts": [
+            {
+              "address": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "DjDctY2pJ86iiqhmuy8C3mnsTF1paeCQeco4ZB5vmcDe",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "DA8Yz3VhDjiurYpUBcBnq86QGG5Qe13oY3quHgCeVgKX",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd",
+              "signer": true,
+              "writable": false
+            },
+            {
+              "address": "JBXSoSG6A5XNxzD6pWcHPkAUtQb63gpWFhvULNPo5E42",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "DL6y8keXRddvfrdNUP2vj9nTuW6vR5awuEXGQZ6k3Z63",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "DFu21zKzXW7XC1E6eQHSGJLwT2VHdzanavZAKBAdsY6h",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "J11JczR8uC4SjarxCyMFXxTmRPu1pF1nNv7xA26gPwix",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "Bf2hq7LoYspaQfEQXQ4jttURWjye4XBTpkkPm6QQ15TJ",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "4EHzdKWbGPMHRTMbJbEL5Ygq7p2VtHXULrYfxrkbJev8",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "7gxGjwTUH6vkzV369jDyXDgZ5qVtXypLkYzWmA45SGDn",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "11111111111111111111111111111111",
+              "signer": false,
+              "writable": false
+            }
+          ],
+          "slot": 527214463,
+          "unitsConsumed": 23375,
+          "messageSha256": "12304e4cf4f4d515369e58e7453a9c56d72bed7e6bed194c589e809be2cdff03"
+        },
+        {
+          "status": "passed",
+          "name": "make-take-broad",
+          "accounts": [
+            {
+              "address": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "DjDctY2pJ86iiqhmuy8C3mnsTF1paeCQeco4ZB5vmcDe",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "DA8Yz3VhDjiurYpUBcBnq86QGG5Qe13oY3quHgCeVgKX",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd",
+              "signer": true,
+              "writable": false
+            },
+            {
+              "address": "JBXSoSG6A5XNxzD6pWcHPkAUtQb63gpWFhvULNPo5E42",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "DL6y8keXRddvfrdNUP2vj9nTuW6vR5awuEXGQZ6k3Z63",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "DFu21zKzXW7XC1E6eQHSGJLwT2VHdzanavZAKBAdsY6h",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "J11JczR8uC4SjarxCyMFXxTmRPu1pF1nNv7xA26gPwix",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "Bf2hq7LoYspaQfEQXQ4jttURWjye4XBTpkkPm6QQ15TJ",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "4EHzdKWbGPMHRTMbJbEL5Ygq7p2VtHXULrYfxrkbJev8",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "7gxGjwTUH6vkzV369jDyXDgZ5qVtXypLkYzWmA45SGDn",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "11111111111111111111111111111111",
+              "signer": false,
+              "writable": false
+            }
+          ],
+          "slot": 527214463,
+          "unitsConsumed": 23459,
+          "messageSha256": "cf6e2c5c77016574fa206faf01558424b80e9ec50b2cdd5c4b1b40ddd1d651ae"
+        },
+        {
+          "status": "rejected",
+          "name": "make-take-plus-one",
+          "slot": 527214463,
+          "error": {
+            "InstructionError": [
+              5,
+              {
+                "Custom": 6001
+              }
+            ]
+          },
+          "logs": [
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+            "Program log: Instruction: AssertTokenAccount",
+            "Program log: Result (Passed): Some(2000) == Some(2000)",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 2948 of 1400000 compute units",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+            "Program log: Instruction: AssertTokenAccount",
+            "Program log: Result (Passed): Some(1000) == Some(1000)",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 2948 of 1397052 compute units",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success",
+            "Program 7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq invoke [1]",
+            "Program 11111111111111111111111111111111 invoke [2]",
+            "Program 11111111111111111111111111111111 success",
+            "Program 11111111111111111111111111111111 invoke [2]",
+            "Program 11111111111111111111111111111111 success",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 233 of 1389372 compute units",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 105 of 1388018 compute units",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+            "Program 7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq consumed 6207 of 1394104 compute units",
+            "Program 7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq success",
+            "Program 7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq invoke [1]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 105 of 1385279 compute units",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 105 of 1384027 compute units",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 118 of 1382740 compute units",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+            "Program 7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq consumed 5376 of 1387897 compute units",
+            "Program 7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq success",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [1]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 105 of 1382521 compute units",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+            "Program log: Instruction: AssertTokenAccount",
+            "Program log: Result (Failed): Some(4001) == Some(4000)",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 2980 of 1382416 compute units",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 failed: custom program error: 0x1771"
+          ]
+        }
+      ]
+    },
+    "escrowExtra": {
+      "minimalGrants": [
+        "make-take-plus-one"
+      ],
+      "blockhash": "2MKxbH5ba1SZPse6ye1pmCip5YVFmzLzjwYs1EyfzvWD",
+      "results": [
+        {
+          "status": "rejected",
+          "name": "make-take-narrow",
+          "slot": 527214463,
+          "error": {
+            "InstructionError": [
+              4,
+              {
+                "Custom": 6001
+              }
+            ]
+          },
+          "logs": [
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+            "Program log: Instruction: AssertTokenAccount",
+            "Program log: Result (Passed): Some(2000) == Some(2000)",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 2948 of 1200000 compute units",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+            "Program log: Instruction: AssertTokenAccount",
+            "Program log: Result (Passed): Some(1000) == Some(1000)",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 2948 of 1197052 compute units",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success",
+            "Program 7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq invoke [1]",
+            "Program 11111111111111111111111111111111 invoke [2]",
+            "Program 11111111111111111111111111111111 success",
+            "Program 11111111111111111111111111111111 invoke [2]",
+            "Program 11111111111111111111111111111111 success",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 233 of 1189372 compute units",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 105 of 1188018 compute units",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+            "Program 7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq consumed 6207 of 1194104 compute units",
+            "Program 7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq success",
+            "Program 7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq invoke [1]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 105 of 1185279 compute units",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 105 of 1184027 compute units",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 118 of 1182740 compute units",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+            "Program 7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq consumed 5376 of 1187897 compute units",
+            "Program 7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq success",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+            "Program log: Instruction: AssertTokenAccount",
+            "Program log: Result (Failed): Some(4000) == Some(4001)",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 2980 of 1182521 compute units",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 failed: custom program error: 0x1771"
+          ]
+        },
+        {
+          "status": "rejected",
+          "name": "make-take-broad",
+          "slot": 527214463,
+          "error": {
+            "InstructionError": [
+              4,
+              {
+                "Custom": 6001
+              }
+            ]
+          },
+          "logs": [
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+            "Program log: Instruction: AssertTokenAccount",
+            "Program log: Result (Passed): Some(2000) == Some(2000)",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 2948 of 1200000 compute units",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+            "Program log: Instruction: AssertTokenAccount",
+            "Program log: Result (Passed): Some(1000) == Some(1000)",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 2948 of 1197052 compute units",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success",
+            "Program 7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq invoke [1]",
+            "Program 11111111111111111111111111111111 invoke [2]",
+            "Program 11111111111111111111111111111111 success",
+            "Program 11111111111111111111111111111111 invoke [2]",
+            "Program 11111111111111111111111111111111 success",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 233 of 1189372 compute units",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 105 of 1188018 compute units",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+            "Program 7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq consumed 6207 of 1194104 compute units",
+            "Program 7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq success",
+            "Program 7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq invoke [1]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 105 of 1185195 compute units",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 105 of 1183943 compute units",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 118 of 1182656 compute units",
+            "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+            "Program 7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq consumed 5460 of 1187897 compute units",
+            "Program 7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq success",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+            "Program log: Instruction: AssertTokenAccount",
+            "Program log: Result (Failed): Some(4000) == Some(4001)",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 2980 of 1182437 compute units",
+            "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 failed: custom program error: 0x1771"
+          ]
+        },
+        {
+          "status": "passed",
+          "name": "make-take-plus-one",
+          "accounts": [
+            {
+              "address": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "DjDctY2pJ86iiqhmuy8C3mnsTF1paeCQeco4ZB5vmcDe",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "DA8Yz3VhDjiurYpUBcBnq86QGG5Qe13oY3quHgCeVgKX",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd",
+              "signer": true,
+              "writable": false
+            },
+            {
+              "address": "JBXSoSG6A5XNxzD6pWcHPkAUtQb63gpWFhvULNPo5E42",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "DL6y8keXRddvfrdNUP2vj9nTuW6vR5awuEXGQZ6k3Z63",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "DFu21zKzXW7XC1E6eQHSGJLwT2VHdzanavZAKBAdsY6h",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "J11JczR8uC4SjarxCyMFXxTmRPu1pF1nNv7xA26gPwix",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "7h4y5dXibeAz74245hZYgBE9zLxdeqhBYL1AsaWh7ZDq",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "Bf2hq7LoYspaQfEQXQ4jttURWjye4XBTpkkPm6QQ15TJ",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "4EHzdKWbGPMHRTMbJbEL5Ygq7p2VtHXULrYfxrkbJev8",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "7gxGjwTUH6vkzV369jDyXDgZ5qVtXypLkYzWmA45SGDn",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "11111111111111111111111111111111",
+              "signer": false,
+              "writable": false
+            }
+          ],
+          "slot": 527214463,
+          "unitsConsumed": 23480,
+          "messageSha256": "5e11f8bca75948f215833c7b84a727e422293a6e9762fc1a96cfb09bbf61e3f8"
+        }
+      ]
+    }
+  },
+  "signedChoice": {
+    "minimalGrants": [
+      "eleven"
+    ],
+    "blockhash": "FPTyaMZoVG7UKu1gxcwKnrwjffcxCWASLSDAo5NFARk9",
+    "results": [
+      {
+        "status": "rejected",
+        "name": "ten",
+        "slot": 527214472,
+        "error": {
+          "InstructionError": [
+            2,
+            {
+              "Custom": 6001
+            }
+          ]
+        },
+        "logs": [
+          "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+          "Program log: Instruction: AssertAccountInfo",
+          "Program log: Result (Passed): Some(2000000) == Some(2000000)",
+          "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 3041 of 403000 compute units",
+          "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success",
+          "Program 11111111111111111111111111111111 invoke [1]",
+          "Program 11111111111111111111111111111111 success",
+          "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+          "Program log: Instruction: AssertAccountInfo",
+          "Program log: Result (Failed): Some(2000010) == Some(2000011)",
+          "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 3073 of 399809 compute units",
+          "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 failed: custom program error: 0x1771"
+        ]
+      },
+      {
+        "status": "passed",
+        "name": "eleven",
+        "accounts": [
+          {
+            "address": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+            "signer": true,
+            "writable": true
+          },
+          {
+            "address": "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+            "signer": true,
+            "writable": true
+          },
+          {
+            "address": "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd",
+            "signer": false,
+            "writable": true
+          },
+          {
+            "address": "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95",
+            "signer": false,
+            "writable": false
+          },
+          {
+            "address": "11111111111111111111111111111111",
+            "signer": false,
+            "writable": false
+          }
+        ],
+        "slot": 527214472,
+        "unitsConsumed": 6232,
+        "messageSha256": "1b511e62fc111a04a21605d87dd015a4c45e585edc7fd4c075540af20b4100e3"
+      },
+      {
+        "status": "passed",
+        "name": "eleven-extra-write",
+        "accounts": [
+          {
+            "address": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+            "signer": true,
+            "writable": true
+          },
+          {
+            "address": "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+            "signer": true,
+            "writable": true
+          },
+          {
+            "address": "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd",
+            "signer": false,
+            "writable": true
+          },
+          {
+            "address": "FqcbzF4pCf5rzpLvk1Ht6nEX26SHEVpKoyQYgcLahDAB",
+            "signer": false,
+            "writable": true
+          },
+          {
+            "address": "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95",
+            "signer": false,
+            "writable": false
+          },
+          {
+            "address": "11111111111111111111111111111111",
+            "signer": false,
+            "writable": false
+          }
+        ],
+        "slot": 527214472,
+        "unitsConsumed": 6382,
+        "messageSha256": "6fee8744ceca7d9d539fce0058d9bc9434e5ccdba46eaeb191b8752135ba32d8"
+      }
+    ]
+  },
+  "wrong": {
+    "signature": "4dtPahBcPYEmHa5QwW4T9matgmWEQoGbQABUsWKVw88siSyCRHinNSnFb3iHf7PcRwTfzeuUr3irnqE6nvpt9SzJ",
+    "version": 0,
+    "slot": 527214468,
+    "error": {
+      "InstructionError": [
+        2,
+        {
+          "Custom": 6001
+        }
+      ]
+    },
+    "fee": 10000,
+    "units": 6264,
+    "messageSha256": "587cf140daeb262bfe38b1abc9387a1810ab438a4a897ceceea074566d11be5a",
+    "preBalances": [
+      403514921,
+      20000000,
+      2000000,
+      1770541440,
+      1
+    ],
+    "postBalances": [
+      403504921,
+      20000000,
+      2000000,
+      1770541440,
+      1
+    ],
+    "keys": [
+      "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+      "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+      "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd",
+      "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95",
+      "11111111111111111111111111111111"
+    ],
+    "logs": [
+      "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+      "Program log: Instruction: AssertAccountInfo",
+      "Program log: Result (Passed): Some(2000000) == Some(2000000)",
+      "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 3041 of 403000 compute units",
+      "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success",
+      "Program 11111111111111111111111111111111 invoke [1]",
+      "Program 11111111111111111111111111111111 success",
+      "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+      "Program log: Instruction: AssertAccountInfo",
+      "Program log: Result (Failed): Some(2000010) == Some(2000011)",
+      "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 3073 of 399809 compute units",
+      "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 failed: custom program error: 0x1771"
+    ],
+    "wireBase64": "ArXcL5YwWUGaUEv47jauqPzubkHv22Q1FZNV0yBfPm/dAwuW8E2UiddFg12Bd7KrAhHcgDWVFYILBFWA/mXlLA9mA7BNjCMh/XcPvKtgRK5i0wUGlyPDkTb1rrx1y4w5jqzNjqOV5Z54QPt3utAneAtwfZY6a+ecW2p0rjKsjpULgAIAAgU5iL/XV7d7w+EPFflcLgRJBGwlPtOVbpY8q2mM9QYvYUo8aJI0+XJ2wcUcKtK32ffl6WrJ6Zmm8UajAqord4KuVeV73PZ+2b6KZZ9DFypezaAD771qZgnK9Y6idZI42HoE3615Yv+x3ZJdCp+15tAM5hlbqLs6kf0H75hgxel7uAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFBC9ULeRAj8fgx/X5gTMi7Hljpfm3eya6TJRT8923poDAwECDAUBAICEHgAAAAAAAAQCAQIMAgAAAAoAAAAAAAAAAwECDAUBAIuEHgAAAAAAAAA="
+  },
+  "selected": {
+    "signature": "2vHaNgK6VGHWaTMEUyFuX2JYAYHtVgEwF6RS2S62AAy3PGeHXiS1WPHmU7u3oNCqRStperaN1SsS7eioiwrZGgRV",
+    "version": 0,
+    "slot": 527214476,
+    "error": null,
+    "fee": 10000,
+    "units": 6232,
+    "messageSha256": "1b511e62fc111a04a21605d87dd015a4c45e585edc7fd4c075540af20b4100e3",
+    "preBalances": [
+      403504921,
+      20000000,
+      2000000,
+      1770541440,
+      1
+    ],
+    "postBalances": [
+      403494921,
+      19999989,
+      2000011,
+      1770541440,
+      1
+    ],
+    "keys": [
+      "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+      "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+      "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd",
+      "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95",
+      "11111111111111111111111111111111"
+    ],
+    "logs": [
+      "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+      "Program log: Instruction: AssertAccountInfo",
+      "Program log: Result (Passed): Some(2000000) == Some(2000000)",
+      "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 3041 of 403000 compute units",
+      "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success",
+      "Program 11111111111111111111111111111111 invoke [1]",
+      "Program 11111111111111111111111111111111 success",
+      "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+      "Program log: Instruction: AssertAccountInfo",
+      "Program log: Result (Passed): Some(2000011) == Some(2000011)",
+      "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 3041 of 399809 compute units",
+      "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success"
+    ],
+    "wireBase64": "Al/3+HUQPVWZOW6OWjgSzNtR7pHBdAHbWZvN2JYu2Mtn9WwWzufCPJbzNs/tlsFxJf0nen95wB76fejjgcwwIAA8AhzQI8rs5LhpqPdHGv4/v98QFHoYBiOYoZwIDkYo+xSVfwnnpf92Y0f0hGlQhT496LV3kU7Q+cWQOYzfjiACgAIAAgU5iL/XV7d7w+EPFflcLgRJBGwlPtOVbpY8q2mM9QYvYUo8aJI0+XJ2wcUcKtK32ffl6WrJ6Zmm8UajAqord4KuVeV73PZ+2b6KZZ9DFypezaAD771qZgnK9Y6idZI42HoE3615Yv+x3ZJdCp+15tAM5hlbqLs6kf0H75hgxel7uAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1cTlX2tYLY87baDd0pTwLhMEZQnSlwkSLDAuNfmpdo4DAwECDAUBAICEHgAAAAAAAAQCAQIMAgAAAAsAAAAAAAAAAwECDAUBAIuEHgAAAAAAAAA="
+  },
+  "restored": {
+    "signature": "511EiDuQmCxDdhJT4Md3vfGwmB7tUTxh72sfzZBKuhAh5B7xx1Z3Jy5puitX2CZ28owKjwTeiiUq4N13X8HqLTWL",
+    "version": 0,
+    "slot": 527214520,
+    "error": null,
+    "fee": 10000,
+    "units": 6230,
+    "messageSha256": "533e8288a50de592af7360e946efa08951d8ff97ca37061c03930c49ab02b7ab",
+    "preBalances": [
+      403494921,
+      2000011,
+      19999989,
+      1770541440,
+      1
+    ],
+    "postBalances": [
+      403484921,
+      2000000,
+      20000000,
+      1770541440,
+      1
+    ],
+    "keys": [
+      "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+      "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd",
+      "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+      "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95",
+      "11111111111111111111111111111111"
+    ],
+    "logs": [
+      "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+      "Program log: Instruction: AssertAccountInfo",
+      "Program log: Result (Passed): Some(2000011) == Some(2000011)",
+      "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 3040 of 403000 compute units",
+      "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success",
+      "Program 11111111111111111111111111111111 invoke [1]",
+      "Program 11111111111111111111111111111111 success",
+      "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 invoke [1]",
+      "Program log: Instruction: AssertAccountInfo",
+      "Program log: Result (Passed): Some(2000000) == Some(2000000)",
+      "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 consumed 3040 of 399810 compute units",
+      "Program L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95 success"
+    ],
+    "wireBase64": "AsgSTl3rgwvcfruvcHWiib7zLSbDMBQkNoSei8P8aJ8wbCRr69s5t+qt3vqfZcRQAyJBsUG+uk5xxL13Y/CyjwUSS60BZ55NX6JZSrfW6a6bfP3xufzCBj/rH10T0rVBVdgglDKD7T3DShBFRlHEgPVTxTfl+O+j7U14u/vVf3wPgAIAAgU5iL/XV7d7w+EPFflcLgRJBGwlPtOVbpY8q2mM9QYvYVXle9z2ftm+imWfQxcqXs2gA++9amYJyvWOonWSONh6SjxokjT5cnbBxRwq0rfZ9+XpasnpmabxRqMCqit3gq4E3615Yv+x3ZJdCp+15tAM5hlbqLs6kf0H75hgxel7uAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWfFQcXmGYMJUx8LTruUNzLoDTppNBxemr54fNIYo9S0DAwEBDAUBAIuEHgAAAAAAAAQCAQIMAgAAAAsAAAAAAAAAAwEBDAUBAICEHgAAAAAAAAA="
+  },
+  "restoredLamports": {
+    "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV": 20000000,
+    "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd": 2000000,
+    "FqcbzF4pCf5rzpLvk1Ht6nEX26SHEVpKoyQYgcLahDAB": 995000
+  }
+}

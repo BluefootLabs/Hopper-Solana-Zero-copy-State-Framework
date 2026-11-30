@@ -1,0 +1,291 @@
+{
+  "program": "G3pfUoRq9rNcJC3SpTphsNFBKhXFR4VNxN2AsDy82h2a",
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "cluster": "devnet",
+  "elfSha256": "eff61b6b19447517c2a7cd9595baaeb4ebbe1c4e9f54d51fb2c5e7411b1b6153",
+  "historicSourceCommit": "847a0b047b13ffb172c65dcd0f83019419a6428e",
+  "initialSlot": 527178939,
+  "finalSlot": 527179279,
+  "fixtureStateRestored": true,
+  "restoredAccounts": {
+    "maker": "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+    "taker": "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd",
+    "mint_a": "4EHzdKWbGPMHRTMbJbEL5Ygq7p2VtHXULrYfxrkbJev8",
+    "mint_b": "7gxGjwTUH6vkzV369jDyXDgZ5qVtXypLkYzWmA45SGDn",
+    "maker_a": "DFu21zKzXW7XC1E6eQHSGJLwT2VHdzanavZAKBAdsY6h",
+    "maker_b": "JBXSoSG6A5XNxzD6pWcHPkAUtQb63gpWFhvULNPo5E42",
+    "taker_a": "DL6y8keXRddvfrdNUP2vj9nTuW6vR5awuEXGQZ6k3Z63",
+    "taker_b": "J11JczR8uC4SjarxCyMFXxTmRPu1pF1nNv7xA26gPwix",
+    "state": "KTiNxQAHpukoRcm2PniAfFgvXmN53zhQ4NystCPLpVH",
+    "vault": "5LqGXmo22YZwEZtJKG8EM43XkTzXhWp2dUm3pwaowbDd"
+  },
+  "totalFeesLamports": 110000,
+  "steps": {
+    "make-0": {
+      "signature": "2q3PdPKGFoL2jmcFxjd1idMk8ZBrTCgqgr6361nRdgKKsxp4WVCrwVB48sUTRqq5W4KTBv5kpiPFSNJ2VUDY1kkG",
+      "slot": 527178958,
+      "computeUnits": 7522,
+      "feeLamports": 20000
+    },
+    "take-0": {
+      "signature": "4yx6T1f6d7JjUoWbZxM46jXqKY3QkHxZiDNZNVHRoVv2BAJT7BBBdnDxZujnGbJ2Mn61HCvjXqKmw1iKvKvFuwUr",
+      "slot": 527178968,
+      "computeUnits": 7253,
+      "feeLamports": 10000
+    },
+    "restore-a-0": {
+      "signature": "5sqfHdKYcdtP6e873xf3o6Gfpx1ujGkoL24PoKY9KXCUbThD6rrpqtsrwMAfSrZ6XLJXCo68gzuaT3Qyr92CxR28",
+      "slot": 527178976,
+      "computeUnits": 105,
+      "feeLamports": 10000
+    },
+    "restore-b-0": {
+      "signature": "YPrvUL8jZXzooY6Wwj6C4QSwBNeCq7EH6cTmV6DiVxLyvQdLtXx78LPZADDaGs8JxkAcJocNTx5MEJiGd5VrPVh",
+      "slot": 527178991,
+      "computeUnits": 105,
+      "feeLamports": 10000
+    },
+    "make-37": {
+      "signature": "4pf9GWGwsf3VSrCcLyqnKjkakcL241aUgnPsptQ7JZCLbVeLDDqTuf2Kn8HG1DiYpFgQaTwWZHk6qkga3cEKAQ2d",
+      "slot": 527179039,
+      "computeUnits": 7522,
+      "feeLamports": 20000
+    },
+    "donate-37": {
+      "signature": "65aqQDsR4uKA96T9K4oPVwgexuGARv7z22NFwb8ZW5Qa6X5pMLwYeFom2aegXd5zqbLEBkzcW5GHBMH2qA6Vd5b2",
+      "slot": 527179046,
+      "computeUnits": 105,
+      "feeLamports": 10000
+    },
+    "take-37": {
+      "signature": "kbJtVoX9mjVxHbX2AsvfMffNhF2h9y984P3ELEexfFonStYnALsGKM7xkSnYsiozNCrc9iMNwob6YbjhPpLhuid",
+      "slot": 527179054,
+      "computeUnits": 8490,
+      "feeLamports": 10000
+    },
+    "restore-a-37": {
+      "signature": "4uVWLL5sJcZfYMLAttoCjaGE7M7jzA7nNkcxZJL8AdbDuomaDFUGZjY9GGGZRX3jvsDyBEJFba8mSvp49jQsvbuo",
+      "slot": 527179063,
+      "computeUnits": 105,
+      "feeLamports": 10000
+    },
+    "restore-b-37": {
+      "signature": "RLf5pQPjzJhM4H6AipXJiKSgBuv45rEcQD5vCT14XTxcoCQe4ocPdhBiC3FZpgfMWH3frLVn7ERqqyLADrW88Je",
+      "slot": 527179068,
+      "computeUnits": 105,
+      "feeLamports": 10000
+    }
+  },
+  "takeMessageWithoutBlockhash": {
+    "accountKeys": [
+      "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+      "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd",
+      "KTiNxQAHpukoRcm2PniAfFgvXmN53zhQ4NystCPLpVH",
+      "5LqGXmo22YZwEZtJKG8EM43XkTzXhWp2dUm3pwaowbDd",
+      "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+      "DFu21zKzXW7XC1E6eQHSGJLwT2VHdzanavZAKBAdsY6h",
+      "DL6y8keXRddvfrdNUP2vj9nTuW6vR5awuEXGQZ6k3Z63",
+      "J11JczR8uC4SjarxCyMFXxTmRPu1pF1nNv7xA26gPwix",
+      "JBXSoSG6A5XNxzD6pWcHPkAUtQb63gpWFhvULNPo5E42",
+      "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "2cadQEWbUBGkpRJvMKPcLMGh5N1YvFcMHt1Bb766c3fw",
+      "4EHzdKWbGPMHRTMbJbEL5Ygq7p2VtHXULrYfxrkbJev8",
+      "7gxGjwTUH6vkzV369jDyXDgZ5qVtXypLkYzWmA45SGDn",
+      "G3pfUoRq9rNcJC3SpTphsNFBKhXFR4VNxN2AsDy82h2a"
+    ],
+    "header": {
+      "numReadonlySignedAccounts": 1,
+      "numReadonlyUnsignedAccounts": 5,
+      "numRequiredSignatures": 2
+    },
+    "instructions": [
+      {
+        "accounts": [
+          1,
+          2,
+          4,
+          10,
+          3,
+          11,
+          12,
+          6,
+          7,
+          8,
+          5,
+          9
+        ],
+        "data": "23GBazHUgkwL7sQEPX1Wx5M",
+        "programIdIndex": 13,
+        "stackHeight": 1
+      }
+    ]
+  },
+  "executions": [
+    {
+      "donation": 0,
+      "vaultBalanceBefore": 1000,
+      "innerInstructions": [
+        {
+          "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          "stackHeight": 2,
+          "accounts": [
+            "J11JczR8uC4SjarxCyMFXxTmRPu1pF1nNv7xA26gPwix",
+            "7gxGjwTUH6vkzV369jDyXDgZ5qVtXypLkYzWmA45SGDn",
+            "JBXSoSG6A5XNxzD6pWcHPkAUtQb63gpWFhvULNPo5E42",
+            "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd"
+          ],
+          "data": [
+            12,
+            208,
+            7,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            6
+          ]
+        },
+        {
+          "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          "stackHeight": 2,
+          "accounts": [
+            "5LqGXmo22YZwEZtJKG8EM43XkTzXhWp2dUm3pwaowbDd",
+            "4EHzdKWbGPMHRTMbJbEL5Ygq7p2VtHXULrYfxrkbJev8",
+            "DL6y8keXRddvfrdNUP2vj9nTuW6vR5awuEXGQZ6k3Z63",
+            "2cadQEWbUBGkpRJvMKPcLMGh5N1YvFcMHt1Bb766c3fw"
+          ],
+          "data": [
+            12,
+            232,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            6
+          ]
+        },
+        {
+          "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          "stackHeight": 2,
+          "accounts": [
+            "5LqGXmo22YZwEZtJKG8EM43XkTzXhWp2dUm3pwaowbDd",
+            "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+            "2cadQEWbUBGkpRJvMKPcLMGh5N1YvFcMHt1Bb766c3fw"
+          ],
+          "data": [
+            9
+          ]
+        }
+      ],
+      "tokenDeltas": {
+        "taker_b": -2000,
+        "maker_b": 2000,
+        "taker_a": 1000,
+        "maker_a": 0
+      },
+      "signature": "4yx6T1f6d7JjUoWbZxM46jXqKY3QkHxZiDNZNVHRoVv2BAJT7BBBdnDxZujnGbJ2Mn61HCvjXqKmw1iKvKvFuwUr",
+      "slot": 527178968,
+      "computeUnits": 7253,
+      "feeLamports": 10000
+    },
+    {
+      "donation": 37,
+      "vaultBalanceBefore": 1037,
+      "innerInstructions": [
+        {
+          "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          "stackHeight": 2,
+          "accounts": [
+            "J11JczR8uC4SjarxCyMFXxTmRPu1pF1nNv7xA26gPwix",
+            "7gxGjwTUH6vkzV369jDyXDgZ5qVtXypLkYzWmA45SGDn",
+            "JBXSoSG6A5XNxzD6pWcHPkAUtQb63gpWFhvULNPo5E42",
+            "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd"
+          ],
+          "data": [
+            12,
+            208,
+            7,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            6
+          ]
+        },
+        {
+          "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          "stackHeight": 2,
+          "accounts": [
+            "5LqGXmo22YZwEZtJKG8EM43XkTzXhWp2dUm3pwaowbDd",
+            "4EHzdKWbGPMHRTMbJbEL5Ygq7p2VtHXULrYfxrkbJev8",
+            "DL6y8keXRddvfrdNUP2vj9nTuW6vR5awuEXGQZ6k3Z63",
+            "2cadQEWbUBGkpRJvMKPcLMGh5N1YvFcMHt1Bb766c3fw"
+          ],
+          "data": [
+            12,
+            232,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            6
+          ]
+        },
+        {
+          "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          "stackHeight": 2,
+          "accounts": [
+            "5LqGXmo22YZwEZtJKG8EM43XkTzXhWp2dUm3pwaowbDd",
+            "4EHzdKWbGPMHRTMbJbEL5Ygq7p2VtHXULrYfxrkbJev8",
+            "DFu21zKzXW7XC1E6eQHSGJLwT2VHdzanavZAKBAdsY6h",
+            "2cadQEWbUBGkpRJvMKPcLMGh5N1YvFcMHt1Bb766c3fw"
+          ],
+          "data": [
+            12,
+            37,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            6
+          ]
+        },
+        {
+          "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          "stackHeight": 2,
+          "accounts": [
+            "5LqGXmo22YZwEZtJKG8EM43XkTzXhWp2dUm3pwaowbDd",
+            "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+            "2cadQEWbUBGkpRJvMKPcLMGh5N1YvFcMHt1Bb766c3fw"
+          ],
+          "data": [
+            9
+          ]
+        }
+      ],
+      "tokenDeltas": {
+        "taker_b": -2000,
+        "maker_b": 2000,
+        "taker_a": 1000,
+        "maker_a": 37
+      },
+      "signature": "kbJtVoX9mjVxHbX2AsvfMffNhF2h9y984P3ELEexfFonStYnALsGKM7xkSnYsiozNCrc9iMNwob6YbjhPpLhuid",
+      "slot": 527179054,
+      "computeUnits": 8490,
+      "feeLamports": 10000
+    }
+  ]
+}

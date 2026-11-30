@@ -1,0 +1,41 @@
+{
+  "archive": "audit/devnet-evidence-2026-09-30/escrow-round12",
+  "historicEscrowSourceCommit": "847a0b047b13ffb172c65dcd0f83019419a6428e",
+  "currentEscrowManifestSha256": "b57d3a9d4c89d1101146d5fd85d89883ad7888b12f3622d4d68c9c8fe3d4e734",
+  "tokenIdlCommit": "38de8d10be18f0d58d764aba768258c697a9984b",
+  "comparison": "Legacy transaction header privileges and ordered outer/inner program IDs, account positions and payloads.",
+  "cpiPrivileges": "Per-CPI signer/writable flags and PDA signer seeds are modeled from interfaces and escrow source; the RPC inner instructions do not record them.",
+  "take": {
+    "signature": "GFbqmtNJnaV2D4HFZxDVDAYRM5AKr4YUPEfSmq68ij5xCv2n5W8umWzXgYH81A247RdQzigsuSuV5fLwVQLqNY1",
+    "slot": 505889377,
+    "accounts": 14,
+    "transactionSigners": 2,
+    "writable": 8,
+    "entryRoles": 12,
+    "calls": [
+      "transferChecked",
+      "transferChecked",
+      "transferChecked",
+      "closeAccount"
+    ],
+    "vaultAuthority": "HYnyrxqXQG75QbTDTdDhcworooxKiBSAmMp2h1Dpx8QM",
+    "canonicalBump": 253,
+    "modeledPdaSignatures": 3,
+    "reversedPaymentControl": "identical message privileges, different CPI role order"
+  },
+  "cancel": {
+    "signature": "p4NUMPVNn4wJyRQFjLzFj7F4ZS5HTY19XKkrfaA7W8ZYVef7rN1UKj1uD4bbFBx1sAYb3H3J5eG5vQt4uZjfAMp",
+    "slot": 505889385,
+    "accounts": 9,
+    "transactionSigners": 2,
+    "writable": 5,
+    "entryRoles": 7,
+    "calls": [
+      "transferChecked",
+      "closeAccount"
+    ],
+    "vaultAuthority": "D2JiagEx7e5S24Yeu3dpgDfrRXMv1f6LnAfTNLTjEVwE",
+    "canonicalBump": 255,
+    "modeledPdaSignatures": 2
+  }
+}

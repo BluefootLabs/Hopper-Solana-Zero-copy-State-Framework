@@ -1,0 +1,693 @@
+{
+  "placement": {
+    "schema": "hopper.index-placement.v1",
+    "layout": "AssetIndex",
+    "field": "entries",
+    "slots": 16,
+    "pageMask": 0
+  },
+  "trainingSlots": 4,
+  "windows": [
+    {
+      "slot": 475533453,
+      "kind": [
+        "mint execution",
+        "mint execution",
+        "mint execution"
+      ],
+      "trees": 1,
+      "payers": 1,
+      "distinctAssets": 3,
+      "originalDepth": 3,
+      "originalChain": [
+        {
+          "before": 0,
+          "after": 1,
+          "key": "DHV45VXX4pEjTRzXQz2SVHC3EScM9j7u2ncvDwdZLB4J",
+          "beforeRoles": [
+            "feePayer"
+          ],
+          "afterRoles": [
+            "feePayer"
+          ]
+        },
+        {
+          "before": 1,
+          "after": 2,
+          "key": "DHV45VXX4pEjTRzXQz2SVHC3EScM9j7u2ncvDwdZLB4J",
+          "beforeRoles": [
+            "feePayer"
+          ],
+          "afterRoles": [
+            "feePayer"
+          ]
+        }
+      ],
+      "logical": {
+        "depth": 3,
+        "pairs": 3
+      },
+      "placed": {
+        "depth": 3,
+        "pairs": 3
+      },
+      "logicalPath": [
+        {
+          "transaction": 0
+        },
+        {
+          "transaction": 1,
+          "waitsOn": {
+            "fixedAccount": "BWJyHevXoa6rN2uL3pLyLaTbkePFEHHYJC6uNLEWEJU5"
+          }
+        },
+        {
+          "transaction": 2,
+          "waitsOn": {
+            "fixedAccount": "BWJyHevXoa6rN2uL3pLyLaTbkePFEHHYJC6uNLEWEJU5"
+          }
+        }
+      ],
+      "placedPath": [
+        {
+          "transaction": 0
+        },
+        {
+          "transaction": 1,
+          "waitsOn": {
+            "page": {
+              "namespace": "H5H5kzhFPW6qpNG111D9DeEvSr6MLGeLGS92PURXVp2a",
+              "number": "53534"
+            }
+          }
+        },
+        {
+          "transaction": 2,
+          "waitsOn": {
+            "page": {
+              "namespace": "H5H5kzhFPW6qpNG111D9DeEvSr6MLGeLGS92PURXVp2a",
+              "number": "53534"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "slot": 475533602,
+      "kind": [
+        "signed transfer",
+        "signed transfer",
+        "transfer CPI"
+      ],
+      "trees": 2,
+      "payers": 2,
+      "distinctAssets": 3,
+      "originalDepth": 3,
+      "originalChain": [
+        {
+          "before": 0,
+          "after": 1,
+          "key": "HHYSHiAhevYkSUgwhoAQwVk9nybKzpT1VMMdo5yo6PQC",
+          "beforeRoles": [
+            "feePayer"
+          ],
+          "afterRoles": [
+            "feePayer"
+          ]
+        },
+        {
+          "before": 1,
+          "after": 2,
+          "key": "HHYSHiAhevYkSUgwhoAQwVk9nybKzpT1VMMdo5yo6PQC",
+          "beforeRoles": [
+            "feePayer"
+          ],
+          "afterRoles": [
+            "recipient"
+          ]
+        }
+      ],
+      "logical": {
+        "depth": 3,
+        "pairs": 3
+      },
+      "placed": {
+        "depth": 3,
+        "pairs": 3
+      },
+      "logicalPath": [
+        {
+          "transaction": 0
+        },
+        {
+          "transaction": 1,
+          "waitsOn": {
+            "fixedAccount": "2PWRT3wGUpp7fes4CEDB46YfZcyw3nBihQk8YeubMQe9"
+          }
+        },
+        {
+          "transaction": 2,
+          "waitsOn": {
+            "fixedAccount": "HHYSHiAhevYkSUgwhoAQwVk9nybKzpT1VMMdo5yo6PQC"
+          }
+        }
+      ],
+      "placedPath": [
+        {
+          "transaction": 0
+        },
+        {
+          "transaction": 1,
+          "waitsOn": {
+            "fixedAccount": "2PWRT3wGUpp7fes4CEDB46YfZcyw3nBihQk8YeubMQe9"
+          }
+        },
+        {
+          "transaction": 2,
+          "waitsOn": {
+            "fixedAccount": "HHYSHiAhevYkSUgwhoAQwVk9nybKzpT1VMMdo5yo6PQC"
+          }
+        }
+      ]
+    },
+    {
+      "slot": 475533737,
+      "kind": [
+        "mint execution",
+        "mint execution",
+        "mint execution"
+      ],
+      "trees": 1,
+      "payers": 1,
+      "distinctAssets": 3,
+      "originalDepth": 3,
+      "originalChain": [
+        {
+          "before": 0,
+          "after": 1,
+          "key": "DHV45VXX4pEjTRzXQz2SVHC3EScM9j7u2ncvDwdZLB4J",
+          "beforeRoles": [
+            "feePayer"
+          ],
+          "afterRoles": [
+            "feePayer"
+          ]
+        },
+        {
+          "before": 1,
+          "after": 2,
+          "key": "DHV45VXX4pEjTRzXQz2SVHC3EScM9j7u2ncvDwdZLB4J",
+          "beforeRoles": [
+            "feePayer"
+          ],
+          "afterRoles": [
+            "feePayer"
+          ]
+        }
+      ],
+      "logical": {
+        "depth": 3,
+        "pairs": 3
+      },
+      "placed": {
+        "depth": 3,
+        "pairs": 3
+      },
+      "logicalPath": [
+        {
+          "transaction": 0
+        },
+        {
+          "transaction": 1,
+          "waitsOn": {
+            "fixedAccount": "BWJyHevXoa6rN2uL3pLyLaTbkePFEHHYJC6uNLEWEJU5"
+          }
+        },
+        {
+          "transaction": 2,
+          "waitsOn": {
+            "fixedAccount": "BWJyHevXoa6rN2uL3pLyLaTbkePFEHHYJC6uNLEWEJU5"
+          }
+        }
+      ],
+      "placedPath": [
+        {
+          "transaction": 0
+        },
+        {
+          "transaction": 1,
+          "waitsOn": {
+            "page": {
+              "namespace": "H5H5kzhFPW6qpNG111D9DeEvSr6MLGeLGS92PURXVp2a",
+              "number": "53534"
+            }
+          }
+        },
+        {
+          "transaction": 2,
+          "waitsOn": {
+            "page": {
+              "namespace": "H5H5kzhFPW6qpNG111D9DeEvSr6MLGeLGS92PURXVp2a",
+              "number": "53534"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "slot": 475533880,
+      "kind": [
+        "mint execution",
+        "mint execution",
+        "mint execution",
+        "mint execution"
+      ],
+      "trees": 1,
+      "payers": 1,
+      "distinctAssets": 4,
+      "originalDepth": 4,
+      "originalChain": [
+        {
+          "before": 0,
+          "after": 1,
+          "key": "DHV45VXX4pEjTRzXQz2SVHC3EScM9j7u2ncvDwdZLB4J",
+          "beforeRoles": [
+            "feePayer"
+          ],
+          "afterRoles": [
+            "feePayer"
+          ]
+        },
+        {
+          "before": 1,
+          "after": 2,
+          "key": "DHV45VXX4pEjTRzXQz2SVHC3EScM9j7u2ncvDwdZLB4J",
+          "beforeRoles": [
+            "feePayer"
+          ],
+          "afterRoles": [
+            "feePayer"
+          ]
+        },
+        {
+          "before": 2,
+          "after": 3,
+          "key": "DHV45VXX4pEjTRzXQz2SVHC3EScM9j7u2ncvDwdZLB4J",
+          "beforeRoles": [
+            "feePayer"
+          ],
+          "afterRoles": [
+            "feePayer"
+          ]
+        }
+      ],
+      "logical": {
+        "depth": 4,
+        "pairs": 6
+      },
+      "placed": {
+        "depth": 4,
+        "pairs": 6
+      },
+      "logicalPath": [
+        {
+          "transaction": 0
+        },
+        {
+          "transaction": 1,
+          "waitsOn": {
+            "fixedAccount": "BWJyHevXoa6rN2uL3pLyLaTbkePFEHHYJC6uNLEWEJU5"
+          }
+        },
+        {
+          "transaction": 2,
+          "waitsOn": {
+            "fixedAccount": "BWJyHevXoa6rN2uL3pLyLaTbkePFEHHYJC6uNLEWEJU5"
+          }
+        },
+        {
+          "transaction": 3,
+          "waitsOn": {
+            "fixedAccount": "BWJyHevXoa6rN2uL3pLyLaTbkePFEHHYJC6uNLEWEJU5"
+          }
+        }
+      ],
+      "placedPath": [
+        {
+          "transaction": 0
+        },
+        {
+          "transaction": 1,
+          "waitsOn": {
+            "page": {
+              "namespace": "H5H5kzhFPW6qpNG111D9DeEvSr6MLGeLGS92PURXVp2a",
+              "number": "53534"
+            }
+          }
+        },
+        {
+          "transaction": 2,
+          "waitsOn": {
+            "page": {
+              "namespace": "H5H5kzhFPW6qpNG111D9DeEvSr6MLGeLGS92PURXVp2a",
+              "number": "53534"
+            }
+          }
+        },
+        {
+          "transaction": 3,
+          "waitsOn": {
+            "page": {
+              "namespace": "H5H5kzhFPW6qpNG111D9DeEvSr6MLGeLGS92PURXVp2a",
+              "number": "53534"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "slot": 475534024,
+      "kind": [
+        "mint execution",
+        "mint execution",
+        "mint execution"
+      ],
+      "trees": 1,
+      "payers": 1,
+      "distinctAssets": 3,
+      "originalDepth": 3,
+      "originalChain": [
+        {
+          "before": 0,
+          "after": 1,
+          "key": "DHV45VXX4pEjTRzXQz2SVHC3EScM9j7u2ncvDwdZLB4J",
+          "beforeRoles": [
+            "feePayer"
+          ],
+          "afterRoles": [
+            "feePayer"
+          ]
+        },
+        {
+          "before": 1,
+          "after": 2,
+          "key": "DHV45VXX4pEjTRzXQz2SVHC3EScM9j7u2ncvDwdZLB4J",
+          "beforeRoles": [
+            "feePayer"
+          ],
+          "afterRoles": [
+            "feePayer"
+          ]
+        }
+      ],
+      "logical": {
+        "depth": 3,
+        "pairs": 3
+      },
+      "placed": {
+        "depth": 3,
+        "pairs": 3
+      },
+      "logicalPath": [
+        {
+          "transaction": 0
+        },
+        {
+          "transaction": 1,
+          "waitsOn": {
+            "fixedAccount": "BWJyHevXoa6rN2uL3pLyLaTbkePFEHHYJC6uNLEWEJU5"
+          }
+        },
+        {
+          "transaction": 2,
+          "waitsOn": {
+            "fixedAccount": "BWJyHevXoa6rN2uL3pLyLaTbkePFEHHYJC6uNLEWEJU5"
+          }
+        }
+      ],
+      "placedPath": [
+        {
+          "transaction": 0
+        },
+        {
+          "transaction": 1,
+          "waitsOn": {
+            "page": {
+              "namespace": "H5H5kzhFPW6qpNG111D9DeEvSr6MLGeLGS92PURXVp2a",
+              "number": "53535"
+            }
+          }
+        },
+        {
+          "transaction": 2,
+          "waitsOn": {
+            "page": {
+              "namespace": "H5H5kzhFPW6qpNG111D9DeEvSr6MLGeLGS92PURXVp2a",
+              "number": "53535"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "slot": 475534446,
+      "kind": [
+        "mint execution",
+        "mint execution",
+        "mint execution"
+      ],
+      "trees": 1,
+      "payers": 1,
+      "distinctAssets": 3,
+      "originalDepth": 3,
+      "originalChain": [
+        {
+          "before": 0,
+          "after": 1,
+          "key": "DHV45VXX4pEjTRzXQz2SVHC3EScM9j7u2ncvDwdZLB4J",
+          "beforeRoles": [
+            "feePayer"
+          ],
+          "afterRoles": [
+            "feePayer"
+          ]
+        },
+        {
+          "before": 1,
+          "after": 2,
+          "key": "DHV45VXX4pEjTRzXQz2SVHC3EScM9j7u2ncvDwdZLB4J",
+          "beforeRoles": [
+            "feePayer"
+          ],
+          "afterRoles": [
+            "feePayer"
+          ]
+        }
+      ],
+      "logical": {
+        "depth": 3,
+        "pairs": 3
+      },
+      "placed": {
+        "depth": 3,
+        "pairs": 3
+      },
+      "logicalPath": [
+        {
+          "transaction": 0
+        },
+        {
+          "transaction": 1,
+          "waitsOn": {
+            "fixedAccount": "BWJyHevXoa6rN2uL3pLyLaTbkePFEHHYJC6uNLEWEJU5"
+          }
+        },
+        {
+          "transaction": 2,
+          "waitsOn": {
+            "fixedAccount": "BWJyHevXoa6rN2uL3pLyLaTbkePFEHHYJC6uNLEWEJU5"
+          }
+        }
+      ],
+      "placedPath": [
+        {
+          "transaction": 0
+        },
+        {
+          "transaction": 1,
+          "waitsOn": {
+            "page": {
+              "namespace": "H5H5kzhFPW6qpNG111D9DeEvSr6MLGeLGS92PURXVp2a",
+              "number": "53535"
+            }
+          }
+        },
+        {
+          "transaction": 2,
+          "waitsOn": {
+            "page": {
+              "namespace": "H5H5kzhFPW6qpNG111D9DeEvSr6MLGeLGS92PURXVp2a",
+              "number": "53535"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "slot": 475534453,
+      "kind": [
+        "transfer CPI",
+        "signed transfer",
+        "transfer CPI"
+      ],
+      "trees": 3,
+      "payers": 2,
+      "distinctAssets": 3,
+      "originalDepth": 3,
+      "originalChain": [
+        {
+          "before": 0,
+          "after": 1,
+          "key": "HHYSHiAhevYkSUgwhoAQwVk9nybKzpT1VMMdo5yo6PQC",
+          "beforeRoles": [
+            "recipient"
+          ],
+          "afterRoles": [
+            "feePayer"
+          ]
+        },
+        {
+          "before": 1,
+          "after": 2,
+          "key": "HHYSHiAhevYkSUgwhoAQwVk9nybKzpT1VMMdo5yo6PQC",
+          "beforeRoles": [
+            "feePayer"
+          ],
+          "afterRoles": [
+            "recipient"
+          ]
+        }
+      ],
+      "logical": {
+        "depth": 3,
+        "pairs": 3
+      },
+      "placed": {
+        "depth": 3,
+        "pairs": 3
+      },
+      "logicalPath": [
+        {
+          "transaction": 0
+        },
+        {
+          "transaction": 1,
+          "waitsOn": {
+            "fixedAccount": "HHYSHiAhevYkSUgwhoAQwVk9nybKzpT1VMMdo5yo6PQC"
+          }
+        },
+        {
+          "transaction": 2,
+          "waitsOn": {
+            "fixedAccount": "HHYSHiAhevYkSUgwhoAQwVk9nybKzpT1VMMdo5yo6PQC"
+          }
+        }
+      ],
+      "placedPath": [
+        {
+          "transaction": 0
+        },
+        {
+          "transaction": 1,
+          "waitsOn": {
+            "fixedAccount": "HHYSHiAhevYkSUgwhoAQwVk9nybKzpT1VMMdo5yo6PQC"
+          }
+        },
+        {
+          "transaction": 2,
+          "waitsOn": {
+            "fixedAccount": "HHYSHiAhevYkSUgwhoAQwVk9nybKzpT1VMMdo5yo6PQC"
+          }
+        }
+      ]
+    },
+    {
+      "slot": 475534594,
+      "kind": [
+        "transfer CPI",
+        "signed transfer",
+        "transfer CPI"
+      ],
+      "trees": 2,
+      "payers": 2,
+      "distinctAssets": 3,
+      "originalDepth": 3,
+      "originalChain": [
+        {
+          "before": 0,
+          "after": 1,
+          "key": "HHYSHiAhevYkSUgwhoAQwVk9nybKzpT1VMMdo5yo6PQC",
+          "beforeRoles": [
+            "recipient"
+          ],
+          "afterRoles": [
+            "feePayer"
+          ]
+        },
+        {
+          "before": 1,
+          "after": 2,
+          "key": "HHYSHiAhevYkSUgwhoAQwVk9nybKzpT1VMMdo5yo6PQC",
+          "beforeRoles": [
+            "feePayer"
+          ],
+          "afterRoles": [
+            "recipient"
+          ]
+        }
+      ],
+      "logical": {
+        "depth": 3,
+        "pairs": 3
+      },
+      "placed": {
+        "depth": 3,
+        "pairs": 3
+      },
+      "logicalPath": [
+        {
+          "transaction": 0
+        },
+        {
+          "transaction": 1,
+          "waitsOn": {
+            "fixedAccount": "BWJyHevXoa6rN2uL3pLyLaTbkePFEHHYJC6uNLEWEJU5"
+          }
+        },
+        {
+          "transaction": 2,
+          "waitsOn": {
+            "fixedAccount": "HHYSHiAhevYkSUgwhoAQwVk9nybKzpT1VMMdo5yo6PQC"
+          }
+        }
+      ],
+      "placedPath": [
+        {
+          "transaction": 0
+        },
+        {
+          "transaction": 1,
+          "waitsOn": {
+            "fixedAccount": "BWJyHevXoa6rN2uL3pLyLaTbkePFEHHYJC6uNLEWEJU5"
+          }
+        },
+        {
+          "transaction": 2,
+          "waitsOn": {
+            "fixedAccount": "HHYSHiAhevYkSUgwhoAQwVk9nybKzpT1VMMdo5yo6PQC"
+          }
+        }
+      ]
+    }
+  ]
+}

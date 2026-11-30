@@ -1,0 +1,17 @@
+{
+  "program": "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95",
+  "amount": 4000,
+  "signature": "5tBFeRRjZATn4VYCTj58LBsS8hbPaK6C2c5yyTrEF4jihUu2BT6cQK94VfnEKSn65XwvaqGQFPBT9RbtqnS2kM3c",
+  "comparisons": {
+    "take-control-0": [
+      {
+        "pubkey": "DFu21zKzXW7XC1E6eQHSGJLwT2VHdzanavZAKBAdsY6h",
+        "leftWritable": true,
+        "rightWritable": false,
+        "leftFeePayer": false,
+        "rightFeePayer": false
+      }
+    ],
+    "take-0": []
+  }
+}

@@ -1,0 +1,150 @@
+{
+  "name": "hopper-account-observation",
+  "version": "0.1.0",
+  "description": "Compare two validated observations across opaque Solana instructions",
+  "layouts": [],
+  "instructions": [
+    {
+      "name": "start",
+      "tag": 0,
+      "discriminatorBytes": [0],
+      "args": [
+        { "name": "mint", "type": "Address", "size": 32, "encoding": "fixed" },
+        { "name": "amount", "type": "u64", "size": 8, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "holding", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "finish",
+      "tag": 1,
+      "discriminatorBytes": [1],
+      "args": [
+        { "name": "at", "type": "u16", "size": 2, "encoding": "fixed" },
+        { "name": "expected", "type": "i128", "size": 16, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "instructions", "writable": false, "signer": false },
+        { "name": "holding", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "start_authority",
+      "tag": 2,
+      "discriminatorBytes": [2],
+      "args": [
+        { "name": "authority", "type": "Address", "size": 32, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "holding", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "finish_handoff",
+      "tag": 3,
+      "discriminatorBytes": [3],
+      "args": [
+        { "name": "at", "type": "u16", "size": 2, "encoding": "fixed" },
+        { "name": "expected", "type": "Address", "size": 32, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "instructions", "writable": false, "signer": false },
+        { "name": "holding", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "events": [],
+  "policies": [],
+  "layoutMetadata": [],
+  "contexts": [
+    {
+      "name": "Start",
+      "accounts": [
+        { "name": "holding", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "start",
+        "start_authority"
+      ],
+      "policies": [],
+      "receiptsExpected": false,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "Finish",
+      "accounts": [
+        { "name": "instructions", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "holding", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "finish",
+        "finish_handoff"
+      ],
+      "policies": [],
+      "receiptsExpected": false,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "compatRules": [],
+  "receiptSchema": {
+    "size": 72,
+    "legacySize": 64,
+    "fields": [
+      { "name": "layout_id", "type": "bytes", "offset": 0, "size": 8 },
+      { "name": "changed_fields", "type": "u64", "offset": 8, "size": 8 },
+      { "name": "changed_bytes", "type": "u32", "offset": 16, "size": 4 },
+      { "name": "changed_regions", "type": "u16", "offset": 20, "size": 2 },
+      { "name": "old_size", "type": "u32", "offset": 22, "size": 4 },
+      { "name": "new_size", "type": "u32", "offset": 26, "size": 4 },
+      { "name": "invariants_checked", "type": "u16", "offset": 30, "size": 2 },
+      { "name": "flags", "type": "u8", "offset": 32, "size": 1 },
+      { "name": "before_fingerprint", "type": "bytes", "offset": 33, "size": 8 },
+      { "name": "after_fingerprint", "type": "bytes", "offset": 41, "size": 8 },
+      { "name": "segment_changed_mask", "type": "u16", "offset": 49, "size": 2 },
+      { "name": "policy_flags", "type": "u32", "offset": 51, "size": 4 },
+      { "name": "journal_appends", "type": "u16", "offset": 55, "size": 2 },
+      { "name": "cpi_count", "type": "u8", "offset": 57, "size": 1 },
+      { "name": "phase", "type": "u8", "offset": 58, "size": 1 },
+      { "name": "validation_bundle_id", "type": "u16", "offset": 59, "size": 2 },
+      { "name": "compat_impact", "type": "u8", "offset": 61, "size": 1 },
+      { "name": "migration_flags", "type": "u8", "offset": 62, "size": 1 },
+      { "name": "failed_invariant_idx", "type": "u8", "offset": 63, "size": 1 },
+      { "name": "failed_error_code", "type": "u32", "offset": 64, "size": 4 },
+      { "name": "failure_stage", "type": "u8", "offset": 68, "size": 1 },
+      { "name": "reserved", "type": "bytes", "offset": 69, "size": 3 }
+    ]
+  },
+  "sourceCalls": {"handlers":[{"name":"start","sites":[],"unknowns":[{"expression":"program_id","guards":[],"reason":"method body unavailable","via":[]},{"expression":"observation","guards":[],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"as_account","guards":[],"reason":"method body unavailable","via":[]},{"expression":"WireU64 :: new","guards":[],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"verify","guards":[],"reason":"method body unavailable","via":[]}]},{"name":"finish","sites":[],"unknowns":[{"expression":"program_id","guards":[],"reason":"method body unavailable","via":[]},{"expression":"observation","guards":[],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"as_account","guards":[],"reason":"method body unavailable","via":[]},{"expression":"control flow","guards":[],"reason":"unevaluated or conditional subtree","via":[]},{"expression":"with_change","guards":[],"reason":"method body unavailable","via":[]}]},{"name":"start_authority","sites":[],"unknowns":[{"expression":"program_id","guards":[],"reason":"method body unavailable","via":[]},{"expression":"authority_observation","guards":[],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"as_account","guards":[],"reason":"method body unavailable","via":[]},{"expression":"verify","guards":[],"reason":"method body unavailable","via":[]}]},{"name":"finish_handoff","sites":[],"unknowns":[{"expression":"program_id","guards":[],"reason":"method body unavailable","via":[]},{"expression":"authority_observation","guards":[],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"as_account","guards":[],"reason":"method body unavailable","via":[]},{"expression":"control flow","guards":[],"reason":"unevaluated or conditional subtree","via":[]},{"expression":"with_change","guards":[],"reason":"method body unavailable","via":[]}]}],"schema":"hopper.source-calls.v1"},
+  "toolingHints": []
+}

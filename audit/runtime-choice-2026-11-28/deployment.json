@@ -1,0 +1,11 @@
+{
+    "cluster":  "devnet",
+    "genesis":  "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+    "program":  "991uiD5XN9DEJKHBNN2jRwxfjAh1hwWwJr6dC6C3qMDq",
+    "signature":  "d7quy8Z31dWZz5yjJks5SN9hzwiQosns5PdBkCQS8ByFTDHz6ACyQPnU99Snsm7i4q8VVxDzL3bvUyCYs887th5",
+    "finalizedSlot":  527167154,
+    "error":  null,
+    "elfSha256":  "96a60396607df32a3c58f906d498a9415eab53708339414fb5377baa90d8ad7d",
+    "elfBytes":  11040,
+    "deployCli":  "solana-cli 4.3.0"
+}
