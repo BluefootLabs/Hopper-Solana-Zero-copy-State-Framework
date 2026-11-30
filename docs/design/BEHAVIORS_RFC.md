@@ -1,4 +1,4 @@
-# RFC: Field Behaviors (I16)
+# RFC: Field Behaviors
 
 Status: **runtime core shipped** (`hopper-runtime/src/behavior.rs`);
 macro attachment **proposed** (this document).

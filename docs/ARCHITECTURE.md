@@ -4,9 +4,13 @@ Hopper supplies the execution and authoring layers for a complete Solana program
 entrypoint, instruction decoding, account validation, zero-copy access, PDA
 signing, cross-program calls, account lifecycle, and client metadata.
 
+## Across program boundaries
+
+In the 0.6 development workspace, a program interface can also describe a result that another program may use later in the same transaction. The producer declares which earlier instruction and accounts support the result. A wallet uses its manifest to link the instructions. A Rust consumer imports the same declaration, borrows the checked fields and applies its own account and value requirements. This gives independently deployed programs a way to compose without allocating an intermediate account solely to carry the result. [Compile a result from another program's interface](INSTRUCTION_INTROSPECTION.md#import-a-verified-result-from-another-program)
+
 ## From a transaction to an on-chain action
 
-1. Solana loads the program and serializes the instruction's accounts.
+1. Solana loads the program and prepares its account input regions. With account direct mapping active, the VM can map account data into the program's address space. [Solana feature update](https://solana.com/news/solana-changelog-november-26-2026)
 2. `hopper-native` parses that memory and resolves duplicate account references.
 3. `hopper-runtime` exposes guarded views, checked CPI, and layout contracts.
 4. Generated account bindings validate the handler's declared constraints.
@@ -49,6 +53,28 @@ examples move real assets. They are more than application counters.
 
 ## State is a choice, not the whole framework
 
+An indexed array in the source workspace can span program-owned page accounts. The layout declaration supplies an address contract to the generated account binder, record accessors and manifest consumer. For a catalog number, the client selects a page before submission and the program checks the same address before updating stock. Solana still locks the entire supplied page. A second write to the same record must use that page too. [Indexed inventory example](../examples/hopper-indexed-inventory/README.md)
+
+Two placements can agree on every item quantity and every program error while requiring different deposits from the payer. Hopper's inventory comparison runs compiled versions against the same operations and measures both. This is an early test of a broader design in which an instruction declares the outcomes its callers can rely on, including any promised cost bounds. The general declaration and compiler are research work. [Experiment and framework design](../research/framework-study-2026-11-28.md#a-framework-wide-hypothesis-worth-testing)
+
+## Values known at signing and values learned during execution
+
+An instruction can take an expectation as signed input and check the observed field when its handler returns. The smoke program checks an exact counter increment inside one mutable borrow and a vault credit after a System Program CPI. Both use the same declaration on an ordinary typed handler. Its generated manifest identifies the role, field, relation and argument, so a client can inspect the concrete address and argument supplied by the caller. Broader application equivalence, including costs and effects outside declared fields, remains a research question. [Field outcome semantics](../examples/hopper-smoke/README.md#caller-specified-field-outcomes)
+
+One ordinary Rust module can supply both the code that runs on chain and a description of the calls a client may see. The source-workspace manifest printer examines the original `#[program]` handlers. The TypeScript SDK joins recognized call sites to the actual instruction's account positions. A call records its Rust guard, ordered roles, data operands and signer expressions. For a direct `InstructionView` with a supported account array it can also resolve the called program from an outer account. [Escrow walkthrough](../examples/hopper-escrow/README.md#inspect-a-settlement-before-signing) · [Provider example](../examples/hopper-runtime-choice/README.md)
+
+The analysis recognizes four named builder shapes and a direct `hopper::cpi::invoke` shape. It can follow simple local helpers. External code, generated initialization, and unsupported control flow produce unknowns. The manifest preserves the source spelling of operands and guards. Executing the program determines their values and which calls run. Source descriptions sit outside the program's on-chain interface commitment. [Source analyzer](../crates/hopper-macros-proc/src/source_calls.rs) · [Executed escrow traces](../audit/call-footprint-2026-11-28/escrow-cpi-traces.json)
+
+An explicit import such as `use hopper::token::TransferChecked as Payment` keeps its token meaning in the description. A local type with the same fields can implement different behavior. An unqualified name inherited through a glob produces a shape candidate with unresolved type identity. [Compiled and executed import control](../tests/source_calls_integration.rs)
+
+A handler can require a role conditionally with `hopper::guards::account_when(optional_role, condition)?`. The caller chooses which keys to sign for, and the program evaluates the predicate against its execution inputs. In a typed context a supplied role goes through normal account validation. The source SDK reports the condition and binds an omitted role to `null`. This works for both writable accounts and signers. Removing a key from one instruction relieves contention only when the rest of the transaction also permits it. [Escrow example](../examples/hopper-escrow/README.md) · [Threshold signer test](../tests/optional_accounts_integration.rs)
+
+A client can sign for two possible records and let a provider select one by returning a value during a CPI. The client supplies the union of their page accounts. The program checks the logical ID against the signed values independently of checking the selected page. In the assignment example the provider receives one read-only feed and the outer handler alone writes the selected stock page. [Program and generated client](../examples/hopper-runtime-choice/README.md)
+
+`hopper-topology call-footprint` checks an explicit call plan against program manifests. It reports the keys and signer/write privileges needed by the outer instruction and the ordered roles requested by each CPI. A key may be writable for the outer handler while a child receives it read-only or never receives it. A program-derived signer needs a corresponding `invoke_signed` in the caller. The plan describes the calls supplied by the author. It does not discover every branch in the program binary. [Plan format and checks](../crates/hopper-topology/README.md#plan-a-sequence-of-cross-program-calls)
+
+Foreign programs can introduce their own address dependencies. For Token-2022, `hopper-topology hook-inputs` reads a transfer hook's binary Execute account list and reports whether its key recipes read the transfer amount or account data. An amount-dependent seed can make a different account necessary even when the source, destination and mint stay fixed. [Transfer-hook support](../crates/hopper-spl/hopper-token-2022/README.md)
+
 The usual authoring path is `#[account]`, `#[derive(Accounts)]`, `#[program]`,
 `Ctx<T>`, and `ctx.accounts.*`. Use named initialization inputs for fixed fields.
 Reach for the systems layer when explicit segment geometry or raw wire layout
@@ -64,6 +90,12 @@ A raw `overlay` projects an already-borrowed slice. It does not establish accoun
 ownership or application authority. Use typed account bindings or validated
 loaders at instruction boundaries; validate every segment header before manually
 projecting an independently declared segment.
+
+## What a handler needs and how the client supplies it
+
+A handler can say “read price 3 from this shop” and “write order 8 for this buyer.” The author names the records and the publishers allowed to own them. The layout determines which pages hold the records. The client derives the physical accounts, and the program validates those accounts before lending the Rust references. Changing the layout changes the addresses that must be funded and can require migrating existing state. [Record declarations and page placement](../examples/hopper-record-ledger/README.md)
+
+In the 0.6 workspace the compiler can also give one typed `Address` argument two encodings. The client chooses when it knows the entire transaction. A standalone buyer quote can carry the shop's address as data. A quote composed with a price publication can refer to the shop's existing transaction key. The Rust handler receives the address in either case. Authority stays in the typed account context, and the signatures cover the physical encoding ultimately chosen. In the current implementation the author explicitly opts in one address per instruction and reserves its alternate discriminator. [Fit a real transaction before signing](CLIENT_GENERATION.md#pack-address-arguments)
 
 ## Concurrency and policies
 

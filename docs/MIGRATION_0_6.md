@@ -44,6 +44,13 @@ compute for that many slices. Epoch arithmetic saturates overflow and guards
 zero epoch lengths. Modular exponentiation checks operand shapes before calling
 the syscall. Generated raw entrypoints and receipt logging also gain SBF fixes.
 
+`lazy_entrypoint!` now declares the two-argument entrypoint and reads the
+loader's instruction-data pointer. A program that used the lazy entrypoint needs
+no source change and no longer needs the `simd-0321` feature for it. A loader
+that passes no pointer gets the earlier walk over the account records.
+`lazy_deserialize_with_instruction_data` is available in every build for code
+that constructs a `LazyContext` by hand.
+
 Consult the [network baseline](SOLANA_NETWORK_BASELINE.md) before enabling optional
 syscalls. Recorded BLAKE3 failures, unavailable modular exponentiation and the
 EpochSchedule discrepancy remain distinct from successful fixture execution.

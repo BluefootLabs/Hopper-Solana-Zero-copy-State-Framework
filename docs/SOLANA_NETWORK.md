@@ -1,5 +1,34 @@
 # Solana network compatibility
 
+## November 30 feature check
+
+Read from finalized public RPC on November 30, 2026. Mainnet-beta reported Agave 4.4.2. Devnet and testnet reported 4.5.0-beta.0. Each cell is the activation slot stored in the feature account. [Raw responses](../audit/network-2026-11-30/README.md)
+
+| Feature | Mainnet-beta | Devnet | Testnet |
+|---|---|---|---|
+| SIMD-0321 instruction-data pointer in `r2` | 410,400,000 | 446,688,000 | 388,028,256 |
+| Virtual address space adjustments | 473,472,000 | 463,536,000 | 407,900,256 |
+| Account-data direct mapping | 473,904,000 | 463,968,000 | 408,332,256 |
+| SIMD-0449 direct account pointers | Absent | 474,768,000 | 418,268,256 |
+| SHA-512 syscall | Absent | 471,744,000 | 416,540,256 |
+| SIMD-0500 restriction on new sBPF v0 to v2 deployments | Unowned | Absent | 468,380,256 |
+| SIMD-0049 remaining compute units | Absent | Absent | Absent |
+
+Testnet has refused new sBPF v0 to v2 deployments since slot 468,380,256. Build testnet programs with `cargo build-sbf --arch v3`, which is the default in cargo-build-sbf 4.4.0. On mainnet-beta the SIMD-0500 key holds a funded System account. `hopper feature-gate` lists that as `unowned`: the feature is neither pending nor active there.
+
+With direct mapping, a borrow of account data addresses the validator's own account buffer. The loader no longer copies each account into the program's input. Agave 4.5.0-rc.0 implements it this way:
+
+- Account records keep their virtual addresses, so Hopper parses the same input on every cluster.
+- A read past an account's current length is an access violation. Before direct mapping it returned the zero padding the loader had copied in. Hopper's safe account views end at the current length.
+- A write past the current length, inside the 10 KiB growth allowance, grows the account at that moment. The length the program stores is what the account keeps when the instruction returns, so call `resize` before writing the new bytes.
+- A write to an account the transaction did not mark writable fails at the write.
+
+`lazy_entrypoint!` reads the `r2` pointer in every build and falls back to walking the account records when a loader passes none. A `simd-0321` build, which selects the same pointer for the eager `fast_entrypoint!`, can target every public cluster. Keep `simd-0449` and `sha512-syscall` builds on devnet and testnet until those features reach mainnet-beta. [Region construction](https://github.com/anza-xyz/agave/blob/0acf5a6d727e9b6e7c1106de106437fca00d43d1/program-runtime/src/serialization.rs) · [Growth on write](https://github.com/anza-xyz/agave/blob/0acf5a6d727e9b6e7c1106de106437fca00d43d1/transaction-context/src/transaction.rs)
+
+## November 26 deployment update
+
+The Solana Foundation reported account direct mapping on mainnet and the restriction on new sBPF v0–v2 deployments on testnet on November 26, 2026. Build new testnet deployments with `cargo build-sbf --arch v3`. Hopper’s v0 comparison rows preserve the historical benchmark format. Agave handles account memory mapping in its loader. Application code still needs to check ownership, layout and borrows. [Solana changelog](https://solana.com/news/solana-changelog-november-26-2026) · [Agave serialization code](https://github.com/anza-xyz/agave/blob/v4.5.0-rc.0/program-runtime/src/serialization.rs)
+
 For the October 7 devnet/mainnet feature and rent refresh, see the
 [current compatibility baseline](SOLANA_NETWORK_BASELINE.md). The broader
 September 30 capture below remains dated historical evidence.
