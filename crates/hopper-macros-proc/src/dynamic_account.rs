@@ -354,6 +354,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         .filter_map(tail_element_assertion)
         .collect();
 
+    let paired_setter = paired_tail_setter(&tail_fields, &name, &tail_name, &vis);
     let tail_type_decl = if has_raw_tail {
         quote! {
             ::hopper::hopper_dynamic_fields! {
@@ -597,6 +598,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     Ok(quote! {
         #(#tail_element_assertions)*
         #tail_type_decl
+        #paired_setter
 
         #(#outer_attrs)*
         #[doc = "Hopper dynamic account."]
@@ -1234,7 +1236,7 @@ fn tail_skip_tokens(previous: &[TailField]) -> Vec<TokenStream> {
                 cap,
                 borrowed_slice: false,
             } => quote! {
-                let (_, __consumed) = <::hopper::__runtime::HopperVec<#ty, #cap> as ::hopper::__runtime::TailCodec>::decode(__cursor)?;
+                let (_, __consumed) = ::hopper::__runtime::vec_field_extent::<#ty, #cap>(__cursor)?;
                 __cursor = &__cursor[__consumed..];
             },
             // `Seq` is always the sole tail, so it never appears as a
@@ -1242,6 +1244,65 @@ fn tail_skip_tokens(previous: &[TailField]) -> Vec<TokenStream> {
             TailKind::Seq { .. } | TailKind::TailStr | TailKind::TailBytes => TokenStream::new(),
         })
         .collect()
+}
+
+/// A bounded leading string and a raw final field can change together without
+/// shifting the old raw field. Put the operation on the generated tail value
+/// so it cannot shadow an existing account accessor.
+fn paired_tail_setter(
+    fields: &[TailField],
+    account: &Ident,
+    tail: &Ident,
+    vis: &Visibility,
+) -> TokenStream {
+    let [first, middle @ .., last] = fields else {
+        return TokenStream::new();
+    };
+    let TailKind::String { cap } = &first.kind else {
+        return TokenStream::new();
+    };
+    let (raw_ty, raw_bytes) = match last.kind {
+        TailKind::TailStr => (quote!(&str), quote!(raw.as_bytes())),
+        TailKind::TailBytes => (quote!(&[u8]), quote!(raw)),
+        _ => return TokenStream::new(),
+    };
+    let setter = format_ident!("set_{}_and_{}", first.ident, last.ident);
+    let skips = tail_skip_tokens(middle);
+    quote! {
+        impl #tail<'_> {
+            /// Replace the leading string and final field together in a validated account's data.
+            /// Checks the final size before writing and preserves the encoded fields between them.
+            #[inline]
+            #vis fn #setter(data: &mut [u8], text: &str, raw: #raw_ty) -> ::hopper::prelude::ProgramResult {
+                use ::hopper::__runtime::ProgramError;
+                if text.len() > #cap || text.len() > u16::MAX as usize {
+                    return Err(ProgramError::InvalidInstructionData);
+                }
+                let raw = #raw_bytes;
+                let old = ::hopper::__runtime::tail_payload(data, #account::TAIL_PREFIX_OFFSET)?;
+                let (_, middle_start) = ::hopper::__runtime::borrow_bounded_str::<#cap>(old)?;
+                let mut __cursor = &old[middle_start..];
+                #(#skips)*
+                let middle_end = old.len() - __cursor.len();
+                let text_end = 2 + text.len();
+                let raw_start = text_end.checked_add(middle_end - middle_start)
+                    .ok_or(ProgramError::AccountDataTooSmall)?;
+                let total = raw_start.checked_add(raw.len()).ok_or(ProgramError::AccountDataTooSmall)?;
+                let (prefix, payload) = data[#account::TAIL_PREFIX_OFFSET..].split_at_mut(4);
+                if total > payload.len() || total > u32::MAX as usize {
+                    return Err(ProgramError::AccountDataTooSmall);
+                }
+                if text_end != middle_start && middle_start != middle_end {
+                    payload.copy_within(middle_start..middle_end, text_end);
+                }
+                payload[..2].copy_from_slice(&(text.len() as u16).to_le_bytes());
+                payload[2..text_end].copy_from_slice(text.as_bytes());
+                payload[raw_start..total].copy_from_slice(raw);
+                prefix.copy_from_slice(&(total as u32).to_le_bytes());
+                Ok(())
+            }
+        }
+    }
 }
 
 fn tail_view_method(field: &TailField, previous: &[TailField]) -> TokenStream {
@@ -1407,9 +1468,8 @@ fn tail_locate_tokens(previous: &[TailField]) -> TokenStream {
 
 /// The account-level setters write their field in place: locate it, move
 /// the bytes after it by the length difference, write the new bytes, and
-/// update the tail's length prefix (`replace_tail_field`). Nothing else in
-/// the tail is decoded or re-encoded, and the raw final `TailStr` /
-/// `TailBytes` field, when present, simply moves with the suffix.
+/// update the tail's length prefix (`replace_tail_field`). Generic preceding elements are
+/// decoded to find the field. A following raw tail moves with the suffix.
 fn account_tail_methods(
     field: &TailField,
     previous: &[TailField],
@@ -1468,16 +1528,41 @@ fn account_tail_methods(
             } else {
                 quote! { ::hopper::__runtime::HopperVec<#ty, #cap> }
             };
-            let contains_check = if *borrowed_slice {
+            let read_items = if *borrowed_slice {
+                quote! { ::hopper::__runtime::borrow_address_slice::<#cap>(__cursor)? }
+            } else {
+                quote! { <::hopper::__runtime::HopperVec<#ty, #cap> as ::hopper::__runtime::TailCodec>::decode(__cursor)? }
+            };
+            let find_removal = if *borrowed_slice {
                 quote! {
                     let (__items, _) = ::hopper::__runtime::borrow_address_slice::<#cap>(__cursor)?;
-                    __items.iter().any(|__item| __item == &value)
+                    let __found = __items.iter().position(|item| item == value).map(|index| {
+                        let width = ::core::mem::size_of::<#ty>();
+                        let start = 2 + index * width;
+                        start..start + width
+                    });
+                    (__items.len(), __found)
                 }
             } else {
-                quote! {
-                    let (__items, _) = <::hopper::__runtime::HopperVec<#ty, #cap> as ::hopper::__runtime::TailCodec>::decode(__cursor)?;
-                    __items.contains(&value)
+                quote! { ::hopper::hopper_runtime::tail::find_vec_field_element::<#ty, #cap>(__cursor, value)? }
+            };
+            let append = quote! {
+                if __count >= #cap || __count >= u16::MAX as usize {
+                    return ::core::result::Result::Err(::hopper::__runtime::ProgramError::AccountDataTooSmall);
                 }
+                let mut __item = [0u8; <#ty as ::hopper::__runtime::TailCodec>::MAX_ENCODED_LEN];
+                let __written = <#ty as ::hopper::__runtime::TailCodec>::encode(&value, &mut __item)?;
+                ::hopper::__runtime::replace_tail_field(
+                    data,
+                    Self::TAIL_PREFIX_OFFSET,
+                    __field_start,
+                    __old_len,
+                    __old_len + __written,
+                    |__slot| {
+                        __slot[..2].copy_from_slice(&((__count + 1) as u16).to_le_bytes());
+                        __slot[__old_len..].copy_from_slice(&__item[..__written]);
+                    },
+                )?;
             };
             quote! {
                 #[inline]
@@ -1495,77 +1580,47 @@ fn account_tail_methods(
                         let (__count, __old_len) = ::hopper::__runtime::vec_field_extent::<#ty, #cap>(__cursor)?;
                         (__field_start, __count, __old_len)
                     };
-                    if __count >= #cap || __count >= u16::MAX as usize {
-                        return ::core::result::Result::Err(::hopper::__runtime::ProgramError::AccountDataTooSmall);
-                    }
-                    let mut __item = [0u8; <#ty as ::hopper::__runtime::TailCodec>::MAX_ENCODED_LEN];
-                    let __written = <#ty as ::hopper::__runtime::TailCodec>::encode(&value, &mut __item)?;
-                    ::hopper::__runtime::replace_tail_field(
-                        data,
-                        Self::TAIL_PREFIX_OFFSET,
-                        __field_start,
-                        __old_len,
-                        __old_len + __written,
-                        |__slot| {
-                            __slot[..2].copy_from_slice(&((__count + 1) as u16).to_le_bytes());
-                            __slot[__old_len..].copy_from_slice(&__item[..__written]);
-                        },
-                    )?;
+                    #append
                     ::core::result::Result::Ok(())
                 }
 
                 /// Append one element in place unless it is already present.
                 #[inline]
                 #vis fn #push_unique(data: &mut [u8], value: #ty) -> ::core::result::Result<bool, ::hopper::__runtime::ProgramError> {
-                    let __present = {
+                    let (__field_start, __count, __old_len) = {
                         #locate
-                        let _ = __field_start;
-                        #contains_check
+                        let (__items, __consumed) = #read_items;
+                        if __items.contains(&value) {
+                            return ::core::result::Result::Ok(false);
+                        }
+                        (__field_start, __items.len(), __consumed)
                     };
-                    if __present {
-                        return ::core::result::Result::Ok(false);
-                    }
-                    Self::#push(data, value)?;
+                    #append
                     ::core::result::Result::Ok(true)
                 }
 
-                /// Remove the first equal element in place: the later
-                /// elements shift down inside the vector, then the bytes
-                /// after the vector move up by the element's length.
+                /// Remove the first match and shift the remaining payload once.
                 #[inline]
                 #vis fn #remove(data: &mut [u8], value: &#ty) -> ::core::result::Result<bool, ::hopper::__runtime::ProgramError> {
-                    let (__field_start, __count, __old_len, __found) = {
+                    let (__field_start, __count, __range) = {
                         #locate
-                        let (__count, __old_len) = ::hopper::__runtime::vec_field_extent::<#ty, #cap>(__cursor)?;
-                        let mut __at = 2usize;
-                        let mut __found: ::core::option::Option<(usize, usize)> = ::core::option::Option::None;
-                        let mut __i = 0usize;
-                        while __i < __count {
-                            let (__item, __consumed) = <#ty as ::hopper::__runtime::TailCodec>::decode(&__cursor[__at..])?;
-                            if &__item == value {
-                                __found = ::core::option::Option::Some((__at, __consumed));
-                                break;
-                            }
-                            __at += __consumed;
-                            __i += 1;
-                        }
-                        (__field_start, __count, __old_len, __found)
+                        let (__count, __found) = { #find_removal };
+                        let ::core::option::Option::Some(__range) = __found else {
+                            return ::core::result::Result::Ok(false);
+                        };
+                        (__field_start, __count, __range)
                     };
-                    let ::core::option::Option::Some((__item_start, __item_len)) = __found else {
-                        return ::core::result::Result::Ok(false);
-                    };
-                    let __abs_start = Self::TAIL_PREFIX_OFFSET + 4 + __field_start;
-                    data[__abs_start + __item_start..__abs_start + __old_len].copy_within(__item_len.., 0);
                     ::hopper::__runtime::replace_tail_field(
                         data,
                         Self::TAIL_PREFIX_OFFSET,
-                        __field_start,
-                        __old_len,
-                        __old_len - __item_len,
-                        |__slot| {
-                            __slot[..2].copy_from_slice(&((__count - 1) as u16).to_le_bytes());
-                        },
+                        __field_start + __range.start,
+                        __range.len(),
+                        0,
+                        |_| {},
                     )?;
+                    // The validated vector count precedes the removed span.
+                    let __prefix = Self::TAIL_PREFIX_OFFSET + 4 + __field_start;
+                    data[__prefix..__prefix + 2].copy_from_slice(&((__count - 1) as u16).to_le_bytes());
                     ::core::result::Result::Ok(true)
                 }
             }

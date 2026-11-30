@@ -1,0 +1,13 @@
+{
+  "maxPages": 2,
+  "maxPagesPerTransaction": 1,
+  "maxAdditionalConflicts": 0,
+  "windows": [[
+    {"writes": [0, 1, 2], "readAccounts": ["issuer"], "writeAccounts": ["payer-a"]},
+    {"writes": [3, 4, 7], "readAccounts": ["issuer"], "writeAccounts": ["payer-b"]}
+  ]],
+  "validationWindows": [[
+    {"writes": [0, 19, 20], "readAccounts": ["issuer"], "writeAccounts": ["payer-a"]},
+    {"writes": [16, 3, 4], "readAccounts": ["issuer"], "writeAccounts": ["payer-b"]}
+  ]]
+}

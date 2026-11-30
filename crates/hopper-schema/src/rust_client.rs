@@ -618,8 +618,17 @@ fn write_instruction_builder(
 
     let dynamic = ix.args.iter().any(|arg| arg.fixed_size().is_none());
 
-    writeln!(f, "// {} instruction (discriminator = {})", pascal, ix.tag)?;
+    writeln!(
+        f,
+        "// {} instruction (discriminator = {:?})",
+        pascal, ix.discriminator
+    )?;
     writeln!(f, "pub const {}_DISC: u8 = {};", upper, ix.tag)?;
+    writeln!(
+        f,
+        "pub const {upper}_DISCRIMINATOR: &[u8] = &{:?};",
+        ix.discriminator
+    )?;
     if dynamic {
         writeln!(
             f,
@@ -630,7 +639,7 @@ fn write_instruction_builder(
         f,
         "pub const {}_DATA_LEN: usize = {};",
         upper,
-        instruction_data_size(ix)
+        crate::clientgen::instruction_data_size(ix)
     )?;
     writeln!(f)?;
 
@@ -880,7 +889,7 @@ fn write_instruction_data_codec(
         "    let mut data = Vec::with_capacity({}_DATA_LEN);",
         upper
     )?;
-    writeln!(f, "    data.push({}_DISC);", upper)?;
+    writeln!(f, "    data.extend_from_slice({upper}_DISCRIMINATOR);")?;
     for arg in ix.args.iter() {
         write_arg_encode(f, arg.canonical_type, &snake_case(arg.name))?;
     }
@@ -902,13 +911,7 @@ fn write_instruction_data_codec(
             upper
         )?;
         writeln!(f, "    }}")?;
-        writeln!(f, "    if data[0] != {}_DISC {{", upper)?;
-        writeln!(
-            f,
-            "        return Err(ClientError::InstructionTagMismatch {{ expected: {}_DISC, actual: data[0] }});",
-            upper
-        )?;
-        writeln!(f, "    }}")?;
+        write_prefix_check(f, &upper)?;
         writeln!(f, "    Ok(())")?;
         writeln!(f, "}}")?;
         writeln!(f)?;
@@ -930,14 +933,8 @@ fn write_instruction_data_codec(
             upper
         )?;
         writeln!(f, "    }}")?;
-        writeln!(f, "    if data[0] != {}_DISC {{", upper)?;
-        writeln!(
-            f,
-            "        return Err(ClientError::InstructionTagMismatch {{ expected: {}_DISC, actual: data[0] }});",
-            upper
-        )?;
-        writeln!(f, "    }}")?;
-        let mut offset = 1usize;
+        write_prefix_check(f, &upper)?;
+        let mut offset = ix.discriminator.len();
         for arg in ix.args.iter() {
             writeln!(f, "    let {} = {{", snake_case(arg.name))?;
             write_field_decode(f, arg.canonical_type, offset, arg.size as usize)?;
@@ -954,6 +951,16 @@ fn write_instruction_data_codec(
     }
 
     Ok(())
+}
+
+// Call after checking that the input contains the entire prefix.
+fn write_prefix_check(f: &mut fmt::Formatter<'_>, upper: &str) -> fmt::Result {
+    writeln!(
+        f,
+        "    for (&expected, &actual) in {upper}_DISCRIMINATOR.iter().zip(data) {{"
+    )?;
+    writeln!(f, "        if expected != actual {{ return Err(ClientError::InstructionTagMismatch {{ expected, actual }}); }}")?;
+    writeln!(f, "    }}")
 }
 
 /// Variable-width instructions use fallible builders and a checked cursor.
@@ -986,7 +993,7 @@ fn write_dynamic_instruction_data_codec(
         writeln!(f, "    if args.{name}.len() > {max} {{ return Err(ClientError::InvalidInstructionData); }}")?;
     }
     writeln!(f, "    let mut data = Vec::new();")?;
-    writeln!(f, "    data.push({upper}_DISC);")?;
+    writeln!(f, "    data.extend_from_slice({upper}_DISCRIMINATOR);")?;
     for arg in ix.args {
         let name = snake_case(arg.name);
         match arg.encoding {
@@ -1019,12 +1026,9 @@ fn write_dynamic_instruction_data_codec(
         f,
         "pub fn decode_{snake}_args(data: &[u8]) -> Result<{pascal}Args, ClientError> {{"
     )?;
-    writeln!(
-        f,
-        "    let tag = *data.first().ok_or(ClientError::BufferTooSmall {{ need: 1, got: 0 }})?;"
-    )?;
-    writeln!(f, "    if tag != {upper}_DISC {{ return Err(ClientError::InstructionTagMismatch {{ expected: {upper}_DISC, actual: tag }}); }}")?;
-    writeln!(f, "    let mut offset = 1usize;")?;
+    writeln!(f, "    let mut offset = {upper}_DISCRIMINATOR.len();")?;
+    writeln!(f, "    if data.len() < offset {{ return Err(ClientError::BufferTooSmall {{ need: offset, got: data.len() }}); }}")?;
+    write_prefix_check(f, &upper)?;
     for arg in ix.args {
         let name = snake_case(arg.name);
         writeln!(f, "    let {name} = {{")?;
@@ -1186,10 +1190,6 @@ fn event_data_len(event: &EventDescriptor) -> usize {
         .map(|field| field.offset as usize + field.size as usize)
         .max()
         .unwrap_or(0)
-}
-
-fn instruction_data_size(ix: &InstructionDescriptor) -> usize {
-    1 + ix.args.iter().map(|arg| arg.size as usize).sum::<usize>()
 }
 
 fn rust_field_type(canonical: &str, size: usize) -> String {
@@ -1505,7 +1505,7 @@ mod tests {
         let m = test_manifest();
         let out = RsClientGen(&m).to_string();
         assert!(out.contains("pub fn deposit_ix("));
-        assert!(out.contains("data.push(DEPOSIT_DISC);"));
+        assert!(out.contains("data.extend_from_slice(DEPOSIT_DISCRIMINATOR);"));
         assert!(out.contains("let data = encode_deposit_data(args);"));
         assert!(out.contains("program_id: *program_id,"));
         assert!(out.contains("AccountMeta::new"));
@@ -1521,9 +1521,7 @@ mod tests {
         assert!(out.contains(
             "pub fn decode_deposit_args(data: &[u8]) -> Result<DepositArgs, ClientError>"
         ));
-        assert!(out.contains(
-            "ClientError::InstructionTagMismatch { expected: DEPOSIT_DISC, actual: data[0] }"
-        ));
+        assert!(out.contains("ClientError::InstructionTagMismatch { expected, actual }"));
         assert!(out.contains("Ok(DepositArgs {"));
     }
 

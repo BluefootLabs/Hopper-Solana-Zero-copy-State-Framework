@@ -31,10 +31,11 @@
 //! let rem = ctx.remaining_accounts_passthrough();
 //! ```
 //!
-//! Both modes are O(n) with no heap and no syscalls. Strict mode
-//! keeps a small const-sized seen-address cache sized at 64; past
-//! that, it falls back to a linear scan of the declared slice plus
-//! the yielded-view cursor.
+//! Iteration allocates no heap memory and makes no syscalls. Passthrough
+//! traverses the remaining slice once. For each strict position, Hopper
+//! compares its address with the declared roles and earlier positions.
+//! With `d` declared roles and `n` remaining accounts, a complete strict
+//! traversal makes up to `d * n + n * (n - 1) / 2` address comparisons.
 
 use crate::{
     account::AccountView,
@@ -142,6 +143,69 @@ impl<'a> RemainingAccounts<'a> {
     #[inline(always)]
     pub fn as_slice(&self) -> &'a [AccountView<'a>] {
         self.remaining
+    }
+
+    /// Visit ordered rows using an account table in first-use order. Admit each
+    /// account once and keep the returned value (including a borrow guard) alive
+    /// until this call returns. A row can revisit an account after other rows.
+    /// Admission always rejects aliases to declared roles or earlier accounts.
+    /// Propagate the result from the instruction to roll back on a late error.
+    pub fn visit_rows<const MAX: usize, Row, Key, Bound>(
+        &self,
+        rows: &[Row],
+        route: impl Fn(&Row) -> (u8, Key),
+        mut admit: impl FnMut(usize, &'a AccountView<'a>) -> Result<Bound, ProgramError>,
+        mut visit: impl FnMut(&Row, Key, &mut Bound) -> Result<(), ProgramError>,
+    ) -> Result<(), ProgramError> {
+        if rows.is_empty() || self.is_empty() || self.len() > MAX || MAX > MAX_REMAINING_ACCOUNTS {
+            return Err(ProgramError::InvalidArgument);
+        }
+        let accounts = Self::strict(self.declared, self.remaining);
+        let mut bound: [Option<Bound>; MAX] = core::array::from_fn(|_| None);
+        let mut count = 0;
+        for row in rows {
+            let (index, key) = route(row);
+            let index = usize::from(index);
+            if index > count || index >= accounts.len() {
+                return Err(ProgramError::InvalidInstructionData);
+            }
+            if index == count {
+                let account = accounts
+                    .get(index)?
+                    .ok_or(ProgramError::NotEnoughAccountKeys)?;
+                bound[index] = Some(admit(index, account)?);
+                count += 1;
+            }
+            let value = bound[index]
+                .as_mut()
+                .ok_or(ProgramError::InvalidInstructionData)?;
+            visit(row, key, value)?;
+        }
+        if count != accounts.len() {
+            return Err(ProgramError::InvalidArgument);
+        }
+        Ok(())
+    }
+
+    /// Resolve a key learned during execution within a bounded, predeclared
+    /// account set. All candidates must be distinct from each other and from
+    /// the declared roles, including candidates after the selected account.
+    /// Selection always uses strict identity checks, even on a passthrough view.
+    pub fn select_unique<const MAX: usize>(
+        &self,
+        key: &crate::Address,
+    ) -> Result<&'a AccountView<'a>, ProgramError> {
+        if self.len() > MAX || self.len() > MAX_REMAINING_ACCOUNTS {
+            return Err(ProgramError::InvalidArgument);
+        }
+        let mut selected = None;
+        for candidate in Self::strict(self.declared, self.remaining).iter() {
+            let account = candidate?;
+            if account.address() == key {
+                selected = Some(account);
+            }
+        }
+        selected.ok_or(ProgramError::NotEnoughAccountKeys)
     }
 
     /// Random access by index. Passthrough returns the slot as is;
@@ -788,6 +852,53 @@ mod tests {
         assert_eq!(dup, ProgramError::InvalidAccountData);
         let ovf: ProgramError = RemainingError::Overflow.into();
         assert_eq!(ovf, ProgramError::InvalidArgument);
+    }
+
+    #[test]
+    fn account_rows_keep_admission_state_between_visits_and_stop_at_first_error() {
+        let (_a, a) = make_account([11; 32], EXTERNAL_OWNER, false, &[]);
+        let (_b, b) = make_account([12; 32], EXTERNAL_OWNER, false, &[]);
+        let views = [a, b];
+        let table = RemainingAccounts::passthrough(&[], &views);
+        let mut admitted = std::vec::Vec::new();
+        let mut observed = std::vec::Vec::new();
+        let result = table.visit_rows::<2, _, _, _>(
+            &[(0u8, 3u8), (1, 9), (0, 6), (1, 0), (0, 1)],
+            |&(index, digit)| (index, digit),
+            |i, account| {
+                admitted.push(*account.address());
+                Ok(i as u8)
+            },
+            |_, digit, value| {
+                if digit == 0 {
+                    return Err(ProgramError::InvalidArgument);
+                }
+                *value = *value * 10 + digit;
+                observed.push(*value);
+                Ok(())
+            },
+        );
+        assert_eq!(result, Err(ProgramError::InvalidArgument));
+        assert_eq!(admitted, [*views[0].address(), *views[1].address()]);
+        assert_eq!(observed, [3, 19, 36]);
+        let declared = RemainingAccounts::passthrough(&views[..1], &views);
+        assert_eq!(
+            declared.visit_rows::<2, _, _, _>(
+                &[0, 1],
+                |&i| (i, ()),
+                |_, _| Ok(()),
+                |_, _, _| Ok(())
+            ),
+            Err(ProgramError::InvalidAccountData)
+        );
+        assert_eq!(
+            table.visit_rows::<2, _, _, _>(&[1], |&i| (i, ()), |_, _| Ok(()), |_, _, _| Ok(())),
+            Err(ProgramError::InvalidInstructionData)
+        );
+        assert_eq!(
+            table.visit_rows::<2, _, _, _>(&[0], |&i| (i, ()), |_, _| Ok(()), |_, _, _| Ok(())),
+            Err(ProgramError::InvalidArgument)
+        );
     }
 
     #[test]

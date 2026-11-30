@@ -285,7 +285,10 @@ macro_rules! wire_int {
 
         // SAFETY: #[repr(transparent)] over [u8; N], all bit patterns valid.
         unsafe impl crate::account::Zeroable for $name {}
-        unsafe impl crate::account::Pod for $name {}
+        unsafe impl crate::account::Pod for $name {
+            const WIRE_SHAPE: hopper_runtime::__hopper_native::pod::WireShape =
+                hopper_runtime::__hopper_native::pod::WireShape::Atom($canonical);
+        }
 
         // SAFETY: the type is `#[repr(transparent)]` over a byte array:
         // fixed size, alignment 1, no padding, no pointers, and every

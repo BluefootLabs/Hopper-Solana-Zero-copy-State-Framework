@@ -513,19 +513,19 @@
    "function": "WireBool",
    "type": null,
    "public": false,
-   "justification": "#[repr(transparent)] over [u8; 1], all bit patterns valid. SAFETY: the type meets the seal's contract, as its `Pod` impl states: alignment 1, no padding, no pointers, every bit pattern valid.",
+   "justification": "#[repr(transparent)] over [u8; 1], all bit patterns valid.",
    "justification_class": "shared",
    "tests": [],
    "reached_through": null,
    "on_chain_only": false,
    "test_attribution": "not attributable",
-   "lines_of_code": 1,
-   "sha256": "3a5c6730b1254dc630604ee24b856a2496acbd3321d1af8a80b1aecab8e33844"
+   "lines_of_code": 4,
+   "sha256": "41486a893eed1b8ff3e973af6c63b4f988aad4b2f2731e5f41d51aff20f18bcb"
   },
   {
    "id": "crates/hopper-core/src/abi/boolean.rs::WireBool#4",
    "file": "crates/hopper-core/src/abi/boolean.rs",
-   "line": 86,
+   "line": 89,
    "kind": "impl",
    "function": "WireBool",
    "type": null,
@@ -606,13 +606,13 @@
    "reached_through": null,
    "on_chain_only": false,
    "test_attribution": "not attributable",
-   "lines_of_code": 1,
-   "sha256": "517682416add833cbb410b441f040aed10dc682d68b2a4a17080a466cff6ded2"
+   "lines_of_code": 4,
+   "sha256": "ce36d9820c35323fc8ca204d428442a1fce8fa1fdaff3b519eebbd9609aca370"
   },
   {
    "id": "crates/hopper-core/src/abi/integers.rs::wire_int!#4",
    "file": "crates/hopper-core/src/abi/integers.rs",
-   "line": 298,
+   "line": 301,
    "kind": "impl",
    "function": "wire_int!",
    "type": null,
@@ -858,9 +858,26 @@
    "sha256": "08c4277e6d09c40c32cf0ea2b57f6c0bff7964bf9d76c9258196b1e724569516"
   },
   {
+   "id": "crates/hopper-core/src/account/pod.rs::pod_bytes#1",
+   "file": "crates/hopper-core/src/account/pod.rs",
+   "line": 71,
+   "kind": "block",
+   "function": "pod_bytes",
+   "type": null,
+   "public": null,
+   "justification": "Pod excludes padding and uninitialized bytes. The size assertion bounds the slice to this value, and its borrow cannot outlive the input.",
+   "justification_class": "specific",
+   "tests": [],
+   "reached_through": "emit_event",
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "b36734b0356aaf0b319651a3616335a1a028f0edccaf16d6773fd774b1d39e71"
+  },
+  {
    "id": "crates/hopper-core/src/account/pod.rs::pod_from_bytes#1",
    "file": "crates/hopper-core/src/account/pod.rs",
-   "line": 75,
+   "line": 89,
    "kind": "block",
    "function": "pod_from_bytes",
    "type": null,
@@ -882,7 +899,7 @@
   {
    "id": "crates/hopper-core/src/account/pod.rs::pod_from_bytes_mut#1",
    "file": "crates/hopper-core/src/account/pod.rs",
-   "line": 91,
+   "line": 105,
    "kind": "block",
    "function": "pod_from_bytes_mut",
    "type": null,
@@ -902,7 +919,7 @@
   {
    "id": "crates/hopper-core/src/account/pod.rs::pod_read#1",
    "file": "crates/hopper-core/src/account/pod.rs",
-   "line": 102,
+   "line": 116,
    "kind": "block",
    "function": "pod_read",
    "type": null,
@@ -913,6 +930,7 @@
     "crates/hopper-core/tests/overlay_equivalence_tests.rs",
     "crates/hopper-core/tests/unsafe_boundary_tests.rs",
     "fuzz/fuzz_targets/fuzz_pod_overlay.rs",
+    "tests/account_changes.rs",
     "tests/segment_descriptor_validation.rs"
    ],
    "reached_through": null,
@@ -924,7 +942,7 @@
   {
    "id": "crates/hopper-core/src/account/pod.rs::pod_write#1",
    "file": "crates/hopper-core/src/account/pod.rs",
-   "line": 113,
+   "line": 127,
    "kind": "block",
    "function": "pod_write",
    "type": null,
@@ -944,7 +962,7 @@
   {
    "id": "crates/hopper-core/src/account/pod.rs::cast_unchecked#1",
    "file": "crates/hopper-core/src/account/pod.rs",
-   "line": 135,
+   "line": 149,
    "kind": "fn",
    "function": "cast_unchecked",
    "type": null,
@@ -964,7 +982,7 @@
   {
    "id": "crates/hopper-core/src/account/pod.rs::cast_unchecked#2",
    "file": "crates/hopper-core/src/account/pod.rs",
-   "line": 137,
+   "line": 151,
    "kind": "block",
    "function": "cast_unchecked",
    "type": null,
@@ -984,7 +1002,7 @@
   {
    "id": "crates/hopper-core/src/account/pod.rs::cast_unchecked_mut#1",
    "file": "crates/hopper-core/src/account/pod.rs",
-   "line": 150,
+   "line": 164,
    "kind": "fn",
    "function": "cast_unchecked_mut",
    "type": null,
@@ -1004,7 +1022,7 @@
   {
    "id": "crates/hopper-core/src/account/pod.rs::cast_unchecked_mut#2",
    "file": "crates/hopper-core/src/account/pod.rs",
-   "line": 152,
+   "line": 166,
    "kind": "block",
    "function": "cast_unchecked_mut",
    "type": null,
@@ -1070,7 +1088,11 @@
    "justification": "Bounds checked in from_account. SegmentEntry is align-1.",
    "justification_class": "specific",
    "tests": [
-    "crates/hopper-core/src/manifest.rs (test module)"
+    "bench/framework-comparison/verifier/tests/record_ledger_sbf.rs",
+    "bench/framework-comparison/verifier/tests/support/quantity_outcomes.rs",
+    "crates/hopper-core/src/manifest.rs (test module)",
+    "crates/hopper-spl/hopper-token-2022/src/hook.rs (test module)",
+    "examples/hopper-ticket-ranges/tests/issuance.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -1091,6 +1113,7 @@
    "tests": [
     "bench/framework-comparison/verifier/src/main.rs",
     "bench/framework-comparison/verifier/tests/mint_plan_sbf.rs",
+    "bench/framework-comparison/verifier/tests/support/escrow_cpi_trace.rs",
     "crates/grillo-manifest/src/authority.rs (test module)",
     "crates/grillo-manifest/tests/authority_diff_real_manifests.rs",
     "crates/grillo-manifest/tests/parse_real_cicada_manifest.rs",
@@ -1099,8 +1122,7 @@
     "crates/hopper-macros-proc/src/context.rs (test module)",
     "crates/hopper-macros-proc/src/program.rs (test module)",
     "crates/hopper-native/src/slot_hashes.rs (test module)",
-    "crates/hopper-schema/src/rust_client.rs (test module)",
-    "crates/hopper-topology/tests/loom.rs"
+    "crates/hopper-schema/src/rust_client.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -1441,11 +1463,13 @@
    "justification_class": "specific",
    "tests": [
     "bench/framework-comparison/programs/counter/hopper/src/lib.rs",
+    "bench/framework-comparison/verifier/tests/record_ledger_sbf.rs",
     "bench/function-lab/program/src/lib.rs",
     "bench/pda-boundaries/program/src/lib.rs",
     "crates/hopper-core/src/collections/mod.rs (test module)",
     "crates/hopper-core/tests/unsafe_boundary_tests.rs",
     "crates/hopper-native/tests/mapped_borrows.rs",
+    "crates/hopper-runtime/src/account_wrappers.rs (test module)",
     "examples/hopper-cicada/tests/lifecycle_sbf_e2e.rs",
     "tests/layout_overlay_offsets.rs",
     "tools/hopper-cli/src/cmd/profile_dwarf.rs (test module)"
@@ -1575,7 +1599,11 @@
    "justification": "`SegmentRegistry::from_account` proved that `count` entries fit in the data and `index < count` was checked above, so the entry lies inside the borrowed bytes. `SegmentEntry` has alignment 1.",
    "justification_class": "specific",
    "tests": [
-    "crates/hopper-core/src/manifest.rs (test module)"
+    "bench/framework-comparison/verifier/tests/record_ledger_sbf.rs",
+    "bench/framework-comparison/verifier/tests/support/quantity_outcomes.rs",
+    "crates/hopper-core/src/manifest.rs (test module)",
+    "crates/hopper-spl/hopper-token-2022/src/hook.rs (test module)",
+    "examples/hopper-ticket-ranges/tests/issuance.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -1639,7 +1667,7 @@
   {
    "id": "crates/hopper-core/src/check/mod.rs::keys_eq_fast#1",
    "file": "crates/hopper-core/src/check/mod.rs",
-   "line": 175,
+   "line": 184,
    "kind": "block",
    "function": "keys_eq_fast",
    "type": null,
@@ -1656,7 +1684,7 @@
   {
    "id": "crates/hopper-core/src/check/mod.rs::is_zero_address#1",
    "file": "crates/hopper-core/src/check/mod.rs",
-   "line": 192,
+   "line": 201,
    "kind": "block",
    "function": "is_zero_address",
    "type": null,
@@ -1673,7 +1701,7 @@
   {
    "id": "crates/hopper-core/src/check/mod.rs::check_has_one#1",
    "file": "crates/hopper-core/src/check/mod.rs",
-   "line": 209,
+   "line": 218,
    "kind": "block",
    "function": "check_has_one",
    "type": null,
@@ -1692,7 +1720,7 @@
   {
    "id": "crates/hopper-core/src/check/mod.rs::check_owner_multi#1",
    "file": "crates/hopper-core/src/check/mod.rs",
-   "line": 396,
+   "line": 405,
    "kind": "block",
    "function": "check_owner_multi",
    "type": null,
@@ -1831,7 +1859,8 @@
     "crates/hopper-core/src/account/registry.rs (test module)",
     "crates/hopper-core/src/collections/journal.rs (test module)",
     "crates/hopper-core/src/collections/mod.rs (test module)",
-    "crates/hopper-core/tests/trust_tests.rs"
+    "crates/hopper-core/tests/trust_tests.rs",
+    "tests/account_facts.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -2083,11 +2112,13 @@
    "justification_class": "specific",
    "tests": [
     "bench/framework-comparison/programs/counter/hopper/src/lib.rs",
+    "bench/framework-comparison/verifier/tests/record_ledger_sbf.rs",
     "bench/function-lab/program/src/lib.rs",
     "bench/pda-boundaries/program/src/lib.rs",
     "crates/hopper-core/src/collections/mod.rs (test module)",
     "crates/hopper-core/tests/unsafe_boundary_tests.rs",
     "crates/hopper-native/tests/mapped_borrows.rs",
+    "crates/hopper-runtime/src/account_wrappers.rs (test module)",
     "examples/hopper-cicada/tests/lifecycle_sbf_e2e.rs",
     "tests/layout_overlay_offsets.rs",
     "tools/hopper-cli/src/cmd/profile_dwarf.rs (test module)"
@@ -2126,6 +2157,10 @@
    "justification": "T: Pod, alignment-1. Bounds checked: slot index < capacity.",
    "justification_class": "specific",
    "tests": [
+    "bench/framework-comparison/verifier/tests/inventory_layouts_sbf.rs",
+    "bench/framework-comparison/verifier/tests/record_ledger_sbf.rs",
+    "bench/framework-comparison/verifier/tests/record_quote_sbf.rs",
+    "bench/framework-comparison/verifier/tests/token_escrow_sbf.rs",
     "crates/grillo-manifest/src/resolve.rs (test module)",
     "crates/hopper-core/src/collections/mod.rs (test module)",
     "crates/hopper-core/src/collections/slot_map.rs (test module)",
@@ -2133,10 +2168,7 @@
     "crates/hopper-core/tests/trust_tests.rs",
     "crates/hopper-topology/tests/loom.rs",
     "examples/hopper-cicada/tests/lifecycle_sbf_e2e.rs",
-    "examples/hopper-confidential-lab/tests/flow.rs",
-    "examples/hopper-token-2022-vault/tests/sbf_e2e.rs",
-    "examples/hopper-token-lab/tests/lab.rs",
-    "tools/hopper-cli/src/cmd/profile_dwarf.rs (test module)"
+    "examples/hopper-confidential-lab/tests/flow.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -2172,13 +2204,17 @@
    "justification": "`index < capacity` was checked above and `capacity` was computed from the buffer length, so the slot lies inside `data`. `T: Pod` accepts every bit pattern and is read by value, unaligned.",
    "justification_class": "specific",
    "tests": [
+    "bench/framework-comparison/verifier/tests/token_escrow_sbf.rs",
     "crates/grillo-manifest/tests/effect_v2_contract.rs",
     "crates/grillo-verifier/tests/bundle_cli_e2e.rs",
     "crates/hopper-core/src/collections/mod.rs (test module)",
     "crates/hopper-core/src/collections/slot_map.rs (test module)",
     "crates/hopper-core/tests/trust_tests.rs",
     "crates/hopper-runtime/src/write_policy.rs (test module)",
-    "examples/hopper-cicada/tests/lifecycle_sbf_e2e.rs"
+    "crates/hopper-topology/src/footprint.rs (test module)",
+    "crates/hopper-topology/src/index_fit.rs (test module)",
+    "examples/hopper-cicada/tests/lifecycle_sbf_e2e.rs",
+    "tools/hopper-cli/src/cmd/feature_gate.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -2231,6 +2267,10 @@
    "justification": "Non-overlapping copy within bounds.",
    "justification_class": "specific",
    "tests": [
+    "bench/framework-comparison/verifier/tests/inventory_layouts_sbf.rs",
+    "bench/framework-comparison/verifier/tests/record_ledger_sbf.rs",
+    "bench/framework-comparison/verifier/tests/record_quote_sbf.rs",
+    "bench/framework-comparison/verifier/tests/token_escrow_sbf.rs",
     "crates/grillo-manifest/src/resolve.rs (test module)",
     "crates/hopper-core/src/collections/mod.rs (test module)",
     "crates/hopper-core/src/collections/slot_map.rs (test module)",
@@ -2238,10 +2278,7 @@
     "crates/hopper-core/tests/trust_tests.rs",
     "crates/hopper-topology/tests/loom.rs",
     "examples/hopper-cicada/tests/lifecycle_sbf_e2e.rs",
-    "examples/hopper-confidential-lab/tests/flow.rs",
-    "examples/hopper-token-2022-vault/tests/sbf_e2e.rs",
-    "examples/hopper-token-lab/tests/lab.rs",
-    "tools/hopper-cli/src/cmd/profile_dwarf.rs (test module)"
+    "examples/hopper-confidential-lab/tests/flow.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -2279,13 +2316,17 @@
    "justification": "`index + 1 < len <= capacity`, so the source range (elements `index + 1..len`) and the destination one element lower lie inside `data`. `ptr::copy` permits the overlap.",
    "justification_class": "specific",
    "tests": [
+    "bench/framework-comparison/verifier/tests/token_escrow_sbf.rs",
     "crates/grillo-manifest/tests/effect_v2_contract.rs",
     "crates/grillo-verifier/tests/bundle_cli_e2e.rs",
     "crates/hopper-core/src/collections/mod.rs (test module)",
     "crates/hopper-core/src/collections/slot_map.rs (test module)",
     "crates/hopper-core/tests/trust_tests.rs",
     "crates/hopper-runtime/src/write_policy.rs (test module)",
-    "examples/hopper-cicada/tests/lifecycle_sbf_e2e.rs"
+    "crates/hopper-topology/src/footprint.rs (test module)",
+    "crates/hopper-topology/src/index_fit.rs (test module)",
+    "examples/hopper-cicada/tests/lifecycle_sbf_e2e.rs",
+    "tools/hopper-cli/src/cmd/feature_gate.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -2472,48 +2513,9 @@
    "sha256": "b31f12c1ad5fc7114b7d184f4e4f57362344a1d65e7c4741052de306c4427e59"
   },
   {
-   "id": "crates/hopper-core/src/event/mod.rs::emit_event#1",
-   "file": "crates/hopper-core/src/event/mod.rs",
-   "line": 21,
-   "kind": "block",
-   "function": "emit_event",
-   "type": null,
-   "public": null,
-   "justification": "T: Pod guarantees all bit patterns valid and no padding invariants. The resulting slice covers exactly T::SIZE bytes from a valid reference.",
-   "justification_class": "specific",
-   "tests": [
-    "crates/hopper-core/tests/checks_and_views.rs",
-    "tests/fixtures/fixed-layout-rejections/src/main.rs"
-   ],
-   "reached_through": null,
-   "on_chain_only": false,
-   "test_attribution": "by name",
-   "lines_of_code": 1,
-   "sha256": "ff4a57fbc9f5a102a09191cebd9e20ee36023b02944626a0dececbcb99a66006"
-  },
-  {
-   "id": "crates/hopper-core/src/event/mod.rs::emit_event_tagged#1",
-   "file": "crates/hopper-core/src/event/mod.rs",
-   "line": 34,
-   "kind": "block",
-   "function": "emit_event_tagged",
-   "type": null,
-   "public": null,
-   "justification": "T: Pod guarantees all bit patterns valid. Slice covers T::SIZE bytes.",
-   "justification_class": "specific",
-   "tests": [
-    "crates/hopper-core/tests/checks_and_views.rs"
-   ],
-   "reached_through": null,
-   "on_chain_only": false,
-   "test_attribution": "by name",
-   "lines_of_code": 1,
-   "sha256": "ff4a57fbc9f5a102a09191cebd9e20ee36023b02944626a0dececbcb99a66006"
-  },
-  {
    "id": "crates/hopper-core/src/event/mod.rs::emit_slices#1",
    "file": "crates/hopper-core/src/event/mod.rs",
-   "line": 47,
+   "line": 40,
    "kind": "block",
    "function": "emit_slices",
    "type": null,
@@ -2908,7 +2910,11 @@
    "justification": "slice is exactly one entry; entry is Pod, alignment 1.",
    "justification_class": "specific",
    "tests": [
-    "crates/hopper-core/src/manifest.rs (test module)"
+    "bench/framework-comparison/verifier/tests/record_ledger_sbf.rs",
+    "bench/framework-comparison/verifier/tests/support/quantity_outcomes.rs",
+    "crates/hopper-core/src/manifest.rs (test module)",
+    "crates/hopper-spl/hopper-token-2022/src/hook.rs (test module)",
+    "examples/hopper-ticket-ranges/tests/issuance.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -2977,7 +2983,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 3229,
+   "line": 3255,
    "kind": "block",
    "function": "expand_inner",
    "type": null,
@@ -2994,7 +3000,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#2",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 3266,
+   "line": 3292,
    "kind": "block",
    "function": "expand_inner",
    "type": null,
@@ -3011,7 +3017,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::raw_unchecked#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 6216,
+   "line": 6253,
    "kind": "fn",
    "function": "raw_unchecked",
    "type": null,
@@ -3028,7 +3034,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 8204,
+   "line": 8252,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3045,7 +3051,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#2",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 8215,
+   "line": 8263,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3062,7 +3068,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#3",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 8223,
+   "line": 8271,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3079,7 +3085,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#4",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 8231,
+   "line": 8279,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3096,7 +3102,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#5",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 8238,
+   "line": 8286,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3143,7 +3149,7 @@
   {
    "id": "crates/hopper-macros-proc/src/pod.rs::expand#1",
    "file": "crates/hopper-macros-proc/src/pod.rs",
-   "line": 144,
+   "line": 148,
    "kind": "impl",
    "function": "expand",
    "type": null,
@@ -3160,7 +3166,7 @@
   {
    "id": "crates/hopper-macros-proc/src/pod.rs::expand#2",
    "file": "crates/hopper-macros-proc/src/pod.rs",
-   "line": 150,
+   "line": 154,
    "kind": "impl",
    "function": "expand",
    "type": null,
@@ -3171,18 +3177,18 @@
    "reached_through": null,
    "on_chain_only": false,
    "test_attribution": "not attributable",
-   "lines_of_code": 7,
-   "sha256": "c0ba31be4253dfad3269960be543b82769d0d59d4201fd2bc189af9c1e552463"
+   "lines_of_code": 11,
+   "sha256": "08c2297de25c1d2cd43521b6219f7661d334fd685ce83fff9ceea5094c507335"
   },
   {
    "id": "crates/hopper-macros-proc/src/pod.rs::expand#3",
    "file": "crates/hopper-macros-proc/src/pod.rs",
-   "line": 167,
+   "line": 175,
    "kind": "impl",
    "function": "expand",
    "type": null,
    "public": false,
-   "justification": "the seal repeats the `Pod` contract (fixed size, alignment 1, no padding, no pointers, every bit pattern valid), which the field proofs this macro emits establish for the type. Audit final-API Step 5 seal. `#[hopper::pod]` types stamp themselves with the framework-defined marker so the `ZeroCopy` blanket picks them up. Bare `unsafe impl Pod` outside the macro path does not get this seal, so it also does not automatically satisfy `ZeroCopy`.",
+   "justification": "the seal repeats the `Pod` contract (fixed size, alignment 1, no padding, no pointers, every bit pattern valid), which the field proofs this macro emits establish for the type. The seal. `#[hopper::pod]` types stamp themselves with the framework-defined marker so the `ZeroCopy` blanket picks them up. Bare `unsafe impl Pod` outside the macro path does not get this seal, so it also does not automatically satisfy `ZeroCopy`.",
    "justification_class": "specific",
    "tests": [],
    "reached_through": null,
@@ -3194,7 +3200,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::expand#1",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 815,
+   "line": 822,
    "kind": "impl",
    "function": "expand",
    "type": null,
@@ -3211,7 +3217,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::expand#2",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 819,
+   "line": 826,
    "kind": "impl",
    "function": "expand",
    "type": null,
@@ -3228,7 +3234,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::expand#3",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 829,
+   "line": 836,
    "kind": "impl",
    "function": "expand",
    "type": null,
@@ -3245,7 +3251,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::expand_compact#1",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 1594,
+   "line": 1605,
    "kind": "impl",
    "function": "expand_compact",
    "type": null,
@@ -3262,7 +3268,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::expand_compact#2",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 1598,
+   "line": 1609,
    "kind": "impl",
    "function": "expand_compact",
    "type": null,
@@ -3279,7 +3285,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::expand_compact#3",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 1608,
+   "line": 1619,
    "kind": "impl",
    "function": "expand_compact",
    "type": null,
@@ -3335,7 +3341,7 @@
    "function": "hopper_layout!",
    "type": null,
    "public": false,
-   "justification": "the seal repeats the `Pod` contract (fixed size, alignment 1, no padding, no pointers, every bit pattern valid), which the field proofs this macro emits establish for the type. Audit final-API Step 5 seal. `hopper_layout!` stamps the framework-defined marker so the `ZeroCopy` blanket picks up declarative layouts the same way it picks up `#[hopper::state]` ones.",
+   "justification": "the seal repeats the `Pod` contract (fixed size, alignment 1, no padding, no pointers, every bit pattern valid), which the field proofs this macro emits establish for the type. The seal. `hopper_layout!` stamps the framework-defined marker so the `ZeroCopy` blanket picks up declarative layouts the same way it picks up `#[hopper::state]` ones.",
    "justification_class": "specific",
    "tests": [],
    "reached_through": null,
@@ -3424,7 +3430,7 @@
    "function": "hopper_interface!",
    "type": null,
    "public": false,
-   "justification": "the seal repeats the `Pod` contract (fixed size, alignment 1, no padding, no pointers, every bit pattern valid), which the field proofs this macro emits establish for the type. Audit final-API Step 5 seal (second declarative-macro form).",
+   "justification": "the seal repeats the `Pod` contract (fixed size, alignment 1, no padding, no pointers, every bit pattern valid), which the field proofs this macro emits establish for the type. The seal (second declarative-macro form).",
    "justification_class": "specific",
    "tests": [],
    "reached_through": null,
@@ -3607,13 +3613,13 @@
     "bench/checked-cpi/program/src/lib.rs",
     "bench/framework-comparison/programs/counter/hopper-substrate/src/lib.rs",
     "bench/framework-comparison/reference/counter/src/lib.rs",
+    "bench/lazy-dispatch/pinocchio/src/lib.rs",
     "crates/hopper-core/tests/trust_tests.rs",
     "crates/hopper-native/src/lazy.rs (test module)",
     "crates/hopper-native/src/raw_input.rs (test module)",
     "crates/hopper-native/tests/unsafe_accessors.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
-    "crates/hopper-runtime/src/instruction.rs (test module)",
-    "crates/hopper-runtime/src/lazy.rs (test module)"
+    "crates/hopper-runtime/src/instruction.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -3817,7 +3823,8 @@
    "tests": [
     "bench/framework-comparison/programs/counter/hopper-substrate/src/lib.rs",
     "bench/framework-comparison/reference/counter/src/lib.rs",
-    "bench/runtime-gate/program/src/lib.rs"
+    "bench/runtime-gate/program/src/lib.rs",
+    "tests/account_changes.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -5507,7 +5514,7 @@
    "justification": "Called by the Solana runtime; `input` is a valid BPF input buffer.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 28,
@@ -5524,7 +5531,7 @@
    "justification": "`input` is the loader's input buffer (the entrypoint's contract) and `accounts` has `$maximum` slots, the bound the parser is given.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 3,
@@ -5541,7 +5548,7 @@
    "justification": "The parser initialized the first `count` slots; `MaybeUninit<AccountView>` has the layout of `AccountView`.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 6,
@@ -5550,7 +5557,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::entrypoint#4",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 213,
+   "line": 211,
    "kind": "fn",
    "function": "entrypoint",
    "type": null,
@@ -5558,7 +5565,7 @@
    "justification": "Called by the Solana runtime; `input` is a valid BPF input buffer. When SIMD-0321 is active, `ix_data` points to the instruction data with its u64 length stored at offset -8; when it is not active the register is zero and the scanning fallback below is taken.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 76,
@@ -5567,7 +5574,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::entrypoint#5",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 223,
+   "line": 221,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -5575,7 +5582,7 @@
    "justification": "`input` is the loader-provided input buffer; the scanning parser owns all bounds/duplicate-marker checks.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -5584,7 +5591,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::entrypoint#6",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 230,
+   "line": 228,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -5592,7 +5599,7 @@
    "justification": "SIMD-0321 ix_data points at instruction-data bytes with u64 length prefix at `ix_data - 8`.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -5601,7 +5608,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::entrypoint#7",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 232,
+   "line": 230,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -5609,7 +5616,7 @@
    "justification": "program id trails the instruction data per the loader serialization layout; `Address` is a transparent `[u8; 32]`, so a reference into the buffer is valid at any offset and lives as long as the invocation.",
    "justification_class": "shared",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -5618,7 +5625,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::entrypoint#8",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 239,
+   "line": 237,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -5626,7 +5633,7 @@
    "justification": "program id trails the instruction data per the loader serialization layout; `Address` is a transparent `[u8; 32]`, so a reference into the buffer is valid at any offset and lives as long as the invocation.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -5635,7 +5642,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::entrypoint#9",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 251,
+   "line": 249,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -5643,7 +5650,7 @@
    "justification": "the `simd-0449` feature asserts the SIMD is active on the target cluster (table present); `instruction_data`/`program_id` were derived from the SIMD-0321 r2 register above.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 8,
@@ -5652,7 +5659,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::entrypoint#10",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 262,
+   "line": 260,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -5660,7 +5667,7 @@
    "justification": "`input` is the loader input buffer; account-slot framing is validated by `deserialize_accounts_fast`.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 8,
@@ -5669,7 +5676,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::entrypoint#11",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 277,
+   "line": 275,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -5677,7 +5684,7 @@
    "justification": "the first `count` slots were initialized by the parser above; `AccountView` is repr(C) over the slot data.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 6,
@@ -5686,41 +5693,41 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::entrypoint#12",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 329,
+   "line": 334,
    "kind": "fn",
    "function": "entrypoint",
    "type": null,
    "public": true,
-   "justification": "Called by the Solana runtime; `input` is a valid BPF input buffer.",
+   "justification": "The loader must supply a valid input frame. Its second argument is the SIMD-0321 instruction-data pointer, or zero without that ABI.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
-   "lines_of_code": 9,
-   "sha256": "e9e4d064f6913caa486bdff3ba78ccc990c0e708640eae6d24852f2e74302221"
+   "lines_of_code": 10,
+   "sha256": "55f52add15d13324066d156f8fc20a90deb30dae95a8efc3be787d223fb5e0d9"
   },
   {
    "id": "crates/hopper-native/src/entrypoint.rs::entrypoint#13",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 332,
+   "line": 338,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
    "public": null,
-   "justification": "`input` is the loader's input buffer (the entrypoint's contract), which is what `lazy_deserialize` requires.",
+   "justification": "the loader supplies the frame and either its instruction-data pointer or zero.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
-   "sha256": "105ab65c4753dd1c53b14d3a4874b08842246a1709c6ac6bfbc3ca4ba012bab2"
+   "sha256": "f15a90961651bd80431c549a33ca22f557e8d49f39deb8849a0af86500a5c256"
   },
   {
    "id": "crates/hopper-native/src/entrypoint.rs::no_allocator!#1",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 362,
+   "line": 368,
    "kind": "impl",
    "function": "no_allocator!",
    "type": null,
@@ -5737,7 +5744,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::alloc#1",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 363,
+   "line": 369,
    "kind": "fn",
    "function": "alloc",
    "type": "NoAlloc",
@@ -5763,7 +5770,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::alloc#2",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 365,
+   "line": 371,
    "kind": "block",
    "function": "alloc",
    "type": "NoAlloc",
@@ -5789,7 +5796,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::dealloc#1",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 367,
+   "line": 373,
    "kind": "fn",
    "function": "dealloc",
    "type": "NoAlloc",
@@ -5808,7 +5815,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::cursor#1",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 503,
+   "line": 509,
    "kind": "block",
    "function": "cursor",
    "type": "BumpAllocator",
@@ -5825,7 +5832,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::set_cursor#1",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 515,
+   "line": 521,
    "kind": "block",
    "function": "set_cursor",
    "type": "BumpAllocator",
@@ -5842,7 +5849,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::release_to#1",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 545,
+   "line": 551,
    "kind": "fn",
    "function": "release_to",
    "type": "BumpAllocator",
@@ -5861,7 +5868,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::BumpAllocator#1",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 559,
+   "line": 565,
    "kind": "impl",
    "function": "BumpAllocator",
    "type": null,
@@ -5878,7 +5885,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::alloc#3",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 565,
+   "line": 571,
    "kind": "fn",
    "function": "alloc",
    "type": "BumpAllocator",
@@ -5904,7 +5911,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::dealloc#2",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 587,
+   "line": 593,
    "kind": "fn",
    "function": "dealloc",
    "type": "BumpAllocator",
@@ -5923,7 +5930,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::realloc#1",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 594,
+   "line": 600,
    "kind": "fn",
    "function": "realloc",
    "type": "BumpAllocator",
@@ -5942,7 +5949,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::realloc#2",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 619,
+   "line": 625,
    "kind": "block",
    "function": "realloc",
    "type": "BumpAllocator",
@@ -5961,7 +5968,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::realloc#3",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 621,
+   "line": 627,
    "kind": "block",
    "function": "realloc",
    "type": "BumpAllocator",
@@ -5980,7 +5987,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::realloc#4",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 625,
+   "line": 631,
    "kind": "block",
    "function": "realloc",
    "type": "BumpAllocator",
@@ -5999,7 +6006,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::report_panic#1",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 690,
+   "line": 696,
    "kind": "block",
    "function": "report_panic",
    "type": null,
@@ -6016,7 +6023,7 @@
   {
    "id": "crates/hopper-native/src/entrypoint.rs::report_panic#2",
    "file": "crates/hopper-native/src/entrypoint.rs",
-   "line": 701,
+   "line": 707,
    "kind": "block",
    "function": "report_panic",
    "type": null,
@@ -6312,7 +6319,7 @@
   {
    "id": "crates/hopper-native/src/lazy.rs::LazyContext<#1",
    "file": "crates/hopper-native/src/lazy.rs",
-   "line": 141,
+   "line": 128,
    "kind": "impl",
    "function": "LazyContext<",
    "type": null,
@@ -6329,7 +6336,7 @@
   {
    "id": "crates/hopper-native/src/lazy.rs::LazyContext<#2",
    "file": "crates/hopper-native/src/lazy.rs",
-   "line": 143,
+   "line": 130,
    "kind": "impl",
    "function": "LazyContext<",
    "type": null,
@@ -6346,7 +6353,7 @@
   {
    "id": "crates/hopper-native/src/lazy.rs::tail_ptr#1",
    "file": "crates/hopper-native/src/lazy.rs",
-   "line": 171,
+   "line": 158,
    "kind": "block",
    "function": "tail_ptr",
    "type": "LazyContext",
@@ -6363,7 +6370,7 @@
   {
    "id": "crates/hopper-native/src/lazy.rs::instruction_data#1",
    "file": "crates/hopper-native/src/lazy.rs",
-   "line": 206,
+   "line": 193,
    "kind": "block",
    "function": "instruction_data",
    "type": "LazyContext",
@@ -6373,13 +6380,16 @@
    "tests": [
     "bench/borrowed-args/program/src/lib.rs",
     "bench/borrowed-slices/program/src/lib.rs",
+    "bench/lazy-dispatch/pinocchio/src/lib.rs",
+    "bench/lazy-dispatch/src/lib.rs",
     "crates/hopper-core/src/dispatch/mod.rs (test module)",
     "crates/hopper-core/tests/trust_tests.rs",
     "crates/hopper-native/src/lazy.rs (test module)",
     "crates/hopper-runtime/src/lazy.rs (test module)",
     "crates/hopper-runtime/src/token_differential_tests.rs",
     "crates/hopper-spl/hopper-token-2022/tests/mint_plan.rs",
-    "tests/borrowed_dispatch.rs"
+    "tests/account_changes.rs",
+    "tests/account_facts.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -6390,7 +6400,7 @@
   {
    "id": "crates/hopper-native/src/lazy.rs::program_id#1",
    "file": "crates/hopper-native/src/lazy.rs",
-   "line": 222,
+   "line": 209,
    "kind": "block",
    "function": "program_id",
    "type": "LazyContext",
@@ -6398,6 +6408,7 @@
    "justification": "`tail` points at the instruction-data length prefix; the 32-byte program id trails `len` data bytes after it. `Address` is `#[repr(transparent)]` over `[u8; 32]` (alignment 1), so the cast is valid at any offset, and the buffer outlives the returned borrow.",
    "justification_class": "specific",
    "tests": [
+    "bench/account-observation/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
     "crates/hopper-core/tests/competitor_bug_classes.rs",
     "crates/hopper-core/tests/trust_tests.rs",
@@ -6405,6 +6416,8 @@
     "crates/hopper-runtime/src/lazy.rs (test module)",
     "crates/hopper-solana/src/interface.rs (test module)",
     "examples/hopper-compact-vault/tests/devnet.rs",
+    "tests/account_changes.rs",
+    "tests/account_facts.rs",
     "tests/instructions_sysvar.rs"
    ],
    "reached_through": null,
@@ -6416,7 +6429,7 @@
   {
    "id": "crates/hopper-native/src/lazy.rs::next_account#1",
    "file": "crates/hopper-native/src/lazy.rs",
-   "line": 258,
+   "line": 245,
    "kind": "block",
    "function": "next_account",
    "type": "LazyContext",
@@ -6424,6 +6437,7 @@
    "justification": "`parsed_count < total_accounts <= declared_accounts`, so the cursor sits on a valid loader-produced account record.",
    "justification_class": "specific",
    "tests": [
+    "bench/lazy-dispatch/pinocchio/src/lib.rs",
     "crates/hopper-native/src/lazy.rs (test module)",
     "crates/hopper-runtime/src/lazy.rs (test module)",
     "crates/hopper-runtime/tests/competitor_bug_classes.rs"
@@ -6437,7 +6451,7 @@
   {
    "id": "crates/hopper-native/src/lazy.rs::skip#1",
    "file": "crates/hopper-native/src/lazy.rs",
-   "line": 313,
+   "line": 300,
    "kind": "block",
    "function": "skip",
    "type": "LazyContext",
@@ -6462,7 +6476,7 @@
   {
    "id": "crates/hopper-native/src/lazy.rs::drain_remaining#1",
    "file": "crates/hopper-native/src/lazy.rs",
-   "line": 330,
+   "line": 317,
    "kind": "block",
    "function": "drain_remaining",
    "type": "LazyContext",
@@ -6482,7 +6496,7 @@
   {
    "id": "crates/hopper-native/src/lazy.rs::drain_remaining#2",
    "file": "crates/hopper-native/src/lazy.rs",
-   "line": 338,
+   "line": 325,
    "kind": "block",
    "function": "drain_remaining",
    "type": "LazyContext",
@@ -6502,7 +6516,7 @@
   {
    "id": "crates/hopper-native/src/lazy.rs::get#1",
    "file": "crates/hopper-native/src/lazy.rs",
-   "line": 355,
+   "line": 342,
    "kind": "block",
    "function": "get",
    "type": "LazyContext",
@@ -6519,7 +6533,7 @@
   {
    "id": "crates/hopper-native/src/lazy.rs::parse_one_account#1",
    "file": "crates/hopper-native/src/lazy.rs",
-   "line": 368,
+   "line": 355,
    "kind": "fn",
    "function": "parse_one_account",
    "type": "LazyContext",
@@ -6530,13 +6544,13 @@
    "reached_through": "drain_remaining",
    "on_chain_only": false,
    "test_attribution": "by name",
-   "lines_of_code": 39,
-   "sha256": "3823d6db96807a2b83908fbee2b43e83d2c64b20c3046bb63225eb3de5743bf3"
+   "lines_of_code": 38,
+   "sha256": "40f43fab18dadcc4852a52f06b2d5319410e30766e4bb5ed8e88cacf67b0dded"
   },
   {
    "id": "crates/hopper-native/src/lazy.rs::parse_one_account#2",
    "file": "crates/hopper-native/src/lazy.rs",
-   "line": 372,
+   "line": 359,
    "kind": "block",
    "function": "parse_one_account",
    "type": "LazyContext",
@@ -6547,13 +6561,13 @@
    "reached_through": "drain_remaining",
    "on_chain_only": false,
    "test_attribution": "by name",
-   "lines_of_code": 34,
-   "sha256": "b04ccb23eb447f7f38cbe0f0859c73005570c1cd1b39def07319eb88f6eb8c59"
+   "lines_of_code": 33,
+   "sha256": "66f357e7f62398123723ffb27a19f4f54758bd310cd0db7ab64138fa05b32de9"
   },
   {
    "id": "crates/hopper-native/src/lazy.rs::lazy_deserialize#1",
    "file": "crates/hopper-native/src/lazy.rs",
-   "line": 422,
+   "line": 408,
    "kind": "fn",
    "function": "lazy_deserialize",
    "type": null,
@@ -6568,13 +6582,13 @@
    "reached_through": null,
    "on_chain_only": false,
    "test_attribution": "by name",
-   "lines_of_code": 29,
-   "sha256": "66d3784c300204001024127b8055bab456f272d97f514ac059fb304f401455da"
+   "lines_of_code": 28,
+   "sha256": "539924b1db0f216bf231d99abbb2196ba5ceaad6e6c01430cdf9bf41c284a9a4"
   },
   {
    "id": "crates/hopper-native/src/lazy.rs::lazy_deserialize#2",
    "file": "crates/hopper-native/src/lazy.rs",
-   "line": 425,
+   "line": 411,
    "kind": "block",
    "function": "lazy_deserialize",
    "type": null,
@@ -6595,7 +6609,7 @@
   {
    "id": "crates/hopper-native/src/lazy.rs::lazy_deserialize#3",
    "file": "crates/hopper-native/src/lazy.rs",
-   "line": 427,
+   "line": 413,
    "kind": "block",
    "function": "lazy_deserialize",
    "type": null,
@@ -6616,12 +6630,12 @@
   {
    "id": "crates/hopper-native/src/lazy.rs::lazy_deserialize#4",
    "file": "crates/hopper-native/src/lazy.rs",
-   "line": 440,
+   "line": 425,
    "kind": "block",
    "function": "lazy_deserialize",
    "type": null,
    "public": null,
-   "justification": "an array of `MaybeUninit` is valid in the uninitialized state by definition; individual slots are initialized before they are read (see the `resolved` field invariant). This replaces the pre-fusion `core::mem::zeroed` memset of all 254 slots.",
+   "justification": "an array of `MaybeUninit` is valid in the uninitialized state by definition; individual slots are initialized before they are read (see the `resolved` field invariant).",
    "justification_class": "specific",
    "tests": [
     "crates/hopper-native/src/lazy.rs (test module)",
@@ -6633,6 +6647,63 @@
    "test_attribution": "by name",
    "lines_of_code": 1,
    "sha256": "6aa089f51b80384e875d5c9d6800af740a6dfb469fd0a7cc37d78d3fb34e3a87"
+  },
+  {
+   "id": "crates/hopper-native/src/lazy.rs::lazy_deserialize_with_instruction_data#1",
+   "file": "crates/hopper-native/src/lazy.rs",
+   "line": 448,
+   "kind": "fn",
+   "function": "lazy_deserialize_with_instruction_data",
+   "type": null,
+   "public": true,
+   "justification": "`input` must satisfy [`lazy_deserialize`]'s contract. A non-null `ix_data` must point to the first instruction-data byte in that same loader frame, immediately after its eight-byte length prefix. For empty instructions this is the first byte of the program ID.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-native/src/lazy.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 12,
+   "sha256": "d057bfb097e10868c5a8f811fc820c845a7f06e9be2e7323b1573e711d0eeb2f"
+  },
+  {
+   "id": "crates/hopper-native/src/lazy.rs::lazy_deserialize_with_instruction_data#2",
+   "file": "crates/hopper-native/src/lazy.rs",
+   "line": 453,
+   "kind": "block",
+   "function": "lazy_deserialize_with_instruction_data",
+   "type": null,
+   "public": null,
+   "justification": "the caller provides a valid loader frame.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-native/src/lazy.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "01c619c8e783a035de2006ff95da0e6235837b1e915ce570caa39177161a8dda"
+  },
+  {
+   "id": "crates/hopper-native/src/lazy.rs::lazy_deserialize_with_instruction_data#3",
+   "file": "crates/hopper-native/src/lazy.rs",
+   "line": 456,
+   "kind": "block",
+   "function": "lazy_deserialize_with_instruction_data",
+   "type": null,
+   "public": null,
+   "justification": "a non-null pointer follows its length prefix in the same frame.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-native/src/lazy.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "0a517c561cfd5edf480383ae0601d20a16acd3c5e93784b09c46078688316a11"
   },
   {
    "id": "crates/hopper-native/src/lens.rs::read_field_pod#1",
@@ -6969,15 +7040,15 @@
     "bench/borrowed-slices/program/src/lib.rs",
     "bench/framework-comparison/verifier/src/main.rs",
     "bench/framework-comparison/verifier/tests/function_lab_sbf.rs",
+    "bench/framework-comparison/verifier/tests/inventory_recipient_sbf.rs",
+    "bench/framework-comparison/verifier/tests/record_ledger_sbf.rs",
+    "bench/framework-comparison/verifier/tests/record_quote_sbf.rs",
+    "bench/framework-comparison/verifier/tests/support/escrow_cpi_trace.rs",
     "crates/grillo-manifest/tests/effect_v2_contract.rs",
     "crates/grillo-manifest/tests/parse_real_cicada_manifest.rs",
     "crates/hopper-core/src/manifest.rs (test module)",
-    "crates/hopper-native/src/log.rs (test module)",
-    "crates/hopper-runtime/src/log.rs (test module)",
-    "crates/hopper-runtime/src/tail.rs (test module)",
-    "crates/hopper-schema/src/accounts.rs (test module)",
-    "src/__macro_support.rs (test module)",
-    "tests/borrowed_slices.rs"
+    "crates/hopper-macros-proc/src/source_calls.rs (test module)",
+    "crates/hopper-macros-proc/src/source_calls/raw.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -7740,13 +7811,13 @@
    "reached_through": null,
    "on_chain_only": false,
    "test_attribution": "not attributable",
-   "lines_of_code": 16,
-   "sha256": "43df2fc948654602390044638003d4295c1efb48a9a7dd2ded188f7fbc79608c"
+   "lines_of_code": 19,
+   "sha256": "48fc0ade0952a4937a6a508929e1391c3caf4b396c1e0dbeee4ae2dbd8052e91"
   },
   {
    "id": "crates/hopper-native/src/pod.rs::ValuePod#1",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 98,
+   "line": 175,
    "kind": "trait",
    "function": "ValuePod",
    "type": null,
@@ -7763,7 +7834,7 @@
   {
    "id": "crates/hopper-native/src/pod.rs::u8#1",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 109,
+   "line": 186,
    "kind": "impl",
    "function": "u8",
    "type": null,
@@ -7778,31 +7849,14 @@
    "sha256": "1f043693ac2a5fe3d737d2ac228f0a5c6274e74a48f9296ee9d0739d73c0cbec"
   },
   {
-   "id": "crates/hopper-native/src/pod.rs::u8#2",
-   "file": "crates/hopper-native/src/pod.rs",
-   "line": 110,
-   "kind": "impl",
-   "function": "u8",
-   "type": null,
-   "public": false,
-   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned).",
-   "justification_class": "shared",
-   "tests": [],
-   "reached_through": null,
-   "on_chain_only": false,
-   "test_attribution": "not attributable",
-   "lines_of_code": 1,
-   "sha256": "579c87c0d66d85835f0e7b135df24d37129bcee6a58b830f3c687324b1734b60"
-  },
-  {
    "id": "crates/hopper-native/src/pod.rs::u16#1",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 111,
+   "line": 187,
    "kind": "impl",
    "function": "u16",
    "type": null,
    "public": false,
-   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned).",
+   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned). SAFETY: an all-zero array contains N individually valid all-zero elements. SAFETY: zeroing the empty representation of unit produces its only value.",
    "justification_class": "shared",
    "tests": [],
    "reached_through": null,
@@ -7814,12 +7868,12 @@
   {
    "id": "crates/hopper-native/src/pod.rs::u32#1",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 112,
+   "line": 188,
    "kind": "impl",
    "function": "u32",
    "type": null,
    "public": false,
-   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned).",
+   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned). SAFETY: an all-zero array contains N individually valid all-zero elements. SAFETY: zeroing the empty representation of unit produces its only value.",
    "justification_class": "shared",
    "tests": [],
    "reached_through": null,
@@ -7831,12 +7885,12 @@
   {
    "id": "crates/hopper-native/src/pod.rs::u64#1",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 113,
+   "line": 189,
    "kind": "impl",
    "function": "u64",
    "type": null,
    "public": false,
-   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned).",
+   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned). SAFETY: an all-zero array contains N individually valid all-zero elements. SAFETY: zeroing the empty representation of unit produces its only value.",
    "justification_class": "shared",
    "tests": [],
    "reached_through": null,
@@ -7848,12 +7902,12 @@
   {
    "id": "crates/hopper-native/src/pod.rs::u128#1",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 114,
+   "line": 190,
    "kind": "impl",
    "function": "u128",
    "type": null,
    "public": false,
-   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned).",
+   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned). SAFETY: an all-zero array contains N individually valid all-zero elements. SAFETY: zeroing the empty representation of unit produces its only value.",
    "justification_class": "shared",
    "tests": [],
    "reached_through": null,
@@ -7865,12 +7919,12 @@
   {
    "id": "crates/hopper-native/src/pod.rs::i8#1",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 115,
+   "line": 191,
    "kind": "impl",
    "function": "i8",
    "type": null,
    "public": false,
-   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned).",
+   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned). SAFETY: an all-zero array contains N individually valid all-zero elements. SAFETY: zeroing the empty representation of unit produces its only value.",
    "justification_class": "shared",
    "tests": [],
    "reached_through": null,
@@ -7880,31 +7934,14 @@
    "sha256": "976c13f708a8dbaf4b20b2f82f25c14e7c84b6a261fd4f654dd8f9394975258a"
   },
   {
-   "id": "crates/hopper-native/src/pod.rs::i8#2",
-   "file": "crates/hopper-native/src/pod.rs",
-   "line": 116,
-   "kind": "impl",
-   "function": "i8",
-   "type": null,
-   "public": false,
-   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned).",
-   "justification_class": "shared",
-   "tests": [],
-   "reached_through": null,
-   "on_chain_only": false,
-   "test_attribution": "not attributable",
-   "lines_of_code": 1,
-   "sha256": "3977291342fb2434d37e8855d7176935599246694722e1fc7617966c20a735e6"
-  },
-  {
    "id": "crates/hopper-native/src/pod.rs::i16#1",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 117,
+   "line": 192,
    "kind": "impl",
    "function": "i16",
    "type": null,
    "public": false,
-   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned).",
+   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned). SAFETY: an all-zero array contains N individually valid all-zero elements. SAFETY: zeroing the empty representation of unit produces its only value.",
    "justification_class": "shared",
    "tests": [],
    "reached_through": null,
@@ -7916,12 +7953,12 @@
   {
    "id": "crates/hopper-native/src/pod.rs::i32#1",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 118,
+   "line": 193,
    "kind": "impl",
    "function": "i32",
    "type": null,
    "public": false,
-   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned).",
+   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned). SAFETY: an all-zero array contains N individually valid all-zero elements. SAFETY: zeroing the empty representation of unit produces its only value.",
    "justification_class": "shared",
    "tests": [],
    "reached_through": null,
@@ -7933,12 +7970,12 @@
   {
    "id": "crates/hopper-native/src/pod.rs::i64#1",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 119,
+   "line": 194,
    "kind": "impl",
    "function": "i64",
    "type": null,
    "public": false,
-   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned).",
+   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned). SAFETY: an all-zero array contains N individually valid all-zero elements. SAFETY: zeroing the empty representation of unit produces its only value.",
    "justification_class": "shared",
    "tests": [],
    "reached_through": null,
@@ -7950,12 +7987,12 @@
   {
    "id": "crates/hopper-native/src/pod.rs::i128#1",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 120,
+   "line": 195,
    "kind": "impl",
    "function": "i128",
    "type": null,
    "public": false,
-   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned).",
+   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned). SAFETY: an all-zero array contains N individually valid all-zero elements. SAFETY: zeroing the empty representation of unit produces its only value.",
    "justification_class": "shared",
    "tests": [],
    "reached_through": null,
@@ -7967,13 +8004,13 @@
   {
    "id": "crates/hopper-native/src/pod.rs::T#1",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 121,
+   "line": 197,
    "kind": "impl",
    "function": "T",
    "type": null,
    "public": false,
-   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned).",
-   "justification_class": "shared",
+   "justification": "an all-zero array contains N individually valid all-zero elements.",
+   "justification_class": "specific",
    "tests": [],
    "reached_through": null,
    "on_chain_only": false,
@@ -7984,13 +8021,13 @@
   {
    "id": "crates/hopper-native/src/pod.rs::Zeroable#2",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 122,
+   "line": 199,
    "kind": "impl",
    "function": "Zeroable",
    "type": null,
    "public": false,
-   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned).",
-   "justification_class": "shared",
+   "justification": "zeroing the empty representation of unit produces its only value.",
+   "justification_class": "specific",
    "tests": [],
    "reached_through": null,
    "on_chain_only": false,
@@ -7999,26 +8036,60 @@
    "sha256": "b9fd02b1601594e8a372efdc83c4c684266ff53775271cb98ce952279a1bceba"
   },
   {
-   "id": "crates/hopper-native/src/pod.rs::Pod#2",
+   "id": "crates/hopper-native/src/pod.rs::u8#2",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 123,
+   "line": 202,
    "kind": "impl",
-   "function": "Pod",
+   "function": "u8",
    "type": null,
    "public": false,
-   "justification": "integers, arrays of them, and `()` have no padding, hold no pointers, and accept every bit pattern, all-zero included. `Pod` is implemented for the alignment-1 types only (`u8`, `i8`, arrays of `Pod`, `()`), so a reference overlaid on account bytes is never misaligned. `Zeroable` / `ValuePod`: every native integer is a valid by-value POD. `Pod`: only alignment-1 types (so `&T` overlays are never misaligned).",
-   "justification_class": "shared",
+   "justification": "u8 occupies exactly one byte at alignment one and accepts all 256 values.",
+   "justification_class": "specific",
    "tests": [],
    "reached_through": null,
    "on_chain_only": false,
    "test_attribution": "not attributable",
-   "lines_of_code": 1,
-   "sha256": "03a17171cb1441be1d36534e85b82332dfb85f9c382f6764728287aa6eeda1b7"
+   "lines_of_code": 3,
+   "sha256": "897ef5cdf40d46fb0a1c196848e018a55db545a2a947b5dfcb38c0e9008dd336"
+  },
+  {
+   "id": "crates/hopper-native/src/pod.rs::i8#2",
+   "file": "crates/hopper-native/src/pod.rs",
+   "line": 207,
+   "kind": "impl",
+   "function": "i8",
+   "type": null,
+   "public": false,
+   "justification": "i8 occupies exactly one byte at alignment one and accepts every byte pattern.",
+   "justification_class": "specific",
+   "tests": [],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "not attributable",
+   "lines_of_code": 3,
+   "sha256": "23a6899c9f0cf5b0ede59ec1633c31bcec8b9e46ec5cd0054b823f0039e7824c"
+  },
+  {
+   "id": "crates/hopper-native/src/pod.rs::Pod#2",
+   "file": "crates/hopper-native/src/pod.rs",
+   "line": 212,
+   "kind": "impl",
+   "function": "Pod",
+   "type": null,
+   "public": false,
+   "justification": "unit has alignment one and its empty representation has a single valid value.",
+   "justification_class": "specific",
+   "tests": [],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "not attributable",
+   "lines_of_code": 3,
+   "sha256": "13ad5aa9a7ae711818114052e310d60fc6cbd8536953704697c5fcba1e54d3e3"
   },
   {
    "id": "crates/hopper-native/src/pod.rs::T#2",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 128,
+   "line": 219,
    "kind": "impl",
    "function": "T",
    "type": null,
@@ -8029,13 +8100,13 @@
    "reached_through": null,
    "on_chain_only": false,
    "test_attribution": "not attributable",
-   "lines_of_code": 9,
-   "sha256": "ba73a51e2e42b4de863ab38dbf8762bf7da12f5869e78d6609fadbc6a5c16524"
+   "lines_of_code": 10,
+   "sha256": "c9e647832ee758181dca0635435fb9170b315b88b35f5d27755b011e1c638511"
   },
   {
    "id": "crates/hopper-native/src/pod.rs::u8#3",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 143,
+   "line": 235,
    "kind": "impl",
    "function": "u8",
    "type": null,
@@ -8052,7 +8123,7 @@
   {
    "id": "crates/hopper-native/src/pod.rs::u16#2",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 144,
+   "line": 236,
    "kind": "impl",
    "function": "u16",
    "type": null,
@@ -8069,7 +8140,7 @@
   {
    "id": "crates/hopper-native/src/pod.rs::u32#2",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 145,
+   "line": 237,
    "kind": "impl",
    "function": "u32",
    "type": null,
@@ -8086,7 +8157,7 @@
   {
    "id": "crates/hopper-native/src/pod.rs::u64#2",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 146,
+   "line": 238,
    "kind": "impl",
    "function": "u64",
    "type": null,
@@ -8103,7 +8174,7 @@
   {
    "id": "crates/hopper-native/src/pod.rs::u128#2",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 147,
+   "line": 239,
    "kind": "impl",
    "function": "u128",
    "type": null,
@@ -8120,7 +8191,7 @@
   {
    "id": "crates/hopper-native/src/pod.rs::i8#3",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 148,
+   "line": 240,
    "kind": "impl",
    "function": "i8",
    "type": null,
@@ -8137,7 +8208,7 @@
   {
    "id": "crates/hopper-native/src/pod.rs::i16#2",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 149,
+   "line": 241,
    "kind": "impl",
    "function": "i16",
    "type": null,
@@ -8154,7 +8225,7 @@
   {
    "id": "crates/hopper-native/src/pod.rs::i32#2",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 150,
+   "line": 242,
    "kind": "impl",
    "function": "i32",
    "type": null,
@@ -8171,7 +8242,7 @@
   {
    "id": "crates/hopper-native/src/pod.rs::i64#2",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 151,
+   "line": 243,
    "kind": "impl",
    "function": "i64",
    "type": null,
@@ -8188,7 +8259,7 @@
   {
    "id": "crates/hopper-native/src/pod.rs::i128#2",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 152,
+   "line": 244,
    "kind": "impl",
    "function": "i128",
    "type": null,
@@ -8205,7 +8276,7 @@
   {
    "id": "crates/hopper-native/src/pod.rs::T#3",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 153,
+   "line": 245,
    "kind": "impl",
    "function": "T",
    "type": null,
@@ -8222,7 +8293,7 @@
   {
    "id": "crates/hopper-native/src/pod.rs::read_unaligned_value#1",
    "file": "crates/hopper-native/src/pod.rs",
-   "line": 174,
+   "line": 266,
    "kind": "block",
    "function": "read_unaligned_value",
    "type": null,
@@ -9745,7 +9816,7 @@
    "justification": "Same contract as [`deserialize_accounts_0449`]; additionally `program_id` must be the correct program id for this invocation.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 23,
@@ -9762,7 +9833,7 @@
    "justification": "forwarded caller contract.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -9779,7 +9850,7 @@
    "justification": "`slot < count <= MAX` and `slot < table.len()`.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 3,
@@ -10135,6 +10206,7 @@
    "justification": "`from_account_data` verified `data.len() >= 80`; bytes 8..40 are a 32-byte address with alignment 1.",
    "justification_class": "specific",
    "tests": [
+    "bench/account-observation/src/lib.rs",
     "crates/hopper-native/tests/nonce_state.rs",
     "crates/hopper-runtime/src/token.rs (test module)"
    ],
@@ -10621,7 +10693,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::segment_ref#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 396,
+   "line": 452,
    "kind": "block",
    "function": "segment_ref",
    "type": "AccountView",
@@ -10647,7 +10719,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::segment_ref#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 397,
+   "line": 453,
    "kind": "block",
    "function": "segment_ref",
    "type": "AccountView",
@@ -10673,7 +10745,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::segment_ref#3",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 402,
+   "line": 458,
    "kind": "block",
    "function": "segment_ref",
    "type": "AccountView",
@@ -10699,7 +10771,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::segment_mut_ungated#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 482,
+   "line": 538,
    "kind": "block",
    "function": "segment_mut_ungated",
    "type": "AccountView",
@@ -10716,7 +10788,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::segment_mut_ungated#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 483,
+   "line": 539,
    "kind": "block",
    "function": "segment_mut_ungated",
    "type": "AccountView",
@@ -10733,7 +10805,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::segment_mut_ungated#3",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 488,
+   "line": 544,
    "kind": "block",
    "function": "segment_mut_ungated",
    "type": "AccountView",
@@ -10750,7 +10822,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::split_segments_mut_ungated#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 557,
+   "line": 613,
    "kind": "block",
    "function": "split_segments_mut_ungated",
    "type": "AccountView",
@@ -10767,7 +10839,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::split_segments_mut_ungated#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 568,
+   "line": 624,
    "kind": "block",
    "function": "split_segments_mut_ungated",
    "type": "AccountView",
@@ -10784,7 +10856,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::split_segments_mut_ungated#3",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 582,
+   "line": 638,
    "kind": "block",
    "function": "split_segments_mut_ungated",
    "type": "AccountView",
@@ -10801,7 +10873,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::split_segments_mut_ungated#4",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 598,
+   "line": 654,
    "kind": "block",
    "function": "split_segments_mut_ungated",
    "type": "AccountView",
@@ -10818,7 +10890,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::split_segments_mut_ungated#5",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 613,
+   "line": 669,
    "kind": "block",
    "function": "split_segments_mut_ungated",
    "type": "AccountView",
@@ -10835,7 +10907,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::split_segments_mut_ungated#6",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 618,
+   "line": 674,
    "kind": "block",
    "function": "split_segments_mut_ungated",
    "type": "AccountView",
@@ -10852,7 +10924,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::split_segments_mut_ungated#7",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 623,
+   "line": 679,
    "kind": "block",
    "function": "split_segments_mut_ungated",
    "type": "AccountView",
@@ -10869,7 +10941,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 739,
+   "line": 795,
    "kind": "block",
    "function": "load",
    "type": "AccountView",
@@ -10886,7 +10958,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 741,
+   "line": 797,
    "kind": "block",
    "function": "load",
    "type": "AccountView",
@@ -10903,7 +10975,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 792,
+   "line": 848,
    "kind": "block",
    "function": "load_mut",
    "type": "AccountView",
@@ -10925,7 +10997,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 794,
+   "line": 850,
    "kind": "block",
    "function": "load_mut",
    "type": "AccountView",
@@ -10947,7 +11019,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 835,
+   "line": 908,
    "kind": "block",
    "function": "load_compact",
    "type": "AccountView",
@@ -10966,7 +11038,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 837,
+   "line": 910,
    "kind": "block",
    "function": "load_compact",
    "type": "AccountView",
@@ -10985,7 +11057,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 857,
+   "line": 930,
    "kind": "block",
    "function": "load_compact_mut",
    "type": "AccountView",
@@ -11005,7 +11077,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 862,
+   "line": 935,
    "kind": "block",
    "function": "load_compact_mut",
    "type": "AccountView",
@@ -11025,7 +11097,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::init_compact_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 933,
+   "line": 1006,
    "kind": "block",
    "function": "init_compact_mut",
    "type": "AccountView",
@@ -11044,7 +11116,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::init_compact_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 940,
+   "line": 1013,
    "kind": "block",
    "function": "init_compact_mut",
    "type": "AccountView",
@@ -11063,7 +11135,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::init_compact_mut#3",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 943,
+   "line": 1016,
    "kind": "block",
    "function": "init_compact_mut",
    "type": "AccountView",
@@ -11082,7 +11154,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact_dynamic#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 975,
+   "line": 1048,
    "kind": "block",
    "function": "load_compact_dynamic",
    "type": "AccountView",
@@ -11101,7 +11173,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact_dynamic#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 977,
+   "line": 1050,
    "kind": "block",
    "function": "load_compact_dynamic",
    "type": "AccountView",
@@ -11120,7 +11192,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact_dynamic_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 991,
+   "line": 1064,
    "kind": "block",
    "function": "load_compact_dynamic_mut",
    "type": "AccountView",
@@ -11139,7 +11211,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact_dynamic_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 996,
+   "line": 1069,
    "kind": "block",
    "function": "load_compact_dynamic_mut",
    "type": "AccountView",
@@ -11158,7 +11230,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::raw_ref#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1061,
+   "line": 1134,
    "kind": "fn",
    "function": "raw_ref",
    "type": "AccountView",
@@ -11180,7 +11252,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::raw_ref#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1070,
+   "line": 1143,
    "kind": "block",
    "function": "raw_ref",
    "type": "AccountView",
@@ -11202,7 +11274,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::raw_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1082,
+   "line": 1155,
    "kind": "fn",
    "function": "raw_mut",
    "type": "AccountView",
@@ -11222,7 +11294,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::raw_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1096,
+   "line": 1169,
    "kind": "block",
    "function": "raw_mut",
    "type": "AccountView",
@@ -11242,7 +11314,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_cross_program#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1129,
+   "line": 1202,
    "kind": "block",
    "function": "load_cross_program",
    "type": "AccountView",
@@ -11263,7 +11335,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_cross_program#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1131,
+   "line": 1204,
    "kind": "block",
    "function": "load_cross_program",
    "type": "AccountView",
@@ -11284,7 +11356,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::assign#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1584,
+   "line": 1657,
    "kind": "fn",
    "function": "assign",
    "type": "AccountView",
@@ -11307,7 +11379,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::assign#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1587,
+   "line": 1660,
    "kind": "block",
    "function": "assign",
    "type": "AccountView",
@@ -11330,7 +11402,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::borrow_unchecked#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1726,
+   "line": 1799,
    "kind": "fn",
    "function": "borrow_unchecked",
    "type": "AccountView",
@@ -11349,7 +11421,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::borrow_unchecked#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1729,
+   "line": 1802,
    "kind": "block",
    "function": "borrow_unchecked",
    "type": "AccountView",
@@ -11368,7 +11440,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::borrow_unchecked_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1744,
+   "line": 1817,
    "kind": "fn",
    "function": "borrow_unchecked_mut",
    "type": "AccountView",
@@ -11387,7 +11459,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::borrow_unchecked_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1747,
+   "line": 1820,
    "kind": "block",
    "function": "borrow_unchecked_mut",
    "type": "AccountView",
@@ -11406,7 +11478,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::resize_unchecked#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1756,
+   "line": 1829,
    "kind": "fn",
    "function": "resize_unchecked",
    "type": "AccountView",
@@ -11425,7 +11497,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::resize_unchecked#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1759,
+   "line": 1832,
    "kind": "block",
    "function": "resize_unchecked",
    "type": "AccountView",
@@ -11444,7 +11516,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::close_unchecked#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1770,
+   "line": 1843,
    "kind": "fn",
    "function": "close_unchecked",
    "type": "AccountView",
@@ -11463,7 +11535,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::close_unchecked#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1773,
+   "line": 1846,
    "kind": "block",
    "function": "close_unchecked",
    "type": "AccountView",
@@ -11512,7 +11584,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::new_unchecked#2",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 124,
+   "line": 128,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "Account",
@@ -11542,7 +11614,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::new_unchecked#3",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 250,
+   "line": 256,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "InitAccount",
@@ -11572,7 +11644,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::new_unchecked#4",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 333,
+   "line": 339,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "UncheckedAccount",
@@ -11602,7 +11674,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::new_unchecked#5",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 387,
+   "line": 393,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "SystemAccount",
@@ -11632,7 +11704,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::new_unchecked#6",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 571,
+   "line": 577,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "Interface",
@@ -11662,7 +11734,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::new_unchecked#7",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 650,
+   "line": 656,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "InterfaceAccount",
@@ -11709,24 +11781,24 @@
   {
    "id": "crates/hopper-runtime/src/address.rs::Address#2",
    "file": "crates/hopper-runtime/src/address.rs",
-   "line": 43,
+   "line": 44,
    "kind": "impl",
    "function": "Address",
    "type": null,
    "public": false,
-   "justification": "`Address` is `#[repr(transparent)]` over `[u8; 32]`, so it inherits the POD contract of its inner type exactly: - Every byte pattern is valid (no niches). - Alignment is 1 (inherits `[u8; 32]`'s alignment). - No padding, no drop glue, no interior pointers. SAFETY: the type meets the seal's contract, as its `Pod` impl states: alignment 1, no padding, no pointers, every bit pattern valid.",
-   "justification_class": "shared",
+   "justification": "the transparent byte array is padding-free, pointer-free, and aligned to one byte.",
+   "justification_class": "specific",
    "tests": [],
    "reached_through": null,
    "on_chain_only": false,
    "test_attribution": "not attributable",
-   "lines_of_code": 1,
-   "sha256": "f906eed8e4cfedd141c48f9562af3fcb3efe1262f840c4a34b2b7048018633ad"
+   "lines_of_code": 4,
+   "sha256": "5f5092537e2aa6b18c10bd4926fe58ec072141557f95e89761fd7a8bdd7819a4"
   },
   {
    "id": "crates/hopper-runtime/src/address.rs::Address#3",
    "file": "crates/hopper-runtime/src/address.rs",
-   "line": 46,
+   "line": 50,
    "kind": "impl",
    "function": "Address",
    "type": null,
@@ -11743,7 +11815,7 @@
   {
    "id": "crates/hopper-runtime/src/address.rs::keys_eq#1",
    "file": "crates/hopper-runtime/src/address.rs",
-   "line": 205,
+   "line": 209,
    "kind": "block",
    "function": "keys_eq",
    "type": null,
@@ -11762,7 +11834,7 @@
   {
    "id": "crates/hopper-runtime/src/address.rs::keys_eq_bytes#1",
    "file": "crates/hopper-runtime/src/address.rs",
-   "line": 230,
+   "line": 234,
    "kind": "block",
    "function": "keys_eq_bytes",
    "type": null,
@@ -11781,7 +11853,7 @@
   {
    "id": "crates/hopper-runtime/src/address.rs::address_is_zero#1",
    "file": "crates/hopper-runtime/src/address.rs",
-   "line": 248,
+   "line": 252,
    "kind": "block",
    "function": "address_is_zero",
    "type": null,
@@ -12134,7 +12206,7 @@
   {
    "id": "crates/hopper-runtime/src/bounded_slice.rs::parse_prefix#1",
    "file": "crates/hopper-runtime/src/bounded_slice.rs",
-   "line": 61,
+   "line": 62,
    "kind": "block",
    "function": "parse_prefix",
    "type": "BoundedSlice",
@@ -12171,7 +12243,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::tail_seq_mut#1",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 758,
+   "line": 785,
    "kind": "block",
    "function": "tail_seq_mut",
    "type": "Context",
@@ -12190,7 +12262,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::tail_seq_ref#1",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 794,
+   "line": 821,
    "kind": "block",
    "function": "tail_seq_ref",
    "type": "Context",
@@ -12209,7 +12281,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::raw_ref#1",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 872,
+   "line": 899,
    "kind": "fn",
    "function": "raw_ref",
    "type": "Context",
@@ -12231,7 +12303,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::raw_ref#2",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 882,
+   "line": 909,
    "kind": "block",
    "function": "raw_ref",
    "type": "Context",
@@ -12253,7 +12325,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::raw_mut#1",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 891,
+   "line": 918,
    "kind": "fn",
    "function": "raw_mut",
    "type": "Context",
@@ -12273,7 +12345,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::raw_mut#2",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 904,
+   "line": 931,
    "kind": "block",
    "function": "raw_mut",
    "type": "Context",
@@ -12293,7 +12365,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::raw_unchecked#1",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 920,
+   "line": 947,
    "kind": "fn",
    "function": "raw_unchecked",
    "type": "Context",
@@ -12310,7 +12382,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::raw_unchecked#2",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 926,
+   "line": 953,
    "kind": "block",
    "function": "raw_unchecked",
    "type": "Context",
@@ -12327,7 +12399,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::as_mut_ptr#1",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 952,
+   "line": 979,
    "kind": "fn",
    "function": "as_mut_ptr",
    "type": "Context",
@@ -12344,7 +12416,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::read_data#1",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 1002,
+   "line": 1029,
    "kind": "block",
    "function": "read_data",
    "type": "Context",
@@ -13155,7 +13227,7 @@
   {
    "id": "crates/hopper-runtime/src/foreign.rs::new_unchecked#1",
    "file": "crates/hopper-runtime/src/foreign.rs",
-   "line": 394,
+   "line": 403,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "ExternalAccount",
@@ -13185,7 +13257,7 @@
   {
    "id": "crates/hopper-runtime/src/foreign.rs::field#1",
    "file": "crates/hopper-runtime/src/foreign.rs",
-   "line": 707,
+   "line": 716,
    "kind": "block",
    "function": "field",
    "type": "ForeignLens",
@@ -13398,7 +13470,7 @@
   {
    "id": "crates/hopper-runtime/src/layout.rs::read_layout_id#1",
    "file": "crates/hopper-runtime/src/layout.rs",
-   "line": 480,
+   "line": 476,
    "kind": "block",
    "function": "read_layout_id",
    "type": null,
@@ -13428,6 +13500,7 @@
    "justification": "`Address` is a transparent 32-byte wrapper shared by the native and runtime layers; the reinterpret is layout-identical (same cast the eager entrypoint macro makes).",
    "justification_class": "specific",
    "tests": [
+    "bench/account-observation/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
     "crates/hopper-core/tests/competitor_bug_classes.rs",
     "crates/hopper-core/tests/trust_tests.rs",
@@ -13435,6 +13508,8 @@
     "crates/hopper-runtime/src/lazy.rs (test module)",
     "crates/hopper-solana/src/interface.rs (test module)",
     "examples/hopper-compact-vault/tests/devnet.rs",
+    "tests/account_changes.rs",
+    "tests/account_facts.rs",
     "tests/instructions_sysvar.rs"
    ],
    "reached_through": null,
@@ -13502,7 +13577,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::hopper_unsafe_region!#1",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 501,
+   "line": 504,
    "kind": "block",
    "function": "hopper_unsafe_region!",
    "type": null,
@@ -13521,7 +13596,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#1",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 675,
+   "line": 678,
    "kind": "fn",
    "function": "entrypoint",
    "type": null,
@@ -13529,7 +13604,7 @@
    "justification": "Called by the Solana runtime; `input` is a valid BPF input buffer.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 35,
@@ -13538,7 +13613,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#2",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 683,
+   "line": 686,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -13546,7 +13621,7 @@
    "justification": "`input` is the loader's input buffer (the entrypoint's contract) and `accounts` has `$maximum` slots, the bound the parser is given.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 6,
@@ -13555,7 +13630,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#3",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 692,
+   "line": 695,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -13563,7 +13638,7 @@
    "justification": "The native and runtime `Address` are both `#[repr(transparent)]` over `[u8; 32]`.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 3,
@@ -13572,7 +13647,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#4",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 698,
+   "line": 701,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -13580,7 +13655,7 @@
    "justification": "The parser initialized the first `count` slots, and the runtime `AccountView` is `#[repr(transparent)]` over the native one (its size and alignment are asserted where it is defined).",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 6,
@@ -13589,7 +13664,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#5",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 755,
+   "line": 758,
    "kind": "fn",
    "function": "entrypoint",
    "type": null,
@@ -13597,7 +13672,7 @@
    "justification": "Called by the Solana runtime; `input` is a valid BPF input buffer. When SIMD-0321 is active, `ix_data` points to the instruction data with its u64 length stored at offset -8; when it is not active the register is zero and the scanning fallback is taken.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 81,
@@ -13606,7 +13681,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#6",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 765,
+   "line": 768,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -13614,7 +13689,7 @@
    "justification": "`input` is the loader-provided input buffer; the scanning parser owns all bounds/duplicate-marker checks.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 6,
@@ -13623,7 +13698,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#7",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 776,
+   "line": 779,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -13631,7 +13706,7 @@
    "justification": "SIMD-0321 guarantees `ix_data` points at the instruction-data bytes, with the u64 length prefix at `ix_data - 8` and the 32-byte program id after the data.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -13640,7 +13715,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#8",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 778,
+   "line": 781,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -13648,7 +13723,7 @@
    "justification": "program id trails the instruction data per the loader serialization layout; `Address` is a transparent `[u8; 32]`, so a reference into the buffer is valid at any offset and lives as long as the invocation.",
    "justification_class": "shared",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -13657,7 +13732,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#9",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 784,
+   "line": 787,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -13665,7 +13740,7 @@
    "justification": "program id trails the instruction data per the loader serialization layout; `Address` is a transparent `[u8; 32]`, so a reference into the buffer is valid at any offset and lives as long as the invocation.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -13674,7 +13749,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#10",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 798,
+   "line": 801,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -13682,7 +13757,7 @@
    "justification": "the `simd-0449` feature asserts the SIMD is active on the target cluster (table present); `instruction_data`/`program_id` were derived from the SIMD-0321 r2 register above.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 8,
@@ -13691,7 +13766,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#11",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 809,
+   "line": 812,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -13699,7 +13774,7 @@
    "justification": "`input` is the loader input buffer; account-slot framing is validated by `deserialize_accounts_fast`.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 8,
@@ -13708,7 +13783,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#12",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 822,
+   "line": 825,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -13716,7 +13791,7 @@
    "justification": "`Address` is a transparent 32-byte wrapper shared by the native and runtime layers; the reinterpret is layout-identical.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 3,
@@ -13725,7 +13800,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#13",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 827,
+   "line": 830,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -13733,7 +13808,7 @@
    "justification": "the first `count` slots were initialized by the parser; runtime `AccountView` is repr(transparent) over the native view.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 3,
@@ -13742,7 +13817,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#14",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 890,
+   "line": 893,
    "kind": "fn",
    "function": "entrypoint",
    "type": null,
@@ -13750,7 +13825,7 @@
    "justification": "Called by the Solana runtime with the loader input in `input` and, under SIMD-0321, the instruction-data pointer in `ix_data` (length at `ix_data - 8`, program id after the data).",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 70,
@@ -13759,7 +13834,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#15",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 896,
+   "line": 899,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -13767,7 +13842,7 @@
    "justification": "SIMD-0321 serialization contract, see above.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -13776,7 +13851,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#16",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 900,
+   "line": 903,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -13784,7 +13859,7 @@
    "justification": "`ix_len` bytes of instruction data start at `ix_data` and live for the whole invocation.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -13793,7 +13868,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#17",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 904,
+   "line": 907,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -13801,7 +13876,7 @@
    "justification": "the 32-byte program id trails the data; `Address` is a transparent `[u8; 32]` with alignment 1.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -13810,7 +13885,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#18",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 929,
+   "line": 932,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -13818,7 +13893,7 @@
    "justification": "`input` is the loader input, which starts with the account count.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -13827,7 +13902,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#19",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 940,
+   "line": 943,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -13835,7 +13910,7 @@
    "justification": "`input` is the loader input buffer; the prefix walk validates its own framing and never exceeds `WIDEST` slots.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 7,
@@ -13844,7 +13919,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#20",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 949,
+   "line": 952,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -13852,7 +13927,7 @@
    "justification": "the first `count` slots were initialized by the walk; runtime `AccountView` is repr(transparent) over the native view.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 3,
@@ -13906,15 +13981,15 @@
     "bench/borrowed-slices/program/src/lib.rs",
     "bench/framework-comparison/verifier/src/main.rs",
     "bench/framework-comparison/verifier/tests/function_lab_sbf.rs",
+    "bench/framework-comparison/verifier/tests/inventory_recipient_sbf.rs",
+    "bench/framework-comparison/verifier/tests/record_ledger_sbf.rs",
+    "bench/framework-comparison/verifier/tests/record_quote_sbf.rs",
+    "bench/framework-comparison/verifier/tests/support/escrow_cpi_trace.rs",
     "crates/grillo-manifest/tests/effect_v2_contract.rs",
     "crates/grillo-manifest/tests/parse_real_cicada_manifest.rs",
     "crates/hopper-core/src/manifest.rs (test module)",
-    "crates/hopper-native/src/log.rs (test module)",
-    "crates/hopper-runtime/src/log.rs (test module)",
-    "crates/hopper-runtime/src/tail.rs (test module)",
-    "crates/hopper-schema/src/accounts.rs (test module)",
-    "src/__macro_support.rs (test module)",
-    "tests/borrowed_slices.rs"
+    "crates/hopper-macros-proc/src/source_calls.rs (test module)",
+    "crates/hopper-macros-proc/src/source_calls/raw.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -13990,8 +14065,10 @@
    "public": true,
    "justification": "`src` and `dst` must be valid for `len` bytes.",
    "justification_class": "specific",
-   "tests": [],
-   "reached_through": "insert",
+   "tests": [
+    "tests/record_borrows_integration.rs"
+   ],
+   "reached_through": null,
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 6,
@@ -14007,8 +14084,10 @@
    "public": null,
    "justification": "Caller upholds the raw-memory contract; memmove allows overlap.",
    "justification_class": "specific",
-   "tests": [],
-   "reached_through": "insert",
+   "tests": [
+    "tests/record_borrows_integration.rs"
+   ],
+   "reached_through": null,
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 3,
@@ -14036,7 +14115,7 @@
     "bench/lifecycle/native/src/lib.rs",
     "bench/runtime-gate/program/src/lib.rs",
     "crates/hopper-native/tests/borrow_aware_readers.rs",
-    "crates/hopper-solana/src/token2022_ext.rs (test module)"
+    "crates/hopper-runtime/src/token.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -14066,7 +14145,7 @@
     "bench/lifecycle/native/src/lib.rs",
     "bench/runtime-gate/program/src/lib.rs",
     "crates/hopper-native/tests/borrow_aware_readers.rs",
-    "crates/hopper-solana/src/token2022_ext.rs (test module)"
+    "crates/hopper-runtime/src/token.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -14086,7 +14165,8 @@
    "justification_class": "specific",
    "tests": [
     "crates/hopper-topology/src/solver.rs (test module)",
-    "crates/hopper-topology/tests/loom.rs"
+    "crates/hopper-topology/tests/loom.rs",
+    "crates/hopper-topology/tests/overlap.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -14106,7 +14186,8 @@
    "justification_class": "specific",
    "tests": [
     "crates/hopper-topology/src/solver.rs (test module)",
-    "crates/hopper-topology/tests/loom.rs"
+    "crates/hopper-topology/tests/loom.rs",
+    "crates/hopper-topology/tests/overlap.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -14441,7 +14522,7 @@
    "justification": "BackendAddress and Address have identical 32-byte layouts; lifetime is inherited from the entrypoint-provided program id.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -14458,7 +14539,7 @@
    "justification": "Backend account slice comes directly from Hopper Native and is repr-compatible with runtime AccountView.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -14475,7 +14556,7 @@
    "justification": "Called by the Solana runtime; `input` is a valid BPF input buffer.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 20,
@@ -14492,7 +14573,7 @@
    "justification": "Solana calls this entrypoint with a valid BPF input buffer; process_entrypoint performs the loader-frame parse.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "expand",
+   "reached_through": "expand_program",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 3,
@@ -14647,9 +14728,69 @@
    "sha256": "1b3edaa8fa3827f6d1829633abf70de0bca253f0e0fbd4ecd85adecd414a4fe4"
   },
   {
+   "id": "crates/hopper-runtime/src/return_data.rs::try_set_return_pod#1",
+   "file": "crates/hopper-runtime/src/return_data.rs",
+   "line": 132,
+   "kind": "block",
+   "function": "try_set_return_pod",
+   "type": null,
+   "public": null,
+   "justification": "Pod excludes padding, so all size_of::<T>() bytes of value are initialized. The syscall reads the borrowed value during this call.",
+   "justification_class": "specific",
+   "tests": [
+    "bench/return-provenance/program/src/lib.rs",
+    "crates/hopper-runtime/src/return_data.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "a2e06e830e403b416c44f3605e9d2066738647119be02f6513c4da0b3a4a051e"
+  },
+  {
+   "id": "crates/hopper-runtime/src/return_data.rs::read_return_exact#1",
+   "file": "crates/hopper-runtime/src/return_data.rs",
+   "line": 162,
+   "kind": "block",
+   "function": "read_return_exact",
+   "type": null,
+   "public": null,
+   "justification": "value has size writable bytes and producer has 32. Both are live disjoint destinations. The syscall reports the original payload length and writes min(size, reported length) bytes to value.",
+   "justification_class": "specific",
+   "tests": [
+    "bench/return-provenance/program/src/lib.rs",
+    "crates/hopper-runtime/src/return_data.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 7,
+   "sha256": "071d67be08bfa4f75059fc76ee24c77b034f803e5573f01d43a1dd76415f3176"
+  },
+  {
+   "id": "crates/hopper-runtime/src/return_data.rs::read_return_exact#2",
+   "file": "crates/hopper-runtime/src/return_data.rs",
+   "line": 182,
+   "kind": "block",
+   "function": "read_return_exact",
+   "type": null,
+   "public": null,
+   "justification": "the syscall wrote exactly size_of::<T>() bytes. Every such initialized byte pattern is a memory-valid T under the Pod contract.",
+   "justification_class": "specific",
+   "tests": [
+    "bench/return-provenance/program/src/lib.rs",
+    "crates/hopper-runtime/src/return_data.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "3c0f913dacb73521d57daf588fc020087cde3c81bfcc89b7f9796ec566ae755f"
+  },
+  {
    "id": "crates/hopper-runtime/src/return_data.rs::get_return_data#1",
    "file": "crates/hopper-runtime/src/return_data.rs",
-   "line": 145,
+   "line": 209,
    "kind": "block",
    "function": "get_return_data",
    "type": null,
@@ -14669,7 +14810,7 @@
   {
    "id": "crates/hopper-runtime/src/segment_borrow.rs::with_log#1",
    "file": "crates/hopper-runtime/src/segment_borrow.rs",
-   "line": 668,
+   "line": 673,
    "kind": "block",
    "function": "with_log",
    "type": "R",
@@ -14686,7 +14827,7 @@
   {
    "id": "crates/hopper-runtime/src/segment_borrow.rs::SpinlockTouchLog#1",
    "file": "crates/hopper-runtime/src/segment_borrow.rs",
-   "line": 715,
+   "line": 720,
    "kind": "impl",
    "function": "SpinlockTouchLog",
    "type": null,
@@ -14703,7 +14844,7 @@
   {
    "id": "crates/hopper-runtime/src/segment_borrow.rs::with_log#2",
    "file": "crates/hopper-runtime/src/segment_borrow.rs",
-   "line": 733,
+   "line": 738,
    "kind": "block",
    "function": "with_log",
    "type": "R",
@@ -14720,7 +14861,7 @@
   {
    "id": "crates/hopper-runtime/src/segment_borrow.rs::register#1",
    "file": "crates/hopper-runtime/src/segment_borrow.rs",
-   "line": 891,
+   "line": 896,
    "kind": "block",
    "function": "register",
    "type": "SegmentBorrowRegistry",
@@ -14742,7 +14883,7 @@
   {
    "id": "crates/hopper-runtime/src/segment_borrow.rs::register#2",
    "file": "crates/hopper-runtime/src/segment_borrow.rs",
-   "line": 906,
+   "line": 911,
    "kind": "block",
    "function": "register",
    "type": "SegmentBorrowRegistry",
@@ -14764,7 +14905,7 @@
   {
    "id": "crates/hopper-runtime/src/segment_borrow.rs::release#1",
    "file": "crates/hopper-runtime/src/segment_borrow.rs",
-   "line": 960,
+   "line": 965,
    "kind": "block",
    "function": "release",
    "type": "SegmentBorrowRegistry",
@@ -14786,7 +14927,7 @@
   {
    "id": "crates/hopper-runtime/src/segment_borrow.rs::release#2",
    "file": "crates/hopper-runtime/src/segment_borrow.rs",
-   "line": 968,
+   "line": 973,
    "kind": "block",
    "function": "release",
    "type": "SegmentBorrowRegistry",
@@ -14808,7 +14949,7 @@
   {
    "id": "crates/hopper-runtime/src/segment_borrow.rs::release#3",
    "file": "crates/hopper-runtime/src/segment_borrow.rs",
-   "line": 970,
+   "line": 975,
    "kind": "block",
    "function": "release",
    "type": "SegmentBorrowRegistry",
@@ -14830,7 +14971,7 @@
   {
    "id": "crates/hopper-runtime/src/segment_borrow.rs::release_last_registered#1",
    "file": "crates/hopper-runtime/src/segment_borrow.rs",
-   "line": 992,
+   "line": 997,
    "kind": "fn",
    "function": "release_last_registered",
    "type": "SegmentBorrowRegistry",
@@ -14849,7 +14990,7 @@
   {
    "id": "crates/hopper-runtime/src/segment_borrow.rs::release_last_registered#2",
    "file": "crates/hopper-runtime/src/segment_borrow.rs",
-   "line": 998,
+   "line": 1003,
    "kind": "block",
    "function": "release_last_registered",
    "type": "SegmentBorrowRegistry",
@@ -14868,7 +15009,7 @@
   {
    "id": "crates/hopper-runtime/src/segment_borrow.rs::would_conflict#1",
    "file": "crates/hopper-runtime/src/segment_borrow.rs",
-   "line": 1022,
+   "line": 1027,
    "kind": "block",
    "function": "would_conflict",
    "type": "SegmentBorrowRegistry",
@@ -14887,7 +15028,7 @@
   {
    "id": "crates/hopper-runtime/src/segment_borrow.rs::for_each#1",
    "file": "crates/hopper-runtime/src/segment_borrow.rs",
-   "line": 1114,
+   "line": 1119,
    "kind": "block",
    "function": "for_each",
    "type": "SegmentBorrowRegistry",
@@ -14895,6 +15036,7 @@
    "justification": "`i < len`, and all slots below `len` are initialized.",
    "justification_class": "specific",
    "tests": [
+    "crates/hopper-runtime/src/account.rs (test module)",
     "crates/hopper-runtime/src/segment_borrow.rs (test module)",
     "tools/hopper-cli/src/cmd/profile_dwarf.rs (test module)"
    ],
@@ -14907,7 +15049,7 @@
   {
    "id": "crates/hopper-runtime/src/segment_borrow.rs::find_exact#1",
    "file": "crates/hopper-runtime/src/segment_borrow.rs",
-   "line": 1133,
+   "line": 1138,
    "kind": "block",
    "function": "find_exact",
    "type": "SegmentBorrowRegistry",
@@ -14954,6 +15096,7 @@
    "tests": [
     "crates/hopper-core/src/account/reader.rs (test module)",
     "crates/hopper-runtime/src/enum_byte.rs (test module)",
+    "crates/hopper-runtime/src/return_data.rs (test module)",
     "tests/checked_args.rs"
    ],
    "reached_through": null,
@@ -14991,11 +15134,13 @@
    "justification_class": "specific",
    "tests": [
     "bench/framework-comparison/programs/counter/hopper/src/lib.rs",
+    "bench/framework-comparison/verifier/tests/record_ledger_sbf.rs",
     "bench/function-lab/program/src/lib.rs",
     "bench/pda-boundaries/program/src/lib.rs",
     "crates/hopper-core/src/collections/mod.rs (test module)",
     "crates/hopper-core/tests/unsafe_boundary_tests.rs",
     "crates/hopper-native/tests/mapped_borrows.rs",
+    "crates/hopper-runtime/src/account_wrappers.rs (test module)",
     "examples/hopper-cicada/tests/lifecycle_sbf_e2e.rs",
     "tests/layout_overlay_offsets.rs",
     "tools/hopper-cli/src/cmd/profile_dwarf.rs (test module)"
@@ -15708,7 +15853,7 @@
    "justification": "`src` and `dst` must be valid for `n` bytes.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "memmove",
+   "reached_through": "copy",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 13,
@@ -15725,7 +15870,7 @@
    "justification": "Caller upholds the Solana memory syscall contract.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "memmove",
+   "reached_through": "copy",
    "on_chain_only": true,
    "test_attribution": "by name",
    "lines_of_code": 3,
@@ -15742,7 +15887,7 @@
    "justification": "Caller guarantees valid ranges; `copy` allows overlap.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "memmove",
+   "reached_through": "copy",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 3,
@@ -16138,7 +16283,7 @@
   {
    "id": "crates/hopper-sdk/src/reader.rs::new_unchecked#1",
    "file": "crates/hopper-sdk/src/reader.rs",
-   "line": 92,
+   "line": 87,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "SegmentReader",
@@ -16392,7 +16537,7 @@
   {
    "id": "src/__macro_support.rs::read_copy#1",
    "file": "src/__macro_support.rs",
-   "line": 82,
+   "line": 127,
    "kind": "block",
    "function": "read_copy",
    "type": "Decoder",
@@ -16407,5 +16552,5 @@
    "sha256": "b2be3fe13ad7863c60b09b58bb7484622b3f79da474339544241017fa130553f"
   }
  ],
- "test_code_sites": 268
+ "test_code_sites": 271
 }

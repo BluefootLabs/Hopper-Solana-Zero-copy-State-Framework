@@ -217,6 +217,9 @@ pub use hopper_native::address::decode_base58_32 as __decode_base58_32;
 /// Compile-time base58 address literal.
 #[macro_export]
 macro_rules! address {
+    ( $literal:literal ) => {
+        const { $crate::Address::new_from_array($crate::__decode_base58_32($literal)) }
+    };
     ( $literal:expr ) => {
         $crate::Address::new_from_array($crate::__decode_base58_32($literal))
     };

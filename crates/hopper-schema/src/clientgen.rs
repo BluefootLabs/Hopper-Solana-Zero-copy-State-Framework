@@ -201,6 +201,21 @@ fn write_camel(f: &mut fmt::Formatter<'_>, name: &str) -> fmt::Result {
     Ok(())
 }
 
+/// Render a name using the same conventions as the generated TypeScript SDK.
+pub enum TsIdentifier<'a> {
+    Type(&'a str),
+    Member(&'a str),
+}
+
+impl fmt::Display for TsIdentifier<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Type(name) => write_pascal(f, name),
+            Self::Member(name) => write_camel(f, name),
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // TypeScript Accounts
 // ---------------------------------------------------------------------------
@@ -455,20 +470,14 @@ impl<'a> fmt::Display for TsAccounts<'a> {
                 "  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);"
             )?;
 
+            writeln!(f, "  return {{")?;
             for field in layout.fields.iter() {
                 let offset = field.offset as usize;
                 let end = offset + field.size as usize;
-                write!(f, "  const ")?;
-                write_camel(f, field.name)?;
-                write!(f, " = ")?;
-                write_decode_expr(f, field.canonical_type, offset, end)?;
-                writeln!(f, ";")?;
-            }
-
-            writeln!(f, "  return {{")?;
-            for field in layout.fields.iter() {
                 write!(f, "    ")?;
                 write_camel(f, field.name)?;
+                write!(f, ": ")?;
+                write_decode_expr(f, field.canonical_type, offset, end)?;
                 writeln!(f, ",")?;
             }
             writeln!(f, "  }};")?;
@@ -499,10 +508,22 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             f,
             "import {{ AccountMeta, PublicKey, TransactionInstruction }} from \"@solana/web3.js\";"
         )?;
+        writeln!(f, "import {{ Buffer }} from \"buffer\";")?;
         writeln!(f)?;
 
+        if prog
+            .instructions
+            .iter()
+            .filter_map(|ix| prog.instruction_context(ix))
+            .any(|ctx| ctx.accounts.iter().any(|role| role.optional))
+        {
+            writeln!(f, "{}", include_str!("clientgen/optional_plans.ts"))?;
+        }
         for ix in prog.instructions.iter() {
             // Args interface
+            let ctx = prog.instruction_context(ix);
+            let optional = |idx: usize| ctx.is_some_and(|c| c.accounts[idx].optional);
+            let has_optional = ctx.is_some_and(|c| c.accounts.iter().any(|a| a.optional));
             if !ix.args.is_empty() {
                 write!(f, "export interface ")?;
                 write_pascal(f, ix.name)?;
@@ -529,13 +550,27 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             write!(f, "export interface ")?;
             write_pascal(f, ix.name)?;
             writeln!(f, "Accounts {{")?;
-            for acc in ix.accounts.iter() {
-                if is_auto_pda(acc) {
+            for (idx, acc) in ix.accounts.iter().enumerate() {
+                if is_auto_pda(acc) && !optional(idx) {
                     continue;
                 }
                 write!(f, "  ")?;
                 write_camel(f, acc.name)?;
-                writeln!(f, ": PublicKey;")?;
+                if optional(idx) {
+                    // An auto-derived PDA keeps its previous default. Explicit
+                    // null omits it. Other optional roles default to absence.
+                    writeln!(
+                        f,
+                        "?: {};",
+                        if is_auto_pda(acc) {
+                            "null"
+                        } else {
+                            "PublicKey | null"
+                        }
+                    )?;
+                } else {
+                    writeln!(f, ": PublicKey;")?;
+                }
             }
             writeln!(f, "}}")?;
             writeln!(f)?;
@@ -549,7 +584,15 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 write_pascal(f, ix.name)?;
                 writeln!(f, "Args,")?;
             }
-            write!(f, "  accounts: ")?;
+            write!(
+                f,
+                "  {}: ",
+                if has_optional {
+                    "inputAccounts"
+                } else {
+                    "accounts"
+                }
+            )?;
             write_pascal(f, ix.name)?;
             writeln!(f, "Accounts,")?;
             writeln!(f, "  programId: PublicKey,")?;
@@ -557,6 +600,20 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 writeln!(f, "  remainingAccounts: readonly AccountMeta[] = [],")?;
             }
             writeln!(f, "): TransactionInstruction {{")?;
+            if has_optional {
+                writeln!(f, "  const accounts = {{ ...inputAccounts,")?;
+                for (idx, acc) in ix.accounts.iter().enumerate() {
+                    if optional(idx) && !is_auto_pda(acc) {
+                        write!(f, "    ")?;
+                        write_camel(f, acc.name)?;
+                        write!(f, ": inputAccounts.")?;
+                        write_camel(f, acc.name)?;
+                        writeln!(f, " ?? programId,")?;
+                    }
+                }
+                writeln!(f, "  }};")?;
+                writeln!(f, "  const optionalMeta = (pubkey: PublicKey, isSigner: boolean, isWritable: boolean) => pubkey.equals(programId) ? {{ pubkey, isSigner: false, isWritable: false }} : {{ pubkey, isSigner, isWritable }};")?;
+            }
 
             if let Some(remaining) = ix.remaining_accounts {
                 writeln!(
@@ -575,13 +632,19 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                     f,
                     "  // Program-derived addresses, resolved from on-chain seeds."
                 )?;
-                for acc in ix.accounts.iter() {
+                for (idx, acc) in ix.accounts.iter().enumerate() {
                     if !is_auto_pda(acc) {
                         continue;
                     }
                     write!(f, "  const [")?;
                     write_camel(f, acc.name)?;
-                    writeln!(f, "] = PublicKey.findProgramAddressSync(")?;
+                    write!(f, "] = ")?;
+                    if optional(idx) {
+                        write!(f, "accounts.")?;
+                        write_camel(f, acc.name)?;
+                        write!(f, " === null ? [programId] : ")?;
+                    }
+                    writeln!(f, "PublicKey.findProgramAddressSync(")?;
                     write!(f, "    [")?;
                     for (i, seed) in acc.seeds.iter().enumerate() {
                         if i > 0 {
@@ -621,6 +684,14 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             // width. A short value would otherwise be silently zero-padded;
             // a long value could overwrite a following argument.
             for arg in ix.args.iter() {
+                if arg.encoding == ArgEncoding::Fixed {
+                    write_integer_guard(
+                        f,
+                        arg.canonical_type,
+                        format_args!("args.{}", TsIdentifier::Member(arg.name)),
+                        "  ",
+                    )?;
+                }
                 if arg.encoding == ArgEncoding::Fixed && ts_type(arg.canonical_type) == "Uint8Array"
                 {
                     write!(f, "  if (args.")?;
@@ -644,27 +715,13 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                             write!(f, "  if (args.")?;
                             write_camel(f, arg.name)?;
                             writeln!(f, ".length > {}) throw new Error(\"{} exceeds its bounded capacity of {}\");", max_len, arg.name, max_len)?;
-                            if bounded_vec_element_type(arg.canonical_type).unwrap_or("") != "u8" {
+                            let element =
+                                bounded_vec_element_type(arg.canonical_type).unwrap_or("");
+                            if ts_type(element) == "Uint8Array" {
                                 write!(f, "  for (const value of args.")?;
                                 write_camel(f, arg.name)?;
                                 writeln!(f, ") {{")?;
-                                let element =
-                                    bounded_vec_element_type(arg.canonical_type).unwrap_or("");
-                                if !matches!(
-                                    element,
-                                    "i8" | "u16"
-                                        | "i16"
-                                        | "u32"
-                                        | "i32"
-                                        | "u64"
-                                        | "i64"
-                                        | "u128"
-                                        | "i128"
-                                        | "bool"
-                                        | "Pubkey"
-                                ) {
-                                    writeln!(f, "    if (value.length !== {}) throw new Error(\"{} element has the wrong encoded size\");", element_size, arg.name)?;
-                                }
+                                writeln!(f, "    if (value.length !== {}) throw new Error(\"{} element has the wrong encoded size\");", element_size, arg.name)?;
                                 writeln!(f, "  }}")?;
                             }
                         }
@@ -681,7 +738,11 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                         ArgEncoding::Fixed => {}
                     }
                 }
-                write!(f, "  const data = new Uint8Array(1")?;
+                write!(
+                    f,
+                    "  const data = new Uint8Array({}",
+                    ix.discriminator.len()
+                )?;
                 for arg in ix.args.iter() {
                     match arg.encoding {
                         ArgEncoding::Fixed => write!(f, " + {}", arg.size)?,
@@ -699,8 +760,12 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 }
                 writeln!(f, ");")?;
                 writeln!(f, "  const view = new DataView(data.buffer);")?;
-                writeln!(f, "  data[0] = {}; // instruction discriminator", ix.tag)?;
-                writeln!(f, "  let offset = 1;")?;
+                writeln!(
+                    f,
+                    "  data.set({:?}); // instruction discriminator",
+                    ix.discriminator
+                )?;
+                writeln!(f, "  let offset = {};", ix.discriminator.len())?;
                 for arg in ix.args.iter() {
                     write_encode_dynamic_expr(f, arg)?;
                 }
@@ -708,9 +773,13 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 let data_size = instruction_data_size(ix);
                 writeln!(f, "  const data = new Uint8Array({});", data_size)?;
                 writeln!(f, "  const view = new DataView(data.buffer);")?;
-                writeln!(f, "  data[0] = {}; // instruction discriminator", ix.tag)?;
+                writeln!(
+                    f,
+                    "  data.set({:?}); // instruction discriminator",
+                    ix.discriminator
+                )?;
 
-                let mut offset = 1usize; // first byte is tag
+                let mut offset = ix.discriminator.len();
                 for arg in ix.args.iter() {
                     write_encode_expr(f, arg.canonical_type, arg.name, offset)?;
                     offset += arg.size as usize;
@@ -721,8 +790,22 @@ impl<'a> fmt::Display for TsInstructions<'a> {
 
             // Build keys array. PDA accounts use their derived local; provided
             // accounts come from the `accounts` argument.
-            writeln!(f, "  const keys = [")?;
+            writeln!(f, "  const keys: AccountMeta[] = [")?;
             for (idx, acc) in ix.accounts.iter().enumerate() {
+                if optional(idx) {
+                    write!(f, "    optionalMeta(")?;
+                    if !is_auto_pda(acc) {
+                        write!(f, "accounts.")?;
+                    }
+                    write_camel(f, acc.name)?;
+                    writeln!(
+                        f,
+                        ", {}, {}),",
+                        acc.signer,
+                        ix.effective_writable(idx, acc.writable)
+                    )?;
+                    continue;
+                }
                 if is_auto_pda(acc) {
                     write!(f, "    {{ pubkey: ")?;
                     write_camel(f, acc.name)?;
@@ -750,11 +833,45 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             writeln!(f)?;
             writeln!(
                 f,
-                "  return new TransactionInstruction({{ keys, programId, data }});"
+                "  return new TransactionInstruction({{ keys, programId, data: Buffer.from(data.buffer) }});"
             )?;
             writeln!(f, "}}")?;
             writeln!(f)?;
 
+            if let Some(context) = ctx.filter(|_| has_optional) {
+                write!(f, "const ")?;
+                write_camel(f, ix.name)?;
+                write!(f, "OptionalSlots = {{")?;
+                for (slot, role) in context
+                    .accounts
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, r)| r.optional)
+                {
+                    write!(f, "[\"")?;
+                    write_camel(f, role.name)?;
+                    write!(f, "\"]: {slot},")?;
+                }
+                writeln!(f, "}} as const;")?;
+                write!(f, "export function create")?;
+                write_pascal(f, ix.name)?;
+                write!(
+                    f,
+                    "AccountPlans(omissions: readonly (readonly (keyof typeof "
+                )?;
+                write_camel(f, ix.name)?;
+                write!(f, "OptionalSlots)[])[], ...input: Parameters<typeof create")?;
+                write_pascal(f, ix.name)?;
+                writeln!(f, "Instruction>) {{")?;
+                write!(f, "  return buildAccountPlans(")?;
+                write_ts_string(f, ix.name)?;
+                write!(f, ", create")?;
+                write_pascal(f, ix.name)?;
+                write!(f, "Instruction(...input), ")?;
+                write_camel(f, ix.name)?;
+                writeln!(f, "OptionalSlots, omissions);")?;
+                writeln!(f, "}}\n")?;
+            }
             // Generate the compute-budget companion only when the
             // descriptor publishes a measured CU upper bound; an unknown
             // estimate (0) emits nothing, so unmeasured programs keep the
@@ -809,7 +926,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                     f,
                     "    programId: new PublicKey(\"ComputeBudget111111111111111111111111111111\"),"
                 )?;
-                writeln!(f, "    data: budgetData,")?;
+                writeln!(f, "    data: Buffer.from(budgetData.buffer),")?;
                 writeln!(f, "  }});")?;
                 write!(f, "  return [budgetIx, create")?;
                 write_pascal(f, ix.name)?;
@@ -906,20 +1023,14 @@ impl<'a> fmt::Display for TsEvents<'a> {
                 "  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);"
             )?;
 
+            writeln!(f, "  return {{")?;
             for field in event.fields.iter() {
                 let offset = field.offset as usize + 1;
                 let end = offset + field.size as usize;
-                write!(f, "  const ")?;
-                write_camel(f, field.name)?;
-                write!(f, " = ")?;
-                write_decode_expr(f, field.canonical_type, offset, end)?;
-                writeln!(f, ";")?;
-            }
-
-            writeln!(f, "  return {{")?;
-            for field in event.fields.iter() {
                 write!(f, "    ")?;
                 write_camel(f, field.name)?;
+                write!(f, ": ")?;
+                write_decode_expr(f, field.canonical_type, offset, end)?;
                 writeln!(f, ",")?;
             }
             writeln!(f, "  }};")?;
@@ -1118,6 +1229,9 @@ impl<'a> fmt::Display for TsTypes<'a> {
 /// Generates `index.ts` content (re-exports).
 pub struct TsIndex<'a>(pub &'a ProgramManifest);
 
+/// Compiled message decoding and ordered account-lock scheduling for `transactions.ts`.
+pub const TS_TRANSACTIONS_MODULE: &str = include_str!("clientgen/transactions.ts");
+
 impl<'a> fmt::Display for TsIndex<'a> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let prog = self.0;
@@ -1130,8 +1244,9 @@ impl<'a> fmt::Display for TsIndex<'a> {
         writeln!(f, "export * from \"./accounts\";")?;
         writeln!(f, "export * from \"./instructions\";")?;
         writeln!(f, "export * from \"./events\";")?;
-
-        Ok(())
+        writeln!(f, "export {{ bindAccountFact, findAccountFact, linkAccountFacts, planAccountTable, scheduleTransactions, type AccountFactBinding, type AccountFactBodyLayout, type AccountFactExpectation, type AccountFactStep, type AccountFactTree, type AccountFactTreeBinding, type TransactionScheduleInput }} from \"./transactions\";")?;
+        writeln!(f)?;
+        f.write_str(include_str!("clientgen/transaction_plans.ts"))
     }
 }
 
@@ -1153,6 +1268,8 @@ impl<'a> fmt::Display for TsIndex<'a> {
 /// === types.ts ===
 /// <contents>
 /// === index.ts ===
+/// <contents>
+/// === transactions.ts ===
 /// <contents>
 /// ```
 pub struct TsClientGen<'a>(pub &'a ProgramManifest);
@@ -1179,6 +1296,9 @@ impl<'a> fmt::Display for TsClientGen<'a> {
 
         writeln!(f, "=== index.ts ===")?;
         write!(f, "{}", TsIndex(prog))?;
+        writeln!(f)?;
+        writeln!(f, "=== transactions.ts ===")?;
+        f.write_str(TS_TRANSACTIONS_MODULE)?;
 
         Ok(())
     }
@@ -1227,7 +1347,7 @@ fn write_decode_expr(
         "i128" => {
             write!(
                 f,
-                "view.getBigInt64({}, true) | (view.getBigUint64({}, true) << 64n)",
+                "(view.getBigInt64({}, true) << 64n) | view.getBigUint64({}, true)",
                 offset + 8,
                 offset
             )
@@ -1235,6 +1355,37 @@ fn write_decode_expr(
         "bool" => write!(f, "data[{}] !== 0", offset),
         "Pubkey" => write!(f, "new PublicKey(data.slice({}, {}))", offset, end),
         _ => write!(f, "data.slice({}, {})", offset, end),
+    }
+}
+
+// DataView truncates or wraps invalid integers. Reject such values at the
+// SDK boundary so the signed operand agrees with the caller's input.
+fn write_integer_guard(
+    f: &mut fmt::Formatter<'_>,
+    canonical: &str,
+    value: impl fmt::Display,
+    indent: &str,
+) -> fmt::Result {
+    match ts_type(canonical) {
+        "number" => {
+            let bits: u32 = canonical[1..].parse().expect("known numeric wire type");
+            let (min, max) = if canonical.starts_with('i') {
+                (-(1i64 << (bits - 1)), (1i64 << (bits - 1)) - 1)
+            } else {
+                (0, (1i64 << bits) - 1)
+            };
+            writeln!(f, "{indent}if (!Number.isInteger({value}) || {value} < {min} || {value} > {max}) throw new RangeError(\"{value} must fit {canonical}\");")
+        }
+        "bigint" => {
+            let check = if canonical.starts_with('i') {
+                "asIntN"
+            } else {
+                "asUintN"
+            };
+            let bits = &canonical[1..];
+            writeln!(f, "{indent}if (typeof {value} !== 'bigint' || BigInt.{check}({bits}, {value}) !== {value}) throw new RangeError(\"{value} must fit {canonical}\");")
+        }
+        _ => Ok(()),
     }
 }
 
@@ -1285,7 +1436,7 @@ fn write_encode_expr(
             write_camel(f, name)?;
             writeln!(f, ", true);")
         }
-        "u128" => {
+        "u128" | "i128" => {
             write!(f, "  view.setBigUint64({}, args.", offset)?;
             write_camel(f, name)?;
             writeln!(f, " & 0xFFFFFFFFFFFFFFFFn, true);")?;
@@ -1341,10 +1492,18 @@ fn write_encode_dynamic_expr(f: &mut fmt::Formatter<'_>, arg: &ArgDescriptor) ->
             writeln!(f, "  view.setUint16(offset, {}.length, true);", arg_ref)?;
             writeln!(f, "  offset += 2;")?;
             if element == "u8" {
+                writeln!(f, "  if (!({arg_ref} instanceof Uint8Array)) {{")?;
+                writeln!(
+                    f,
+                    "    for (const value of {arg_ref} as readonly number[]) {{"
+                )?;
+                write_integer_guard(f, element, "value", "      ")?;
+                writeln!(f, "    }}\n  }}")?;
                 writeln!(f, "  data.set({}, offset);", arg_ref)?;
                 return writeln!(f, "  offset += {}.length;", arg_ref);
             }
             writeln!(f, "  for (const value of {}) {{", arg_ref)?;
+            write_integer_guard(f, element, "value", "    ")?;
             match element {
                 "i8" => writeln!(f, "    view.setInt8(offset, value);")?,
                 "u16" => writeln!(f, "    view.setUint16(offset, value, true);")?,
@@ -1353,19 +1512,12 @@ fn write_encode_dynamic_expr(f: &mut fmt::Formatter<'_>, arg: &ArgDescriptor) ->
                 "i32" => writeln!(f, "    view.setInt32(offset, value, true);")?,
                 "u64" => writeln!(f, "    view.setBigUint64(offset, value, true);")?,
                 "i64" => writeln!(f, "    view.setBigInt64(offset, value, true);")?,
-                "u128" => {
+                "u128" | "i128" => {
                     writeln!(
                         f,
                         "    view.setBigUint64(offset, value & 0xFFFFFFFFFFFFFFFFn, true);"
                     )?;
                     writeln!(f, "    view.setBigUint64(offset + 8, value >> 64n, true);")?;
-                }
-                "i128" => {
-                    writeln!(
-                        f,
-                        "    view.setBigUint64(offset, value & 0xFFFFFFFFFFFFFFFFn, true);"
-                    )?;
-                    writeln!(f, "    view.setBigInt64(offset + 8, value >> 64n, true);")?;
                 }
                 "bool" => writeln!(f, "    data[offset] = value ? 1 : 0;")?,
                 "Pubkey" => writeln!(f, "    data.set(value.toBytes(), offset);")?,
@@ -1384,7 +1536,7 @@ fn write_encode_dynamic_expr(f: &mut fmt::Formatter<'_>, arg: &ArgDescriptor) ->
                 "i32" => writeln!(f, "  view.setInt32(offset, {}, true);", arg_ref)?,
                 "u64" => writeln!(f, "  view.setBigUint64(offset, {}, true);", arg_ref)?,
                 "i64" => writeln!(f, "  view.setBigInt64(offset, {}, true);", arg_ref)?,
-                "u128" => {
+                "u128" | "i128" => {
                     writeln!(
                         f,
                         "  view.setBigUint64(offset, {} & 0xFFFFFFFFFFFFFFFFn, true);",
@@ -1405,8 +1557,8 @@ fn write_encode_dynamic_expr(f: &mut fmt::Formatter<'_>, arg: &ArgDescriptor) ->
     }
 }
 
-fn instruction_data_size(ix: &InstructionDescriptor) -> usize {
-    let mut size = 1usize; // discriminator byte
+pub(crate) fn instruction_data_size(ix: &InstructionDescriptor) -> usize {
+    let mut size = ix.discriminator.len();
     for arg in ix.args.iter() {
         size += arg.size as usize;
     }
@@ -1912,7 +2064,8 @@ impl<'a> fmt::Display for KtInstructions<'a> {
         )?;
         writeln!(f)?;
         writeln!(f, "import org.sol4k.PublicKey")?;
-        writeln!(f, "import org.sol4k.instruction.AccountMeta")?;
+        writeln!(f, "import org.sol4k.AccountMeta")?;
+        writeln!(f, "import org.sol4k.instruction.BaseInstruction")?;
         writeln!(f, "import org.sol4k.instruction.Instruction")?;
         writeln!(f, "import java.nio.ByteBuffer")?;
         writeln!(f, "import java.nio.ByteOrder")?;
@@ -1940,7 +2093,10 @@ impl<'a> fmt::Display for KtInstructions<'a> {
 
             // Accounts data class: only caller-provided accounts. PDAs are
             // derived in the builder, so callers never pass (or mis-derive) them.
-            write!(f, "data class ")?;
+            if ix.accounts.iter().any(|acc| !account_is_auto_pda(acc)) {
+                write!(f, "data ")?;
+            }
+            write!(f, "class ")?;
             write_kt_pascal(f, ix.name)?;
             writeln!(f, "Accounts(")?;
             for (i, acc) in ix.accounts.iter().enumerate() {
@@ -2004,8 +2160,9 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                         write!(f, "            ")?;
                         match crate::classify_seed(seed) {
                             crate::SeedPart::Literal(text) => {
+                                write!(f, "PublicKey(")?;
                                 write_kt_string(f, text)?;
-                                write!(f, ".toByteArray()")?;
+                                write!(f, ".toByteArray(Charsets.UTF_8))")?;
                             }
                             crate::SeedPart::Account(name) => {
                                 let refs_pda = ix
@@ -2016,7 +2173,6 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                                     write!(f, "accounts.")?;
                                 }
                                 write_kt_camel(f, name)?;
-                                write!(f, ".bytes()")?;
                             }
                             crate::SeedPart::Arg(_) | crate::SeedPart::Unknown(_) => {}
                         }
@@ -2024,27 +2180,28 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                     }
                     writeln!(f, "        ),")?;
                     writeln!(f, "        programId,")?;
-                    writeln!(f, "    ).address")?;
+                    writeln!(f, "    ).publicKey")?;
                 }
                 writeln!(f)?;
             }
 
             let data_size = instruction_data_size(ix);
             writeln!(f, "    val data = ByteArray({})", data_size)?;
-            writeln!(
-                f,
-                "    data[0] = {}.toByte() // instruction discriminator",
-                ix.tag
-            )?;
+            for (i, byte) in ix.discriminator.iter().enumerate() {
+                writeln!(
+                    f,
+                    "    data[{i}] = {byte}.toByte() // instruction discriminator"
+                )?;
+            }
 
-            let mut offset = 1usize;
+            let mut offset = ix.discriminator.len();
             for arg in ix.args.iter() {
                 write_kt_encode_expr(f, arg.canonical_type, arg.name, offset)?;
                 offset += arg.size as usize;
             }
 
             writeln!(f)?;
-            writeln!(f, "    val keys = listOf(")?;
+            writeln!(f, "    val keys = listOf<AccountMeta>(")?;
             for acc in ix.accounts.iter() {
                 if account_is_auto_pda(acc) {
                     write!(f, "        AccountMeta(")?;
@@ -2055,13 +2212,13 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                 }
                 writeln!(
                     f,
-                    ", isSigner = {}, isWritable = {}),",
+                    ", signer = {}, writable = {}),",
                     acc.signer, acc.writable
                 )?;
             }
             writeln!(f, "    )")?;
             writeln!(f)?;
-            writeln!(f, "    return Instruction(programId, keys, data)")?;
+            writeln!(f, "    return BaseInstruction(data, keys, programId)")?;
             writeln!(f, "}}")?;
             writeln!(f)?;
         }
@@ -2519,7 +2676,7 @@ mod tests {
             output.contains("throw new Error(`Data too small for vault: ${data.length} < 64`);")
         );
         assert!(output.contains("new PublicKey(data.slice(16, 48))"));
-        assert!(output.contains("view.getBigUint64(48, true)"));
+        assert!(output.contains("amount: view.getBigUint64(48, true),"));
         assert!(output.contains("data[56] !== 0"));
     }
 
@@ -2535,9 +2692,10 @@ mod tests {
         let m = test_manifest();
         let output = TsInstructions(&m).to_string();
         assert!(output.contains("export interface DepositArgs {"));
+        assert!(output.contains("data: Buffer.from(data.buffer)"));
         assert!(output.contains("export interface DepositAccounts {"));
         assert!(output.contains("export function createDepositInstruction("));
-        assert!(output.contains("data[0] = 0; // instruction discriminator"));
+        assert!(output.contains("data.set([0]); // instruction discriminator"));
         assert!(output.contains("view.setBigUint64(1, args.amount, true);"));
     }
 
@@ -2965,6 +3123,7 @@ mod tests {
         // ...and the companion prepends SetComputeUnitLimit(estimate + 10%).
         assert!(out.contains("export function createDepositInstructionWithBudget("));
         assert!(out.contains("budgetData[0] = 2; // SetComputeUnitLimit"));
+        assert!(out.contains("data: Buffer.from(budgetData.buffer)"));
         assert!(out.contains("new DataView(budgetData.buffer).setUint32(1, 11000, true);"));
         assert!(out.contains("ComputeBudget111111111111111111111111111111"));
         assert!(out.contains("return [budgetIx, createDepositInstruction(accounts, programId)];"));
@@ -3075,8 +3234,8 @@ mod tests {
     fn kt_instructions_account_meta() {
         let m = test_manifest();
         let output = KtInstructions(&m).to_string();
-        assert!(output.contains("isSigner = true, isWritable = false"));
-        assert!(output.contains("isSigner = false, isWritable = true"));
+        assert!(output.contains("signer = true, writable = false"));
+        assert!(output.contains("signer = false, writable = true"));
     }
 
     #[test]
@@ -3091,12 +3250,12 @@ mod tests {
 
         // ...and derived in the builder from its on-chain seeds via sol4k.
         assert!(output.contains("val vault = PublicKey.findProgramAddress("));
-        assert!(output.contains("\"vault\".toByteArray()"));
-        assert!(output.contains("accounts.authority.bytes()"));
-        assert!(output.contains(").address"));
+        assert!(output.contains("PublicKey(\"vault\".toByteArray(Charsets.UTF_8))"));
+        assert!(output.contains("accounts.authority"));
+        assert!(output.contains(").publicKey"));
 
         // The PDA key uses the derived local, not accounts.vault.
-        assert!(output.contains("AccountMeta(vault, isSigner = false, isWritable = true)"));
+        assert!(output.contains("AccountMeta(vault, signer = false, writable = true)"));
         assert!(!output.contains("accounts.vault"));
     }
 

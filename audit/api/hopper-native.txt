@@ -1,6 +1,7 @@
 # Public API of hopper-native, rendered from rustdoc JSON by
 # scripts/api-lock.py with default features. Do not edit by hand: run the
 # script. A line that changes or disappears is a breaking change.
+const hopper_native::Pod::WIRE_SHAPE: hopper_native::pod::WireShape = WireShape::Opaque
 fn hopper_native::Pod::validate_value(&self) -> core::result::Result<(), hopper_native::ProgramError> { .. }
 fn hopper_native::arith::LeanMul::checked_mul_lean(self, rhs: Self) -> core::option::Option<Self>;
 hopper_native::ProgramError::AccountAlreadyInitialized = 8
@@ -29,6 +30,10 @@ hopper_native::ProgramError::MissingRequiredSignature = 7
 hopper_native::ProgramError::NotEnoughAccountKeys = 10
 hopper_native::ProgramError::UninitializedAccount = 9
 hopper_native::ProgramError::UnsupportedSysvar = 16
+hopper_native::pod::WireShape::Array(&'static hopper_native::pod::WireShape, usize)
+hopper_native::pod::WireShape::Atom(&'static str)
+hopper_native::pod::WireShape::Fields(&'static [(&'static str, hopper_native::pod::WireShape)])
+hopper_native::pod::WireShape::Opaque
 hopper_native::raw_input::DirectMappingError::ArithmeticOverflow
 hopper_native::raw_input::DirectMappingError::InstructionDataMismatch
 hopper_native::raw_input::DirectMappingError::MalformedDuplicate { slot: usize, duplicate_of: usize }
@@ -69,6 +74,7 @@ impl core::clone::Clone for hopper_native::ProgramError
 impl core::clone::Clone for hopper_native::RuntimeAccount
 impl core::clone::Clone for hopper_native::expert::ProcessedInstruction
 impl core::clone::Clone for hopper_native::expert::ProcessedInstructionAccount
+impl core::clone::Clone for hopper_native::pod::WireShape
 impl core::clone::Clone for hopper_native::raw_input::DirectMappingError
 impl core::clone::Clone for hopper_native::raw_input::FrameError
 impl core::clone::Clone for hopper_native::raw_input::FrameInfo
@@ -257,6 +263,7 @@ impl core::marker::Copy for hopper_native::LeU128
 impl core::marker::Copy for hopper_native::LeU16
 impl core::marker::Copy for hopper_native::LeU32
 impl core::marker::Copy for hopper_native::LeU64
+impl core::marker::Copy for hopper_native::pod::WireShape
 impl core::marker::Copy for hopper_native::raw_input::DirectMappingError
 impl core::marker::Copy for hopper_native::raw_input::FrameError
 impl core::marker::Copy for hopper_native::raw_input::RawAccountIndex
@@ -289,6 +296,7 @@ impl core::marker::Freeze for hopper_native::ReturnData [auto]
 impl core::marker::Freeze for hopper_native::RuntimeAccount [auto]
 impl core::marker::Freeze for hopper_native::expert::ProcessedInstruction [auto]
 impl core::marker::Freeze for hopper_native::expert::ProcessedInstructionAccount [auto]
+impl core::marker::Freeze for hopper_native::pod::WireShape [auto]
 impl core::marker::Freeze for hopper_native::raw_input::DirectMappingError [auto]
 impl core::marker::Freeze for hopper_native::raw_input::FrameError [auto]
 impl core::marker::Freeze for hopper_native::raw_input::FrameInfo [auto]
@@ -323,6 +331,7 @@ impl core::marker::Send for hopper_native::ReturnData [auto]
 impl core::marker::Send for hopper_native::RuntimeAccount [auto]
 impl core::marker::Send for hopper_native::expert::ProcessedInstruction [auto]
 impl core::marker::Send for hopper_native::expert::ProcessedInstructionAccount [auto]
+impl core::marker::Send for hopper_native::pod::WireShape [auto]
 impl core::marker::Send for hopper_native::raw_input::DirectMappingError [auto]
 impl core::marker::Send for hopper_native::raw_input::FrameError [auto]
 impl core::marker::Send for hopper_native::raw_input::FrameInfo [auto]
@@ -376,6 +385,7 @@ impl core::marker::Sync for hopper_native::ReturnData [auto]
 impl core::marker::Sync for hopper_native::RuntimeAccount [auto]
 impl core::marker::Sync for hopper_native::expert::ProcessedInstruction [auto]
 impl core::marker::Sync for hopper_native::expert::ProcessedInstructionAccount [auto]
+impl core::marker::Sync for hopper_native::pod::WireShape [auto]
 impl core::marker::Sync for hopper_native::raw_input::DirectMappingError [auto]
 impl core::marker::Sync for hopper_native::raw_input::FrameError [auto]
 impl core::marker::Sync for hopper_native::raw_input::FrameInfo [auto]
@@ -409,6 +419,7 @@ impl core::marker::Unpin for hopper_native::ReturnData [auto]
 impl core::marker::Unpin for hopper_native::RuntimeAccount [auto]
 impl core::marker::Unpin for hopper_native::expert::ProcessedInstruction [auto]
 impl core::marker::Unpin for hopper_native::expert::ProcessedInstructionAccount [auto]
+impl core::marker::Unpin for hopper_native::pod::WireShape [auto]
 impl core::marker::Unpin for hopper_native::raw_input::DirectMappingError [auto]
 impl core::marker::Unpin for hopper_native::raw_input::FrameError [auto]
 impl core::marker::Unpin for hopper_native::raw_input::FrameInfo [auto]
@@ -443,6 +454,7 @@ impl core::marker::UnsafeUnpin for hopper_native::ReturnData [auto]
 impl core::marker::UnsafeUnpin for hopper_native::RuntimeAccount [auto]
 impl core::marker::UnsafeUnpin for hopper_native::expert::ProcessedInstruction [auto]
 impl core::marker::UnsafeUnpin for hopper_native::expert::ProcessedInstructionAccount [auto]
+impl core::marker::UnsafeUnpin for hopper_native::pod::WireShape [auto]
 impl core::marker::UnsafeUnpin for hopper_native::raw_input::DirectMappingError [auto]
 impl core::marker::UnsafeUnpin for hopper_native::raw_input::FrameError [auto]
 impl core::marker::UnsafeUnpin for hopper_native::raw_input::FrameInfo [auto]
@@ -618,6 +630,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for hopper_native::ReturnData [auto
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_native::RuntimeAccount [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_native::expert::ProcessedInstruction [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_native::expert::ProcessedInstructionAccount [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_native::pod::WireShape [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_native::raw_input::DirectMappingError [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_native::raw_input::FrameError [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_native::raw_input::FrameInfo [auto]
@@ -652,6 +665,7 @@ impl core::panic::unwind_safe::UnwindSafe for hopper_native::ReturnData [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_native::RuntimeAccount [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_native::expert::ProcessedInstruction [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_native::expert::ProcessedInstructionAccount [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_native::pod::WireShape [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_native::raw_input::DirectMappingError [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_native::raw_input::FrameError [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_native::raw_input::FrameInfo [auto]
@@ -1064,7 +1078,7 @@ impl<T: ?core::marker::Sized> core::ops::drop::Drop for hopper_native::RefMut<'_
 impl<T: hopper_native::Pod, const N: usize> hopper_native::Pod for [T; N]
 impl<T: hopper_native::ValuePod, const N: usize> hopper_native::ValuePod for [T; N]
 impl<T: hopper_native::Zeroable, const N: usize> hopper_native::Zeroable for [T; N]
-macro hopper_native::address! macro_rules! address { ( $literal:expr ) => { ... }; }
+macro hopper_native::address! macro_rules! address { ( $literal:literal ) => { ... }; ( $literal:expr ) => { ... }; }
 macro hopper_native::cu_measure! macro_rules! cu_measure { ( $label:expr, $body:expr ) => { ... }; }
 macro hopper_native::cu_trace! macro_rules! cu_trace { ( $label:expr ) => { ... }; }
 macro hopper_native::default_allocator! macro_rules! default_allocator { () => { ... }; (heap = $len:expr) => { ... }; }
@@ -1186,6 +1200,7 @@ pub const fn hopper_native::arith::saturating_mul_u64(a: u64, b: u64) -> u64
 pub const fn hopper_native::curve25519::is_on_curve(bytes: &[u8; 32]) -> bool
 pub const fn hopper_native::pda::find_program_address_const(seeds: &[&[u8]], program_id: &hopper_native::Address) -> (hopper_native::Address, u8)
 pub const fn hopper_native::pda::program_address_const(seeds: &[&[u8]], bump: u8, program_id: &hopper_native::Address) -> hopper_native::Address
+pub const fn hopper_native::pod::WireShape::agrees(&self, other: &Self) -> bool
 pub const fn hopper_native::raw_input::RawAccountIndex::is_duplicate(&self) -> bool
 pub const fn hopper_native::sha256::ConstSha256::finalize(self) -> [u8; 32]
 pub const fn hopper_native::sha256::ConstSha256::new() -> Self
@@ -1281,6 +1296,7 @@ pub const hopper_native::token::TOKEN_PROGRAM_ID: hopper_native::Address = _
 pub const unsafe fn hopper_native::AccountView::new_unchecked(raw: *mut hopper_native::RuntimeAccount) -> Self
 pub enum hopper_native::ProgramError
 pub enum hopper_native::error::ProgramError
+pub enum hopper_native::pod::WireShape
 pub enum hopper_native::raw_input::DirectMappingError
 pub enum hopper_native::raw_input::FrameError
 pub enum hopper_native::slot_hashes::SlotHashStatus
@@ -1513,6 +1529,7 @@ pub fn hopper_native::pda::verify_pda_from_stored_bump(account: &hopper_native::
 pub fn hopper_native::pda::verify_pda_strict(expected: &hopper_native::Address, seeds: &[&[u8]], program_id: &hopper_native::Address) -> core::result::Result<(), hopper_native::ProgramError>
 pub fn hopper_native::pda::verify_pda_with_bump(account: &hopper_native::AccountView<'_>, seeds: &[&[u8]], bump: u8, program_id: &hopper_native::Address) -> core::result::Result<(), hopper_native::ProgramError>
 pub fn hopper_native::pda::verify_program_address(seeds: &[&[u8]], program_id: &hopper_native::Address, expected: &hopper_native::Address) -> core::result::Result<(), hopper_native::ProgramError>
+pub fn hopper_native::pod::WireShape::is_portable(&self) -> bool
 pub fn hopper_native::pod::read_unaligned_value<T: hopper_native::ValuePod>(bytes: &[u8], offset: usize) -> core::result::Result<T, hopper_native::ProgramError>
 pub fn hopper_native::raw::bytes_eq(a: &[u8], b: &[u8]) -> bool
 pub fn hopper_native::raw::copy_bytes(dst: &mut [u8], src: &[u8]) -> core::result::Result<(), hopper_native::ProgramError>
@@ -1938,8 +1955,10 @@ pub unsafe fn hopper_native::cpi::invoke_signed_unchecked(instruction: &hopper_n
 pub unsafe fn hopper_native::cpi::invoke_unchecked(instruction: &hopper_native::InstructionView<'_, '_, '_, '_>, accounts: &[hopper_native::CpiAccount<'_>]) -> hopper_native::ProgramResult
 pub unsafe fn hopper_native::entrypoint::process_entrypoint<const MAX: usize>(input: *mut u8, process_instruction: for<'info> fn(&'info hopper_native::Address, &'info [hopper_native::AccountView<'info>], &'info [u8]) -> hopper_native::ProgramResult) -> u64
 pub unsafe fn hopper_native::expert::lazy_deserialize<'info>(input: *mut u8) -> hopper_native::LazyContext<'info>
+pub unsafe fn hopper_native::expert::lazy_deserialize_with_instruction_data<'info>(input: *mut u8, ix_data: *const u8) -> hopper_native::LazyContext<'info>
 pub unsafe fn hopper_native::heap::release_to(mark: hopper_native::HeapMark)
 pub unsafe fn hopper_native::lazy::lazy_deserialize<'info>(input: *mut u8) -> hopper_native::LazyContext<'info>
+pub unsafe fn hopper_native::lazy::lazy_deserialize_with_instruction_data<'info>(input: *mut u8, ix_data: *const u8) -> hopper_native::LazyContext<'info>
 pub unsafe fn hopper_native::mem::memcmp(a: *const u8, b: *const u8, n: usize) -> core::cmp::Ordering
 pub unsafe fn hopper_native::mem::memcpy(dst: *mut u8, src: *const u8, n: usize)
 pub unsafe fn hopper_native::mem::memmove(dst: *mut u8, src: *const u8, n: usize)

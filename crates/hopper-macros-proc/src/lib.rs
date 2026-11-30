@@ -29,10 +29,15 @@ mod dynamic_account;
 mod error;
 mod event;
 mod init_space;
+mod key_argument;
 mod migrate;
+mod observation;
+mod outcomes;
 mod pda;
 mod pod;
 mod program;
+mod record_borrows;
+mod source_calls;
 mod state;
 mod unit_enum;
 
@@ -280,6 +285,29 @@ pub fn program(attr: TokenStream, item: TokenStream) -> TokenStream {
     hopper_program(attr, item)
 }
 
+/// Generate a Hopper instruction dispatcher and host manifest from an inline module.
+#[doc(hidden)]
+#[proc_macro_attribute]
+pub fn __hopper_facade_program(attr: TokenStream, item: TokenStream) -> TokenStream {
+    program::expand_program(attr.into(), item.into(), program::SourceReport::Facade)
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+// Only expanded inside the consumer's cfg(test) manifest constant.
+#[doc(hidden)]
+#[proc_macro]
+pub fn __hopper_source_calls_json(item: TokenStream) -> TokenStream {
+    let module = syn::parse_macro_input!(item as syn::ItemMod);
+    let Some((_, items)) = &module.content else {
+        return syn::Error::new_spanned(module, "expected an inline program module")
+            .to_compile_error()
+            .into();
+    };
+    let json = source_calls::analyze(items).to_string();
+    quote::quote!(#json).into()
+}
+
 /// Derive the Hopper zero-copy marker contract for a user-defined struct.
 ///
 /// Unlike `#[hopper::state]` (which emits the full Hopper layout: 16-byte
@@ -441,16 +469,19 @@ pub fn crank(attr: TokenStream, item: TokenStream) -> TokenStream {
     hopper_crank(attr, item)
 }
 
-/// Generate a typed CPI surface from an on-disk Hopper manifest.
+/// Import CPI builders, named account roles and selected account facts from a Hopper manifest.
 ///
 /// ```ignore
 /// hopper::declare_program!(amm, "idl/amm.json");
+/// hopper::declare_program!(policy, "interfaces/policy.json", facts { CAPPED_ALLOWANCE });
 /// ```
 ///
 /// Emits a module with `PROGRAM_NAME`, `PROGRAM_ID_STR`, a
 /// `FINGERPRINT: [u8; 32]` compile-time manifest-hash const, and one
-/// builder per instruction. See the declare_program module for the
-/// full contract.
+/// builder per instruction. A selected fact exposes a verifier in `module::facts`,
+/// its borrowed body and a `Contract` type for further composition. Portable
+/// layouts generate Rust body types. For a legacy body, supply its type in
+/// first-use order with `facts { RULE: [LocalBody] }`.
 #[proc_macro]
 pub fn declare_program(input: TokenStream) -> TokenStream {
     declare_program::expand(input.into())

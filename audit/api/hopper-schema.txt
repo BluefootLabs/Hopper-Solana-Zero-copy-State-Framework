@@ -108,6 +108,8 @@ hopper_schema::anchor_idl::AnchorIdlProjectionError::UnsupportedArgumentEncoding
 hopper_schema::anchor_idl::AnchorIdlProjectionError::UnsupportedDynamicTail { layout: &'static str }
 hopper_schema::anchor_idl::AnchorIdlProjectionError::UnsupportedPdaSeed { instruction: &'static str, account: &'static str, seed: &'static str }
 hopper_schema::anchor_idl::AnchorIdlProjectionError::UnsupportedRemainingAccounts { instruction: &'static str }
+hopper_schema::clientgen::TsIdentifier::Member(&'a str)
+hopper_schema::clientgen::TsIdentifier::Type(&'a str)
 hopper_schema::cost_model::SlotTimeRegime::Ms200
 hopper_schema::cost_model::SlotTimeRegime::Ms250
 hopper_schema::cost_model::SlotTimeRegime::Ms300
@@ -119,6 +121,7 @@ impl core::clone::Clone for hopper_schema::AccountResolverKind
 impl core::clone::Clone for hopper_schema::ArgDescriptor
 impl core::clone::Clone for hopper_schema::ArgEncoding
 impl core::clone::Clone for hopper_schema::ArgParseError
+impl core::clone::Clone for hopper_schema::BankedLayoutIndex
 impl core::clone::Clone for hopper_schema::CodamaAccount
 impl core::clone::Clone for hopper_schema::CodamaEvent
 impl core::clone::Clone for hopper_schema::CodamaInstruction
@@ -146,12 +149,14 @@ impl core::clone::Clone for hopper_schema::InstructionEffectDescriptor
 impl core::clone::Clone for hopper_schema::InstructionEffectKind
 impl core::clone::Clone for hopper_schema::LayoutBehavior
 impl core::clone::Clone for hopper_schema::LayoutFingerprint
+impl core::clone::Clone for hopper_schema::LayoutIndex
 impl core::clone::Clone for hopper_schema::LayoutManifest
 impl core::clone::Clone for hopper_schema::LayoutMetadata
 impl core::clone::Clone for hopper_schema::LayoutRules
 impl core::clone::Clone for hopper_schema::LayoutStabilityGrade
 impl core::clone::Clone for hopper_schema::LintSeverity
 impl core::clone::Clone for hopper_schema::ManagerMetadata
+impl core::clone::Clone for hopper_schema::MaskedLayoutIndex
 impl core::clone::Clone for hopper_schema::MigrationAction
 impl core::clone::Clone for hopper_schema::MigrationPolicy
 impl core::clone::Clone for hopper_schema::MutationClass
@@ -221,6 +226,7 @@ impl core::fmt::Debug for hopper_schema::AccountResolverKind
 impl core::fmt::Debug for hopper_schema::ArgDescriptor
 impl core::fmt::Debug for hopper_schema::ArgEncoding
 impl core::fmt::Debug for hopper_schema::ArgParseError
+impl core::fmt::Debug for hopper_schema::BankedLayoutIndex
 impl core::fmt::Debug for hopper_schema::CompatibilityVerdict
 impl core::fmt::Debug for hopper_schema::ConstantDescriptor
 impl core::fmt::Debug for hopper_schema::ContentionProfile
@@ -238,11 +244,13 @@ impl core::fmt::Debug for hopper_schema::InstructionEffectDescriptor
 impl core::fmt::Debug for hopper_schema::InstructionEffectKind
 impl core::fmt::Debug for hopper_schema::LayoutBehavior
 impl core::fmt::Debug for hopper_schema::LayoutFingerprint
+impl core::fmt::Debug for hopper_schema::LayoutIndex
 impl core::fmt::Debug for hopper_schema::LayoutManifest
 impl core::fmt::Debug for hopper_schema::LayoutRules
 impl core::fmt::Debug for hopper_schema::LayoutStabilityGrade
 impl core::fmt::Debug for hopper_schema::LintSeverity
 impl core::fmt::Debug for hopper_schema::ManagerMetadata
+impl core::fmt::Debug for hopper_schema::MaskedLayoutIndex
 impl core::fmt::Debug for hopper_schema::MigrationAction
 impl core::fmt::Debug for hopper_schema::MigrationPolicy
 impl core::fmt::Debug for hopper_schema::MutationClass
@@ -285,12 +293,15 @@ impl core::fmt::Display for hopper_schema::anchor_idl::AnchorIdlFromManifestWith
 impl core::fmt::Display for hopper_schema::anchor_idl::AnchorIdlJson<'_>
 impl core::fmt::Display for hopper_schema::anchor_idl::AnchorIdlProjectionError
 impl core::fmt::Display for hopper_schema::anchor_idl::AnchorIdlWithConstants<'_>
+impl core::fmt::Display for hopper_schema::clientgen::TsIdentifier<'_>
+impl core::fmt::Display for hopper_schema::codama::ManifestJsonWithIndexes<'_>
 impl core::marker::Copy for hopper_schema::AccountEntry
 impl core::marker::Copy for hopper_schema::AccountResolverDescriptor
 impl core::marker::Copy for hopper_schema::AccountResolverKind
 impl core::marker::Copy for hopper_schema::ArgDescriptor
 impl core::marker::Copy for hopper_schema::ArgEncoding
 impl core::marker::Copy for hopper_schema::ArgParseError
+impl core::marker::Copy for hopper_schema::BankedLayoutIndex
 impl core::marker::Copy for hopper_schema::CodamaAccount
 impl core::marker::Copy for hopper_schema::CodamaEvent
 impl core::marker::Copy for hopper_schema::CodamaInstruction
@@ -318,12 +329,14 @@ impl core::marker::Copy for hopper_schema::InstructionEffectDescriptor
 impl core::marker::Copy for hopper_schema::InstructionEffectKind
 impl core::marker::Copy for hopper_schema::LayoutBehavior
 impl core::marker::Copy for hopper_schema::LayoutFingerprint
+impl core::marker::Copy for hopper_schema::LayoutIndex
 impl core::marker::Copy for hopper_schema::LayoutManifest
 impl core::marker::Copy for hopper_schema::LayoutMetadata
 impl core::marker::Copy for hopper_schema::LayoutRules
 impl core::marker::Copy for hopper_schema::LayoutStabilityGrade
 impl core::marker::Copy for hopper_schema::LintSeverity
 impl core::marker::Copy for hopper_schema::ManagerMetadata
+impl core::marker::Copy for hopper_schema::MaskedLayoutIndex
 impl core::marker::Copy for hopper_schema::MigrationAction
 impl core::marker::Copy for hopper_schema::MigrationPolicy
 impl core::marker::Copy for hopper_schema::MutationClass
@@ -349,6 +362,7 @@ impl core::marker::Freeze for hopper_schema::AccountResolverKind [auto]
 impl core::marker::Freeze for hopper_schema::ArgDescriptor [auto]
 impl core::marker::Freeze for hopper_schema::ArgEncoding [auto]
 impl core::marker::Freeze for hopper_schema::ArgParseError [auto]
+impl core::marker::Freeze for hopper_schema::BankedLayoutIndex [auto]
 impl core::marker::Freeze for hopper_schema::CodamaAccount [auto]
 impl core::marker::Freeze for hopper_schema::CodamaEvent [auto]
 impl core::marker::Freeze for hopper_schema::CodamaInstruction [auto]
@@ -378,12 +392,14 @@ impl core::marker::Freeze for hopper_schema::InstructionEffectDescriptor [auto]
 impl core::marker::Freeze for hopper_schema::InstructionEffectKind [auto]
 impl core::marker::Freeze for hopper_schema::LayoutBehavior [auto]
 impl core::marker::Freeze for hopper_schema::LayoutFingerprint [auto]
+impl core::marker::Freeze for hopper_schema::LayoutIndex [auto]
 impl core::marker::Freeze for hopper_schema::LayoutManifest [auto]
 impl core::marker::Freeze for hopper_schema::LayoutMetadata [auto]
 impl core::marker::Freeze for hopper_schema::LayoutRules [auto]
 impl core::marker::Freeze for hopper_schema::LayoutStabilityGrade [auto]
 impl core::marker::Freeze for hopper_schema::LintSeverity [auto]
 impl core::marker::Freeze for hopper_schema::ManagerMetadata [auto]
+impl core::marker::Freeze for hopper_schema::MaskedLayoutIndex [auto]
 impl core::marker::Freeze for hopper_schema::MigrationAction [auto]
 impl core::marker::Freeze for hopper_schema::MigrationPolicy [auto]
 impl core::marker::Freeze for hopper_schema::MutationClass [auto]
@@ -410,6 +426,7 @@ impl core::marker::Send for hopper_schema::AccountResolverKind [auto]
 impl core::marker::Send for hopper_schema::ArgDescriptor [auto]
 impl core::marker::Send for hopper_schema::ArgEncoding [auto]
 impl core::marker::Send for hopper_schema::ArgParseError [auto]
+impl core::marker::Send for hopper_schema::BankedLayoutIndex [auto]
 impl core::marker::Send for hopper_schema::CodamaAccount [auto]
 impl core::marker::Send for hopper_schema::CodamaEvent [auto]
 impl core::marker::Send for hopper_schema::CodamaInstruction [auto]
@@ -439,12 +456,14 @@ impl core::marker::Send for hopper_schema::InstructionEffectDescriptor [auto]
 impl core::marker::Send for hopper_schema::InstructionEffectKind [auto]
 impl core::marker::Send for hopper_schema::LayoutBehavior [auto]
 impl core::marker::Send for hopper_schema::LayoutFingerprint [auto]
+impl core::marker::Send for hopper_schema::LayoutIndex [auto]
 impl core::marker::Send for hopper_schema::LayoutManifest [auto]
 impl core::marker::Send for hopper_schema::LayoutMetadata [auto]
 impl core::marker::Send for hopper_schema::LayoutRules [auto]
 impl core::marker::Send for hopper_schema::LayoutStabilityGrade [auto]
 impl core::marker::Send for hopper_schema::LintSeverity [auto]
 impl core::marker::Send for hopper_schema::ManagerMetadata [auto]
+impl core::marker::Send for hopper_schema::MaskedLayoutIndex [auto]
 impl core::marker::Send for hopper_schema::MigrationAction [auto]
 impl core::marker::Send for hopper_schema::MigrationPolicy [auto]
 impl core::marker::Send for hopper_schema::MutationClass [auto]
@@ -493,6 +512,7 @@ impl core::marker::Sync for hopper_schema::AccountResolverKind [auto]
 impl core::marker::Sync for hopper_schema::ArgDescriptor [auto]
 impl core::marker::Sync for hopper_schema::ArgEncoding [auto]
 impl core::marker::Sync for hopper_schema::ArgParseError [auto]
+impl core::marker::Sync for hopper_schema::BankedLayoutIndex [auto]
 impl core::marker::Sync for hopper_schema::CodamaAccount [auto]
 impl core::marker::Sync for hopper_schema::CodamaEvent [auto]
 impl core::marker::Sync for hopper_schema::CodamaInstruction [auto]
@@ -522,12 +542,14 @@ impl core::marker::Sync for hopper_schema::InstructionEffectDescriptor [auto]
 impl core::marker::Sync for hopper_schema::InstructionEffectKind [auto]
 impl core::marker::Sync for hopper_schema::LayoutBehavior [auto]
 impl core::marker::Sync for hopper_schema::LayoutFingerprint [auto]
+impl core::marker::Sync for hopper_schema::LayoutIndex [auto]
 impl core::marker::Sync for hopper_schema::LayoutManifest [auto]
 impl core::marker::Sync for hopper_schema::LayoutMetadata [auto]
 impl core::marker::Sync for hopper_schema::LayoutRules [auto]
 impl core::marker::Sync for hopper_schema::LayoutStabilityGrade [auto]
 impl core::marker::Sync for hopper_schema::LintSeverity [auto]
 impl core::marker::Sync for hopper_schema::ManagerMetadata [auto]
+impl core::marker::Sync for hopper_schema::MaskedLayoutIndex [auto]
 impl core::marker::Sync for hopper_schema::MigrationAction [auto]
 impl core::marker::Sync for hopper_schema::MigrationPolicy [auto]
 impl core::marker::Sync for hopper_schema::MutationClass [auto]
@@ -554,6 +576,7 @@ impl core::marker::Unpin for hopper_schema::AccountResolverKind [auto]
 impl core::marker::Unpin for hopper_schema::ArgDescriptor [auto]
 impl core::marker::Unpin for hopper_schema::ArgEncoding [auto]
 impl core::marker::Unpin for hopper_schema::ArgParseError [auto]
+impl core::marker::Unpin for hopper_schema::BankedLayoutIndex [auto]
 impl core::marker::Unpin for hopper_schema::CodamaAccount [auto]
 impl core::marker::Unpin for hopper_schema::CodamaEvent [auto]
 impl core::marker::Unpin for hopper_schema::CodamaInstruction [auto]
@@ -583,12 +606,14 @@ impl core::marker::Unpin for hopper_schema::InstructionEffectDescriptor [auto]
 impl core::marker::Unpin for hopper_schema::InstructionEffectKind [auto]
 impl core::marker::Unpin for hopper_schema::LayoutBehavior [auto]
 impl core::marker::Unpin for hopper_schema::LayoutFingerprint [auto]
+impl core::marker::Unpin for hopper_schema::LayoutIndex [auto]
 impl core::marker::Unpin for hopper_schema::LayoutManifest [auto]
 impl core::marker::Unpin for hopper_schema::LayoutMetadata [auto]
 impl core::marker::Unpin for hopper_schema::LayoutRules [auto]
 impl core::marker::Unpin for hopper_schema::LayoutStabilityGrade [auto]
 impl core::marker::Unpin for hopper_schema::LintSeverity [auto]
 impl core::marker::Unpin for hopper_schema::ManagerMetadata [auto]
+impl core::marker::Unpin for hopper_schema::MaskedLayoutIndex [auto]
 impl core::marker::Unpin for hopper_schema::MigrationAction [auto]
 impl core::marker::Unpin for hopper_schema::MigrationPolicy [auto]
 impl core::marker::Unpin for hopper_schema::MutationClass [auto]
@@ -615,6 +640,7 @@ impl core::marker::UnsafeUnpin for hopper_schema::AccountResolverKind [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::ArgDescriptor [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::ArgEncoding [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::ArgParseError [auto]
+impl core::marker::UnsafeUnpin for hopper_schema::BankedLayoutIndex [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::CodamaAccount [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::CodamaEvent [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::CodamaInstruction [auto]
@@ -644,12 +670,14 @@ impl core::marker::UnsafeUnpin for hopper_schema::InstructionEffectDescriptor [a
 impl core::marker::UnsafeUnpin for hopper_schema::InstructionEffectKind [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::LayoutBehavior [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::LayoutFingerprint [auto]
+impl core::marker::UnsafeUnpin for hopper_schema::LayoutIndex [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::LayoutManifest [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::LayoutMetadata [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::LayoutRules [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::LayoutStabilityGrade [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::LintSeverity [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::ManagerMetadata [auto]
+impl core::marker::UnsafeUnpin for hopper_schema::MaskedLayoutIndex [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::MigrationAction [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::MigrationPolicy [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::MutationClass [auto]
@@ -676,6 +704,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::AccountResolverK
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::ArgDescriptor [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::ArgEncoding [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::ArgParseError [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::BankedLayoutIndex [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::CodamaAccount [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::CodamaEvent [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::CodamaInstruction [auto]
@@ -705,12 +734,14 @@ impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::InstructionEffec
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::InstructionEffectKind [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::LayoutBehavior [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::LayoutFingerprint [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::LayoutIndex [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::LayoutManifest [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::LayoutMetadata [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::LayoutRules [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::LayoutStabilityGrade [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::LintSeverity [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::ManagerMetadata [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::MaskedLayoutIndex [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::MigrationAction [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::MigrationPolicy [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::MutationClass [auto]
@@ -737,6 +768,7 @@ impl core::panic::unwind_safe::UnwindSafe for hopper_schema::AccountResolverKind
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::ArgDescriptor [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::ArgEncoding [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::ArgParseError [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_schema::BankedLayoutIndex [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::CodamaAccount [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::CodamaEvent [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::CodamaInstruction [auto]
@@ -766,12 +798,14 @@ impl core::panic::unwind_safe::UnwindSafe for hopper_schema::InstructionEffectDe
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::InstructionEffectKind [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::LayoutBehavior [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::LayoutFingerprint [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_schema::LayoutIndex [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::LayoutManifest [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::LayoutMetadata [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::LayoutRules [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::LayoutStabilityGrade [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::LintSeverity [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::ManagerMetadata [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_schema::MaskedLayoutIndex [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::MigrationAction [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::MigrationPolicy [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::MutationClass [auto]
@@ -862,6 +896,7 @@ impl<'a> core::marker::Freeze for hopper_schema::clientgen::KtTypes<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::clientgen::TsAccounts<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::clientgen::TsClientGen<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::clientgen::TsEvents<'a> [auto]
+impl<'a> core::marker::Freeze for hopper_schema::clientgen::TsIdentifier<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::clientgen::TsIndex<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::clientgen::TsInstructions<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::clientgen::TsTypes<'a> [auto]
@@ -872,6 +907,7 @@ impl<'a> core::marker::Freeze for hopper_schema::codama::DescriptorMetadataSetJs
 impl<'a> core::marker::Freeze for hopper_schema::codama::IdlJson<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::codama::IdlJsonFromManifest<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::codama::ManifestJson<'a> [auto]
+impl<'a> core::marker::Freeze for hopper_schema::codama::ManifestJsonWithIndexes<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::codama::ManifestJsonWithRules<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::go_client::GoClientGen<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::python_client::PyAccounts<'a> [auto]
@@ -898,6 +934,7 @@ impl<'a> core::marker::Send for hopper_schema::clientgen::KtTypes<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::clientgen::TsAccounts<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::clientgen::TsClientGen<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::clientgen::TsEvents<'a> [auto]
+impl<'a> core::marker::Send for hopper_schema::clientgen::TsIdentifier<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::clientgen::TsIndex<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::clientgen::TsInstructions<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::clientgen::TsTypes<'a> [auto]
@@ -908,6 +945,7 @@ impl<'a> core::marker::Send for hopper_schema::codama::DescriptorMetadataSetJson
 impl<'a> core::marker::Send for hopper_schema::codama::IdlJson<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::codama::IdlJsonFromManifest<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::codama::ManifestJson<'a> [auto]
+impl<'a> core::marker::Send for hopper_schema::codama::ManifestJsonWithIndexes<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::codama::ManifestJsonWithRules<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::go_client::GoClientGen<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::python_client::PyAccounts<'a> [auto]
@@ -935,6 +973,7 @@ impl<'a> core::marker::Sync for hopper_schema::clientgen::KtTypes<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::clientgen::TsAccounts<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::clientgen::TsClientGen<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::clientgen::TsEvents<'a> [auto]
+impl<'a> core::marker::Sync for hopper_schema::clientgen::TsIdentifier<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::clientgen::TsIndex<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::clientgen::TsInstructions<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::clientgen::TsTypes<'a> [auto]
@@ -945,6 +984,7 @@ impl<'a> core::marker::Sync for hopper_schema::codama::DescriptorMetadataSetJson
 impl<'a> core::marker::Sync for hopper_schema::codama::IdlJson<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::codama::IdlJsonFromManifest<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::codama::ManifestJson<'a> [auto]
+impl<'a> core::marker::Sync for hopper_schema::codama::ManifestJsonWithIndexes<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::codama::ManifestJsonWithRules<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::go_client::GoClientGen<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::python_client::PyAccounts<'a> [auto]
@@ -971,6 +1011,7 @@ impl<'a> core::marker::Unpin for hopper_schema::clientgen::KtTypes<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::clientgen::TsAccounts<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::clientgen::TsClientGen<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::clientgen::TsEvents<'a> [auto]
+impl<'a> core::marker::Unpin for hopper_schema::clientgen::TsIdentifier<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::clientgen::TsIndex<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::clientgen::TsInstructions<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::clientgen::TsTypes<'a> [auto]
@@ -981,6 +1022,7 @@ impl<'a> core::marker::Unpin for hopper_schema::codama::DescriptorMetadataSetJso
 impl<'a> core::marker::Unpin for hopper_schema::codama::IdlJson<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::codama::IdlJsonFromManifest<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::codama::ManifestJson<'a> [auto]
+impl<'a> core::marker::Unpin for hopper_schema::codama::ManifestJsonWithIndexes<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::codama::ManifestJsonWithRules<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::go_client::GoClientGen<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::python_client::PyAccounts<'a> [auto]
@@ -1007,6 +1049,7 @@ impl<'a> core::marker::UnsafeUnpin for hopper_schema::clientgen::KtTypes<'a> [au
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::clientgen::TsAccounts<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::clientgen::TsClientGen<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::clientgen::TsEvents<'a> [auto]
+impl<'a> core::marker::UnsafeUnpin for hopper_schema::clientgen::TsIdentifier<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::clientgen::TsIndex<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::clientgen::TsInstructions<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::clientgen::TsTypes<'a> [auto]
@@ -1017,6 +1060,7 @@ impl<'a> core::marker::UnsafeUnpin for hopper_schema::codama::DescriptorMetadata
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::codama::IdlJson<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::codama::IdlJsonFromManifest<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::codama::ManifestJson<'a> [auto]
+impl<'a> core::marker::UnsafeUnpin for hopper_schema::codama::ManifestJsonWithIndexes<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::codama::ManifestJsonWithRules<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::go_client::GoClientGen<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::python_client::PyAccounts<'a> [auto]
@@ -1043,6 +1087,7 @@ impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::clientgen::K
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::clientgen::TsAccounts<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::clientgen::TsClientGen<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::clientgen::TsEvents<'a> [auto]
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::clientgen::TsIdentifier<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::clientgen::TsIndex<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::clientgen::TsInstructions<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::clientgen::TsTypes<'a> [auto]
@@ -1053,6 +1098,7 @@ impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::codama::Desc
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::codama::IdlJson<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::codama::IdlJsonFromManifest<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::codama::ManifestJson<'a> [auto]
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::codama::ManifestJsonWithIndexes<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::codama::ManifestJsonWithRules<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::go_client::GoClientGen<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::python_client::PyAccounts<'a> [auto]
@@ -1079,6 +1125,7 @@ impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::clientgen::KtTy
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::clientgen::TsAccounts<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::clientgen::TsClientGen<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::clientgen::TsEvents<'a> [auto]
+impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::clientgen::TsIdentifier<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::clientgen::TsIndex<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::clientgen::TsInstructions<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::clientgen::TsTypes<'a> [auto]
@@ -1089,6 +1136,7 @@ impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::codama::Descrip
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::codama::IdlJson<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::codama::IdlJsonFromManifest<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::codama::ManifestJson<'a> [auto]
+impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::codama::ManifestJsonWithIndexes<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::codama::ManifestJsonWithRules<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::go_client::GoClientGen<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::python_client::PyAccounts<'a> [auto]
@@ -1200,6 +1248,7 @@ pub const hopper_schema::MANIFEST_MAGIC: [u8; 8] = _
 pub const hopper_schema::MANIFEST_SEED: &[u8] = b"hopper:manifest"
 pub const hopper_schema::MANIFEST_VERSION: u32 = 1u32
 pub const hopper_schema::MAX_COMPUTE_UNIT_LIMIT: u32 = 1_400_000u32
+pub const hopper_schema::clientgen::TS_TRANSACTIONS_MODULE: &str = "import { PublicKey, SYSVAR_INSTRUCTIONS_PUBKEY, TransactionInstruction, TransactionMessage, type VersionedMessage } from \"@solana/web3.js\";\nimport { Buffer } from \"buffer\";\n\n/** The parent index is a little-endian u16 at a byte offset in the child\'s complete instruction data. */\nexport interface AccountFactExpectation {\n  instruction: TransactionInstruction;\n  roles?: readonly (\"state\" | \"identity\")[];\n  parent?: { historyRole: number; indexOffset: number; fact: AccountFactExpectation };\n  secondParent?: { indexOffset: number; fact: AccountFactExpectation };\n  sameOrigin?: true;\n}\n\n/** Packed wire fields in declaration order. Integer atoms use little-endian encoding. */\nexport type AccountFactBodyLayout =\n  | \"unit\" | \"u8\" | \"i8\" | \"wireBool\" | \"u16\" | \"i16\" | \"u32\" | \"i32\"\n  | \"u64\" | \"i64\" | \"u128\" | \"i128\" | \"address\"\n  | { readonly array: AccountFactBodyLayout; readonly len: number }\n  | { readonly fields: readonly { readonly name: string; readonly type: AccountFactBodyLayout }[] };\n\n/** One step exported from the program\'s Rust account fact declaration. */\nexport interface AccountFactStep {\n  readonly program: readonly number[];\n  readonly discriminator: readonly number[];\n  readonly bodySize: number;\n  readonly bodyLayout?: AccountFactBodyLayout;\n  readonly roles: readonly (\"state\" | \"identity\")[];\n  readonly parent?: { readonly historyRole: number; readonly indexOffset: number };\n  readonly secondParentOffset?: number;\n  readonly sameOrigin?: true;\n}\n\n/** Attach concrete instruction arguments and account keys to a compiled contract.\n * Supply the child first, followed by its parents in declaration order. */\nexport function bindAccountFact(\n  steps: readonly AccountFactStep[], ...instructions: readonly TransactionInstruction[]\n): AccountFactExpectation {\n  return bindSteps(steps, instructions);\n}\n\ninterface ParentIndex { offset: number; step: number }\n\nfunction bindSteps(\n  steps: readonly AccountFactStep[], instructions: readonly TransactionInstruction[],\n  onStep?: (index: number, parents: ParentIndex[]) => void,\n): AccountFactExpectation {\n  if (!steps.length || instructions.length !== steps.length) throw new RangeError(\"Expected an instruction for each account fact step\");\n  const pending: { step: number; fact: AccountFactExpectation }[] = [];\n  for (let i = steps.length - 1; i >= 0; i--) {\n    const step = steps[i], instruction = instructions[i];\n    const tag = step.discriminator, program = instruction.programId.toBytes();\n    if (step.program.length !== program.length || !step.program.every((b, j) => b === program[j]) || !tag.length ||\n        instruction.keys.length !== step.roles.length || instruction.data.length !== tag.length + step.bodySize ||\n        !tag.every((b, j) => b === instruction.data[j])) {\n      throw new RangeError(\"Instruction does not match account fact step \" + i);\n    }\n    const fact: AccountFactExpectation = { instruction, roles: step.roles };\n    const parents: ParentIndex[] = [];\n    function takeParent(offset: number) {\n      const parent = pending.pop();\n      if (!parent || !Number.isInteger(offset) || offset < tag.length || offset + 2 > instruction.data.length) {\n        throw new RangeError(\"Missing parent or invalid signed index field at step \" + i);\n      }\n      parents.push({ offset, step: parent.step });\n      return parent.fact;\n    }\n    if (step.parent) fact.parent = { ...step.parent, fact: takeParent(step.parent.indexOffset) };\n    if (step.secondParentOffset !== undefined) {\n      if (!step.parent || Math.abs(step.parent.indexOffset - step.secondParentOffset) < 2) {\n        throw new RangeError(\"A second parent requires a separate signed index\");\n      }\n      fact.secondParent = { indexOffset: step.secondParentOffset, fact: takeParent(step.secondParentOffset) };\n    }\n    if (step.sameOrigin) {\n      if (!fact.parent?.fact.parent || !fact.secondParent?.fact.parent ||\n          fact.parent.fact.secondParent || fact.secondParent.fact.secondParent) {\n        throw new RangeError(\"A common origin requires two single-parent reviews\");\n      }\n      fact.sameOrigin = true;\n    }\n    onStep?.(i, parents);\n    pending.push({ step: i, fact });\n  }\n  if (pending.length !== 1) throw new RangeError(\"Unexpected extra account fact steps\");\n  return pending[0].fact;\n}\n\n/** Find the latest matching assertion that stays valid through the consumer\'s outer\n * instruction. Every parent index is taken from its child\'s actual instruction bytes.\n * Plan again after editing the complete transaction. */\nexport function findAccountFact(\n  instructions: readonly TransactionInstruction[], current: number,\n  expected: TransactionInstruction | AccountFactExpectation, feePayer: PublicKey,\n): number | undefined {\n  if (!Number.isInteger(current) || current < 0 || current >= instructions.length) {\n    throw new RangeError(\"Expected the index of a consumer instruction\");\n  }\n  const matches = factMatcher(instructions, current, feePayer);\n  const root = \"instruction\" in expected ? expected : { instruction: expected };\n  for (let at = current - 1; at >= 0; at--) if (matches(root, at, current)) return at;\n  return undefined;\n}\n\nfunction factMatcher(instructions: readonly TransactionInstruction[], current: number, feePayer: PublicKey) {\n  const writable = new Set([feePayer.toBase58()]);\n  const signers = new Set([feePayer.toBase58()]);\n  // Through the observer, only the last use of each key can end a validity\n  // interval. Later instructions can still promote that key\'s message-wide grant.\n  const lastUse = new Map<string, number>();\n  for (const [position, ix] of instructions.entries()) {\n    for (const meta of ix.keys) {\n      const key = meta.pubkey.toBase58();\n      if (meta.isWritable) writable.add(key);\n      if (meta.isSigner) signers.add(key);\n      if (position <= current) lastUse.set(key, position);\n    }\n  }\n  function matches(fact: AccountFactExpectation, at: number, before: number): boolean {\n    if (!Number.isInteger(at) || at < 0 || at >= before) return false;\n    const actual = instructions[at], wanted = fact.instruction;\n    if (!actual.programId.equals(wanted.programId) || !actual.data.equals(wanted.data) ||\n        actual.keys.length !== wanted.keys.length) return false;\n    if (fact.roles && (fact.roles.length !== wanted.keys.length ||\n        fact.roles.some(role => role !== \"state\" && role !== \"identity\"))) {\n      throw new RangeError(\"Expected a state or identity role for every issuer account\");\n    }\n    const parent = fact.parent;\n    if (parent && (!Number.isInteger(parent.historyRole) || parent.historyRole < 0 ||\n        parent.historyRole >= wanted.keys.length || !Number.isInteger(parent.indexOffset) ||\n        parent.indexOffset < 0 || parent.indexOffset + 2 > actual.data.length)) {\n      throw new RangeError(\"Invalid history account or parent index offset\");\n    }\n    for (const [i, meta] of wanted.keys.entries()) {\n      const key = meta.pubkey.toBase58();\n      if (!actual.keys[i].pubkey.equals(meta.pubkey) || (meta.isSigner && !signers.has(key)) ||\n          (meta.isWritable && !writable.has(key))) return false;\n      const historyRole = parent?.historyRole === i;\n      if (historyRole !== meta.pubkey.equals(SYSVAR_INSTRUCTIONS_PUBKEY)) return false;\n      if (!historyRole && fact.roles?.[i] !== \"identity\" && writable.has(key) &&\n          (lastUse.get(key) ?? -1) > at) return false;\n    }\n    const second = fact.secondParent;\n    if (second && (!parent || !Number.isInteger(second.indexOffset) || second.indexOffset < 0 ||\n        second.indexOffset + 2 > actual.data.length || Math.abs(second.indexOffset - parent.indexOffset) < 2)) {\n      throw new RangeError(\"Invalid second parent index offset\");\n    }\n    if (fact.sameOrigin && (!parent?.fact.parent || !second?.fact.parent)) return false;\n    if (!parent) return true;\n    const left = actual.data.readUInt16LE(parent.indexOffset);\n    if (!matches(parent.fact, left, at)) return false;\n    if (!second) return true;\n    const right = actual.data.readUInt16LE(second.indexOffset);\n    if (left === right || !matches(second.fact, right, at)) return false;\n    return !fact.sameOrigin || instructions[left].data.readUInt16LE(parent.fact.parent!.indexOffset) ===\n      instructions[right].data.readUInt16LE(second.fact.parent!.indexOffset);\n  }\n  return matches;\n}\n\n/** Unsigned instructions in consumer-to-origin order. A numeric position distinguishes\n * two appearances of the same instruction object. */\ntype FactReference = TransactionInstruction | number;\n/** A leaf instruction, or an instruction followed by its one or two inputs. */\nexport type AccountFactTree = FactReference |\n  readonly [FactReference, AccountFactTree] | readonly [FactReference, AccountFactTree, AccountFactTree];\nexport interface AccountFactBinding {\n  contract: readonly AccountFactStep[];\n  chain: readonly FactReference[];\n}\nexport interface AccountFactTreeBinding {\n  contract: readonly AccountFactStep[];\n  tree: AccountFactTree;\n}\n\nfunction referencesFor(binding: AccountFactBinding | AccountFactTreeBinding): readonly FactReference[] {\n  if (!(\"tree\" in binding)) return binding.chain;\n  const references: FactReference[] = [];\n  const pending = [binding.tree];\n  while (pending.length) {\n    const node = pending.pop()!;\n    const step = binding.contract[references.length];\n    if (!step) throw new RangeError(\"Too many instructions in the account fact tree\");\n    const count = Number(step.parent !== undefined) + Number(step.secondParentOffset !== undefined);\n    if (typeof node === \"number\" || \"programId\" in node) {\n      if (count) throw new RangeError(\"Missing inputs in the account fact tree\");\n      references.push(node);\n    } else {\n      if (!count || node.length !== count + 1) throw new RangeError(\"Wrong number of inputs in the account fact tree\");\n      references.push(node[0]);\n      if (node.length === 3) pending.push(node[2]);\n      pending.push(node[1]);\n    }\n  }\n  return references;\n}\n\n/** Resolve every declared parent index against the final unsigned order. Only\n * index fields are rewritten. Validate all chains through their own consumer,\n * including message-wide privileges, before returning the linked draft. */\nexport function linkAccountFacts(\n  draft: readonly TransactionInstruction[], bindings: readonly (AccountFactBinding | AccountFactTreeBinding)[], feePayer: PublicKey,\n): TransactionInstruction[] {\n  const positions = new Map<TransactionInstruction, number>();\n  for (const [i, ix] of draft.entries()) positions.set(ix, positions.has(ix) ? -1 : i);\n  const patches = new Map<number, { offset: number; parent: number }[]>();\n  const chains = bindings.map(binding => {\n    const { contract } = binding;\n    const indices = referencesFor(binding).map(ref => {\n      const at = typeof ref === \"number\" ? ref : positions.get(ref);\n      if (at === undefined || !Number.isInteger(at) || at < 0 || at >= draft.length || at > 65535) {\n        throw new RangeError(\"Expected a unique instruction in the final draft or its exact position\");\n      }\n      return at;\n    });\n    if (indices.length < 2) throw new RangeError(\"Expected a consumer and its parent\");\n    bindSteps(contract, indices.map(i => draft[i]), (i, inputs) => {\n      const at = indices[i];\n      const next = inputs.map(({ offset, step }) => ({ offset, parent: indices[step] }));\n      if (next.some(edge => edge.parent >= at) || (next.length === 2 && next[0].parent === next[1].parent)) {\n        throw new RangeError(\"Expected distinct earlier instructions for the declared inputs\");\n      }\n      const prior = patches.get(at);\n      if (prior && (prior.length !== next.length || prior.some((edge, j) =>\n          edge.offset !== next[j].offset || edge.parent !== next[j].parent))) {\n        throw new RangeError(\"Two bindings disagree on the inputs of one instruction\");\n      }\n      patches.set(at, next);\n    });\n    return { contract, indices };\n  });\n  const linked = draft.slice();\n  for (const [at, inputs] of patches) {\n    if (!inputs.length) continue;\n    const ix = draft[at], data = Buffer.from(ix.data);\n    for (const { offset, parent } of inputs) data.writeUInt16LE(parent, offset);\n    linked[at] = new TransactionInstruction({ programId: ix.programId, keys: ix.keys, data });\n  }\n  for (const { contract, indices } of chains) {\n    const at = indices[0], expected = bindAccountFact(contract, ...indices.map(i => linked[i]));\n    if (!factMatcher(linked, at, feePayer)(expected, at, at + 1)) {\n      throw new RangeError(\"Account fact chain is unavailable at consumer instruction \" + at);\n    }\n  }\n  return linked;\n}\n\n/** Number distinct account identities by first use. Repeated rows retain their position. */\nexport function planAccountTable<K extends string | bigint>(keys: readonly K[], maxAccounts: number) {\n  if (!Number.isInteger(maxAccounts) || maxAccounts < 1 || maxAccounts > 64) {\n    throw new RangeError(\"Account table capacity must be between 1 and 64\");\n  }\n  if (!keys.length) throw new RangeError(\"Expected at least one row\");\n  const indices = new Map<K, number>();\n  const entries: K[] = [];\n  const selectors = keys.map(key => {\n    let index = indices.get(key);\n    if (index === undefined) {\n      if (entries.length === maxAccounts) throw new RangeError(\"Too many distinct accounts for the table\");\n      index = entries.length;\n      entries.push(key);\n      indices.set(key, index);\n    }\n    return index;\n  });\n  return { entries, selectors };\n}\n\n// Structural view of Solana Kit\'s V1CompiledTransactionMessage. The Kit decoder owns the wire format.\ninterface KitV1Message {\n  readonly version: 1;\n  readonly numStaticAccounts: number;\n  readonly numInstructions: number;\n  readonly staticAccounts: readonly string[];\n  readonly header: {numSignerAccounts: number; numReadonlySignerAccounts: number; numReadonlyNonSignerAccounts: number};\n  readonly instructionHeaders: readonly {programAccountIndex: number; numInstructionAccounts: number; numInstructionDataBytes: number}[];\n  readonly instructionPayloads: readonly {\n    instructionAccountIndices: readonly number[];\n    instructionData: Pick<Uint8Array, \"buffer\" | \"byteOffset\" | \"byteLength\">;\n  }[];\n}\n\nexport interface TransactionScheduleInput {\n  message: VersionedMessage | KitV1Message;\n  lookup?: Parameters<typeof TransactionMessage.decompile>[1];\n}\n\nfunction accountGrants({message, lookup}: TransactionScheduleInput) {\n  if (message.version !== 1) {\n    const keys = message.getAccountKeys(lookup);\n    if (keys.length === 0 || !message.isAccountSigner(0) || !message.isAccountWritable(0)) throw new Error(\"Missing writable fee payer\");\n    return Array.from({length:keys.length}, (_, i) => ({\n      pubkey:keys.get(i)!, isSigner:message.isAccountSigner(i), isWritable:message.isAccountWritable(i),\n    }));\n  }\n  if (lookup !== undefined) throw new Error(\"A v1 message cannot use address lookup tables\");\n  const {staticAccounts, instructionHeaders, instructionPayloads} = message;\n  const {numSignerAccounts:signers, numReadonlySignerAccounts:signedReads, numReadonlyNonSignerAccounts:unsignedReads} = message.header;\n  if (![signers,signedReads,unsignedReads].every(n => Number.isInteger(n) && n >= 0) ||\n      signers <= signedReads || signers > staticAccounts.length || unsignedReads > staticAccounts.length - signers ||\n      staticAccounts.length > 256 || message.numStaticAccounts !== staticAccounts.length ||\n      message.numInstructions !== instructionHeaders.length || instructionHeaders.length !== instructionPayloads.length) {\n    throw new Error(\"Invalid v1 account or instruction header\");\n  }\n  return staticAccounts.map((key, i) => ({\n    pubkey:new PublicKey(key), isSigner:i < signers,\n    isWritable:i < signers ? i < signers - signedReads : i < staticAccounts.length - unsignedReads,\n  }));\n}\n\nexport function profileMessage(input: TransactionScheduleInput) {\n  const accounts = accountGrants(input);\n  const {message,lookup} = input;\n  if (message.version !== 1) {\n    return {accounts, instructions:TransactionMessage.decompile(message,lookup).instructions};\n  }\n  const {instructionHeaders,instructionPayloads} = message;\n  const account = (i: number) => {\n    if (!Number.isInteger(i) || !accounts[i]) throw new Error(\"Invalid v1 account index\");\n    return accounts[i];\n  };\n  const instructions = instructionHeaders.map((header, i) => {\n    const {instructionData, instructionAccountIndices} = instructionPayloads[i];\n    if (header.numInstructionDataBytes !== instructionData.byteLength ||\n        header.numInstructionAccounts !== instructionAccountIndices.length || header.programAccountIndex === 0) {\n      throw new Error(\"Invalid v1 instruction payload\");\n    }\n    const {buffer, byteOffset, byteLength} = instructionData;\n    const data = buffer instanceof ArrayBuffer ? Buffer.from(buffer, byteOffset, byteLength)\n      : Buffer.from(new Uint8Array(buffer, byteOffset, byteLength));\n    return new TransactionInstruction({programId:account(header.programAccountIndex).pubkey,\n      keys:instructionAccountIndices.map(account), data});\n  });\n  return {accounts, instructions};\n}\n\n/** Group compiled messages into the fewest ordered rounds allowed by their declared account grants.\n * Each transaction has unit duration. Every overlapping write preserves the caller\'s input order.\n * Resolve v0 address tables against the bank the messages target. This function does not submit messages.\n */\nexport function scheduleTransactions(inputs: readonly TransactionScheduleInput[]) {\n  const batches: number[][] = [];\n  const stages: {round: number; predecessor?: number; account?: string}[] = [];\n  const history = new Map<string, {writer?: number; deepestReader?: number}>();\n  for (const [position,input] of inputs.entries()) {\n    const accounts = accountGrants(input);\n    const locks = new Map<string,boolean>();\n    let round = 0;\n    let predecessor: number | undefined;\n    let account: string | undefined;\n    for (const {pubkey,isWritable} of accounts) {\n      const key = pubkey.toBase58();\n      if (locks.has(key)) throw new Error(\"Duplicate key in transaction account list\");\n      locks.set(key,isWritable);\n      const prior = history.get(key);\n      if (!prior) continue;\n      for (const p of [prior.writer, isWritable ? prior.deepestReader : undefined]) {\n        if (p !== undefined && stages[p].round >= round) {\n          round = stages[p].round + 1;\n          predecessor = p;\n          account = key;\n        }\n      }\n    }\n    stages.push({round, predecessor, account});\n    (batches[round] ??= []).push(position);\n    for (const [key,writable] of locks) {\n      if (writable) {\n        history.set(key,{writer:position});\n      } else {\n        const prior = history.get(key) ?? {};\n        if (prior.deepestReader === undefined || stages[prior.deepestReader].round < round) prior.deepestReader = position;\n        history.set(key,prior);\n      }\n    }\n  }\n  const criticalPath: {transaction: number; waitsOn?: string}[] = [];\n  let at: number | undefined = batches[batches.length - 1]?.[0];\n  while (at !== undefined) {\n    const stage: (typeof stages)[number] = stages[at];\n    criticalPath.push(stage.account === undefined ? {transaction:at} : {transaction:at, waitsOn:stage.account});\n    at = stage.predecessor;\n  }\n  criticalPath.reverse();\n  return {batches, criticalPath};\n}\n\n"
 pub const hopper_schema::codama::MANIFEST_EXPORT_BEGIN: &str = "<<<hopper-manifest-json-begin>>>"
 pub const hopper_schema::codama::MANIFEST_EXPORT_END: &str = "<<<hopper-manifest-json-end>>>"
 pub const hopper_schema::cost_model::ACCOUNT_DATA_COST_PAGE_SIZE: u64 = 32_768u64
@@ -1238,6 +1287,7 @@ pub enum hopper_schema::SeedPart<'a>
 pub enum hopper_schema::SegmentRoleHint
 pub enum hopper_schema::accounts::AccountLifecycle
 pub enum hopper_schema::anchor_idl::AnchorIdlProjectionError
+pub enum hopper_schema::clientgen::TsIdentifier<'a>
 pub enum hopper_schema::cost_model::SlotTimeRegime
 pub fn hopper_schema::CompatibilityExplain::between(older: &hopper_schema::LayoutManifest, newer: &hopper_schema::LayoutManifest) -> Self
 pub fn hopper_schema::CompatibilityVerdict::between(older: &hopper_schema::LayoutManifest, newer: &hopper_schema::LayoutManifest) -> Self
@@ -1286,6 +1336,7 @@ pub fn hopper_schema::ProgramManifest::find_layout_by_id(&self, layout_id: &[u8;
 pub fn hopper_schema::ProgramManifest::find_layout_metadata(&self, name: &str) -> core::option::Option<&hopper_schema::LayoutMetadata>
 pub fn hopper_schema::ProgramManifest::find_policy(&self, name: &str) -> core::option::Option<&hopper_schema::PolicyDescriptor>
 pub fn hopper_schema::ProgramManifest::identify_from_data(&self, data: &[u8]) -> core::option::Option<&hopper_schema::LayoutManifest>
+pub fn hopper_schema::ProgramManifest::instruction_context(&self, ix: &hopper_schema::InstructionDescriptor) -> core::option::Option<&hopper_schema::accounts::ContextDescriptor>
 pub fn hopper_schema::SegmentMigrationReport::analyze(segments: &[hopper_schema::DecodedSegment], count: usize) -> Self
 pub fn hopper_schema::SegmentMigrationReport::clearable_count(&self) -> usize
 pub fn hopper_schema::SegmentMigrationReport::must_preserve_count(&self) -> usize
@@ -1311,6 +1362,11 @@ pub fn hopper_schema::anchor_idl::AnchorIdlWithConstants::validate(&self) -> cor
 pub fn hopper_schema::anchor_idl::validate_program_idl_projection(idl: &hopper_schema::ProgramIdl) -> core::result::Result<(), hopper_schema::anchor_idl::AnchorIdlProjectionError>
 pub fn hopper_schema::anchor_idl::validate_program_manifest_projection(manifest: &hopper_schema::ProgramManifest) -> core::result::Result<(), hopper_schema::anchor_idl::AnchorIdlProjectionError>
 pub fn hopper_schema::classify_seed(seed: &str) -> hopper_schema::SeedPart<'_>
+pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_contracts(self, calls: core::option::Option<&'a str>, recipes: core::option::Option<&'a str>, masks: &'a [core::option::Option<hopper_schema::MaskedLayoutIndex>], banks: &'a [core::option::Option<hopper_schema::BankedLayoutIndex>], facts: core::option::Option<&'a str>) -> impl core::fmt::Display + 'a
+pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_extensions(self, calls: core::option::Option<&'a str>, recipes: core::option::Option<&'a str>) -> impl core::fmt::Display + 'a
+pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_index_tables(self, calls: core::option::Option<&'a str>, recipes: core::option::Option<&'a str>, masks: &'a [core::option::Option<hopper_schema::MaskedLayoutIndex>], banks: &'a [core::option::Option<hopper_schema::BankedLayoutIndex>]) -> impl core::fmt::Display + 'a
+pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_placements(self, calls: core::option::Option<&'a str>, recipes: core::option::Option<&'a str>, masks: &'a [core::option::Option<hopper_schema::MaskedLayoutIndex>]) -> impl core::fmt::Display + 'a
+pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_source_calls(self, calls_json: &'a str) -> impl core::fmt::Display + 'a
 pub fn hopper_schema::compare_fields<'a, const N: usize>(older: &'a hopper_schema::LayoutManifest, newer: &'a hopper_schema::LayoutManifest) -> hopper_schema::FieldCompatReport<'a, N>
 pub fn hopper_schema::decode_account_fields<'a, const N: usize>(data: &'a [u8], manifest: &'a hopper_schema::LayoutManifest) -> (usize, [core::option::Option<hopper_schema::DecodedField<'a>>; N])
 pub fn hopper_schema::decode_allowed(expected: &hopper_core::manifest::LayoutFingerprint, advertised: &hopper_core::manifest::LayoutFingerprint) -> bool
@@ -1341,6 +1397,8 @@ pub hopper_schema::ArgDescriptor::canonical_type: &'static str
 pub hopper_schema::ArgDescriptor::encoding: hopper_schema::ArgEncoding
 pub hopper_schema::ArgDescriptor::name: &'static str
 pub hopper_schema::ArgDescriptor::size: u16
+pub hopper_schema::BankedLayoutIndex::bank_bits: &'static [u8]
+pub hopper_schema::BankedLayoutIndex::index: hopper_schema::LayoutIndex
 pub hopper_schema::CodamaAccount::discriminator: u8
 pub hopper_schema::CodamaAccount::fields: &'static [hopper_schema::FieldDescriptor]
 pub hopper_schema::CodamaAccount::name: &'static str
@@ -1476,6 +1534,10 @@ pub hopper_schema::LayoutBehavior::mutation_class: hopper_schema::MutationClass
 pub hopper_schema::LayoutBehavior::requires_signer: bool
 pub hopper_schema::LayoutFingerprint::semantic_hash: [u8; 8]
 pub hopper_schema::LayoutFingerprint::wire_hash: [u8; 8]
+pub hopper_schema::LayoutIndex::field: &'static str
+pub hopper_schema::LayoutIndex::lanes: u16
+pub hopper_schema::LayoutIndex::layout: &'static str
+pub hopper_schema::LayoutIndex::slots: u16
 pub hopper_schema::LayoutManifest::disc: u8
 pub hopper_schema::LayoutManifest::field_count: usize
 pub hopper_schema::LayoutManifest::fields: &'static [hopper_schema::FieldDescriptor]
@@ -1499,6 +1561,8 @@ pub hopper_schema::LayoutRules::layout: &'static str
 pub hopper_schema::LayoutRules::rules: &'static [hopper_schema::FieldRule]
 pub hopper_schema::ManagerMetadata::fields: &'static [hopper_runtime::field_map::FieldInfo]
 pub hopper_schema::ManagerMetadata::layout: hopper_runtime::layout::LayoutInfo
+pub hopper_schema::MaskedLayoutIndex::index: hopper_schema::LayoutIndex
+pub hopper_schema::MaskedLayoutIndex::page_mask: u8
 pub hopper_schema::MigrationPlan::backward_readable: bool
 pub hopper_schema::MigrationPlan::copy_bytes: usize
 pub hopper_schema::MigrationPlan::new_size: usize
@@ -1626,6 +1690,7 @@ pub mod hopper_schema::rust_client
 pub struct hopper_schema::AccountEntry {}
 pub struct hopper_schema::AccountResolverDescriptor {}
 pub struct hopper_schema::ArgDescriptor {}
+pub struct hopper_schema::BankedLayoutIndex {}
 pub struct hopper_schema::CodamaAccount {}
 pub struct hopper_schema::CodamaEvent {}
 pub struct hopper_schema::CodamaInstruction {}
@@ -1654,11 +1719,13 @@ pub struct hopper_schema::InstructionDescriptor {}
 pub struct hopper_schema::InstructionEffectDescriptor {}
 pub struct hopper_schema::LayoutBehavior {}
 pub struct hopper_schema::LayoutFingerprint {}
+pub struct hopper_schema::LayoutIndex {}
 pub struct hopper_schema::LayoutManifest {}
 pub struct hopper_schema::LayoutMetadata {}
 pub struct hopper_schema::LayoutRules {}
 pub struct hopper_schema::ManagerMetadata {}
 pub struct hopper_schema::ManifestRegistry<const N: usize> { .. }
+pub struct hopper_schema::MaskedLayoutIndex {}
 pub struct hopper_schema::MigrationPlan<'a, const N: usize> {}
 pub struct hopper_schema::MigrationStep<'a> {}
 pub struct hopper_schema::OperatingProfile {}
@@ -1698,6 +1765,7 @@ pub struct hopper_schema::codama::DescriptorMetadataSetJson<'a>(pub &'a [hopper_
 pub struct hopper_schema::codama::IdlJson<'a>(pub &'a hopper_schema::ProgramIdl)
 pub struct hopper_schema::codama::IdlJsonFromManifest<'a>(pub &'a hopper_schema::ProgramManifest)
 pub struct hopper_schema::codama::ManifestJson<'a>(pub &'a hopper_schema::ProgramManifest)
+pub struct hopper_schema::codama::ManifestJsonWithIndexes<'a>(pub &'a hopper_schema::ProgramManifest, pub &'a [hopper_schema::LayoutRules], pub &'a [core::option::Option<hopper_schema::LayoutIndex>])
 pub struct hopper_schema::codama::ManifestJsonWithRules<'a>(pub &'a hopper_schema::ProgramManifest, pub &'a [hopper_schema::LayoutRules])
 pub struct hopper_schema::go_client::GoClientGen<'a>(pub &'a hopper_schema::ProgramManifest)
 pub struct hopper_schema::python_client::PyAccounts<'a>(pub &'a hopper_schema::ProgramManifest)

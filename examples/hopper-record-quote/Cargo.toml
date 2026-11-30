@@ -1,0 +1,23 @@
+[package]
+name = "hopper-record-quote"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Quote an order using shared catalog pages and buyer-owned logical records"
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+external-catalogs = []
+address-catalogs = ["external-catalogs"]
+packed-addresses = ["address-catalogs"]
+page-runs = ["packed-addresses"]
+account-streams = ["page-runs"]
+
+[dependencies]
+hopper = { path = "../..", package = "hopper-lang", default-features = false, features = ["proc-macros"] }
+
+[lints]
+workspace = true

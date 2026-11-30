@@ -1,0 +1,25 @@
+{
+  "caller": "991uiD5XN9DEJKHBNN2jRwxfjAh1hwWwJr6dC6C3qMDq",
+  "feePayer": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+  "maxAccounts": 5,
+  "entry": {
+    "program": "991uiD5XN9DEJKHBNN2jRwxfjAh1hwWwJr6dC6C3qMDq",
+    "instruction": "receive",
+    "bindings": [
+      {"role": "merchant", "keys": ["4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn"]},
+      {"role": "producer", "keys": ["991uiD5XN9DEJKHBNN2jRwxfjAh1hwWwJr6dC6C3qMDq"]},
+      {"role": "feed", "keys": ["9LU6rT8i5a1eXyzf19R8pnmRdWyXh7uCCXEg4kpxmRFa"]}
+    ],
+    "remaining": [
+      {"role": "first_page", "keys": ["CHHAWt2JmgGgRDdKCv2DSESgwbzsN6KzDQ8n7DFyCKqw"], "signer": false, "writable": true},
+      {"role": "second_page", "keys": ["e9rT4TFNBtgtntu2JBasCYWi41PYyh5iGK1KoE2RzVB"], "signer": false, "writable": true}
+    ]
+  },
+  "calls": [{
+    "program": "991uiD5XN9DEJKHBNN2jRwxfjAh1hwWwJr6dC6C3qMDq",
+    "instruction": "read_assignment",
+    "bindings": [
+      {"role": "feed", "keys": ["9LU6rT8i5a1eXyzf19R8pnmRdWyXh7uCCXEg4kpxmRFa"]}
+    ]
+  }]
+}

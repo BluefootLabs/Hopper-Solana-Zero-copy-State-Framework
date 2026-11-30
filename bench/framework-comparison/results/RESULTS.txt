@@ -1,6 +1,6 @@
 # Framework comparison: Hopper rows against pina's fixtures
 
-Generated 2026-09-30 09:37 UTC by `scripts/bench-framework-comparison.py`.
+Generated 2026-11-27 07:45 UTC by `scripts/bench-framework-comparison.py`.
 
 Same fixtures, same verifier contract, same release recipe as pina's
 `benchmarks/framework-comparison` (pinned at pina commit
@@ -9,10 +9,10 @@ compute units are one Mollusk run per instruction.
 
 Rows marked `measured here` were built and run on this machine:
 
-- `cargo-build-sbf 4.1.0 platform-tools v1.54`
+- `cargo-build-sbf 4.4.0 platform-tools v1.57`
 - `rustc 1.96.0 (ac68faa20 2026-05-25)`
 - Mollusk 0.15.1
-- Source `bcdea6e110e4bb54d4eafaeb2015fc57cc118985`; clean tree: `False`
+- Source `620c0c9d4c80c5bb48601f252df165de55504433`; clean tree: `False`
 - Artifact build mode: `rebuilt`; ELF and lockfile SHA-256 hashes in `results.json`
 
 Rows marked `pina published` are copied from pina's
@@ -41,11 +41,11 @@ delta to keep in mind when reading the Hopper rows.
 
 | Framework | Source | Size (bytes) | `initialize` CU | `increment` CU | Account bytes | vs Pinocchio size |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Hopper (substrate) | measured here | 6,608 | 1,514 | 1,722 | 10 | +1% |
-| Hopper (macro) | measured here | 8,744 | 1,471 | 325 | 25 | +34% |
-| Hopper (substrate, sBPFv3) | measured here | 5,552 | 1,514 | 1,722 | 10 | -15% |
-| Hopper (macro, sBPFv3) | measured here | 7,744 | 1,471 | 325 | 25 | +19% |
-| Pinocchio (pina reference, rebuilt here) | measured here (cross-check) | 6,512 | 1,490 | 1,721 | 10 | +0% |
+| Hopper (substrate) | measured here | 6,632 | 1,517 | 1,722 | 10 | +2% |
+| Hopper (macro) | measured here | 8,608 | 1,469 | 324 | 25 | +32% |
+| Hopper (substrate, sBPFv3) | measured here | 5,576 | 1,517 | 1,722 | 10 | -14% |
+| Hopper (macro, sBPFv3) | measured here | 7,608 | 1,469 | 324 | 25 | +17% |
+| Pinocchio (pina reference, rebuilt here) | measured here (cross-check) | 6,520 | 1,490 | 1,720 | 10 | +0% |
 | Pina | pina published | 13,024 | 3,301 | 1,753 |  | +100% |
 | Pinocchio (hand-written) | pina published | 6,512 | 1,490 | 1,721 |  | +0% |
 | Quasar | pina published | 7,808 | 3,488 | 330 |  | +20% |
@@ -54,10 +54,11 @@ delta to keep in mind when reading the Hopper rows.
 ## Reading the counter rows
 
 - The `sBPFv3` rows are the same two programs built with
-  `cargo build-sbf --arch v3`, the only format SIMD-0500 will accept
-  for new deployments once it activates (expected November 2026);
-  the other rows are the toolchain default (v0), which is what pina's
-  table measures. The verifier runs both under the same Mollusk.
+  `cargo build-sbf --arch v3`, used for new testnet deployments after the restriction
+  on v0 through v2 reported in the November 26 Solana changelog;
+  the other rows are built with `--arch v0`, the format pina's table
+  measures (explicit, since cargo-build-sbf 4.4.0 defaults to v3). The
+  verifier runs both under the same Mollusk.
 - `Hopper (substrate)` is the raw `program_entrypoint!` path with a
   `#[hopper::state(compact, disc = 1)]` account: the same 10-byte
   `[disc][bump][count]` layout, the same plain `CreateAccount` CPI, and

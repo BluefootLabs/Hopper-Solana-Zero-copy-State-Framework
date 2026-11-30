@@ -123,9 +123,12 @@
 #[doc(hidden)]
 pub mod __macro_support;
 pub mod guards;
+pub mod once;
 pub mod pda;
 pub mod prelude;
 pub mod receipts;
+#[cfg(feature = "proc-macros")]
+mod serial_namespace;
 
 // Re-export crates
 pub use hopper_associated_token;
@@ -274,8 +277,10 @@ pub mod sysvar {
     // account (parity with Pinocchio `Instructions<T>` / Quasar
     // introspection). The richer guard helpers stay in `hopper::systems`.
     pub use hopper_core::check::{
-        current_instruction_index, instruction_count, read_program_id_at, InstructionAccountMeta,
-        InstructionsSysvar, IntrospectedInstruction,
+        current_instruction_index, fold_account_writes, instruction_count, read_program_id_at,
+        AccountFact, AccountFactWithRoles, AccountObservation, BalanceChanges, CommonOriginFact,
+        DerivedAccountFact, FactRole, InstructionAccountMeta, InstructionsSysvar,
+        IntrospectedInstruction, JoinedAccountFact, VerifiedAccountFact, VerifiedReviews,
     };
 }
 
@@ -1008,6 +1013,7 @@ macro_rules! program_manifest {
         $(, description = $description:expr)?
         $(, layouts = [ $($layout:ty),* $(,)? ])?
         $(, events = [ $($event:ty),* $(,)? ])?
+        $(, facts = [ $($fact:ident),* $(,)? ])?
         $(,)?
     ) => {
         /// Program-wide schema manifest (exported by
@@ -1047,6 +1053,33 @@ macro_rules! program_manifest {
             } ),*)?
         ];
 
+        /// Indexed layouts described by a contiguous lane count.
+        pub static PROGRAM_INDEXES: &[Option<$crate::hopper_schema::LayoutIndex>] = &[
+            $($( {
+                #[allow(unused_imports)]
+                use $crate::hopper_schema::DefaultLayoutIndex as _;
+                <$layout>::HOPPER_INDEX
+            } ),*)?
+        ];
+
+        /// Indexed layouts addressed by a sparse page mask.
+        pub static PROGRAM_MASKED_INDEXES: &[Option<$crate::hopper_schema::MaskedLayoutIndex>] = &[
+            $($( {
+                #[allow(unused_imports)]
+                use $crate::hopper_schema::DefaultLayoutIndex as _;
+                <$layout>::HOPPER_MASKED_INDEX
+            } ),*)?
+        ];
+
+        /// Indexed layouts with one compiled routing bit per slot.
+        pub static PROGRAM_BANKED_INDEXES: &[Option<$crate::hopper_schema::BankedLayoutIndex>] = &[
+            $($( {
+                #[allow(unused_imports)]
+                use $crate::hopper_schema::DefaultLayoutIndex as _;
+                <$layout>::HOPPER_BANKED_INDEX
+            } ),*)?
+        ];
+
         /// Manifest printer behind `hopper compile --emit manifest --package`.
         ///
         /// The CLI runs `cargo test --lib -- __hopper_print_manifest
@@ -1062,13 +1095,32 @@ macro_rules! program_manifest {
 
             #[test]
             fn __hopper_print_manifest() {
+                let mut rows = std::vec::Vec::new();
+                super::$program_mod::__hopper_visit_address_recipes(&mut |name, recipe| {
+                    rows.push(std::format!(r#"{{"instruction":"{}","pda":{}}}"#, name, recipe));
+                });
+                let recipes = (!rows.is_empty()).then(|| std::format!(
+                    r#"{{"schema":"hopper.address-recipes.v1","entries":[{}]}}"#, rows.join(",")
+                ));
+                let facts: &[(&str, &dyn $crate::hopper_core::check::DescribeAccountFact)] =
+                    &[ $($( (stringify!($fact), &super::$fact) ),*)? ];
+                let facts_json = (!facts.is_empty()).then(|| {
+                    let mut entries = std::vec::Vec::new();
+                    for (name, fact) in facts {
+                        let mut steps = std::vec::Vec::new();
+                        fact.visit_steps(&mut |step| steps.push(std::format!("{step}")));
+                        entries.push(std::format!(r#""{}":[{}]"#, name, steps.join(",")));
+                    }
+                    std::format!("{{{}}}", entries.join(","))
+                });
                 std::print!(
                     "\n{}\n{}\n{}\n",
                     $crate::hopper_schema::codama::MANIFEST_EXPORT_BEGIN,
-                    $crate::hopper_schema::codama::ManifestJsonWithRules(
+                    $crate::hopper_schema::codama::ManifestJsonWithIndexes(
                         &super::PROGRAM_MANIFEST,
                         super::PROGRAM_FIELD_RULES,
-                    ),
+                        super::PROGRAM_INDEXES,
+                    ).with_contracts(Some(super::$program_mod::__HOPPER_SOURCE_CALLS_JSON), recipes.as_deref(), super::PROGRAM_MASKED_INDEXES, super::PROGRAM_BANKED_INDEXES, facts_json.as_deref()),
                     $crate::hopper_schema::codama::MANIFEST_EXPORT_END,
                 );
             }
@@ -1104,9 +1156,22 @@ pub use hopper_macros_proc::{
     account, accounts, args, canonical_pda, constant, context, crank, declare_program, dynamic,
     dynamic_account, error as error_code, event, hopper_args, hopper_constant, hopper_context,
     hopper_crank, hopper_dynamic, hopper_dynamic_account, hopper_event, hopper_migrate, hopper_pod,
-    hopper_program, hopper_state, hopper_unit_enum, migrate, pod, program, state, unit_enum,
-    Accounts, HopperInitSpace,
+    hopper_state, hopper_unit_enum, migrate, pod, state, unit_enum, Accounts, HopperInitSpace,
 };
+
+/// Generate a Hopper program's instruction dispatcher from its annotated handlers.
+#[cfg(feature = "proc-macros")]
+#[doc(inline)]
+pub use hopper_macros_proc::__hopper_facade_program as program;
+
+/// Generate a Hopper program's instruction dispatcher from its annotated handlers.
+#[cfg(feature = "proc-macros")]
+#[doc(inline)]
+pub use hopper_macros_proc::__hopper_facade_program as hopper_program;
+
+#[doc(hidden)]
+#[cfg(feature = "proc-macros")]
+pub use hopper_macros_proc::__hopper_source_calls_json;
 
 // Private re-export for generated code to reference runtime types
 #[doc(hidden)]
@@ -1115,6 +1180,7 @@ pub mod __runtime {
     pub use hopper_runtime::layout::AccountFields;
     pub use hopper_runtime::token_2022_ext;
     pub use hopper_runtime::ProgramResult;
+    pub use hopper_runtime::ERR_TOO_MANY_ACCOUNTS;
     pub use hopper_runtime::{
         apply_pending_migrations, borrow_address_slice, borrow_bounded_str, read_tail,
         read_tail_len, replace_tail_field, seq_capacity_for, seq_region_bytes_for, tail_capacity,
@@ -1148,7 +1214,7 @@ pub mod __runtime {
     // direct runtime-internals dependency.
     pub use hopper_runtime::__hopper_native;
 
-    // Audit final-API Step 5 seal. Doc-hidden re-export of the
+    // Doc-hidden re-export of the
     // sealed-trait module so macros can emit
     // `unsafe impl ::hopper::__runtime::__sealed::HopperZeroCopySealed for Foo {}`
     // without the user ever naming the private module.

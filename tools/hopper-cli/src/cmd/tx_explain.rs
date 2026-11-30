@@ -21,7 +21,7 @@
 //! response fields (e.g. `costUnits`) and version shapes that a pinned
 //! SDK struct rejects with an opaque deserialize error. Parsing the
 //! `jsonParsed` response directly keeps `explain` working across RPC
-//! upgrades and versioned (v0) transactions.
+//! upgrades and v0 and v1 transactions.
 
 use std::collections::HashMap;
 use std::process;
@@ -109,9 +109,7 @@ fn print_usage() {
 }
 
 /// Issue a JSON-RPC `getTransaction` and return the parsed `result`
-/// object. We request `jsonParsed` + `maxSupportedTransactionVersion: 0`
-/// so versioned (v0) deploy/upgrade transactions are returned rather
-/// than erroring.
+/// object. Request parsed instructions for legacy, v0 and v1 messages.
 pub(crate) fn rpc_get_transaction(rpc_url: &str, signature: &str) -> Result<Value, String> {
     let body = serde_json::json!({
         "jsonrpc": "2.0",
@@ -221,7 +219,7 @@ fn run_explain(
 
     // Cache program_id -> manifest JSON so a repeated-program tx (a
     // keeper batch, say) only fetches each manifest once.
-    let mut manifest_cache: HashMap<String, Option<String>> = HashMap::new();
+    let mut manifest_cache: HashMap<String, Option<DecodedManifest>> = HashMap::new();
     // Per top-level instruction: (program_id, account pubkeys), retained
     // so touch-map records found in the log stream can be joined back to
     // the instruction that emitted them.
@@ -294,7 +292,8 @@ fn run_explain(
                     .unwrap_or(("?", &[]));
                 let manifest = manifest_cache
                     .get(program_id)
-                    .and_then(|m| m.as_deref())
+                    .and_then(Option::as_ref)
+                    .map(|m| m.json.as_str())
                     .or(local_manifest);
                 println!("  [instruction {ix_index}] program {program_id}");
                 for line in render_touch_map_entry(entry, accounts, manifest) {
@@ -317,7 +316,8 @@ fn run_explain(
             for ev in &events {
                 let manifest = manifest_cache
                     .get(&ev.target_program)
-                    .and_then(|m| m.as_deref())
+                    .and_then(Option::as_ref)
+                    .map(|m| m.json.as_str())
                     .or(local_manifest);
                 println!(
                     "  [instruction {}] program {}",
@@ -576,7 +576,7 @@ fn explain_partial(
     accounts: &[String],
     data_b58: &str,
     rpc_url: &str,
-    manifest_cache: &mut HashMap<String, Option<String>>,
+    manifest_cache: &mut HashMap<String, Option<DecodedManifest>>,
     local_manifest: Option<&str>,
 ) {
     println!("  program   : {program_id}");
@@ -589,6 +589,7 @@ fn explain_partial(
             super::manager_invoke::try_fetch_manifest(rpc_url, program_id)
                 .ok()
                 .or_else(|| local_manifest.map(str::to_string))
+                .map(DecodedManifest::new)
         });
     let data_bytes = match bs58::decode(data_b58).into_vec() {
         Ok(b) => b,
@@ -605,8 +606,11 @@ fn explain_partial(
     println!("  disc byte : 0x{tag:02x}");
     println!("  data len  : {} bytes", data_bytes.len());
 
-    if let Some(manifest_json) = manifest {
-        match super::manager_invoke::lookup_instruction_by_tag(manifest_json, tag) {
+    if let Some(manifest) = manifest {
+        let packed = manifest.describe_key_form(&data_bytes, accounts);
+        match packed
+            .or_else(|| super::manager_invoke::lookup_instruction_by_tag(&manifest.json, tag))
+        {
             Some(ix_line) => println!("  matched   : {ix_line}"),
             None => println!("  matched   : (no Hopper instruction with disc 0x{tag:02x})"),
         }
@@ -616,6 +620,71 @@ fn explain_partial(
     println!("  accounts  : {} slots", accounts.len());
     for (i, a) in accounts.iter().enumerate() {
         println!("    [{i}] {a}");
+    }
+}
+
+struct DecodedManifest {
+    json: String,
+    key_forms: HashMap<u8, (String, String)>,
+}
+
+impl DecodedManifest {
+    fn new(json: String) -> Self {
+        let mut key_forms = HashMap::new();
+        if let Ok(doc) = crate::indexed_manifest::ManifestDocument::parse(&json) {
+            for (name, argument, tag) in doc.key_forms() {
+                key_forms.insert(tag, (name.to_owned(), argument.to_owned()));
+            }
+        }
+        Self { json, key_forms }
+    }
+
+    fn describe_key_form(&self, data: &[u8], accounts: &[String]) -> Option<String> {
+        let tag = data.first()?;
+        let (name, argument) = self.key_forms.get(tag)?;
+        let selected = match data.get(1) {
+            Some(0) => accounts.last(),
+            Some(index) => accounts.get(usize::from(*index) - 1),
+            None => None,
+        };
+        Some(match selected {
+            Some(address) => format!("{name} (account-key tag {tag}) {argument} = {address}"),
+            None => format!("{name} (account-key tag {tag}) invalid selector for {argument}"),
+        })
+    }
+}
+
+#[cfg(test)]
+mod key_form_tests {
+    use super::DecodedManifest;
+
+    #[test]
+    fn selector_uses_instruction_order_in_the_deployed_manifest() {
+        let manifest = DecodedManifest::new(serde_json::json!({
+            "name":"test","version":"1","layouts":[],
+            "instructions":[
+                {"name":"quote","tag":0,"accounts":[],"args":[{"name":"shop","type":"Pubkey","size":32}]},
+                {"name":"verify_buyer","tag":5,"accounts":[],"args":[{"name":"expected","type":"Pubkey","size":32}]}
+            ],
+            "sourceCalls":{"schema":"hopper.source-calls.v5","handlers":[
+                {"name":"quote","sites":[],"unknowns":[],"accountKeyForm":{"argument":"shop","tag":4}},
+                {"name":"verify_buyer","sites":[],"unknowns":[],"accountKeyForm":{"argument":"expected","tag":6}}
+            ]}
+        }).to_string());
+        let keys = ["buyer".to_owned(), "shop".to_owned()];
+        assert_eq!(
+            manifest.describe_key_form(&[4, 0], &keys).as_deref(),
+            Some("quote (account-key tag 4) shop = shop")
+        );
+        assert_eq!(
+            manifest.describe_key_form(&[6, 1], &keys).as_deref(),
+            Some("verify_buyer (account-key tag 6) expected = buyer")
+        );
+        assert_eq!(
+            manifest.describe_key_form(&[4, 3], &keys).as_deref(),
+            Some("quote (account-key tag 4) invalid selector for shop")
+        );
+        assert!(manifest.describe_key_form(&[0], &keys).is_none());
     }
 }
 

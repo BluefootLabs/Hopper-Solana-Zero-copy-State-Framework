@@ -48,7 +48,7 @@ test = false
 doc = false
 bench = false
 
-# P0 addition: covers AccountView::load unsafe casting boundary
+# Covers the AccountView::load unsafe casting boundary
 # (discriminator + version + layout fingerprint + alignment gate).
 # Exercises both the happy path and adversarial arbitrary-byte path.
 [[bin]]

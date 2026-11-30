@@ -58,7 +58,7 @@
       "args": [],
       "accounts": [
         { "name": "payer", "writable": true, "signer": true },
-        { "name": "vault", "writable": true, "signer": false, "layoutRef": "Vault" },
+        { "name": "vault", "writable": true, "signer": true, "layoutRef": "Vault" },
         { "name": "system_program", "writable": false, "signer": false }
       ],
       "capabilities": [],
@@ -169,7 +169,7 @@
       ],
       "accounts": [
         { "name": "payer", "writable": true, "signer": true },
-        { "name": "note", "writable": true, "signer": false, "layoutRef": "NoteV1" },
+        { "name": "note", "writable": true, "signer": true, "layoutRef": "NoteV1" },
         { "name": "system_program", "writable": false, "signer": false }
       ],
       "capabilities": [],
@@ -187,6 +187,44 @@
       "accounts": [
         { "name": "authority", "writable": false, "signer": true },
         { "name": "note", "writable": true, "signer": false, "layoutRef": "NoteV2" }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "bump_checked",
+      "tag": 8,
+      "discriminatorBytes": [8],
+      "args": [
+        { "name": "expected_count", "type": "u32", "size": 4, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "authority", "writable": false, "signer": true },
+        { "name": "vault", "writable": true, "signer": false, "layoutRef": "Vault" }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "deposit_checked",
+      "tag": 9,
+      "discriminatorBytes": [9],
+      "args": [
+        { "name": "amount", "type": "u64", "size": 8, "encoding": "fixed" },
+        { "name": "expected_credit", "type": "u64", "size": 8, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "authority", "writable": true, "signer": true },
+        { "name": "vault", "writable": true, "signer": false, "layoutRef": "Vault" },
+        { "name": "system_program", "writable": false, "signer": false }
       ],
       "capabilities": [],
       "policyPack": "",
@@ -223,7 +261,7 @@
       "name": "Initialize",
       "accounts": [
         { "name": "payer", "kind": "Signer", "writable": true, "signer": true, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
-        { "name": "vault", "kind": "Vault", "writable": true, "signer": false, "layoutRef": "Vault", "seeds": [], "optional": false, "lifecycle": "init", "payer": "payer", "initSpace": 76, "hasOne": [] },
+        { "name": "vault", "kind": "Vault", "writable": true, "signer": true, "layoutRef": "Vault", "seeds": [], "optional": false, "lifecycle": "init", "payer": "payer", "initSpace": 76, "hasOne": [] },
         { "name": "system_program", "kind": "Program", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
       ],
       "instructions": [
@@ -246,7 +284,8 @@
         { "name": "system_program", "kind": "Program", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
       ],
       "instructions": [
-        "deposit"
+        "deposit",
+        "deposit_checked"
       ],
       "policies": [],
       "receiptsExpected": true,
@@ -325,7 +364,8 @@
         ] }
       ],
       "instructions": [
-        "bump_whole_vault"
+        "bump_whole_vault",
+        "bump_checked"
       ],
       "policies": [],
       "receiptsExpected": true,
@@ -338,7 +378,7 @@
       "name": "InitNote",
       "accounts": [
         { "name": "payer", "kind": "Signer", "writable": true, "signer": true, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
-        { "name": "note", "kind": "NoteV1", "writable": true, "signer": false, "layoutRef": "NoteV1", "seeds": [], "optional": false, "lifecycle": "init", "payer": "payer", "initSpace": 32, "hasOne": [] },
+        { "name": "note", "kind": "NoteV1", "writable": true, "signer": true, "layoutRef": "NoteV1", "seeds": [], "optional": false, "lifecycle": "init", "payer": "payer", "initSpace": 32, "hasOne": [] },
         { "name": "system_program", "kind": "Program", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
       ],
       "instructions": [
@@ -397,5 +437,6 @@
       { "name": "reserved", "type": "bytes", "offset": 69, "size": 3 }
     ]
   },
+  "sourceCalls": {"handlers":[{"name":"initialize","sites":[],"unknowns":[{"expression":"init_vault","guards":[],"reason":"method body unavailable","via":[]},{"expression":"initialize","guards":[],"reason":"method body unavailable","via":[]}]},{"name":"deposit","sites":[],"unknowns":[{"expression":"deposit","guards":[],"reason":"method body unavailable","via":[]}]},{"name":"withdraw","sites":[],"unknowns":[{"expression":"hopper :: hopper_require","guards":[],"reason":"macro expansion unavailable","via":[]},{"expression":"vault_balance_mut","guards":[],"reason":"method body unavailable","via":[]},{"expression":"get","guards":[],"reason":"method body unavailable","via":[]},{"expression":"into","guards":[{"branch":"then","condition":"balance.get() < amount"}],"reason":"method body unavailable","via":[]},{"expression":"Err","guards":[{"branch":"then","condition":"balance.get() < amount"}],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"checked_sub_assign","guards":[],"reason":"method body unavailable","via":[]},{"expression":"settle_withdraw_lamports","guards":[],"reason":"method body unavailable","via":[]}]},{"name":"close","sites":[],"unknowns":[{"expression":"close_vault","guards":[],"reason":"method body unavailable","via":[]}]},{"name":"emit_receipt","sites":[],"unknowns":[{"expression":"get_mut","guards":[],"reason":"method body unavailable","via":[]},{"expression":"checked_add_assign","guards":[],"reason":"method body unavailable","via":[]},{"expression":"get","guards":[],"reason":"method body unavailable","via":[]},{"expression":"WireU64 :: new","guards":[],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"WireU32 :: new","guards":[],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"emit_event_cpi","guards":[],"reason":"method body unavailable","via":[]}]},{"name":"bump_whole_vault","sites":[],"unknowns":[{"expression":"control flow","guards":[],"reason":"unevaluated or conditional subtree","via":[]},{"expression":"with_mut","guards":[],"reason":"method body unavailable","via":[]}]},{"name":"init_note","sites":[],"unknowns":[{"expression":"init_note","guards":[],"reason":"method body unavailable","via":[]},{"expression":"get_mut_after_init","guards":[],"reason":"method body unavailable","via":[]},{"expression":"WireU32 :: new","guards":[],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"Ok","guards":[],"reason":"callee body unavailable or ambiguous","via":[]}]},{"name":"touch_note","sites":[],"unknowns":[{"expression":"get_mut","guards":[],"reason":"method body unavailable","via":[]},{"expression":"checked_add_assign","guards":[],"reason":"method body unavailable","via":[]},{"expression":"Ok","guards":[],"reason":"callee body unavailable or ambiguous","via":[]}]},{"name":"bump_checked","outcomes":[{"argument":"expected_count","field":"deposit_count","relation":"credit","role":"vault"}],"sites":[],"unknowns":[{"expression":"control flow","guards":[],"reason":"unevaluated or conditional subtree","via":[]},{"expression":"with_mut","guards":[],"reason":"method body unavailable","via":[]}]},{"name":"deposit_checked","outcomes":[{"argument":"expected_credit","field":"balance","relation":"credit","role":"vault"}],"sites":[],"unknowns":[{"expression":"deposit","guards":[],"reason":"method body unavailable","via":[]}]}],"schema":"hopper.source-calls.v1"},
   "toolingHints": []
 }

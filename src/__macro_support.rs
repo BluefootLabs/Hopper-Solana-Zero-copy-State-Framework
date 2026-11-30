@@ -1,37 +1,88 @@
 use core::convert::TryInto;
 use core::mem::size_of;
 
+#[path = "record_borrows.rs"]
+mod record_borrows;
+pub use record_borrows::with_records_mut;
+#[path = "record_access.rs"]
+mod record_access;
+pub use record_access::{lend_in_frame, prepare_records, RecordCell, RecordPages};
+
 use hopper_core::abi::{
     TypedAddress, UntypedAddress, WireBool, WireI128, WireI16, WireI32, WireI64, WireU128, WireU16,
     WireU32, WireU64,
 };
 use hopper_runtime::{Address, BoundedSlice, BoundedString, BoundedVec, ProgramError};
 
+mod transition_integer {
+    pub trait Sealed {}
+}
+
+/// Exact nonnegative credits and debits used by generated transition handlers.
+pub trait TransitionInteger: transition_integer::Sealed {
+    type Amount;
+    fn credit(&mut self, amount: Self::Amount) -> hopper_runtime::ProgramResult;
+    fn debit(&mut self, amount: Self::Amount) -> hopper_runtime::ProgramResult;
+}
+
+macro_rules! transition_integers {
+    ($($wire:ty => $native:ty),* $(,)?) => {$(
+        impl transition_integer::Sealed for $wire {}
+        impl TransitionInteger for $wire {
+            type Amount = $native;
+            #[inline(always)]
+            fn credit(&mut self, amount: $native) -> hopper_runtime::ProgramResult {
+                if amount < <$native>::default() { return Err(ProgramError::InvalidInstructionData); }
+                self.checked_add_assign(amount)
+            }
+            #[inline(always)]
+            fn debit(&mut self, amount: $native) -> hopper_runtime::ProgramResult {
+                if amount < <$native>::default() { return Err(ProgramError::InvalidInstructionData); }
+                self.checked_sub_assign(amount)
+            }
+        }
+    )*};
+}
+transition_integers!(WireU16 => u16, WireU32 => u32, WireU64 => u64, WireU128 => u128,
+                     WireI16 => i16, WireI32 => i32, WireI64 => i64, WireI128 => i128);
+
+/// Preserve the handler closure's return boundary and infer its original state type.
+#[inline(always)]
+pub fn apply_outcome_edit<T>(
+    state: &mut T,
+    action: impl FnOnce(&mut T) -> hopper_runtime::ProgramResult,
+) -> hopper_runtime::ProgramResult {
+    action(state)
+}
+
 /// Bounded decoder over the instruction payload after the discriminator byte.
 pub struct Decoder<'a> {
-    data: &'a [u8],
-    offset: usize,
+    rest: &'a [u8],
+    input_len: usize,
 }
 
 impl<'a> Decoder<'a> {
     #[inline(always)]
     pub const fn new(data: &'a [u8]) -> Self {
-        Self { data, offset: 0 }
+        Self {
+            rest: data,
+            input_len: data.len(),
+        }
     }
 
     #[inline(always)]
     pub const fn offset(&self) -> usize {
-        self.offset
+        self.input_len - self.rest.len()
     }
 
     #[inline(always)]
     pub fn remaining(&self) -> &'a [u8] {
-        &self.data[self.offset..]
+        self.rest
     }
 
     #[inline]
     pub fn finish(&self) -> Result<(), ProgramError> {
-        if self.offset == self.data.len() {
+        if self.rest.is_empty() {
             Ok(())
         } else {
             Err(ProgramError::InvalidInstructionData)
@@ -40,9 +91,7 @@ impl<'a> Decoder<'a> {
 
     #[inline]
     pub fn take_remaining(&mut self) -> &'a [u8] {
-        let remaining = self.remaining();
-        self.offset = self.data.len();
-        remaining
+        core::mem::take(&mut self.rest)
     }
 
     #[inline]
@@ -61,15 +110,11 @@ impl<'a> Decoder<'a> {
 
     #[inline]
     fn take(&mut self, len: usize) -> Result<&'a [u8], ProgramError> {
-        let end = self
-            .offset
-            .checked_add(len)
-            .ok_or(ProgramError::ArithmeticOverflow)?;
-        if end > self.data.len() {
-            return Err(ProgramError::InvalidInstructionData);
-        }
-        let slice = &self.data[self.offset..end];
-        self.offset = end;
+        let (slice, rest) = self
+            .rest
+            .split_at_checked(len)
+            .ok_or(ProgramError::InvalidInstructionData)?;
+        self.rest = rest;
         Ok(slice)
     }
 
@@ -279,9 +324,8 @@ impl<'a, T: hopper_runtime::Pod, const N: usize> DecodeInstructionArg<'a>
 
     #[inline]
     fn decode(decoder: &mut Decoder<'a>) -> Result<Self, ProgramError> {
-        let input = decoder.remaining();
-        let (value, rest) = Self::parse_prefix(input)?;
-        decoder.take(input.len() - rest.len())?;
+        let (value, rest) = Self::parse_prefix(decoder.remaining())?;
+        decoder.rest = rest;
         Ok(value)
     }
 }

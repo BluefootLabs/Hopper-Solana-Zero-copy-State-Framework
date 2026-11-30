@@ -90,7 +90,7 @@ pub fn cmd_verify(args: &[String]) {
     }
     println!("  OK: unique layout_id, non-zero bytes, valid names.");
 
-    // ── Stage 1.5: effect gate (C7, opt-in via --effects) ──────────
+    // ── Stage 1.5: effect gate (opt-in via --effects) ──────────
     //
     // Composes the three shipped layers into one release check: the
     // program's emitted touch map (acquired) is verified against the
@@ -625,7 +625,7 @@ struct VerifyOptions {
     /// Release profile: requires a binary and an exact versioned
     /// executable-interface commitment. This is the public-launch/publish gate.
     release: bool,
-    /// Effect gate (C7): a single evidence bundle or a directory of `*.json`
+    /// Effect gate: a single evidence bundle or a directory of `*.json`
     /// bundles to verify against the manifest's published write contract
     /// (`changed ⊆ acquired ⊆ authorized`, via the independent Grillo
     /// verifier). Any VIOLATION fails the command.

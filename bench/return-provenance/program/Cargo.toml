@@ -10,6 +10,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 hopper-native = { path = "../../../crates/hopper-native", features = ["cpi"] }
+hopper-runtime = { workspace = true }
 
 [lints]
 workspace = true

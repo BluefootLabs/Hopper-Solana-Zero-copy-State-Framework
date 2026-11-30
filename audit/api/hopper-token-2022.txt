@@ -11,30 +11,44 @@ hopper_token_2022::HookError::Truncated
 hopper_token_2022::HookError::UnsupportedSeed
 impl core::clone::Clone for hopper_token_2022::HookError
 impl core::clone::Clone for hopper_token_2022::ResolvedHookAccount
+impl core::clone::Clone for hopper_token_2022::hook::ExecuteKeyRequirements
 impl core::cmp::Eq for hopper_token_2022::HookError
 impl core::cmp::Eq for hopper_token_2022::ResolvedHookAccount
+impl core::cmp::Eq for hopper_token_2022::hook::ExecuteKeyRequirements
 impl core::cmp::PartialEq for hopper_token_2022::HookError
 impl core::cmp::PartialEq for hopper_token_2022::ResolvedHookAccount
+impl core::cmp::PartialEq for hopper_token_2022::hook::ExecuteKeyRequirements
+impl core::default::Default for hopper_token_2022::hook::ExecuteKeyRequirements
 impl core::fmt::Debug for hopper_token_2022::HookError
 impl core::fmt::Debug for hopper_token_2022::ResolvedHookAccount
+impl core::fmt::Debug for hopper_token_2022::hook::ExecuteKeyRequirements
 impl core::marker::Copy for hopper_token_2022::HookError
 impl core::marker::Copy for hopper_token_2022::ResolvedHookAccount
+impl core::marker::Copy for hopper_token_2022::hook::ExecuteKeyRequirements
 impl core::marker::Freeze for hopper_token_2022::HookError [auto]
 impl core::marker::Freeze for hopper_token_2022::ResolvedHookAccount [auto]
+impl core::marker::Freeze for hopper_token_2022::hook::ExecuteKeyRequirements [auto]
 impl core::marker::Send for hopper_token_2022::HookError [auto]
 impl core::marker::Send for hopper_token_2022::ResolvedHookAccount [auto]
+impl core::marker::Send for hopper_token_2022::hook::ExecuteKeyRequirements [auto]
 impl core::marker::StructuralPartialEq for hopper_token_2022::HookError
 impl core::marker::StructuralPartialEq for hopper_token_2022::ResolvedHookAccount
+impl core::marker::StructuralPartialEq for hopper_token_2022::hook::ExecuteKeyRequirements
 impl core::marker::Sync for hopper_token_2022::HookError [auto]
 impl core::marker::Sync for hopper_token_2022::ResolvedHookAccount [auto]
+impl core::marker::Sync for hopper_token_2022::hook::ExecuteKeyRequirements [auto]
 impl core::marker::Unpin for hopper_token_2022::HookError [auto]
 impl core::marker::Unpin for hopper_token_2022::ResolvedHookAccount [auto]
+impl core::marker::Unpin for hopper_token_2022::hook::ExecuteKeyRequirements [auto]
 impl core::marker::UnsafeUnpin for hopper_token_2022::HookError [auto]
 impl core::marker::UnsafeUnpin for hopper_token_2022::ResolvedHookAccount [auto]
+impl core::marker::UnsafeUnpin for hopper_token_2022::hook::ExecuteKeyRequirements [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_token_2022::HookError [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_token_2022::ResolvedHookAccount [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_token_2022::hook::ExecuteKeyRequirements [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_token_2022::HookError [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_token_2022::ResolvedHookAccount [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_token_2022::hook::ExecuteKeyRequirements [auto]
 impl<'a> !core::marker::Send for hopper_token_2022::Approve<'a> [auto]
 impl<'a> !core::marker::Send for hopper_token_2022::Burn<'a> [auto]
 impl<'a> !core::marker::Send for hopper_token_2022::CloseAccount<'a> [auto]
@@ -136,6 +150,7 @@ pub fn hopper_token_2022::Burn::invoke(&self) -> hopper_runtime::result::Program
 pub fn hopper_token_2022::Burn::invoke_signed(&self, signers: &[hopper_runtime::instruction::Signer<'_, '_>]) -> hopper_runtime::result::ProgramResult
 pub fn hopper_token_2022::CloseAccount::invoke(&self) -> hopper_runtime::result::ProgramResult
 pub fn hopper_token_2022::CloseAccount::invoke_signed(&self, signers: &[hopper_runtime::instruction::Signer<'_, '_>]) -> hopper_runtime::result::ProgramResult
+pub fn hopper_token_2022::ExtraAccountMetaList::execute_key_requirements(&self) -> core::result::Result<hopper_token_2022::hook::ExecuteKeyRequirements, hopper_token_2022::HookError>
 pub fn hopper_token_2022::ExtraAccountMetaList::get(&self, i: usize) -> core::option::Option<hopper_token_2022::ExtraAccountMeta<'a>>
 pub fn hopper_token_2022::ExtraAccountMetaList::is_empty(&self) -> bool
 pub fn hopper_token_2022::ExtraAccountMetaList::len(&self) -> usize
@@ -193,6 +208,8 @@ pub hopper_token_2022::Transfer::amount: u64
 pub hopper_token_2022::Transfer::authority: &'a hopper_runtime::account::AccountView<'a>
 pub hopper_token_2022::Transfer::from: &'a hopper_runtime::account::AccountView<'a>
 pub hopper_token_2022::Transfer::to: &'a hopper_runtime::account::AccountView<'a>
+pub hopper_token_2022::hook::ExecuteKeyRequirements::account_data: bool
+pub hopper_token_2022::hook::ExecuteKeyRequirements::amount: bool
 pub mod hopper_token_2022::checked
 pub mod hopper_token_2022::confidential_instructions
 pub mod hopper_token_2022::extension_instructions
@@ -211,6 +228,7 @@ pub struct hopper_token_2022::MintTo<'a> {}
 pub struct hopper_token_2022::ResolvedHookAccount {}
 pub struct hopper_token_2022::Revoke<'a> {}
 pub struct hopper_token_2022::Transfer<'a> {}
+pub struct hopper_token_2022::hook::ExecuteKeyRequirements {}
 pub struct hopper_token_2022::hook::ExtraAccountMeta<'a> {}
 pub struct hopper_token_2022::hook::ExtraAccountMetaList<'a> { .. }
 pub struct hopper_token_2022::hook::HookAccountBuf<const MAX: usize> { .. }

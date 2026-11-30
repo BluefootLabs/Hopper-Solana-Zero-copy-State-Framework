@@ -3,7 +3,8 @@
 Hopper-owned Associated Token Account (ATA) builders. `Create`,
 `CreateIdempotent`, `RecoverNested`, plus `ATA_PROGRAM_ID`. ATA derivation
 and verification helpers (`derive_ata`, `derive_ata_2022`, `verify_ata`, and
-related functions) are re-exported from `hopper-solana` on the SBF target.
+related functions) are re-exported from `hopper-solana`. In the 0.6 source
+workspace these helpers run the canonical bump search in host tests and on SBF.
 
 [![Crates.io](https://img.shields.io/crates/v/hopper-associated-token.svg)](https://crates.io/crates/hopper-associated-token)
 [![Docs.rs](https://img.shields.io/docsrs/hopper-associated-token)](https://docs.rs/crate/hopper-associated-token)
