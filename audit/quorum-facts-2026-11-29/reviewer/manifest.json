@@ -1,0 +1,208 @@
+{
+  "name": "hopper-release-registry",
+  "version": "0.1.0",
+  "description": "Publish a release from its original signed memo across independent Solana programs",
+  "layouts": [
+    {
+      "name": "ReleasePolicy",
+      "disc": 111,
+      "version": 1,
+      "layoutId": "1fd97a7063a764d4",
+      "totalSize": 97,
+      "hasDynamicTail": false,
+      "fieldCount": 4,
+      "fields": [
+        { "name": "package", "type": "[u8;16]", "size": 16, "offset": 16, "intent": "custom" },
+        { "name": "maintainer", "type": "Address", "size": 32, "offset": 32, "intent": "custom" },
+        { "name": "builder", "type": "Address", "size": 32, "offset": 64, "intent": "custom" },
+        { "name": "enabled", "type": "u8", "size": 1, "offset": 96, "intent": "custom" }
+      ],
+      "semanticFingerprint": "dac5e0aa59cb84c0"
+    }
+  ],
+  "instructions": [
+    {
+      "name": "review",
+      "tag": 0,
+      "discriminatorBytes": [0],
+      "args": [
+        { "name": "memo_at", "type": "u16", "size": 2, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "instructions", "writable": false, "signer": false },
+        { "name": "policy", "writable": false, "signer": false, "layoutRef": "ReleasePolicy" }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "review_inline",
+      "tag": 1,
+      "discriminatorBytes": [1],
+      "args": [
+        { "name": "memo_at", "type": "u16", "size": 2, "encoding": "fixed" },
+        { "name": "sequence", "type": "[u8;8]", "size": 8, "encoding": "fixed" },
+        { "name": "digest", "type": "[u8;64]", "size": 64, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "instructions", "writable": false, "signer": false },
+        { "name": "policy", "writable": false, "signer": false, "layoutRef": "ReleasePolicy" }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "configure",
+      "tag": 2,
+      "discriminatorBytes": [2],
+      "args": [
+        { "name": "enabled", "type": "bool", "size": 1, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "maintainer", "writable": false, "signer": true },
+        { "name": "policy", "writable": true, "signer": false, "layoutRef": "ReleasePolicy" }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "review_joint",
+      "tag": 3,
+      "discriminatorBytes": [3],
+      "args": [
+        { "name": "memo_at", "type": "u16", "size": 2, "encoding": "fixed" },
+        { "name": "builder_role", "type": "u8", "size": 1, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "instructions", "writable": false, "signer": false },
+        { "name": "policy", "writable": false, "signer": false, "layoutRef": "ReleasePolicy" }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "initialize_policy",
+      "tag": 4,
+      "discriminatorBytes": [4],
+      "args": [
+        { "name": "package", "type": "[u8;16]", "size": 16, "encoding": "fixed" },
+        { "name": "builder", "type": "Address", "size": 32, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "maintainer", "writable": true, "signer": true },
+        { "name": "policy", "writable": true, "signer": true, "layoutRef": "ReleasePolicy" },
+        { "name": "system_program", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "events": [],
+  "policies": [],
+  "layoutMetadata": [],
+  "contexts": [
+    {
+      "name": "Review",
+      "accounts": [
+        { "name": "instructions", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "policy", "kind": "ReleasePolicy", "writable": false, "signer": false, "layoutRef": "ReleasePolicy", "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "review",
+        "review_inline",
+        "review_joint"
+      ],
+      "policies": [],
+      "receiptsExpected": false,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "Configure",
+      "accounts": [
+        { "name": "maintainer", "kind": "Signer", "writable": false, "signer": true, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "policy", "kind": "ReleasePolicy", "writable": true, "signer": false, "layoutRef": "ReleasePolicy", "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "configure"
+      ],
+      "policies": [],
+      "receiptsExpected": true,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "InitializePolicy",
+      "accounts": [
+        { "name": "maintainer", "kind": "Signer", "writable": true, "signer": true, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "policy", "kind": "ReleasePolicy", "writable": true, "signer": true, "layoutRef": "ReleasePolicy", "seeds": [], "optional": false, "lifecycle": "init", "payer": "maintainer", "initSpace": 97, "hasOne": [] },
+        { "name": "system_program", "kind": "Program", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "initialize_policy"
+      ],
+      "policies": [],
+      "receiptsExpected": true,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "compatRules": [],
+  "receiptSchema": {
+    "size": 72,
+    "legacySize": 64,
+    "fields": [
+      { "name": "layout_id", "type": "bytes", "offset": 0, "size": 8 },
+      { "name": "changed_fields", "type": "u64", "offset": 8, "size": 8 },
+      { "name": "changed_bytes", "type": "u32", "offset": 16, "size": 4 },
+      { "name": "changed_regions", "type": "u16", "offset": 20, "size": 2 },
+      { "name": "old_size", "type": "u32", "offset": 22, "size": 4 },
+      { "name": "new_size", "type": "u32", "offset": 26, "size": 4 },
+      { "name": "invariants_checked", "type": "u16", "offset": 30, "size": 2 },
+      { "name": "flags", "type": "u8", "offset": 32, "size": 1 },
+      { "name": "before_fingerprint", "type": "bytes", "offset": 33, "size": 8 },
+      { "name": "after_fingerprint", "type": "bytes", "offset": 41, "size": 8 },
+      { "name": "segment_changed_mask", "type": "u16", "offset": 49, "size": 2 },
+      { "name": "policy_flags", "type": "u32", "offset": 51, "size": 4 },
+      { "name": "journal_appends", "type": "u16", "offset": 55, "size": 2 },
+      { "name": "cpi_count", "type": "u8", "offset": 57, "size": 1 },
+      { "name": "phase", "type": "u8", "offset": 58, "size": 1 },
+      { "name": "validation_bundle_id", "type": "u16", "offset": 59, "size": 2 },
+      { "name": "compat_impact", "type": "u8", "offset": 61, "size": 1 },
+      { "name": "migration_flags", "type": "u8", "offset": 62, "size": 1 },
+      { "name": "failed_invariant_idx", "type": "u8", "offset": 63, "size": 1 },
+      { "name": "failed_error_code", "type": "u32", "offset": 64, "size": 4 },
+      { "name": "failure_stage", "type": "u8", "offset": 68, "size": 1 },
+      { "name": "reserved", "type": "bytes", "offset": 69, "size": 3 }
+    ]
+  },
+  "sourceCalls": {"handlers":[{"name":"review","sites":[],"unknowns":[{"expression":"review_statement","guards":[],"reason":"callee body unavailable or ambiguous","via":[]}]},{"name":"review_inline","sites":[],"unknowns":[{"expression":"Some","guards":[],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"review_statement","guards":[],"reason":"callee body unavailable or ambiguous","via":[]}]},{"name":"configure","sites":[],"unknowns":[{"expression":"get_mut","guards":[],"reason":"method body unavailable","via":[]},{"expression":"key","guards":[],"reason":"method body unavailable","via":[]},{"expression":"Err","guards":[{"branch":"then","condition":"ctx.accounts.maintainer.key() != & policy.maintainer"}],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"u8 :: from","guards":[],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"Ok","guards":[],"reason":"callee body unavailable or ambiguous","via":[]}]},{"name":"review_joint","sites":[],"unknowns":[{"expression":"matches","guards":[],"reason":"macro expansion unavailable","via":[]},{"expression":"Err","guards":[{"branch":"then","condition":"! matches! (builder_role, 1 | 2)"}],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"usize :: from","guards":[],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"review_statement","guards":[],"reason":"callee body unavailable or ambiguous","via":[]}]},{"name":"initialize_policy","sites":[],"unknowns":[{"expression":"key","guards":[],"reason":"method body unavailable","via":[]},{"expression":"Err","guards":[{"branch":"then","condition":"builder == maintainer"}],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"init_policy_with","guards":[],"reason":"method body unavailable","via":[]}]}],"schema":"hopper.source-calls.v1"},
+  "accountFacts": {"MEMO":[{"program":[5, 74, 83, 82, 40, 84, 205, 209, 3, 204, 46, 70, 49, 163, 245, 23, 146, 172, 114, 124, 241, 229, 10, 188, 151, 130, 138, 197, 153, 79, 60, 194],"discriminator":[104, 111, 112, 112, 101, 114, 46, 114, 101, 108, 101, 97, 115, 101, 47, 49, 47],"bodySize":88,"roles":["identity","identity"]}],"JOINT_MEMO":[{"program":[5, 74, 83, 82, 40, 84, 205, 209, 3, 204, 46, 70, 49, 163, 245, 23, 146, 172, 114, 124, 241, 229, 10, 188, 151, 130, 138, 197, 153, 79, 60, 194],"discriminator":[104, 111, 112, 112, 101, 114, 46, 114, 101, 108, 101, 97, 115, 101, 47, 49, 47],"bodySize":88,"roles":["identity","identity","identity"]}]},
+  "toolingHints": []
+}

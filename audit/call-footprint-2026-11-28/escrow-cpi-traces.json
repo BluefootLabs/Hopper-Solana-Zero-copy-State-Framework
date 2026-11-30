@@ -1,0 +1,238 @@
+{
+    "executions":  [
+                       {
+                           "computeUnits":  6563,
+                           "donation":  0,
+                           "innerInstructions":  [
+                                                     {
+                                                         "accounts":  [
+                                                                          "J11JczR8uC4SjarxCyMFXxTmRPu1pF1nNv7xA26gPwix",
+                                                                          "7gxGjwTUH6vkzV369jDyXDgZ5qVtXypLkYzWmA45SGDn",
+                                                                          "JBXSoSG6A5XNxzD6pWcHPkAUtQb63gpWFhvULNPo5E42",
+                                                                          "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd"
+                                                                      ],
+                                                         "data":  [
+                                                                      12,
+                                                                      208,
+                                                                      7,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      6
+                                                                  ],
+                                                         "program":  "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+                                                         "stackHeight":  2
+                                                     },
+                                                     {
+                                                         "accounts":  [
+                                                                          "67dCkyfnt3HTYKGqgVX6P83a2onT33bmHCUSj5wF9ncP",
+                                                                          "4EHzdKWbGPMHRTMbJbEL5Ygq7p2VtHXULrYfxrkbJev8",
+                                                                          "DL6y8keXRddvfrdNUP2vj9nTuW6vR5awuEXGQZ6k3Z63",
+                                                                          "HYnyrxqXQG75QbTDTdDhcworooxKiBSAmMp2h1Dpx8QM"
+                                                                      ],
+                                                         "data":  [
+                                                                      12,
+                                                                      232,
+                                                                      3,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      6
+                                                                  ],
+                                                         "program":  "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+                                                         "stackHeight":  2
+                                                     },
+                                                     {
+                                                         "accounts":  [
+                                                                          "67dCkyfnt3HTYKGqgVX6P83a2onT33bmHCUSj5wF9ncP",
+                                                                          "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+                                                                          "HYnyrxqXQG75QbTDTdDhcworooxKiBSAmMp2h1Dpx8QM"
+                                                                      ],
+                                                         "data":  [
+                                                                      9
+                                                                  ],
+                                                         "program":  "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+                                                         "stackHeight":  2
+                                                     }
+                                                 ],
+                           "vaultBalanceBefore":  1000
+                       },
+                       {
+                           "computeUnits":  7800,
+                           "donation":  37,
+                           "innerInstructions":  [
+                                                     {
+                                                         "accounts":  [
+                                                                          "J11JczR8uC4SjarxCyMFXxTmRPu1pF1nNv7xA26gPwix",
+                                                                          "7gxGjwTUH6vkzV369jDyXDgZ5qVtXypLkYzWmA45SGDn",
+                                                                          "JBXSoSG6A5XNxzD6pWcHPkAUtQb63gpWFhvULNPo5E42",
+                                                                          "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd"
+                                                                      ],
+                                                         "data":  [
+                                                                      12,
+                                                                      208,
+                                                                      7,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      6
+                                                                  ],
+                                                         "program":  "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+                                                         "stackHeight":  2
+                                                     },
+                                                     {
+                                                         "accounts":  [
+                                                                          "67dCkyfnt3HTYKGqgVX6P83a2onT33bmHCUSj5wF9ncP",
+                                                                          "4EHzdKWbGPMHRTMbJbEL5Ygq7p2VtHXULrYfxrkbJev8",
+                                                                          "DL6y8keXRddvfrdNUP2vj9nTuW6vR5awuEXGQZ6k3Z63",
+                                                                          "HYnyrxqXQG75QbTDTdDhcworooxKiBSAmMp2h1Dpx8QM"
+                                                                      ],
+                                                         "data":  [
+                                                                      12,
+                                                                      232,
+                                                                      3,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      6
+                                                                  ],
+                                                         "program":  "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+                                                         "stackHeight":  2
+                                                     },
+                                                     {
+                                                         "accounts":  [
+                                                                          "67dCkyfnt3HTYKGqgVX6P83a2onT33bmHCUSj5wF9ncP",
+                                                                          "4EHzdKWbGPMHRTMbJbEL5Ygq7p2VtHXULrYfxrkbJev8",
+                                                                          "DFu21zKzXW7XC1E6eQHSGJLwT2VHdzanavZAKBAdsY6h",
+                                                                          "HYnyrxqXQG75QbTDTdDhcworooxKiBSAmMp2h1Dpx8QM"
+                                                                      ],
+                                                         "data":  [
+                                                                      12,
+                                                                      37,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      0,
+                                                                      6
+                                                                  ],
+                                                         "program":  "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+                                                         "stackHeight":  2
+                                                     },
+                                                     {
+                                                         "accounts":  [
+                                                                          "67dCkyfnt3HTYKGqgVX6P83a2onT33bmHCUSj5wF9ncP",
+                                                                          "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+                                                                          "HYnyrxqXQG75QbTDTdDhcworooxKiBSAmMp2h1Dpx8QM"
+                                                                      ],
+                                                         "data":  [
+                                                                      9
+                                                                  ],
+                                                         "program":  "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+                                                         "stackHeight":  2
+                                                     }
+                                                 ],
+                           "vaultBalanceBefore":  1037
+                       }
+                   ],
+    "outerAccounts":  [
+                          {
+                              "key":  "6nJcSLpRRcG5WSaa38vdBAiEri7EJBu7miDLndhmXTkd",
+                              "signer":  true,
+                              "writable":  false
+                          },
+                          {
+                              "key":  "2aG8CDnADsSzBkDmXEo9oH8KoCm7CTDv95cACXRSwpS4",
+                              "signer":  false,
+                              "writable":  true
+                          },
+                          {
+                              "key":  "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+                              "signer":  false,
+                              "writable":  true
+                          },
+                          {
+                              "key":  "HYnyrxqXQG75QbTDTdDhcworooxKiBSAmMp2h1Dpx8QM",
+                              "signer":  false,
+                              "writable":  false
+                          },
+                          {
+                              "key":  "67dCkyfnt3HTYKGqgVX6P83a2onT33bmHCUSj5wF9ncP",
+                              "signer":  false,
+                              "writable":  true
+                          },
+                          {
+                              "key":  "4EHzdKWbGPMHRTMbJbEL5Ygq7p2VtHXULrYfxrkbJev8",
+                              "signer":  false,
+                              "writable":  false
+                          },
+                          {
+                              "key":  "7gxGjwTUH6vkzV369jDyXDgZ5qVtXypLkYzWmA45SGDn",
+                              "signer":  false,
+                              "writable":  false
+                          },
+                          {
+                              "key":  "DL6y8keXRddvfrdNUP2vj9nTuW6vR5awuEXGQZ6k3Z63",
+                              "signer":  false,
+                              "writable":  true
+                          },
+                          {
+                              "key":  "J11JczR8uC4SjarxCyMFXxTmRPu1pF1nNv7xA26gPwix",
+                              "signer":  false,
+                              "writable":  true
+                          },
+                          {
+                              "key":  "JBXSoSG6A5XNxzD6pWcHPkAUtQb63gpWFhvULNPo5E42",
+                              "signer":  false,
+                              "writable":  true
+                          },
+                          {
+                              "key":  "DFu21zKzXW7XC1E6eQHSGJLwT2VHdzanavZAKBAdsY6h",
+                              "signer":  false,
+                              "writable":  true
+                          },
+                          {
+                              "key":  "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+                              "signer":  false,
+                              "writable":  false
+                          }
+                      ],
+    "program":  "G3pfUoRq9rNcJC3SpTphsNFBKhXFR4VNxN2AsDy82h2a",
+    "takeData":  [
+                     1,
+                     232,
+                     3,
+                     0,
+                     0,
+                     0,
+                     0,
+                     0,
+                     0,
+                     208,
+                     7,
+                     0,
+                     0,
+                     0,
+                     0,
+                     0,
+                     0
+                 ],
+    "elfSha256":  "b13f824cf822abbcbd0ce4990aecbc1e48787df51b6b969113a25ddf80f2c447",
+    "reproducedElfSha256": "1554bc37f2343adc9e68ecd803c3f72f8ea66cfa6c3c7bbf995e45f88ae6483b",
+    "reproduction": "A fresh v3 build matched the fixture's entry keys, payload, CU and every ordered inner instruction for both balances. Making the refund account read-only on the exactly funded take returned Immutable before any CPI and preserved all accounts.",
+    "execution":  "Local Mollusk 0.15.1, compiled Hopper escrow and classic SPL Token. Fixture reuses the public September escrow account keys."
+}

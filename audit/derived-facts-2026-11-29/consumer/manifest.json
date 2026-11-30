@@ -1,0 +1,94 @@
+{
+  "name": "hopper-derived-facts",
+  "version": "0.1.0",
+  "description": "Compose a policy decision with a classic SPL Token approval across programs",
+  "layouts": [
+    {
+      "name": "Receipt",
+      "disc": 107,
+      "version": 1,
+      "layoutId": "bc06aa350600cc6f",
+      "totalSize": 56,
+      "hasDynamicTail": false,
+      "fieldCount": 2,
+      "fields": [
+        { "name": "policy", "type": "Address", "size": 32, "offset": 16, "intent": "custom" },
+        { "name": "amount", "type": "WireU64", "size": 8, "offset": 48, "intent": "custom" }
+      ],
+      "semanticFingerprint": "791b7ca270eb8e8b"
+    }
+  ],
+  "instructions": [
+    {
+      "name": "observe",
+      "tag": 0,
+      "discriminatorBytes": [0],
+      "args": [
+        { "name": "decision_at", "type": "u16", "size": 2, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "instructions", "writable": false, "signer": false },
+        { "name": "receipt", "writable": true, "signer": false, "layoutRef": "Receipt" }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "events": [],
+  "policies": [],
+  "layoutMetadata": [],
+  "contexts": [
+    {
+      "name": "Observe",
+      "accounts": [
+        { "name": "instructions", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "receipt", "kind": "Receipt", "writable": true, "signer": false, "layoutRef": "Receipt", "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "observe"
+      ],
+      "policies": [],
+      "receiptsExpected": true,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "compatRules": [],
+  "receiptSchema": {
+    "size": 72,
+    "legacySize": 64,
+    "fields": [
+      { "name": "layout_id", "type": "bytes", "offset": 0, "size": 8 },
+      { "name": "changed_fields", "type": "u64", "offset": 8, "size": 8 },
+      { "name": "changed_bytes", "type": "u32", "offset": 16, "size": 4 },
+      { "name": "changed_regions", "type": "u16", "offset": 20, "size": 2 },
+      { "name": "old_size", "type": "u32", "offset": 22, "size": 4 },
+      { "name": "new_size", "type": "u32", "offset": 26, "size": 4 },
+      { "name": "invariants_checked", "type": "u16", "offset": 30, "size": 2 },
+      { "name": "flags", "type": "u8", "offset": 32, "size": 1 },
+      { "name": "before_fingerprint", "type": "bytes", "offset": 33, "size": 8 },
+      { "name": "after_fingerprint", "type": "bytes", "offset": 41, "size": 8 },
+      { "name": "segment_changed_mask", "type": "u16", "offset": 49, "size": 2 },
+      { "name": "policy_flags", "type": "u32", "offset": 51, "size": 4 },
+      { "name": "journal_appends", "type": "u16", "offset": 55, "size": 2 },
+      { "name": "cpi_count", "type": "u8", "offset": 57, "size": 1 },
+      { "name": "phase", "type": "u8", "offset": 58, "size": 1 },
+      { "name": "validation_bundle_id", "type": "u16", "offset": 59, "size": 2 },
+      { "name": "compat_impact", "type": "u8", "offset": 61, "size": 1 },
+      { "name": "migration_flags", "type": "u8", "offset": 62, "size": 1 },
+      { "name": "failed_invariant_idx", "type": "u8", "offset": 63, "size": 1 },
+      { "name": "failed_error_code", "type": "u32", "offset": 64, "size": 4 },
+      { "name": "failure_stage", "type": "u8", "offset": 68, "size": 1 },
+      { "name": "reserved", "type": "bytes", "offset": 69, "size": 3 }
+    ]
+  },
+  "sourceCalls": {"handlers":[{"name":"observe","sites":[],"unknowns":[{"expression":"as_account","guards":[],"reason":"method body unavailable","via":[]},{"expression":"control flow","guards":[],"reason":"unevaluated or conditional subtree","via":[]},{"expression":"with","guards":[],"reason":"method body unavailable","via":[]}]}],"schema":"hopper.source-calls.v1"},
+  "accountFacts": {"CAPPED_ALLOWANCE":[{"program":[169, 90, 59, 1, 153, 17, 144, 158, 39, 237, 80, 164, 34, 80, 157, 177, 189, 23, 170, 86, 54, 183, 61, 110, 128, 20, 233, 137, 191, 0, 221, 228],"discriminator":[0],"bodySize":10,"roles":["state","state"],"parent":{"historyRole":0,"indexOffset":1}},{"program":[6, 221, 246, 225, 215, 101, 161, 147, 217, 203, 225, 70, 206, 235, 121, 172, 28, 180, 133, 237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169],"discriminator":[13],"bodySize":9,"roles":["state","identity","identity","identity"]}]},
+  "toolingHints": []
+}

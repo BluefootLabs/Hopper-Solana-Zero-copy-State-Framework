@@ -1,0 +1,45 @@
+{
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "table": "DpVeyPSXbUApcZasrtJA2VTSyDbj4iKcNtuhAg8Kg7cv",
+  "index": 0,
+  "address": "ComputeBudget111111111111111111111111111111",
+  "owner": "NativeLoader1111111111111111111111111111111",
+  "contextSlot": 527216477,
+  "live": {
+    "minimalGrants": [
+      "read"
+    ],
+    "blockhash": "Gdpgi9SMN4Tmpi5TzgK8LN3naTmvNSMf49p8dSuULPUC",
+    "results": [
+      {
+        "status": "passed",
+        "name": "read",
+        "accounts": [
+          {
+            "address": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+            "signer": true,
+            "writable": true
+          },
+          {
+            "address": "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95",
+            "signer": false,
+            "writable": false
+          },
+          {
+            "address": "ComputeBudget111111111111111111111111111111",
+            "signer": false,
+            "writable": false
+          }
+        ],
+        "slot": 527216479,
+        "unitsConsumed": 2083,
+        "messageSha256": "ea9a70eeb5355bc7cd891b2909e1715be958798b2cebd616661f50a8c612ea0a"
+      }
+    ]
+  },
+  "stale": {
+    "status": "ineligible",
+    "name": "read",
+    "reason": "Lookup table indices resolve to different addresses on chain"
+  }
+}

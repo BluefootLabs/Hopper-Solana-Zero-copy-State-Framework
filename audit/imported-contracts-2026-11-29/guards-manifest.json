@@ -1,0 +1,98 @@
+{
+  "name": "hopper-imported-guards",
+  "version": "0.1.0",
+  "description": "Independent consumer of two compiled Hopper program interfaces",
+  "layouts": [],
+  "instructions": [
+    {
+      "name": "require_allowance",
+      "tag": 0,
+      "discriminatorBytes": [0],
+      "args": [
+        { "name": "observed_at", "type": "u16", "size": 2, "encoding": "fixed" },
+        { "name": "receipt", "type": "Address", "size": 32, "encoding": "fixed" },
+        { "name": "minimum", "type": "u64", "size": 8, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "instructions", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "require_release",
+      "tag": 1,
+      "discriminatorBytes": [1],
+      "args": [
+        { "name": "published_at", "type": "u16", "size": 2, "encoding": "fixed" },
+        { "name": "entry", "type": "Address", "size": 32, "encoding": "fixed" },
+        { "name": "digest", "type": "[u8;64]", "size": 64, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "instructions", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "events": [],
+  "policies": [],
+  "layoutMetadata": [],
+  "contexts": [
+    {
+      "name": "Check",
+      "accounts": [
+        { "name": "instructions", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "require_allowance",
+        "require_release"
+      ],
+      "policies": [],
+      "receiptsExpected": false,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "compatRules": [],
+  "receiptSchema": {
+    "size": 72,
+    "legacySize": 64,
+    "fields": [
+      { "name": "layout_id", "type": "bytes", "offset": 0, "size": 8 },
+      { "name": "changed_fields", "type": "u64", "offset": 8, "size": 8 },
+      { "name": "changed_bytes", "type": "u32", "offset": 16, "size": 4 },
+      { "name": "changed_regions", "type": "u16", "offset": 20, "size": 2 },
+      { "name": "old_size", "type": "u32", "offset": 22, "size": 4 },
+      { "name": "new_size", "type": "u32", "offset": 26, "size": 4 },
+      { "name": "invariants_checked", "type": "u16", "offset": 30, "size": 2 },
+      { "name": "flags", "type": "u8", "offset": 32, "size": 1 },
+      { "name": "before_fingerprint", "type": "bytes", "offset": 33, "size": 8 },
+      { "name": "after_fingerprint", "type": "bytes", "offset": 41, "size": 8 },
+      { "name": "segment_changed_mask", "type": "u16", "offset": 49, "size": 2 },
+      { "name": "policy_flags", "type": "u32", "offset": 51, "size": 4 },
+      { "name": "journal_appends", "type": "u16", "offset": 55, "size": 2 },
+      { "name": "cpi_count", "type": "u8", "offset": 57, "size": 1 },
+      { "name": "phase", "type": "u8", "offset": 58, "size": 1 },
+      { "name": "validation_bundle_id", "type": "u16", "offset": 59, "size": 2 },
+      { "name": "compat_impact", "type": "u8", "offset": 61, "size": 1 },
+      { "name": "migration_flags", "type": "u8", "offset": 62, "size": 1 },
+      { "name": "failed_invariant_idx", "type": "u8", "offset": 63, "size": 1 },
+      { "name": "failed_error_code", "type": "u32", "offset": 64, "size": 4 },
+      { "name": "failure_stage", "type": "u8", "offset": 68, "size": 1 },
+      { "name": "reserved", "type": "bytes", "offset": 69, "size": 3 }
+    ]
+  },
+  "sourceCalls": {"handlers":[{"name":"require_allowance","sites":[],"unknowns":[{"expression":"as_account","guards":[],"reason":"method body unavailable","via":[]},{"expression":"control flow","guards":[],"reason":"unevaluated or conditional subtree","via":[]},{"expression":"with_chain","guards":[],"reason":"method body unavailable","via":[]}]},{"name":"require_release","sites":[],"unknowns":[{"expression":"as_account","guards":[],"reason":"method body unavailable","via":[]},{"expression":"control flow","guards":[],"reason":"unevaluated or conditional subtree","via":[]},{"expression":"with_chain","guards":[],"reason":"method body unavailable","via":[]}]}],"schema":"hopper.source-calls.v1"},
+  "toolingHints": []
+}

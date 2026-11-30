@@ -1,0 +1,32 @@
+{
+  "hopper": {
+    "elf_bytes": 1120,
+    "sha256": "697c6716551bebdaaf55a055073f7763793cd045c808841e8568f95118a4e461",
+    "compute_units_by_account_count": {
+      "1": 123,
+      "8": 123,
+      "32": 123,
+      "64": 123
+    }
+  },
+  "pinocchio": {
+    "elf_bytes": 744,
+    "sha256": "50c2c7b0ac2b4c930ec1da7b7ec36128e7e6e44058135dc8b8a52b8c47a1fea9",
+    "compute_units_by_account_count": {
+      "1": 120,
+      "8": 120,
+      "32": 120,
+      "64": 120
+    }
+  },
+  "quasar": {
+    "elf_bytes": 1864,
+    "sha256": "5d3b18b757e1c6061892fe8f61117f483c2b2a4a54c0aa297c38bf8a435b6d21",
+    "compute_units_by_account_count": {
+      "1": 116,
+      "8": 116,
+      "32": 116,
+      "64": 116
+    }
+  }
+}

@@ -1,0 +1,59 @@
+--- a/crates/hopper-macros-proc/src/state/index.rs
++++ b/crates/hopper-macros-proc/src/state/index.rs
+@@ -82,29 +82,7 @@
+         } else {
+             (quote!(load), quote!(load_mut))
+         };
+-        // A one-record group has a known page count and cannot alias another slot in the group.
+-        // The caller holds the page guard while the handler uses the typed field reference.
+-        let single_record = [false, true].map(|mutable| {
+-            let (method, load, guard, mode) = if mutable {
+-                (format_ident!("__hopper_write_one_{}", field), &write, quote!(RefMut), quote!(mut))
+-            } else {
+-                (format_ident!("__hopper_read_one_{}", field), &read, quote!(Ref), quote!())
+-            };
+-            quote! {
+-                #[doc(hidden)]
+-                pub fn #method<'guard, 'account: 'guard>(
+-                    storage: &'guard mut Option<::hopper::__runtime::#guard<'account, Self>>,
+-                    page: &'account ::hopper::prelude::AccountView<'account>,
+-                    program: &::hopper::prelude::Address, namespace: &::hopper::prelude::Address, id: u64,
+-                ) -> Result<&'guard #mode #elem, ::hopper::__runtime::ProgramError> {
+-                    let slot = Self::checked_index(page, program, namespace, id)?;
+-                    let state = storage.insert(Self::#load(page, program)?);
+-                    Ok(&#mode state.#field[slot])
+-                }
+-            }
+-        });
+         Ok(quote! {
+-            #(#single_record)*
+             pub const HOPPER_INDEX: Option<::hopper::hopper_schema::LayoutIndex> = Some(::hopper::hopper_schema::LayoutIndex {
+                 layout: Self::LAYOUT_MANIFEST.name, field: stringify!(#field), slots: #slots, lanes: #lanes,
+             });
+--- a/crates/hopper-macros-proc/src/record_borrows.rs
++++ b/crates/hopper-macros-proc/src/record_borrows.rs
+@@ -138,24 +138,6 @@
+                 Some((_, bytes)) => quote!(&::hopper::prelude::Address::new([#(#bytes),*])),
+                 None => quote!(#ctx.program_id()),
+             };
+-            if group.bindings.len() == 1 {
+-                let binding = &group.bindings[0];
+-                let (name, ns, id) = (&binding.name, &binding.namespace, &binding.id);
+-                let method = if binding.mutable {
+-                    format_ident!("__hopper_write_one_{}", group.field)
+-                } else {
+-                    format_ident!("__hopper_read_one_{}", group.field)
+-                };
+-                next = quote!({
+-                    let mut #storage = None;
+-                    let #name = #layout::#method(&mut #storage,
+-                        #pages.get(#cursor)?.ok_or(::hopper::__runtime::ProgramError::NotEnoughAccountKeys)?,
+-                        #owner, #ctx.accounts.#ns.key(), #id)?;
+-                    let #cursor = #cursor + 1;
+-                    #next
+-                });
+-                continue;
+-            }
+             let select = format_ident!("__hopper_access_{}", group.field);
+             let keys = group.bindings.iter().map(|r| {
+                 let (ns, id) = (&r.namespace, &r.id);

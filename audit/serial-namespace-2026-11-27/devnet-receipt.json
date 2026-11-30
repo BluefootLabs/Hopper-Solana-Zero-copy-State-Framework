@@ -1,0 +1,113 @@
+{
+  "cluster": "devnet",
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "program": "Ga9kcKJ2M5ror9Ui5hhRXiBQMt1innfHThKNMQFRG7Xn",
+  "elfSha256": "af09d88eba4b0da3fd0bf3f29947a9eb44cba982de1b772699cd34cccaf3bffb",
+  "elfBytes": 29760,
+  "namespace": "CntN4DMsPTQs8gmWBPLkjNf9KjmzvrFsHz4Z6HujYgXG",
+  "left": "JDj6NQukrnmKroTHi2U6yWemR214r8RxLDk7yJsJQXp6",
+  "right": "3jsvTrXnsMt86iLKi7rE16huCoUAickaJenrbUZPAqvp",
+  "finalAccountSlot": 527091823,
+  "sharedWriters": [],
+  "steps": {
+    "fund-operator": {
+      "signature": "3eVw3kt7h6EiFJETqrPfahBZaFDNDmMaWjSvdaezjdQ3ovpZPKBaYwSKXKMvJWQts5Tb3ZSUqAYWsGM9sLvcwGwv",
+      "slot": 527091612,
+      "error": null,
+      "cu": 150
+    },
+    "open": {
+      "signature": "5CdFQVWT5Mxcc6rssN4PQaNCuukZxoLtsyMhkqKcP8bhwQKYzLSL2BakB9TtCQ8KFNn67A9zXDd3sThPMSBkTPti",
+      "slot": 527091619,
+      "error": null,
+      "cu": 1509
+    },
+    "split-right": {
+      "signature": "WiqnPVMFL5jQY2unB6rhMKjX2SEaNp4rHrX3jskVduhy2th9aHakX4t5zhbPJgyzZR4rApgMwrCxxPBjrNAtCRb",
+      "slot": 527091624,
+      "error": null,
+      "cu": 1808
+    },
+    "split-left": {
+      "signature": "5Pb79nB4abXQS6siQjyoug5zgfFN8vP7d6beWMjwGM6LjFcqaCJ3g88AspCNfxc1nwXXvKvgptbtafhgD7puMbm",
+      "slot": 527091674,
+      "error": null,
+      "cu": 1808
+    },
+    "refuse-nonempty": {
+      "signature": "5r7n6FtPZKksAPQwzmj791v5fKKrHvXGGhTGoyhTCLXsgrDcXfnKaTgAgkXCPxh1rXDpvVbH6aiT8t92zLgngnhN",
+      "slot": 527091681,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 7904
+          }
+        ]
+      },
+      "cu": 674
+    },
+    "issue-right-first": {
+      "signature": "2RqXQqYBPLe8h2eU6i9b3967SRsdcBQZ6ZybhQnbkMARCgnoTEWN5xa2e8vqmEtexw8PGNwMQxArhP2f92HwHeMh",
+      "slot": 527091691,
+      "error": null,
+      "cu": 700,
+      "issued": [
+        8,
+        12
+      ]
+    },
+    "refuse-wrong-receiver": {
+      "signature": "5TPe2otwYKCFY1xkASKepxiy4iTtjF34oprXABTQVeE5HKeCwNJhedbqzi4CmESHqpUYWgyWyMuDKFCC4GNDkaxP",
+      "slot": 527091696,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 7905
+          }
+        ]
+      },
+      "cu": 673
+    },
+    "refill": {
+      "signature": "tFt1pWFRB6PcCGfPB8k6q1uyzufGLbynbCvPD4nH8VaEnY1KNNvY47vqMZS5UFWXEqpXzRDDnJNrJqbcabmKhNT",
+      "slot": 527091707,
+      "error": null,
+      "cu": 1146
+    },
+    "issue-left": {
+      "signature": "5kDeqQmRwVvP5syaNaysBUB8UMaicmcbeZnwp1Km5crSN1cJHDCi71so8CbCqVThsX6oYzw2Z7ormAZf8SvKN4LE",
+      "slot": 527091714,
+      "error": null,
+      "cu": 700,
+      "issued": [
+        0,
+        5
+      ]
+    },
+    "issue-right-refilled": {
+      "signature": "2QeYonPfXrdEnjvUVrgmPHgXFqEaXNJUPa7SHzAnPhWe8YbzuN1PqHYz6kWgdJA8pnjyR62mTnPhgxbVeRznV565",
+      "slot": 527091721,
+      "error": null,
+      "cu": 700,
+      "issued": [
+        5,
+        8
+      ]
+    },
+    "refuse-retry": {
+      "signature": "3MXWNB7HEAMpgKsKnbsdMxLgQYh7wxG7KmUo5aar3rQRnFU1WBZkHQQ1buhVDLQtt9ZjTHDsyDDKd24pN4ffnKAF",
+      "slot": 527091764,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 7902
+          }
+        ]
+      },
+      "cu": 464
+    }
+  }
+}

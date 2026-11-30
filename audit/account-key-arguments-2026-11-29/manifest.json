@@ -1,0 +1,175 @@
+{
+  "name": "hopper-record-quote",
+  "version": "0.1.0",
+  "description": "Quote an order using shared catalog pages and buyer-owned logical records",
+  "layouts": [
+    {
+      "name": "Catalog",
+      "disc": 100,
+      "version": 1,
+      "layoutId": "6a6e5e0a400615cb",
+      "totalSize": 80,
+      "hasDynamicTail": false,
+      "fieldCount": 1,
+      "fields": [
+        { "name": "prices", "type": "[WireU32;16]", "size": 64, "offset": 16, "intent": "custom" }
+      ],
+      "semanticFingerprint": "0158e0fc0ecc77a6"
+    },
+    {
+      "name": "Orders",
+      "disc": 101,
+      "version": 1,
+      "layoutId": "99fc3c669b7ab083",
+      "totalSize": 144,
+      "hasDynamicTail": false,
+      "fieldCount": 1,
+      "fields": [
+        { "name": "totals", "type": "[WireU64;16]", "size": 128, "offset": 16, "intent": "custom" }
+      ],
+      "semanticFingerprint": "cbca9129cc62f61e"
+    }
+  ],
+  "instructions": [
+    {
+      "name": "quote",
+      "tag": 0,
+      "discriminatorBytes": [0],
+      "args": [
+        { "name": "shop", "type": "Pubkey", "size": 32, "encoding": "fixed" },
+        { "name": "item", "type": "u64", "size": 8, "encoding": "fixed" },
+        { "name": "zone", "type": "u64", "size": 8, "encoding": "fixed" },
+        { "name": "order_id", "type": "u64", "size": 8, "encoding": "fixed" },
+        { "name": "quantity", "type": "u32", "size": 4, "encoding": "fixed" },
+        { "name": "limit", "type": "u64", "size": 8, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "buyer", "writable": false, "signer": true }
+      ],
+      "remainingAccountsMax": 3,
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "open_orders",
+      "tag": 2,
+      "discriminatorBytes": [2],
+      "args": [
+        { "name": "id", "type": "u64", "size": 8, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "buyer", "writable": true, "signer": true },
+        { "name": "page", "writable": true, "signer": false, "layoutRef": "Orders", "seeds": [
+          ":: hopper :: hopper_core :: placement :: INDEX_SEED",
+          "& < Orders > :: LAYOUT_ID",
+          "buyer.address().as_array()",
+          "& < Orders > :: index_location(id).0.to_le_bytes()"
+        ] },
+        { "name": "system_program", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "verify_buyer",
+      "tag": 5,
+      "discriminatorBytes": [5],
+      "args": [
+        { "name": "memo", "type": "HopperString<24>", "size": 26, "encoding": "boundedString", "maxLen": 24 },
+        { "name": "expected", "type": "Pubkey", "size": 32, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "buyer", "writable": false, "signer": true }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "events": [],
+  "policies": [],
+  "layoutMetadata": [],
+  "contexts": [
+    {
+      "name": "Buyer",
+      "accounts": [
+        { "name": "buyer", "kind": "Signer", "writable": false, "signer": true, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "quote",
+        "verify_buyer"
+      ],
+      "policies": [],
+      "receiptsExpected": false,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "OpenOrders",
+      "accounts": [
+        { "name": "buyer", "kind": "Signer", "writable": true, "signer": true, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "page", "kind": "Orders", "writable": true, "signer": false, "layoutRef": "Orders", "seeds": [
+          ":: hopper :: hopper_core :: placement :: INDEX_SEED",
+          "& < Orders > :: LAYOUT_ID",
+          "buyer.address().as_array()",
+          "& < Orders > :: index_location(id).0.to_le_bytes()"
+        ], "optional": false, "lifecycle": "init", "payer": "buyer", "initSpace": 144, "hasOne": [] },
+        { "name": "system_program", "kind": "Program", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "open_orders"
+      ],
+      "policies": [],
+      "receiptsExpected": true,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "compatRules": [],
+  "receiptSchema": {
+    "size": 72,
+    "legacySize": 64,
+    "fields": [
+      { "name": "layout_id", "type": "bytes", "offset": 0, "size": 8 },
+      { "name": "changed_fields", "type": "u64", "offset": 8, "size": 8 },
+      { "name": "changed_bytes", "type": "u32", "offset": 16, "size": 4 },
+      { "name": "changed_regions", "type": "u16", "offset": 20, "size": 2 },
+      { "name": "old_size", "type": "u32", "offset": 22, "size": 4 },
+      { "name": "new_size", "type": "u32", "offset": 26, "size": 4 },
+      { "name": "invariants_checked", "type": "u16", "offset": 30, "size": 2 },
+      { "name": "flags", "type": "u8", "offset": 32, "size": 1 },
+      { "name": "before_fingerprint", "type": "bytes", "offset": 33, "size": 8 },
+      { "name": "after_fingerprint", "type": "bytes", "offset": 41, "size": 8 },
+      { "name": "segment_changed_mask", "type": "u16", "offset": 49, "size": 2 },
+      { "name": "policy_flags", "type": "u32", "offset": 51, "size": 4 },
+      { "name": "journal_appends", "type": "u16", "offset": 55, "size": 2 },
+      { "name": "cpi_count", "type": "u8", "offset": 57, "size": 1 },
+      { "name": "phase", "type": "u8", "offset": 58, "size": 1 },
+      { "name": "validation_bundle_id", "type": "u16", "offset": 59, "size": 2 },
+      { "name": "compat_impact", "type": "u8", "offset": 61, "size": 1 },
+      { "name": "migration_flags", "type": "u8", "offset": 62, "size": 1 },
+      { "name": "failed_invariant_idx", "type": "u8", "offset": 63, "size": 1 },
+      { "name": "failed_error_code", "type": "u32", "offset": 64, "size": 4 },
+      { "name": "failure_stage", "type": "u8", "offset": 68, "size": 1 },
+      { "name": "reserved", "type": "bytes", "offset": 69, "size": 3 }
+    ]
+  },
+  "indexes": [{"layout":"Catalog","field":"prices","scheme":"hopper-index-v1","slots":16,"lanes":1},{"layout":"Orders","field":"totals","scheme":"hopper-index-v1","slots":16,"lanes":4}],
+  "sourceCalls": {"handlers":[{"accountKeyForm":{"argument":"shop","tag":4},"name":"quote","recordGroups":[{"bindings":[{"id":"item","name":"unit","namespace":{"argument":"shop"},"writable":false}],"field":"prices","layout":"Catalog","ownerProgram":"CQ5hfvqgz8zq5uQB76h51atbVpMSS7qsYezFhp3VYywq"},{"bindings":[{"id":"zone","name":"shipping","namespace":{"argument":"shop"},"writable":false}],"field":"prices","layout":"Catalog","ownerProgram":"5EUs3Q13owixUbjaMpE37DkB9sNqEdGr97DezYthGAkC"},{"bindings":[{"id":"order_id","name":"total","namespace":"buyer","writable":true}],"field":"totals","layout":"Orders","ownerProgram":"self"}],"sites":[],"unknowns":[{"expression":"get","guards":[],"reason":"method body unavailable","via":[]},{"expression":"u64 :: from","guards":[],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"Err","guards":[{"branch":"then","condition":"amount > limit"}],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"set","guards":[],"reason":"method body unavailable","via":[]},{"expression":"Ok","guards":[],"reason":"callee body unavailable or ambiguous","via":[]}]},{"name":"open_orders","sites":[],"unknowns":[{"expression":"init_page","guards":[],"reason":"method body unavailable","via":[]}]},{"accountKeyForm":{"argument":"expected","tag":6},"name":"verify_buyer","sites":[],"unknowns":[{"expression":"control flow","guards":[],"reason":"unevaluated or conditional subtree","via":[]},{"expression":"Err","guards":[{"branch":"then","condition":"ctx.accounts.buyer.key() != & expected || memo.as_str() ? .is_empty()"}],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"remaining_accounts","guards":[],"reason":"method body unavailable","via":[]},{"expression":"is_empty","guards":[],"reason":"method body unavailable","via":[]},{"expression":"Err","guards":[{"branch":"then","condition":"! ctx.remaining_accounts().is_empty()"}],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"Ok","guards":[],"reason":"callee body unavailable or ambiguous","via":[]}]}],"schema":"hopper.source-calls.v5"},
+  "toolingHints": []
+}

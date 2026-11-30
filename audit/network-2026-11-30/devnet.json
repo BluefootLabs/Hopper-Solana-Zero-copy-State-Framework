@@ -1,0 +1,94 @@
+{
+  "schema": "hopper.feature-gates.v1",
+  "cluster": "devnet",
+  "rpc": "https://api.devnet.solana.com",
+  "genesis_hash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "commitment": "finalized",
+  "observed_slot": 527956353,
+  "required": [],
+  "requirements_met": true,
+  "gates": [
+    {
+      "name": "SIMD-0321",
+      "pubkey": "5xXZc66h4UdB6Yq7FzdBxBiRAFMMScMLwHxk2QZDaNZL",
+      "description": "r2 instruction-data pointer",
+      "status": "active",
+      "activated_at": 446688000
+    },
+    {
+      "name": "SIMD-0339",
+      "pubkey": "H6iVbVaDZgDphcPbcZwc5LoznMPWQfnJ1AM7L1xzqvt5",
+      "description": "CPI account-info limit of 255",
+      "status": "active",
+      "activated_at": 435456000
+    },
+    {
+      "name": "SIMD-0385",
+      "pubkey": "txv1aq4pp281K9um3tnPgkfX8UqtFT6wcVW3hNezGLL",
+      "description": "transaction v1 envelope; legacy/v0 remain 1232 bytes",
+      "status": "active",
+      "activated_at": 492480000
+    },
+    {
+      "name": "SIMD-0449",
+      "pubkey": "ptr9umikaeAS7ZBBp2fsfRhie16F1V2jCKA2y6gXNAK",
+      "description": "direct account-pointer table",
+      "status": "active",
+      "activated_at": 474768000
+    },
+    {
+      "name": "SIMD-0459",
+      "pubkey": "EDGMC5kxFxGk4ixsNkGt8bW7QL5hDMXnbwaZvYMwNfzF",
+      "description": "syscall parameter address restrictions",
+      "status": "active",
+      "activated_at": 462240000
+    },
+    {
+      "name": "SIMD-0460",
+      "pubkey": "7VgiehxNxu53KdxgLspGQY8myE6f7UokaWa4jsGcaSz",
+      "description": "virtual address-space adjustments",
+      "status": "active",
+      "activated_at": 463536000
+    },
+    {
+      "name": "SBPF-v3",
+      "pubkey": "5cC3foj77CWun58pC51ebHFUWavHWKarWyR5UUik7dnC",
+      "description": "SBPF v3 deployment and execution",
+      "status": "active",
+      "activated_at": 461808000
+    },
+    {
+      "name": "SIMD-0500",
+      "pubkey": "B8JJXCy5amZyWG9r7EnUYLwzXSXTxG7GZ1qZ1qggo83g",
+      "description": "disable deployment of SBPF v0/v1/v2",
+      "status": "not_present"
+    },
+    {
+      "name": "SIMD-0512",
+      "pubkey": "s512oDwgx8hjMnaQjXfqqrZroVj4HvC6TkN3iSSWXCh",
+      "description": "SHA-512 syscall",
+      "status": "active",
+      "activated_at": 471744000
+    },
+    {
+      "name": "SIMD-0049",
+      "pubkey": "5TuppMutoyzhUSfuYdhgzD47F92GL1g89KpCZQKqedxP",
+      "description": "remaining-compute-units syscall",
+      "status": "not_present"
+    },
+    {
+      "name": "SIMD-0194",
+      "pubkey": "rent6iVy6PDoViPBeJ6k5EJQrkj62h7DPyLbWGHwjrC",
+      "description": "deprecate rent exemption threshold",
+      "status": "active",
+      "activated_at": 441936000
+    },
+    {
+      "name": "account-data-direct-mapping",
+      "pubkey": "CR3dVN2Yoo95Y96kLSTaziWDAQT2MNEpiWh5cqVq2pNE",
+      "description": "direct mapping of account data",
+      "status": "active",
+      "activated_at": 463968000
+    }
+  ]
+}
