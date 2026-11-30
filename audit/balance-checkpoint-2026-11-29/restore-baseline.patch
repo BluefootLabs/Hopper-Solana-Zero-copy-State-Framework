@@ -1,0 +1,26 @@
+--- a/crates/hopper-native/src/address.rs
++++ b/crates/hopper-native/src/address.rs
+@@ -181,11 +181,6 @@
+ /// Usage: `const MY_ADDR: Address = address!("11111111111111111111111111111111");`
+ #[macro_export]
+ macro_rules! address {
+-    ( $literal:literal ) => {
+-        const {
+-            $crate::address::Address::new_from_array($crate::address::decode_base58_32($literal))
+-        }
+-    };
+     ( $literal:expr ) => {
+         $crate::address::Address::new_from_array($crate::address::decode_base58_32($literal))
+     };
+--- a/crates/hopper-runtime/src/lib.rs
++++ b/crates/hopper-runtime/src/lib.rs
+@@ -217,9 +217,6 @@
+ /// Compile-time base58 address literal.
+ #[macro_export]
+ macro_rules! address {
+-    ( $literal:literal ) => {
+-        const { $crate::Address::new_from_array($crate::__decode_base58_32($literal)) }
+-    };
+     ( $literal:expr ) => {
+         $crate::Address::new_from_array($crate::__decode_base58_32($literal))
+     };

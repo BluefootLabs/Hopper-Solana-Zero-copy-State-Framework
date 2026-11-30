@@ -1,0 +1,240 @@
+{
+  "identity": {
+    "cluster": "devnet",
+    "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+    "program": "H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY",
+    "elfSha256": "48d7d73b601dc1e268ef38faf377ae92b30c0c4d4c7ddc575d44926f53626b2d",
+    "payer": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+    "authority": "5znbXFsynyh9dDr5SrUYEtMavxiqZrbWN5fgnLirB9EV",
+    "vault": "9jseRgdWXV9u5xn9umn6ZXgGDiGu1matJ8YXyQSisNsL"
+  },
+  "deploymentSlot": 527224354,
+  "initial": {
+    "vault": null,
+    "authorityLamports": 20000000
+  },
+  "steps": [
+    {
+      "label": "initialize",
+      "signature": "2mRE1BuMaRQ6fTk1Nj7CYsf7YdUA5FwAxio5XUykg7tpQUz2eDtq8aWYmQ85yCJ1vgyU6gUBV6hck9yz24AzFj3C",
+      "slot": 527224566,
+      "error": null,
+      "units": 1691,
+      "fee": 15000,
+      "after": {
+        "vault": {
+          "dataSha256": "9f4d5a5cf238cf3957cf6fbd2e7df1abbea78b03d77997e97c77b3cd135a642d",
+          "lamports": 1036320,
+          "count": 0,
+          "balance": 0
+        },
+        "authorityLamports": 18963680
+      },
+      "logs": [
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 1691 of 200000 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success"
+      ]
+    },
+    {
+      "label": "ordinary-bump",
+      "signature": "5917rihaX5JqTf347h6hnDqsstotzAZG2q6fWVDsbKwx4kNVuUeir72DoERpMno4bD6PC16njmB6QFui7GDSC5Xc",
+      "slot": 527224575,
+      "error": null,
+      "units": 725,
+      "fee": 10000,
+      "after": {
+        "vault": {
+          "dataSha256": "0f038f220789ab0a8594be68face8fda543ae7ed856429ccc4db3628a9bc36c6",
+          "lamports": 1036320,
+          "count": 1,
+          "balance": 0
+        },
+        "authorityLamports": 18963680
+      },
+      "logs": [
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program data: egEAAQEAAACATAAAAA==",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 725 of 200000 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success"
+      ]
+    },
+    {
+      "label": "checked-bump",
+      "signature": "5xMyyCdwBq9hhEHALJCzj4z3rhXcsMRs3SCJDXGbDeLu8tGHn2ycnCe8utktPEqceqQZpz985ShygUrZb6Zzwhmw",
+      "slot": 527224584,
+      "error": null,
+      "units": 757,
+      "fee": 10000,
+      "after": {
+        "vault": {
+          "dataSha256": "be0329a254e3fbb638e73fbe8893adac470bf9d1c9cebb20aba540b829947bb0",
+          "lamports": 1036320,
+          "count": 2,
+          "balance": 0
+        },
+        "authorityLamports": 18963680
+      },
+      "logs": [
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program data: egEAAQEAAACATAAAAA==",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 757 of 200000 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success"
+      ]
+    },
+    {
+      "label": "wrong-bump",
+      "signature": "4gCTRfAsEHLmiqayX1ZeGmcapifz4tCHTV4cfBBhusDaipXa12JRkBscFPLPv6twWWbUSJYbnydMCgoH5XRH3mcW",
+      "slot": 527224592,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidAccountData"
+        ]
+      },
+      "units": 280,
+      "fee": 10000,
+      "after": {
+        "vault": {
+          "dataSha256": "be0329a254e3fbb638e73fbe8893adac470bf9d1c9cebb20aba540b829947bb0",
+          "lamports": 1036320,
+          "count": 2,
+          "balance": 0
+        },
+        "authorityLamports": 18963680
+      },
+      "logs": [
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 280 of 200000 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY failed: invalid account data for instruction"
+      ]
+    },
+    {
+      "label": "ordinary-deposit",
+      "signature": "e73pDWzV8kbDjK7yo9d389gMaTW3Hp6aFbfXRQfPhGgWT3FACQcFEcFe7MDUvv3uzcx9F1tLNXmNYVHBUcpW3S1",
+      "slot": 527224609,
+      "error": null,
+      "units": 1946,
+      "fee": 10000,
+      "after": {
+        "vault": {
+          "dataSha256": "3ca91ee04b60d37da9416973a3545556f6dbc4e38f1d2d3e430d0fd7b31c7d6a",
+          "lamports": 1036331,
+          "count": 3,
+          "balance": 11
+        },
+        "authorityLamports": 18963669
+      },
+      "logs": [
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program data: AQ== CwAAAAAAAAALAAAAAAAAAAMAAAAhz2wfAAAAAA==",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 1946 of 200000 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success"
+      ]
+    },
+    {
+      "label": "checked-deposit",
+      "signature": "2jHuYEkfKTZjjoy1HX2WNkirQ8Ub29J8p8FxRZZQ4XasgLtRCgyTFANJoXXP2yh4GwAPLWzntgY3d9hj4sFfJRbd",
+      "slot": 527224618,
+      "error": null,
+      "units": 2022,
+      "fee": 10000,
+      "after": {
+        "vault": {
+          "dataSha256": "fcc2aadf8deb77f3ad0ac35c726a424eea6c12b98f7ea16e784ec9e3c3edcdf1",
+          "lamports": 1036342,
+          "count": 4,
+          "balance": 22
+        },
+        "authorityLamports": 18963658
+      },
+      "logs": [
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program data: AQ== CwAAAAAAAAAWAAAAAAAAAAQAAAAqz2wfAAAAAA==",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 2022 of 200000 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success"
+      ]
+    },
+    {
+      "label": "wrong-deposit",
+      "signature": "3nzqxUR8tyD6MweHkysiv8fgdk7Ac5UrtvQ6AGJeNerMtJUNiN4PJuQpaJq7SKQ2qkYuyM3H39RrwJBwSdYoKmQP",
+      "slot": 527224640,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidAccountData"
+        ]
+      },
+      "units": 2025,
+      "fee": 10000,
+      "after": {
+        "vault": {
+          "dataSha256": "fcc2aadf8deb77f3ad0ac35c726a424eea6c12b98f7ea16e784ec9e3c3edcdf1",
+          "lamports": 1036342,
+          "count": 4,
+          "balance": 22
+        },
+        "authorityLamports": 18963658
+      },
+      "logs": [
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program 11111111111111111111111111111111 invoke [2]",
+        "Program 11111111111111111111111111111111 success",
+        "Program data: AQ== CwAAAAAAAAAhAAAAAAAAAAUAAABAz2wfAAAAAA==",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 2025 of 200000 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY failed: invalid account data for instruction"
+      ]
+    },
+    {
+      "label": "later-instruction",
+      "signature": "2x5akPTZvemRoXN5m4arYLrbLonmy2Td16DRpWq7oc2SGtKBv5i62J9aNkUJw3K6vqdvxkMdCKnL9vYCJotBocG9",
+      "slot": 527224651,
+      "error": null,
+      "units": 1482,
+      "fee": 10000,
+      "after": {
+        "vault": {
+          "dataSha256": "59839d9eb5fcfcf1982bd5e7f9eaef52276e1fafd0234bd33e6db0a47be3e0ae",
+          "lamports": 1036342,
+          "count": 6,
+          "balance": 22
+        },
+        "authorityLamports": 18963658
+      },
+      "logs": [
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program data: egEAAQEAAACATAAAAA==",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 757 of 400000 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program data: egEAAQEAAACATAAAAA==",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 725 of 399243 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success"
+      ]
+    },
+    {
+      "label": "close",
+      "signature": "5nNCy2oDm3ng3FYLGvjgMbNtHRxPBCzGcVYRpuedGdKSohnqED4DVsvCeWc4FHuPLDUmwRKywcAYgFFBihjjeZnq",
+      "slot": 527224660,
+      "error": null,
+      "units": 258,
+      "fee": 10000,
+      "after": {
+        "vault": null,
+        "authorityLamports": 20000000
+      },
+      "logs": [
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY invoke [1]",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY consumed 258 of 200000 compute units",
+        "Program H53cXnuFADLK6SUjjFK24FoTH8Qn1WveWDWr48kg2ddY success"
+      ]
+    }
+  ],
+  "finalized": true
+}

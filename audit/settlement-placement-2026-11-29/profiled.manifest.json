@@ -1,0 +1,162 @@
+{
+  "name": "hopper-record-ledger",
+  "version": "0.1.0",
+  "description": "One ledger settlement over logical records on one or several Solana pages",
+  "layouts": [
+    {
+      "name": "Book",
+      "disc": 98,
+      "version": 1,
+      "layoutId": "6cd6d37c337f2f6b",
+      "totalSize": 144,
+      "hasDynamicTail": false,
+      "fieldCount": 1,
+      "fields": [
+        { "name": "balances", "type": "[WireU64;16]", "size": 128, "offset": 16, "intent": "custom" }
+      ],
+      "semanticFingerprint": "99adf330dfac8157"
+    }
+  ],
+  "instructions": [
+    {
+      "name": "open",
+      "tag": 0,
+      "discriminatorBytes": [0],
+      "args": [
+        { "name": "id", "type": "u64", "size": 8, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "issuer", "writable": true, "signer": true },
+        { "name": "page", "writable": true, "signer": false, "layoutRef": "Book", "seeds": [
+          ":: hopper :: hopper_core :: placement :: INDEX_SEED",
+          "& < Book > :: LAYOUT_ID",
+          "issuer.address().as_array()",
+          "& < Book > :: index_location(id).0.to_le_bytes()"
+        ] },
+        { "name": "system_program", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "issue",
+      "tag": 1,
+      "discriminatorBytes": [1],
+      "args": [
+        { "name": "id", "type": "u64", "size": 8, "encoding": "fixed" },
+        { "name": "amount", "type": "u64", "size": 8, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "issuer", "writable": false, "signer": true }
+      ],
+      "remainingAccountsMax": 1,
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "settle",
+      "tag": 2,
+      "discriminatorBytes": [2],
+      "args": [
+        { "name": "from_id", "type": "u64", "size": 8, "encoding": "fixed" },
+        { "name": "to_id", "type": "u64", "size": 8, "encoding": "fixed" },
+        { "name": "fee_id", "type": "u64", "size": 8, "encoding": "fixed" },
+        { "name": "amount", "type": "u64", "size": 8, "encoding": "fixed" },
+        { "name": "fee", "type": "u64", "size": 8, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "issuer", "writable": false, "signer": true }
+      ],
+      "remainingAccountsMax": 3,
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "events": [],
+  "policies": [],
+  "layoutMetadata": [],
+  "contexts": [
+    {
+      "name": "Open",
+      "accounts": [
+        { "name": "issuer", "kind": "Signer", "writable": true, "signer": true, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "page", "kind": "Book", "writable": true, "signer": false, "layoutRef": "Book", "seeds": [
+          ":: hopper :: hopper_core :: placement :: INDEX_SEED",
+          "& < Book > :: LAYOUT_ID",
+          "issuer.address().as_array()",
+          "& < Book > :: index_location(id).0.to_le_bytes()"
+        ], "optional": false, "lifecycle": "init", "payer": "issuer", "initSpace": 144, "hasOne": [] },
+        { "name": "system_program", "kind": "Program", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "open"
+      ],
+      "policies": [],
+      "receiptsExpected": true,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "Ledger",
+      "accounts": [
+        { "name": "issuer", "kind": "Signer", "writable": false, "signer": true, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "issue",
+        "settle"
+      ],
+      "policies": [],
+      "receiptsExpected": false,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "compatRules": [],
+  "receiptSchema": {
+    "size": 72,
+    "legacySize": 64,
+    "fields": [
+      { "name": "layout_id", "type": "bytes", "offset": 0, "size": 8 },
+      { "name": "changed_fields", "type": "u64", "offset": 8, "size": 8 },
+      { "name": "changed_bytes", "type": "u32", "offset": 16, "size": 4 },
+      { "name": "changed_regions", "type": "u16", "offset": 20, "size": 2 },
+      { "name": "old_size", "type": "u32", "offset": 22, "size": 4 },
+      { "name": "new_size", "type": "u32", "offset": 26, "size": 4 },
+      { "name": "invariants_checked", "type": "u16", "offset": 30, "size": 2 },
+      { "name": "flags", "type": "u8", "offset": 32, "size": 1 },
+      { "name": "before_fingerprint", "type": "bytes", "offset": 33, "size": 8 },
+      { "name": "after_fingerprint", "type": "bytes", "offset": 41, "size": 8 },
+      { "name": "segment_changed_mask", "type": "u16", "offset": 49, "size": 2 },
+      { "name": "policy_flags", "type": "u32", "offset": 51, "size": 4 },
+      { "name": "journal_appends", "type": "u16", "offset": 55, "size": 2 },
+      { "name": "cpi_count", "type": "u8", "offset": 57, "size": 1 },
+      { "name": "phase", "type": "u8", "offset": 58, "size": 1 },
+      { "name": "validation_bundle_id", "type": "u16", "offset": 59, "size": 2 },
+      { "name": "compat_impact", "type": "u8", "offset": 61, "size": 1 },
+      { "name": "migration_flags", "type": "u8", "offset": 62, "size": 1 },
+      { "name": "failed_invariant_idx", "type": "u8", "offset": 63, "size": 1 },
+      { "name": "failed_error_code", "type": "u32", "offset": 64, "size": 4 },
+      { "name": "failure_stage", "type": "u8", "offset": 68, "size": 1 },
+      { "name": "reserved", "type": "bytes", "offset": 69, "size": 3 }
+    ]
+  },
+  "indexes": [{"layout":"Book","field":"balances","pageMask":4,"scheme":"hopper-index-mask-v1","slots":16,"lanes":2}],
+  "sourceCalls": {"handlers":[{"name":"open","sites":[],"unknowns":[{"expression":"init_page","guards":[],"reason":"method body unavailable","via":[]}]},{"name":"issue","recordBorrows":{"bindings":[{"id":"id","name":"balance","namespace":"issuer"}],"field":"balances","layout":"Book"},"sites":[],"unknowns":[{"expression":"checked_add_assign","guards":[],"reason":"method body unavailable","via":[]}]},{"name":"settle","recordBorrows":{"bindings":[{"id":"from_id","name":"source","namespace":"issuer"},{"id":"to_id","name":"recipient","namespace":"issuer"},{"id":"fee_id","name":"fees","namespace":"issuer"}],"field":"balances","layout":"Book"},"sites":[],"unknowns":[{"expression":"checked_sub","guards":[],"reason":"method body unavailable","via":[]},{"expression":"ok_or","guards":[],"reason":"method body unavailable","via":[]},{"expression":"checked_sub_assign","guards":[],"reason":"method body unavailable","via":[]},{"expression":"checked_add_assign","guards":[],"reason":"method body unavailable","via":[]}]}],"schema":"hopper.source-calls.v1"},
+  "toolingHints": []
+}

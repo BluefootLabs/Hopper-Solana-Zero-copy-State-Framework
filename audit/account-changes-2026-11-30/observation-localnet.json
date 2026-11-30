@@ -1,0 +1,683 @@
+{
+  "genesis": "8C6Dqs5UR4zFc4VWKXPLESyVuDKFi4HCRQDvG61o18MP",
+  "version": {
+    "feature-set": 2681577653,
+    "solana-core": "4.4.2"
+  },
+  "program": "6HoPgEw5R8oEGNyVKTM1qfynrbJ9MeTXp2KcVMTjJBVp",
+  "payer": "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+  "mint": "8VthY4NiNMMZB6iZXCLWxkvc8RVodGS3ekJHVweUimtW",
+  "left": "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi",
+  "right": "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5",
+  "nativeRecipient": "GcCqBFk1nrZhxD6nWE1S1QugijgqffSVE5LGy47h2osK",
+  "memoryId": 111,
+  "memory": "6ipfQkYZg93DE3guJ6ggrYi4SNEu7Qr58MenUE5phHhQ",
+  "programs": {
+    "6HoPgEw5R8oEGNyVKTM1qfynrbJ9MeTXp2KcVMTjJBVp": "8dd733606e2e4a888c83df4260251fbe0dab0d3e3f4943f18cadfecdafbffcee",
+    "L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95": "a89179ae024ac36aa5fc308251caa84cd0a3390ae66d8523514004a86d5148bb",
+    "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA": "8190d3f7ceb6cb7a7a8d8924bff89f9f611e15ce1f806f2b6237f3311a98f697",
+    "7sR7RJuJUAMibPodbVirkuScyvUXXHzNnF6a4a1dkvqj": "cd7477f700bc60b97c1542e7ce37f36f1d90defdd81d092967e55ff94fa14f43"
+  },
+  "transactions": [
+    {
+      "name": "initialize mint",
+      "signature": "65zwMSaRWfAohFuTHAa7o45WwHE7QMatnuBzm58pLfASJ3gErm4R5dYNzQhUMzrHr4WYwJsaJgUFZjQM2Hx6Xyhz",
+      "slot": 34,
+      "cu": 352,
+      "fee": 10000,
+      "bytes": 392,
+      "err": null,
+      "wireBase64": "Av5lV4tSHDYBNS/UY7axEzFm+ZERLcQMiDZ6ShtvlTSweTKc1IFG+JzK6BjvrT8xk03h3C50YyJYjWKXoQZaoQlwsXIJyto4bIYmZJcFshqJn8bHGBPjnrgkOiJVL1FX7v7A8NBKElonU+6ss7i3ahU8GmI1MTpM7pIZAa6NmHIBgAIAAgQl2vwlVbf9VXNNZzh25RRRYafd4e0k3c/FoOPmsJ74KW9ohvpUi2WYZn7sR5Y2QnfStrZaUTm6SBKvli9SdBSTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAG3fbh12Whk9nL4UbO63msHLSF7V9bN5E6jPWFfv8AqWBZJvE3TnVGrFDoTYJCz2FrKoHG+8ggb4qKPjfV4SKeAgICAAE0AAAAAGBNFgAAAAAAUgAAAAAAAAAG3fbh12Whk9nL4UbO63msHLSF7V9bN5E6jPWFfv8AqQMBASMUACXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpAAA=",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "8VthY4NiNMMZB6iZXCLWxkvc8RVodGS3ekJHVweUimtW"
+      ],
+      "after": null
+    },
+    {
+      "name": "initialize holdings",
+      "signature": "35JJLxELhfNT2miB3km2r7SNm5xk1zqHwt2NECJdeAfwbNPBBtiDLzbg2dR7H5ThS3wzQqQoPobvbPWANBPX1BTY",
+      "slot": 38,
+      "cu": 766,
+      "fee": 15000,
+      "bytes": 614,
+      "err": null,
+      "wireBase64": "A2e9m2SZQ8I/5dV32N/rYCUMOg8/Zr4FdxPdQAJykWk2z+X48Sur6WCxQCqID4wdkc/tJB8j1tT25xn/Dvcn2wuy1t9ufTZ/YlLMHqhAZGhIi3mCOXDjGu0//Vwm5RRLwWegIIiNwQ/2t47Nicn/koqcQ/NhVR8YMNbWm/6CJxcCEY1Ii0V5ncWyikowhpcBu6fGJANNNo/+mqyH3a49w0XvxSEYl4jvc1z7a/gq1i43tHvAIN63v7pyj3C0yzYhDIADAAMGJdr8JVW3/VVzTWc4duUUUWGn3eHtJN3PxaDj5rCe+CnD5AJ1A0aqMyvsePH4OlUuS8wXMuysQWOr8BLT1XU3BQNUMyO6SDAz2PcupQW4Zx4qUQpB0aAO2kwfC5jBCxfyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAG3fbh12Whk9nL4UbO63msHLSF7V9bN5E6jPWFfv8AqW9ohvpUi2WYZn7sR5Y2QnfStrZaUTm6SBKvli9SdBSTCFmIiHaTf9Evhc/n2X8sy2n6+4suaA1+ncE237KUj/gEAwIAATQAAAAA8B0fAAAAAAClAAAAAAAAAAbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpBAIBBSESJdr8JVW3/VVzTWc4duUUUWGn3eHtJN3PxaDj5rCe+CkDAgACNAAAAADwHR8AAAAAAKUAAAAAAAAABt324ddloZPZy+FGzut5rBy0he1fWzeROoz1hX7/AKkEAgIFIRIl2vwlVbf9VXNNZzh25RRRYafd4e0k3c/FoOPmsJ74KQA=",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5"
+      ],
+      "after": null
+    },
+    {
+      "name": "fund balances",
+      "signature": "8T2P7hqVt1a4PwnhSHnXhTCk4vop9jL9NWBtiqXJJduBBUMAXvek7RWuMnUP2H1rPD9Fv2H9SfHRts9yv1YCTRB",
+      "slot": 39,
+      "cu": 456,
+      "fee": 5000,
+      "bytes": 377,
+      "err": null,
+      "wireBase64": "AQZsaCrsEmjEB0lz+6mqMhzAgFmOBo6WUk+/P+3biX9yxtwBNs+Kxf5/W2dbjg7jB/IKJYO357BsPGoTIMKRjwqAAQACByXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpb2iG+lSLZZhmfuxHljZCd9K2tlpRObpIEq+WL1J0FJPD5AJ1A0aqMyvsePH4OlUuS8wXMuysQWOr8BLT1XU3BQNUMyO6SDAz2PcupQW4Zx4qUQpB0aAO2kwfC5jBCxfy5+QCV+jHh++yivLxzDodSADu30hHvihMNcVDwdUMYgYG3fbh12Whk9nL4UbO63msHLSF7V9bN5E6jPWFfv8AqQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAu15dekGqYGZnIyS5HATGGasWYczdlIXXdV0aqlpwNsADBQMBAgAKDugDAAAAAAAAAAUDAQMACg4ZAAAAAAAAAAAGAgAEDAIAAACAhB4AAAAAAAA=",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "8VthY4NiNMMZB6iZXCLWxkvc8RVodGS3ekJHVweUimtW",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5",
+        "GcCqBFk1nrZhxD6nWE1S1QugijgqffSVE5LGy47h2osK"
+      ],
+      "after": [
+        1000,
+        25,
+        1025,
+        2000000
+      ]
+    },
+    {
+      "name": "create memory",
+      "signature": "yKKm2ErBUtPnVmB1SbULQdEqGQdfhggVSJE9odgkfjicdQcdpdbNcUojehKniNcZxEnnvm9wgXrKzSiDYYVwgdU",
+      "slot": 42,
+      "cu": 8583,
+      "fee": 5000,
+      "bytes": 309,
+      "err": null,
+      "wireBase64": "ATCQkQQiZ4UjM4BRPvitVYDi5oQIKzXU+6jMAoOcNaiE+uh7w3MwjcLaP+/D8QUfAxM7FK/0R/XtRZB/ApIVcA+AAQADBSXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpVQEjwOYJi5z/F9ZD+bcp1GTiJXZv2VaH7T64pOD58dcE3615Yv+x3ZJdCp+15tAM5hlbqLs6kf0H75hgxel7uAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1QzI7pIMDPY9y6lBbhnHipRCkHRoA7aTB8LmMELF/JZfAIqppL5mxuALwonNdNt7r3mMFG7gf4rilk4+UKPkAICBQIDAAEECQBv/gAAQAAIAAICAQQXBAABAEAGAAAAAAAAAAAAAAAAAAAAAAAA",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "6ipfQkYZg93DE3guJ6ggrYi4SNEu7Qr58MenUE5phHhQ"
+      ],
+      "after": [
+        1000,
+        25,
+        1025,
+        2000000
+      ]
+    },
+    {
+      "name": "stored transfers",
+      "signature": "4qUR2Ji1MHXUfL8uuMBsP5kRQxpnCujGMHmDvKmUKoYAu1K82hkU8jhqSrM9Z6KQBoY4X22WjHLcvz87kAwE3d6q",
+      "slot": 43,
+      "cu": 5514,
+      "fee": 5000,
+      "bytes": 456,
+      "err": null,
+      "wireBase64": "Ab/aGxRHMKcSn6OodOjHNbxqoF0WitcJHLAUi+fEXQZHeelrKl9TOgcjOquG3gpJ4thHlJEdyugiStLqeQrV3AKAAQAECCXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpVQEjwOYJi5z/F9ZD+bcp1GTiJXZv2VaH7T64pOD58dcDVDMjukgwM9j3LqUFuGceKlEKQdGgDtpMHwuYwQsX8sPkAnUDRqozK+x48fg6VS5LzBcy7KxBY6vwEtPVdTcFBN+teWL/sd2SXQqftebQDOYZW6i7OpH9B++YYMXpe7gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpb2iG+lSLZZhmfuxHljZCd9K2tlpRObpIEq+WL1J0FJNQcWNY/pM2jNWh33IshXQ//nWeR1FCNIg674xA+MszpgUEBQQFAAECCQBv/gAAQAAIAAYEAwcCAAoMCQAAAAAAAAAABgQCBwIACgwBAAAAAAAAAAAGBAIHAwAKDAIAAAAAAAAAAAQCAQIXBAABAEAGBwAAAAAAAAAAAAAAAAAAAAAA",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "6ipfQkYZg93DE3guJ6ggrYi4SNEu7Qr58MenUE5phHhQ",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi"
+      ],
+      "after": [
+        993,
+        32,
+        1025,
+        2000000
+      ]
+    },
+    {
+      "name": "reconstructed transfers",
+      "signature": "4Buy4pu5bCE5BJU8ayQ5u975B5L9cRnpJrxHVSMANouxE8kzWGWiu4BAmRexCpmTdq4U5KswVec1fnkqrtBq5Ur1",
+      "slot": 44,
+      "cu": 1595,
+      "fee": 5000,
+      "bytes": 464,
+      "err": null,
+      "wireBase64": "AZ92TtLqA41cWhTjqT1ArJGUwYwFYz933RNc4NWKNbvbLcFNh4RjDzvP7dMtvJU16r6tYqP7IFOZ3uO38CkutQaAAQAEByXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpw+QCdQNGqjMr7Hjx+DpVLkvMFzLsrEFjq/AS09V1NwUDVDMjukgwM9j3LqUFuGceKlEKQdGgDtpMHwuYwQsX8gbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpb2iG+lSLZZhmfuxHljZCd9K2tlpRObpIEq+WL1J0FJNOmC6Y2Emz9qzUrkjykIA2iwIntHveu6bAgkZueJqTdwan1RcYe9FmNdrUBFX9wsDBJMaPIVZ1pdu6y18IAAAAYCshsc2hXlqXFw51yA5cTqGj8iFADadFfxUNlGWr72gEAwQBBAIACgwJAAAAAAAAAAADBAIEAgAKDAEAAAAAAAAAAAMEAgQBAAoMAgAAAAAAAAAABQEGUQEDVDMjukgwM9j3LqUFuGceKlEKQdGgDtpMHwuYwQsX8m9ohvpUi2WYZn7sR5Y2QnfStrZaUTm6SBKvli9SdBSTBwAAAAAAAAAAAAAAAAAAAAA=",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5"
+      ],
+      "after": [
+        986,
+        39,
+        1025,
+        2000000
+      ]
+    },
+    {
+      "name": "signed debit",
+      "signature": "2KuACWKqbdRsjZdYX2gLBuoTQqWvesbRpnd75uQg2C7rJogaeP5MvvwVQp3cuBR7HBkb57wgDcuMdPYF7ZHXGsNA",
+      "slot": 46,
+      "cu": 615,
+      "fee": 5000,
+      "bytes": 430,
+      "err": null,
+      "wireBase64": "AUJQpX+MvuDMbYI7i/vqmZH6+IpqX9gfDNV0CIqOZ9wjBic+iGJZ5+Fx5qxHtnUdcPRKgSWCOcysqXjQi3H6cwuAAQAEByXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpA1QzI7pIMDPY9y6lBbhnHipRCkHRoA7aTB8LmMELF/LD5AJ1A0aqMyvsePH4OlUuS8wXMuysQWOr8BLT1XU3BQbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpb2iG+lSLZZhmfuxHljZCd9K2tlpRObpIEq+WL1J0FJNOmC6Y2Emz9qzUrkjykIA2iwIntHveu6bAgkZueJqTdwan1RcYe9FmNdrUBFX9wsDBJMaPIVZ1pdu6y18IAAAAAltbuPmL/KpoltBgmimktZlSZfOzEq5DVz1mluo6zg8CAwQBBAIACgwDAAAAAAAAAAAFAQZRAQNUMyO6SDAz2PcupQW4Zx4qUQpB0aAO2kwfC5jBCxfyb2iG+lSLZZhmfuxHljZCd9K2tlpRObpIEq+WL1J0FJP9////////////////////AA==",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi"
+      ],
+      "after": [
+        989,
+        36,
+        1025,
+        2000000
+      ]
+    },
+    {
+      "name": "mint and burn",
+      "signature": "3LCFczxbdGJpZPG7XKfyac3v92PjUnbyCxuBYJ5jp9GqC6gMBXrUutXBdqwKQqZ8Xymr4HWbAgmujCqe2v4JBuVc",
+      "slot": 47,
+      "cu": 1029,
+      "fee": 5000,
+      "bytes": 413,
+      "err": null,
+      "wireBase64": "AXSWD5BO0OyRSlYwuiGY4ELtqNK+ggUuOxawfH4YZRb+xf5HwjdskXkCPNBfrL9Rk5+bFClNkUKYK2otmyxZ7QuAAQADBiXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpb2iG+lSLZZhmfuxHljZCd9K2tlpRObpIEq+WL1J0FJMDVDMjukgwM9j3LqUFuGceKlEKQdGgDtpMHwuYwQsX8gbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpTpgumNhJs/as1K5I8pCANosCJ7R73rumwIJGbniak3cGp9UXGHvRZjXa1ARV/cLAwSTGjyFWdaXbustfCAAAAGj0XqiCN56MJQUyvZBxDjTrgmz5dzj+7YgKgObbP3YLAwMDAQIACg4LAAAAAAAAAAADAwIBAAoPBAAAAAAAAAAABAEFUQEDVDMjukgwM9j3LqUFuGceKlEKQdGgDtpMHwuYwQsX8m9ohvpUi2WYZn7sR5Y2QnfStrZaUTm6SBKvli9SdBSTBwAAAAAAAAAAAAAAAAAAAAA=",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "8VthY4NiNMMZB6iZXCLWxkvc8RVodGS3ekJHVweUimtW",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5"
+      ],
+      "after": [
+        989,
+        43,
+        1032,
+        2000000
+      ]
+    },
+    {
+      "name": "different mint",
+      "signature": "4yJTMzW28DnaamSbGux6qyxfwuYJmTCYbi7md86H3G28UTbHKXXyvuufSupt7tJR5SfbNsF7KFPnk1MVbqWRV5o8",
+      "slot": 48,
+      "cu": 545,
+      "fee": 5000,
+      "bytes": 430,
+      "err": {
+        "InstructionError": [
+          1,
+          "InvalidInstructionData"
+        ]
+      },
+      "wireBase64": "AcaaUFrxoRpdHmhAq0TyzoTvXS+Id1yV8EsuKLcsM6sRIKvcgDwtnRYe+zRY7DYlzLy26ksM1y+R4H+VYUIVpQOAAQAEByXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpw+QCdQNGqjMr7Hjx+DpVLkvMFzLsrEFjq/AS09V1NwUDVDMjukgwM9j3LqUFuGceKlEKQdGgDtpMHwuYwQsX8gbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpb2iG+lSLZZhmfuxHljZCd9K2tlpRObpIEq+WL1J0FJNOmC6Y2Emz9qzUrkjykIA2iwIntHveu6bAgkZueJqTdwan1RcYe9FmNdrUBFX9wsDBJMaPIVZ1pdu6y18IAAAApLc/wbSOVmiHFqNvxIz82fL4CI/xmD+BavP+QHK/AD4CAwQBBAIACgwCAAAAAAAAAAAFAQZRAQNUMyO6SDAz2PcupQW4Zx4qUQpB0aAO2kwfC5jBCxfy5+QCV+jHh++yivLxzDodSADu30hHvihMNcVDwdUMYgYCAAAAAAAAAAAAAAAAAAAAAA==",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5"
+      ],
+      "after": [
+        989,
+        43,
+        1032,
+        2000000
+      ]
+    },
+    {
+      "name": "wrong net",
+      "signature": "5ZN3M3PBE7ji6J1M3dHU4wPjEXMm5z75NvesiJ8FnnGUurK3pEc8q8mvVcVnHfhLJRkn3QVypYej8JtCeFryyfu2",
+      "slot": 49,
+      "cu": 627,
+      "fee": 5000,
+      "bytes": 430,
+      "err": {
+        "InstructionError": [
+          1,
+          "InvalidArgument"
+        ]
+      },
+      "wireBase64": "AeP59k+qeTaBNHIneVEaEm3V01e8IafHo1kQ9zevuJ+4hddMiBbmLYkwrKrN/GYX2vPi2DJHdrPKzzLjAmbPyAGAAQAEByXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpw+QCdQNGqjMr7Hjx+DpVLkvMFzLsrEFjq/AS09V1NwUDVDMjukgwM9j3LqUFuGceKlEKQdGgDtpMHwuYwQsX8gbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpb2iG+lSLZZhmfuxHljZCd9K2tlpRObpIEq+WL1J0FJNOmC6Y2Emz9qzUrkjykIA2iwIntHveu6bAgkZueJqTdwan1RcYe9FmNdrUBFX9wsDBJMaPIVZ1pdu6y18IAAAA3yRfa3wnZcA42cGxoxZP8ZxAMCAGsFv2AIU3ldhv8HICAwQBBAIACgwFAAAAAAAAAAAFAQZRAQNUMyO6SDAz2PcupQW4Zx4qUQpB0aAO2kwfC5jBCxfyb2iG+lSLZZhmfuxHljZCd9K2tlpRObpIEq+WL1J0FJMEAAAAAAAAAAAAAAAAAAAAAA==",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5"
+      ],
+      "after": [
+        989,
+        43,
+        1032,
+        2000000
+      ]
+    },
+    {
+      "name": "different subject",
+      "signature": "3JUvKiRVLV9RoAwiWFPEJJF72AEdSu8eDHPfLTgGYZZATfzXHPpHvjhRTVXKhAi3vdF2pFZTTJDSkXzLwQKRfHiK",
+      "slot": 51,
+      "cu": 618,
+      "fee": 5000,
+      "bytes": 430,
+      "err": {
+        "InstructionError": [
+          1,
+          "InvalidArgument"
+        ]
+      },
+      "wireBase64": "AXMb+MzSq95BJQZIWLjqG/5nvvzbGhUtsevjY+7SS79mtWGRuj2bdeZcgDkAPQBtiEIp8VWrJOe+dJkFLkuowAyAAQAEByXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpw+QCdQNGqjMr7Hjx+DpVLkvMFzLsrEFjq/AS09V1NwUDVDMjukgwM9j3LqUFuGceKlEKQdGgDtpMHwuYwQsX8gbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpb2iG+lSLZZhmfuxHljZCd9K2tlpRObpIEq+WL1J0FJNOmC6Y2Emz9qzUrkjykIA2iwIntHveu6bAgkZueJqTdwan1RcYe9FmNdrUBFX9wsDBJMaPIVZ1pdu6y18IAAAA2+kw4iGWmkgJlhpq6yUo0Pu6IkksR6yxnqG+xZmUU6QCAwQBBAIACgwFAAAAAAAAAAAFAQZRAcPkAnUDRqozK+x48fg6VS5LzBcy7KxBY6vwEtPVdTcFb2iG+lSLZZhmfuxHljZCd9K2tlpRObpIEq+WL1J0FJMFAAAAAAAAAAAAAAAAAAAAAA==",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5"
+      ],
+      "after": [
+        989,
+        43,
+        1032,
+        2000000
+      ]
+    },
+    {
+      "name": "opaque token CPI",
+      "signature": "2A5WXE6AXo265YUUhkiDLQhZU5xCaWACR9wZUF1nD4xRoJN658xVGZ6qLjWrTYVWQMuKqTM1Gwft18a1UcMeuF4s",
+      "slot": 52,
+      "cu": 1622,
+      "fee": 5000,
+      "bytes": 431,
+      "err": {
+        "InstructionError": [
+          1,
+          "InvalidInstructionData"
+        ]
+      },
+      "wireBase64": "ATnYZW7dEQ6hqxWq3YMzKyQXTyO1q3PRg2Dul+9BJQIijI90zpTdHOdoUc6ThxsPc02PEWjU9tWxiF5M+53oGQiAAQAEByXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpw+QCdQNGqjMr7Hjx+DpVLkvMFzLsrEFjq/AS09V1NwUDVDMjukgwM9j3LqUFuGceKlEKQdGgDtpMHwuYwQsX8k6YLpjYSbP2rNSuSPKQgDaLAie0e967psCCRm54mpN3b2iG+lSLZZhmfuxHljZCd9K2tlpRObpIEq+WL1J0FJMG3fbh12Whk9nL4UbO63msHLSF7V9bN5E6jPWFfv8AqQan1RcYe9FmNdrUBFX9wsDBJMaPIVZ1pdu6y18IAAAAhFfAxMiEIYai1kpN+him2mT0BDqB6z/NWLGofYVeQGoCAwUBBAIABQoCBAAAAAAAAAAAAwEGUQEDVDMjukgwM9j3LqUFuGceKlEKQdGgDtpMHwuYwQsX8m9ohvpUi2WYZn7sR5Y2QnfStrZaUTm6SBKvli9SdBSTBAAAAAAAAAAAAAAAAAAAAAA=",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5"
+      ],
+      "after": [
+        989,
+        43,
+        1032,
+        2000000
+      ]
+    },
+    {
+      "name": "stored opaque token CPI",
+      "signature": "4Y7ALMqD15eC9iJb2peP9HrAkJpvYmqNYFKhNtw2WdPBZfJVEx3JUoZ3ziNkrYm36KRBBmtucBpgaeDbkfknfBcP",
+      "slot": 53,
+      "cu": 6457,
+      "fee": 5000,
+      "bytes": 455,
+      "err": null,
+      "wireBase64": "AbDgNc43uy1P3TwWhk9H1IRlppZJDwgGRfT5dqzIeZRg9LNogR666mSZGmO0a30nmUwXpLbxKGwqJzAei/PSMgyAAQAFCSXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpVQEjwOYJi5z/F9ZD+bcp1GTiJXZv2VaH7T64pOD58dcDVDMjukgwM9j3LqUFuGceKlEKQdGgDtpMHwuYwQsX8sPkAnUDRqozK+x48fg6VS5LzBcy7KxBY6vwEtPVdTcFBN+teWL/sd2SXQqftebQDOYZW6i7OpH9B++YYMXpe7gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE6YLpjYSbP2rNSuSPKQgDaLAie0e967psCCRm54mpN3b2iG+lSLZZhmfuxHljZCd9K2tlpRObpIEq+WL1J0FJMG3fbh12Whk9nL4UbO63msHLSF7V9bN5E6jPWFfv8AqdezlYf6p6NVLTr+XWPPLas1HHU8fitFF0Isbk4tzqukAwQFBAUAAQIJAG/+AABAAAgABgUDBwIACAoCBAAAAAAAAAAABAIBAhcEAAEAQAYEAAAAAAAAAAAAAAAAAAAAAAA=",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "6ipfQkYZg93DE3guJ6ggrYi4SNEu7Qr58MenUE5phHhQ",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi"
+      ],
+      "after": [
+        985,
+        47,
+        1032,
+        2000000
+      ]
+    },
+    {
+      "name": "unrecognized writer after known transfer",
+      "signature": "Nv4iAJwJpqE1CQGgxryDpZTaF4UExHShap3mZuoKtAFbcmTiwSQhnsd84FsHGaLgUePkQ4qoTBySWw1FZbgxmei",
+      "slot": 55,
+      "cu": 832,
+      "fee": 5000,
+      "bytes": 436,
+      "err": {
+        "InstructionError": [
+          2,
+          "InvalidInstructionData"
+        ]
+      },
+      "wireBase64": "ARLmCPd9t7I4cXYi5hJbnzSUBjO7GN/YJ1wUgkqSPKCpaPrsusGpN1dVrFhIHqq50NvowsOfZmrpvHF7obPNGQOAAQAEByXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpw+QCdQNGqjMr7Hjx+DpVLkvMFzLsrEFjq/AS09V1NwUDVDMjukgwM9j3LqUFuGceKlEKQdGgDtpMHwuYwQsX8gbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpb2iG+lSLZZhmfuxHljZCd9K2tlpRObpIEq+WL1J0FJNOmC6Y2Emz9qzUrkjykIA2iwIntHveu6bAgkZueJqTdwan1RcYe9FmNdrUBFX9wsDBJMaPIVZ1pdu6y18IAAAAdIZuaL+QbEIpVssAupknW+8uTKcm5vhTz55t8duF5xoDAwQBBAIACgwGAAAAAAAAAAADAgIAAQUFAQZRAQNUMyO6SDAz2PcupQW4Zx4qUQpB0aAO2kwfC5jBCxfyb2iG+lSLZZhmfuxHljZCd9K2tlpRObpIEq+WL1J0FJMGAAAAAAAAAAAAAAAAAAAAAA==",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5"
+      ],
+      "after": [
+        985,
+        47,
+        1032,
+        2000000
+      ]
+    },
+    {
+      "name": "unrelated SOL write",
+      "signature": "4cDD2dXci1ui1t8MdW7uHASoiZJWknE4bNvduAE7AFitNEZae67dEuMJ1vgmbMhg5dKCj8sDgVuiZePVECWKWJaT",
+      "slot": 57,
+      "cu": 853,
+      "fee": 5000,
+      "bytes": 511,
+      "err": null,
+      "wireBase64": "AbRqSJAzVTyclQhccLreSPqn8ZOdVVpQRUsqJuwyDLZSHLJEEOY1K+ETt5S6uTgyPCjE7JHqsNTD9oLKjqVjJQCAAQAFCSXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgp5+QCV+jHh++yivLxzDodSADu30hHvihMNcVDwdUMYgbD5AJ1A0aqMyvsePH4OlUuS8wXMuysQWOr8BLT1XU3BQNUMyO6SDAz2PcupQW4Zx4qUQpB0aAO2kwfC5jBCxfyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAG3fbh12Whk9nL4UbO63msHLSF7V9bN5E6jPWFfv8AqW9ohvpUi2WYZn7sR5Y2QnfStrZaUTm6SBKvli9SdBSTTpgumNhJs/as1K5I8pCANosCJ7R73rumwIJGbniak3cGp9UXGHvRZjXa1ARV/cLAwSTGjyFWdaXbustfCAAAAMaR0C4WM4NbCOjyXGi829T3W6ZXdN05Y2gfhj1mUD0IAwQCAAEMAgAAAA0AAAAAAAAABQQCBgMACgwBAAAAAAAAAAAHAQhRAQNUMyO6SDAz2PcupQW4Zx4qUQpB0aAO2kwfC5jBCxfyb2iG+lSLZZhmfuxHljZCd9K2tlpRObpIEq+WL1J0FJMBAAAAAAAAAAAAAAAAAAAAAA==",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "GcCqBFk1nrZhxD6nWE1S1QugijgqffSVE5LGy47h2osK",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5"
+      ],
+      "after": [
+        984,
+        48,
+        1032,
+        2000013
+      ]
+    },
+    {
+      "name": "native credits",
+      "signature": "1Vh9PrcaQ8BUxeXXPhDyx6FEBmW8SDSJww7ebdt2GAVzm4aKdg2DD7f2G7ycuVoyaAy9sQx2BWYAwvBayt1A1nL",
+      "slot": 58,
+      "cu": 893,
+      "fee": 5000,
+      "bytes": 351,
+      "err": null,
+      "wireBase64": "AQBtNehkPxljFmQXr+DdQAnBYfqBgKMO1+ggDkzPv0w+EvBQktr9V1QuOP9YrZxFlB8tjORzk+aHdB8M8xW5eQ2AAQADBSXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgp5+QCV+jHh++yivLxzDodSADu30hHvihMNcVDwdUMYgYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE6YLpjYSbP2rNSuSPKQgDaLAie0e967psCCRm54mpN3BqfVFxh70WY12tQEVf3CwMEkxo8hVnWl27rLXwgAAABVQ8KgOfkyqbC+3+R0Be3xQ099XuR0LQVRBAUyCBLqcwMCAgABDAIAAAALAAAAAAAAAAICAAEMAgAAABEAAAAAAAAAAwEEMQDn5AJX6MeH77KK8vHMOh1IAO7fSEe+KEw1xUPB1QxiBhwAAAAAAAAAAAAAAAAAAAAA",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "GcCqBFk1nrZhxD6nWE1S1QugijgqffSVE5LGy47h2osK"
+      ],
+      "after": [
+        984,
+        48,
+        1032,
+        2000041
+      ]
+    },
+    {
+      "name": "native mismatch",
+      "signature": "3Mt8LmXmSQxWHT3qevZLvqvyr7t55TDRZnsXeF8rHGngKUpTq5DKgLSDTTErAMkPdjgYAe78qKQtjqMP4SUonNt4",
+      "slot": 59,
+      "cu": 525,
+      "fee": 5000,
+      "bytes": 334,
+      "err": {
+        "InstructionError": [
+          1,
+          "InvalidArgument"
+        ]
+      },
+      "wireBase64": "AXYKmWeuS7MCe23dCBa6O6sF/K3VZh51zSf1h1Iz4Cd6LZkVJskTDyfFpd5ZfDJcTF4j+YZBzEmUji5B3jlAUw2AAQADBSXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgp5+QCV+jHh++yivLxzDodSADu30hHvihMNcVDwdUMYgYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE6YLpjYSbP2rNSuSPKQgDaLAie0e967psCCRm54mpN3BqfVFxh70WY12tQEVf3CwMEkxo8hVnWl27rLXwgAAAAD1Qy1WCt5S4VwM0kNLgfB8vO0RCOqs4S5ewFrUxrLcwICAgABDAIAAAAJAAAAAAAAAAMBBDEA5+QCV+jHh++yivLxzDodSADu30hHvihMNcVDwdUMYgYKAAAAAAAAAAAAAAAAAAAAAA==",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "GcCqBFk1nrZhxD6nWE1S1QugijgqffSVE5LGy47h2osK"
+      ],
+      "after": [
+        984,
+        48,
+        1032,
+        2000041
+      ]
+    },
+    {
+      "name": "future transfer outside prefix",
+      "signature": "5P9JB5FnWaAJXoRSWBLq1T94dpW4jB3gdpKUbdurWaTchx3VrPMtgxKGNij9Sbu1rdVj6uzYeZvoGnocWwvqpuhx",
+      "slot": 60,
+      "cu": 265,
+      "fee": 5000,
+      "bytes": 430,
+      "err": null,
+      "wireBase64": "AdspzoOTrKHPZ2sgOXbnZoEYkV8YBv1S/R9HGIoJIn7AQl/G3sMye5uQq20cDwXAAXa2CFeZFaRzbDicXbI6LA+AAQAEByXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpw+QCdQNGqjMr7Hjx+DpVLkvMFzLsrEFjq/AS09V1NwUDVDMjukgwM9j3LqUFuGceKlEKQdGgDtpMHwuYwQsX8k6YLpjYSbP2rNSuSPKQgDaLAie0e967psCCRm54mpN3BqfVFxh70WY12tQEVf3CwMEkxo8hVnWl27rLXwgAAAAG3fbh12Whk9nL4UbO63msHLSF7V9bN5E6jPWFfv8AqW9ohvpUi2WYZn7sR5Y2QnfStrZaUTm6SBKvli9SdBSTv1FwuK4qMWSCBcGPrHWdGnIq1H3Nk//zK3wzkB0RUM8CAwEEUQEDVDMjukgwM9j3LqUFuGceKlEKQdGgDtpMHwuYwQsX8m9ohvpUi2WYZn7sR5Y2QnfStrZaUTm6SBKvli9SdBSTAAAAAAAAAAAAAAAAAAAAAAUEAQYCAAoMAgAAAAAAAAAAAA==",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5"
+      ],
+      "after": [
+        982,
+        50,
+        1032,
+        2000041
+      ]
+    },
+    {
+      "name": "observed opaque token CPI",
+      "signature": "4ZRPKWGVgwXUgstM6451iuhCH6V6VZqeoatZ1nHs4rYTHq24Vmgdtmkd2TWJcUiVFAoDSBEaxV7M6zKvfDNLkJW8",
+      "slot": 101,
+      "cu": 1933,
+      "fee": 5000,
+      "bytes": 447,
+      "err": null,
+      "wireBase64": "AbICVxegdjSjOpcvMGjFupcDNFL8ARs136U51vhPIBuGesgXyQryFW9Kz7Ma96/m/PkrEzI/LLZxz5bdW5zd+AWAAQAFCCXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpA1QzI7pIMDPY9y6lBbhnHipRCkHRoA7aTB8LmMELF/LD5AJ1A0aqMyvsePH4OlUuS8wXMuysQWOr8BLT1XU3BWYQbI3GXacl1vU9PKsFWrfP16Mu2zpCADQve/9FJh82TpgumNhJs/as1K5I8pCANosCJ7R73rumwIJGbniak3dvaIb6VItlmGZ+7EeWNkJ30ra2WlE5ukgSr5YvUnQUkwbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpBqfVFxh70WY12tQEVf3CwMEkxo8hVnWl27rLXwgAAABL7MX0XFallrsoHbM8X4OuvZ1koLDwkLkvhVT68tq+dgMDAQEpAG9ohvpUi2WYZn7sR5Y2QnfStrZaUTm6SBKvli9SdBSTMgAAAAAAAAAEBQIFAQAGCgIEAAAAAAAAAAADAgcBEwEAAAQAAAAAAAAAAAAAAAAAAAAA",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi"
+      ],
+      "after": [
+        978,
+        54,
+        1032,
+        2000041
+      ]
+    },
+    {
+      "name": "stale observed start",
+      "signature": "5PMdWRDF7dwfpgqrtuF4pPb1mt16AibHxS9g3rtdPjx8QHiGtSaa3sFZejVuogsdgC1sXwYZdyeTrkAVgEz2G77G",
+      "slot": 102,
+      "cu": 199,
+      "fee": 5000,
+      "bytes": 447,
+      "err": {
+        "InstructionError": [
+          0,
+          "InvalidArgument"
+        ]
+      },
+      "wireBase64": "AdtYwDxjbI5ARBkBv6bxdLU0rt242QhlWhlsywdRHRozM5tEtvpn8DlvTHNdmV08yqCv+l9EBMxlgRmALJDVWwuAAQAFCCXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpA1QzI7pIMDPY9y6lBbhnHipRCkHRoA7aTB8LmMELF/LD5AJ1A0aqMyvsePH4OlUuS8wXMuysQWOr8BLT1XU3BWYQbI3GXacl1vU9PKsFWrfP16Mu2zpCADQve/9FJh82TpgumNhJs/as1K5I8pCANosCJ7R73rumwIJGbniak3dvaIb6VItlmGZ+7EeWNkJ30ra2WlE5ukgSr5YvUnQUkwbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpBqfVFxh70WY12tQEVf3CwMEkxo8hVnWl27rLXwgAAADeZxGdzaYurlAx4Mz5bWd60X6ElN4NW7BVN/JBpoGU2AMDAQEpAG9ohvpUi2WYZn7sR5Y2QnfStrZaUTm6SBKvli9SdBSTMgAAAAAAAAAEBQIFAQAGCgIEAAAAAAAAAAADAgcBEwEAAAQAAAAAAAAAAAAAAAAAAAAA",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi"
+      ],
+      "after": [
+        978,
+        54,
+        1032,
+        2000041
+      ]
+    },
+    {
+      "name": "other starting mint",
+      "signature": "3HdiNW9JLZfvmSxYymLCtqHYkhpZ5exYtFxJvk5g1K9YA95rchUWNnDhWJ8NHUnYXc34Aeemzv82AB5AGx6dXHa5",
+      "slot": 103,
+      "cu": 199,
+      "fee": 5000,
+      "bytes": 447,
+      "err": {
+        "InstructionError": [
+          0,
+          "InvalidArgument"
+        ]
+      },
+      "wireBase64": "AXJgre8IUkt90ctrDtLbb1N7oiMr3TdmMdw8iwfha+rmM/NCp1Jzyt+jr9/WUS8eXeiHKdAuLW/QlRXRvxFXUw6AAQAFCCXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpA1QzI7pIMDPY9y6lBbhnHipRCkHRoA7aTB8LmMELF/LD5AJ1A0aqMyvsePH4OlUuS8wXMuysQWOr8BLT1XU3BWYQbI3GXacl1vU9PKsFWrfP16Mu2zpCADQve/9FJh82TpgumNhJs/as1K5I8pCANosCJ7R73rumwIJGbniak3dvaIb6VItlmGZ+7EeWNkJ30ra2WlE5ukgSr5YvUnQUkwbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpBqfVFxh70WY12tQEVf3CwMEkxo8hVnWl27rLXwgAAACTi6UJ8P3CsfRICcbDvOPRNkQGA8bi1bwjQy8xAV4JhgMDAQEpAOfkAlfox4fvsory8cw6HUgA7t9IR74oTDXFQ8HVDGIGNgAAAAAAAAAEBQIFAQAGCgIEAAAAAAAAAAADAgcBEwEAAAQAAAAAAAAAAAAAAAAAAAAA",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi"
+      ],
+      "after": [
+        978,
+        54,
+        1032,
+        2000041
+      ]
+    },
+    {
+      "name": "other final account",
+      "signature": "61QpGCrf26aHetWVSXVC9YajDWUb32M8RvF7qDZzntq2FuzzVDLJ1y74tGDN2nqFSyBSDsLR6eFMZzQfw2P5XkTb",
+      "slot": 105,
+      "cu": 1800,
+      "fee": 5000,
+      "bytes": 447,
+      "err": {
+        "InstructionError": [
+          2,
+          "InvalidArgument"
+        ]
+      },
+      "wireBase64": "AfpwZ3a81GulKrC4HIJhXXDeqEraLr8yZgeu0GUvM8f1MdaFUJtuS581y8iVzS7OOtqd91C5qfN8ozcOCrK0GQKAAQAFCCXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpA1QzI7pIMDPY9y6lBbhnHipRCkHRoA7aTB8LmMELF/LD5AJ1A0aqMyvsePH4OlUuS8wXMuysQWOr8BLT1XU3BWYQbI3GXacl1vU9PKsFWrfP16Mu2zpCADQve/9FJh82TpgumNhJs/as1K5I8pCANosCJ7R73rumwIJGbniak3dvaIb6VItlmGZ+7EeWNkJ30ra2WlE5ukgSr5YvUnQUkwbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpBqfVFxh70WY12tQEVf3CwMEkxo8hVnWl27rLXwgAAADlphQlr7fGS0G/nPUPTPcBb6xDbPBGtM67fOFhJeJG0gMDAQEpAG9ohvpUi2WYZn7sR5Y2QnfStrZaUTm6SBKvli9SdBSTNgAAAAAAAAAEBQIFAQAGCgIEAAAAAAAAAAADAgcCEwEAAAQAAAAAAAAAAAAAAAAAAAAA",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi"
+      ],
+      "after": [
+        978,
+        54,
+        1032,
+        2000041
+      ]
+    },
+    {
+      "name": "wrong observed change",
+      "signature": "4VytPycZYXigCu4ju7AHmgqU3nVYNDoncJpZ9JMPGnKP7fb2MGWpoBPYr5jxKJnVKkJT9KALmE6LEEvDT78MqyaN",
+      "slot": 106,
+      "cu": 1937,
+      "fee": 5000,
+      "bytes": 447,
+      "err": {
+        "InstructionError": [
+          2,
+          "InvalidArgument"
+        ]
+      },
+      "wireBase64": "Aa8K/appXZMk6e+p7Dnl7HbJc8mkwD+6Cg8j2PbL/+GS6ipRcY9z1BnG59sSp262/SzA2Oi+Z3BJIatz+sULvA+AAQAFCCXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpA1QzI7pIMDPY9y6lBbhnHipRCkHRoA7aTB8LmMELF/LD5AJ1A0aqMyvsePH4OlUuS8wXMuysQWOr8BLT1XU3BWYQbI3GXacl1vU9PKsFWrfP16Mu2zpCADQve/9FJh82TpgumNhJs/as1K5I8pCANosCJ7R73rumwIJGbniak3dvaIb6VItlmGZ+7EeWNkJ30ra2WlE5ukgSr5YvUnQUkwbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpBqfVFxh70WY12tQEVf3CwMEkxo8hVnWl27rLXwgAAADhNk5R266RF5wmnbEHjhZVAzkwaoeBsapQjh4N0kFK+wMDAQEpAG9ohvpUi2WYZn7sR5Y2QnfStrZaUTm6SBKvli9SdBSTNgAAAAAAAAAEBQIFAQAGCgIEAAAAAAAAAAADAgcBEwEAAAMAAAAAAAAAAAAAAAAAAAAA",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi"
+      ],
+      "after": [
+        978,
+        54,
+        1032,
+        2000041
+      ]
+    },
+    {
+      "name": "other start issuer",
+      "signature": "673X36ifUSkG2t9DfxUD7nPPCyAZjs4Urag3bn1iEeeuYshA8DUq9TnTXsdpADQPykjwaYe8c8T1pYMCzY9S5XZf",
+      "slot": 108,
+      "cu": 1716,
+      "fee": 5000,
+      "bytes": 447,
+      "err": {
+        "InstructionError": [
+          2,
+          "IncorrectProgramId"
+        ]
+      },
+      "wireBase64": "Af9L7gPMxeDbzz9jpv9XJ6NFigE+tg5Z4ivFcM/y9TsXb4fbsddauKZ//+gp0jQ65H//bN8IfhPDDmJ0ujKKzQ6AAQAFCCXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpA1QzI7pIMDPY9y6lBbhnHipRCkHRoA7aTB8LmMELF/LD5AJ1A0aqMyvsePH4OlUuS8wXMuysQWOr8BLT1XU3BWYQbI3GXacl1vU9PKsFWrfP16Mu2zpCADQve/9FJh82TpgumNhJs/as1K5I8pCANosCJ7R73rumwIJGbniak3dvaIb6VItlmGZ+7EeWNkJ30ra2WlE5ukgSr5YvUnQUkwbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpBqfVFxh70WY12tQEVf3CwMEkxo8hVnWl27rLXwgAAADfP7lWWJOmJd0IBaMC3IVH5rQoHKfSHnjoxRVu/joR7gMDAQEpAG9ohvpUi2WYZn7sR5Y2QnfStrZaUTm6SBKvli9SdBSTNgAAAAAAAAAEBQIFAQAGCgIEAAAAAAAAAAADAgcBEwEBAAQAAAAAAAAAAAAAAAAAAAAA",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi"
+      ],
+      "after": [
+        978,
+        54,
+        1032,
+        2000041
+      ]
+    },
+    {
+      "name": "signed debit after observation",
+      "signature": "56Rtu1H3gK3thRum2AbkqwLJ5ZpjSqqM2U43M5jdKxhD4WoPiRouEhBX6jk9nvmc9EPR8bTQkteqqt7CDusPqRC9",
+      "slot": 109,
+      "cu": 699,
+      "fee": 5000,
+      "bytes": 414,
+      "err": null,
+      "wireBase64": "Acy//IVslSaDlvLA47SEsYlZITGVK7TnpyiVSW+o/aR9gHWk2ErT6EQsuzmG2zqNgJKO/pujkWVMPL3+MesAlAaAAQAEByXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpA1QzI7pIMDPY9y6lBbhnHipRCkHRoA7aTB8LmMELF/LD5AJ1A0aqMyvsePH4OlUuS8wXMuysQWOr8BLT1XU3BWYQbI3GXacl1vU9PKsFWrfP16Mu2zpCADQve/9FJh82Bt324ddloZPZy+FGzut5rBy0he1fWzeROoz1hX7/AKlvaIb6VItlmGZ+7EeWNkJ30ra2WlE5ukgSr5YvUnQUkwan1RcYe9FmNdrUBFX9wsDBJMaPIVZ1pdu6y18IAAAAy69GgY2nayv5bv/YYVs2bGdzxzFk/oFtZ1dlicW0huwDAwEBKQBvaIb6VItlmGZ+7EeWNkJ30ra2WlE5ukgSr5YvUnQUkzYAAAAAAAAABAQBBQIACgwDAAAAAAAAAAADAgYBEwEAAP3///////////////////8A",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5",
+        "EBg9vkFXwzK4jqh18vTfBMzfPaDeiw6qSZbiHAaHgxdi"
+      ],
+      "after": [
+        981,
+        51,
+        1032,
+        2000041
+      ]
+    },
+    {
+      "name": "unchanged authority",
+      "signature": "U2QLQYU6Uxzd3GBv3ZFYhfZ3DAZdV4yrVVbMc9iYsuhXUgtEHkVrTv4pkz1WY15rshkYz1eQdiBjfqG6JfJdCFZ",
+      "slot": 110,
+      "cu": 523,
+      "fee": 5000,
+      "bytes": 309,
+      "err": {
+        "InstructionError": [
+          1,
+          "InvalidArgument"
+        ]
+      },
+      "wireBase64": "ARdN++uMtVZNeM3ANdTvL33KnvOA9jm8ZCp7EGxzP59OS5bhqFxD8bRJatZMDasrrhopuE4cl+7OktTrC/1/CwiAAQADBCXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpZhBsjcZdpyXW9T08qwVat8/Xoy7bOkIANC97/0UmHzYDVDMjukgwM9j3LqUFuGceKlEKQdGgDtpMHwuYwQsX8gan1RcYe9FmNdrUBFX9wsDBJMaPIVZ1pdu6y18IAAAAhwdA9BQS3KZj0gifK9x+4yf3CQo0rkis2amwi0PJzBUCAQECIQIl2vwlVbf9VXNNZzh25RRRYafd4e0k3c/FoOPmsJ74KQECAwIjAwAAJdr8JVW3/VVzTWc4duUUUWGn3eHtJN3PxaDj5rCe+CkA",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW"
+      ],
+      "after": [
+        981,
+        51,
+        1032,
+        2000041
+      ]
+    },
+    {
+      "name": "wrong new authority",
+      "signature": "4WVG8P9ayYD6A2TX29QcLR7RBmCCqmaVrbcXhRu2MGDRne5dUfYkH8Rh4233xHfoCyfXNpgin9nJwaBcYr8nLMZ9",
+      "slot": 111,
+      "cu": 635,
+      "fee": 5000,
+      "bytes": 381,
+      "err": {
+        "InstructionError": [
+          2,
+          "InvalidArgument"
+        ]
+      },
+      "wireBase64": "Aa96zKG2tNjtp0WLucBAFgMg9pEmEXzrG4tKG0RHATDao+uIOsxSwIENeAWMohkXk4mv5fHa3UFVOcmgh3S2hQCAAQADBSXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpA1QzI7pIMDPY9y6lBbhnHipRCkHRoA7aTB8LmMELF/JmEGyNxl2nJdb1PTyrBVq3z9ejLts6QgA0L3v/RSYfNgbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpBqfVFxh70WY12tQEVf3CwMEkxo8hVnWl27rLXwgAAABHXt5C319mkBV0V93VrdZy3Thr9o0dcu4UFZD0wmbAkQMCAQEhAiXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpAwIBACMGAgHn5AJX6MeH77KK8vHMOh1IAO7fSEe+KEw1xUPB1QxiBgICBAEjAwAAw+QCdQNGqjMr7Hjx+DpVLkvMFzLsrEFjq/AS09V1NwUA",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5"
+      ],
+      "after": [
+        981,
+        51,
+        1032,
+        2000041
+      ]
+    },
+    {
+      "name": "verified authority handoff",
+      "signature": "3NwRUMPMhGv8fWwKUWKVr59vn3qb6fY8D4AePcMfgATExRyT5k1iLMmXvQx9TqLsj3JnNeRxHcz5RLxxU4Hb9f5p",
+      "slot": 112,
+      "cu": 638,
+      "fee": 5000,
+      "bytes": 381,
+      "err": null,
+      "wireBase64": "AXbz6DEvqWV8MrKOcB9ckfkCxrD5FjXC8qs45vIlgloXuxlFOH8eX86YKBnRWvXSWVBODjt+viADFQu+K88u4w+AAQADBSXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpA1QzI7pIMDPY9y6lBbhnHipRCkHRoA7aTB8LmMELF/JmEGyNxl2nJdb1PTyrBVq3z9ejLts6QgA0L3v/RSYfNgbd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpBqfVFxh70WY12tQEVf3CwMEkxo8hVnWl27rLXwgAAABF/08hDMfgI6nSENGT4ZEOQ4Mcz067mtdZiEKt0SYnBAMCAQEhAiXa/CVVt/1Vc01nOHblFFFhp93h7STdz8Wg4+awnvgpAwIBACMGAgHn5AJX6MeH77KK8vHMOh1IAO7fSEe+KEw1xUPB1QxiBgICBAEjAwAA5+QCV+jHh++yivLxzDodSADu30hHvihMNcVDwdUMYgYA",
+      "writes": [
+        "3Ymkru7BUgh1RD7E8kUTrV5WagHKhyw5j6VFzerGf1XW",
+        "Dzh1TZo4nFsFrpUoSRLrvius14xgtRANcZUQa8ufni5"
+      ],
+      "after": [
+        981,
+        51,
+        1032,
+        2000041
+      ]
+    }
+  ],
+  "observationProgram": "7sR7RJuJUAMibPodbVirkuScyvUXXHzNnF6a4a1dkvqj",
+  "executables": {
+    "6HoPgEw5R8oEGNyVKTM1qfynrbJ9MeTXp2KcVMTjJBVp": {
+      "bytes": 11136,
+      "sha256": "8dd733606e2e4a888c83df4260251fbe0dab0d3e3f4943f18cadfecdafbffcee",
+      "allocatedBytes": 11136
+    },
+    "7sR7RJuJUAMibPodbVirkuScyvUXXHzNnF6a4a1dkvqj": {
+      "bytes": 10856,
+      "sha256": "cd7477f700bc60b97c1542e7ce37f36f1d90defdd81d092967e55ff94fa14f43",
+      "allocatedBytes": 10856
+    }
+  },
+  "final": [
+    981,
+    51,
+    1032,
+    2000041
+  ],
+  "finalAuthority": "GcCqBFk1nrZhxD6nWE1S1QugijgqffSVE5LGy47h2osK"
+}

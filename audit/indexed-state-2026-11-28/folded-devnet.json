@@ -1,0 +1,363 @@
+{
+  "cluster": "devnet",
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "program": "BibkewzHdXyJq6SPT658pGbssLbkkkD8CHwRseXNsxj",
+  "elfSha256": "26b861e7b108df6ae4c9396ac1a9a896f92efcccdde5dab2ad31819efd9e8c90",
+  "elfBytes": 19304,
+  "books": {
+    "2": "2Q7x4HhcdiCNBDNyAiYjijBmE4sSRxztMbWc9WZCeFje",
+    "folded-4": "9gi8iByqmZubWpjYgzi3mSVr1QucvcKqUKV3vtQAbVS8"
+  },
+  "snapshotSlot": 527148987,
+  "plan": {
+    "selectedPlacement": "folded",
+    "selectedLanes": 4,
+    "candidates": [
+      {
+        "placement": "striped",
+        "lanes": 1,
+        "pages": 4,
+        "conflictingPairs": 6
+      },
+      {
+        "placement": "striped",
+        "lanes": 2,
+        "pages": 3,
+        "conflictingPairs": 4
+      },
+      {
+        "placement": "striped",
+        "lanes": 4,
+        "pages": 4,
+        "conflictingPairs": 6
+      },
+      {
+        "placement": "striped",
+        "lanes": 8,
+        "pages": 5,
+        "conflictingPairs": 6
+      },
+      {
+        "placement": "striped",
+        "lanes": 16,
+        "pages": 5,
+        "conflictingPairs": 6
+      },
+      {
+        "placement": "striped",
+        "lanes": 32,
+        "pages": 5,
+        "conflictingPairs": 6
+      },
+      {
+        "placement": "striped",
+        "lanes": 64,
+        "pages": 5,
+        "conflictingPairs": 6
+      },
+      {
+        "placement": "striped",
+        "lanes": 128,
+        "pages": 5,
+        "conflictingPairs": 6
+      },
+      {
+        "placement": "striped",
+        "lanes": 256,
+        "pages": 5,
+        "conflictingPairs": 6
+      },
+      {
+        "placement": "folded",
+        "lanes": 2,
+        "pages": 4,
+        "conflictingPairs": 2
+      },
+      {
+        "placement": "folded",
+        "lanes": 4,
+        "pages": 4,
+        "conflictingPairs": 0
+      },
+      {
+        "placement": "folded",
+        "lanes": 8,
+        "pages": 8,
+        "conflictingPairs": 0
+      },
+      {
+        "placement": "folded",
+        "lanes": 16,
+        "pages": 8,
+        "conflictingPairs": 0
+      },
+      {
+        "placement": "folded",
+        "lanes": 32,
+        "pages": 8,
+        "conflictingPairs": 0
+      },
+      {
+        "placement": "folded",
+        "lanes": 64,
+        "pages": 8,
+        "conflictingPairs": 0
+      },
+      {
+        "placement": "folded",
+        "lanes": 128,
+        "pages": 8,
+        "conflictingPairs": 0
+      },
+      {
+        "placement": "folded",
+        "lanes": 256,
+        "pages": 8,
+        "conflictingPairs": 0
+      }
+    ]
+  },
+  "windows": [
+    [
+      3,
+      0,
+      2,
+      1
+    ],
+    [
+      772,
+      4,
+      516,
+      260
+    ]
+  ],
+  "observed": {
+    "2": {
+      "pages": 3,
+      "conflictingPairsByWindow": [
+        2,
+        2
+      ]
+    },
+    "folded-4": {
+      "pages": 4,
+      "conflictingPairsByWindow": [
+        0,
+        0
+      ]
+    }
+  },
+  "lamportsByAccountSize": {
+    "49": 899160,
+    "121": 1264920
+  },
+  "steps": {
+    "fund-1": {
+      "signature": "295P2Vwn5E1VpLPyziwgQGaktgLnQyxGUiv3GB12CgZVNxpaDe84ZzFcNbPxSfJdFGKEJPHgSTfqDCAXo3mEEf4j",
+      "slot": 527148263,
+      "cu": 150,
+      "err": null
+    },
+    "fund-2": {
+      "signature": "2SAd8xFqcZoekhDPresdarpmYW2yzEkFAXRpSFnGidDTDvokhM1jAhwnSV8BTDA2y3t3XCGS9ZEfhCRgYuoxsKqZ",
+      "slot": 527148268,
+      "cu": 150,
+      "err": null
+    },
+    "fund-3": {
+      "signature": "58xZkB5Zyhzq1QaFLZtQLE25dQpGKqgNsZEqn6YY6zBuDnHLkGi2iDwFupkQo6vCyxic5VeX67BMhv4Ff2XZDs9",
+      "slot": 527148274,
+      "cu": 150,
+      "err": null
+    },
+    "open-2": {
+      "signature": "5McPuYGmf35kqoTXNK3d8NJM8bGL339qnrcZpCf2M7DtJEx4JgpsujXq6mD49C5bUwG6VcDpweqPaukm5YwzAbbM",
+      "slot": 527148281,
+      "cu": 1574,
+      "err": null
+    },
+    "prepare-2-1": {
+      "signature": "4n7iQMCySibjgg36SevYrDf6hTXkn7jveiMPkR2YZyXDu1KX79xNFYusgV2XbtTiyErqL2asvqWWB98kmgpJ5nuN",
+      "slot": 527148287,
+      "cu": 2023,
+      "err": null
+    },
+    "consume-2-3": {
+      "signature": "5GPjTFVHazUQ5mzuasKdbLk9psPYdn7pm4N6xgMQ4Zp6GCNVMv3xvz1e57Jqno8G5vr5fPknWoCDx4bLaKu4akvi",
+      "slot": 527148332,
+      "cu": 537,
+      "err": null
+    },
+    "prepare-2-0": {
+      "signature": "2x78Uidh8d9w7z3dqv4EhCPwEaMYgsKTx6Y8BUdNj1H2veQD3KJmZ1kyQwr2fy9cK6EHgaKiv3yBKza6J7kxUXnU",
+      "slot": 527148336,
+      "cu": 2361,
+      "err": null
+    },
+    "consume-2-0": {
+      "signature": "zLjd5dVppsGtFKxYHVVtepHj39ZuF12vzuWMyZThN77iGyVVoR5L9uqdfCS5PLwKKksdqF7vsf2USFss1g2Xbcz",
+      "slot": 527148341,
+      "cu": 537,
+      "err": null
+    },
+    "consume-2-2": {
+      "signature": "2BztwUxWMgw3LjvNNAUtkWkrgPKSz3zc9WtgpuJHUCQuEJHUedJgBWcpMiezA8WUEgKm5Qi8AhfXEFoA8wavp5rJ",
+      "slot": 527148348,
+      "cu": 537,
+      "err": null
+    },
+    "consume-2-1": {
+      "signature": "56wFPzBSFDqJs3mg7BRtrhhy7CvwnpHeYGcxhDvUGsP4yGopQdttaqUu54NYciMXY9eKnai4vz8bo6btse7QMFio",
+      "slot": 527148356,
+      "cu": 537,
+      "err": null
+    },
+    "prepare-2-2": {
+      "signature": "2KNb2resruDDXr17Vj8AC8fLwze4uzPU6XVzJd7tqHWXXEvtpLrauhVmspRTjTeXFwJf1sYJv4BEq3S5FkggRK1v",
+      "slot": 527148405,
+      "cu": 2698,
+      "err": null
+    },
+    "consume-2-772": {
+      "signature": "2aspbStbnGBFye5uqGhMiXm5W9CN8gsQSww6mRTifRuwuQ5ncts67CYi6ta8NfnPJ3A3LrK7y6Rry56WzNE2DJkU",
+      "slot": 527148412,
+      "cu": 537,
+      "err": null
+    },
+    "consume-2-4": {
+      "signature": "4x8V26UytQ3eksk9FadPRYm8qoETAAc3ATDK3H4HZpwvugjMx2ZF8dsuUhnvNC1Wqevz5LNWf9DncFjdNN2PrUi",
+      "slot": 527148419,
+      "cu": 537,
+      "err": null
+    },
+    "consume-2-516": {
+      "signature": "64jo3aS7w56W6Bfcyn4YUFixiBhnF4HD1YTfeKkj1zeoBPsDARHFXk21bb7qprZK1QZ59oWtNLNioYmSUtsa8iGz",
+      "slot": 527148424,
+      "cu": 537,
+      "err": null
+    },
+    "consume-2-260": {
+      "signature": "4GRcKoqN8odCWqznXRhzs6PeNGePiR7UtM27KKu19JuPB554WK62mw29wSUiHs3tbZfWH7XTMZLe9KJAuDPLEXyn",
+      "slot": 527148472,
+      "cu": 537,
+      "err": null
+    },
+    "open-folded-4": {
+      "signature": "4mFiEpNscCPYYjyistxanVX7Ra9HpfEatAf7qAVPpyF1NoVU2a8jUxK6hXe12YNYSmaYapZTyajBZz8imaqnoFu4",
+      "slot": 527148479,
+      "cu": 1579,
+      "err": null
+    },
+    "prepare-folded-4-3": {
+      "signature": "3ZrDC1DdPEsoi3yhjs3H3FXGrQWfxPgCH3FebAQZsN6gRjJZ2rj2vmU4e2DuUP9wCeaAio1gWbbtYhx8rbguXfFy",
+      "slot": 527148484,
+      "cu": 2023,
+      "err": null
+    },
+    "consume-folded-4-3": {
+      "signature": "4SQ4BpuQQvFFmzfQtEQjVumgpfEryqHP2wYkyK778KjZuLAJYpjLvdfBcEajksW4niWvxtE77vXs9QejM6vhp1NC",
+      "slot": 527148491,
+      "cu": 542,
+      "err": null
+    },
+    "prepare-folded-4-0": {
+      "signature": "3rjruB1CdWVJGJH2CZg2rWqbaQ8x32joxaMjnzeidRfvcxvUQv2sNJMTfHEAG2JhEwbr4VLJq8vKL9A781uFZiiQ",
+      "slot": 527148496,
+      "cu": 2023,
+      "err": null
+    },
+    "consume-folded-4-0": {
+      "signature": "5saAq4E9RmNnhN2zt2KLKdio6QJWPDUML4WKLZp49MkMncojMe3wKFmUWPBnDSQ5WfAcKTqVDqHmMqRLyUKXWkRh",
+      "slot": 527148542,
+      "cu": 542,
+      "err": null
+    },
+    "prepare-folded-4-2": {
+      "signature": "xHsWoGCZc682K1QDmVLpwh7HPBHPzgttB17GRBwXYYWDpewPToDr5mmgcLrWnGdMXXuLML4GSW22oi43rZmbjSd",
+      "slot": 527148550,
+      "cu": 2698,
+      "err": null
+    },
+    "consume-folded-4-2": {
+      "signature": "3XcVmP2B8qBGyAGChFbqeW9c8YDJ2TQ5zPP4LUcVby5zvBuJ3z1oCzKi4TrWqxFqLSiue3FWm3riGZgLDMVwBbg2",
+      "slot": 527148556,
+      "cu": 542,
+      "err": null
+    },
+    "prepare-folded-4-1": {
+      "signature": "4sDZf1bF3YeWLqVQZDv2nSuD8whigb9hKZ4QWQLAkfQoEwjRr8rLJ1txF4BJ9FJp2AHsCrVZCji6uTwn94BVc9fE",
+      "slot": 527148564,
+      "cu": 2023,
+      "err": null
+    },
+    "consume-folded-4-1": {
+      "signature": "2qyggaRsvqKapakfd6BYobZF6ToooSu4oZj9wanTZ7q8Z3cW5tg77FRY8fMC3hjkFcb6dinbXUC4ATfk9wBEetsn",
+      "slot": 527148572,
+      "cu": 542,
+      "err": null
+    },
+    "consume-folded-4-772": {
+      "signature": "593bqocEk3cZ5RZZMmRvdX31v9L22pMeWwghqME1iVJxFWUM4gSVap7uFRJ3qL7mkDTLsLrRJdEnf6tGNjWZ4Hvp",
+      "slot": 527148618,
+      "cu": 542,
+      "err": null
+    },
+    "consume-folded-4-4": {
+      "signature": "8nZPkvML6T1qaDQiyoBdBUXedo2HMR5Py3UpYWBS4DS8caESGWR2YEdahqn8atEzk2J15HivWMFYh7hrmYNBgHf",
+      "slot": 527148628,
+      "cu": 542,
+      "err": null
+    },
+    "consume-folded-4-516": {
+      "signature": "cLwho5TWPumqRFH2kyDginKuXQXYMNzGQcrjGfnwBkTWtK8AK83533nLqi9STv3xjYG5MnrTtjMF3ZVek44UaHx",
+      "slot": 527148633,
+      "cu": 542,
+      "err": null
+    },
+    "consume-folded-4-260": {
+      "signature": "2CVdEVSPASsKs78S4NvPEdmfpvT1s5KrTTpxBAc1MURja9qzWkFtVkNqgu7NKcZdXm7oHo79o1scUwmMzv9mcoos",
+      "slot": 527148638,
+      "cu": 542,
+      "err": null
+    },
+    "refuse-replay": {
+      "signature": "32FTXAz8L6bR48k6Sv8VnPKEcDT7eJjwu8cSZRaRkKYu1kmEqJTsfjddH1Vr9wEUk5LaoRcM9GDvgCJBbthUvfcH",
+      "slot": 527148684,
+      "cu": 548,
+      "err": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 7953
+          }
+        ]
+      }
+    },
+    "refuse-wrong-page": {
+      "signature": "5B8gpvo2iJV4qv99shx7uwEuU7yXMw9FdUpFVojaHaSCUyUv7TEy7ska6UPReFAxAp9fBDg1gF7AsuiM6Fqjp9yz",
+      "slot": 527148696,
+      "cu": 420,
+      "err": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 7952
+          }
+        ]
+      }
+    },
+    "refuse-wrong-book": {
+      "signature": "3sqmgvyoFXVp1YAZ2afQzzVt7urjfx5PSMUv9s9x2W64XugEMbJ1ZwKUsgQJd7Agoa2eEUHVc5KLETcBZLuMY1p5",
+      "slot": 527148706,
+      "cu": 388,
+      "err": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 7951
+          }
+        ]
+      }
+    }
+  }
+}
