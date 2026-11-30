@@ -2015,6 +2015,7 @@ const TOKEN_ACCOUNT_MINT_OFFSET: usize = 0;
 const TOKEN_ACCOUNT_AUTHORITY_OFFSET: usize = 32;
 const TOKEN_ACCOUNT_AMOUNT_OFFSET: usize = 64;
 const TOKEN_ACCOUNT_STATE_OFFSET: usize = 108;
+const TOKEN_ACCOUNT_OPTION_TAGS: [usize; 3] = [72, 109, 129];
 
 const MINT_AUTHORITY_TAG_OFFSET: usize = 0;
 const MINT_AUTHORITY_OFFSET: usize = 4;
@@ -2023,6 +2024,22 @@ const MINT_DECIMALS_OFFSET: usize = 44;
 const MINT_INITIALIZED_OFFSET: usize = 45;
 const MINT_FREEZE_AUTHORITY_TAG_OFFSET: usize = 46;
 const MINT_FREEZE_AUTHORITY_OFFSET: usize = 50;
+
+// Classic SPL Pack uses exact lengths and four-byte little-endian COption tags.
+// Absent options may retain arbitrary payload bytes.
+fn check_spl_shape(data: &[u8], len: usize, tags: &[usize]) -> ProgramResult {
+    if data.len() < len {
+        return Err(ProgramError::AccountDataTooSmall);
+    }
+    if data.len() != len
+        || tags
+            .iter()
+            .any(|&i| !matches!(&data[i..i + 4], [0 | 1, 0, 0, 0]))
+    {
+        return Err(ProgramError::InvalidAccountData);
+    }
+    Ok(())
+}
 
 /// Known external SPL TokenAccount adapter.
 pub struct SplTokenAccount;
@@ -2066,7 +2083,22 @@ impl ExternalZeroCopy for SplTokenAccount {
     const MIN_LEN: usize = SPL_TOKEN_ACCOUNT_LEN;
 
     #[inline]
+    fn validate(account: &AccountView<'_>) -> ProgramResult {
+        Self::load_view(account).map(drop)
+    }
+
+    #[inline]
+    fn load_view<'a>(account: &'a AccountView<'a>) -> Result<Self::View<'a>, ProgramError> {
+        account.check_owned_by(&TOKEN_PROGRAM_ID)?;
+        Self::view(account.try_borrow()?)
+    }
+
+    #[inline]
     fn view<'a>(data: Ref<'a, [u8]>) -> Result<Self::View<'a>, ProgramError> {
+        check_spl_shape(&data, SPL_TOKEN_ACCOUNT_LEN, &TOKEN_ACCOUNT_OPTION_TAGS)?;
+        if data[TOKEN_ACCOUNT_STATE_OFFSET] > 2 {
+            return Err(ProgramError::InvalidAccountData);
+        }
         Ok(SplTokenAccountView { data })
     }
 }
@@ -2130,7 +2162,26 @@ impl ExternalZeroCopy for SplMint {
     const MIN_LEN: usize = SPL_MINT_LEN;
 
     #[inline]
+    fn validate(account: &AccountView<'_>) -> ProgramResult {
+        Self::load_view(account).map(drop)
+    }
+
+    #[inline]
+    fn load_view<'a>(account: &'a AccountView<'a>) -> Result<Self::View<'a>, ProgramError> {
+        account.check_owned_by(&TOKEN_PROGRAM_ID)?;
+        Self::view(account.try_borrow()?)
+    }
+
+    #[inline]
     fn view<'a>(data: Ref<'a, [u8]>) -> Result<Self::View<'a>, ProgramError> {
+        check_spl_shape(
+            &data,
+            SPL_MINT_LEN,
+            &[MINT_AUTHORITY_TAG_OFFSET, MINT_FREEZE_AUTHORITY_TAG_OFFSET],
+        )?;
+        if data[MINT_INITIALIZED_OFFSET] > 1 {
+            return Err(ProgramError::InvalidAccountData);
+        }
         Ok(SplMintView { data })
     }
 }
@@ -2418,6 +2469,48 @@ mod tests {
         data[44] = decimals;
         data[45] = 1;
         data
+    }
+
+    fn assert_shape<T: ExternalZeroCopy>(bytes: &[u8], expected: ProgramResult) {
+        let (_backing, account) = make_account(TOKEN_PROGRAM_ID, bytes);
+        assert_eq!(T::view(account.try_borrow().unwrap()).map(drop), expected);
+        assert_eq!(ExternalAccount::<T>::try_new(&account).map(drop), expected);
+    }
+
+    #[test]
+    fn classic_spl_views_require_the_packed_representation() {
+        const INVALID: ProgramResult = Err(ProgramError::InvalidAccountData);
+        const SHORT: ProgramResult = Err(ProgramError::AccountDataTooSmall);
+        let mut token = [0u8; SPL_TOKEN_ACCOUNT_LEN];
+        let mut mint = [0u8; SPL_MINT_LEN];
+        assert_shape::<SplTokenAccount>(&mint, SHORT);
+        assert_shape::<SplMint>(&token, INVALID);
+        assert_shape::<SplTokenAccount>(&[0; SPL_TOKEN_ACCOUNT_LEN + 1], INVALID);
+        assert_shape::<SplMint>(&mint[..SPL_MINT_LEN - 1], SHORT);
+        for tag in TOKEN_ACCOUNT_OPTION_TAGS {
+            token[tag + 4] = 99; // SPL Pack ignores the payload of None.
+            for (value, result) in [(0u32, Ok(())), (1, Ok(())), (2, INVALID), (256, INVALID)] {
+                token[tag..tag + 4].copy_from_slice(&value.to_le_bytes());
+                assert_shape::<SplTokenAccount>(&token, result);
+            }
+            token[tag..tag + 4].fill(0);
+        }
+        for tag in [MINT_AUTHORITY_TAG_OFFSET, MINT_FREEZE_AUTHORITY_TAG_OFFSET] {
+            mint[tag + 4] = 99;
+            for (value, result) in [(0u32, Ok(())), (1, Ok(())), (2, INVALID), (256, INVALID)] {
+                mint[tag..tag + 4].copy_from_slice(&value.to_le_bytes());
+                assert_shape::<SplMint>(&mint, result);
+            }
+            mint[tag..tag + 4].fill(0);
+        }
+        for (state, result) in [(0, Ok(())), (1, Ok(())), (2, Ok(())), (3, INVALID)] {
+            token[TOKEN_ACCOUNT_STATE_OFFSET] = state;
+            assert_shape::<SplTokenAccount>(&token, result);
+        }
+        for (flag, result) in [(0, Ok(())), (1, Ok(())), (2, INVALID)] {
+            mint[MINT_INITIALIZED_OFFSET] = flag;
+            assert_shape::<SplMint>(&mint, result);
+        }
     }
 
     // Verify the discriminator byte of each `*Checked` variant

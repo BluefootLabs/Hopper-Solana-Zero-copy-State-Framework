@@ -1,0 +1,10 @@
+{
+  "schema": "hopper.index-placement.v2",
+  "layout": "Book",
+  "field": "balances",
+  "slots": 16,
+  "bankBits": [
+    152,
+    0
+  ]
+}

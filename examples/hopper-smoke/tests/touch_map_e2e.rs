@@ -17,7 +17,7 @@
 //! - a **failed** withdraw (insufficient balance, the handler touches
 //!   the balance segment FIRST, then errors) must yield ZERO touch-map
 //!   records, because the generated dispatcher only emits on the
-//!   handler's Ok path (the CONFIRMED-P2 fix).
+//!   handler's Ok path.
 //!
 //! Decode-path note: `hopper tx explain`'s decoder functions live in
 //! `tools/hopper-cli/src/cmd/tx_explain.rs`, which is a bin-only crate,

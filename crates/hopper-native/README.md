@@ -45,6 +45,9 @@ overlays do not call this hook automatically.
   it remains an explicit size/toolchain choice rather than a claimed CU win.
 - **`hopper_lazy_entrypoint!`** (alias `lazy_entrypoint!`) - defers account
   parsing and passes the handler a `LazyContext` that materialises accounts on demand.
+  It reads the instruction through the loader's `r2` pointer, so dispatch
+  costs the same with one account supplied or sixty-four (123 CU on
+  the repository's dispatch fixture, sBPF v3, 2026-11-30).
   It can reduce parsing work when an instruction touches only a subset of the
   supplied accounts; measure the actual program because the result is shape-
   and dispatch-dependent.

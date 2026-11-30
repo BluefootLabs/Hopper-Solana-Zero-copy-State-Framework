@@ -1,0 +1,152 @@
+{
+  "name": "hopper-derived-facts",
+  "version": "0.1.0",
+  "description": "Compose a policy decision with a classic SPL Token approval across programs",
+  "layouts": [
+    {
+      "name": "Policy",
+      "disc": 106,
+      "version": 1,
+      "layoutId": "e3a782e8672b597e",
+      "totalSize": 152,
+      "hasDynamicTail": false,
+      "fieldCount": 5,
+      "fields": [
+        { "name": "holding", "type": "Address", "size": 32, "offset": 16, "intent": "custom" },
+        { "name": "mint", "type": "Address", "size": 32, "offset": 48, "intent": "custom" },
+        { "name": "delegate", "type": "Address", "size": 32, "offset": 80, "intent": "custom" },
+        { "name": "owner", "type": "Address", "size": 32, "offset": 112, "intent": "custom" },
+        { "name": "limit", "type": "WireU64", "size": 8, "offset": 144, "intent": "custom" }
+      ],
+      "semanticFingerprint": "3481dbc0cbb9f536"
+    }
+  ],
+  "instructions": [
+    {
+      "name": "certify",
+      "tag": 0,
+      "discriminatorBytes": [0],
+      "args": [
+        { "name": "approval_at", "type": "u16", "size": 2, "encoding": "fixed" },
+        { "name": "permitted", "type": "u64", "size": 8, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "instructions", "writable": false, "signer": false },
+        { "name": "policy", "writable": false, "signer": false, "layoutRef": "Policy" }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "set_limit",
+      "tag": 1,
+      "discriminatorBytes": [1],
+      "args": [
+        { "name": "limit", "type": "u64", "size": 8, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "owner", "writable": false, "signer": true },
+        { "name": "policy", "writable": true, "signer": false, "layoutRef": "Policy" }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "certify_strict",
+      "tag": 2,
+      "discriminatorBytes": [2],
+      "args": [
+        { "name": "approval_at", "type": "u16", "size": 2, "encoding": "fixed" },
+        { "name": "permitted", "type": "u64", "size": 8, "encoding": "fixed" }
+      ],
+      "accounts": [
+        { "name": "instructions", "writable": false, "signer": false },
+        { "name": "policy", "writable": false, "signer": false, "layoutRef": "Policy" }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "events": [],
+  "policies": [],
+  "layoutMetadata": [],
+  "contexts": [
+    {
+      "name": "Certify",
+      "accounts": [
+        { "name": "instructions", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "policy", "kind": "Policy", "writable": false, "signer": false, "layoutRef": "Policy", "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "certify",
+        "certify_strict"
+      ],
+      "policies": [],
+      "receiptsExpected": false,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "SetLimit",
+      "accounts": [
+        { "name": "owner", "kind": "Signer", "writable": false, "signer": true, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "policy", "kind": "Policy", "writable": true, "signer": false, "layoutRef": "Policy", "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "set_limit"
+      ],
+      "policies": [],
+      "receiptsExpected": true,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "compatRules": [],
+  "receiptSchema": {
+    "size": 72,
+    "legacySize": 64,
+    "fields": [
+      { "name": "layout_id", "type": "bytes", "offset": 0, "size": 8 },
+      { "name": "changed_fields", "type": "u64", "offset": 8, "size": 8 },
+      { "name": "changed_bytes", "type": "u32", "offset": 16, "size": 4 },
+      { "name": "changed_regions", "type": "u16", "offset": 20, "size": 2 },
+      { "name": "old_size", "type": "u32", "offset": 22, "size": 4 },
+      { "name": "new_size", "type": "u32", "offset": 26, "size": 4 },
+      { "name": "invariants_checked", "type": "u16", "offset": 30, "size": 2 },
+      { "name": "flags", "type": "u8", "offset": 32, "size": 1 },
+      { "name": "before_fingerprint", "type": "bytes", "offset": 33, "size": 8 },
+      { "name": "after_fingerprint", "type": "bytes", "offset": 41, "size": 8 },
+      { "name": "segment_changed_mask", "type": "u16", "offset": 49, "size": 2 },
+      { "name": "policy_flags", "type": "u32", "offset": 51, "size": 4 },
+      { "name": "journal_appends", "type": "u16", "offset": 55, "size": 2 },
+      { "name": "cpi_count", "type": "u8", "offset": 57, "size": 1 },
+      { "name": "phase", "type": "u8", "offset": 58, "size": 1 },
+      { "name": "validation_bundle_id", "type": "u16", "offset": 59, "size": 2 },
+      { "name": "compat_impact", "type": "u8", "offset": 61, "size": 1 },
+      { "name": "migration_flags", "type": "u8", "offset": 62, "size": 1 },
+      { "name": "failed_invariant_idx", "type": "u8", "offset": 63, "size": 1 },
+      { "name": "failed_error_code", "type": "u32", "offset": 64, "size": 4 },
+      { "name": "failure_stage", "type": "u8", "offset": 68, "size": 1 },
+      { "name": "reserved", "type": "bytes", "offset": 69, "size": 3 }
+    ]
+  },
+  "sourceCalls": {"handlers":[{"name":"certify","sites":[],"unknowns":[{"expression":"certify_amount","guards":[],"reason":"callee body unavailable or ambiguous","via":[]}]},{"name":"set_limit","sites":[],"unknowns":[{"expression":"get_mut","guards":[],"reason":"method body unavailable","via":[]},{"expression":"key","guards":[],"reason":"method body unavailable","via":[]},{"expression":"Err","guards":[{"branch":"then","condition":"ctx.accounts.owner.key() != & policy.owner"}],"reason":"callee body unavailable or ambiguous","via":[]},{"expression":"set","guards":[],"reason":"method body unavailable","via":[]},{"expression":"Ok","guards":[],"reason":"callee body unavailable or ambiguous","via":[]}]},{"name":"certify_strict","sites":[],"unknowns":[{"expression":"certify_amount","guards":[],"reason":"callee body unavailable or ambiguous","via":[]}]}],"schema":"hopper.source-calls.v1"},
+  "accountFacts": {"APPROVAL":[{"program":[6, 221, 246, 225, 215, 101, 161, 147, 217, 203, 225, 70, 206, 235, 121, 172, 28, 180, 133, 237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169],"discriminator":[13],"bodySize":9,"roles":["state","identity","identity","identity"],"bodyLayout":{"fields":[{"name":"amount","type":"u64"},{"name":"decimals","type":"u8"}]}}],"CAPPED_ALLOWANCE":[{"program":[169, 90, 59, 1, 153, 17, 144, 158, 39, 237, 80, 164, 34, 80, 157, 177, 189, 23, 170, 86, 54, 183, 61, 110, 128, 20, 233, 137, 191, 0, 221, 228],"discriminator":[0],"bodySize":10,"roles":["state","state"],"bodyLayout":{"fields":[{"name":"approval_at","type":"u16"},{"name":"permitted","type":"u64"}]},"parent":{"historyRole":0,"indexOffset":1}},{"program":[6, 221, 246, 225, 215, 101, 161, 147, 217, 203, 225, 70, 206, 235, 121, 172, 28, 180, 133, 237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169],"discriminator":[13],"bodySize":9,"roles":["state","identity","identity","identity"],"bodyLayout":{"fields":[{"name":"amount","type":"u64"},{"name":"decimals","type":"u8"}]}}]},
+  "toolingHints": []
+}

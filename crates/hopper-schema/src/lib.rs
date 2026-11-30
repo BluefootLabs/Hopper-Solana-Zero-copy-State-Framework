@@ -22,6 +22,8 @@ pub mod anchor_idl;
 pub mod c_client;
 pub mod clientgen;
 pub mod codama;
+#[cfg(feature = "fact-json")]
+pub mod fact_json;
 pub mod go_client;
 pub mod python_client;
 pub mod release_binding;
@@ -464,6 +466,49 @@ pub struct LayoutRules {
     /// The layout's `FIELD_RULES`.
     pub rules: &'static [FieldRule],
 }
+
+/// Address contract for an array indexed across canonical page accounts.
+#[derive(Clone, Copy, Debug)]
+pub struct LayoutIndex {
+    /// Name of the layout whose ID participates in page address derivation.
+    pub layout: &'static str,
+    /// Array holding the records.
+    pub field: &'static str,
+    /// Number of records in each physical page.
+    pub slots: u16,
+    /// Number of lanes used when distributing IDs across pages.
+    pub lanes: u16,
+}
+
+/// An index whose selected address bits cannot be represented by a lane count alone.
+#[derive(Clone, Copy, Debug)]
+pub struct MaskedLayoutIndex {
+    pub index: LayoutIndex,
+    pub page_mask: u8,
+}
+
+/// Program-compiled routing bits for adjacent pairs of physical pages.
+#[derive(Clone, Copy, Debug)]
+pub struct BankedLayoutIndex {
+    pub index: LayoutIndex,
+    pub bank_bits: &'static [u8],
+}
+
+/// Handwritten and legacy layouts can participate without an index.
+#[doc(hidden)]
+pub trait DefaultLayoutIndex {
+    const HOPPER_INDEX: Option<LayoutIndex> = None;
+    const HOPPER_MASKED_INDEX: Option<MaskedLayoutIndex> = None;
+    const HOPPER_BANKED_INDEX: Option<BankedLayoutIndex> = None;
+}
+impl<T> DefaultLayoutIndex for T {}
+
+/// Fallback for manually implemented context specifications without client PDA recipes.
+#[doc(hidden)]
+pub trait DefaultAddressRecipes {
+    fn __hopper_visit_address_recipes(_: &mut dyn FnMut(&'static str, &[&str])) {}
+}
+impl<T> DefaultAddressRecipes for T {}
 
 /// How a field's rule differs between two releases of a layout.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2365,11 +2410,13 @@ pub fn classify_seed(seed: &str) -> SeedPart<'_> {
         return SeedPart::Literal(inner);
     }
 
-    // Strip a trailing byte-view wrapper (`.as_ref()` / `.as_bytes()`).
+    // Strip a trailing byte-view wrapper.
     let mut base = s;
     if let Some(stripped) = base.strip_suffix(".as_ref()") {
         base = stripped.trim();
     } else if let Some(stripped) = base.strip_suffix(".as_bytes()") {
+        base = stripped.trim();
+    } else if let Some(stripped) = base.strip_suffix(".address().as_array()") {
         base = stripped.trim();
     }
 
@@ -2390,6 +2437,8 @@ pub fn classify_seed(seed: &str) -> SeedPart<'_> {
     if let Some(stripped) = base.strip_suffix(".key()") {
         base = stripped.trim();
     } else if let Some(stripped) = base.strip_suffix(".pubkey()") {
+        base = stripped.trim();
+    } else if let Some(stripped) = base.strip_suffix(".address()") {
         base = stripped.trim();
     }
 
@@ -3700,6 +3749,26 @@ impl fmt::Display for CodamaProjection {
 }
 
 impl ProgramManifest {
+    /// Unique context whose instruction name and ordered account roles match
+    /// this instruction. Used by clients that implement optional account slots.
+    pub fn instruction_context(
+        &self,
+        ix: &InstructionDescriptor,
+    ) -> Option<&accounts::ContextDescriptor> {
+        let mut matches = self
+            .contexts
+            .iter()
+            .filter(|ctx| ctx.instructions.contains(&ix.name));
+        let ctx = matches.next()?;
+        (matches.next().is_none()
+            && ctx
+                .accounts
+                .iter()
+                .map(|a| a.name)
+                .eq(ix.accounts.iter().map(|a| a.name)))
+        .then_some(ctx)
+    }
+
     /// Create an empty program manifest.
     pub const fn empty() -> Self {
         Self {
@@ -6593,7 +6662,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------
-    // Contention profile (C4)
+    // Contention profile
     // -----------------------------------------------------------------------
 
     /// Superseded 2026-09-03. This test used to assert 100M/12M, which was

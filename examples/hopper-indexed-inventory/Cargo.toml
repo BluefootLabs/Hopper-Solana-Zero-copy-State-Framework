@@ -1,0 +1,19 @@
+[package]
+name = "hopper-indexed-inventory"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Inventory addressed by catalog number across canonical zero-copy pages"
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+linear = []
+
+[dependencies]
+hopper = { path = "../..", package = "hopper-lang", default-features = false, features = ["proc-macros"] }
+
+[lints]
+workspace = true

@@ -1,11 +1,11 @@
-//! Audit Finding 2: compile-time proof that no naked `&mut T` can
+//! Compile-time proof that no naked `&mut T` can
 //! satisfy a `HopperRefOnly` bound. The sealed marker trait is only
 //! implemented for Hopper's four borrow guards (`Ref`, `RefMut`,
 //! `SegRef`, `SegRefMut`), so any API that requires it rejects raw
 //! references at the call site.
 //!
-//! This is the closure for "borrow safety compile-proven, not just
-//! runtime-enforced". A Hopper program cannot route an account
+//! It makes borrow safety compile-proven, not just
+//! runtime-enforced. A Hopper program cannot route an account
 //! mutation through a `&mut U` detour because the type system refuses
 //! to coerce a raw reference into the guard contract.
 

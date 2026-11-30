@@ -120,6 +120,70 @@ pub fn try_set_return_data(data: &[u8]) -> ProgramResult {
     Ok(())
 }
 
+/// Publish a typed result after checking its wire representation. The return
+/// channel supports payloads from one through 1,024 bytes. Solana represents
+/// an empty result as absence and supplies no producer for it.
+#[inline]
+pub fn try_set_return_pod<T: Pod>(value: &T) -> ProgramResult {
+    let size = return_size::<T>()?;
+    value.validate_value()?;
+    // SAFETY: Pod excludes padding, so all size_of::<T>() bytes of value
+    // are initialized. The syscall reads the borrowed value during this call.
+    unsafe { crate::syscalls::sol_set_return_data(core::ptr::from_ref(value).cast(), size as u64) };
+    Ok(())
+}
+
+#[inline]
+fn return_size<T: Pod>() -> Result<usize, ProgramError> {
+    let size = core::mem::size_of::<T>();
+    if size == 0 || size > MAX_RETURN_DATA {
+        return Err(ProgramError::InvalidArgument);
+    }
+    Ok(size)
+}
+
+/// Read a complete typed result immediately after the intended CPI. The
+/// syscall writes directly into storage for `T` and reports the full length,
+/// including any trailing bytes it could not copy.
+///
+/// An absent result or trailing bytes yield `InvalidAccountData`, a different
+/// producer yields `IncorrectProgramId`, and a short result from the expected
+/// producer yields `AccountDataTooSmall`. The wire type's
+/// [representation check](Pod::validate_value) runs before the value is returned.
+/// Applications supply the expected program from their own trusted binding.
+#[inline]
+pub fn read_return_exact<T: Pod>(expected_program: &Address) -> Result<T, ProgramError> {
+    let size = return_size::<T>()?;
+    let mut value = MaybeUninit::<T>::uninit();
+    let mut producer = Address::default();
+    // SAFETY: value has size writable bytes and producer has 32. Both are
+    // live disjoint destinations. The syscall reports the original payload
+    // length and writes min(size, reported length) bytes to value.
+    let actual_len = unsafe {
+        crate::syscalls::sol_get_return_data(
+            value.as_mut_ptr().cast(),
+            size as u64,
+            producer.as_mut().as_mut_ptr(),
+        )
+    };
+    if actual_len == 0 {
+        return Err(ProgramError::InvalidAccountData);
+    }
+    if producer != *expected_program {
+        return Err(ProgramError::IncorrectProgramId);
+    }
+    match actual_len.cmp(&(size as u64)) {
+        core::cmp::Ordering::Less => return Err(ProgramError::AccountDataTooSmall),
+        core::cmp::Ordering::Greater => return Err(ProgramError::InvalidAccountData),
+        core::cmp::Ordering::Equal => {}
+    }
+    // SAFETY: the syscall wrote exactly size_of::<T>() bytes. Every such
+    // initialized byte pattern is a memory-valid T under the Pod contract.
+    let value = unsafe { value.assume_init() };
+    value.validate_value()?;
+    Ok(value)
+}
+
 /// Read return data from the most recent CPI.
 ///
 /// The 1 KiB snapshot buffer is *not* zero-filled before the syscall, the
@@ -188,6 +252,52 @@ mod tests {
     #[test]
     fn offchain_get_return_data_is_none() {
         assert!(get_return_data().is_none());
+    }
+
+    #[test]
+    fn read_return_exact_and_try_set_return_pod_check_channel_bounds() {
+        let expected = Address::default();
+        assert_eq!(
+            read_return_exact::<()>(&expected),
+            Err(ProgramError::InvalidArgument)
+        );
+        assert_eq!(
+            read_return_exact::<[u8; MAX_RETURN_DATA + 1]>(&expected),
+            Err(ProgramError::InvalidArgument)
+        );
+        assert_eq!(try_set_return_pod(&()), Err(ProgramError::InvalidArgument));
+        assert_eq!(
+            try_set_return_pod(&[0u8; MAX_RETURN_DATA + 1]),
+            Err(ProgramError::InvalidArgument)
+        );
+        assert!(try_set_return_pod(&[1u8; MAX_RETURN_DATA]).is_ok());
+        assert_eq!(
+            read_return_exact::<[u8; 1]>(&expected),
+            Err(ProgramError::InvalidAccountData)
+        );
+    }
+
+    #[test]
+    fn try_set_return_pod_rejects_invalid_tagged_value() {
+        use crate::enum_byte::{EnumByte, UnitEnum};
+
+        #[derive(Clone, Copy)]
+        enum Answer {
+            Yes,
+        }
+        impl UnitEnum for Answer {
+            fn to_byte(self) -> u8 {
+                1
+            }
+            fn from_byte(byte: u8) -> Option<Self> {
+                (byte == 1).then_some(Self::Yes)
+            }
+        }
+        assert!(try_set_return_pod(&EnumByte::new(Answer::Yes)).is_ok());
+        assert_eq!(
+            try_set_return_pod(&EnumByte::<Answer>::from_raw(2)),
+            Err(ProgramError::InvalidAccountData)
+        );
     }
 
     #[test]

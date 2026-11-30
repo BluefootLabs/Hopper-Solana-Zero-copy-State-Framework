@@ -11,6 +11,15 @@
 //! Validation can be composed with named groups (`ValidationGroup`), instruction-specific
 //! rule packs (`TransitionRulePack`), and multi-group bundles (`ValidationBundle`).
 
+mod account_changes;
+mod account_fact;
+pub use account_changes::{fold_account_writes, AccountObservation, BalanceChanges};
+#[cfg(not(target_os = "solana"))]
+pub use account_fact::DescribeAccountFact;
+pub use account_fact::{
+    AccountFact, AccountFactWithRoles, CommonOriginFact, DerivedAccountFact, FactRole,
+    JoinedAccountFact, VerifiedAccountFact, VerifiedReviews,
+};
 pub mod fast;
 #[cfg(feature = "graph")]
 pub mod graph;

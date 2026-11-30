@@ -10,6 +10,9 @@
 //! prove a migration correct. See the crate README for the complete boundary.
 
 mod commitment;
+pub mod footprint;
+pub mod index_candidates;
+pub mod locks;
 mod model;
 mod solver;
 

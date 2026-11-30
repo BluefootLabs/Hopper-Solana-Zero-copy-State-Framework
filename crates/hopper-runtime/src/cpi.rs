@@ -1730,7 +1730,7 @@ mod tests {
         s
     }
 
-    /// PRE-fusion default tier: validate the *whole* meta list, THEN build
+    /// Two-pass default tier: validate the *whole* meta list, THEN build
     /// the scratch in a second walk. Kept in the test as the byte-for-byte
     /// oracle the production fused path must match.
     fn reference_split_default(

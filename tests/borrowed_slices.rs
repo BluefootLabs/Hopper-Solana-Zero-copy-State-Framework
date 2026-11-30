@@ -29,6 +29,13 @@ pub struct Authorized<'info> {
     pub authority: Signer<'info>,
 }
 
+#[derive(Accounts)]
+pub struct WithTicket<'info> {
+    pub authority: Signer<'info>,
+    #[account(seeds = [b"ticket", authority.address().as_array()], bump)]
+    pub ticket: UncheckedAccount<'info>,
+}
+
 #[hopper::program(entrypoint = false)]
 mod batches {
     use super::*;
@@ -42,13 +49,22 @@ mod batches {
         }
     }
 
-    #[instruction(1)]
+    #[instruction(discriminator = [1, 254, 0, 127, 31, 32, 128, 255])]
     pub fn bytes(
         _ctx: Ctx<Authorized>,
         bytes: BoundedSlice<'_, u8, 8>,
         note: BoundedString<16>,
     ) -> ProgramResult {
         if bytes.as_slice() == [42, 99] && note.as_str()? == "ok" {
+            Ok(())
+        } else {
+            Err(ProgramError::InvalidInstructionData)
+        }
+    }
+
+    #[instruction(discriminator = [1, 254, 0, 127, 31, 32, 128, 254])]
+    pub fn fixed_nonce(_ctx: Ctx<WithTicket>, nonce: u16) -> ProgramResult {
+        if nonce == 513 {
             Ok(())
         } else {
             Err(ProgramError::InvalidInstructionData)
@@ -105,6 +121,28 @@ fn borrowed_sequences_compose_and_validate_before_account_binding() {
     };
     let valid = payload();
     assert_eq!(run(&valid, signer.clone()), Ok(()));
+    let (ticket, _) =
+        hopper::hopper_runtime::pda::try_find_program_address(&[b"ticket", &[8; 32]], &program)
+            .unwrap();
+    let ticket = AccountFixture::new(ticket, Address::new([0; 32]), 1, 0);
+    assert_eq!(
+        HopperSvm::new()
+            .process_instruction(
+                program,
+                &[1, 254, 0, 127, 31, 32, 128, 254, 1, 2],
+                &[signer.clone(), ticket],
+                drive
+            )
+            .program_result,
+        Ok(())
+    );
+    assert_eq!(
+        run(
+            &[1, 254, 0, 127, 31, 32, 128, 255, 2, 0, 42, 99, 2, 0, 111, 107],
+            signer.clone()
+        ),
+        Ok(())
+    );
     for end in 0..valid.len() {
         assert_eq!(
             run(&valid[..end], signer.clone()),
@@ -144,7 +182,15 @@ fn borrowed_sequences_compose_and_validate_before_account_binding() {
 #[test]
 fn sequence_metadata_follows_aliases_and_clients_keep_variable_width() {
     use hopper::hopper_schema::{clientgen::TsInstructions, rust_client::RsClientGen, ArgEncoding};
-    let argument = &PROGRAM_MANIFEST.instructions[0].args[0];
+    let args = |name: &str| {
+        PROGRAM_MANIFEST
+            .instructions
+            .iter()
+            .find(|ix| ix.name == name)
+            .unwrap()
+            .args
+    };
+    let argument = &args("submit")[0];
     assert_eq!(argument.size, 42);
     assert_eq!(
         argument.encoding,
@@ -161,13 +207,24 @@ fn sequence_metadata_follows_aliases_and_clients_keep_variable_width() {
     let go = hopper::hopper_schema::go_client::GoClientGen(&PROGRAM_MANIFEST).to_string();
     let c = hopper::hopper_schema::c_client::CClientGen(&PROGRAM_MANIFEST).to_string();
     let kotlin = hopper::hopper_schema::clientgen::KtInstructions(&PROGRAM_MANIFEST).to_string();
+    use hopper::hopper_schema::codama::{CodamaJsonFromManifest, IdlJsonFromManifest};
+    for projection in [
+        CodamaJsonFromManifest(&PROGRAM_MANIFEST).to_string(),
+        IdlJsonFromManifest(&PROGRAM_MANIFEST).to_string(),
+    ] {
+        for last in [254, 255] {
+            assert!(projection.contains(&format!(
+                "\"discriminatorBytes\": [1, 254, 0, 127, 31, 32, 128, {last}]"
+            )));
+        }
+    }
     assert!(ts.contains("orders: readonly Uint8Array[]"));
     assert!(ts.contains("value.length !== 10"));
     assert!(ts.contains("bytes: Uint8Array"));
     assert!(rust.contains("orders: Vec<[u8; 10]>"));
     assert!(rust.contains("Result<Instruction, ClientError>"));
     assert!(rust.contains("offset != data.len()"));
-    let aliases = PROGRAM_MANIFEST.instructions[2].args;
+    let aliases = args("aliases");
     assert_eq!(
         aliases
             .iter()
@@ -186,12 +243,29 @@ fn sequence_metadata_follows_aliases_and_clients_keep_variable_width() {
         aliases[1].encoding,
         ArgEncoding::BoundedString { max_len: 16 }
     );
-    assert!(go.contains("bounded instruction arguments require"));
-    assert!(!go.contains("data := make([]byte,"));
-    assert!(c.contains("return HOPPER_CLIENT_UNSUPPORTED_ENCODING;"));
-    assert!(!c.contains("out[0] = HOPPER_"));
-    assert!(kotlin.contains("throw UnsupportedOperationException"));
-    assert!(!kotlin.contains("val data = ByteArray("));
+    assert_eq!(
+        go.matches("bounded instruction arguments require").count(),
+        3
+    );
+    assert_eq!(
+        c.matches("return HOPPER_CLIENT_UNSUPPORTED_ENCODING;")
+            .count(),
+        3
+    );
+    assert_eq!(
+        kotlin
+            .matches("throw UnsupportedOperationException")
+            .count(),
+        3
+    );
+    assert!(go.contains("const FixedNonceDataLen = 10"));
+    assert!(c.contains("#define HOPPER_FIXED_NONCE_DATA_LEN 10u"));
+    assert!(kotlin.contains("val data = ByteArray(10)"));
+    for (i, byte) in [1, 254, 0, 127, 31, 32, 128, 254].iter().enumerate() {
+        assert!(go.contains(&format!("data[{i}] = {byte}\n")));
+        assert!(c.contains(&format!("out[{i}] = {byte}u;")));
+        assert!(kotlin.contains(&format!("data[{i}] = {byte}.toByte()")));
+    }
     if let Ok(output) = std::env::var("HOPPER_SLICE_CLIENT_OUT") {
         std::fs::create_dir_all(&output).unwrap();
         std::fs::write(std::path::Path::new(&output).join("instructions.ts"), ts).unwrap();

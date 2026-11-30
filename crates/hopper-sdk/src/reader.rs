@@ -6,11 +6,6 @@
 //! the off-chain mirror of the on-chain segment-borrow idea: read narrow,
 //! don't deserialize what you won't touch.
 //!
-//! Competitive framing:
-//! - Quasar clients rely on Codama/Kinobi full deserialization.
-//! - Anchor clients rely on Borsh full deserialization.
-//! - Pinocchio has no client story at all.
-//!
 //! Here the reader verifies the layout_id first, then returns raw-typed
 //! accessors for any named field, backed by the same offset tables the
 //! on-chain side uses.

@@ -38,6 +38,8 @@
 //!   upgrades it in place, typed transform, header re-stamped v1→v2,
 //!   before the handler runs; an already-V2 note binds untouched, so
 //!   repeat touches just increment the counter)
+//! - `8` = BumpChecked (increments the counter by the caller's expected delta)
+//! - `9` = DepositChecked (checks the vault balance delta after the System CPI)
 
 #![cfg_attr(target_os = "solana", no_std)]
 #![allow(dead_code, unused_variables)]
@@ -159,7 +161,7 @@ pub struct Initialize<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
 
-    #[account(init, payer = payer, space = Vault::INIT_SPACE)]
+    #[account(init, signer, payer = payer, space = Vault::INIT_SPACE)]
     pub vault: InitAccount<'info, Vault>,
 
     pub system_program: Program<'info, System>,
@@ -237,7 +239,7 @@ pub struct InitNote<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
 
-    #[account(init, payer = payer, space = NoteV1::INIT_SPACE)]
+    #[account(init, signer, payer = payer, space = NoteV1::INIT_SPACE)]
     pub note: InitAccount<'info, NoteV1>,
 
     pub system_program: Program<'info, System>,
@@ -312,10 +314,7 @@ mod smoke_program {
 
     #[instruction(3)]
     pub fn close(ctx: Ctx<CloseVault>) -> ProgramResult {
-        // The `close = authority` constraint zeroes the data, stamps the
-        // revival sentinel, and refunds lamports to the authority. Nothing
-        // else to do in the body.
-        Ok(())
+        ctx.close_vault()
     }
 
     /// The `event_cpi` one-liner demo: bump the vault's touch counter,
@@ -343,9 +342,9 @@ mod smoke_program {
     /// touch map still describes it (one whole-account write record).
     #[instruction(5)]
     pub fn bump_whole_vault(ctx: Ctx<BumpWholeVault>) -> ProgramResult {
-        let mut vault = ctx.accounts.vault.get_mut()?;
-        vault.deposit_count.checked_add_assign(1)?;
-        Ok(())
+        ctx.accounts
+            .vault
+            .with_mut(|vault| vault.deposit_count.checked_add_assign(1))
     }
 
     /// Create a NoteV1 with the given tag, the old shape, on purpose.
@@ -365,6 +364,22 @@ mod smoke_program {
         let mut note = ctx.accounts.note.get_mut()?;
         note.touches.checked_add_assign(1)?;
         Ok(())
+    }
+
+    /// Compare the ordinary whole-vault bump with a caller-specified count delta.
+    #[instruction(8)]
+    #[outcome(credit(vault.deposit_count) = expected_count)]
+    pub fn bump_checked(ctx: Ctx<BumpWholeVault>, expected_count: u32) -> ProgramResult {
+        ctx.accounts
+            .vault
+            .with_mut(|vault| vault.deposit_count.checked_add_assign(1))
+    }
+
+    /// The System transfer occurs inside the original deposit implementation.
+    #[instruction(9)]
+    #[outcome(credit(vault.balance) = expected_credit)]
+    pub fn deposit_checked(ctx: Ctx<Deposit>, amount: u64, expected_credit: u64) -> ProgramResult {
+        ctx.accounts.deposit(amount)
     }
 }
 

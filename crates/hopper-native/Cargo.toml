@@ -45,11 +45,12 @@ sha512-syscall = []
 # (5xXZc66h4UdB6Yq7FzdBxBiRAFMMScMLwHxk2QZDaNZL) is ACTIVATED on all
 # three public clusters (mainnet-beta 2026-04-01), so builds may enable
 # this for any cluster target; the r2 null-check still falls back to the
-# scanning parse defensively. Off by default by MEASURED choice
-# (2026-07-21): post-fusion A/Bs are CU-neutral (+/- 2) for ~368 B of
+# scanning parse defensively. Off by default by measured choice:
+# A/B runs on 2026-07-21 were CU-neutral (+/- 2) for ~368 B of
 # dual-path text; the feature is the base of the simd-0449 table path.
 # Without it `hopper_fast_entrypoint!` compiles to the scanning
-# entrypoint.
+# entrypoint. The lazy entrypoint reads `r2` in every build: it parses
+# no account up front, so the pointer saves the whole walk.
 simd-0321 = []
 # Opt-in for the SIMD-0449 pre-computed account-pointer table: the
 # runtime appends a pre-deduplicated `[u64; n]` array of canonical
@@ -64,8 +65,8 @@ simd-0321 = []
 # default, scanning stays the default path.
 simd-0449 = ["simd-0321"]
 # `legacy-projectable` exposes the `Projectable` / `SafeProjectable`
-# cross-program lens traits. The Hopper Safety Audit asked these be
-# gated behind a feature and marked Tier-C so new code reaches for
+# cross-program lens traits. They sit behind a feature and are
+# marked Tier-C so new code reaches for
 # `Pod`-bounded helpers (`lens::read_field_pod`, `ZeroCopy`). Default
 # on for backward compatibility; programs that never use the legacy
 # cross-program projection path can disable it for a leaner surface.

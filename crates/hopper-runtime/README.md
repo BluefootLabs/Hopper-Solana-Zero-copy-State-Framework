@@ -5,12 +5,16 @@
 
 Canonical low-level runtime surface for [Hopper](https://hopperzero.dev). This is the runtime boundary for account memory, CPI, syscalls, validation, and zero-copy state access.
 
+In the 0.6 workspace, `ExternalAccount<SplMint>` and `ExternalAccount<SplTokenAccount>` check the classic Token Program owner, exact packed length, option tags and state flags. A typed view retains the checked data borrow. Callers can require initialization and compare the token authority and mint with the accounts supplied to their instruction. [Live SPL balance example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-balance-checkpoint/README.md)
+
 These Rust APIs execute inside your Solana program. Checked account borrows
 track live references; checked CPI rejects incompatible borrows. Shared reads
 can coexist with read-only CPI, while a writable CPI requires exclusive access.
 Release a mutable guard before invoking and load the result afterward. Raw and
 unsafe paths have separate caller obligations. Validation does not replace
 Solana's ownership, signer, writable-account, or PDA rules.
+
+For sequential access to a fixed-width field, `with_field_bytes` and `with_field_bytes_mut` lend only the requested bytes to a closure. The mutable form takes an exclusive account borrow, checks the write grant for that exact range, and releases the borrow on return. It needs no segment registry. Both forms record the range when `touch-map` is enabled. Validate the account's identity and wire layout first; a byte offset alone establishes neither. Keep using segment guards when a handler needs several live ranges at once. [Measured vault example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-parity-vault/README.md#four-handlers-versus-two)
 
 The unreleased framework facade can accept `&MyArgs` from a `#[hopper::args]`
 layout in a normal program handler. Argument representation checks run before
@@ -158,6 +162,14 @@ The native `invoke_and_read<T>` helper also checks the return-data producer and
 typed prefix, rejecting a nested program's unforwarded result. Applications
 remain responsible for validating the returned value's meaning.
 
+For a CPI that promises an exact fixed-size result, the producer can call
+`hopper_runtime::return_data::try_set_return_pod(&quote)`. Immediately after
+invoking it, the caller reads `hopper_runtime::return_data::read_return_exact::<Quote>(&oracle_program)?`.
+Both sides use the same `Pod` wire type and check its representation. The reader
+checks the producer and complete byte length as it reads directly into storage
+for one value. A nested producer, a short value and trailing bytes are refused.
+The Solana return channel supports typed results from 1 through 1,024 bytes.
+
 ## Account lifecycle safety in 0.4.2
 
 Segment guards retain their native account borrow on SBF. Conflicting access,
@@ -192,6 +204,10 @@ absence because host stubs have no instruction trace. Program-ID inspection does
 not authorize a transfer or validate a signature payload.
 
 [Instruction inspection guide](https://hopperzero.dev/docs/instruction-introspection).
+
+## Visit an ordered account table (0.6 source workspace)
+
+`RemainingAccounts::visit_rows` admits each distinct account on its first row. An admission callback can retain a checked borrow or produce application state for that account, such as the amount available in an SPL token holding. A second callback processes every row in the signed order, including revisits. The visitor enforces the table capacity, first-use order, distinct identities and use of every supplied account. It allocates bounded stack storage and releases admitted values when the call returns. Propagate a failure to obtain transaction rollback. [Quote and SPL budget examples](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-quote/README.md#visit-accounts-in-first-use-order)
 
 ## Token batches (0.5)
 

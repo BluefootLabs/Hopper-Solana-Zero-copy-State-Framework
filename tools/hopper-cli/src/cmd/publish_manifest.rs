@@ -94,8 +94,9 @@ fn run(args: &RecordArgs) -> Result<(), String> {
     } else {
         format!("@{manifest_arg}")
     };
-    let manifest = crate::load_program_manifest(&load_arg);
-    let json = format!("{}", hopper_schema::codama::ManifestJson(&manifest));
+    let document = crate::indexed_manifest::ManifestDocument::from_input(&load_arg)?;
+    let manifest = document.program;
+    let json = document.normalized();
 
     let payload = PreparedPayload::from_json(&json);
     let record = PublishRecord {

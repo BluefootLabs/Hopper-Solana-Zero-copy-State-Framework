@@ -143,6 +143,12 @@ pub const hopper_solana::token2022_ext::TOKEN_ACCOUNT_BASE_SIZE: usize = 165usiz
 pub const hopper_solana::token2022_ext::TOKEN_MULTISIG_SIZE: usize = 355usize
 pub const hopper_solana::token::TOKEN_ACCOUNT_LEN: usize = 165usize
 pub enum hopper_solana::interface::TokenProgramKind
+pub fn hopper_solana::ata::derive_ata(wallet: &hopper_runtime::address::Address, mint: &hopper_runtime::address::Address) -> (hopper_runtime::address::Address, u8)
+pub fn hopper_solana::ata::derive_ata_2022(wallet: &hopper_runtime::address::Address, mint: &hopper_runtime::address::Address) -> (hopper_runtime::address::Address, u8)
+pub fn hopper_solana::ata::derive_ata_for_program(wallet: &hopper_runtime::address::Address, mint: &hopper_runtime::address::Address, token_program_id: &hopper_runtime::address::Address) -> (hopper_runtime::address::Address, u8)
+pub fn hopper_solana::ata::verify_ata(account_key: &hopper_runtime::address::Address, wallet: &hopper_runtime::address::Address, mint: &hopper_runtime::address::Address) -> hopper_runtime::result::ProgramResult
+pub fn hopper_solana::ata::verify_ata_2022(account_key: &hopper_runtime::address::Address, wallet: &hopper_runtime::address::Address, mint: &hopper_runtime::address::Address) -> hopper_runtime::result::ProgramResult
+pub fn hopper_solana::ata::verify_ata_any(account_key: &hopper_runtime::address::Address, wallet: &hopper_runtime::address::Address, mint: &hopper_runtime::address::Address) -> hopper_runtime::result::ProgramResult
 pub fn hopper_solana::authority::accept_authority(data: &mut [u8], authority_offset: usize, pending_offset: usize, caller: &hopper_runtime::address::Address) -> core::result::Result<(), hopper_runtime::error::ProgramError>
 pub fn hopper_solana::authority::check_pending_authority(data: &[u8], pending_offset: usize, expected: &hopper_runtime::address::Address) -> core::result::Result<(), hopper_runtime::error::ProgramError>
 pub fn hopper_solana::authority::write_pending_authority(data: &mut [u8], pending_offset: usize, new_authority: &hopper_runtime::address::Address) -> core::result::Result<(), hopper_runtime::error::ProgramError>

@@ -69,6 +69,9 @@ pub unsafe trait Zeroable: Copy + Sized {}
 /// Hopper macros mechanically enforce the field-level proof before
 /// emitting this impl. Hand-written impls carry the same unsafe contract.
 pub unsafe trait Pod: Zeroable {
+    /// Portable representation for program interfaces. Handwritten types can
+    /// keep the default when consumers need a custom wire type or validator.
+    const WIRE_SHAPE: WireShape = WireShape::Opaque;
     /// Check the value's protocol-level representation without copying it.
     ///
     /// This is separate from the unsafe memory-layout contract: every byte
@@ -83,6 +86,80 @@ pub unsafe trait Pod: Zeroable {
     fn validate_value(&self) -> Result<(), crate::error::ProgramError> {
         Ok(())
     }
+}
+
+/// Alignment-one representations that a foreign program can reconstruct.
+#[derive(Clone, Copy)]
+pub enum WireShape {
+    Opaque,
+    Atom(&'static str),
+    Array(&'static WireShape, usize),
+    Fields(&'static [(&'static str, WireShape)]),
+}
+
+impl WireShape {
+    /// Whether every component declares a portable representation.
+    pub fn is_portable(&self) -> bool {
+        match self {
+            Self::Opaque => false,
+            Self::Atom(name) => matches!(
+                *name,
+                "unit"
+                    | "u8"
+                    | "i8"
+                    | "u16"
+                    | "i16"
+                    | "u32"
+                    | "i32"
+                    | "u64"
+                    | "i64"
+                    | "u128"
+                    | "i128"
+                    | "address"
+                    | "wireBool"
+            ),
+            Self::Array(element, _) => element.is_portable(),
+            Self::Fields(fields) => fields.iter().all(|(_, field)| field.is_portable()),
+        }
+    }
+
+    /// Full structural equality, including field names and order. Opaque
+    /// representations cannot establish compatibility with another type.
+    pub const fn agrees(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Atom(a), Self::Atom(b)) => equal_bytes(a.as_bytes(), b.as_bytes()),
+            (Self::Array(a, n), Self::Array(b, m)) => *n == *m && a.agrees(b),
+            (Self::Fields(a), Self::Fields(b)) => {
+                if a.len() != b.len() {
+                    return false;
+                }
+                let mut i = 0;
+                while i < a.len() {
+                    if !equal_bytes(a[i].0.as_bytes(), b[i].0.as_bytes()) || !a[i].1.agrees(&b[i].1)
+                    {
+                        return false;
+                    }
+                    i += 1;
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
+const fn equal_bytes(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
 }
 
 /// Marker for `Copy + Sized` scalars/arrays that may be read **by value**
@@ -107,25 +184,40 @@ pub unsafe trait ValuePod: Copy + Sized {}
 // `Zeroable` / `ValuePod`: every native integer is a valid by-value POD.
 // `Pod`: only alignment-1 types (so `&T` overlays are never misaligned).
 unsafe impl Zeroable for u8 {}
-unsafe impl Pod for u8 {}
 unsafe impl Zeroable for u16 {}
 unsafe impl Zeroable for u32 {}
 unsafe impl Zeroable for u64 {}
 unsafe impl Zeroable for u128 {}
 unsafe impl Zeroable for i8 {}
-unsafe impl Pod for i8 {}
 unsafe impl Zeroable for i16 {}
 unsafe impl Zeroable for i32 {}
 unsafe impl Zeroable for i64 {}
 unsafe impl Zeroable for i128 {}
+// SAFETY: an all-zero array contains N individually valid all-zero elements.
 unsafe impl<T: Zeroable, const N: usize> Zeroable for [T; N] {}
+// SAFETY: zeroing the empty representation of unit produces its only value.
 unsafe impl Zeroable for () {}
-unsafe impl Pod for () {}
+
+// SAFETY: u8 occupies exactly one byte at alignment one and accepts all 256 values.
+unsafe impl Pod for u8 {
+    const WIRE_SHAPE: WireShape = WireShape::Atom("u8");
+}
+
+// SAFETY: i8 occupies exactly one byte at alignment one and accepts every byte pattern.
+unsafe impl Pod for i8 {
+    const WIRE_SHAPE: WireShape = WireShape::Atom("i8");
+}
+
+// SAFETY: unit has alignment one and its empty representation has a single valid value.
+unsafe impl Pod for () {
+    const WIRE_SHAPE: WireShape = WireShape::Atom("unit");
+}
 
 // SAFETY: an array of Pod elements is alignment-1, has no padding or
 // pointers, and admits every bit pattern. Validation only checks values;
 // it does not relax any of those memory-layout requirements.
 unsafe impl<T: Pod, const N: usize> Pod for [T; N] {
+    const WIRE_SHAPE: WireShape = WireShape::Array(&T::WIRE_SHAPE, N);
     #[inline]
     fn validate_value(&self) -> Result<(), crate::error::ProgramError> {
         for value in self {

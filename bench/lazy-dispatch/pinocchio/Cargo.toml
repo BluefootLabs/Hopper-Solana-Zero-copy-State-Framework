@@ -1,0 +1,17 @@
+[package]
+name = "pinocchio-lazy-dispatch-bench"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+pinocchio = { git = "https://github.com/anza-xyz/pinocchio", rev = "b45dd2a98e3437a42140bafd98b49b78c9e76305", default-features = false, features = ["account-resize"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1

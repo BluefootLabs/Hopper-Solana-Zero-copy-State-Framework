@@ -210,7 +210,7 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
     let snake = snake_case(ix.name);
     let upper = upper_snake_case(ix.name);
     let pascal = pascal_case(ix.name);
-    let data_len = 1usize + ix.args.iter().map(|arg| arg.size as usize).sum::<usize>();
+    let data_len = crate::clientgen::instruction_data_size(ix);
 
     writeln!(f, "#define HOPPER_{}_DISC {}u", upper, ix.tag)?;
     writeln!(f, "#define HOPPER_{}_DATA_LEN {}u", upper, data_len)?;
@@ -303,8 +303,10 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
         "    if (out_len < HOPPER_{}_DATA_LEN) return HOPPER_CLIENT_BUFFER_TOO_SMALL;",
         upper
     )?;
-    writeln!(f, "    out[0] = HOPPER_{}_DISC;", upper)?;
-    let mut offset = 1usize;
+    for (i, byte) in ix.discriminator.iter().enumerate() {
+        writeln!(f, "    out[{i}] = {byte}u;")?;
+    }
+    let mut offset = ix.discriminator.len();
     for arg in ix.args.iter() {
         write_arg_encode(
             f,

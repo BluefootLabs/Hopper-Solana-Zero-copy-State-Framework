@@ -47,6 +47,12 @@ pub trait FixedLayout: Sized {
     );
 }
 
+impl FixedLayout for u8 {}
+impl FixedLayout for i8 {}
+impl FixedLayout for () {}
+impl FixedLayout for hopper_runtime::Address {}
+impl<T: Pod, const N: usize> FixedLayout for [T; N] {}
+
 /// Do not replace this with a trait-associated assertion: an implementation
 /// can override both SIZE and that assertion using entirely safe Rust.
 #[inline(always)]
@@ -55,6 +61,14 @@ pub(crate) const fn assert_fixed_layout<T: FixedLayout>() {
         T::SIZE == core::mem::size_of::<T>(),
         "FixedLayout::SIZE must equal size_of::<Self>()"
     );
+}
+
+#[inline(always)]
+pub(crate) fn pod_bytes<T: Pod + FixedLayout>(value: &T) -> &[u8] {
+    const { assert_fixed_layout::<T>() };
+    // SAFETY: Pod excludes padding and uninitialized bytes. The size assertion
+    // bounds the slice to this value, and its borrow cannot outlive the input.
+    unsafe { core::slice::from_raw_parts(core::ptr::from_ref(value).cast::<u8>(), T::SIZE) }
 }
 
 /// Zero-copy cast from bytes to an immutable reference.

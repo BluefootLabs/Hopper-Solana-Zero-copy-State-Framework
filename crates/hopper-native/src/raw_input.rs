@@ -1514,7 +1514,7 @@ mod fused_walk_tests {
 
         for start in [8usize, 96, 10344, 20696] {
             for data_len in 0usize..64 {
-                // Old formula (pre-fusion deserialize_accounts body):
+                // Reference formula, one step at a time:
                 let mut old = start;
                 old += RuntimeAccount::SIZE;
                 old += data_len + MAX_PERMITTED_DATA_INCREASE;
@@ -1699,8 +1699,8 @@ mod fused_walk_tests {
     #[test]
     fn account_count_clamps_at_254_materialized_slots() {
         // 1 canonical + 259 duplicates = 260 declared accounts. Slots
-        // 254..259 must be skip-only even though MAX = 255, mirroring the
-        // pre-fusion `min(254)` clamp; the walk must still reach the tail.
+        // 254..259 must be skip-only even though MAX = 255, because
+        // materialized slots clamp at 254; the walk must still reach the tail.
         let mut slots: Vec<Slot> = vec![fresh(4, 9)];
         slots.extend((0..259).map(|_| Slot::Dup(0)));
         let mut frame = build_frame(&slots, &[0x0F; 3], PID);
@@ -1998,7 +1998,7 @@ mod kani_proofs {
         kani::assume(offset <= MAX_REGION_OFFSET);
         kani::assume(data_len <= LOADER_MAX_DATA_LEN);
 
-        // Checked reference: the pre-fusion cursor advance. Every
+        // Checked reference: the unfolded cursor advance. Every
         // `checked_add` doubles as the no-overflow proof.
         let unpadded = offset
             .checked_add(RuntimeAccount::SIZE)

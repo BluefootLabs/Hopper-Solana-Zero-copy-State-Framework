@@ -80,7 +80,10 @@ unsafe impl crate::abi::WireType for WireBool {
 
 // SAFETY: #[repr(transparent)] over [u8; 1], all bit patterns valid.
 unsafe impl crate::account::Zeroable for WireBool {}
-unsafe impl crate::account::Pod for WireBool {}
+unsafe impl crate::account::Pod for WireBool {
+    const WIRE_SHAPE: hopper_runtime::__hopper_native::pod::WireShape =
+        hopper_runtime::__hopper_native::pod::WireShape::Atom("wireBool");
+}
 // SAFETY: the type meets the seal's contract, as its `Pod` impl states:
 // alignment 1, no padding, no pointers, every bit pattern valid.
 unsafe impl ::hopper_runtime::__sealed::HopperZeroCopySealed for WireBool {}

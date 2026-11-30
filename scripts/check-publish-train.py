@@ -106,6 +106,10 @@ def validate_packaged_source_includes(
         source = source_path.read_text(encoding="utf-8")
         for match in INCLUDE_MACRO_RE.finditer(source):
             line = source.count("\n", 0, match.start()) + 1
+            # A quote! interpolation emits an include in the downstream crate;
+            # `#ident` cannot be an argument to a compiled Rust include.
+            if re.match(r"\s*#[A-Za-z_][A-Za-z0-9_]*\s*\)", source[match.end():]):
+                continue
             argument = INCLUDE_LITERAL_ARG_RE.match(source, match.end())
             if argument is None:
                 raise RuntimeError(
@@ -676,6 +680,8 @@ def run_self_tests() -> None:
             source_dir.mkdir()
             source = source_dir / "lib.rs"
             files = self.files | {"src/lib.rs"}
+            source.write_text('quote! { const X: &[u8] = include_bytes!(#path); }', encoding="utf-8")
+            validate_packaged_source_includes("fixture", self.package_root, files)
             hostile = (
                 'include!(concat!("generated", ".rs"));\n',
                 'const TEXT: &str = include_str!(env!("FIXTURE"));\n',

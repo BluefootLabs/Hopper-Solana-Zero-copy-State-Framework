@@ -192,7 +192,7 @@ fn write_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest) -> fmt::Res
 
 fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fmt::Result {
     let pascal = pascal_case(ix.name);
-    let data_len = 1usize + ix.args.iter().map(|arg| arg.size as usize).sum::<usize>();
+    let data_len = crate::clientgen::instruction_data_size(ix);
 
     writeln!(f, "const {}Disc byte = {}", pascal, ix.tag)?;
     writeln!(f, "const {}DataLen = {}", pascal, data_len)?;
@@ -241,8 +241,10 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
         return Ok(());
     }
     writeln!(f, "\tdata := make([]byte, {}DataLen)", pascal)?;
-    writeln!(f, "\tdata[0] = {}Disc", pascal)?;
-    let mut offset = 1usize;
+    for (i, byte) in ix.discriminator.iter().enumerate() {
+        writeln!(f, "\tdata[{i}] = {byte}")?;
+    }
+    let mut offset = ix.discriminator.len();
     for arg in ix.args.iter() {
         write_arg_encode(
             f,

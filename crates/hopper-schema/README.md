@@ -9,6 +9,20 @@ definitions into manifests, IDLs, and Codama-compatible schema that clients,
 CLIs, and explorers can consume. It also handles version diffing and migration
 planning between layout versions.
 
+In the 0.6 development workspace, the optional `fact-json` feature validates an exported account fact's provenance tree and portable wire layouts. Both the TypeScript client generator and the Rust program importer use this validator. [Contract format in use](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#import-a-verified-result-from-another-program)
+
+The workspace manifest exporter includes an `indexes` array when a state layout declares an indexed field. It records the field, addressing scheme, slots per page and lane count. `hopper-topology index-route` combines these with the exported layout ID to derive a canonical page for a logical ID. [Exported inventory manifest](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/indexed-state-2026-11-28/inventory-manifest.json)
+
+TypeScript instruction builders encode into a fresh byte array and give the Solana web3.js constructor a `Buffer` view of that allocation. This also applies to generated compute-budget instructions.
+
+The 0.6 workspace exports optional `accountFacts` metadata from the program's declared contracts. Each step identifies its issuer, wire discriminator, body size, account roles and any parent index in the signed bytes. The generated TypeScript SDK uses these declarations when binding concrete transactions. [Policy and observer example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-derived-facts/README.md)
+
+With a contract rooted at the consumer, `linkAccountFacts` uses the final unsigned instruction order to fill each parent index and checks the chain through that consumer. Call it again after a wallet edits the draft. [Release publication example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-release-registry/README.md)
+
+For a decision with two inputs, the SDK accepts a tree such as `[publish, [reviewA, memo], [reviewB, memo]]`. Both references can point to the same memo instruction in the draft. The contract specifies the expected input count and signed index fields at each step. [Wallet example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#require-two-independent-reviews)
+
+In the unreleased 0.6 workspace, instruction builders use the complete one- to eight-byte discriminator from the manifest. This lets two handlers share a first byte and still produce distinct messages. Rust checks the full prefix when decoding. TypeScript, Python and Rust also handle bounded arguments after that prefix. Kotlin, Go and C support this path for fixed-width arguments. [Generator and wire checks](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/scripts/test-borrowed-slice-clients.py)
+
 `no_std`. Manifest types do not require `std`; client generators use `alloc`
 for their output buffers and strings.
 
@@ -71,16 +85,26 @@ ambiguous discriminator prefixes.
 
 Docs: <https://docs.rs/crate/hopper-schema>
 
+## Indexed layout contracts in the source workspace
+
+The manifest’s `indexes` array describes the page calculation for each indexed field. A contiguous lane count uses `hopper-index-v1`. A sparse slot-bit mask uses `hopper-index-mask-v1` and includes `pageMask`; its layout ID commits to that mask. A compiled two-bank table uses `hopper-index-banks-v1`, `lanes: 2` and little-endian packed `bankBits`. Its layout ID includes the table bytes. Use the manifest from the deployed build when deriving addresses or decoding a workload. [Program and manifests for three layouts](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-ledger/README.md#fit-a-ledger-layout-to-its-transactions)
+
 ## Support
 
 Public-goods support and donations can be sent to `solanadevdao.sol` /
 `F42ZovBoRJZU4av5MiESVwJWnEx8ZQVFkc1RM29zMxNT`.
 
+In the unreleased workspace, generated TypeScript clients can compare complete transactions against the same on-chain outcome checks. Instructions with optional account roles have a typed companion builder for the omissions the caller allows. The comparison returns the exact unsigned messages and the successful alternatives that require the fewest privileges by address. [Escrow client example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-escrow/README.md#compare-settlements-that-pay-the-agreed-amount)
+
 ## License
 
 Apache-2.0
 
+The source workspace's TypeScript generator also emits `transactions.ts`. Its `scheduleTransactions` helper groups compiled legacy, v0 and Kit v1 messages by their account grants. It preserves the order of every pair sharing a write and returns one longest chain with the blocking addresses. [Client usage](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/CLIENT_GENERATION.md#schedule-compiled-transactions)
+
 ## Bounded instruction clients (unreleased)
+
+For instructions with a matching typed context, generated TypeScript builders accept an omitted optional account. They put the executing program ID in its slot as an unsigned, read-only account. An optional automatically derived PDA is derived by default and can be omitted with explicit `null`.
 
 Borrowed batches retain a u16 count, capacity, and fixed element width in the
 manifest. TypeScript clients check element lengths; generated Rust clients

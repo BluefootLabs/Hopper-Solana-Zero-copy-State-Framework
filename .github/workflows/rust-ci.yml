@@ -79,6 +79,8 @@ jobs:
         run: python3 scripts/tests/test_devnet_rpc.py
       - name: Reject forged fixed-layout sizes during code generation
         run: python3 scripts/test-fixed-layout-rejections.py
+      - name: Check external program imports after manifest-only changes
+        run: python3 scripts/test-imported-facts.py
 
   focused-audit:
     runs-on: ubuntu-24.04
@@ -316,7 +318,7 @@ jobs:
           cargo +nightly-2026-08-01 fuzz run fuzz_decode_header -- -max_total_time=15 -timeout=5
           cargo +nightly-2026-08-01 fuzz run fuzz_decode_segments -- -max_total_time=15 -timeout=5
           cargo +nightly-2026-08-01 fuzz run fuzz_pod_overlay -- -max_total_time=15 -timeout=5
-          # P0: AccountView::load unsafe boundary (discriminator + version + layout fingerprint + alignment)
+          # AccountView::load unsafe boundary (discriminator + version + layout fingerprint + alignment)
           cargo +nightly-2026-08-01 fuzz run fuzz_account_view_load -- -max_total_time=15 -timeout=5
 
   kani-runtime-proofs:

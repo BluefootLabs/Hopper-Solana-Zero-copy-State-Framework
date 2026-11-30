@@ -1,10 +1,9 @@
 //! End-to-end integration test for the `#[hopper::migrate]` +
 //! `layout_migrations!` chain.
 //!
-//! Closes audit innovation I4 verification: author two in-place
-//! migration edges, compose them into a layout's `MIGRATIONS` slice,
-//! and assert that the edges are correctly registered + the migrator
-//! bodies behave deterministically.
+//! It authors two in-place migration edges, composes them into a
+//! layout's `MIGRATIONS` slice, and asserts that the edges are
+//! registered and that the migrator bodies behave deterministically.
 //!
 //! Full runtime-account integration with `apply_pending_migrations`
 //! needs a mocked `AccountView`, which lives in the existing

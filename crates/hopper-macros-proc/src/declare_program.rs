@@ -1,59 +1,20 @@
-//! `declare_program!` - typed CPI surface from an on-disk manifest.
+//! Import a Hopper program interface at compile time.
 //!
-//! Reads a `ProgramManifest` JSON at macro-expansion time and emits a
-//! module of typed instruction builders, account newtypes, and a
-//! compile-time fingerprint of the manifest bytes. Downstream
-//! callers write `my_dep::swap(...)` instead of hand-rolling an
-//! `Instruction { program_id, accounts, data }` literal.
+//! The generated module provides instruction builders that borrow the caller's
+//! addresses, role positions by name, and the SHA-256 of the vendored JSON.
+//! Pass the target program address to a generated builder. Pass its returned
+//! instruction view to your CPI call.
 //!
-//! ## Usage
-//!
-//! ```ignore
-//! hopper::declare_program!(amm, "idl/amm.json");
-//!
-//! // Now:
-//! let ix = amm::swap(amm::SwapAccounts {
-//!     pool: pool_pubkey,
-//!     user: authority.pubkey(),
-//!     user_token: ata,
-//!     vault: vault_pda,
-//! }, amm::SwapArgs { amount_in: 1_000_000, min_amount_out: 999_000 })?;
-//! invoke(&ix, &accounts)?;
-//! ```
-//!
-//! ## Manifest Fingerprinting
-//!
-//! Anchor's `declare_program!` reads its IDL and produces a module
-//! of typed CPI builders. Hopper stamps the manifest's SHA-256 fingerprint as a
-//! compile-time `FINGERPRINT: [u8; 32]` const on the generated
-//! module. A caller who wants to assert "my client was built
-//! against the exact manifest that is live on chain" writes
+//! An optional `facts` selection also generates on-chain verifiers for earlier
+//! top-level instructions in the same transaction. With portable body layouts,
+//! fields are available by name in a borrowed typed view.
 //!
 //! ```ignore
-//! assert_eq!(
-//!     amm::FINGERPRINT,
-//!     hopper::hopper_schema::fingerprint_from_on_chain(&rpc, program_id)?
-//! );
+//! hopper::declare_program!(issuer, "interfaces/issuer.json", facts { DECISION });
 //! ```
 //!
-//! and the drift check is a single equality comparison on 32 bytes.
-//! Anchor's path requires pulling the live IDL and diffing JSON by
-//! hand.
-//!
-//! ## Wire format
-//!
-//! Expects a `ProgramManifest`-shaped JSON file containing at least
-//! `name`, `program_id` (optional base58 string), and `instructions`
-//! array. Every instruction in the array must carry `name`, `tag`,
-//! `accounts` (`[{name, writable, signer}]`), and `args`
-//! (`[{name, size}]`).
-//!
-//! ## Errors
-//!
-//! A missing file, invalid JSON, or an instruction without the
-//! expected shape is a compile-time error with a span pointing at
-//! the macro invocation so the user sees the exact path in the
-//! diagnostic.
+//! `FINGERPRINT` identifies the input file. Verify who published that interface
+//! and which deployed program it describes when choosing a dependency.
 
 use std::path::PathBuf;
 
@@ -61,11 +22,13 @@ use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use sha2::{Digest, Sha256};
 use syn::{parse2, Ident, LitStr, Token};
+mod facts;
 
 /// Input of the `declare_program!` macro: `<ident>, "path/to/manifest.json"`.
 struct Input {
     module_name: Ident,
     manifest_path: LitStr,
+    facts: Vec<facts::Binding>,
 }
 
 impl syn::parse::Parse for Input {
@@ -73,9 +36,38 @@ impl syn::parse::Parse for Input {
         let module_name: Ident = input.parse()?;
         let _: Token![,] = input.parse()?;
         let manifest_path: LitStr = input.parse()?;
+        let mut facts = Vec::new();
+        if !input.is_empty() {
+            input.parse::<Token![,]>()?;
+            if !input.is_empty() {
+                let keyword: Ident = input.parse()?;
+                if keyword != "facts" {
+                    return Err(syn::Error::new(
+                        keyword.span(),
+                        "expected facts { NAME: [Body, ...] }",
+                    ));
+                }
+                let content;
+                syn::braced!(content in input);
+                facts = content
+                    .parse_terminated(facts::Binding::parse, Token![,])?
+                    .into_iter()
+                    .collect();
+                if facts.is_empty() {
+                    return Err(syn::Error::new(
+                        keyword.span(),
+                        "select at least one account fact",
+                    ));
+                }
+                if !input.is_empty() {
+                    input.parse::<Token![,]>()?;
+                }
+            }
+        }
         Ok(Self {
             module_name,
             manifest_path,
+            facts,
         })
     }
 }
@@ -84,6 +76,7 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
     let Input {
         module_name,
         manifest_path,
+        facts,
     } = parse2(input)?;
 
     // Resolve relative paths against CARGO_MANIFEST_DIR so users can
@@ -112,6 +105,9 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
         h.finalize().into()
     };
     let fingerprint_bytes: Vec<u8> = fingerprint.to_vec();
+    let source_path = resolved
+        .to_str()
+        .ok_or_else(|| syn::Error::new_spanned(&manifest_path, "manifest path must be UTF-8"))?;
 
     let manifest_json: serde_json::Value =
         serde_json::from_slice(&manifest_bytes).map_err(|e| {
@@ -125,6 +121,8 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
         .get("name")
         .and_then(|v| v.as_str())
         .unwrap_or("(unknown)");
+    let (body_aliases, fact_module) =
+        facts::generate(&module_name, &manifest_json, &manifest_path, &facts)?;
     let program_id_str = manifest_json
         .get("program_id")
         .and_then(|v| v.as_str())
@@ -144,27 +142,26 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
         })?;
 
     let mut instruction_items: Vec<TokenStream> = Vec::new();
+    let mut role_modules = Vec::new();
     for ix in instructions {
-        instruction_items.push(build_instruction(ix, &manifest_path)?);
+        let (builder, roles) = build_instruction(ix, &manifest_path)?;
+        instruction_items.push(builder);
+        role_modules.push(roles);
     }
 
-    // Emit the module. The `FINGERPRINT` const is the centerpiece
-    // A caller holding this const and the live on-chain
-    // manifest fingerprint can prove their builder was generated
-    // from the exact bytes the program published. The `PROGRAM_ID`
-    // const is emitted unconditionally (empty string when the
-    // manifest did not supply it) so builders can pre-populate the
-    // `program_id` field on every emitted Instruction.
     let expanded = quote! {
+        #body_aliases
         #[doc = concat!("Typed CPI surface for the `", #program_name_lit, "` Hopper program.")]
         pub mod #module_name {
-            #![allow(dead_code, non_snake_case)]
+            #![allow(dead_code, non_snake_case, non_camel_case_types)]
+            const _: () = { let _ = include_bytes!(#source_path); };
+            #fact_module
+            /// Account positions from the imported instruction interface.
+            pub mod role { #(#role_modules)* }
 
             /// SHA-256 of the manifest bytes this module was generated from.
             ///
-            /// Compare against the fingerprint of the live on-chain
-            /// manifest (fetched via `hopper manager fetch`) to prove
-            /// the builder has not drifted from the deployed program.
+            /// Compare with a trusted copy to identify the exact build input.
             pub const FINGERPRINT: [u8; 32] = [#( #fingerprint_bytes ),*];
 
             /// Human-readable program name from the manifest.
@@ -243,14 +240,43 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
     Ok(expanded)
 }
 
-fn build_instruction(ix: &serde_json::Value, manifest_span: &LitStr) -> syn::Result<TokenStream> {
+fn build_instruction(
+    ix: &serde_json::Value,
+    manifest_span: &LitStr,
+) -> syn::Result<(TokenStream, TokenStream)> {
     let name = ix
         .get("name")
         .and_then(|v| v.as_str())
         .ok_or_else(|| syn::Error::new_spanned(manifest_span, "instruction missing `name`"))?;
-    let tag = ix.get("tag").and_then(|v| v.as_u64()).ok_or_else(|| {
-        syn::Error::new_spanned(manifest_span, format!("instruction `{name}` missing `tag`"))
-    })? as u8;
+    let tag = ix
+        .get("tag")
+        .and_then(|v| v.as_u64())
+        .and_then(|n| u8::try_from(n).ok())
+        .ok_or_else(|| {
+            syn::Error::new_spanned(
+                manifest_span,
+                format!("instruction `{name}` requires a byte tag"),
+            )
+        })?;
+    let mut discriminator = ix
+        .get("discriminatorBytes")
+        .or_else(|| ix.get("discriminator_bytes"))
+        .map(|value| serde_json::from_value::<Vec<u8>>(value.clone()))
+        .transpose()
+        .map_err(|e| syn::Error::new_spanned(manifest_span, e))?
+        .unwrap_or_default();
+    if discriminator.is_empty() {
+        discriminator.push(tag);
+    }
+    if discriminator.len() > 8 || discriminator[0] != tag {
+        return Err(syn::Error::new_spanned(
+            manifest_span,
+            format!(
+                "instruction `{name}` requires 1..=8 discriminator bytes beginning with tag {tag}"
+            ),
+        ));
+    }
+    let prefix_len = discriminator.len();
 
     let name_ident = format_ident!("{}", camel_to_snake(name));
     let args_struct_ident = format_ident!("{}Args", name);
@@ -291,7 +317,8 @@ fn build_instruction(ix: &serde_json::Value, manifest_span: &LitStr) -> syn::Res
     let mut account_fields: Vec<TokenStream> = Vec::new();
     let mut account_metas: Vec<TokenStream> = Vec::new();
     let mut account_specs: Vec<TokenStream> = Vec::new();
-    for acct in &accounts {
+    let mut role_indices = Vec::new();
+    for (index, acct) in accounts.iter().enumerate() {
         let aname = acct
             .get("name")
             .and_then(|v| v.as_str())
@@ -306,6 +333,8 @@ fn build_instruction(ix: &serde_json::Value, manifest_span: &LitStr) -> syn::Res
             .unwrap_or(false);
         let field = format_ident!("{}", aname);
         account_fields.push(quote! { pub #field: ::hopper::__runtime::Address, });
+        role_indices
+            .push(quote!(#[allow(non_upper_case_globals)] pub const #field: usize = #index;));
         account_metas.push(quote! {
             ::hopper::__runtime::InstructionAccount::new(&__accounts.#field, #writable, #signer)
         });
@@ -350,65 +379,68 @@ fn build_instruction(ix: &serde_json::Value, manifest_span: &LitStr) -> syn::Res
         .iter()
         .map(|a| a.get("size").and_then(|v| v.as_u64()).unwrap_or(0) as usize)
         .sum();
-    let data_size = 1 + args_size;
+    let data_size = prefix_len + args_size;
 
-    Ok(quote! {
-        pub const #account_specs_ident: &[AccountSpec] = &[
-            #( #account_specs ),*
-        ];
+    Ok((
+        quote! {
+            pub const #account_specs_ident: &[AccountSpec] = &[
+                #( #account_specs ),*
+            ];
 
-        pub const #effect_specs_ident: &[EffectSpec] = &[
-            #( #effect_specs ),*
-        ];
+            pub const #effect_specs_ident: &[EffectSpec] = &[
+                #( #effect_specs ),*
+            ];
 
-        pub const #spec_ident: InstructionSpec = InstructionSpec {
-            name: #name,
-            tag: #tag_byte,
-            args_size: #args_size,
-            account_count: #accounts_count,
-            accounts: #account_specs_ident,
-            effects: #effect_specs_ident,
-        };
+            pub const #spec_ident: InstructionSpec = InstructionSpec {
+                name: #name,
+                tag: #tag_byte,
+                args_size: #args_size,
+                account_count: #accounts_count,
+                accounts: #account_specs_ident,
+                effects: #effect_specs_ident,
+            };
 
-        /// Typed account metas for this instruction.
-        #[derive(Clone, Copy, Debug)]
-        pub struct #accounts_struct_ident {
-            #( #account_fields )*
-        }
-
-        /// Typed argument payload for this instruction.
-        #[derive(Clone, Copy, Debug)]
-        pub struct #args_struct_ident {
-            #( #args_fields )*
-        }
-
-        /// Build a CPI-ready instruction struct. The discriminator
-        /// byte is stamped automatically; args serialize little-
-        /// endian to match Hopper's `#[hopper::args]` layout.
-        ///
-        /// The caller supplies the program id because manifest
-        /// fingerprints can stay portable across clusters while
-        /// the deployed program id changes. When the manifest
-        /// embedded a `program_id`, `PROGRAM_ID_STR` carries its
-        /// base58 form.
-        pub fn #name_ident<'a>(
-            __program_id: &'a ::hopper::__runtime::Address,
-            __accounts: &'a #accounts_struct_ident,
-            __args: #args_struct_ident,
-        ) -> BuiltInstruction<'a, #accounts_count, #data_size> {
-            let accounts = [ #( #account_metas ),* ];
-            let mut data = [0u8; 1 + #args_size];
-            data[0] = #tag_byte;
-            let mut __offset: usize = 1;
-            #( #args_serialize )*
-            let _ = __offset;
-            BuiltInstruction {
-                program_id: __program_id,
-                accounts,
-                data,
+            /// Typed account metas for this instruction.
+            #[derive(Clone, Copy, Debug)]
+            pub struct #accounts_struct_ident {
+                #( #account_fields )*
             }
-        }
-    })
+
+            /// Typed argument payload for this instruction.
+            #[derive(Clone, Copy, Debug)]
+            pub struct #args_struct_ident {
+                #( #args_fields )*
+            }
+
+            /// Build a CPI-ready instruction struct. The discriminator
+            /// prefix is stamped automatically; args serialize little-
+            /// endian to match Hopper's `#[hopper::args]` layout.
+            ///
+            /// The caller supplies the program id because manifest
+            /// fingerprints can stay portable across clusters while
+            /// the deployed program id changes. When the manifest
+            /// embedded a `program_id`, `PROGRAM_ID_STR` carries its
+            /// base58 form.
+            pub fn #name_ident<'a>(
+                __program_id: &'a ::hopper::__runtime::Address,
+                __accounts: &'a #accounts_struct_ident,
+                __args: #args_struct_ident,
+            ) -> BuiltInstruction<'a, #accounts_count, #data_size> {
+                let accounts = [ #( #account_metas ),* ];
+                let mut data = [0u8; #data_size];
+                data[..#prefix_len].copy_from_slice(&[#(#discriminator),*]);
+                let mut __offset: usize = #prefix_len;
+                #( #args_serialize )*
+                let _ = __offset;
+                BuiltInstruction {
+                    program_id: __program_id,
+                    accounts,
+                    data,
+                }
+            }
+        },
+        quote! { pub mod #name_ident { #(#role_indices)* } },
+    ))
 }
 
 /// Translate a manifest-declared type/size into a Rust arg type and

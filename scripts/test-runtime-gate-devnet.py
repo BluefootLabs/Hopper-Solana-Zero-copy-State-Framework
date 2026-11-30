@@ -93,6 +93,30 @@ def pubkey_bytes(address: str) -> bytes:
     return value.to_bytes(32, "big")
 
 
+def submit(out, hopper, name, program, metas, data, keys, fee_payer, expect_failure=False):
+    cmd = [hopper, "tx", "send", "--program", program, "--keypair", fee_payer,
+           "--rpc", RPC, "--data", data.hex()]
+    for meta in metas:
+        cmd.extend(["--account", meta])
+    for key in keys:
+        cmd.extend(["--signer", key])
+    if expect_failure:
+        cmd.append("--allow-failure")
+    log_file = out / (name + ".log")
+    if not log_file.exists() or log_file.read_text(encoding="utf-8") == "process did not start":
+        log_file.write_text("submission pending", encoding="utf-8")
+        try:
+            log_file.write_text(run(cmd), encoding="utf-8")
+        except FileNotFoundError:
+            log_file.write_text("process did not start", encoding="utf-8")
+            raise
+    log = log_file.read_text(encoding="utf-8")
+    match = re.search(r"^signature\s*:\s*(\w+)", log, re.MULTILINE)
+    if not match:
+        raise RuntimeError(f"{name}: submission outcome unknown; reconcile on chain before retrying")
+    return match[1]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--program", required=True)

@@ -1,0 +1,356 @@
+use super::source_calls::SourceCalls;
+use hopper_schema::{
+    clientgen::TsIdentifier, AccountEntry, InstructionDescriptor, ProgramManifest,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write;
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct AddressRecipes {
+    schema: String,
+    entries: Vec<Entry>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Entry {
+    instruction: String,
+    pda: Pda,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Pda {
+    role: String,
+    program: Operand,
+    seeds: Vec<Operand>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum Operand {
+    Executing {
+        #[serde(rename = "executingProgram")]
+        executing: bool,
+    },
+    Account {
+        account: String,
+    },
+    Address {
+        address: String,
+    },
+    Bytes {
+        bytes: Vec<u8>,
+    },
+    Integer {
+        argument: usize,
+        endian: Endian,
+        #[serde(rename = "type")]
+        kind: String,
+    },
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+enum Endian {
+    #[serde(rename = "le")]
+    Little,
+    #[serde(rename = "be")]
+    Big,
+}
+
+fn string(s: &str) -> String {
+    serde_json::to_string(s).unwrap()
+}
+fn member(s: &str) -> String {
+    string(&TsIdentifier::Member(s).to_string())
+}
+
+impl Operand {
+    fn valid(&self, ix: &InstructionDescriptor) -> bool {
+        match self {
+            Self::Executing { executing } => *executing,
+            Self::Account { account } => {
+                ix.accounts.iter().filter(|a| a.name == account).count() == 1
+            }
+            Self::Address { address } => address.parse::<solana_pubkey::Pubkey>().is_ok(),
+            Self::Bytes { bytes } => bytes.len() <= 32,
+            Self::Integer { argument, kind, .. } => ix.args.get(*argument).is_some_and(|a| {
+                matches!(
+                    kind.as_str(),
+                    "u8" | "i8" | "u16" | "i16" | "u32" | "i32" | "u64" | "i64" | "u128" | "i128"
+                ) && a.canonical_type == kind
+                    && a.fixed_size()
+                        .is_some_and(|n| n as usize * 8 == kind[1..].parse::<usize>().unwrap())
+            }),
+        }
+    }
+
+    fn ts(&self, ix: &InstructionDescriptor, seed: bool) -> String {
+        let key = match self {
+            Self::Executing { .. } => "programId".into(),
+            Self::Account { account } => format!("keys[{}]", member(account)),
+            Self::Address { address } => format!("new PublicKey({})", string(address)),
+            Self::Bytes { bytes } => return format!("Uint8Array.from({bytes:?})"),
+            Self::Integer {
+                argument,
+                endian,
+                kind,
+            } => {
+                return format!(
+                    "integerSeed(args[{}], {}, {}, {})",
+                    member(ix.args[*argument].name),
+                    &kind[1..],
+                    kind.starts_with('i'),
+                    matches!(endian, Endian::Little)
+                )
+            }
+        };
+        if seed {
+            format!("{key}.toBytes()")
+        } else {
+            key
+        }
+    }
+}
+
+impl AddressRecipes {
+    pub(super) fn validate(&self, program: &ProgramManifest) -> Result<(), String> {
+        if self.schema != "hopper.address-recipes.v1" {
+            return Err("unsupported addressRecipes schema".into());
+        }
+        let mut seen = BTreeSet::new();
+        for e in &self.entries {
+            let p = &e.pda;
+            let ix = program
+                .instructions
+                .iter()
+                .find(|ix| ix.name == e.instruction)
+                .ok_or("unknown address recipe instruction")?;
+            let mut targets = ix.accounts.iter().filter(|a| a.name == p.role);
+            let target = targets.next().ok_or("unknown address recipe role")?;
+            let valid_program = match &p.program {
+                Operand::Executing { executing } => {
+                    *executing
+                        && !target.seeds.is_empty()
+                        && p.seeds.len() == target.seeds.len()
+                        && local_seeds(target).is_none()
+                }
+                Operand::Account { .. } | Operand::Address { .. } => {
+                    target.seeds.is_empty() && p.program.valid(ix)
+                }
+                _ => false,
+            };
+            if !seen.insert((&e.instruction, &p.role))
+                || targets.next().is_some()
+                || !valid_program
+                || p.seeds.len() > 15
+                || !p
+                    .seeds
+                    .iter()
+                    .all(|o| !matches!(o, Operand::Executing { .. }) && o.valid(ix))
+            {
+                return Err(format!(
+                    "invalid address recipe for {}.{}",
+                    e.instruction, p.role
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn typescript(
+        &self,
+        program: &ProgramManifest,
+        calls: Option<&SourceCalls>,
+    ) -> (String, Vec<String>) {
+        let mut exports = Vec::new();
+        let mut out = String::from(
+            "import { PublicKey } from '@solana/web3.js';\nimport * as ix from './instructions';\n",
+        );
+        if self
+            .entries
+            .iter()
+            .any(|e| calls.is_some_and(|c| c.has_record_builder(&e.instruction)))
+        {
+            out.push_str("import * as records from './indexed';\n");
+        }
+        if self.entries.iter().any(|e| {
+            e.pda
+                .seeds
+                .iter()
+                .any(|s| matches!(s, Operand::Integer { .. }))
+        }) {
+            out.push_str(include_str!("integer_seed.ts"));
+        }
+        for ix in program.instructions {
+            let pdas: BTreeMap<_, _> = self
+                .entries
+                .iter()
+                .filter(|e| e.instruction == ix.name)
+                .map(|e| (e.pda.role.as_str(), &e.pda))
+                .collect();
+            if pdas.is_empty() {
+                continue;
+            }
+            let roles = pdas.keys().copied().collect::<Vec<_>>();
+            let id = TsIdentifier::Type(ix.name);
+            let record_builder = calls.is_some_and(|c| c.has_record_builder(ix.name));
+            let has_args = !ix.args.is_empty();
+            let arg_decl = if has_args {
+                format!("args: ix.{id}Args, ")
+            } else {
+                String::new()
+            };
+            let args = if has_args { "args, " } else { "" };
+            let mut keys = Vec::new();
+            let mut complete = BTreeSet::new();
+            let optional: BTreeSet<_> = program
+                .instruction_context(ix)
+                .into_iter()
+                .flat_map(|ctx| ctx.accounts.iter())
+                .filter(|a| a.optional)
+                .map(|a| a.name)
+                .collect();
+            if !roles.iter().all(|role| {
+                derive_role(
+                    role,
+                    &pdas,
+                    ix,
+                    &optional,
+                    &mut BTreeSet::new(),
+                    &mut complete,
+                    &mut keys,
+                )
+            }) {
+                continue;
+            }
+            let omitted = pdas
+                .keys()
+                .map(|s| member(s))
+                .collect::<Vec<_>>()
+                .join(" | ");
+            let remaining = ix.remaining_accounts.is_some();
+            let extra_decl = if remaining {
+                ", remainingAccounts?: readonly import('@solana/web3.js').AccountMeta[]"
+            } else {
+                ""
+            };
+            let extra_arg = if remaining { ", remainingAccounts" } else { "" };
+            let name = format!("create{id}Instruction");
+            exports.push(name.clone());
+            let account_type = format!(
+                "Omit<ix.{id}Accounts, {omitted}> & Partial<Pick<ix.{id}Accounts, {omitted}>>"
+            );
+            writeln!(out, "\nexport function {name}({arg_decl}accounts: {account_type}, programId: PublicKey{extra_decl}) {{").unwrap();
+            let explicit = roles
+                .iter()
+                .map(|r| format!("accounts[{}] !== undefined", member(r)))
+                .collect::<Vec<_>>()
+                .join(" && ");
+            writeln!(out, "  if ({explicit}) return ix.{name}({args}accounts as ix.{id}Accounts, programId{extra_arg});").unwrap();
+            out.push_str("  const keys: Record<string, PublicKey> = Object.create(null);\n  for (const [name, value] of Object.entries<PublicKey | null | undefined>(accounts)) if (value != null) keys[name] = value;\n");
+            for line in keys {
+                writeln!(out, "{line}").unwrap();
+            }
+            let projected = pdas
+                .keys()
+                .map(|s| format!("[{}]: keys[{}]", member(s), member(s)))
+                .collect::<Vec<_>>()
+                .join(", ");
+            writeln!(out, "  const resolved = {{...accounts, {projected}}};").unwrap();
+            if record_builder {
+                writeln!(out, "  if (remainingAccounts === undefined) return records.create{id}WithRecords({args}resolved, programId);").unwrap();
+            }
+            writeln!(
+                out,
+                "  return ix.{name}({args}resolved, programId{extra_arg});\n}}"
+            )
+            .unwrap();
+        }
+        (out, exports)
+    }
+}
+
+// Reconstruct any local auto-derived PDA referenced by a foreign recipe.
+// Forward references are allowed. A cycle keeps the original explicit builder available.
+fn derive_role(
+    role: &str,
+    pdas: &BTreeMap<&str, &Pda>,
+    ix: &InstructionDescriptor,
+    optional: &BTreeSet<&str>,
+    visiting: &mut BTreeSet<String>,
+    done: &mut BTreeSet<String>,
+    keys: &mut Vec<String>,
+) -> bool {
+    if optional.contains(role) {
+        return false;
+    }
+    if done.contains(role) {
+        return true;
+    }
+    if !visiting.insert(role.to_string()) {
+        return false;
+    }
+    let mut matches = ix.accounts.iter().filter(|a| a.name == role);
+    let Some(account) = matches.next() else {
+        return false;
+    };
+    if matches.next().is_some() {
+        return false;
+    }
+    let local;
+    let (program, seeds) = if let Some(p) = pdas.get(role) {
+        (Some(&p.program), p.seeds.as_slice())
+    } else if let Some(s) = local_seeds(account) {
+        local = s;
+        (None, local.as_slice())
+    } else {
+        visiting.remove(role);
+        done.insert(role.to_owned());
+        return true;
+    };
+    for o in seeds.iter().chain(program) {
+        if let Operand::Account { account } = o {
+            if !derive_role(account, pdas, ix, optional, visiting, done, keys) {
+                return false;
+            }
+        }
+    }
+    let program = program.map_or_else(|| "programId".into(), |o| o.ts(ix, false));
+    let seeds = seeds
+        .iter()
+        .map(|s| s.ts(ix, true))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let assign = if pdas.contains_key(role) { "??=" } else { "=" };
+    keys.push(format!(
+        "  keys[{}] {assign} PublicKey.findProgramAddressSync([{seeds}], {program})[0];",
+        member(role)
+    ));
+    visiting.remove(role);
+    done.insert(role.to_owned());
+    true
+}
+
+fn local_seeds(account: &AccountEntry) -> Option<Vec<Operand>> {
+    if account.seeds.is_empty() {
+        return None;
+    }
+    account
+        .seeds
+        .iter()
+        .map(|s| match hopper_schema::classify_seed(s) {
+            hopper_schema::SeedPart::Literal(text) if !text.contains('\\') => {
+                Some(Operand::Bytes {
+                    bytes: text.as_bytes().to_vec(),
+                })
+            }
+            hopper_schema::SeedPart::Account(name) => Some(Operand::Account {
+                account: name.to_string(),
+            }),
+            _ => None,
+        })
+        .collect()
+}

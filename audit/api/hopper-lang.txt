@@ -36,7 +36,7 @@ macro hopper::hopper_dynamic_tail! macro_rules! hopper_dynamic_tail { ( $(#[$met
 macro hopper::hopper_load! macro_rules! hopper_load { ( $slice:expr => [ $($binding:ident),+ $(, ..)? $(,)? ] ) => { ... }; }
 macro hopper::interface_account_set! macro_rules! interface_account_set { ( $(#[$marker_meta:meta])* $vis:vis struct $marker:ident : $interface:ty; $(#[$resolved_meta:meta])* $enum_vis:vis enum $resolved:ident { $($variant:ident($layout:ty)),+ $(,)? } ) => { ... }; }
 macro hopper::program_dispatch! macro_rules! program_dispatch { ($program_mod:ident) => { ... }; }
-macro hopper::program_manifest! macro_rules! program_manifest { ( program = $program_mod:ident $(, name = $name:expr)? $(, version = $version:expr)? $(, description = $description:expr)? $(, layouts = [ $($layout:ty),* $(,)? ])? $(, events = [ $($event:ty),* $(,)? ])? $(,)? ) => { ... }; }
+macro hopper::program_manifest! macro_rules! program_manifest { ( program = $program_mod:ident $(, name = $name:expr)? $(, version = $version:expr)? $(, description = $description:expr)? $(, layouts = [ $($layout:ty),* $(,)? ])? $(, events = [ $($event:ty),* $(,)? ])? $(, facts = [ $($fact:ident),* $(,)? ])? $(,)? ) => { ... }; }
 macro hopper::systems::hopper_dynamic_fields! macro_rules! hopper_dynamic_fields { ( $(#[$meta:meta])* $vis:vis struct $name:ident { $($body:tt)* } ) => { ... }; }
 macro hopper::systems::hopper_dynamic_tail! macro_rules! hopper_dynamic_tail { ( $(#[$meta:meta])* $vis:vis struct $name:ident { $( $field:ident : $ty:ty ),* $(,)? } ) => { ... }; }
 macro hopper::systems::hopper_load! macro_rules! hopper_load { ( $slice:expr => [ $($binding:ident),+ $(, ..)? $(,)? ] ) => { ... }; }
@@ -48,6 +48,7 @@ pub const fn hopper::prelude::HopperAuthoringVec::from_hopper(inner: hopper_runt
 pub fn hopper::events::emit_receipt(data: &[u8]) -> hopper_runtime::result::ProgramResult
 pub fn hopper::events::emit_tagged_receipt(tag: u8, data: &[u8]) -> hopper_runtime::result::ProgramResult
 pub fn hopper::events::emit_typed_receipt<T: hopper::events::Receipt>(receipt: &T) -> hopper_runtime::result::ProgramResult
+pub fn hopper::guards::account_when<T>(account: core::option::Option<T>, required: bool) -> core::result::Result<core::option::Option<T>, hopper_runtime::error::ProgramError>
 pub fn hopper::guards::require(cond: bool, err: hopper_runtime::error::ProgramError) -> hopper_runtime::result::ProgramResult
 pub fn hopper::guards::require_address(account: &hopper_runtime::account::AccountView<'_>, expected: &hopper_runtime::address::Address) -> hopper_runtime::result::ProgramResult
 pub fn hopper::guards::require_data_len(account: &hopper_runtime::account::AccountView<'_>, min_len: usize) -> hopper_runtime::result::ProgramResult
@@ -104,6 +105,7 @@ pub mod hopper::math
 pub mod hopper::memo
 pub mod hopper::memory
 pub mod hopper::migration
+pub mod hopper::once
 pub mod hopper::pda
 pub mod hopper::policy
 pub mod hopper::prelude
@@ -350,6 +352,10 @@ pub use hopper::migration::validate_header_for_epoch_migration = hopper_runtime:
 pub use hopper::msg = hopper_runtime::msg
 pub use hopper::no_allocator = hopper_runtime::no_allocator
 pub use hopper::nostd_panic_handler = hopper_runtime::nostd_panic_handler
+pub use hopper::once::Location = hopper_core::once::Location
+pub use hopper::once::folded_code = hopper_core::once::folded_code
+pub use hopper::once::locate = hopper_core::once::locate
+pub use hopper::once::locate_stored = hopper_core::once::locate_stored
 pub use hopper::pda::MAX_SEED_LEN = hopper_runtime::pda::MAX_SEED_LEN
 pub use hopper::pda::const_program_address = hopper_runtime::pda::const_program_address
 pub use hopper::pda::create_program_address = hopper_runtime::pda::create_program_address
@@ -761,12 +767,23 @@ pub use hopper::systems::write_dynamic_u8 = hopper_core::account::dynamic::write
 pub use hopper::systems::write_header = hopper_core::account::header::write_header
 pub use hopper::systems::write_header_with_epoch = hopper_runtime::layout::write_header_with_epoch
 pub use hopper::sysvar::* = hopper_native::sysvar::*
+pub use hopper::sysvar::AccountFact = hopper_core::check::account_fact::AccountFact
+pub use hopper::sysvar::AccountFactWithRoles = hopper_core::check::account_fact::AccountFactWithRoles
+pub use hopper::sysvar::AccountObservation = hopper_core::check::account_changes::AccountObservation
+pub use hopper::sysvar::BalanceChanges = hopper_core::check::account_changes::BalanceChanges
+pub use hopper::sysvar::CommonOriginFact = hopper_core::check::account_fact::CommonOriginFact
+pub use hopper::sysvar::DerivedAccountFact = hopper_core::check::account_fact::DerivedAccountFact
+pub use hopper::sysvar::FactRole = hopper_core::check::account_fact::FactRole
 pub use hopper::sysvar::InstructionAccountMeta = hopper_core::check::InstructionAccountMeta
 pub use hopper::sysvar::InstructionsSysvar = hopper_core::check::InstructionsSysvar
 pub use hopper::sysvar::IntrospectedInstruction = hopper_core::check::IntrospectedInstruction
+pub use hopper::sysvar::JoinedAccountFact = hopper_core::check::account_fact::JoinedAccountFact
 pub use hopper::sysvar::SlotHashLookup = hopper_native::slot_hashes::SlotHashLookup
 pub use hopper::sysvar::SlotHashStatus = hopper_native::slot_hashes::SlotHashStatus
+pub use hopper::sysvar::VerifiedAccountFact = hopper_core::check::account_fact::VerifiedAccountFact
+pub use hopper::sysvar::VerifiedReviews = hopper_core::check::account_fact::VerifiedReviews
 pub use hopper::sysvar::current_instruction_index = hopper_core::check::current_instruction_index
+pub use hopper::sysvar::fold_account_writes = hopper_core::check::account_changes::fold_account_writes
 pub use hopper::sysvar::instruction_count = hopper_core::check::instruction_count
 pub use hopper::sysvar::read_program_id_at = hopper_core::check::read_program_id_at
 pub use hopper::sysvar::slot_hash = hopper_native::slot_hashes::slot_hash

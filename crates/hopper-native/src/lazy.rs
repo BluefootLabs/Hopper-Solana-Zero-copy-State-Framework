@@ -5,19 +5,11 @@
 //! instruction data and program ID immediately, then hands back an
 //! iterator that parses accounts one at a time ON DEMAND.
 //!
-//! Hopper's lazy path is distinct not because Pinocchio lacks lazy parsing,
-//! but because Hopper preserves canonical duplicate-account handling *and*
-//! keeps `instruction_data()` / `program_id()` available at any time -- even
-//! before a single account is consumed. Pinocchio's lazy entrypoint, by
-//! contrast, errors (`InvalidInstructionData`) if you read instruction data
-//! before draining every account, because it locates the tail purely by
-//! where the account cursor lands. Hopper instead runs a memoized skip-walk
-//! to the instruction tail the *first* time `instruction_data()` /
-//! `program_id()` is requested, then caches it. If a program never asks for
-//! the tail, the walk never runs; if it consumes `k` accounts first, only the
-//! remaining records are walked. There is no upfront pre-scan and no
-//! zero-fill of the resolved-account array -- both were pure overhead the
-//! pre-fusion shape paid on every invocation.
+//! The lazy entrypoint resolves duplicate accounts as they are consumed.
+//! It takes the loader's instruction-data pointer from `r2`, so reading the
+//! instruction or program ID visits zero account records. When a loader
+//! passes no pointer, the first access walks the remaining records and
+//! caches the tail. Both paths leave the account cursor in place.
 //!
 //! # CU Savings
 //!
@@ -34,7 +26,7 @@
 //!
 //! hopper_lazy_entrypoint!(process);
 //!
-//! fn process(ctx: LazyContext) -> ProgramResult {
+//! fn process(ctx: &mut LazyContext) -> ProgramResult {
 //!     let disc = ctx.instruction_data().first().copied().unwrap_or(0);
 //!     match disc {
 //!         0 => {
@@ -65,8 +57,7 @@ const BPF_ALIGN_OF_U128: usize = 8;
 /// 88-byte `RuntimeAccount` header, `data_len` bytes of account data, the
 /// `MAX_PERMITTED_DATA_INCREASE` realloc reserve, u128 alignment padding, and
 /// the 8-byte rent-epoch tail. It is the pointer-delta specialization of
-/// `raw_input::next_record_offset` (private there; this replica should be
-/// hoisted into a shared helper -- see followups):
+/// the private `raw_input::next_record_offset`:
 ///
 /// `next_record_offset(off, dl) - off`
 ///   `= SIZE + MAX_PERMITTED_DATA_INCREASE + 8 + round_up_8(dl)`
@@ -77,10 +68,8 @@ const BPF_ALIGN_OF_U128: usize = 8;
 /// on every record start being 8-aligned: the loader serializes the input at
 /// `MM_INPUT_START` (8-aligned), and each stride here is a multiple of 8, so
 /// `(base + off) % 8 == off % 8` and the folded mask lands on the same byte
-/// the old `<*mut u8>::align_offset` did. This compiles to adds + one
-/// `and`-mask, dropping the ~6 instructions per account `align_offset` cost
-/// (the same class of fix that took `deserialize_accounts` from ~30 to ~8
-/// instructions/account).
+/// `<*mut u8>::align_offset` would. This compiles to adds and one `and`
+/// mask, about six instructions fewer per account than `align_offset`.
 #[inline(always)]
 const fn non_dup_stride(data_len: usize) -> usize {
     RuntimeAccount::SIZE
@@ -94,16 +83,15 @@ const fn non_dup_stride(data_len: usize) -> usize {
 /// on demand.
 ///
 /// Accounts are parsed lazily as you call `next_account()`. Instruction data
-/// and program ID are found by a memoized skip-walk the first time they are
-/// requested (see [`LazyContext::instruction_data`]).
+/// and program ID share a cached pointer to the instruction tail.
 pub struct LazyContext<'info> {
     /// Raw pointer into the BPF input buffer, positioned at the record for
     /// account `parsed_count` (or past the account count if none remain).
     /// Advanced by `next_account()` / `skip()` / `drain_remaining()`.
     cursor: *mut u8,
     /// Number of accounts exposed to the lazy iterator, clamped to the
-    /// 254-slot addressable/encoding limit (matches the pre-fusion
-    /// `account_count` cap). Bounds `next_account()` and `remaining()`.
+    /// 254-slot addressable/encoding limit. Bounds `next_account()` and
+    /// `remaining()`.
     total_accounts: usize,
     /// Real loader account count (may exceed 254). Used only by the tail
     /// skip-walk so the instruction tail is located even when the transaction
@@ -117,14 +105,13 @@ pub struct LazyContext<'info> {
     /// `parsed_count..254` are always uninitialized.
     parsed_count: usize,
     /// Memoized pointer to the instruction-data length prefix (the byte just
-    /// past the last account record). Null until the first
-    /// `instruction_data()` / `program_id()` call triggers the skip-walk.
+    /// past the last account record). Null when a first-access walk is needed.
     tail: Cell<*const u8>,
     /// Stack of already-parsed AccountViews so we can resolve duplicates
     /// that reference earlier accounts. Fixed size = MAX_TX_ACCOUNTS.
     ///
-    /// `MaybeUninit` (not zeroed): the pre-fusion shape `mem::zeroed`'d all
-    /// 254 slots (a ~2KB memset) on every invocation. Uninitialized slots are
+    /// `MaybeUninit`, not zeroed: zeroing all 254 slots would be a ~2 KB
+    /// memset on every invocation. Uninitialized slots are
     /// unreachable: `resolved[i]` is read only for `i < parsed_count`, either
     /// by `get()` / `drain_remaining()` (bounded by `parsed_count`) or by the
     /// duplicate branch of `parse_one_account`, which traps unless
@@ -194,8 +181,8 @@ impl<'info> LazyContext<'info> {
     /// Instruction data for this invocation.
     ///
     /// Available at any time, including before any account is consumed. The
-    /// first call (or the first `program_id()` call) runs the memoized
-    /// skip-walk to the instruction tail; later calls are cache reads.
+    /// loader-provided tail is used directly when available. Otherwise the
+    /// first tail access walks the remaining account records once.
     #[inline(always)]
     pub fn instruction_data(&self) -> &[u8] {
         let tail = self.tail_ptr();
@@ -380,8 +367,7 @@ impl<'info> LazyContext<'info> {
                 // newly materialized view can escape or be passed to CPI.
                 view.initialize_original_data_len();
                 let data_len = (*raw).data_len as usize;
-                // Folded straight-line stride (see `non_dup_stride`), replacing
-                // the pre-fusion `align_offset` walk.
+                // Folded straight-line stride (see `non_dup_stride`).
                 self.cursor = self.cursor.add(non_dup_stride(data_len));
                 view
             } else {
@@ -425,8 +411,8 @@ pub unsafe fn lazy_deserialize<'info>(input: *mut u8) -> LazyContext<'info> {
     let num_accounts = unsafe { core::ptr::read_unaligned(input as *const u64) as usize };
     // SAFETY: the account records begin immediately after the 8-byte count.
     let accounts_start = unsafe { input.add(8) };
-    // Preserve the pre-fusion 254-slot clamp for the iterator-visible count
-    // (marker encoding addresses indices 0..=254; slot 254 is skip-only).
+    // Clamp the iterator-visible count to 254 slots (marker encoding
+    // addresses indices 0..=254; slot 254 is skip-only).
     let total_accounts = if num_accounts > 254 {
         254
     } else {
@@ -434,8 +420,7 @@ pub unsafe fn lazy_deserialize<'info>(input: *mut u8) -> LazyContext<'info> {
     };
     // SAFETY: an array of `MaybeUninit` is valid in the uninitialized state by
     // definition; individual slots are initialized before they are read (see
-    // the `resolved` field invariant). This replaces the pre-fusion
-    // `core::mem::zeroed` memset of all 254 slots.
+    // the `resolved` field invariant).
     let resolved: [MaybeUninit<AccountView<'info>>; 254] =
         unsafe { MaybeUninit::uninit().assume_init() };
 
@@ -447,6 +432,30 @@ pub unsafe fn lazy_deserialize<'info>(input: *mut u8) -> LazyContext<'info> {
         tail: Cell::new(core::ptr::null()),
         resolved,
     }
+}
+
+/// Construct a lazy context with the SIMD-0321 instruction-data pointer.
+/// A null pointer, which a loader without SIMD-0321 leaves in `r2`, selects
+/// the same first-access walk as [`lazy_deserialize`].
+///
+/// # Safety
+///
+/// `input` must satisfy [`lazy_deserialize`]'s contract. A non-null
+/// `ix_data` must point to the first instruction-data byte in that same
+/// loader frame, immediately after its eight-byte length prefix. For empty
+/// instructions this is the first byte of the program ID.
+#[inline(always)]
+pub unsafe fn lazy_deserialize_with_instruction_data<'info>(
+    input: *mut u8,
+    ix_data: *const u8,
+) -> LazyContext<'info> {
+    // SAFETY: the caller provides a valid loader frame.
+    let ctx = unsafe { lazy_deserialize(input) };
+    if !ix_data.is_null() {
+        // SAFETY: a non-null pointer follows its length prefix in the same frame.
+        ctx.tail.set(unsafe { ix_data.sub(8) });
+    }
+    ctx
 }
 
 #[cfg(test)]
@@ -563,6 +572,56 @@ mod tests {
     // ── Basic tail resolution (ix-data-anytime) ──────────────────────────
 
     #[test]
+    fn direct_and_portable_tails_preserve_lazy_accounts() {
+        for payload in [&[][..], &[3, 7, 11][..]] {
+            for direct in [false, true] {
+                let mut frame =
+                    build_frame(&[fresh(5, 41), Slot::Dup(0), fresh(0, 9)], payload, PID);
+                let input = frame.as_mut_ptr();
+                let data_offset = frame.byte_len - PID.len() - payload.len();
+                let mut ctx = if direct {
+                    let data = input.wrapping_add(data_offset);
+                    // SAFETY: the aligned fixture contains the length, payload and
+                    // program ID in loader order, and outlives every view below.
+                    unsafe { lazy_deserialize_with_instruction_data(input, data) }
+                } else {
+                    // SAFETY: the portable constructor reads the same valid frame.
+                    unsafe { lazy_deserialize(input) }
+                };
+                assert_eq!(!ctx.tail.get().is_null(), direct);
+                assert_eq!(ctx.program_id().as_array(), &PID);
+                assert_eq!(
+                    ctx.instruction_data().as_ptr(),
+                    input.wrapping_add(data_offset)
+                );
+                assert_eq!(ctx.instruction_data(), payload);
+                assert_eq!(ctx.parsed_count(), 0);
+                ctx.skip(1).unwrap();
+                let alias = ctx.next_account().unwrap();
+                assert_eq!(alias.address(), ctx.get(0).unwrap().address());
+                assert_eq!(alias.lamports(), 41);
+                assert_eq!(ctx.drain_remaining().unwrap()[0].lamports(), 9);
+                assert_eq!(ctx.instruction_data(), payload);
+            }
+        }
+    }
+
+    #[test]
+    fn null_instruction_pointer_falls_back_to_the_walk() {
+        let mut frame = build_frame(&[fresh(5, 41), Slot::Dup(0)], &[3, 7, 11], PID);
+        // SAFETY: the fixture is a valid loader frame, and a null second
+        // pointer is what a loader without SIMD-0321 passes.
+        let mut ctx = unsafe {
+            lazy_deserialize_with_instruction_data(frame.as_mut_ptr(), core::ptr::null())
+        };
+        assert!(ctx.tail.get().is_null());
+        assert_eq!(ctx.instruction_data(), &[3, 7, 11]);
+        assert_eq!(ctx.program_id().as_array(), &PID);
+        assert_eq!(ctx.next_account().unwrap().lamports(), 41);
+        assert_eq!(ctx.next_account().unwrap().lamports(), 41);
+    }
+
+    #[test]
     fn zero_accounts_serves_ix_and_pid_before_any_consume() {
         let mut frame = build_frame(&[], &[9, 8, 7], PID);
         assert_base_aligned(&mut frame);
@@ -580,7 +639,7 @@ mod tests {
         assert_base_aligned(&mut frame);
         // SAFETY: well-formed 8-aligned loader-layout fixture.
         let mut ctx = unsafe { lazy_deserialize(frame.as_mut_ptr()) };
-        // ix-data BEFORE consuming any account (the DX edge over Pinocchio).
+        // Read the instruction before consuming any account.
         assert_eq!(ctx.instruction_data(), &[1, 2, 3, 4]);
         assert_eq!(ctx.program_id().as_array(), &PID);
         // The tail scan must not have disturbed the account cursor.

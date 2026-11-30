@@ -37,7 +37,7 @@ fn derived_code_is_stable_and_nonzero() {
 
 #[test]
 fn rust_discriminant_agrees_with_wire_code() {
-    // Batch 4 audit fix: auto-derived codes are written back as enum
+    // Auto-derived codes are written back as enum
     // discriminants, so the natural `as u32` cast can never disagree
     // with `code()` / `CODE_TABLE` / `ProgramError::Custom`.
     assert_eq!(

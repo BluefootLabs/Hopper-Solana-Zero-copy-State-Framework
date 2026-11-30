@@ -1331,17 +1331,20 @@ pub fn replace_tail_field(
 ) -> Result<usize, ProgramError> {
     let total = read_tail_len(data, body_end)? as usize;
     let prefix_end = body_end + 4;
+    let capacity = data.len() - prefix_end;
+    if total > capacity {
+        return Err(ProgramError::InvalidAccountData);
+    }
     let field_end = field_start
         .checked_add(old_len)
         .ok_or(ProgramError::InvalidAccountData)?;
     if field_end > total {
         return Err(ProgramError::InvalidAccountData);
     }
-    let new_total = total - old_len + new_len;
-    let new_payload_end = prefix_end
-        .checked_add(new_total)
+    let new_total = (total - old_len)
+        .checked_add(new_len)
         .ok_or(ProgramError::AccountDataTooSmall)?;
-    if data.len() < new_payload_end || new_total > u32::MAX as usize {
+    if new_total > capacity || new_total > u32::MAX as usize {
         return Err(ProgramError::AccountDataTooSmall);
     }
     let abs_start = prefix_end + field_start;
@@ -1362,6 +1365,30 @@ pub fn replace_tail_field(
 pub fn vec_field_extent<T: TailCodec, const N: usize>(
     input: &[u8],
 ) -> Result<(usize, usize), ProgramError> {
+    walk_vec_field::<T, N>(input, |_, _| {})
+}
+
+/// Find the first matching encoded element and validate every remaining element
+/// before returning its byte range. Offsets include the two-byte count prefix.
+#[inline]
+pub fn find_vec_field_element<T: TailElement, const N: usize>(
+    input: &[u8],
+    value: &T,
+) -> Result<(usize, Option<core::ops::Range<usize>>), ProgramError> {
+    let mut found = None;
+    let (count, _) = walk_vec_field::<T, N>(input, |item, range| {
+        if found.is_none() && item == value {
+            found = Some(range);
+        }
+    })?;
+    Ok((count, found))
+}
+
+#[inline]
+fn walk_vec_field<T: TailCodec, const N: usize>(
+    input: &[u8],
+    mut visit: impl FnMut(&T, core::ops::Range<usize>),
+) -> Result<(usize, usize), ProgramError> {
     if input.len() < 2 {
         return Err(ProgramError::InvalidAccountData);
     }
@@ -1372,10 +1399,13 @@ pub fn vec_field_extent<T: TailCodec, const N: usize>(
     let mut cursor = 2usize;
     let mut i = 0;
     while i < count {
-        let (_, consumed) = T::decode(&input[cursor..])?;
-        cursor = cursor
+        let (item, consumed) = T::decode(&input[cursor..])?;
+        let end = cursor
             .checked_add(consumed)
+            .filter(|&end| end <= input.len())
             .ok_or(ProgramError::InvalidAccountData)?;
+        visit(&item, cursor..end);
+        cursor = end;
         i += 1;
     }
     Ok((count, cursor))
@@ -1462,6 +1492,24 @@ mod tests {
     }
 
     #[test]
+    fn tail_replacement_checks_the_old_extent_and_new_length_before_writing() {
+        let mut data = [5, 0, 0, 0, 10, 20, 30, 40];
+        let before = data;
+        assert_eq!(
+            replace_tail_field(&mut data, 0, 0, 4, 0, |_| unreachable!()),
+            Err(ProgramError::InvalidAccountData)
+        );
+        assert_eq!(data, before);
+        data[0] = 4;
+        let before = data;
+        assert_eq!(
+            replace_tail_field(&mut data, 0, 0, 1, usize::MAX, |_| unreachable!()),
+            Err(ProgramError::AccountDataTooSmall)
+        );
+        assert_eq!(data, before);
+    }
+
+    #[test]
     fn vec_field_extent_walks_items_without_decoding_the_vector() {
         let mut input = std::vec![2u8, 0];
         input.extend_from_slice(&7u32.to_le_bytes());
@@ -1474,6 +1522,58 @@ mod tests {
         );
         assert_eq!(
             vec_field_extent::<u32, 4>(&input[..5]),
+            Err(ProgramError::InvalidAccountData)
+        );
+    }
+
+    #[test]
+    fn find_vec_field_element_decodes_each_item_once_even_after_a_match() {
+        use core::sync::atomic::{AtomicUsize, Ordering};
+
+        static DECODES: AtomicUsize = AtomicUsize::new(0);
+        #[derive(Clone, Copy, Default, PartialEq)]
+        struct Item(u8);
+        impl TailCodec for Item {
+            const MAX_ENCODED_LEN: usize = 1;
+            fn encode(&self, out: &mut [u8]) -> Result<usize, ProgramError> {
+                self.0.encode(out)
+            }
+            fn decode(input: &[u8]) -> Result<(Self, usize), ProgramError> {
+                DECODES.fetch_add(1, Ordering::Relaxed);
+                let (value, consumed) = u8::decode(input)?;
+                Ok((Self(value), consumed))
+            }
+        }
+
+        let input = [3, 0, 7, 3, 7];
+        assert_eq!(
+            find_vec_field_element::<Item, 3>(&input, &Item(7)),
+            Ok((3, Some(2..3)))
+        );
+        assert_eq!(DECODES.load(Ordering::Relaxed), 3);
+        assert_eq!(
+            find_vec_field_element::<Item, 3>(&input[..4], &Item(7)),
+            Err(ProgramError::InvalidAccountData)
+        );
+    }
+
+    #[test]
+    fn vec_field_extent_rejects_a_codec_that_overstates_its_last_item() {
+        struct Overstated;
+        impl TailCodec for Overstated {
+            const MAX_ENCODED_LEN: usize = 1;
+
+            fn encode(&self, _out: &mut [u8]) -> Result<usize, ProgramError> {
+                unreachable!()
+            }
+
+            fn decode(_input: &[u8]) -> Result<(Self, usize), ProgramError> {
+                Ok((Self, 1))
+            }
+        }
+
+        assert_eq!(
+            vec_field_extent::<Overstated, 1>(&[1, 0]),
             Err(ProgramError::InvalidAccountData)
         );
     }

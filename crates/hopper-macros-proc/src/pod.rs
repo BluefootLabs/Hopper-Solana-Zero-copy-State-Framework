@@ -85,6 +85,10 @@ pub fn expand(_attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     };
 
     let struct_name_str = name.to_string();
+    let wire_names = field_members.iter().map(|member| match member {
+        syn::Member::Named(ident) => ident.to_string().trim_start_matches("r#").to_owned(),
+        syn::Member::Unnamed(index) => format!("_{}", index.index),
+    });
     let size_msg = format!(
         "#[hopper::pod] struct `{}` has implicit padding; sum of field \
          sizes must equal size_of::<Self>(). Add explicit padding fields \
@@ -148,6 +152,10 @@ pub fn expand(_attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         // field, there is no padding to leave uninitialized, and a
         // `Pod` field holds no pointer or reference.
         unsafe impl #impl_generics ::hopper::__runtime::Pod for #name #ty_generics #where_clause {
+            const WIRE_SHAPE: ::hopper::__runtime::__hopper_native::pod::WireShape =
+                ::hopper::__runtime::__hopper_native::pod::WireShape::Fields(&[
+                    #((#wire_names, <#field_types as ::hopper::__runtime::Pod>::WIRE_SHAPE)),*
+                ]);
             #[inline]
             fn validate_value(&self) -> ::hopper::__runtime::__hopper_native::ProgramResult {
                 #(::hopper::__runtime::Pod::validate_value(&self.#field_members)?;)*
@@ -159,7 +167,7 @@ pub fn expand(_attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         // no padding, no pointers, every bit pattern valid), which the
         // field proofs this macro emits establish for the type.
         //
-        // Audit final-API Step 5 seal. `#[hopper::pod]` types stamp
+        // The seal. `#[hopper::pod]` types stamp
         // themselves with the framework-defined marker so the
         // `ZeroCopy` blanket picks them up. Bare `unsafe impl Pod`
         // outside the macro path does not get this seal, so it also

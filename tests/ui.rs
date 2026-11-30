@@ -7,8 +7,8 @@
 //! then eyeball the diff. if the new message still proves the same
 //! safety property, accept it; otherwise investigate.
 //!
-//! This harness mechanically enforces the Hopper Safety Audit's
-//! "Compile-fail coverage" item. The current root suite has 17
+//! This harness keeps the compile-fail coverage in place. The
+//! current root suite has 17
 //! compile-fail fixtures covering `#[hopper::pod]`, state constraints,
 //! dynamic tails, tiny profile restrictions, and borrow guard proofs:
 //!
@@ -21,7 +21,7 @@
 //! | `pod_padded_u64.rs` | implicit padding between `u8` and `u64` |
 //! | `pod_vec_field.rs` | heap `Vec<u8>` field in a Pod layout |
 //! | `zerocopy_seal_required.rs` | bypass `#[hopper::pod]` and hand-roll `Pod`: cannot earn `ZeroCopy` |
-//! | `ref_only_rejects_raw_ref.rs` | naked `&mut T` cannot satisfy `HopperRefOnly` (audit Finding 2) |
+//! | `ref_only_rejects_raw_ref.rs` | naked `&mut T` cannot satisfy `HopperRefOnly` |
 //! | `quasar_mut_account_reference.rs` | Quasar-style `&mut Account<T>` fields get a Hopper-specific fix-it |
 //! | `bare_tail_not_final.rs` | `TailStr<'a>` / `TailBytes<'a>` bare tails must be final account fields |
 //! | `tiny_profile_multibyte_discriminator.rs` | tiny programs must keep one-byte dispatch |

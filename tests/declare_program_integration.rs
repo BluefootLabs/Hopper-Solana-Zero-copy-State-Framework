@@ -9,6 +9,8 @@ hopper::declare_program!(
 
 #[test]
 fn declare_program_builds_borrowed_instruction_parts() {
+    assert_eq!(demo_manifest::role::deposit::authority, 0);
+    assert_eq!(demo_manifest::role::deposit::vault, 1);
     let program_id = Address::new([9u8; 32]);
     let accounts = demo_manifest::DepositAccounts {
         authority: Address::new([1u8; 32]),
@@ -52,4 +54,16 @@ fn declare_program_builds_borrowed_instruction_parts() {
     );
     assert_eq!(demo_manifest::DEPOSIT_EFFECT_SPECS.len(), 3);
     assert_eq!(demo_manifest::DEPOSIT_EFFECT_SPECS[2].kind, "emits_receipt");
+}
+
+#[test]
+fn declare_program_preserves_the_entire_instruction_prefix() {
+    let id = Address::new([1; 32]);
+    let accounts = demo_manifest::CheckPrefixAccounts {};
+    let call = demo_manifest::check_prefix(
+        &id,
+        &accounts,
+        demo_manifest::CheckPrefixArgs { value: 0x1234 },
+    );
+    assert_eq!(call.data, [0xab, 0xcd, 0x34, 0x12]);
 }

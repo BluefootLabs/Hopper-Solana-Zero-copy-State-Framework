@@ -55,6 +55,7 @@ fn hopper_runtime::ExternalExplainSink::field_u64(&mut self, name: &'static str,
 fn hopper_runtime::ExternalLensValue::read(bytes: &[u8]) -> Self;
 fn hopper_runtime::ExternalProof::verify<'a>(account: hopper_runtime::ExternalAccount<'a, T>) -> core::result::Result<<Self as hopper_runtime::ExternalProof>::Proof<'a>, hopper_runtime::ProgramError>;
 fn hopper_runtime::ExternalResolve::resolve<'a>(view: &'a hopper_runtime::AccountView<'a>) -> core::result::Result<<Self as hopper_runtime::ExternalResolve>::Resolved<'a>, hopper_runtime::ProgramError>;
+fn hopper_runtime::ExternalZeroCopy::load_view<'a>(account: &'a hopper_runtime::AccountView<'a>) -> core::result::Result<<Self as hopper_runtime::ExternalZeroCopy>::View<'a>, hopper_runtime::ProgramError> { .. }
 fn hopper_runtime::ExternalZeroCopy::validate(view: &hopper_runtime::AccountView<'_>) -> hopper_runtime::ProgramResult { .. }
 fn hopper_runtime::ExternalZeroCopy::view<'a>(data: hopper_runtime::Ref<'a, [u8]>) -> core::result::Result<<Self as hopper_runtime::ExternalZeroCopy>::View<'a>, hopper_runtime::ProgramError>;
 fn hopper_runtime::FieldMap::field_by_name(name: &str) -> core::option::Option<&'static hopper_runtime::FieldInfo> { .. }
@@ -2194,7 +2195,7 @@ impl<const N: usize> core::panic::unwind_safe::UnwindSafe for hopper_runtime::to
 impl<const N: usize> hopper_runtime::ExternalLensValue for [u8; N]
 impl<const N: usize> hopper_runtime::TailCodec for [u8; N]
 impl<const N: usize> hopper_runtime::TailCodec for hopper_runtime::BoundedString<N>
-macro hopper_runtime::address! macro_rules! address { ( $literal:expr ) => { ... }; }
+macro hopper_runtime::address! macro_rules! address { ( $literal:literal ) => { ... }; ( $literal:expr ) => { ... }; }
 macro hopper_runtime::const_pda! macro_rules! const_pda { ( $program_id:expr, [ $( $seed:expr ),* $(,)? ], $bump:expr ) => { ... }; }
 macro hopper_runtime::declare_id! macro_rules! declare_id { ( $literal:expr ) => { ... }; }
 macro hopper_runtime::default_allocator! macro_rules! default_allocator { () => { ... }; (heap = $len:expr) => { ... }; }
@@ -2650,6 +2651,8 @@ pub fn hopper_runtime::AccountView::load_compact_dynamic_mut<T: hopper_runtime::
 pub fn hopper_runtime::AccountView::load_compact_mut<T: hopper_runtime::CompactLayout>(&self) -> core::result::Result<hopper_runtime::RefMut<'_, T>, hopper_runtime::ProgramError>
 pub fn hopper_runtime::AccountView::load_cross_program<T: hopper_runtime::LayoutContract + hopper_native::pod::Pod>(&self) -> core::result::Result<hopper_runtime::Ref<'_, T>, hopper_runtime::ProgramError>
 pub fn hopper_runtime::AccountView::load_mut<T: hopper_runtime::LayoutContract + hopper_native::pod::Pod>(&self) -> core::result::Result<hopper_runtime::RefMut<'_, T>, hopper_runtime::ProgramError>
+pub fn hopper_runtime::AccountView::load_mut_validated<T: hopper_runtime::LayoutContract + hopper_native::pod::Pod>(&self) -> core::result::Result<hopper_runtime::RefMut<'_, T>, hopper_runtime::ProgramError>
+pub fn hopper_runtime::AccountView::load_validated<T: hopper_runtime::LayoutContract + hopper_native::pod::Pod>(&self) -> core::result::Result<hopper_runtime::Ref<'_, T>, hopper_runtime::ProgramError>
 pub fn hopper_runtime::AccountView::owned_by(&self, program: &hopper_runtime::Address) -> bool
 pub fn hopper_runtime::AccountView::read_owner(&self) -> hopper_runtime::Address
 pub fn hopper_runtime::AccountView::require_disc(&self, expected: u8) -> hopper_runtime::ProgramResult
@@ -2676,6 +2679,8 @@ pub fn hopper_runtime::AccountView::with_compact<T, R, F>(&self, f: F) -> core::
 pub fn hopper_runtime::AccountView::with_compact_dynamic<T, R, F>(&self, f: F) -> core::result::Result<R, hopper_runtime::ProgramError> where T: hopper_runtime::CompactDynamicLayout, F: core::ops::function::FnOnce(&T) -> core::result::Result<R, hopper_runtime::ProgramError>
 pub fn hopper_runtime::AccountView::with_compact_dynamic_mut<T, R, F>(&self, f: F) -> core::result::Result<R, hopper_runtime::ProgramError> where T: hopper_runtime::CompactDynamicLayout, F: core::ops::function::FnOnce(&mut T) -> core::result::Result<R, hopper_runtime::ProgramError>
 pub fn hopper_runtime::AccountView::with_compact_mut<T, R, F>(&self, f: F) -> core::result::Result<R, hopper_runtime::ProgramError> where T: hopper_runtime::CompactLayout, F: core::ops::function::FnOnce(&mut T) -> core::result::Result<R, hopper_runtime::ProgramError>
+pub fn hopper_runtime::AccountView::with_field_bytes<const N: usize, R>(&self, offset: u32, read: impl core::ops::function::FnOnce(&[u8; N]) -> core::result::Result<R, hopper_runtime::ProgramError>) -> core::result::Result<R, hopper_runtime::ProgramError>
+pub fn hopper_runtime::AccountView::with_field_bytes_mut<const N: usize, R>(&self, offset: u32, edit: impl core::ops::function::FnOnce(&mut [u8; N]) -> core::result::Result<R, hopper_runtime::ProgramError>) -> core::result::Result<R, hopper_runtime::ProgramError>
 pub fn hopper_runtime::AccountView::with_mut<T, R, F>(&self, f: F) -> core::result::Result<R, hopper_runtime::ProgramError> where T: hopper_runtime::LayoutContract + hopper_native::pod::Pod, F: core::ops::function::FnOnce(&mut T) -> core::result::Result<R, hopper_runtime::ProgramError>
 pub fn hopper_runtime::AccountView::zero_appended(&self, previous_len: usize) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::AccountView::zero_range(&self, start: usize, len: usize) -> hopper_runtime::ProgramResult
@@ -2856,9 +2861,11 @@ pub fn hopper_runtime::RemainingAccounts::lazy(&self) -> hopper_runtime::Remaini
 pub fn hopper_runtime::RemainingAccounts::len(&self) -> usize
 pub fn hopper_runtime::RemainingAccounts::mode(&self) -> hopper_runtime::RemainingMode
 pub fn hopper_runtime::RemainingAccounts::passthrough(declared: &'a [hopper_runtime::AccountView<'a>], remaining: &'a [hopper_runtime::AccountView<'a>]) -> Self
+pub fn hopper_runtime::RemainingAccounts::select_unique<const MAX: usize>(&self, key: &hopper_runtime::Address) -> core::result::Result<&'a hopper_runtime::AccountView<'a>, hopper_runtime::ProgramError>
 pub fn hopper_runtime::RemainingAccounts::signers<const N: usize>(&self) -> core::result::Result<hopper_runtime::RemainingSigners<'a, N>, hopper_runtime::ProgramError>
 pub fn hopper_runtime::RemainingAccounts::strict(declared: &'a [hopper_runtime::AccountView<'a>], remaining: &'a [hopper_runtime::AccountView<'a>]) -> Self
 pub fn hopper_runtime::RemainingAccounts::typed(&self) -> hopper_runtime::RemainingTyped<'a>
+pub fn hopper_runtime::RemainingAccounts::visit_rows<const MAX: usize, Row, Key, Bound>(&self, rows: &[Row], route: impl core::ops::function::Fn(&Row) -> (u8, Key), admit: impl core::ops::function::FnMut(usize, &'a hopper_runtime::AccountView<'a>) -> core::result::Result<Bound, hopper_runtime::ProgramError>, visit: impl core::ops::function::FnMut(&Row, Key, &mut Bound) -> core::result::Result<(), hopper_runtime::ProgramError>) -> core::result::Result<(), hopper_runtime::ProgramError>
 pub fn hopper_runtime::RemainingExternalAccounts::get(&self, index: usize) -> core::option::Option<hopper_runtime::ExternalAccount<'a, T>>
 pub fn hopper_runtime::RemainingGroup::assert_empty(&self) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::RemainingGroup::next_account(&mut self) -> core::result::Result<&'a hopper_runtime::AccountView<'a>, hopper_runtime::ProgramError>
@@ -3111,8 +3118,10 @@ pub fn hopper_runtime::rent::minimum_balance_live(data_len: usize) -> core::resu
 pub fn hopper_runtime::replace_tail_field(data: &mut [u8], body_end: usize, field_start: usize, old_len: usize, new_len: usize, write: impl core::ops::function::FnOnce(&mut [u8])) -> core::result::Result<usize, hopper_runtime::ProgramError>
 pub fn hopper_runtime::require_compute_units(minimum: u64) -> core::result::Result<u64, hopper_runtime::ProgramError>
 pub fn hopper_runtime::return_data::get_return_data() -> core::option::Option<hopper_runtime::ReturnData>
+pub fn hopper_runtime::return_data::read_return_exact<T: hopper_native::pod::Pod>(expected_program: &hopper_runtime::Address) -> core::result::Result<T, hopper_runtime::ProgramError>
 pub fn hopper_runtime::return_data::set_return_data(data: &[u8])
 pub fn hopper_runtime::return_data::try_set_return_data(data: &[u8]) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::return_data::try_set_return_pod<T: hopper_native::pod::Pod>(value: &T) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::secp256k1_recover(message_hash: &[u8; 32], recovery_id: u8, signature: &[u8; 64]) -> core::result::Result<hopper_runtime::crypto::Secp256k1Pubkey, hopper_runtime::ProgramError>
 pub fn hopper_runtime::set_return_data(data: &[u8])
 pub fn hopper_runtime::sha256(inputs: &[&[u8]]) -> core::result::Result<hopper_runtime::crypto::Sha256Hash, hopper_runtime::ProgramError>
@@ -3149,6 +3158,7 @@ pub fn hopper_runtime::system::WithdrawNonceAccount::invoke(&self) -> hopper_run
 pub fn hopper_runtime::system::WithdrawNonceAccount::invoke_signed(&self, signers: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::tail::borrow_address_slice<const N: usize>(input: &[u8]) -> core::result::Result<(&[hopper_runtime::Address], usize), hopper_runtime::ProgramError>
 pub fn hopper_runtime::tail::borrow_bounded_str<const N: usize>(input: &[u8]) -> core::result::Result<(&str, usize), hopper_runtime::ProgramError>
+pub fn hopper_runtime::tail::find_vec_field_element<T: hopper_runtime::TailElement, const N: usize>(input: &[u8], value: &T) -> core::result::Result<(usize, core::option::Option<core::ops::range::Range<usize>>), hopper_runtime::ProgramError>
 pub fn hopper_runtime::tail::read_tail<T: hopper_runtime::TailCodec>(data: &[u8], body_end: usize) -> core::result::Result<T, hopper_runtime::ProgramError>
 pub fn hopper_runtime::tail::read_tail_len(data: &[u8], body_end: usize) -> core::result::Result<u32, hopper_runtime::ProgramError>
 pub fn hopper_runtime::tail::replace_tail_field(data: &mut [u8], body_end: usize, field_start: usize, old_len: usize, new_len: usize, write: impl core::ops::function::FnOnce(&mut [u8])) -> core::result::Result<usize, hopper_runtime::ProgramError>

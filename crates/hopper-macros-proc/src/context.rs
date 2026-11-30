@@ -10,6 +10,7 @@
 //! All generated accessors are `#[inline(always)]` with const segment offsets.
 
 use proc_macro2::TokenStream;
+mod address_recipes;
 use quote::{format_ident, quote};
 use syn::{
     parse::{Parse, ParseStream, Parser},
@@ -84,6 +85,8 @@ struct AccountAttr {
     space: Option<Expr>,
     /// `seeds = [expr1, expr2, ...]`. PDA derivation input.
     seeds: Option<Vec<Expr>>,
+    /// Namespace account and logical ID for an indexed state page.
+    indexed_page: Option<(Ident, Ident)>,
     /// `seeds_fn = Type::seeds(&arg1, &arg2)`. Typed-seeds sugar. The
     /// provided expression must evaluate to a value that implements
     /// `AsRef<[Seed]>` or equivalently yields `&[&[u8]]`. Hopper uses
@@ -865,7 +868,37 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         let field_name = field.ident.as_ref().unwrap().clone();
         let field_ty = field.ty.clone();
         reject_reference_wrapped_account(&field_name, &field_ty)?;
-        let attr = parse_account_attr(&field.attrs)?;
+        let mut attr = parse_account_attr(&field.attrs)?;
+        if let Some((namespace, id)) = attr.indexed_page.take() {
+            if attr.seeds.is_some()
+                || attr.seeds_fn.is_some()
+                || attr.bump.is_some()
+                || attr.seeds_program.is_some()
+            {
+                return Err(syn::Error::new_spanned(
+                    &field_name,
+                    "indexed_page supplies the canonical seeds, program and bump",
+                ));
+            }
+            let layout = match classify_wrapper(&field_ty) {
+                Some(WrapperKind::Account { inner }) | Some(WrapperKind::InitAccount { inner }) => {
+                    inner
+                }
+                _ => {
+                    return Err(syn::Error::new_spanned(
+                        &field_ty,
+                        "indexed_page requires Account or InitAccount",
+                    ))
+                }
+            };
+            attr.seeds = Some(vec![
+                syn::parse_quote!(::hopper::hopper_core::placement::INDEX_SEED),
+                syn::parse_quote!(&<#layout>::LAYOUT_ID),
+                syn::parse_quote!(#namespace.address().as_array()),
+                syn::parse_quote!(&<#layout>::index_location(#id).0.to_le_bytes()),
+            ]);
+            attr.bump = Some(BumpSpec::Inferred);
+        }
         if attr.composite {
             // A composite field is a nested context, not a single account
             // slot: it must not also carry `#[account(...)]` / `#[signer]`
@@ -1975,6 +2008,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             let ctx_ref = quote! { ctx };
             let mut ref_exprs: Vec<TokenStream> =
                 seed_exprs.iter().map(|e| quote! { #e }).collect();
+            if let Some(program) = &cf.attr.seeds_program {
+                ref_exprs.push(quote!(#program));
+            }
             if let BumpSpec::Stored(bump_expr) = bump {
                 ref_exprs.push(quote! { #bump_expr });
             }
@@ -2863,32 +2899,22 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             } else {
                 quote! { &::hopper::__runtime::token::TOKEN_PROGRAM_ID }
             };
+            let binds = sibling_binds(
+                &[
+                    quote!(#ata_auth),
+                    quote!(#ata_mint),
+                    quote!(#token_program_expr),
+                ],
+                &quote!(ctx),
+            );
             field_checks.push(quote! {
                 {
-                    // On-chain PDA derivation is only available when
-                    // targeting the Solana runtime. Off-chain tooling
-                    // (IDL dumps, hopper-sdk) does not build these
-                    // checks into the same binary, so we gate the
-                    // call under the Solana target triple.
-                    //
-                    // `derive_ata_for_program` returns `(Address, u8)`.
-                    // We only need the address; the bump byte is
-                    // meaningful only if the caller wants to cache it
-                    // in account data.
-                    #[allow(unexpected_cfgs)]
-                    #[cfg(target_os = "solana")]
-                    {
-                        let (expected, _bump) =
-                            ::hopper::hopper_associated_token::derive_ata_for_program(
-                                &(#ata_auth),
-                                &(#ata_mint),
-                                #token_program_expr,
-                            );
-                        if ctx.account(#slot)?.address() != &expected {
-                            return ::core::result::Result::Err(
-                                ::hopper::__runtime::ProgramError::InvalidSeeds
-                            );
-                        }
+                    #binds
+                    let (expected, _) = ::hopper::hopper_associated_token::derive_ata_for_program(
+                        &(#ata_auth), &(#ata_mint), #token_program_expr,
+                    );
+                    if ctx.account(#slot)?.address() != &expected {
+                        return Err(::hopper::__runtime::ProgramError::InvalidSeeds);
                     }
                 }
             });
@@ -3200,7 +3226,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             let raw_ref_fn = format_ident!("{}_raw_ref", field_name);
 
             accessors.push(quote! {
-                /// Validate and load the full typed layout for `#field_name`.
+                /// Validate the current layout and borrow it for reading.
                 #[inline(always)]
                 #vis fn #load_fn(
                     &self,
@@ -4044,6 +4070,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     // `name`s are the inner context's field names (slot order, not
     // name, is the descriptor key; tooling that wants the grouping
     // recurses via the inner context's own SCHEMA_METADATA).
+    let recipe_visitors = address_recipes::visitors(&ctx_fields, &instruction_args)?;
     enum SchemaEntry {
         /// One leaf slot: a ready descriptor literal.
         Leaf(TokenStream),
@@ -4100,8 +4127,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // The descriptor has no slot for that program, and generated
             // clients and the Solana IDL projection derive every published
             // seed list under the program being described. Publishing these
-            // seeds would make them derive the wrong address, so the account
-            // stays caller-provided. The on-chain check is unaffected.
+            // seeds here would derive the wrong address. Keep the base descriptor
+            // caller-provided. The host address recipe carries the derivation program
+            // for clients that understand it.
             let seeds_lits: Vec<String> = if cf.attr.seeds_program.is_some() {
                 Vec::new()
             } else {
@@ -6041,6 +6069,15 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
 
             #schema_support_items
 
+            #[cfg(not(target_os = "solana"))]
+            #[doc(hidden)]
+            pub fn __hopper_visit_address_recipes(emit: &mut dyn FnMut(&'static str, &[&str])) {
+                #[allow(unused_imports)]
+                use ::hopper::hopper_schema::DefaultAddressRecipes as _;
+                let _ = &emit;
+                #(#recipe_visitors)*
+            }
+
             /// Schema metadata for lifecycle role, PDA
             /// seeds, `has_one` edges, `payer`/`space` for init,
             /// `address`/`owner` pins. Client generators and IDL tools
@@ -6902,6 +6939,17 @@ fn parse_account_attr(attrs: &[Attribute]) -> Result<AccountAttr> {
                     let items: Punctuated<Expr, Comma> =
                         content.parse_terminated(Expr::parse, Token![,])?;
                     result.seeds = Some(items.into_iter().collect());
+                    Ok(())
+                }
+                "indexed_page" => {
+                    let args;
+                    syn::parenthesized!(args in meta.input);
+                    let namespace = args.parse::<Ident>()?;
+                    args.parse::<Token![,]>()?;
+                    let id = args.parse::<Ident>()?;
+                    if !args.is_empty() || result.indexed_page.replace((namespace, id)).is_some() {
+                        return Err(meta.error("expected one indexed_page(namespace_account, id_argument)"));
+                    }
                     Ok(())
                 }
                 "seeds_fn" => {
@@ -8681,7 +8729,7 @@ mod instruction_arg_tests {
         );
         assert!(
             !s.contains(":: core :: ops :: Drop for ReportCtx"),
-            "opt-in must NOT generate a Drop (P2: Drop fires on Err too): {s}"
+            "opt-in must NOT generate a Drop (Drop fires on Err too): {s}"
         );
         // The actual finish CALL (`ctx.finish_with_touch_map()`) belongs
         // in the dispatcher, not the context macro. The const's doc
@@ -9282,7 +9330,7 @@ mod instruction_arg_tests {
         let _ = err;
     }
 
-    // ── DX-CONSTRAINTS Finding 1: `@ CustomError` on constraints ────────
+    // ── `@ CustomError` on constraints ────────
     //
     // Anchor lets a constraint name the error it raises:
     // `has_one = authority @ MyError::WrongAuth`,
@@ -9399,7 +9447,7 @@ mod instruction_arg_tests {
         );
     }
 
-    // ── DX-CONSTRAINTS Finding 2: `realloc::payer` / `realloc::zero` ────
+    // ── `realloc::payer` / `realloc::zero` ────
 
     /// (c) The Anchor colon spelling `realloc::payer` / `realloc::zero`
     /// parses identically to the underscore `realloc_payer` /
@@ -10025,7 +10073,7 @@ mod instruction_arg_tests {
         assert!(msg.contains("nested `Option<Option<...>>`"), "got: {msg}");
     }
 
-    /// Optional fields cannot be lifecycle targets this pass: every
+    /// Optional fields cannot be lifecycle targets: every
     /// lifecycle keyword is rejected at expansion time with an error
     /// naming the limitation.
     #[test]

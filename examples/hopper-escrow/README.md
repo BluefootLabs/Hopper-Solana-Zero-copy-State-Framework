@@ -45,8 +45,12 @@ exactly one byte. Take's amounts are an expected quote, not a partial-fill amoun
 | Tag | Accounts in order (`w` writable, `s` signer) |
 |---|---|
 | 0 Make | maker(ws), escrow(ws), vault_authority, vault(ws), mint_a, mint_b, maker_source(w), maker_receive, token_program, system_program |
-| 1 Take | taker(s), escrow(w), maker(w), vault_authority, vault(w), mint_a, mint_b, taker_receive(w), taker_source(w), maker_receive(w), maker_refund(w), token_program |
+| 1 Take | taker(s), escrow(w), maker(w), vault_authority, vault(w), mint_a, mint_b, taker_receive(w), taker_source(w), maker_receive(w), maker_refund(optional, w when supplied), token_program |
 | 2 Cancel | maker(ws), escrow(w), vault_authority, vault(w), mint_a, maker_refund(w), token_program |
+
+With the source-workspace program and generated TypeScript SDK, leave `makerRefund` out of `createTakeInstruction` to settle an exactly funded offer. The builder puts the escrow program ID in that slot. The transaction can then settle without locking the maker's refund account. If someone deposits extra tokens before execution, the handler rejects the take before paying the maker. Rebuild and sign with a writable maker-owned refund account to settle and return the surplus. Callers that supply the account from the start can settle either balance. Older escrow deployments require it on every take.
+
+On the November 28 v3 devnet deployment, two exactly funded takes settled the same quote. Including the refund account used eight writable keys and 5,460 CU. Omitting it used seven and 5,376 CU. A third signed take passed simulation before a donation of 37, then failed before its first token CPI. The taker signed again with the refund account and settled at the original price. [Include the refund account](https://explorer.solana.com/tx/dw5egHKakrCDRmqymQMuYf24q4Tw21kiFqQrSdZRG3UHzhB1pQkBnCPoxjHRDu9EMcxw5FHjkUt88pZ9E5947Lc?cluster=devnet) · [Omit it](https://explorer.solana.com/tx/2Ei5JqkNsv4R3BV9oAQna96r15gbncXL6bzb6CGtjdsQQquYfokEdzrVAHpXxRxYaFWpLyU91mkRjd4qJR56DYF?cluster=devnet) · [Stale take](https://explorer.solana.com/tx/3ANMsoLWyKfXZkN1kkWCtK6SMp78ZpQWjohQ9yzcVCXTcPSiiuMkXnAYkUdtVtZHrsHoeSMPDTFHX1e2T6a8fM59?cluster=devnet) · [Retry with refund](https://explorer.solana.com/tx/4Yu2Pw2GXsM65kqBqBAfSP6rX3axx7xvofYGLYua8XcDydbojjAEPCrutGmAUBDCvKRzwya2CKnkc9DdhH99C3RM?cluster=devnet)
 
 All application account roles must be distinct. The bounded generated
 entrypoint can ignore surplus account metas; the payload lengths above are
@@ -92,6 +96,60 @@ creates real mints and token accounts, and checks finalized full account
 snapshots after each transaction, including expected failures. Private keypairs
 remain under its ignored output directory. This example has not received an
 independent security audit.
+
+## Compare settlements that pay the agreed amount
+
+The source-workspace TypeScript SDK can compare two ways to settle an offer against the same on-chain checks. Supply a fully populated `TakeAccounts`, including the maker's refund address, and name the account the taker is willing to omit. The generated builder preserves all other addresses, signer flags and instruction data.
+
+```ts
+import { compareTransactionPlans, createTakeAccountPlans } from "./generated/escrow";
+import { VersionedTransaction } from "@solana/web3.js";
+
+const alternatives = createTakeAccountPlans([["makerRefund"]], quote, accounts, escrowProgramId);
+const preview = await compareTransactionPlans(connection, {
+  payer: feePayer,
+  additionalSigners: [accounts.taker],
+  alternatives,
+  before: [checkStartingMakerBalance, checkStartingTakerBalance],
+  after: [checkFinalMakerBalance, checkFinalTakerBalance],
+});
+
+if (preview.minimalGrants.length === 1) {
+  const choice = preview.minimalGrants[0];
+  const transactionForWallet = VersionedTransaction.deserialize(choice.unsignedTransaction);
+  // Present this exact transaction and the expected balances for signing.
+}
+```
+
+The four checks in this example are trusted assertion instructions supplied by the caller. The devnet runner uses Lighthouse to compare each named token account's amount against an exact value. All passing candidates contain the same checks. If a signed check fails at execution, Solana rolls back the transaction's state changes and charges the fee.
+
+`minimalGrants` contains passing candidates for which no other passing message uses a strict subset of the account privileges. Separate addresses, equal grants, or a trade between a read and a write can leave multiple choices. Inspect `results` for the simulation slot, CU and refusals. Improving other costs or securing effects outside the supplied checks requires a separate decision. [Executable comparison](../../scripts/test-transaction-plans-devnet.cjs)
+
+## Inspect a settlement before signing
+
+From the source workspace, export the program manifest and write the TypeScript modules into a new directory in a project with `@solana/web3.js` installed.
+
+```sh
+hopper compile --emit manifest --package hopper-escrow --out escrow.manifest.json
+hopper compile --emit ts escrow.manifest.json --out-dir generated/escrow
+```
+
+```ts
+import { describeInstructionCalls } from "./generated/escrow";
+
+// take is a TransactionInstruction built for this escrow deployment.
+const { sites, accountConditions, unknowns } = describeInstructionCalls(take, escrowProgramId);
+for (const rule of accountConditions) {
+  console.log(rule.role, rule.condition, rule.pubkey?.toBase58() ?? "omitted");
+}
+for (const site of sites) {
+  console.log(site.builder, site.guards, site.roles.map(r => [r.name, r.pubkey?.toBase58()]));
+}
+```
+
+The first transfer pays the maker. The second delivers the offered tokens. A third sends the remainder to the maker's refund account when `balance > amount_offered`. The final token call closes the vault. The SDK binds account positions from the supplied instruction and reports the Rust condition and signer expressions. `unknowns` includes external validation helpers. A wallet still needs the intended deployment, a matching manifest and its usual transaction checks.
+
+The public devnet comparison settled the same offer twice with the same instruction data and ordered accounts. With 1,000 tokens in the vault it made three CPIs. With 1,037 it made four, refunding 37. Both transactions included the writable refund account. [Exact balance](https://explorer.solana.com/tx/4yx6T1f6d7JjUoWbZxM46jXqKY3QkHxZiDNZNVHRoVv2BAJT7BBBdnDxZujnGbJ2Mn61HCvjXqKmw1iKvKvFuwUr?cluster=devnet) · [Donated balance](https://explorer.solana.com/tx/kbJtVoX9mjVxHbX2AsvfMffNhF2h9y984P3ELEexfFonStYnALsGKM7xkSnYsiozNCrc9iMNwob6YbjhPpLhuid?cluster=devnet)
 
 ## Finalized devnet validation
 
