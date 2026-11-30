@@ -1,12 +1,22 @@
 # First Five Minutes
 
-Start in framework mode. Import the prelude, declare account bytes, derive account validation, and put handler logic behind `ctx.accounts.*`.
+Build a Solana program that creates a config account and stores its authority. The published Hopper 0.5.0 minimal template includes the initializer and a host test for the account layout.
 
-Hopper in one sentence: write Rust handlers with typed accounts, then let
-Hopper verify the selected account contract before program code receives a
-typed zero-copy borrow. Default/headered layouts check owner, role,
-discriminator, version, and fingerprint; opt-in compact layouts check owner,
-exact size, and discriminator.
+## Create, test and build
+
+With Rust, Cargo and the Solana SBF build tools installed, run the following in an empty project directory or its parent.
+
+```sh
+cargo install hopper-cli --version 0.5.0 --locked
+hopper init my-config --template minimal --yes --no-git
+cd my-config
+hopper test
+hopper build
+```
+
+Open `src/lib.rs`. The `Initialize` account struct declares the authority as a writable signer and the payer for `config`. The handler calls `ctx.init_config()?` before writing the authority and bump. Look for `config_constants_are_stable` in the test output and `target/deploy/my_config.so` after the SBF build.
+
+The examples below show how to extend that pattern to an existing counter and a funded vault.
 
 ## 1. Counter
 

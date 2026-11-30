@@ -146,6 +146,16 @@ The compact tail carries an explicit contract: the
 raw field is named, final-only, layout-fingerprinted, and length-bounded by the
 outer Hopper tail prefix.
 
+## Add a reviewer to a bounded list
+
+In the unreleased source, `TailNote::push_unique_reviewer(data, reviewer)` borrows the existing address list and reuses its checked length and position for insertion. It returns `Ok(true)` when it appends an address and `Ok(false)` for an existing reviewer, even when the list is full. A new address at capacity returns `AccountDataTooSmall`. On insertion the encoded body following the list shifts by one address. Generic vector elements use their declared tail codec.
+
+## Remove a member from a bounded vector
+
+In the unreleased source, `remove_signer(data, &address)` returns `Ok(true)` for the first matching address and `Ok(false)` if the address is absent. Address lists are searched as borrowed slices. For variable-width element types, Hopper decodes each item once, records the first match, and validates the rest of the vector before changing any bytes. A malformed later item leaves the account untouched.
+
+On success, later elements and following fields shift together, and the vector count and live payload length decrease. Bytes beyond the live payload occupy reserved capacity. A program that needs to erase data from that capacity must do so explicitly.
+
 ## Generated helpers
 
 A dynamic-tail layout emits:
@@ -173,7 +183,7 @@ tail length.
     and `remove_signer`, which edit that one field in place: the earlier
     fields are walked borrowed, the bytes after the field move by the
     length difference in one copy, the field is written, and the tail's
-    length prefix is fixed. Nothing else is decoded or re-encoded, and a raw
+    length prefix is fixed. Earlier generic vector elements are decoded to establish their extents. A raw
     final `TailStr` / `TailBytes` moves with the suffix, so the setters also
     exist on accounts with a raw tail (`set_body` replaces the raw field
     itself). Use the editor when several fields change at once.
@@ -344,3 +354,14 @@ Bare `strict_writes` does not govern writable CPI delegation or lamport mutation
 > grant is spelled explicitly. It composes with Feature-1 semantics: the same
 > field carries `realloc` to grow the tail, and the declared segment ranges (not
 > a whole-account grant) govern the handler surface.
+
+## Replace a label and its final payload together
+
+In the unreleased 0.6 workspace, a compact tail that begins with a bounded string and ends with `TailStr` or `TailBytes` generates a setter on its tail type. For a note containing a label, a reviewer list and a body, call it after binding the writable account and checking its authority.
+
+```rust
+let mut data = self.note.as_account().try_borrow_mut()?;
+TailNoteTail::set_label_and_body(&mut data, label.as_str()?, body.as_str()?)
+```
+
+The setter validates the old field boundaries and checks that the final encoding fits before writing. A longer label can use space released by a shorter body, even in a full account. If the label changes width, it moves the encoded reviewer list once. It writes the replacement body directly to its final position. On error every account byte is preserved. Bytes beyond the new payload retain their previous contents. The final input is `&str` for text or `&[u8]` for binary data.

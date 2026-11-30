@@ -17,7 +17,7 @@ Flags:
 
 - `--name <name>` - override the package name (defaults to the directory name)
 - `--template, -t <name>` - choose `minimal`, `nft-mint`,
-  `token-2022-vault`, or `defi-vault`
+  `token-2022-vault`, `defi-vault`, or `quasar-port`
 - `--local-path <repo-root>` - point `Cargo.toml` deps at a local Hopper checkout instead of crates.io
 - `--yes, -y` - skip prompts and use saved defaults from `~/.hopper/wizard.toml`
 - `--interactive` - force the wizard even when `path` is supplied
@@ -26,7 +26,7 @@ Flags:
 
 ### `hopper build [--host | --sbf] [cargo args...] [--watch]`
 
-Compile the program. `--sbf` (default) targets the Solana runtime. `--host` builds for the host triple, useful for unit tests. Every unknown flag passes straight to `cargo build`. `--watch` re-runs the build whenever `src/`, `tests/`, or `Cargo.toml` changes.
+Compile the program. `--sbf` (default) targets the Solana runtime. `--host` builds for the host triple, useful for unit tests. For example, `hopper build -p hopper-tail-lab --arch v3` selects the workspace package and passes the architecture to `cargo build-sbf`. Host builds use `cargo build`. `--watch` re-runs the build whenever `src/`, `tests/`, or `Cargo.toml` changes.
 
 An SBF build fails when `cargo-build-sbf` reports `overflows the maximum allowed frame space`. The builder prints that line, keeps the artifact, and exits 0 on its own; a function frame past 4,096 bytes is undefined behavior on chain, so `hopper build` refuses it and prints the offending lines. Split the handler, box the large locals, or lower the inlining, then rebuild.
 
@@ -261,7 +261,17 @@ preview are separate artifacts.
 Use `--out <path> --force` to write a file and `--lint` to run `hopper lint`
 after emitting.
 
+In the unreleased source workspace, `hopper compile --emit ts <manifest> --out-dir generated/shop` writes the SDK as importable modules. Choose a new or empty directory. Source manifests exported from a `#[program]` can include a `sourceCalls` section. Its generated client exposes `describeInstructionCalls(instruction, expectedProgramId)` for inspecting candidate calls, branch conditions and unresolved Rust expressions. [Escrow example](../examples/hopper-escrow/README.md#inspect-a-settlement-before-signing)
+
+The result also lists `accountConditions` for recognized `hopper::guards::account_when(account, predicate)?` calls. Each entry identifies the role, the Rust predicate and the address supplied in this instruction, or `null` for an omitted role. The program evaluates the predicate on chain.
+
 ## Client generation
+
+The source-workspace TypeScript SDK exports `compareTransactionPlans(connection, request)`. Provide a fee payer, available additional signers, named instruction sequences and at least one trusted final assertion instruction. Each candidate gets the same before and after instructions and recent blockhash. The result distinguishes successful simulations, on-chain errors reported by simulation, candidates that cannot be built or signed with the supplied keys, and RPC failures. `minimalGrants` compares the addresses and privileges in the successful messages. Sign a returned transaction before its blockhash expires.
+
+For instructions with optional accounts, `create<Name>AccountPlans(omissionGroups, ...builderArguments)` generates the original instruction and one variant for each distinct group of supplied roles the caller permits it to omit. Names use the TypeScript account properties. Each group is explicit, and each other account keeps its original address. The escrow example uses both APIs together. [Compare settlements](../examples/hopper-escrow/README.md#compare-settlements-that-pay-the-agreed-amount)
+
+The default message format is legacy. Set `lookupTables: []` for v0 or pass the tables to use. For each table referenced in a compiled candidate, the client reads the live table and confirms that its indices identify exactly the keys displayed to the caller. It shares this read across candidates and uses its context slot as a lower bound for simulation.
 
 ### `hopper client gen --ts <manifest>` / `--kt <manifest>` / `--py <manifest>` / `--go <manifest>` / `--c <manifest>`
 
@@ -353,6 +363,10 @@ remaining-account checks as review items, not hard errors unless
 `--fail-on-warn` is set. `hopper lint svm` remains as a compatibility alias.
 
 ## Contention
+
+### Fit an indexed layout before deployment
+
+The companion binary `hopper-topology index-fit <layout> <field> <slots> <workload.json> [--placement]` compares account placements using windows of complete transactions. The report includes conflicts on records, page accounts and fixed accounts such as the fee payer. Give it `maxAdditionalConflicts: 0` to require the logical minimum of conflicting pairs. It tries every slot-bit mask and can synthesize a two-page routing table for record groups that masks cannot separate. Add `validationWindows` to test the frozen selection and conflict limit against different traffic. Pass `--placement` to write the selected mapping into a source-controlled file that the Rust state declaration reads. [Ledger example](../examples/hopper-record-ledger/README.md#fit-a-ledger-layout-to-its-transactions)
 
 ### `hopper contention <manifest> [--max-block-cost <CU>]`
 
@@ -507,11 +521,15 @@ hopper feature-gate --cluster devnet --require SIMD-0321 --require SIMD-0449 --j
 ```
 
 Exit 0 means a valid observation and all requested requirements active.
-Exit 2 means a required feature is absent or pending. Exit 1 means invalid
-arguments, an RPC failure, a named-cluster genesis mismatch, or malformed
-feature-account evidence, including a wrong owner. Without `--require`,
-absent features do not make a valid report fail. The default is devnet.
-`--url` and `-u` are aliases for `--cluster`.
+Exit 2 means a required feature is absent, pending, or `unowned`. Exit 1
+means invalid arguments, an RPC failure, a named-cluster genesis mismatch, or
+a malformed feature record. Without `--require`, absent features do not make
+a valid report fail. The default is devnet. `--url` and `-u` are aliases for
+`--cluster`.
+
+A key can hold an account before its feature exists, for example one funded
+ahead of activation. The report lists it as `unowned`: the Feature program
+does not own it, so it is neither pending nor active.
 
 These are RPC observations, not authenticated ledger proofs. A proposal's
 status or a feature key in Agave source does not prove network activation.
@@ -543,6 +561,8 @@ Pre-existing short-command forms, kept so older scripts still work:
 - `hopper diff @a.json @b.json` - alias for `schema diff`
 - `hopper plan @a.json @b.json` - migration plan for two layout files
 - `hopper schema-export` - static Hopper account-schema format reference
+
+With `"objective": "dependencyDepth"`, `index-fit` chooses among feasible placements by the additional length of the longest dependency chain in each window. `maxAdditionalDepth` bounds that increase relative to one lock per logical record. The report includes a blocking key per edge and transaction indices in `placedBatches`. [Ordered ledger and public replay](../audit/bubblegum-workload-2026-11-29/README.md)
 
 ## Global flags
 
