@@ -4,6 +4,31 @@ Measure the complete program you intend to deploy: compute units, executable
 size, account space, successful balance changes, refusals, and rollback.
 Numbers below are dated fixtures, not guarantees for other applications.
 
+Run `python scripts/bench-framework-comparison.py --check-docs` to compare the four developer guide tables with the latest local results JSON. This check also prints the expected table if a guide drifts.
+
+## Hello world and PDA counter, November 27, 2026
+
+pina's framework-comparison fixtures, rebuilt with the current toolchain
+(cargo-build-sbf 4.4.0 platform-tools v1.57, every row as sBPF v0, pina's format) and run once per instruction in
+Mollusk. The Pinocchio column is pina's own hand-written fixture, rebuilt and
+measured by the same script, `scripts/bench-framework-comparison.py`. A bound account validates the current layout each time it takes a new typed borrow. On this counter, rechecking the header cost 6 CU per update and 64 executable bytes on sBPF v0 relative to the October admission-only experiment.
+
+| Local Mollusk run, 2026-11-27 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
+|---|---:|---:|---:|
+| Hello world | 111 CU, 3,160 B | 111 CU, 1,456 B | 127 CU, 1,824 B |
+| PDA counter, create | 1,490 CU | 1,517 CU | 1,469 CU |
+| PDA counter, update | 1,720 CU | 1,722 CU | 324 CU |
+| PDA counter, program size | 6,520 B | 6,632 B | 8,608 B |
+
+The raw counter is the same program as Pinocchio's: a 10-byte account, one
+account-creation CPI, and a full PDA derivation on every update. The framework
+counter checks the signer, the owner, the layout, and the PDA before its
+handler runs, checks the PDA with one hash from the bump stored in the
+account, and keeps a 16-byte header, so its account is 25 bytes.
+[Coming from Pinocchio](docs/FROM_PINOCCHIO.md) lists the checks the raw
+layer makes that Pinocchio leaves out. The [full table](bench/framework-comparison/results/RESULTS.txt) adds the
+sBPF v3 rows and pina's published Pina, Quasar, and Anchor v2 rows.
+
 ## Hello world and PDA counter: September 30, 2026
 
 pina's framework-comparison fixtures, built with its release recipe and run
