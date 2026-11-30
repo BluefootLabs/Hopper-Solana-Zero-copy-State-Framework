@@ -1,0 +1,23 @@
+[package]
+name = "quasar-dispatch-bench"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+client = []
+debug = []
+alloc = []
+idl-build = ["quasar-lang/idl-build"]
+
+[dependencies]
+quasar-lang = { git = "https://github.com/blueshift-gg/quasar", rev = "b0de7db4cd271654a2dcf78807dd865e98e0b339" }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1

@@ -21,7 +21,14 @@ def main():
     parser.add_argument('--typescript', required=True, type=Path)
     parser.add_argument('--web3', required=True, type=Path)
     parser.add_argument('--target-dir', type=Path, help='Cargo build cache for generated-client checks')
+    parser.add_argument('--cc', help='also run the fixed-width wire fixture with this C compiler')
+    parser.add_argument('--go', help='also run the fixed-width wire fixture with this Go compiler')
+    parser.add_argument('--kotlinc', help='Kotlin compiler for the sol4k wire check')
+    parser.add_argument('--sol4k-classpath', help='sol4k and its dependencies for the Kotlin wire check')
+    parser.add_argument('--java', default='java', help='JVM for the compiled Kotlin wire check')
     args = parser.parse_args()
+    if bool(args.kotlinc) != bool(args.sol4k_classpath):
+        parser.error('--kotlinc and --sol4k-classpath go together')
     out = args.out.resolve()
     if not out.is_relative_to(ROOT / 'target') or out.exists():
         raise RuntimeError('use a fresh ignored target/ directory')
@@ -48,7 +55,7 @@ edition = "2021"
 [workspace]
 [dependencies]
 solana-instruction = "=3.4.0"
-solana-pubkey = "=4.2.1"
+solana-pubkey = { version = "=4.2.1", features = ["curve25519"] }
 [lib]
 path = "check.rs"
 ''', encoding='utf-8')
@@ -60,6 +67,16 @@ pub mod pubkey { pub use solana_pubkey::*; }
 #[cfg(test)] mod tests {
     use super::{client::*, pubkey::Pubkey};
     #[test] fn wire_contract_and_bounds() {
+        let fixed = [1,254,0,127,31,32,128,254,1,2];
+        assert_eq!(encode_fixed_nonce_data(&FixedNonceArgs { nonce: 513 }), fixed);
+        assert_eq!(decode_fixed_nonce_args(&fixed).unwrap().nonce, 513);
+        let dynamic = [1,254,0,127,31,32,128,255,2,0,42,99,2,0,111,107];
+        let bytes = BytesArgs { bytes: vec![[42],[99]], note: "ok".into() };
+        assert_eq!(encode_bytes_data(&bytes).unwrap(), dynamic);
+        assert_eq!(decode_bytes_args(&dynamic).unwrap().bytes, bytes.bytes);
+        assert!(decode_fixed_nonce_args(&dynamic).is_err());
+        assert!(decode_bytes_args(&fixed).is_err());
+        for end in 0..8 { assert!(decode_bytes_args(&dynamic[..end]).is_err()); }
         let mut first = [0; 10]; first[0..2].copy_from_slice(&[1, 1]); first[2..].copy_from_slice(&42u64.to_le_bytes());
         let mut second = [0; 10]; second[0..2].copy_from_slice(&[1, 7]); second[2..].copy_from_slice(&99u64.to_le_bytes());
         let args = SubmitArgs { orders: vec![first, second], nonce: 513 };
@@ -73,12 +90,14 @@ pub mod pubkey { pub use solana_pubkey::*; }
         excessive.orders.resize(4, first); assert_eq!(decode_submit_args(&encode_submit_data(&excessive).unwrap()).unwrap().orders.len(), 4);
         for count in [3u16, 5, 65535] { let mut bad = expected.clone(); bad[1..3].copy_from_slice(&count.to_le_bytes()); assert!(decode_submit_args(&bad).is_err()); }
         let program = Pubkey::new_from_array([9;32]); let authority = Pubkey::new_from_array([8;32]);
+        let with_ticket = fixed_nonce_ix(&program, &FixedNonceAccounts { authority }, &FixedNonceArgs { nonce: 513 });
+        assert_eq!(with_ticket.accounts[1].pubkey.to_string(), "F4LuPk6qNxetWSjwpqmr6KXhNjqxTHDj15JMHGGo58gv");
         let ix = submit_ix(&program, &SubmitAccounts { authority }, &args).unwrap();
         assert_eq!(ix.data, expected); assert_eq!(ix.program_id, program); assert_eq!(ix.accounts[0].pubkey, authority); assert!(ix.accounts[0].is_signer); assert!(!ix.accounts[0].is_writable);
-        let mixed = BytesArgs { bytes: vec![[42], [99]], note: "ok".into() };
-        assert_eq!(encode_bytes_data(&mixed).unwrap(), [1,2,0,42,99,2,0,111,107]);
-        assert_eq!(decode_bytes_args(&[1,2,0,42,99,2,0,111,107]).unwrap().note, "ok");
-        assert!(decode_bytes_args(&[1,0,0,1,0,255]).is_err());
+        assert_eq!(decode_bytes_args(&dynamic).unwrap().note, "ok");
+        let mut malformed = dynamic;
+        *malformed.last_mut().unwrap() = 255;
+        assert!(decode_bytes_args(&malformed).is_err());
         assert!(encode_bytes_data(&BytesArgs { bytes: vec![], note: "é".repeat(9) }).is_err());
     }
 }
@@ -103,7 +122,12 @@ assert(ix.programId.equals(program)); assert(ix.keys[0].pubkey.equals(authority)
 for (const count of [0,1,4]) assert.equal(createSubmitInstruction({orders:Array(count).fill(first),nonce:513},{authority},program).data.length, 5+count*10);
 assert.throws(()=>createSubmitInstruction({orders:Array(5).fill(first),nonce:513},{authority},program),/capacity/);
 for (const size of [0,9,11]) assert.throws(()=>createSubmitInstruction({orders:[new Uint8Array(size)],nonce:513},{authority},program),/size/);
-assert.deepEqual([...createBytesInstruction({bytes:Uint8Array.from([42,99]),note:'ok'},{authority},program).data],[1,2,0,42,99,2,0,111,107]);
+const fixed = m.exports.createFixedNonceInstruction({nonce:513},{authority},program);
+assert.deepEqual([...fixed.data],[1,254,0,127,31,32,128,254,1,2]);
+const [ticket] = sdk.PublicKey.findProgramAddressSync([Buffer.from('ticket'), authority.toBuffer()], program);
+assert.equal(ticket.toBase58(), 'F4LuPk6qNxetWSjwpqmr6KXhNjqxTHDj15JMHGGo58gv');
+assert(fixed.keys[1].pubkey.equals(ticket));
+assert.deepEqual([...createBytesInstruction({bytes:Uint8Array.from([42,99]),note:'ok'},{authority},program).data],[1,254,0,127,31,32,128,255,2,0,42,99,2,0,111,107]);
 assert.throws(()=>createBytesInstruction({bytes:new Uint8Array(9),note:''},{authority},program),/capacity/);
 assert.throws(()=>createBytesInstruction({bytes:new Uint8Array(0),note:'é'.repeat(9)},{authority},program),/UTF-8/);
 console.log('Generated TypeScript client wire, capacity, element width, UTF-8, and privilege checks passed.');
@@ -130,7 +154,8 @@ for count in [0, 1, 4]:
 refused(lambda: client.build_submit([first] * 5, 513))
 for width in [0, 9, 11]:
     refused(lambda: client.build_submit([bytes(width)], 513))
-assert client.build_bytes([b'*', b'c'], 'ok') == bytes([1, 2, 0, 42, 99, 2, 0, 111, 107])
+assert client.build_fixed_nonce(513) == bytes([1,254,0,127,31,32,128,254,1,2])
+assert client.build_bytes([b'*', b'c'], 'ok') == bytes([1,254,0,127,31,32,128,255,2,0,42,99,2,0,111,107])
 assert client.build_aliases([b'\x07\x00', b'\x0b\x00'], 'é', b'\x01\x02', b'\x01\x02\x03') == bytes([2, 2, 0, 7, 0, 11, 0, 2, 0, 0xc3, 0xa9, 1, 2, 1, 2, 3])
 refused(lambda: client.build_bytes([], 'é' * 9))
 refused(lambda: client.build_bytes([], '\ud800'))
@@ -140,8 +165,66 @@ assert client.build_submit.ACCOUNT_ORDER == (('authority', {'writable': False, '
 print('Generated Python client wire, alias, bounds, UTF-8, and privilege checks passed.')
 ''', encoding='utf-8')
     run([sys.executable, str(out / 'check.py')])
+    if args.cc:
+        c_test = out / 'prefix.c'
+        c_test.write_text('''#include "client.h"
+#include <assert.h>
+int main(void) {
+    const uint8_t expected[] = {1,254,0,127,31,32,128,254,1,2};
+    HopperFixedNonceArgs args = { .nonce = 513 };
+    uint8_t data[sizeof(expected)];
+    size_t length = 0;
+    assert(hopper_build_fixed_nonce_data(&args, data, sizeof(data)-1, &length) == HOPPER_CLIENT_BUFFER_TOO_SMALL);
+    assert(hopper_build_fixed_nonce_data(&args, data, sizeof(data), &length) == HOPPER_CLIENT_OK);
+    assert(length == sizeof(expected) && memcmp(data, expected, length) == 0);
+    return 0;
+}
+''', encoding='utf-8')
+        binary = out / ('prefix.exe' if os.name == 'nt' else 'prefix')
+        run([args.cc, '-std=c11', str(c_test), '-o', str(binary)])
+        run([str(binary)])
+    if args.go:
+        go_test = out / 'prefix_test.go'
+        go_test.write_text('''package hopperclient
+import ("bytes"; "testing")
+func TestInstructionPrefix(t *testing.T) {
+    ix, err := BuildFixedNonceInstruction(Pubkey{}, FixedNonceAccounts{}, FixedNonceArgs{Nonce:513})
+    expected := []byte{1,254,0,127,31,32,128,254,1,2}
+    if err != nil || !bytes.Equal(ix.Data, expected) { t.Fatalf("wrong instruction: %x, %v", ix.Data, err) }
+}
+''', encoding='utf-8')
+        run([args.go, 'test', str(out / 'client.go'), str(go_test)])
+    if args.kotlinc:
+        kt_test = out / 'CheckPrefix.kt'
+        kt_test.write_text('''import hopper.generated.hopper_lang.*
+import org.sol4k.PublicKey
+
+fun main() {
+    val authority = PublicKey(ByteArray(32) { 8 })
+    val program = PublicKey(ByteArray(32) { 9 })
+    val ix = createFixedNonceInstruction(FixedNonceArgs(513u), FixedNonceAccounts(authority), program)
+    check(ix.data.contentEquals(byteArrayOf(1,-2,0,127,31,32,-128,-2,1,2)))
+    check(ix.programId == program)
+    check(ix.keys.size == 2)
+    val signer = ix.keys[0]
+    check(signer.publicKey == authority && signer.signer && !signer.writable)
+    val ticket = ix.keys[1]
+    check(ticket.publicKey.toBase58() == "F4LuPk6qNxetWSjwpqmr6KXhNjqxTHDj15JMHGGo58gv")
+    check(!ticket.signer && !ticket.writable)
+}
+''', encoding='utf-8')
+        jar = out / 'prefix.jar'
+        # The Windows compiler launcher splits an unquoted classpath on semicolons.
+        # Its argument file also preserves spaces in JAR and checkout paths.
+        compiler_args = out / 'kotlin-args.txt'
+        options = [str(out / 'instructions.kt'), str(kt_test), '-classpath', args.sol4k_classpath,
+                   '-include-runtime', '-d', str(jar)]
+        compiler_args.write_text('\n'.join(json.dumps(option.replace('\\', '/'), ensure_ascii=False)
+                                           for option in options), encoding='utf-8')
+        run([args.kotlinc, '@' + str(compiler_args)])
+        run([args.java, '-cp', str(jar) + os.pathsep + args.sol4k_classpath, 'CheckPrefixKt'])
     (out / 'summary.json').write_text(json.dumps({'allPassed': True, 'checks': commands}, indent=2)+'\n', encoding='utf-8')
-    print('Generated Rust, TypeScript, and Python clients passed wire-contract checks.')
+    print('All requested generated-client wire checks passed.')
 
 
 if __name__ == '__main__':

@@ -2130,6 +2130,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "hopper-account-changes"
+version = "0.1.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
+name = "hopper-account-facts"
+version = "0.1.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
+name = "hopper-account-observation"
+version = "0.1.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
 name = "hopper-anchor"
 version = "0.6.0"
 dependencies = [
@@ -2149,6 +2170,13 @@ version = "0.6.0"
 dependencies = [
  "hopper-runtime",
  "hopper-solana",
+]
+
+[[package]]
+name = "hopper-balance-checkpoint"
+version = "0.1.0"
+dependencies = [
+ "hopper-lang",
 ]
 
 [[package]]
@@ -2258,6 +2286,7 @@ dependencies = [
  "grillo-verifier",
  "hopper-manager",
  "hopper-schema",
+ "hopper-systems",
  "object 0.36.7",
  "proc-macro2",
  "quote",
@@ -2359,12 +2388,22 @@ version = "0.6.0"
 dependencies = [
  "bs58",
  "curve25519-dalek",
+ "hopper-schema",
+ "hopper-systems",
  "proc-macro2",
  "quote",
+ "serde",
  "serde_json",
  "sha2 0.10.9",
  "solana-address 2.6.1",
  "syn 2.0.117",
+]
+
+[[package]]
+name = "hopper-derived-facts"
+version = "0.1.0"
+dependencies = [
+ "hopper-lang",
 ]
 
 [[package]]
@@ -2393,6 +2432,7 @@ name = "hopper-escrow"
 version = "0.4.0"
 dependencies = [
  "hopper-lang",
+ "serde_json",
  "solana-client",
  "solana-commitment-config",
  "solana-instruction",
@@ -2445,6 +2485,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "hopper-imported-guards"
+version = "0.1.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
+name = "hopper-indexed-inventory"
+version = "0.1.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
 name = "hopper-lang"
 version = "0.6.0"
 dependencies = [
@@ -2469,6 +2523,7 @@ dependencies = [
  "hopper-token",
  "hopper-token-2022",
  "hopper-vesting",
+ "serde_json",
  "trybuild",
 ]
 
@@ -2563,6 +2618,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "hopper-once"
+version = "0.1.0"
+dependencies = [
+ "hopper-lang",
+ "mollusk-svm",
+ "solana-account 4.3.1",
+ "solana-instruction",
+ "solana-pubkey 4.2.1",
+]
+
+[[package]]
 name = "hopper-orderbook"
 version = "0.4.0"
 dependencies = [
@@ -2608,8 +2674,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "hopper-record-ledger"
+version = "0.1.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
+name = "hopper-record-limit-fixture"
+version = "0.0.0"
+dependencies = [
+ "hopper-lang",
+ "mollusk-svm",
+ "solana-account 4.3.1",
+ "solana-instruction",
+ "solana-instruction-error",
+ "solana-pubkey 4.2.1",
+]
+
+[[package]]
+name = "hopper-record-quote"
+version = "0.1.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
 name = "hopper-registry"
 version = "0.4.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
+name = "hopper-release-registry"
+version = "0.1.0"
 dependencies = [
  "hopper-lang",
 ]
@@ -2619,6 +2718,7 @@ name = "hopper-return-provenance-fixture"
 version = "0.0.0"
 dependencies = [
  "hopper-native",
+ "hopper-runtime",
 ]
 
 [[package]]
@@ -2642,6 +2742,13 @@ dependencies = [
  "spl-token-confidential-transfer-proof-extraction",
  "spl-token-group-interface",
  "spl-token-metadata-interface",
+]
+
+[[package]]
+name = "hopper-runtime-choice"
+version = "0.1.0"
+dependencies = [
+ "hopper-lang",
 ]
 
 [[package]]
@@ -2677,6 +2784,8 @@ version = "0.6.0"
 dependencies = [
  "hopper-runtime",
  "hopper-systems",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -2808,6 +2917,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "hopper-ticket-ranges"
+version = "0.1.0"
+dependencies = [
+ "hopper-lang",
+ "hopper-topology",
+ "mollusk-svm",
+ "solana-account 4.3.1",
+ "solana-instruction",
+ "solana-message",
+ "solana-pubkey 4.2.1",
+ "solana-system-interface 3.2.0",
+]
+
+[[package]]
 name = "hopper-token"
 version = "0.6.0"
 dependencies = [
@@ -2884,9 +3007,12 @@ dependencies = [
 name = "hopper-topology"
 version = "0.1.1"
 dependencies = [
+ "hopper-systems",
+ "hopper-token-2022",
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "solana-pubkey 4.2.1",
 ]
 
 [[package]]
@@ -3633,6 +3759,7 @@ dependencies = [
  "solana-sysvar-id",
  "solana-transaction-context",
  "solana-transaction-error",
+ "solana-transaction-status-client-types",
  "solana-vote-program",
  "solana-zk-elgamal-proof-program",
 ]
@@ -3685,10 +3812,12 @@ checksum = "5aa04c37c77daa8cb23cdaa36d1924575ed14ea208376c8631d709417fc900b8"
 dependencies = [
  "solana-account 4.3.1",
  "solana-instruction",
+ "solana-message",
  "solana-program-error",
  "solana-pubkey 4.2.1",
  "solana-rent",
  "solana-transaction-error",
+ "solana-transaction-status-client-types",
 ]
 
 [[package]]

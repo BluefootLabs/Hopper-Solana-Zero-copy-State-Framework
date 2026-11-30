@@ -28,6 +28,19 @@ members = [
     "crates/hopper-svm",
     "examples/hopper-counter",
     "examples/hopper-byte-allowance",
+    "examples/hopper-ticket-ranges",
+    "examples/hopper-once",
+    "examples/hopper-indexed-inventory",
+    "examples/hopper-record-ledger",
+    "examples/hopper-record-quote",
+    "examples/hopper-balance-checkpoint",
+    "examples/hopper-account-facts",
+    "examples/hopper-derived-facts",
+    "bench/contract-import",
+    "bench/account-changes",
+    "bench/account-observation",
+    "examples/hopper-release-registry",
+    "examples/hopper-runtime-choice",
     "examples/hopper-compact-vault",
     "examples/hopper-smoke",
     "examples/hopper-sentinel",
@@ -73,6 +86,7 @@ members = [
     "bench/runtime-gate/program",
     "bench/borrowed-args/program",
     "bench/borrowed-slices/program",
+    "bench/record-borrows/program",
     "bench/function-lab/program",
     "bench/checked-cpi/program",
     "bench/return-provenance/program",
@@ -146,6 +160,8 @@ exclude = [
     "research/**",
     "tests/dx_parity_docs.rs",
     "tests/token_2022_docs.rs",
+    # Compiled by replay-record-scheduler.py against a separate Agave checkout.
+    "scripts/record-scheduler-replay.rs",
     # pina's pinocchio reference fixtures: standalone crates the framework
     # comparison rebuilds as its cross-check, never part of this workspace.
     "bench/framework-comparison/reference/hello",
@@ -188,20 +204,20 @@ hopper-svm = { workspace = true }
 # unrelated tests reusing a fake address can spuriously collide into
 # `AccountBorrowFailed`. Dev-only; `cargo build` / SBF never see it.
 hopper-runtime = { workspace = true, features = ["thread-local-registry"] }
+serde_json = "1"
 trybuild = "1"
 
 [features]
-# `simd-0321` stays OPT-IN by deliberate, measured choice (2026-07-21).
-# The gate activated on every public cluster (mainnet-beta 2026-04-01)
-# and the flip was trialed as a default, but the 2026-07-07 fused
-# single-pass scanning walk already banked the win the r2 entrypoint
-# promises: controlled A/Bs measured smoke 1,942 -> 1,944 CU, sentinel
+# `simd-0321` selects the r2 instruction-data pointer for the eager
+# `fast_entrypoint!`. It is opt-in by measured choice. The gate is
+# active on every public cluster (mainnet-beta 2026-04-01), but the
+# scanning walk already hops records by their length headers: A/B
+# runs on 2026-07-21 measured smoke 1,942 -> 1,944 CU, sentinel
 # 1,227/659 -> 1,228/660, cicada claim 4,417 -> 4,417, while the dual
-# (r2 + fallback) entrypoint costs ~368 bytes of `.text`. Size for no
-# CU is a losing default. The feature now genuinely reaches macro
-# programs (`#[hopper::program]` emits the feature-aware
-# `fast_entrypoint!`), and it remains the foundation SIMD-0449's O(1)
-# account table builds on. Opt in when targeting that path.
+# (r2 + fallback) entrypoint costs ~368 bytes of `.text`. The feature
+# reaches macro programs (`#[hopper::program]` emits the feature-aware
+# `fast_entrypoint!`) and is the base of the SIMD-0449 account table.
+# `lazy_entrypoint!` reads the pointer in every build.
 default = []
 framework = []
 systems = ["advanced", "collections"]
@@ -218,7 +234,7 @@ metaplex = ["dep:hopper-metaplex"]
 # two is a compile error). See hopper-runtime's feature of the same name.
 unguarded-raw-surfaces = ["hopper-runtime/unguarded-raw-surfaces"]
 
-# Program-wide tuned memory intrinsics (I18): overrides the C
+# Program-wide tuned memory intrinsics: overrides the C
 # `memcmp`/`bcmp`/`memcpy`/`memset` symbols on the SBF target with an
 # inline-below-32-bytes / syscall-above dispatch. Optional and off by
 # default until the duplicate-symbol smoke phase lands; opt in with
@@ -256,7 +272,7 @@ panic-message = ["hopper-runtime/panic-message"]
 # `hopper::hash::sha512` through the `sol_sha512` syscall; devnet and testnet
 # only on 2026-09-27, see crates/hopper-native/Cargo.toml.
 sha512-syscall = ["hopper-runtime/sha512-syscall"]
-# Opt-in instruction touch maps (innovation I7): Context::for_each_touch
+# Opt-in instruction touch maps: Context::for_each_touch
 # yields every distinct (account, offset, size, R/W) range an instruction
 # touched, from the segment registry's append-only log.
 touch-map = ["hopper-runtime/touch-map"]

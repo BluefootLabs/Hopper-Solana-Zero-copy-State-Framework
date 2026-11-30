@@ -4,8 +4,8 @@
 //! only Hopper-authored surfaces stamp. Calling a function bounded by
 //! `T: ZeroCopy` with such a bypass type must fail at compile time.
 //!
-//! This closes Hopper Safety Audit final-API Step 5: "you cannot
-//! implement `ZeroCopy` manually, only via the macro."
+//! The rule it proves: `ZeroCopy` cannot be implemented by hand,
+//! only through the macro.
 
 use hopper::hopper_runtime::ZeroCopy;
 

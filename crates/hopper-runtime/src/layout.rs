@@ -351,12 +351,8 @@ pub trait LayoutContract: Sized + Copy + FieldMap {
         if data.len() < Self::required_len() {
             return ProgramError::err_data_too_small();
         }
-        let disc = read_disc(data);
-        if disc != Some(Self::DISC) {
-            return ProgramError::err_invalid_data();
-        }
-        let version = read_version(data);
-        if version != Some(Self::VERSION) {
+        // The discriminator and version occupy the first two consecutive bytes.
+        if data.first_chunk::<2>() != Some(&[Self::DISC, Self::VERSION]) {
             return ProgramError::err_invalid_data();
         }
         if let Some(id) = read_layout_id(data) {

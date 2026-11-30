@@ -91,6 +91,10 @@ working examples from helpers and integrations you still need to build.
    `strict_writes`, isolated owner-bound per-vault PDA capabilities, dynamic route CPI,
    immutable token-account policy, and actual-delta settlement.
 
+18. **[Capped ticket ranges](hopper-ticket-ranges/README.md)** — Experimental
+    serial issuance under one global cap. Eight delegates issue from separate
+    accounts. The compiled-message test includes fee-payer conflicts.
+
 ### Tier 3: Escape Hatch
 
 Every example uses the standard Hopper path. When you need to go lower, the

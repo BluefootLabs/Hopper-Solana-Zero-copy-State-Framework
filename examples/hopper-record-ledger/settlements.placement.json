@@ -1,0 +1,7 @@
+{
+  "schema": "hopper.index-placement.v1",
+  "layout": "Book",
+  "field": "balances",
+  "slots": 16,
+  "pageMask": 4
+}

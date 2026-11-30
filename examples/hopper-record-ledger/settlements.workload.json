@@ -1,0 +1,16 @@
+{
+  "maxPages": 2,
+  "maxPagesPerTransaction": 2,
+  "windows": [
+    [
+      { "writes": [0, 1, 2], "readAccounts": ["issuer"], "writeAccounts": ["payer-a"] },
+      { "writes": [4, 5, 6], "readAccounts": ["issuer"], "writeAccounts": ["payer-b"] }
+    ]
+  ],
+  "validationWindows": [
+    [
+      { "writes": [0, 4, 2], "readAccounts": ["issuer"], "writeAccounts": ["payer-a"] },
+      { "writes": [1, 5, 3], "readAccounts": ["issuer"], "writeAccounts": ["payer-b"] }
+    ]
+  ]
+}

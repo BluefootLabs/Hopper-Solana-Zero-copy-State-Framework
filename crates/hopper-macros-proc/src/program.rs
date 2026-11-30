@@ -38,7 +38,7 @@ use syn::{
 /// pick any length. Hopper caps at 8 bytes because longer prefixes
 /// cost CU at the dispatcher with no real uniqueness benefit past a
 /// decent hash. Dispatch matches on the prefix of instruction_data.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Handler {
     discriminator: Vec<u8>,
     fn_name: Ident,
@@ -92,7 +92,7 @@ struct InvariantSpec {
     error_variant: Option<Expr>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 enum ContextBinding {
     Raw,
     Typed { spec: Path },
@@ -198,9 +198,8 @@ impl HandlerModifiers {
 /// dispatch codegen: "the first `K` decoded args belong to the context
 /// binder. thread them to `bind_with_args(...)`. and *all* decoded
 /// args (including those K) are still forwarded to the handler
-/// function". This is the program-side half of Audit Task #20: it
-/// closes the gap where a `#[hopper::context]` with instruction args
-/// couldn't compose with the `ctx: Context<MyAccounts>` sugar because
+/// function". Without it, a `#[hopper::context]` with instruction args
+/// cannot compose with the `ctx: Context<MyAccounts>` sugar, because
 /// the args-less `bind(...)` is intentionally not emitted for such
 /// specs.
 ///
@@ -219,7 +218,20 @@ struct InstructionPolicyArgs {
     ctx_args: u8,
 }
 
+pub(crate) enum SourceReport {
+    Standalone,
+    Facade,
+}
+
 pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
+    expand_program(attr, item, SourceReport::Standalone)
+}
+
+pub(crate) fn expand_program(
+    attr: TokenStream,
+    item: TokenStream,
+    report: SourceReport,
+) -> Result<TokenStream> {
     let policy = parse_program_policy(attr)?;
     let mut input: ItemMod = parse2(item.clone()).map_err(|_| {
         syn::Error::new_spanned(
@@ -229,6 +241,8 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     })?;
 
     let mut handlers: Vec<Handler> = Vec::new();
+    let mut key_forms = std::collections::BTreeMap::new();
+    let mut key_bounds: Vec<Item> = Vec::new();
     if input.content.is_none() {
         return Err(syn::Error::new_spanned(
             &input,
@@ -236,19 +250,88 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         ));
     }
     let (_, items) = input.content.as_mut().expect("checked above");
+    // Preserve the original module before prepare_handler rewrites its attributes.
+    // The facade reexports the nested macro. Direct derive users can use Hopper
+    // without its proc-macros feature, so their expansion carries a literal.
+    let source_calls = match report {
+        SourceReport::Facade => quote!(::hopper::__hopper_source_calls_json!(#item)),
+        SourceReport::Standalone => {
+            let json = crate::source_calls::analyze(items).to_string();
+            quote!(#json)
+        }
+    };
 
+    crate::observation::expand(items)?;
     for module_item in items.iter_mut() {
         if let Item::Fn(method) = module_item {
+            let form = crate::key_argument::from_attrs(&method.attrs)?;
+            method
+                .attrs
+                .retain(|a| !a.path().is_ident("account_key_arg"));
             if let Some(mut handler) = prepare_handler(method, policy.is_tiny_profile())? {
                 method
                     .attrs
                     .retain(|attr| !attr.path().is_ident("instruction"));
                 handler.fn_name = method.sig.ident.clone();
+                if let Some(form) = form {
+                    let ContextBinding::Typed { spec } = &handler.binding else {
+                        return Err(syn::Error::new_spanned(
+                            &method.sig,
+                            "account_key_arg requires a typed account context",
+                        ));
+                    };
+                    let position = handler
+                        .arg_names
+                        .iter()
+                        .position(|n| form.name == n)
+                        .ok_or_else(|| {
+                            syn::Error::new(
+                                form.name.span(),
+                                "expected an Address instruction argument",
+                            )
+                        })?;
+                    handler.arg_types[position] = syn::parse_quote!(::hopper::prelude::Address);
+                    let mut packed = handler.clone();
+                    packed.fn_name = format_ident!("key_form_{}", handler.fn_name);
+                    packed.discriminator = vec![form.tag];
+                    let remaining = handler
+                        .remaining_accounts_max
+                        .clone()
+                        .unwrap_or_else(|| syn::parse_quote!(0usize));
+                    packed.remaining_accounts_max = Some(syn::parse_quote!((#remaining) + 1usize));
+                    let limit = policy.max_accounts().map_or_else(
+                        || quote!(::hopper::__runtime::MAX_TX_ACCOUNTS),
+                        |n| quote!(#n),
+                    );
+                    key_bounds.push(syn::parse_quote! {
+                        const _: () = assert!(#spec::ACCOUNT_COUNT + (#remaining) < #limit,
+                            "account_key_arg requires room for its trailing account in the program account limit");
+                    });
+                    key_forms.insert(packed.fn_name.clone(), (handler.fn_name.clone(), position));
+                    handlers.push(packed);
+                }
                 handlers.push(handler);
+            } else if form.is_some() {
+                return Err(syn::Error::new_spanned(
+                    &method.sig,
+                    "account_key_arg requires an instruction",
+                ));
             }
         }
     }
 
+    items.extend(key_bounds);
+    if handlers.iter().any(|h| {
+        key_forms.contains_key(&h.fn_name)
+            && items
+                .iter()
+                .any(|i| matches!(i, Item::Fn(f) if f.sig.ident == h.fn_name))
+    }) {
+        return Err(syn::Error::new_spanned(
+            &input,
+            "instruction name collides with a generated account-key form",
+        ));
+    }
     if policy.is_tiny_profile() {
         for handler in &handlers {
             if handler.discriminator.len() != 1 {
@@ -400,7 +483,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         .iter()
         .map(|h| {
             let helper = format_ident!("__hopper_dispatch_{}", h.fn_name);
-            let invocation = handler_invocation(h);
+            let invocation = handler_invocation_form(h, key_forms.get(&h.fn_name), tiny);
             // `pub(crate)` so the count-exact entrypoint emitted beside the
             // module (tiny profile) can name the helper directly.
             let item = syn::parse2(quote! {
@@ -614,6 +697,9 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     // constants so downstream code can branch on them at compile time
     // the same way it branches on `HOPPER_PROGRAM_POLICY`.
     for handler in handlers.iter() {
+        if key_forms.contains_key(&handler.fn_name) {
+            continue;
+        }
         let const_name = format_ident!("{}_POLICY", handler.fn_name.to_string().to_uppercase());
         let unsafe_memory = handler.instruction_policy.unsafe_memory;
         let skip_token_checks = handler.instruction_policy.skip_token_checks;
@@ -687,16 +773,27 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     // / `policy_pack` stay empty, and `cu_estimate` stays `0` (see the
     // field's contract in hopper-schema).
     let mut instruction_rows: Vec<TokenStream> = Vec::new();
+    let mut address_visitors = Vec::new();
     for handler in &handlers {
+        if key_forms.contains_key(&handler.fn_name) {
+            continue;
+        }
         let ContextBinding::Typed { spec } = &handler.binding else {
             continue;
         };
         let fn_name = &handler.fn_name;
         let fn_name_str = fn_name.to_string();
+        let accounts_arr_ident = format_ident!("__HOPPER_IX_{}_ACCOUNTS", fn_name);
+        address_visitors.push(quote! {
+            #spec::__hopper_visit_address_recipes(&mut |recipe, roles| {
+                if roles.iter().all(|role| #accounts_arr_ident.iter().filter(|a| a.name == *role).count() == 1) {
+                    emit(#fn_name_str, recipe);
+                }
+            });
+        });
         let tag_byte = handler.discriminator[0];
         let discriminator = &handler.discriminator;
         let accounts_len_ident = format_ident!("__HOPPER_IX_{}_ACCOUNTS_LEN", fn_name);
-        let accounts_arr_ident = format_ident!("__HOPPER_IX_{}_ACCOUNTS", fn_name);
 
         // Length lives at MODULE level (same rationale as the context
         // macro's `__HOPPER_{Name}_WRITE_RANGES_LEN`): an array length is
@@ -778,6 +875,11 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             .zip(handler.arg_types.iter())
             .map(|(arg_name, arg_ty)| {
                 let canonical = arg_ty.to_token_stream().to_string().replace(' ', "");
+                let canonical = if canonical == "::hopper::prelude::Address" {
+                    "Pubkey"
+                } else {
+                    canonical.as_str()
+                };
                 let (size, encoding) = arg_wire_metadata(arg_ty);
                 quote! {
                     ::hopper::hopper_schema::ArgDescriptor {
@@ -829,6 +931,21 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         });
     }
     items.push(syn::parse_quote! {
+        #[cfg(test)]
+        #[doc(hidden)]
+        pub const __HOPPER_SOURCE_CALLS_JSON: &str = #source_calls;
+    });
+    items.push(syn::parse_quote! {
+        #[cfg(test)]
+        #[doc(hidden)]
+        pub fn __hopper_visit_address_recipes(emit: &mut dyn FnMut(&'static str, &'static str)) {
+            #[allow(unused_imports)]
+            use ::hopper::hopper_schema::DefaultAddressRecipes as _;
+            let _ = &emit;
+            #(#address_visitors)*
+        }
+    });
+    items.push(syn::parse_quote! {
         /// Instruction rows for `hopper::program_manifest!`, one per
         /// typed handler, wired from the same generated consts the
         /// runtime enforces (`SCHEMA_METADATA`, `STRICT_WRITES`,
@@ -855,6 +972,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             let spec_key = quote!(#spec).to_string();
             let names: Vec<String> = handlers
                 .iter()
+                .filter(|h| !key_forms.contains_key(&h.fn_name))
                 .filter(|h| match &h.binding {
                     ContextBinding::Typed { spec: bound } => quote!(#bound).to_string() == spec_key,
                     ContextBinding::Raw => false,
@@ -999,12 +1117,11 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     // exact alias for the scanning `program_entrypoint!` (byte-identical
     // default builds); with the feature it emits the r2 two-argument
     // entrypoint, null-checked back to the scanning parse on any runtime
-    // that leaves r2 zero. Emitting it here (fixed 2026-07-21) is what
-    // makes the `simd-0321` feature reach macro programs at all, the
-    // previous hardcoded `program_entrypoint!` silently ignored it. The
-    // feature stays opt-in: post-fusion A/Bs measured the r2 path
-    // CU-neutral (+/- 2) on in-repo programs for ~368 bytes of dual-path
-    // `.text`; its real value is as the base of the SIMD-0449 table path.
+    // that leaves r2 zero. Emitting it here is what makes the
+    // `simd-0321` feature reach macro programs. The feature stays
+    // opt-in: A/B runs measured the r2 path CU-neutral (+/- 2) on
+    // in-repo programs for ~368 bytes of dual-path `.text`; its real
+    // value is as the base of the SIMD-0449 table path.
     let entrypoint_macro = match policy.max_accounts() {
         Some(max_accounts) => quote! { ::hopper::fast_entrypoint!(#bridge_fn, #max_accounts); },
         None => quote! { ::hopper::fast_entrypoint!(#bridge_fn); },
@@ -1373,6 +1490,12 @@ fn arg_wire_metadata(ty: &Type) -> (TokenStream, TokenStream) {
     (size, encoding)
 }
 
+pub(super) fn observation_discriminator(attr: &Attribute) -> Result<Vec<u8>> {
+    extract_instruction_attribute(core::slice::from_ref(attr))?
+        .map(|(tag, _)| tag)
+        .ok_or_else(|| syn::Error::new_spanned(attr, "expected observation instruction tag"))
+}
+
 fn prepare_handler(function: &mut ItemFn, tiny_profile: bool) -> Result<Option<Handler>> {
     if !function
         .attrs
@@ -1382,7 +1505,54 @@ fn prepare_handler(function: &mut ItemFn, tiny_profile: bool) -> Result<Option<H
         return Ok(None);
     }
 
-    let modifiers = extract_handler_modifiers(&mut function.attrs)?;
+    let mut outcomes = Vec::new();
+    for attr in &function.attrs {
+        if attr.path().is_ident("outcome") {
+            outcomes.extend(crate::outcomes::parse_attribute(attr)?);
+        }
+    }
+    function
+        .attrs
+        .retain(|attr| !attr.path().is_ident("outcome"));
+    let mut transitions = Vec::new();
+    for attr in function
+        .attrs
+        .iter()
+        .filter(|a| a.path().is_ident("transition"))
+    {
+        transitions.extend(crate::outcomes::parse_attribute(attr)?);
+    }
+    function.attrs.retain(|a| !a.path().is_ident("transition"));
+    let mut record_attrs = function
+        .attrs
+        .iter()
+        .filter(|a| a.path().is_ident("records_mut"));
+    let records = record_attrs
+        .next()
+        .map(|a| a.parse_args::<crate::record_borrows::Records>())
+        .transpose()?;
+    if let Some(extra) = record_attrs.next() {
+        return Err(syn::Error::new_spanned(
+            extra,
+            "declare record bindings in one #[records_mut] attribute",
+        ));
+    }
+    let groups = function
+        .attrs
+        .iter()
+        .filter(|a| a.path().is_ident("records"))
+        .map(|a| a.parse_args::<crate::record_borrows::Records>())
+        .collect::<syn::Result<Vec<_>>>()?;
+    if records.is_some() && !groups.is_empty() {
+        return Err(syn::Error::new_spanned(
+            &function.sig,
+            "use one record declaration style per handler",
+        ));
+    }
+    function
+        .attrs
+        .retain(|a| !a.path().is_ident("records_mut") && !a.path().is_ident("records"));
+    let mut modifiers = extract_handler_modifiers(&mut function.attrs)?;
     if tiny_profile && !modifiers.is_empty() {
         return Err(syn::Error::new_spanned(
             &function.sig,
@@ -1453,7 +1623,62 @@ fn prepare_handler(function: &mut ItemFn, tiny_profile: bool) -> Result<Option<H
         }
     }
 
+    if records.is_some() || !groups.is_empty() {
+        if matches!(binding, ContextBinding::Raw)
+            || modifiers.remaining_accounts_max.is_some()
+            || !transitions.is_empty()
+        {
+            return Err(syn::Error::new_spanned(
+                &function.sig,
+                "record bindings require a typed handler body and own its remaining account list",
+            ));
+        }
+        let ctx = context_ident(function)?;
+        modifiers.remaining_accounts_max = Some(if let Some(legacy) = &records {
+            legacy.apply(function, &ctx, &arg_names)?
+        } else {
+            crate::record_borrows::Records::apply_groups(&groups, function, &ctx, &arg_names)?
+        });
+        // Record IDs and address operands have concrete wire types even when
+        // the author spells the handler parameter using a type alias.
+        for (name, ty) in arg_names.iter().zip(&mut arg_types) {
+            if records.iter().chain(&groups).any(|g| g.uses_id(name)) {
+                if records.iter().chain(&groups).any(|g| g.uses_address(name)) {
+                    return Err(syn::Error::new_spanned(
+                        ty,
+                        "a record ID and its namespace require separate arguments",
+                    ));
+                }
+                *ty = syn::parse_quote!(u64);
+            } else if records.iter().chain(&groups).any(|g| g.uses_address(name)) {
+                *ty = syn::parse_quote!(::hopper::prelude::Address);
+            }
+        }
+    }
+    if let Some(rule) = transitions.first() {
+        if transitions.len() != 1 || !outcomes.is_empty() || !modifiers.is_empty() {
+            return Err(syn::Error::new_spanned(&function.sig, "#[transition] describes one edit and requires a handler without other execution modifiers"));
+        }
+        if matches!(binding, ContextBinding::Raw) {
+            return Err(syn::Error::new_spanned(
+                &function.sig,
+                "#[transition] requires a typed account context",
+            ));
+        }
+        let ctx = context_ident(function)?;
+        crate::outcomes::transition(function, &ctx, rule)?;
+    }
     apply_handler_modifiers(function, &binding, &modifiers)?;
+    if !outcomes.is_empty() {
+        if matches!(binding, ContextBinding::Raw) {
+            return Err(syn::Error::new_spanned(
+                &function.sig,
+                "#[outcome] requires a typed account context",
+            ));
+        }
+        let ctx = context_ident(function)?;
+        crate::outcomes::apply(function, &ctx, &outcomes)?;
+    }
 
     Ok(Some(Handler {
         discriminator,
@@ -1467,8 +1692,17 @@ fn prepare_handler(function: &mut ItemFn, tiny_profile: bool) -> Result<Option<H
     }))
 }
 
+#[cfg(test)]
 fn handler_invocation(handler: &Handler) -> TokenStream {
-    let fn_name = &handler.fn_name;
+    handler_invocation_form(handler, None, false)
+}
+
+fn handler_invocation_form(
+    handler: &Handler,
+    form: Option<&(Ident, usize)>,
+    tiny: bool,
+) -> TokenStream {
+    let fn_name = form.map_or(&handler.fn_name, |(name, _)| name);
     let ctx_args = handler.instruction_policy.ctx_args as usize;
 
     // Fast path: no instruction args at all.
@@ -1500,7 +1734,11 @@ fn handler_invocation(handler: &Handler) -> TokenStream {
         .arg_types
         .iter()
         .zip(arg_idents.iter())
-        .map(|(arg_ty, arg_ident)| {
+        .enumerate()
+        .map(|(index, (arg_ty, arg_ident))| {
+            if form.is_some_and(|(_, position)| *position == index) {
+                return quote!(let #arg_ident: #arg_ty = __hopper_key;);
+            }
             quote! {
                 let #arg_ident: #arg_ty =
                     <#arg_ty as ::hopper::__macro_support::DecodeInstructionArg>::decode(
@@ -1551,6 +1789,28 @@ fn handler_invocation(handler: &Handler) -> TokenStream {
     // computed from the parsed bytes (1 for single-byte, N for
     // multi-byte). Single-byte programs keep the exact old offset.
     let disc_len = handler.discriminator.len();
+    if form.is_some() {
+        // The tiny entrypoint reserves one physical slot for a trailing key.
+        // After key resolution, its logical account ceiling is the ordinary handler's.
+        let logical_bound = match (&handler.binding, &handler.remaining_accounts_max) {
+            (ContextBinding::Typed { spec }, Some(physical_remaining)) if tiny => quote! {
+                if ctx.num_accounts() >= <#spec>::ACCOUNT_COUNT + (#physical_remaining) {
+                    return Err(::hopper::__runtime::ERR_TOO_MANY_ACCOUNTS);
+                }
+            },
+            _ => TokenStream::new(),
+        };
+        return quote! {{
+            let mut __hopper_decoder = ::hopper::__macro_support::Decoder::new(&data[#disc_len..]);
+            let [selector] = __hopper_decoder.read_array::<1>()?;
+            ctx.with_key_argument(selector, |ctx, __hopper_key| {
+                #logical_bound
+                #(#decode_stmts)*
+                __hopper_decoder.finish()?;
+                #call
+            })
+        }};
+    }
     quote! {{
         let mut __hopper_decoder = ::hopper::__macro_support::Decoder::new(&data[#disc_len..]);
         #(#decode_stmts)*
@@ -3186,6 +3446,53 @@ mod dispatch_table_tests {
 #[cfg(test)]
 mod manifest_statics_tests {
     use super::*;
+
+    #[test]
+    fn facade_defers_the_same_report_that_standalone_derives_embed() {
+        let module = quote! {
+            mod vault {
+                #[instruction(0)]
+                fn deposit(ctx: Ctx<Deposit>) -> ProgramResult { collect(ctx) }
+            }
+        };
+        let report_const = |report| {
+            let output = expand_program(quote!(), module.clone(), report).unwrap();
+            let file = syn::parse2::<syn::File>(output).unwrap();
+            file.items
+                .into_iter()
+                .find_map(|item| {
+                    let Item::Mod(module) = item else { return None };
+                    module.content?.1.into_iter().find_map(|item| match item {
+                        Item::Const(c) if c.ident == "__HOPPER_SOURCE_CALLS_JSON" => Some(c),
+                        _ => None,
+                    })
+                })
+                .unwrap()
+        };
+        let direct = report_const(SourceReport::Standalone);
+        let deferred = report_const(SourceReport::Facade);
+        assert!(deferred.attrs.iter().any(|attr| {
+            attr.path().is_ident("cfg") && attr.parse_args::<syn::Ident>().unwrap() == "test"
+        }));
+        let syn::Expr::Lit(literal) = *direct.expr else {
+            panic!("direct derive must be self-contained")
+        };
+        let syn::Lit::Str(json) = literal.lit else {
+            panic!("expected JSON string")
+        };
+        let syn::Expr::Macro(invocation) = *deferred.expr else {
+            panic!("expected a deferred macro")
+        };
+        assert_eq!(
+            invocation.mac.path.segments.last().unwrap().ident,
+            "__hopper_source_calls_json"
+        );
+        let original = syn::parse2::<ItemMod>(invocation.mac.tokens).unwrap();
+        assert_eq!(
+            json.value(),
+            crate::source_calls::analyze(&original.content.unwrap().1).to_string()
+        );
+    }
 
     /// Space-stripped expansion: exact-token pins without `quote`
     /// pretty-printer spacing noise.

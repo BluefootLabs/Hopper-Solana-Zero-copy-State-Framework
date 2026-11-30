@@ -100,6 +100,15 @@ pub trait ExternalZeroCopy {
     /// Build the adapter's typed zero-copy view from an active account-data
     /// borrow. The borrow guard is consumed so the returned view can carry it.
     fn view<'a>(data: Ref<'a, [u8]>) -> Result<Self::View<'a>, ProgramError>;
+
+    /// Validate the current account and return a view with its borrow still held.
+    /// Adapters that validate bytes can check their representation on the same borrow
+    /// they return. Existing custom validators run on every fresh view by default.
+    #[inline]
+    fn load_view<'a>(account: &'a AccountView<'a>) -> Result<Self::View<'a>, ProgramError> {
+        Self::validate(account)?;
+        Self::view(account.try_borrow()?)
+    }
 }
 
 /// Minimal guard-owned external byte view.
@@ -452,7 +461,7 @@ impl<'info, T: ExternalZeroCopy> ExternalAccount<'info, T> {
     /// Borrow and decode the adapter's typed zero-copy view.
     #[inline]
     pub fn view(&self) -> Result<T::View<'info>, ProgramError> {
-        T::view(self.data()?)
+        T::load_view(self.inner)
     }
 
     /// Borrow the typed zero-copy view for the duration of a closure.

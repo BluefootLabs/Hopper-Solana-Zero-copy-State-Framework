@@ -101,6 +101,16 @@ pub struct ResolvedHookAccount {
     pub is_writable: bool,
 }
 
+/// Inputs needed to resolve the full list of extra keys for one Execute list
+/// snapshot, given the hook program and the five base Execute account keys.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ExecuteKeyRequirements {
+    /// At least one PDA seed reads a byte of the little-endian transfer amount.
+    pub amount: bool,
+    /// An address recipe reads account data through an account index.
+    pub account_data: bool,
+}
+
 /// A single packed `ExtraAccountMeta` entry, borrowed from the list data.
 #[derive(Clone, Copy, Debug)]
 pub struct ExtraAccountMeta<'a> {
@@ -198,6 +208,63 @@ impl<'a> ExtraAccountMetaList<'a> {
         })
     }
 
+    /// Inspect which runtime inputs the SPL key recipes read. An Execute
+    /// instruction contains its eight-byte discriminator followed by a u64
+    /// amount. Its base keys are source, mint, destination, authority and the
+    /// validation account. Later entries may depend on earlier keys, so the
+    /// union covers the complete list, including those transitive dependencies.
+    /// This analyzes recipes only. Validate the list account's identity and
+    /// ownership first. A transfer also requires valid accounts and privileges.
+    pub fn execute_key_requirements(&self) -> Result<ExecuteKeyRequirements, HookError> {
+        let mut requirements = ExecuteKeyRequirements::default();
+        for i in 0..self.len() {
+            let entry = self.get(i).ok_or(HookError::Truncated)?;
+            let prior_key = |index: usize| {
+                if index < 5 + i {
+                    Ok(())
+                } else {
+                    Err(HookError::IndexOutOfRange)
+                }
+            };
+            match entry.discriminator {
+                0 => continue,
+                1 => {}
+                2 => {
+                    match entry.address_config[0] {
+                        // A 32-byte pubkey cannot fit in 16 bytes of Execute data.
+                        1 => return Err(HookError::IndexOutOfRange),
+                        2 => {
+                            prior_key(usize::from(entry.address_config[1]))?;
+                            requirements.account_data = true;
+                        }
+                        _ => return Err(HookError::UnsupportedSeed),
+                    }
+                    continue;
+                }
+                disc @ U8_TOP_BIT.. => prior_key(usize::from(disc - U8_TOP_BIT))?,
+                _ => return Err(HookError::UnsupportedSeed),
+            }
+            visit_pda_seeds(entry.address_config, |_, seed| {
+                match seed {
+                    HookSeed::Literal(_) => {}
+                    HookSeed::Instruction { start, len } => {
+                        if start + len > 16 {
+                            return Err(HookError::IndexOutOfRange);
+                        }
+                        requirements.amount |= len != 0 && start + len > 8;
+                    }
+                    HookSeed::Key(index) => prior_key(index)?,
+                    HookSeed::AccountData(index) => {
+                        prior_key(index)?;
+                        requirements.account_data = true;
+                    }
+                }
+                Ok(())
+            })?;
+        }
+        Ok(requirements)
+    }
+
     /// Resolve every entry into concrete `(address, signer, writable)`
     /// metas, appending them to `out`.
     ///
@@ -259,13 +326,17 @@ impl<'a> ExtraAccountMetaList<'a> {
 
         // PDA cases: build the seed slices from the packed config.
         let mut seed_refs: [&[u8]; MAX_PDA_SEEDS] = [&[]; MAX_PDA_SEEDS];
-        let n = self.parse_seeds(
-            entry.address_config,
-            instruction_data,
-            known,
-            resolved_so_far,
-            &mut seed_refs,
-        )?;
+        let n = visit_pda_seeds(entry.address_config, |i, seed| {
+            seed_refs[i] = match seed {
+                HookSeed::Literal(bytes) => bytes,
+                HookSeed::Instruction { start, len } => instruction_data
+                    .get(start..start + len)
+                    .ok_or(HookError::IndexOutOfRange)?,
+                HookSeed::Key(index) => address_at(index, known, resolved_so_far)?.as_array(),
+                HookSeed::AccountData(_) => return Err(HookError::UnsupportedSeed),
+            };
+            Ok(())
+        })?;
 
         let program = if disc == 1 {
             hook_program
@@ -283,65 +354,65 @@ impl<'a> ExtraAccountMetaList<'a> {
             is_writable: entry.is_writable,
         })
     }
+}
 
-    /// Parse the packed seed config into borrowed seed slices.
-    fn parse_seeds<'s, const MAX: usize>(
-        &'s self,
-        config: &'s [u8; 32],
-        instruction_data: &'s [u8],
-        known: &'s [Address],
-        resolved_so_far: &'s HookAccountBuf<MAX>,
-        out: &mut [&'s [u8]; MAX_PDA_SEEDS],
-    ) -> Result<usize, HookError> {
-        let mut n = 0usize;
-        let mut pos = 0usize;
-        while pos < config.len() {
-            let kind = config[pos];
-            if kind == 0 {
-                break; // Uninitialized: end of seed list.
+enum HookSeed<'a> {
+    Literal(&'a [u8]),
+    Instruction { start: usize, len: usize },
+    Key(usize),
+    AccountData(usize),
+}
+
+/// Decode the official packed seed form once for dependency analysis and
+/// resolution. A zero tag ends the sequence, as in SPL's unpack_address_config.
+fn visit_pda_seeds<'a>(
+    config: &'a [u8; 32],
+    mut visit: impl FnMut(usize, HookSeed<'a>) -> Result<(), HookError>,
+) -> Result<usize, HookError> {
+    let mut tail = &config[..];
+    let mut n = 0;
+    while let Some((&tag, fields)) = tail.split_first() {
+        if tag == 0 {
+            break;
+        }
+        if n >= MAX_PDA_SEEDS - 1 {
+            return Err(HookError::TooManySeeds);
+        }
+        let (seed, remaining) = match (tag, fields) {
+            (1, [len, bytes @ ..]) => {
+                let (literal, rest) = bytes
+                    .split_at_checked(usize::from(*len))
+                    .ok_or(HookError::Truncated)?;
+                (HookSeed::Literal(literal), rest)
             }
-            // PDA search appends the bump as the sixteenth seed.
-            if n >= MAX_PDA_SEEDS - 1 {
-                return Err(HookError::TooManySeeds);
-            }
-            match kind {
-                1 => {
-                    // Literal: [1, len, bytes..]
-                    let len = *config.get(pos + 1).ok_or(HookError::Truncated)? as usize;
-                    let start = pos + 2;
-                    let end = start.checked_add(len).ok_or(HookError::Truncated)?;
-                    out[n] = config.get(start..end).ok_or(HookError::Truncated)?;
-                    pos = end;
-                }
-                2 => {
-                    // InstructionData: [2, index, len]
-                    let index = *config.get(pos + 1).ok_or(HookError::Truncated)? as usize;
-                    let len = *config.get(pos + 2).ok_or(HookError::Truncated)? as usize;
-                    if len > hopper_runtime::pda::MAX_SEED_LEN {
-                        return Err(HookError::UnsupportedSeed);
-                    }
-                    let end = index.checked_add(len).ok_or(HookError::IndexOutOfRange)?;
-                    out[n] = instruction_data
-                        .get(index..end)
-                        .ok_or(HookError::IndexOutOfRange)?;
-                    pos += 3;
-                }
-                3 => {
-                    // AccountKey: [3, index]
-                    let index = *config.get(pos + 1).ok_or(HookError::Truncated)? as usize;
-                    out[n] = address_at(index, known, resolved_so_far)?.as_array();
-                    pos += 2;
-                }
-                4 => {
-                    // AccountData seeds need another account's bytes.
+            (2, [start, len, rest @ ..]) => {
+                let len = usize::from(*len);
+                if len > hopper_runtime::pda::MAX_SEED_LEN {
                     return Err(HookError::UnsupportedSeed);
                 }
-                _ => return Err(HookError::UnsupportedSeed),
+                (
+                    HookSeed::Instruction {
+                        start: usize::from(*start),
+                        len,
+                    },
+                    rest,
+                )
             }
-            n += 1;
-        }
-        Ok(n)
+            (3, [index, rest @ ..]) => (HookSeed::Key(usize::from(*index)), rest),
+            (4, [index, _offset, len, rest @ ..]) => {
+                if usize::from(*len) > hopper_runtime::pda::MAX_SEED_LEN {
+                    return Err(HookError::UnsupportedSeed);
+                }
+                (HookSeed::AccountData(usize::from(*index)), rest)
+            }
+            (1..=4, _) => return Err(HookError::Truncated),
+            _ => return Err(HookError::UnsupportedSeed),
+        };
+        visit(n, seed)?;
+        n += 1;
+        tail = remaining;
     }
+    Ok(n)
 }
 
 /// Look up a resolved address by index across the fixed `known` accounts
@@ -589,5 +660,144 @@ mod tests {
             ),
             Err(HookError::TooManySeeds)
         );
+    }
+
+    fn entry(disc: u8, config: &[u8]) -> [u8; EXTRA_ACCOUNT_META_SIZE] {
+        let mut raw = [0; EXTRA_ACCOUNT_META_SIZE];
+        raw[0] = disc;
+        raw[1..1 + config.len()].copy_from_slice(config);
+        raw
+    }
+
+    #[test]
+    fn execute_amount_changes_only_the_key_using_it_in_official_fixture() {
+        // Recipes and privileges from SPL Transfer Hook interface/src/onchain.rs,
+        // setup_validation_data (commit 0704c667a3).
+        let mut metas = [
+            entry(0, &[2; 32]),
+            entry(0, &[3; 32]),
+            entry(1, &[3, 0, 3, 2, 3, 4]),
+            entry(1, &[2, 8, 8, 3, 2, 3, 5, 3, 7]),
+        ];
+        metas[0][33] = 1;
+        metas[1][33] = 1;
+        metas[2][34] = 1;
+        metas[3][34] = 1;
+        let bytes = build(&metas);
+        let list = ExtraAccountMetaList::unpack(&bytes).unwrap();
+        assert_eq!(
+            list.execute_key_requirements(),
+            Ok(ExecuteKeyRequirements {
+                amount: true,
+                account_data: false
+            })
+        );
+        let known = core::array::from_fn::<_, 5, _>(|i| Address::from([i as u8 + 10; 32]));
+        let program = Address::from([42; 32]);
+        let keys = |amount: u64| {
+            let mut data = [0; 16];
+            data[..8].copy_from_slice(&EXECUTE_DISCRIMINATOR);
+            data[8..].copy_from_slice(&amount.to_le_bytes());
+            let mut out = HookAccountBuf::<4>::new();
+            list.resolve_into(&mut out, &data, &program, &known)
+                .unwrap();
+            out
+        };
+        let a = keys(100);
+        let b = keys(101);
+        assert_eq!(&a.as_slice()[..3], &b.as_slice()[..3]);
+        // Independent expected PDAs from web3.js 1.98.4 findProgramAddressSync
+        // using the four SPL recipes above and the same base keys.
+        for (account, expected) in [
+            (
+                a.as_slice()[2],
+                "44Sf7BsEEkWVRtuYGayMGF9t6gmZoQ8AezaGfgUPvCQ7",
+            ),
+            (
+                a.as_slice()[3],
+                "2Pyr1SMxjUaTWUWh1std3z2rMZE8YC4kZ3EVjK7iVmDy",
+            ),
+            (
+                b.as_slice()[3],
+                "GUmLe7vD7xYkY7ysghUyHQND998p9C8NgBV7MYCdZmtn",
+            ),
+        ] {
+            assert_eq!(
+                *account.address.as_array(),
+                expected
+                    .parse::<solana_pubkey::Pubkey>()
+                    .unwrap()
+                    .to_bytes()
+            );
+        }
+        let base = build(&metas[..3]);
+        assert_eq!(
+            ExtraAccountMetaList::unpack(&base)
+                .unwrap()
+                .execute_key_requirements(),
+            Ok(ExecuteKeyRequirements::default())
+        );
+    }
+
+    #[test]
+    fn checks_forward_refs_and_execute_boundaries_before_reporting_dependencies() {
+        let requirements = |entries: &[[u8; EXTRA_ACCOUNT_META_SIZE]]| {
+            ExtraAccountMetaList::unpack(&build(entries))
+                .unwrap()
+                .execute_key_requirements()
+        };
+        for (start, len, expected) in [
+            (0, 8, false),
+            (7, 2, true),
+            (8, 0, false),
+            (15, 1, true),
+            (16, 0, false),
+        ] {
+            assert_eq!(
+                requirements(&[entry(1, &[2, start, len])]).unwrap().amount,
+                expected
+            );
+        }
+        let data_only = ExecuteKeyRequirements {
+            amount: false,
+            account_data: true,
+        };
+        assert_eq!(requirements(&[entry(2, &[2, 0, 255])]), Ok(data_only));
+        assert_eq!(requirements(&[entry(1, &[4, 4, 255, 32])]), Ok(data_only));
+        // Entry 6 reads account data from the PDA at index 5. Entry 7
+        // derives a PDA under the program key obtained from entry 6.
+        let mixed = [
+            entry(1, &[2, 8, 8]),
+            entry(2, &[2, 5, 0]),
+            entry(128 + 6, &[3, 5]),
+        ];
+        assert_eq!(
+            requirements(&mixed),
+            Ok(ExecuteKeyRequirements {
+                amount: true,
+                account_data: true
+            })
+        );
+        for bad in [
+            entry(1, &[3, 5]),
+            entry(1, &[4, 5, 0, 1]),
+            entry(2, &[2, 5, 0]),
+            entry(128 + 5, &[]),
+            entry(1, &[2, 16, 1]),
+            entry(2, &[1, 0]),
+        ] {
+            assert_eq!(requirements(&[bad]), Err(HookError::IndexOutOfRange));
+        }
+        for bad in [
+            entry(3, &[]),
+            entry(2, &[99]),
+            entry(1, &[4, 0, 0, 33]),
+            entry(1, &[9]),
+        ] {
+            assert_eq!(
+                requirements(&[entry(1, &[2, 8, 1]), bad]),
+                Err(HookError::UnsupportedSeed)
+            );
+        }
     }
 }

@@ -71,6 +71,9 @@ pub enum GateStatus {
     Active(u64),
     Pending,
     NotPresent,
+    /// The key holds an account the Feature program does not own, such as
+    /// one funded ahead of activation. It is neither pending nor active.
+    Unowned,
 }
 
 #[derive(Debug, Serialize)]
@@ -186,10 +189,15 @@ fn parse_feature_account(account: &Value, observed_slot: u64) -> Result<GateStat
     if account.is_null() {
         return Ok(GateStatus::NotPresent);
     }
-    if account.get("owner").and_then(Value::as_str) != Some(FEATURE_PROGRAM)
-        || account.get("executable").and_then(Value::as_bool) != Some(false)
-    {
-        return Err("feature account has the wrong owner or executable flag".into());
+    let owner = account
+        .get("owner")
+        .and_then(Value::as_str)
+        .ok_or("feature account is missing its owner")?;
+    if owner != FEATURE_PROGRAM {
+        return Ok(GateStatus::Unowned);
+    }
+    if account.get("executable").and_then(Value::as_bool) != Some(false) {
+        return Err("feature account has an unexpected executable flag".into());
     }
     let data = account
         .get("data")
@@ -312,7 +320,7 @@ fn validate_genesis(cluster: &str, actual: &str) -> Result<(), String> {
 }
 
 /// Exit 0 after a valid observation, 1 on argument/RPC/data errors, or 2
-/// when a --require gate is absent or pending.
+/// when a --require gate is absent, pending or unowned.
 pub fn cmd_feature_gate(args: &[String]) {
     let json_requested = args.iter().any(|arg| arg == "--json");
     let result =
@@ -396,8 +404,20 @@ mod tests {
         for invalid in [&[][..], &[2][..], &[1, 0][..], &[1; 10][..]] {
             assert!(parse_feature_account(&feature(invalid), 123).is_err());
         }
+        // Mainnet-beta held SIMD-0500's key as a funded System account on 2026-11-30.
+        let mut unowned = feature(&bytes);
+        unowned["owner"] = json!("11111111111111111111111111111111");
+        assert_eq!(
+            parse_feature_account(&unowned, 123),
+            Ok(GateStatus::Unowned)
+        );
+        unowned["data"] = json!(["", "base64"]);
+        assert_eq!(
+            parse_feature_account(&unowned, 123),
+            Ok(GateStatus::Unowned)
+        );
         let mut invalid = feature(&bytes);
-        invalid["owner"] = json!("11111111111111111111111111111111");
+        invalid.as_object_mut().unwrap().remove("owner");
         assert!(parse_feature_account(&invalid, 123).is_err());
         invalid = feature(&bytes);
         invalid["executable"] = json!(true);

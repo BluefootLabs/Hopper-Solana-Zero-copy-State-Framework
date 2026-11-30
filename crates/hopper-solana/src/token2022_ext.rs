@@ -678,7 +678,7 @@ mod tests {
         assert!(find_extension_data(&data, 0, EXT_NON_TRANSFERABLE).is_none());
     }
 
-    // ── Transfer Hook reader (R6) ────────────────────────────────────────
+    // ── Transfer Hook reader ────────────────────────────────────────
 
     #[test]
     fn read_transfer_hook_parses_authority_and_program_id() {

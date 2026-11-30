@@ -40,7 +40,11 @@ pub struct Address(pub(crate) [u8; 32]);
 // - Alignment is 1 (inherits `[u8; 32]`'s alignment).
 // - No padding, no drop glue, no interior pointers.
 unsafe impl crate::pod::Zeroable for Address {}
-unsafe impl crate::pod::Pod for Address {}
+// SAFETY: the transparent byte array is padding-free, pointer-free, and aligned to one byte.
+unsafe impl crate::pod::Pod for Address {
+    const WIRE_SHAPE: hopper_native::pod::WireShape =
+        hopper_native::pod::WireShape::Atom("address");
+}
 // SAFETY: the type meets the seal's contract, as its `Pod` impl states:
 // alignment 1, no padding, no pointers, every bit pattern valid.
 unsafe impl crate::zerocopy::__sealed::HopperZeroCopySealed for Address {}

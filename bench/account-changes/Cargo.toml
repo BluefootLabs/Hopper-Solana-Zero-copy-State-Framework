@@ -1,0 +1,16 @@
+[package]
+name = "hopper-account-changes"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+description = "Verify transaction-prefix balance changes from program effects"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+hopper = { path = "../..", package = "hopper-lang", default-features = false, features = ["proc-macros"] }
+
+[lints]
+workspace = true

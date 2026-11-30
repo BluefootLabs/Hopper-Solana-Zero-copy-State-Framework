@@ -196,6 +196,48 @@ fn string(value: &str) -> Vec<u8> {
 }
 
 #[test]
+#[ignore = "requires compiled bounded multisig ELF"]
+fn multisig_remove_member_cost() {
+    let mut h = Harness::new("HOPPER_MULTISIG_SBF");
+    assert!(h.svm.feature_set.account_data_direct_mapping);
+    assert!(h.svm.feature_set.virtual_address_space_adjustments);
+    h.multisig_init();
+    for (case, target) in [("first", 4), ("middle", 5), ("last", 6), ("missing", 3)] {
+        let ix = h.ix(
+            9,
+            h.accounts[target].0.as_ref(),
+            &[(1, true, false), (4, false, true), (5, false, true)],
+        );
+        let result = h.svm.process_instruction(&ix, &h.accounts);
+        let mut expected = h.accounts.clone();
+        if target == 3 {
+            assert_eq!(
+                result.raw_result,
+                Err(solana_instruction_error::InstructionError::InvalidArgument)
+            );
+        } else {
+            assert_eq!(result.raw_result, Ok(()));
+            let data = &mut expected[1].1.data;
+            put(data, 24, 1); // policy epoch
+            let mut payload = string("ops");
+            payload.extend(2u16.to_le_bytes());
+            for index in [4, 5, 6] {
+                if index != target {
+                    payload.extend(h.accounts[index].0.to_bytes());
+                }
+            }
+            data[32..36].copy_from_slice(&(payload.len() as u32).to_le_bytes());
+            data[36..36 + payload.len()].copy_from_slice(&payload);
+        }
+        assert_eq!(result.resulting_accounts, expected, "{case}");
+        println!(
+            "REMOVE_MEMBER_CU case={case} cu={}",
+            result.compute_units_consumed
+        );
+    }
+}
+
+#[test]
 #[ignore = "requires compiled treasury ELF"]
 fn treasury_moves_sol_and_enforces_clock_budget_and_permissions() {
     let mut h = Harness::new("HOPPER_TREASURY_SBF");

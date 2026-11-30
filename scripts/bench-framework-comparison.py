@@ -145,7 +145,7 @@ HOPPER_FIXTURES: dict[str, list[dict[str, object]]] = {
 
 
 def artifact_dir(artifacts: Path, row: dict[str, object]) -> Path:
-    """Where a row's `.so` lives: `sbf/` for the toolchain default, `sbf/<arch>/` otherwise."""
+    """Where a row's `.so` lives: `sbf/` for v0 rows, `sbf/<arch>/` otherwise."""
     arch = row.get("arch")
     return artifacts / str(arch) if arch else artifacts
 
@@ -232,9 +232,11 @@ def tool_versions() -> dict[str, str]:
 def build_fixture(manifest: Path, out_dir: Path, arch: str | None = None) -> None:
     env = dict(os.environ)
     env.update(RELEASE_PROFILE)
-    cmd = ["cargo", "build-sbf", "--lto"]
-    if arch:
-        cmd += ["--arch", arch]
+    # The arch is always explicit. pina's published rows are sBPF v0, the
+    # default of the cargo-build-sbf it used; cargo-build-sbf 4.4.0 defaults
+    # to v3, so a row that left the choice to the builder would change
+    # meaning with the toolchain.
+    cmd = ["cargo", "build-sbf", "--lto", "--arch", arch or "v0"]
     cmd += ["--manifest-path", str(manifest), "--sbf-out-dir", str(out_dir)]
     run(cmd, env=env)
 
@@ -352,10 +354,11 @@ def render_markdown(results: dict[str, object]) -> str:
         "## Reading the counter rows",
         "",
         "- The `sBPFv3` rows are the same two programs built with",
-        "  `cargo build-sbf --arch v3`, the only format SIMD-0500 will accept",
-        "  for new deployments once it activates (expected November 2026);",
-        "  the other rows are the toolchain default (v0), which is what pina's",
-        "  table measures. The verifier runs both under the same Mollusk.",
+        "  `cargo build-sbf --arch v3`, used for new testnet deployments after the restriction",
+        "  on v0 through v2 reported in the November 26 Solana changelog;",
+        "  the other rows are built with `--arch v0`, the format pina's table",
+        "  measures (explicit, since cargo-build-sbf 4.4.0 defaults to v3). The",
+        "  verifier runs both under the same Mollusk.",
         "- `Hopper (substrate)` is the raw `program_entrypoint!` path with a",
         "  `#[hopper::state(compact, disc = 1)]` account: the same 10-byte",
         "  `[disc][bump][count]` layout, the same plain `CreateAccount` CPI, and",
@@ -380,6 +383,37 @@ def render_markdown(results: dict[str, object]) -> str:
 
 
 RESULTS_JSON = "bench/framework-comparison/results/results.json"
+
+
+def check_doc_tables(out: Path) -> int:
+    """Check the current sBPF v0 table wherever the developer guides quote it."""
+    results = json.loads((out / "results.json").read_text(encoding="utf-8"))
+    labels = (REFERENCE_FIXTURES["hello"]["label"], "Hopper (substrate)", "Hopper (macro)")
+    table = [
+        f"| Local Mollusk run, {results['generated'][:10]} (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |",
+        "|---|---:|---:|---:|",
+    ]
+    for case, title, template in (
+        ("hello", "Hello world", "{hello:,} CU, {bytes:,} B"),
+        ("counter", "PDA counter, create", "{initialize:,} CU"),
+        ("counter", "PDA counter, update", "{increment:,} CU"),
+        ("counter", "PDA counter, program size", "{bytes:,} B"),
+    ):
+        rows = {row["label"]: row for row in results[case]}
+        if any(label not in rows for label in labels):
+            raise SystemExit(f"{case} documentation needs both Hopper rows and the rebuilt Pinocchio reference")
+        cells = [title, *(template.format_map(rows[label]) for label in labels)]
+        table.append("| " + " | ".join(cells) + " |")
+
+    expected = "\n".join(table)
+    guides = ("README.md", "BENCHMARKS.md", "docs/FROM_PINOCCHIO.md", "docs/WHY_HOPPER.md")
+    stale = [guide for guide in guides if expected not in (REPO / guide).read_text(encoding="utf-8")]
+    if stale:
+        print("Stale benchmark tables in " + ", ".join(stale), file=sys.stderr)
+        print(expected, file=sys.stderr)
+        return 1
+    print(f"All {len(guides)} developer tables match {out / 'results.json'}")
+    return 0
 
 
 def committed_results() -> dict[str, object] | None:
@@ -418,6 +452,7 @@ def ratchet(results: dict[str, object], baseline: dict[str, object] | None) -> l
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", default=str(REPO / "bench" / "framework-comparison" / "results"))
+    parser.add_argument("--check-docs", action="store_true", help="check guide tables against results.json without building")
     parser.add_argument(
         "--reference-dir",
         default=str(REPO / "bench" / "framework-comparison" / "reference"),
@@ -432,6 +467,8 @@ def main() -> int:
         help="publish results even when a Hopper row costs more CU or bytes than the committed results.json",
     )
     args = parser.parse_args()
+    if args.check_docs:
+        return check_doc_tables(Path(args.out))
     if args.no_reference:
         args.reference_dir = None
 

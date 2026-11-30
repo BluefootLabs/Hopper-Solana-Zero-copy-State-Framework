@@ -3,8 +3,14 @@ use mollusk_svm::{program::loader_keys::LOADER_V3, Mollusk};
 use solana_account::Account;
 use solana_instruction::{AccountMeta, Instruction};
 use solana_pubkey::Pubkey;
+#[path = "support/escrow_cpi_trace.rs"]
+mod escrow_cpi_trace;
+#[path = "support/quantity_outcomes.rs"]
+mod quantity_outcomes;
 #[path = "../../../../examples/hopper-escrow/src/state.rs"]
 mod state;
+use quantity_outcomes::changes;
+use std::collections::BTreeMap;
 
 struct Harness {
     svm: Mollusk,
@@ -19,8 +25,14 @@ fn set_amount(account: &mut Account, n: u64) {
 }
 impl Harness {
     fn new() -> Self {
+        Self::with_keys(
+            Pubkey::new_unique(),
+            (0..14).map(|_| Pubkey::new_unique()).collect(),
+        )
+    }
+
+    fn with_keys(program: Pubkey, mut keys: Vec<Pubkey>) -> Self {
         let mut svm = Mollusk::default();
-        let program = Pubkey::new_unique();
         svm.add_program_with_loader_and_elf(
             &program,
             &LOADER_V3,
@@ -28,7 +40,6 @@ impl Harness {
                 .unwrap(),
         );
         mollusk_svm_programs_token::token::add_program(&mut svm);
-        let mut keys: Vec<_> = (0..14).map(|_| Pubkey::new_unique()).collect();
         keys[2] = Pubkey::find_program_address(&[b"escrow-vault", keys[1].as_ref()], &program).0;
         keys[11] = mollusk_svm_programs_token::token::ID;
         keys[12] = Pubkey::default();
@@ -308,4 +319,69 @@ fn adversarial_accounts_and_cpi_failures_rollback() {
         &h.ix(2),
         &bad,
     );
+}
+
+// The observation covers every token account participating in this fixture.
+// Use the token account key and mint as the logical quantity's identity.
+fn balances(accounts: &[(Pubkey, Account)]) -> BTreeMap<(Pubkey, Pubkey), u64> {
+    let mut balances = BTreeMap::new();
+    for (key, account) in accounts {
+        if account.owner != mollusk_svm_programs_token::token::ID || account.data.len() != 165 {
+            continue;
+        }
+        assert_eq!(account.data[108], 1);
+        let mint = Pubkey::new_from_array(account.data[..32].try_into().unwrap());
+        assert!(balances.insert((*key, mint), amount(account)).is_none());
+    }
+    balances
+}
+
+#[test]
+#[ignore = "requires HOPPER_ESCROW_SBF"]
+fn settlement_depends_on_the_recipient_even_when_each_mint_is_conserved() {
+    let h = Harness::new();
+    let mut funded = h.make();
+    // A taker may use a second receiving account for the same mint.
+    let second_receiving_account = Pubkey::new_unique();
+    funded.push((second_receiving_account, funded[9].1.clone()));
+    let key = |i: usize| funded[i].0;
+    let settlement = BTreeMap::from([
+        ((key(3), key(4)), -1000),  // release offered asset from vault
+        ((key(9), key(4)), 1000),   // taker receives it
+        ((key(10), key(5)), -2000), // taker pays asking price
+        ((key(7), key(5)), 2000),   // maker receives payment
+    ]);
+    let cancellation = BTreeMap::from([((key(3), key(4)), -1000), ((key(6), key(4)), 1000)]);
+    for (op, expected) in [(1, &settlement), (2, &cancellation)] {
+        let result = h.svm.process_instruction(&h.ix(op), &funded);
+        assert_eq!(result.raw_result, Ok(()));
+        assert_eq!(result.resulting_accounts[3].1, Account::default());
+        assert_eq!(result.resulting_accounts[1].1.lamports, 0);
+        let observed = changes(balances(&funded), balances(&result.resulting_accounts));
+        for mint in [key(4), key(5)] {
+            assert_eq!(
+                observed
+                    .iter()
+                    .filter(|((_, m), _)| *m == mint)
+                    .map(|(_, n)| n)
+                    .sum::<i128>(),
+                0
+            );
+        }
+        assert_eq!(&observed, expected);
+        assert_eq!(observed == settlement, op == 1);
+    }
+
+    // Same take operation and economic terms, same initial accounts and
+    // authorities, different valid delivery address selected by the taker.
+    let mut take = h.ix(1);
+    take.accounts[7].pubkey = second_receiving_account;
+    let alternate = h.svm.process_instruction(&take, &funded);
+    assert_eq!(alternate.raw_result, Ok(()));
+    let observed = changes(balances(&funded), balances(&alternate.resulting_accounts));
+    let mut delivered_elsewhere = settlement.clone();
+    let credit = delivered_elsewhere.remove(&(key(9), key(4))).unwrap();
+    delivered_elsewhere.insert((second_receiving_account, key(4)), credit);
+    assert_eq!(observed, delivered_elsewhere);
+    assert_ne!(observed, settlement);
 }

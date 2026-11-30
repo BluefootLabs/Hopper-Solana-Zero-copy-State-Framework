@@ -18,6 +18,8 @@ hopper_topology::ProvenanceKind::Synthetic
 hopper_topology::SelectionPolicy::CapitalFirst
 hopper_topology::SelectionPolicy::MinimalMigration
 hopper_topology::SelectionPolicy::ThroughputFirst
+hopper_topology::footprint::SignerSource::CallerPda { bump: u8 }
+hopper_topology::footprint::SignerSource::Transaction
 impl core::clone::Clone for hopper_topology::BucketAssignment
 impl core::clone::Clone for hopper_topology::CandidateKind
 impl core::clone::Clone for hopper_topology::CandidateMetrics
@@ -42,6 +44,7 @@ impl core::clone::Clone for hopper_topology::TopologyPlan
 impl core::clone::Clone for hopper_topology::TransactionClass
 impl core::clone::Clone for hopper_topology::VirtualBucket
 impl core::clone::Clone for hopper_topology::WorkloadProfile
+impl core::clone::Clone for hopper_topology::locks::ParsedAccount
 impl core::cmp::Eq for hopper_topology::BucketAssignment
 impl core::cmp::Eq for hopper_topology::CandidateKind
 impl core::cmp::Eq for hopper_topology::CandidateMetrics
@@ -66,6 +69,10 @@ impl core::cmp::Eq for hopper_topology::TopologyPlan
 impl core::cmp::Eq for hopper_topology::TransactionClass
 impl core::cmp::Eq for hopper_topology::VirtualBucket
 impl core::cmp::Eq for hopper_topology::WorkloadProfile
+impl core::cmp::Eq for hopper_topology::footprint::SignerSource
+impl core::cmp::Eq for hopper_topology::index_candidates::CandidatePages
+impl core::cmp::Eq for hopper_topology::index_candidates::CandidateRecord
+impl core::cmp::Eq for hopper_topology::locks::LockOverlap
 impl core::cmp::Ord for hopper_topology::LogicalAccess
 impl core::cmp::PartialEq for hopper_topology::BucketAssignment
 impl core::cmp::PartialEq for hopper_topology::CandidateKind
@@ -91,6 +98,10 @@ impl core::cmp::PartialEq for hopper_topology::TopologyPlan
 impl core::cmp::PartialEq for hopper_topology::TransactionClass
 impl core::cmp::PartialEq for hopper_topology::VirtualBucket
 impl core::cmp::PartialEq for hopper_topology::WorkloadProfile
+impl core::cmp::PartialEq for hopper_topology::footprint::SignerSource
+impl core::cmp::PartialEq for hopper_topology::index_candidates::CandidatePages
+impl core::cmp::PartialEq for hopper_topology::index_candidates::CandidateRecord
+impl core::cmp::PartialEq for hopper_topology::locks::LockOverlap
 impl core::cmp::PartialOrd for hopper_topology::LogicalAccess
 impl core::error::Error for hopper_topology::TopologyError
 impl core::fmt::Debug for hopper_topology::BucketAssignment
@@ -117,6 +128,15 @@ impl core::fmt::Debug for hopper_topology::TopologyPlan
 impl core::fmt::Debug for hopper_topology::TransactionClass
 impl core::fmt::Debug for hopper_topology::VirtualBucket
 impl core::fmt::Debug for hopper_topology::WorkloadProfile
+impl core::fmt::Debug for hopper_topology::footprint::AccountRequirement
+impl core::fmt::Debug for hopper_topology::footprint::CallFootprint
+impl core::fmt::Debug for hopper_topology::footprint::PlannedCall
+impl core::fmt::Debug for hopper_topology::footprint::PlannedRole
+impl core::fmt::Debug for hopper_topology::footprint::SignerSource
+impl core::fmt::Debug for hopper_topology::index_candidates::CandidatePages
+impl core::fmt::Debug for hopper_topology::index_candidates::CandidateRecord
+impl core::fmt::Debug for hopper_topology::locks::LockOverlap
+impl core::fmt::Debug for hopper_topology::locks::ParsedAccount
 impl core::fmt::Display for hopper_topology::TopologyError
 impl core::marker::Copy for hopper_topology::BucketAssignment
 impl core::marker::Copy for hopper_topology::CandidateKind
@@ -148,6 +168,17 @@ impl core::marker::Freeze for hopper_topology::TopologyPlan [auto]
 impl core::marker::Freeze for hopper_topology::TransactionClass [auto]
 impl core::marker::Freeze for hopper_topology::VirtualBucket [auto]
 impl core::marker::Freeze for hopper_topology::WorkloadProfile [auto]
+impl core::marker::Freeze for hopper_topology::footprint::AccountRequirement [auto]
+impl core::marker::Freeze for hopper_topology::footprint::CallFootprint [auto]
+impl core::marker::Freeze for hopper_topology::footprint::PlannedCall [auto]
+impl core::marker::Freeze for hopper_topology::footprint::PlannedRole [auto]
+impl core::marker::Freeze for hopper_topology::footprint::SignerSource [auto]
+impl core::marker::Freeze for hopper_topology::index_candidates::CandidatePages [auto]
+impl core::marker::Freeze for hopper_topology::index_candidates::CandidateRecord [auto]
+impl core::marker::Freeze for hopper_topology::index_candidates::IndexRouter [auto]
+impl core::marker::Freeze for hopper_topology::index_candidates::IndexedLayout [auto]
+impl core::marker::Freeze for hopper_topology::locks::LockOverlap [auto]
+impl core::marker::Freeze for hopper_topology::locks::ParsedAccount [auto]
 impl core::marker::Send for hopper_topology::BucketAssignment [auto]
 impl core::marker::Send for hopper_topology::CandidateKind [auto]
 impl core::marker::Send for hopper_topology::CandidateMetrics [auto]
@@ -172,6 +203,17 @@ impl core::marker::Send for hopper_topology::TopologyPlan [auto]
 impl core::marker::Send for hopper_topology::TransactionClass [auto]
 impl core::marker::Send for hopper_topology::VirtualBucket [auto]
 impl core::marker::Send for hopper_topology::WorkloadProfile [auto]
+impl core::marker::Send for hopper_topology::footprint::AccountRequirement [auto]
+impl core::marker::Send for hopper_topology::footprint::CallFootprint [auto]
+impl core::marker::Send for hopper_topology::footprint::PlannedCall [auto]
+impl core::marker::Send for hopper_topology::footprint::PlannedRole [auto]
+impl core::marker::Send for hopper_topology::footprint::SignerSource [auto]
+impl core::marker::Send for hopper_topology::index_candidates::CandidatePages [auto]
+impl core::marker::Send for hopper_topology::index_candidates::CandidateRecord [auto]
+impl core::marker::Send for hopper_topology::index_candidates::IndexRouter [auto]
+impl core::marker::Send for hopper_topology::index_candidates::IndexedLayout [auto]
+impl core::marker::Send for hopper_topology::locks::LockOverlap [auto]
+impl core::marker::Send for hopper_topology::locks::ParsedAccount [auto]
 impl core::marker::StructuralPartialEq for hopper_topology::BucketAssignment
 impl core::marker::StructuralPartialEq for hopper_topology::CandidateKind
 impl core::marker::StructuralPartialEq for hopper_topology::CandidateMetrics
@@ -196,6 +238,10 @@ impl core::marker::StructuralPartialEq for hopper_topology::TopologyPlan
 impl core::marker::StructuralPartialEq for hopper_topology::TransactionClass
 impl core::marker::StructuralPartialEq for hopper_topology::VirtualBucket
 impl core::marker::StructuralPartialEq for hopper_topology::WorkloadProfile
+impl core::marker::StructuralPartialEq for hopper_topology::footprint::SignerSource
+impl core::marker::StructuralPartialEq for hopper_topology::index_candidates::CandidatePages
+impl core::marker::StructuralPartialEq for hopper_topology::index_candidates::CandidateRecord
+impl core::marker::StructuralPartialEq for hopper_topology::locks::LockOverlap
 impl core::marker::Sync for hopper_topology::BucketAssignment [auto]
 impl core::marker::Sync for hopper_topology::CandidateKind [auto]
 impl core::marker::Sync for hopper_topology::CandidateMetrics [auto]
@@ -220,6 +266,17 @@ impl core::marker::Sync for hopper_topology::TopologyPlan [auto]
 impl core::marker::Sync for hopper_topology::TransactionClass [auto]
 impl core::marker::Sync for hopper_topology::VirtualBucket [auto]
 impl core::marker::Sync for hopper_topology::WorkloadProfile [auto]
+impl core::marker::Sync for hopper_topology::footprint::AccountRequirement [auto]
+impl core::marker::Sync for hopper_topology::footprint::CallFootprint [auto]
+impl core::marker::Sync for hopper_topology::footprint::PlannedCall [auto]
+impl core::marker::Sync for hopper_topology::footprint::PlannedRole [auto]
+impl core::marker::Sync for hopper_topology::footprint::SignerSource [auto]
+impl core::marker::Sync for hopper_topology::index_candidates::CandidatePages [auto]
+impl core::marker::Sync for hopper_topology::index_candidates::CandidateRecord [auto]
+impl core::marker::Sync for hopper_topology::index_candidates::IndexRouter [auto]
+impl core::marker::Sync for hopper_topology::index_candidates::IndexedLayout [auto]
+impl core::marker::Sync for hopper_topology::locks::LockOverlap [auto]
+impl core::marker::Sync for hopper_topology::locks::ParsedAccount [auto]
 impl core::marker::Unpin for hopper_topology::BucketAssignment [auto]
 impl core::marker::Unpin for hopper_topology::CandidateKind [auto]
 impl core::marker::Unpin for hopper_topology::CandidateMetrics [auto]
@@ -244,6 +301,17 @@ impl core::marker::Unpin for hopper_topology::TopologyPlan [auto]
 impl core::marker::Unpin for hopper_topology::TransactionClass [auto]
 impl core::marker::Unpin for hopper_topology::VirtualBucket [auto]
 impl core::marker::Unpin for hopper_topology::WorkloadProfile [auto]
+impl core::marker::Unpin for hopper_topology::footprint::AccountRequirement [auto]
+impl core::marker::Unpin for hopper_topology::footprint::CallFootprint [auto]
+impl core::marker::Unpin for hopper_topology::footprint::PlannedCall [auto]
+impl core::marker::Unpin for hopper_topology::footprint::PlannedRole [auto]
+impl core::marker::Unpin for hopper_topology::footprint::SignerSource [auto]
+impl core::marker::Unpin for hopper_topology::index_candidates::CandidatePages [auto]
+impl core::marker::Unpin for hopper_topology::index_candidates::CandidateRecord [auto]
+impl core::marker::Unpin for hopper_topology::index_candidates::IndexRouter [auto]
+impl core::marker::Unpin for hopper_topology::index_candidates::IndexedLayout [auto]
+impl core::marker::Unpin for hopper_topology::locks::LockOverlap [auto]
+impl core::marker::Unpin for hopper_topology::locks::ParsedAccount [auto]
 impl core::marker::UnsafeUnpin for hopper_topology::BucketAssignment [auto]
 impl core::marker::UnsafeUnpin for hopper_topology::CandidateKind [auto]
 impl core::marker::UnsafeUnpin for hopper_topology::CandidateMetrics [auto]
@@ -268,6 +336,17 @@ impl core::marker::UnsafeUnpin for hopper_topology::TopologyPlan [auto]
 impl core::marker::UnsafeUnpin for hopper_topology::TransactionClass [auto]
 impl core::marker::UnsafeUnpin for hopper_topology::VirtualBucket [auto]
 impl core::marker::UnsafeUnpin for hopper_topology::WorkloadProfile [auto]
+impl core::marker::UnsafeUnpin for hopper_topology::footprint::AccountRequirement [auto]
+impl core::marker::UnsafeUnpin for hopper_topology::footprint::CallFootprint [auto]
+impl core::marker::UnsafeUnpin for hopper_topology::footprint::PlannedCall [auto]
+impl core::marker::UnsafeUnpin for hopper_topology::footprint::PlannedRole [auto]
+impl core::marker::UnsafeUnpin for hopper_topology::footprint::SignerSource [auto]
+impl core::marker::UnsafeUnpin for hopper_topology::index_candidates::CandidatePages [auto]
+impl core::marker::UnsafeUnpin for hopper_topology::index_candidates::CandidateRecord [auto]
+impl core::marker::UnsafeUnpin for hopper_topology::index_candidates::IndexRouter [auto]
+impl core::marker::UnsafeUnpin for hopper_topology::index_candidates::IndexedLayout [auto]
+impl core::marker::UnsafeUnpin for hopper_topology::locks::LockOverlap [auto]
+impl core::marker::UnsafeUnpin for hopper_topology::locks::ParsedAccount [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_topology::BucketAssignment [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_topology::CandidateKind [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_topology::CandidateMetrics [auto]
@@ -292,6 +371,17 @@ impl core::panic::unwind_safe::RefUnwindSafe for hopper_topology::TopologyPlan [
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_topology::TransactionClass [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_topology::VirtualBucket [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_topology::WorkloadProfile [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_topology::footprint::AccountRequirement [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_topology::footprint::CallFootprint [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_topology::footprint::PlannedCall [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_topology::footprint::PlannedRole [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_topology::footprint::SignerSource [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_topology::index_candidates::CandidatePages [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_topology::index_candidates::CandidateRecord [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_topology::index_candidates::IndexRouter [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_topology::index_candidates::IndexedLayout [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_topology::locks::LockOverlap [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_topology::locks::ParsedAccount [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_topology::BucketAssignment [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_topology::CandidateKind [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_topology::CandidateMetrics [auto]
@@ -316,6 +406,17 @@ impl core::panic::unwind_safe::UnwindSafe for hopper_topology::TopologyPlan [aut
 impl core::panic::unwind_safe::UnwindSafe for hopper_topology::TransactionClass [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_topology::VirtualBucket [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_topology::WorkloadProfile [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_topology::footprint::AccountRequirement [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_topology::footprint::CallFootprint [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_topology::footprint::PlannedCall [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_topology::footprint::PlannedRole [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_topology::footprint::SignerSource [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_topology::index_candidates::CandidatePages [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_topology::index_candidates::CandidateRecord [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_topology::index_candidates::IndexRouter [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_topology::index_candidates::IndexedLayout [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_topology::locks::LockOverlap [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_topology::locks::ParsedAccount [auto]
 impl serde_core::ser::Serialize for hopper_topology::BucketAssignment
 impl serde_core::ser::Serialize for hopper_topology::CandidateKind
 impl serde_core::ser::Serialize for hopper_topology::CandidateMetrics
@@ -339,6 +440,12 @@ impl serde_core::ser::Serialize for hopper_topology::TopologyPlan
 impl serde_core::ser::Serialize for hopper_topology::TransactionClass
 impl serde_core::ser::Serialize for hopper_topology::VirtualBucket
 impl serde_core::ser::Serialize for hopper_topology::WorkloadProfile
+impl serde_core::ser::Serialize for hopper_topology::footprint::AccountRequirement
+impl serde_core::ser::Serialize for hopper_topology::footprint::CallFootprint
+impl serde_core::ser::Serialize for hopper_topology::footprint::PlannedCall
+impl serde_core::ser::Serialize for hopper_topology::footprint::PlannedRole
+impl serde_core::ser::Serialize for hopper_topology::footprint::SignerSource
+impl serde_core::ser::Serialize for hopper_topology::locks::LockOverlap
 impl<'de> serde_core::de::Deserialize<'de> for hopper_topology::BucketAssignment
 impl<'de> serde_core::de::Deserialize<'de> for hopper_topology::CandidateKind
 impl<'de> serde_core::de::Deserialize<'de> for hopper_topology::CandidateMetrics
@@ -362,6 +469,7 @@ impl<'de> serde_core::de::Deserialize<'de> for hopper_topology::TopologyPlan
 impl<'de> serde_core::de::Deserialize<'de> for hopper_topology::TransactionClass
 impl<'de> serde_core::de::Deserialize<'de> for hopper_topology::VirtualBucket
 impl<'de> serde_core::de::Deserialize<'de> for hopper_topology::WorkloadProfile
+impl<'de> serde_core::de::Deserialize<'de> for hopper_topology::locks::ParsedAccount
 pub const hopper_topology::PLAN_SCHEMA_V1: &str = "hopper.topology.plan.v0.1"
 pub const hopper_topology::PROFILE_SCHEMA_V1: &str = "hopper.topology.profile.v0.1"
 pub const hopper_topology::Ratio::ZERO: Self
@@ -369,10 +477,19 @@ pub enum hopper_topology::CandidateKind
 pub enum hopper_topology::CertificateGrade
 pub enum hopper_topology::ProvenanceKind
 pub enum hopper_topology::SelectionPolicy
+pub enum hopper_topology::footprint::SignerSource
 pub fn hopper_topology::Completeness::is_complete(&self) -> bool
 pub fn hopper_topology::Ratio::compare(self, other: Self) -> core::cmp::Ordering
 pub fn hopper_topology::Ratio::new(numerator: u128, denominator: u128) -> Self
 pub fn hopper_topology::commit_profile(profile: &hopper_topology::WorkloadProfile) -> core::result::Result<alloc::string::String, hopper_topology::TopologyError>
+pub fn hopper_topology::footprint::plan(request: &str, manifests: &alloc::collections::btree::map::BTreeMap<solana_address::Address, alloc::string::String>) -> core::result::Result<hopper_topology::footprint::CallFootprint, alloc::string::String>
+pub fn hopper_topology::index_candidates::IndexRouter::candidates(&self, ids: &[u64], max_pages: usize) -> core::result::Result<hopper_topology::index_candidates::CandidatePages, alloc::string::String>
+pub fn hopper_topology::index_candidates::IndexRouter::route(&self, id: u64) -> (u64, u8, solana_address::Address, u8)
+pub fn hopper_topology::index_candidates::IndexedLayout::from_manifest(json: &str, layout: &str) -> core::result::Result<Self, alloc::string::String>
+pub fn hopper_topology::index_candidates::IndexedLayout::geometry(&self) -> hopper_core::placement::IndexGeometry
+pub fn hopper_topology::index_candidates::IndexedLayout::page_mask(&self) -> u8
+pub fn hopper_topology::index_candidates::IndexedLayout::router(&self, program: solana_address::Address, namespace: solana_address::Address) -> hopper_topology::index_candidates::IndexRouter
+pub fn hopper_topology::locks::conflicting_accounts(left: &[hopper_topology::locks::ParsedAccount], right: &[hopper_topology::locks::ParsedAccount]) -> core::result::Result<alloc::vec::Vec<hopper_topology::locks::LockOverlap>, &'static str>
 pub fn hopper_topology::route_bucket(routing_seed: &str, bucket: u16, shard_count: u16) -> u16
 pub fn hopper_topology::sha256_hex(domain: &[u8], bytes: &[u8]) -> alloc::string::String
 pub fn hopper_topology::solve(profile: hopper_topology::WorkloadProfile) -> core::result::Result<hopper_topology::TopologyPlan, hopper_topology::TopologyError>
@@ -478,6 +595,41 @@ pub hopper_topology::WorkloadProfile::provenance: hopper_topology::Provenance
 pub hopper_topology::WorkloadProfile::schema: alloc::string::String
 pub hopper_topology::WorkloadProfile::transactions: alloc::vec::Vec<hopper_topology::TransactionClass>
 pub hopper_topology::WorkloadProfile::virtual_buckets: alloc::vec::Vec<hopper_topology::VirtualBucket>
+pub hopper_topology::footprint::AccountRequirement::pubkey: solana_address::Address
+pub hopper_topology::footprint::AccountRequirement::signer: bool
+pub hopper_topology::footprint::AccountRequirement::writable: bool
+pub hopper_topology::footprint::CallFootprint::accounts: alloc::vec::Vec<hopper_topology::footprint::AccountRequirement>
+pub hopper_topology::footprint::CallFootprint::caller: solana_address::Address
+pub hopper_topology::footprint::CallFootprint::calls: alloc::vec::Vec<hopper_topology::footprint::PlannedCall>
+pub hopper_topology::footprint::CallFootprint::entry: core::option::Option<hopper_topology::footprint::PlannedCall>
+pub hopper_topology::footprint::CallFootprint::fee_payer: solana_address::Address
+pub hopper_topology::footprint::PlannedCall::instruction: alloc::string::String
+pub hopper_topology::footprint::PlannedCall::program: solana_address::Address
+pub hopper_topology::footprint::PlannedCall::roles: alloc::vec::Vec<hopper_topology::footprint::PlannedRole>
+pub hopper_topology::footprint::PlannedRole::keys: alloc::vec::Vec<solana_address::Address>
+pub hopper_topology::footprint::PlannedRole::role: alloc::string::String
+pub hopper_topology::footprint::PlannedRole::signer: bool
+pub hopper_topology::footprint::PlannedRole::signer_source: core::option::Option<hopper_topology::footprint::SignerSource>
+pub hopper_topology::footprint::PlannedRole::writable: bool
+pub hopper_topology::index_candidates::CandidatePages::pages: alloc::vec::Vec<solana_address::Address>
+pub hopper_topology::index_candidates::CandidatePages::records: alloc::vec::Vec<hopper_topology::index_candidates::CandidateRecord>
+pub hopper_topology::index_candidates::CandidateRecord::id: u64
+pub hopper_topology::index_candidates::CandidateRecord::page_index: usize
+pub hopper_topology::index_candidates::CandidateRecord::slot: u8
+pub hopper_topology::index_candidates::IndexedLayout::field: alloc::string::String
+pub hopper_topology::index_candidates::IndexedLayout::lanes: u16
+pub hopper_topology::index_candidates::IndexedLayout::slots: u16
+pub hopper_topology::locks::LockOverlap::left_fee_payer: bool
+pub hopper_topology::locks::LockOverlap::left_writable: bool
+pub hopper_topology::locks::LockOverlap::pubkey: solana_address::Address
+pub hopper_topology::locks::LockOverlap::right_fee_payer: bool
+pub hopper_topology::locks::LockOverlap::right_writable: bool
+pub hopper_topology::locks::ParsedAccount::pubkey: solana_address::Address
+pub hopper_topology::locks::ParsedAccount::signer: bool
+pub hopper_topology::locks::ParsedAccount::writable: bool
+pub mod hopper_topology::footprint
+pub mod hopper_topology::index_candidates
+pub mod hopper_topology::locks
 pub struct hopper_topology::BucketAssignment {}
 pub struct hopper_topology::CandidateMetrics {}
 pub struct hopper_topology::CandidatePlan {}
@@ -498,3 +650,13 @@ pub struct hopper_topology::TopologyPlan {}
 pub struct hopper_topology::TransactionClass {}
 pub struct hopper_topology::VirtualBucket {}
 pub struct hopper_topology::WorkloadProfile {}
+pub struct hopper_topology::footprint::AccountRequirement {}
+pub struct hopper_topology::footprint::CallFootprint {}
+pub struct hopper_topology::footprint::PlannedCall {}
+pub struct hopper_topology::footprint::PlannedRole {}
+pub struct hopper_topology::index_candidates::CandidatePages {}
+pub struct hopper_topology::index_candidates::CandidateRecord {}
+pub struct hopper_topology::index_candidates::IndexRouter { .. }
+pub struct hopper_topology::index_candidates::IndexedLayout { .. }
+pub struct hopper_topology::locks::LockOverlap {}
+pub struct hopper_topology::locks::ParsedAccount {}

@@ -1,6 +1,8 @@
 # Public API of hopper-systems, rendered from rustdoc JSON by
 # scripts/api-lock.py with default features. Do not edit by hand: run the
 # script. A line that changes or disappears is a breaking change.
+#[non_exhaustive] pub struct hopper_core::check::VerifiedAccountFact<'data, T, P = ()> {}
+#[non_exhaustive] pub struct hopper_core::check::VerifiedReviews<'d, U, O> {}
 const hopper_core::abi::WireType::CANONICAL_NAME: &'static str
 const hopper_core::abi::WireType::WIRE_SIZE: usize
 const hopper_core::account::FixedLayout::SIZE: usize
@@ -19,6 +21,7 @@ fn hopper_core::accounts::HopperAccounts::context_schema() -> core::option::Opti
 fn hopper_core::accounts::HopperAccounts::try_from_accounts(program_id: &'a hopper_runtime::address::Address, accounts: &'a [hopper_runtime::account::AccountView<'a>], instruction_data: &'a [u8]) -> core::result::Result<(Self, <Self as hopper_core::accounts::HopperAccounts>::Bumps), hopper_runtime::error::ProgramError>;
 fn hopper_core::accounts::HopperIx::parse_args(data: &'a [u8]) -> core::result::Result<<Self as hopper_core::accounts::HopperIx>::Args, hopper_runtime::error::ProgramError>;
 fn hopper_core::accounts::ValidateAccount::validate(&self) -> core::result::Result<(), hopper_runtime::error::ProgramError>;
+fn hopper_core::check::DescribeAccountFact::visit_steps(&self, visit: &mut dyn core::ops::function::FnMut(&dyn core::fmt::Display));
 fn hopper_core::collections::CompactTail::space_for_tail_ring<E: hopper_core::account::FixedLayout>(capacity: usize) -> usize { .. }
 fn hopper_core::collections::CompactTail::space_for_tail_slab<E: hopper_core::account::FixedLayout>(capacity: usize) -> usize { .. }
 fn hopper_core::collections::CompactTail::space_for_tail_vec<E: hopper_core::account::FixedLayout>(capacity: usize) -> usize { .. }
@@ -59,6 +62,10 @@ hopper_core::accounts::AccountClass::Raw
 hopper_core::accounts::AccountClass::Signer
 hopper_core::accounts::AccountClass::System
 hopper_core::accounts::AccountClass::Unknown
+hopper_core::check::BalanceChanges::ClassicTokens { mint: hopper_runtime::address::Address }
+hopper_core::check::BalanceChanges::SystemTransfers
+hopper_core::check::FactRole::Identity
+hopper_core::check::FactRole::State
 hopper_core::manifest::CostLint::ExpensiveGrowth
 hopper_core::manifest::CostLint::LargeFixedCopy
 hopper_core::manifest::CostLint::Ok
@@ -85,6 +92,8 @@ hopper_core::manifest::SizeClass::VeryLarge
 hopper_core::migrate::MigrationKind::Append
 hopper_core::migrate::MigrationKind::Full
 hopper_core::migrate::MigrationKind::SegmentAppend
+hopper_core::placement::IndexGeometry::Banks(hopper_core::placement::BankMap)
+hopper_core::placement::IndexGeometry::Mask(hopper_core::placement::PageGeometry)
 hopper_core::policy::Capability::ClosesAccount = 7
 hopper_core::policy::Capability::CreatesAccount = 6
 hopper_core::policy::Capability::ExternalCall = 3
@@ -155,6 +164,8 @@ impl core::clone::Clone for hopper_core::account::SegmentRole
 impl core::clone::Clone for hopper_core::accounts::AccountClass
 impl core::clone::Clone for hopper_core::accounts::explain::AccountFieldSchema
 impl core::clone::Clone for hopper_core::accounts::explain::ContextSchema
+impl core::clone::Clone for hopper_core::check::BalanceChanges
+impl core::clone::Clone for hopper_core::check::FactRole
 impl core::clone::Clone for hopper_core::check::InstructionAccountMeta
 impl core::clone::Clone for hopper_core::diff::ChangedRegion
 impl core::clone::Clone for hopper_core::invariant::InvariantDescriptor
@@ -179,6 +190,10 @@ impl core::clone::Clone for hopper_core::math::Price
 impl core::clone::Clone for hopper_core::math::QuoteAmount
 impl core::clone::Clone for hopper_core::migrate::MigrationDescriptor
 impl core::clone::Clone for hopper_core::migrate::MigrationKind
+impl core::clone::Clone for hopper_core::once::Location
+impl core::clone::Clone for hopper_core::placement::BankMap
+impl core::clone::Clone for hopper_core::placement::IndexGeometry
+impl core::clone::Clone for hopper_core::placement::PageGeometry
 impl core::clone::Clone for hopper_core::policy::Capability
 impl core::clone::Clone for hopper_core::policy::CapabilitySet
 impl core::clone::Clone for hopper_core::policy::PolicyClass
@@ -212,6 +227,7 @@ impl core::cmp::Eq for hopper_core::account::AccountHeader
 impl core::cmp::Eq for hopper_core::account::SegmentDescriptor
 impl core::cmp::Eq for hopper_core::account::SegmentRole
 impl core::cmp::Eq for hopper_core::accounts::AccountClass
+impl core::cmp::Eq for hopper_core::check::FactRole
 impl core::cmp::Eq for hopper_core::check::InstructionAccountMeta
 impl core::cmp::Eq for hopper_core::manifest::AccountDescriptor
 impl core::cmp::Eq for hopper_core::manifest::AccountLayoutEntry
@@ -233,6 +249,9 @@ impl core::cmp::Eq for hopper_core::math::MarginRatio
 impl core::cmp::Eq for hopper_core::math::Price
 impl core::cmp::Eq for hopper_core::math::QuoteAmount
 impl core::cmp::Eq for hopper_core::migrate::MigrationKind
+impl core::cmp::Eq for hopper_core::once::Location
+impl core::cmp::Eq for hopper_core::placement::BankMap
+impl core::cmp::Eq for hopper_core::placement::PageGeometry
 impl core::cmp::Eq for hopper_core::policy::Capability
 impl core::cmp::Eq for hopper_core::policy::CapabilitySet
 impl core::cmp::Eq for hopper_core::policy::PolicyClass
@@ -276,6 +295,7 @@ impl core::cmp::PartialEq for hopper_core::account::AccountHeader
 impl core::cmp::PartialEq for hopper_core::account::SegmentDescriptor
 impl core::cmp::PartialEq for hopper_core::account::SegmentRole
 impl core::cmp::PartialEq for hopper_core::accounts::AccountClass
+impl core::cmp::PartialEq for hopper_core::check::FactRole
 impl core::cmp::PartialEq for hopper_core::check::InstructionAccountMeta
 impl core::cmp::PartialEq for hopper_core::manifest::AccountDescriptor
 impl core::cmp::PartialEq for hopper_core::manifest::AccountLayoutEntry
@@ -297,6 +317,9 @@ impl core::cmp::PartialEq for hopper_core::math::MarginRatio
 impl core::cmp::PartialEq for hopper_core::math::Price
 impl core::cmp::PartialEq for hopper_core::math::QuoteAmount
 impl core::cmp::PartialEq for hopper_core::migrate::MigrationKind
+impl core::cmp::PartialEq for hopper_core::once::Location
+impl core::cmp::PartialEq for hopper_core::placement::BankMap
+impl core::cmp::PartialEq for hopper_core::placement::PageGeometry
 impl core::cmp::PartialEq for hopper_core::policy::Capability
 impl core::cmp::PartialEq for hopper_core::policy::CapabilitySet
 impl core::cmp::PartialEq for hopper_core::policy::PolicyClass
@@ -379,6 +402,7 @@ impl core::fmt::Debug for hopper_core::abi::WireU32
 impl core::fmt::Debug for hopper_core::abi::WireU64
 impl core::fmt::Debug for hopper_core::account::SegmentRole
 impl core::fmt::Debug for hopper_core::accounts::AccountClass
+impl core::fmt::Debug for hopper_core::check::FactRole
 impl core::fmt::Debug for hopper_core::check::InstructionAccountMeta
 impl core::fmt::Debug for hopper_core::manifest::AccountDescriptor
 impl core::fmt::Debug for hopper_core::manifest::AccountLayoutEntry
@@ -399,6 +423,10 @@ impl core::fmt::Debug for hopper_core::math::I80F48
 impl core::fmt::Debug for hopper_core::math::MarginRatio
 impl core::fmt::Debug for hopper_core::math::Price
 impl core::fmt::Debug for hopper_core::math::QuoteAmount
+impl core::fmt::Debug for hopper_core::once::Location
+impl core::fmt::Debug for hopper_core::placement::BankMap
+impl core::fmt::Debug for hopper_core::placement::IndexGeometry
+impl core::fmt::Debug for hopper_core::placement::PageGeometry
 impl core::fmt::Debug for hopper_core::policy::PolicyClass
 impl core::fmt::Debug for hopper_core::prelude::CompatImpact
 impl core::fmt::Debug for hopper_core::prelude::FailureStage
@@ -440,6 +468,8 @@ impl core::marker::Copy for hopper_core::account::SegmentRole
 impl core::marker::Copy for hopper_core::accounts::AccountClass
 impl core::marker::Copy for hopper_core::accounts::explain::AccountFieldSchema
 impl core::marker::Copy for hopper_core::accounts::explain::ContextSchema
+impl core::marker::Copy for hopper_core::check::BalanceChanges
+impl core::marker::Copy for hopper_core::check::FactRole
 impl core::marker::Copy for hopper_core::check::InstructionAccountMeta
 impl core::marker::Copy for hopper_core::diff::ChangedRegion
 impl core::marker::Copy for hopper_core::invariant::InvariantDescriptor
@@ -464,6 +494,10 @@ impl core::marker::Copy for hopper_core::math::Price
 impl core::marker::Copy for hopper_core::math::QuoteAmount
 impl core::marker::Copy for hopper_core::migrate::MigrationDescriptor
 impl core::marker::Copy for hopper_core::migrate::MigrationKind
+impl core::marker::Copy for hopper_core::once::Location
+impl core::marker::Copy for hopper_core::placement::BankMap
+impl core::marker::Copy for hopper_core::placement::IndexGeometry
+impl core::marker::Copy for hopper_core::placement::PageGeometry
 impl core::marker::Copy for hopper_core::policy::Capability
 impl core::marker::Copy for hopper_core::policy::CapabilitySet
 impl core::marker::Copy for hopper_core::policy::PolicyClass
@@ -507,6 +541,8 @@ impl core::marker::Freeze for hopper_core::accounts::AccountExplain [auto]
 impl core::marker::Freeze for hopper_core::accounts::ContextExplain [auto]
 impl core::marker::Freeze for hopper_core::accounts::explain::AccountFieldSchema [auto]
 impl core::marker::Freeze for hopper_core::accounts::explain::ContextSchema [auto]
+impl core::marker::Freeze for hopper_core::check::BalanceChanges [auto]
+impl core::marker::Freeze for hopper_core::check::FactRole [auto]
 impl core::marker::Freeze for hopper_core::check::InstructionAccountMeta [auto]
 impl core::marker::Freeze for hopper_core::diff::ChangedRegion [auto]
 impl core::marker::Freeze for hopper_core::frame::phase::Executed [auto]
@@ -536,6 +572,10 @@ impl core::marker::Freeze for hopper_core::math::Price [auto]
 impl core::marker::Freeze for hopper_core::math::QuoteAmount [auto]
 impl core::marker::Freeze for hopper_core::migrate::MigrationDescriptor [auto]
 impl core::marker::Freeze for hopper_core::migrate::MigrationKind [auto]
+impl core::marker::Freeze for hopper_core::once::Location [auto]
+impl core::marker::Freeze for hopper_core::placement::BankMap [auto]
+impl core::marker::Freeze for hopper_core::placement::IndexGeometry [auto]
+impl core::marker::Freeze for hopper_core::placement::PageGeometry [auto]
 impl core::marker::Freeze for hopper_core::policy::Capability [auto]
 impl core::marker::Freeze for hopper_core::policy::CapabilitySet [auto]
 impl core::marker::Freeze for hopper_core::policy::PolicyClass [auto]
@@ -587,6 +627,8 @@ impl core::marker::Send for hopper_core::accounts::AccountExplain [auto]
 impl core::marker::Send for hopper_core::accounts::ContextExplain [auto]
 impl core::marker::Send for hopper_core::accounts::explain::AccountFieldSchema [auto]
 impl core::marker::Send for hopper_core::accounts::explain::ContextSchema [auto]
+impl core::marker::Send for hopper_core::check::BalanceChanges [auto]
+impl core::marker::Send for hopper_core::check::FactRole [auto]
 impl core::marker::Send for hopper_core::check::InstructionAccountMeta [auto]
 impl core::marker::Send for hopper_core::diff::ChangedRegion [auto]
 impl core::marker::Send for hopper_core::frame::phase::Executed [auto]
@@ -616,6 +658,10 @@ impl core::marker::Send for hopper_core::math::Price [auto]
 impl core::marker::Send for hopper_core::math::QuoteAmount [auto]
 impl core::marker::Send for hopper_core::migrate::MigrationDescriptor [auto]
 impl core::marker::Send for hopper_core::migrate::MigrationKind [auto]
+impl core::marker::Send for hopper_core::once::Location [auto]
+impl core::marker::Send for hopper_core::placement::BankMap [auto]
+impl core::marker::Send for hopper_core::placement::IndexGeometry [auto]
+impl core::marker::Send for hopper_core::placement::PageGeometry [auto]
 impl core::marker::Send for hopper_core::policy::Capability [auto]
 impl core::marker::Send for hopper_core::policy::CapabilitySet [auto]
 impl core::marker::Send for hopper_core::policy::PolicyClass [auto]
@@ -655,6 +701,7 @@ impl core::marker::StructuralPartialEq for hopper_core::account::AccountHeader
 impl core::marker::StructuralPartialEq for hopper_core::account::SegmentDescriptor
 impl core::marker::StructuralPartialEq for hopper_core::account::SegmentRole
 impl core::marker::StructuralPartialEq for hopper_core::accounts::AccountClass
+impl core::marker::StructuralPartialEq for hopper_core::check::FactRole
 impl core::marker::StructuralPartialEq for hopper_core::check::InstructionAccountMeta
 impl core::marker::StructuralPartialEq for hopper_core::manifest::AccountDescriptor
 impl core::marker::StructuralPartialEq for hopper_core::manifest::AccountLayoutEntry
@@ -676,6 +723,9 @@ impl core::marker::StructuralPartialEq for hopper_core::math::MarginRatio
 impl core::marker::StructuralPartialEq for hopper_core::math::Price
 impl core::marker::StructuralPartialEq for hopper_core::math::QuoteAmount
 impl core::marker::StructuralPartialEq for hopper_core::migrate::MigrationKind
+impl core::marker::StructuralPartialEq for hopper_core::once::Location
+impl core::marker::StructuralPartialEq for hopper_core::placement::BankMap
+impl core::marker::StructuralPartialEq for hopper_core::placement::PageGeometry
 impl core::marker::StructuralPartialEq for hopper_core::policy::Capability
 impl core::marker::StructuralPartialEq for hopper_core::policy::CapabilitySet
 impl core::marker::StructuralPartialEq for hopper_core::policy::PolicyClass
@@ -713,6 +763,8 @@ impl core::marker::Sync for hopper_core::accounts::AccountExplain [auto]
 impl core::marker::Sync for hopper_core::accounts::ContextExplain [auto]
 impl core::marker::Sync for hopper_core::accounts::explain::AccountFieldSchema [auto]
 impl core::marker::Sync for hopper_core::accounts::explain::ContextSchema [auto]
+impl core::marker::Sync for hopper_core::check::BalanceChanges [auto]
+impl core::marker::Sync for hopper_core::check::FactRole [auto]
 impl core::marker::Sync for hopper_core::check::InstructionAccountMeta [auto]
 impl core::marker::Sync for hopper_core::diff::ChangedRegion [auto]
 impl core::marker::Sync for hopper_core::frame::phase::Executed [auto]
@@ -742,6 +794,10 @@ impl core::marker::Sync for hopper_core::math::Price [auto]
 impl core::marker::Sync for hopper_core::math::QuoteAmount [auto]
 impl core::marker::Sync for hopper_core::migrate::MigrationDescriptor [auto]
 impl core::marker::Sync for hopper_core::migrate::MigrationKind [auto]
+impl core::marker::Sync for hopper_core::once::Location [auto]
+impl core::marker::Sync for hopper_core::placement::BankMap [auto]
+impl core::marker::Sync for hopper_core::placement::IndexGeometry [auto]
+impl core::marker::Sync for hopper_core::placement::PageGeometry [auto]
 impl core::marker::Sync for hopper_core::policy::Capability [auto]
 impl core::marker::Sync for hopper_core::policy::CapabilitySet [auto]
 impl core::marker::Sync for hopper_core::policy::PolicyClass [auto]
@@ -793,6 +849,8 @@ impl core::marker::Unpin for hopper_core::accounts::AccountExplain [auto]
 impl core::marker::Unpin for hopper_core::accounts::ContextExplain [auto]
 impl core::marker::Unpin for hopper_core::accounts::explain::AccountFieldSchema [auto]
 impl core::marker::Unpin for hopper_core::accounts::explain::ContextSchema [auto]
+impl core::marker::Unpin for hopper_core::check::BalanceChanges [auto]
+impl core::marker::Unpin for hopper_core::check::FactRole [auto]
 impl core::marker::Unpin for hopper_core::check::InstructionAccountMeta [auto]
 impl core::marker::Unpin for hopper_core::diff::ChangedRegion [auto]
 impl core::marker::Unpin for hopper_core::frame::phase::Executed [auto]
@@ -822,6 +880,10 @@ impl core::marker::Unpin for hopper_core::math::Price [auto]
 impl core::marker::Unpin for hopper_core::math::QuoteAmount [auto]
 impl core::marker::Unpin for hopper_core::migrate::MigrationDescriptor [auto]
 impl core::marker::Unpin for hopper_core::migrate::MigrationKind [auto]
+impl core::marker::Unpin for hopper_core::once::Location [auto]
+impl core::marker::Unpin for hopper_core::placement::BankMap [auto]
+impl core::marker::Unpin for hopper_core::placement::IndexGeometry [auto]
+impl core::marker::Unpin for hopper_core::placement::PageGeometry [auto]
 impl core::marker::Unpin for hopper_core::policy::Capability [auto]
 impl core::marker::Unpin for hopper_core::policy::CapabilitySet [auto]
 impl core::marker::Unpin for hopper_core::policy::PolicyClass [auto]
@@ -873,6 +935,8 @@ impl core::marker::UnsafeUnpin for hopper_core::accounts::AccountExplain [auto]
 impl core::marker::UnsafeUnpin for hopper_core::accounts::ContextExplain [auto]
 impl core::marker::UnsafeUnpin for hopper_core::accounts::explain::AccountFieldSchema [auto]
 impl core::marker::UnsafeUnpin for hopper_core::accounts::explain::ContextSchema [auto]
+impl core::marker::UnsafeUnpin for hopper_core::check::BalanceChanges [auto]
+impl core::marker::UnsafeUnpin for hopper_core::check::FactRole [auto]
 impl core::marker::UnsafeUnpin for hopper_core::check::InstructionAccountMeta [auto]
 impl core::marker::UnsafeUnpin for hopper_core::diff::ChangedRegion [auto]
 impl core::marker::UnsafeUnpin for hopper_core::frame::phase::Executed [auto]
@@ -902,6 +966,10 @@ impl core::marker::UnsafeUnpin for hopper_core::math::Price [auto]
 impl core::marker::UnsafeUnpin for hopper_core::math::QuoteAmount [auto]
 impl core::marker::UnsafeUnpin for hopper_core::migrate::MigrationDescriptor [auto]
 impl core::marker::UnsafeUnpin for hopper_core::migrate::MigrationKind [auto]
+impl core::marker::UnsafeUnpin for hopper_core::once::Location [auto]
+impl core::marker::UnsafeUnpin for hopper_core::placement::BankMap [auto]
+impl core::marker::UnsafeUnpin for hopper_core::placement::IndexGeometry [auto]
+impl core::marker::UnsafeUnpin for hopper_core::placement::PageGeometry [auto]
 impl core::marker::UnsafeUnpin for hopper_core::policy::Capability [auto]
 impl core::marker::UnsafeUnpin for hopper_core::policy::CapabilitySet [auto]
 impl core::marker::UnsafeUnpin for hopper_core::policy::PolicyClass [auto]
@@ -1049,6 +1117,8 @@ impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::accounts::AccountE
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::accounts::ContextExplain [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::accounts::explain::AccountFieldSchema [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::accounts::explain::ContextSchema [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::check::BalanceChanges [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::check::FactRole [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::check::InstructionAccountMeta [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::diff::ChangedRegion [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::frame::phase::Executed [auto]
@@ -1078,6 +1148,10 @@ impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::math::Price [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::math::QuoteAmount [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::migrate::MigrationDescriptor [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::migrate::MigrationKind [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::once::Location [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::placement::BankMap [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::placement::IndexGeometry [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::placement::PageGeometry [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::policy::Capability [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::policy::CapabilitySet [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::policy::PolicyClass [auto]
@@ -1129,6 +1203,8 @@ impl core::panic::unwind_safe::UnwindSafe for hopper_core::accounts::AccountExpl
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::accounts::ContextExplain [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::accounts::explain::AccountFieldSchema [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::accounts::explain::ContextSchema [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_core::check::BalanceChanges [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_core::check::FactRole [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::check::InstructionAccountMeta [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::diff::ChangedRegion [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::frame::phase::Executed [auto]
@@ -1158,6 +1234,10 @@ impl core::panic::unwind_safe::UnwindSafe for hopper_core::math::Price [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::math::QuoteAmount [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::migrate::MigrationDescriptor [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::migrate::MigrationKind [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_core::once::Location [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_core::placement::BankMap [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_core::placement::IndexGeometry [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_core::placement::PageGeometry [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::policy::Capability [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::policy::CapabilitySet [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::policy::PolicyClass [auto]
@@ -1193,6 +1273,7 @@ impl hopper_core::abi::WireType for hopper_core::abi::WireU128
 impl hopper_core::abi::WireType for hopper_core::abi::WireU16
 impl hopper_core::abi::WireType for hopper_core::abi::WireU32
 impl hopper_core::abi::WireType for hopper_core::abi::WireU64
+impl hopper_core::account::FixedLayout for ()
 impl hopper_core::account::FixedLayout for hopper_core::abi::UntypedAddress
 impl hopper_core::account::FixedLayout for hopper_core::abi::WireBool
 impl hopper_core::account::FixedLayout for hopper_core::abi::WireI128
@@ -1207,6 +1288,9 @@ impl hopper_core::account::FixedLayout for hopper_core::account::AccountHeader
 impl hopper_core::account::FixedLayout for hopper_core::account::SegmentDescriptor
 impl hopper_core::account::FixedLayout for hopper_core::manifest::AccountLayoutEntry
 impl hopper_core::account::FixedLayout for hopper_core::manifest::ProgramManifestHeader
+impl hopper_core::account::FixedLayout for hopper_runtime::address::Address
+impl hopper_core::account::FixedLayout for i8
+impl hopper_core::account::FixedLayout for u8
 impl hopper_core::prelude::Validatable for hopper_core::prelude::TransactionConstraint
 impl hopper_native::pod::Pod for hopper_core::abi::UntypedAddress
 impl hopper_native::pod::Pod for hopper_core::abi::WireBool
@@ -1280,6 +1364,27 @@ impl<'a, P> core::marker::Unpin for hopper_core::prelude::PhasedFrame<'a, P> whe
 impl<'a, P> core::marker::UnsafeUnpin for hopper_core::prelude::PhasedFrame<'a, P> [auto]
 impl<'a, P> core::panic::unwind_safe::RefUnwindSafe for hopper_core::prelude::PhasedFrame<'a, P> where P: core::panic::unwind_safe::RefUnwindSafe [auto]
 impl<'a, P> core::panic::unwind_safe::UnwindSafe for hopper_core::prelude::PhasedFrame<'a, P> where P: core::panic::unwind_safe::UnwindSafe [auto]
+impl<'a, T, const N: usize, L, R, M> core::marker::Freeze for hopper_core::check::JoinedAccountFact<'a, T, N, L, R, M> [auto]
+impl<'a, T, const N: usize, L, R, M> core::marker::Send for hopper_core::check::JoinedAccountFact<'a, T, N, L, R, M> where R: core::marker::Sync, L: core::marker::Sync, M: core::marker::Sync, T: core::marker::Sync [auto]
+impl<'a, T, const N: usize, L, R, M> core::marker::Sync for hopper_core::check::JoinedAccountFact<'a, T, N, L, R, M> where R: core::marker::Sync, L: core::marker::Sync, M: core::marker::Sync, T: core::marker::Sync [auto]
+impl<'a, T, const N: usize, L, R, M> core::marker::Unpin for hopper_core::check::JoinedAccountFact<'a, T, N, L, R, M> [auto]
+impl<'a, T, const N: usize, L, R, M> core::marker::UnsafeUnpin for hopper_core::check::JoinedAccountFact<'a, T, N, L, R, M> [auto]
+impl<'a, T, const N: usize, L, R, M> core::panic::unwind_safe::RefUnwindSafe for hopper_core::check::JoinedAccountFact<'a, T, N, L, R, M> where R: core::panic::unwind_safe::RefUnwindSafe, L: core::panic::unwind_safe::RefUnwindSafe, M: core::panic::unwind_safe::RefUnwindSafe, T: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<'a, T, const N: usize, L, R, M> core::panic::unwind_safe::UnwindSafe for hopper_core::check::JoinedAccountFact<'a, T, N, L, R, M> where R: core::panic::unwind_safe::RefUnwindSafe, L: core::panic::unwind_safe::RefUnwindSafe, M: core::panic::unwind_safe::RefUnwindSafe, T: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<'a, T, const N: usize, U, const K: usize, P, V, M> core::marker::Freeze for hopper_core::check::CommonOriginFact<'a, T, N, U, K, P, V, M> [auto]
+impl<'a, T, const N: usize, U, const K: usize, P, V, M> core::marker::Send for hopper_core::check::CommonOriginFact<'a, T, N, U, K, P, V, M> where M: core::marker::Sync, P: core::marker::Sync, T: core::marker::Sync, V: core::marker::Sync, U: core::marker::Sync [auto]
+impl<'a, T, const N: usize, U, const K: usize, P, V, M> core::marker::Sync for hopper_core::check::CommonOriginFact<'a, T, N, U, K, P, V, M> where M: core::marker::Sync, P: core::marker::Sync, T: core::marker::Sync, V: core::marker::Sync, U: core::marker::Sync [auto]
+impl<'a, T, const N: usize, U, const K: usize, P, V, M> core::marker::Unpin for hopper_core::check::CommonOriginFact<'a, T, N, U, K, P, V, M> [auto]
+impl<'a, T, const N: usize, U, const K: usize, P, V, M> core::marker::UnsafeUnpin for hopper_core::check::CommonOriginFact<'a, T, N, U, K, P, V, M> [auto]
+impl<'a, T, const N: usize, U, const K: usize, P, V, M> core::panic::unwind_safe::RefUnwindSafe for hopper_core::check::CommonOriginFact<'a, T, N, U, K, P, V, M> where M: core::panic::unwind_safe::RefUnwindSafe, P: core::panic::unwind_safe::RefUnwindSafe, T: core::panic::unwind_safe::RefUnwindSafe, V: core::panic::unwind_safe::RefUnwindSafe, U: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<'a, T, const N: usize, U, const K: usize, P, V, M> core::panic::unwind_safe::UnwindSafe for hopper_core::check::CommonOriginFact<'a, T, N, U, K, P, V, M> where M: core::panic::unwind_safe::RefUnwindSafe, P: core::panic::unwind_safe::RefUnwindSafe, T: core::panic::unwind_safe::RefUnwindSafe, V: core::panic::unwind_safe::RefUnwindSafe, U: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<'a, T, const SOURCES: usize, P, M> core::marker::Freeze for hopper_core::check::DerivedAccountFact<'a, T, SOURCES, P, M> [auto]
+impl<'a, T, const SOURCES: usize, P, M> core::marker::Send for hopper_core::check::DerivedAccountFact<'a, T, SOURCES, P, M> where P: core::marker::Sync, M: core::marker::Sync, T: core::marker::Sync [auto]
+impl<'a, T, const SOURCES: usize, P, M> core::marker::Sync for hopper_core::check::DerivedAccountFact<'a, T, SOURCES, P, M> where P: core::marker::Sync, M: core::marker::Sync, T: core::marker::Sync [auto]
+impl<'a, T, const SOURCES: usize, P, M> core::marker::Unpin for hopper_core::check::DerivedAccountFact<'a, T, SOURCES, P, M> [auto]
+impl<'a, T, const SOURCES: usize, P, M> core::marker::UnsafeUnpin for hopper_core::check::DerivedAccountFact<'a, T, SOURCES, P, M> [auto]
+impl<'a, T, const SOURCES: usize, P, M> core::panic::unwind_safe::RefUnwindSafe for hopper_core::check::DerivedAccountFact<'a, T, SOURCES, P, M> where P: core::panic::unwind_safe::RefUnwindSafe, M: core::panic::unwind_safe::RefUnwindSafe, T: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<'a, T, const SOURCES: usize, P, M> core::panic::unwind_safe::UnwindSafe for hopper_core::check::DerivedAccountFact<'a, T, SOURCES, P, M> where P: core::panic::unwind_safe::RefUnwindSafe, M: core::panic::unwind_safe::RefUnwindSafe, T: core::panic::unwind_safe::RefUnwindSafe [auto]
 impl<'a, T: hopper_native::pod::Pod + hopper_core::account::FixedLayout + hopper_core::prelude::HopperLayout> hopper_core::prelude::FromAccount<'a> for hopper_core::prelude::Account<'a, T>
 impl<'a, T: hopper_native::pod::Pod + hopper_core::account::FixedLayout + hopper_core::prelude::HopperLayout> hopper_core::prelude::FromAccount<'a> for hopper_core::prelude::AccountMut<'a, T>
 impl<'a, T: hopper_native::pod::Pod + hopper_core::account::FixedLayout> hopper_core::prelude::HasView<'a> for hopper_core::prelude::Account<'a, T>
@@ -1645,6 +1750,20 @@ impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_core::manifest::Program
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_core::prelude::TrustProfile<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_core::prelude::ValidationContext<'a> [auto]
 impl<'a> hopper_core::accounts::ValidateAccount for hopper_core::accounts::SignerAccount<'a>
+impl<'d, U, O> core::marker::Freeze for hopper_core::check::VerifiedReviews<'d, U, O> where O: core::marker::Freeze [auto]
+impl<'d, U, O> core::marker::Send for hopper_core::check::VerifiedReviews<'d, U, O> where O: core::marker::Send, U: core::marker::Sync [auto]
+impl<'d, U, O> core::marker::Sync for hopper_core::check::VerifiedReviews<'d, U, O> where O: core::marker::Sync, U: core::marker::Sync [auto]
+impl<'d, U, O> core::marker::Unpin for hopper_core::check::VerifiedReviews<'d, U, O> where O: core::marker::Unpin [auto]
+impl<'d, U, O> core::marker::UnsafeUnpin for hopper_core::check::VerifiedReviews<'d, U, O> where O: core::marker::UnsafeUnpin [auto]
+impl<'d, U, O> core::panic::unwind_safe::RefUnwindSafe for hopper_core::check::VerifiedReviews<'d, U, O> where O: core::panic::unwind_safe::RefUnwindSafe, U: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<'d, U, O> core::panic::unwind_safe::UnwindSafe for hopper_core::check::VerifiedReviews<'d, U, O> where O: core::panic::unwind_safe::UnwindSafe, U: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<'data, T, P> core::marker::Freeze for hopper_core::check::VerifiedAccountFact<'data, T, P> where P: core::marker::Freeze [auto]
+impl<'data, T, P> core::marker::Send for hopper_core::check::VerifiedAccountFact<'data, T, P> where P: core::marker::Send, T: core::marker::Sync [auto]
+impl<'data, T, P> core::marker::Sync for hopper_core::check::VerifiedAccountFact<'data, T, P> where P: core::marker::Sync, T: core::marker::Sync [auto]
+impl<'data, T, P> core::marker::Unpin for hopper_core::check::VerifiedAccountFact<'data, T, P> where P: core::marker::Unpin [auto]
+impl<'data, T, P> core::marker::UnsafeUnpin for hopper_core::check::VerifiedAccountFact<'data, T, P> where P: core::marker::UnsafeUnpin [auto]
+impl<'data, T, P> core::panic::unwind_safe::RefUnwindSafe for hopper_core::check::VerifiedAccountFact<'data, T, P> where P: core::panic::unwind_safe::RefUnwindSafe, T: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<'data, T, P> core::panic::unwind_safe::UnwindSafe for hopper_core::check::VerifiedAccountFact<'data, T, P> where P: core::panic::unwind_safe::UnwindSafe, T: core::panic::unwind_safe::RefUnwindSafe [auto]
 impl<I> core::marker::Freeze for hopper_core::prelude::Mut<I> where I: core::marker::Freeze [auto]
 impl<I> core::marker::Freeze for hopper_core::prelude::Signer<I> where I: core::marker::Freeze [auto]
 impl<I> core::marker::Send for hopper_core::prelude::Mut<I> where I: core::marker::Send [auto]
@@ -1659,9 +1778,21 @@ impl<I> core::panic::unwind_safe::RefUnwindSafe for hopper_core::prelude::Mut<I>
 impl<I> core::panic::unwind_safe::RefUnwindSafe for hopper_core::prelude::Signer<I> where I: core::panic::unwind_safe::RefUnwindSafe [auto]
 impl<I> core::panic::unwind_safe::UnwindSafe for hopper_core::prelude::Mut<I> where I: core::panic::unwind_safe::UnwindSafe [auto]
 impl<I> core::panic::unwind_safe::UnwindSafe for hopper_core::prelude::Signer<I> where I: core::panic::unwind_safe::UnwindSafe [auto]
+impl<T, const SOURCES: usize, R> core::marker::Freeze for hopper_core::check::AccountFact<T, SOURCES, R> where R: core::marker::Freeze [auto]
+impl<T, const SOURCES: usize, R> core::marker::Send for hopper_core::check::AccountFact<T, SOURCES, R> where R: core::marker::Send, T: core::marker::Send [auto]
+impl<T, const SOURCES: usize, R> core::marker::Sync for hopper_core::check::AccountFact<T, SOURCES, R> where R: core::marker::Sync, T: core::marker::Sync [auto]
+impl<T, const SOURCES: usize, R> core::marker::Unpin for hopper_core::check::AccountFact<T, SOURCES, R> where R: core::marker::Unpin, T: core::marker::Unpin [auto]
+impl<T, const SOURCES: usize, R> core::marker::UnsafeUnpin for hopper_core::check::AccountFact<T, SOURCES, R> where R: core::marker::UnsafeUnpin [auto]
+impl<T, const SOURCES: usize, R> core::panic::unwind_safe::RefUnwindSafe for hopper_core::check::AccountFact<T, SOURCES, R> where R: core::panic::unwind_safe::RefUnwindSafe, T: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<T, const SOURCES: usize, R> core::panic::unwind_safe::UnwindSafe for hopper_core::check::AccountFact<T, SOURCES, R> where R: core::panic::unwind_safe::UnwindSafe, T: core::panic::unwind_safe::UnwindSafe [auto]
 impl<T: core::marker::Copy + 'static> hopper_native::pod::Pod for hopper_core::abi::TypedAddress<T>
 impl<T: core::marker::Copy + 'static> hopper_native::pod::Zeroable for hopper_core::abi::TypedAddress<T>
 impl<T: core::marker::Copy + 'static> hopper_runtime::zerocopy::__sealed::HopperZeroCopySealed for hopper_core::abi::TypedAddress<T>
+impl<T: hopper_native::pod::Pod + hopper_core::account::FixedLayout, const N: usize, L: hopper_core::check::DescribeAccountFact, R: hopper_core::check::DescribeAccountFact, M: hopper_core::check::account_fact::contract::Roles<N>> hopper_core::check::DescribeAccountFact for hopper_core::check::JoinedAccountFact<'_, T, N, L, R, M>
+impl<T: hopper_native::pod::Pod + hopper_core::account::FixedLayout, const N: usize, M: hopper_core::check::account_fact::contract::Roles<N>> hopper_core::check::DescribeAccountFact for hopper_core::check::AccountFact<T, N, M>
+impl<T: hopper_native::pod::Pod + hopper_core::account::FixedLayout, const N: usize, P: hopper_core::check::DescribeAccountFact, M: hopper_core::check::account_fact::contract::Roles<N>> hopper_core::check::DescribeAccountFact for hopper_core::check::DerivedAccountFact<'_, T, N, P, M>
+impl<T: hopper_native::pod::Pod + hopper_core::account::FixedLayout, const N: usize, U: hopper_native::pod::Pod + hopper_core::account::FixedLayout, const K: usize, P: hopper_core::check::DescribeAccountFact, V: hopper_core::check::account_fact::contract::Roles<K>, M: hopper_core::check::account_fact::contract::Roles<N>> hopper_core::check::DescribeAccountFact for hopper_core::check::CommonOriginFact<'_, T, N, U, K, P, V, M>
+impl<T: hopper_native::pod::Pod, const N: usize> hopper_core::account::FixedLayout for [T; N]
 impl<T: hopper_runtime::compact::CompactDynamicLayout> hopper_core::collections::CompactTail for T
 impl<T> core::clone::Clone for hopper_core::abi::TypedAddress<T>
 impl<T> core::cmp::Eq for hopper_core::abi::TypedAddress<T>
@@ -1674,12 +1805,19 @@ impl<T> core::convert::From<hopper_core::abi::TypedAddress<T>> for [u8; 32]
 impl<T> core::fmt::Debug for hopper_core::abi::TypedAddress<T>
 impl<T> core::marker::Copy for hopper_core::abi::TypedAddress<T>
 impl<T> core::marker::Freeze for hopper_core::abi::TypedAddress<T> [auto]
+impl<T> core::marker::Freeze for hopper_core::check::AccountObservation<T> [auto]
 impl<T> core::marker::Send for hopper_core::abi::TypedAddress<T> where T: core::marker::Send [auto]
+impl<T> core::marker::Send for hopper_core::check::AccountObservation<T> where T: core::marker::Send [auto]
 impl<T> core::marker::Sync for hopper_core::abi::TypedAddress<T> where T: core::marker::Sync [auto]
+impl<T> core::marker::Sync for hopper_core::check::AccountObservation<T> where T: core::marker::Sync [auto]
 impl<T> core::marker::Unpin for hopper_core::abi::TypedAddress<T> where T: core::marker::Unpin [auto]
+impl<T> core::marker::Unpin for hopper_core::check::AccountObservation<T> where T: core::marker::Unpin [auto]
 impl<T> core::marker::UnsafeUnpin for hopper_core::abi::TypedAddress<T> [auto]
+impl<T> core::marker::UnsafeUnpin for hopper_core::check::AccountObservation<T> [auto]
 impl<T> core::panic::unwind_safe::RefUnwindSafe for hopper_core::abi::TypedAddress<T> where T: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<T> core::panic::unwind_safe::RefUnwindSafe for hopper_core::check::AccountObservation<T> where T: core::panic::unwind_safe::RefUnwindSafe [auto]
 impl<T> core::panic::unwind_safe::UnwindSafe for hopper_core::abi::TypedAddress<T> where T: core::panic::unwind_safe::UnwindSafe [auto]
+impl<T> core::panic::unwind_safe::UnwindSafe for hopper_core::check::AccountObservation<T> where T: core::panic::unwind_safe::UnwindSafe [auto]
 impl<T> hopper_core::account::FixedLayout for hopper_core::abi::TypedAddress<T>
 impl<const M: usize> hopper_core::prelude::Validatable for hopper_core::prelude::ValidationGraph<M>
 impl<const M: usize> hopper_core::prelude::Validatable for hopper_core::prelude::ValidationGroup<M>
@@ -1835,6 +1973,13 @@ pub const fn hopper_core::account::segment_id(name: &str) -> hopper_core::accoun
 pub const fn hopper_core::accounts::explain::AccountFieldSchema::account_class(&self) -> hopper_core::accounts::AccountClass
 pub const fn hopper_core::anchor_account_discriminator(type_name: &str) -> [u8; 8]
 pub const fn hopper_core::anchor_discriminator(instruction_name: &str) -> [u8; 8]
+pub const fn hopper_core::check::AccountFact::derived_from<'a, P>(&'a self, history_role: usize, parent: &'a P, body_offset: usize) -> hopper_core::check::DerivedAccountFact<'a, T, SOURCES, P, M>
+pub const fn hopper_core::check::AccountFact::derived_from_both<'a, L, R>(&'a self, history_role: usize, left: (&'a L, usize), right: (&'a R, usize)) -> hopper_core::check::JoinedAccountFact<'a, T, SOURCES, L, R, M>
+pub const fn hopper_core::check::AccountFact::new(program: hopper_runtime::address::Address, discriminator: &'static [u8]) -> Self
+pub const fn hopper_core::check::AccountFact::reviewed_together<'a, U, const K: usize, P, V>(&'a self, history_role: usize, review: &'a hopper_core::check::DerivedAccountFact<'a, U, K, P, V>, offsets: [usize; 2]) -> hopper_core::check::CommonOriginFact<'a, T, N, U, K, P, V, M>
+pub const fn hopper_core::check::AccountFact::with_roles(self, roles: [hopper_core::check::FactRole; SOURCES]) -> hopper_core::check::AccountFactWithRoles<T, SOURCES>
+pub const fn hopper_core::check::AccountObservation::contract(&self) -> &hopper_core::check::AccountFactWithRoles<T, 1>
+pub const fn hopper_core::check::AccountObservation::new(issuer: hopper_runtime::address::Address, discriminator: &'static [u8], measure: fn(&hopper_runtime::account::AccountView<'_>) -> core::result::Result<T, hopper_runtime::error::ProgramError>) -> Self
 pub const fn hopper_core::check::InstructionAccountMeta::address(&self) -> hopper_runtime::address::Address
 pub const fn hopper_core::check::InstructionAccountMeta::flags(&self) -> u8
 pub const fn hopper_core::check::InstructionAccountMeta::is_signer(&self) -> bool
@@ -1881,6 +2026,19 @@ pub const fn hopper_core::math::I80F48::bits(self) -> i128
 pub const fn hopper_core::math::I80F48::from_bits(bits: i128) -> Self
 pub const fn hopper_core::math::I80F48::to_integer_trunc(self) -> i128
 pub const fn hopper_core::migrate::is_append_compatible<Old: hopper_core::account::FixedLayout, New: hopper_core::account::FixedLayout>() -> bool
+pub const fn hopper_core::once::folded_code(lanes: u16) -> core::option::Option<u8>
+pub const fn hopper_core::once::locate(nonce: u64, lane_bits: u8) -> core::option::Option<hopper_core::once::Location>
+pub const fn hopper_core::once::locate_stored(nonce: u64, placement: u8) -> core::option::Option<hopper_core::once::Location>
+pub const fn hopper_core::placement::BankMap::id_at(&self, number: u64, slot: u8) -> core::option::Option<u64>
+pub const fn hopper_core::placement::BankMap::locate(&self, id: u64) -> (u64, u8)
+pub const fn hopper_core::placement::BankMap::new(slots: u16, bytes: &[u8]) -> core::option::Option<Self>
+pub const fn hopper_core::placement::IndexGeometry::id_at(&self, number: u64, slot: u8) -> core::option::Option<u64>
+pub const fn hopper_core::placement::IndexGeometry::locate(&self, id: u64) -> (u64, u8)
+pub const fn hopper_core::placement::PageGeometry::id_at(self, number: u64, slot: u8) -> core::option::Option<u64>
+pub const fn hopper_core::placement::PageGeometry::locate(self, id: u64) -> (u64, u8)
+pub const fn hopper_core::placement::PageGeometry::new(slots: u16, lanes: u16) -> core::option::Option<Self>
+pub const fn hopper_core::placement::PageGeometry::page_mask(self) -> u8
+pub const fn hopper_core::placement::PageGeometry::with_mask(slots: u16, page_mask: u8) -> core::option::Option<Self>
 pub const fn hopper_core::policy::Capability::mask(self) -> u32
 pub const fn hopper_core::policy::Capability::name(self) -> &'static str
 pub const fn hopper_core::policy::CapabilitySet::bits(&self) -> u32
@@ -2045,6 +2203,9 @@ pub const hopper_core::math::I80F48::FRAC_BITS: u32 = 48
 pub const hopper_core::math::I80F48::ONE: Self
 pub const hopper_core::math::I80F48::ONE_BITS: i128
 pub const hopper_core::math::I80F48::ZERO: Self
+pub const hopper_core::placement::BANK_SCHEME: &str = "hopper-index-banks-v1"
+pub const hopper_core::placement::INDEX_SEED: &[u8] = b"hopper-index-v1"
+pub const hopper_core::placement::MASK_SCHEME: &str = "hopper-index-mask-v1"
 pub const hopper_core::policy::ACCOUNT_CLOSE_CAPS: hopper_core::policy::CapabilitySet = _
 pub const hopper_core::policy::ACCOUNT_CLOSE_POLICY: hopper_core::policy::InstructionPolicy<3> = _
 pub const hopper_core::policy::ACCOUNT_INIT_CAPS: hopper_core::policy::CapabilitySet = _
@@ -2146,6 +2307,8 @@ pub enum hopper_core::account::SegmentRole
 pub enum hopper_core::account::segment_role::SegmentRole
 pub enum hopper_core::accounts::AccountClass
 pub enum hopper_core::accounts::explain::AccountClass
+pub enum hopper_core::check::BalanceChanges
+pub enum hopper_core::check::FactRole
 pub enum hopper_core::check::trust::TrustLevel
 pub enum hopper_core::manifest::CostLint
 pub enum hopper_core::manifest::LayoutChange
@@ -2154,6 +2317,7 @@ pub enum hopper_core::manifest::ManifestProfile
 pub enum hopper_core::manifest::RegistryCompat
 pub enum hopper_core::manifest::SizeClass
 pub enum hopper_core::migrate::MigrationKind
+pub enum hopper_core::placement::IndexGeometry
 pub enum hopper_core::policy::Capability
 pub enum hopper_core::policy::PolicyClass
 pub enum hopper_core::policy::PolicyRequirement
@@ -2493,6 +2657,15 @@ pub fn hopper_core::accounts::validate::require_owner(account: &hopper_runtime::
 pub fn hopper_core::accounts::validate::require_pda(account: &hopper_runtime::account::AccountView<'_>, seeds: &[&[u8]], bump: u8, program_id: &hopper_runtime::address::Address) -> core::result::Result<(), hopper_runtime::error::ProgramError>
 pub fn hopper_core::accounts::validate::require_signer(account: &hopper_runtime::account::AccountView<'_>) -> core::result::Result<(), hopper_runtime::error::ProgramError>
 pub fn hopper_core::accounts::validate::require_writable(account: &hopper_runtime::account::AccountView<'_>) -> core::result::Result<(), hopper_runtime::error::ProgramError>
+pub fn hopper_core::check::AccountFact::with<R>(&self, instructions: &hopper_runtime::account::AccountView<'_>, at: u16, consume: impl core::ops::function::FnOnce(&T, &hopper_core::check::IntrospectedInstruction<'_>) -> core::result::Result<R, hopper_runtime::error::ProgramError>) -> core::result::Result<R, hopper_runtime::error::ProgramError>
+pub fn hopper_core::check::AccountObservation::verify(&self, subject: &hopper_runtime::account::AccountView<'_>, proposed: &T) -> core::result::Result<(), hopper_runtime::error::ProgramError>
+pub fn hopper_core::check::AccountObservation::with_change<R>(&self, instructions: &hopper_runtime::account::AccountView<'_>, at: u16, subject: &hopper_runtime::account::AccountView<'_>, compare: impl core::ops::function::FnOnce(&T, &T) -> core::result::Result<R, hopper_runtime::error::ProgramError>) -> core::result::Result<R, hopper_runtime::error::ProgramError>
+pub fn hopper_core::check::BalanceChanges::effect(&self, ix: &hopper_core::check::IntrospectedInstruction<'_>, subject: &hopper_runtime::address::Address) -> core::option::Option<i128>
+pub fn hopper_core::check::BalanceChanges::net_before(&self, instructions: &hopper_runtime::account::AccountView<'_>, subject: &hopper_runtime::address::Address) -> core::result::Result<i128, hopper_runtime::error::ProgramError>
+pub fn hopper_core::check::CommonOriginFact::with_chain<O>(&self, instructions: &hopper_runtime::account::AccountView<'_>, at: u16, consume: impl for<'d> core::ops::function::FnOnce(hopper_core::check::VerifiedAccountFact<'d, T, hopper_core::check::VerifiedReviews<'d, U, <P as hopper_core::check::account_fact::contract::ReadChain>::Chain<'d>>>) -> core::result::Result<O, hopper_runtime::error::ProgramError>) -> core::result::Result<O, hopper_runtime::error::ProgramError>
+pub fn hopper_core::check::CommonOriginFact::with_inputs<O>(&self, instructions: &hopper_runtime::account::AccountView<'_>, body: &T, consume: impl for<'d> core::ops::function::FnOnce(hopper_core::check::VerifiedReviews<'d, U, <P as hopper_core::check::account_fact::contract::ReadChain>::Chain<'d>>) -> core::result::Result<O, hopper_runtime::error::ProgramError>) -> core::result::Result<O, hopper_runtime::error::ProgramError>
+pub fn hopper_core::check::DerivedAccountFact::with<R>(&self, instructions: &hopper_runtime::account::AccountView<'_>, at: u16, consume: impl core::ops::function::FnOnce(&T, &hopper_core::check::IntrospectedInstruction<'_>) -> core::result::Result<R, hopper_runtime::error::ProgramError>) -> core::result::Result<R, hopper_runtime::error::ProgramError>
+pub fn hopper_core::check::DerivedAccountFact::with_chain<R>(&self, instructions: &hopper_runtime::account::AccountView<'_>, at: u16, consume: impl for<'d> core::ops::function::FnOnce(hopper_core::check::VerifiedAccountFact<'d, T, <P as hopper_core::check::account_fact::contract::ReadChain>::Chain<'d>>) -> core::result::Result<R, hopper_runtime::error::ProgramError>) -> core::result::Result<R, hopper_runtime::error::ProgramError>
 pub fn hopper_core::check::InstructionsSysvar::current_index(&self) -> core::result::Result<u16, hopper_runtime::error::ProgramError>
 pub fn hopper_core::check::InstructionsSysvar::current_instruction(&self) -> core::result::Result<hopper_core::check::IntrospectedInstruction<'a>, hopper_runtime::error::ProgramError>
 pub fn hopper_core::check::InstructionsSysvar::instruction(&self, index: u16) -> core::result::Result<hopper_core::check::IntrospectedInstruction<'a>, hopper_runtime::error::ProgramError>
@@ -2502,6 +2675,8 @@ pub fn hopper_core::check::InstructionsSysvar::program_id_at(&self, index: u16) 
 pub fn hopper_core::check::IntrospectedInstruction::account(&self, index: usize) -> core::result::Result<core::option::Option<hopper_core::check::InstructionAccountMeta>, hopper_runtime::error::ProgramError>
 pub fn hopper_core::check::IntrospectedInstruction::instruction_data(&self) -> &'a [u8]
 pub fn hopper_core::check::IntrospectedInstruction::program_id(&self) -> hopper_runtime::address::Address
+pub fn hopper_core::check::JoinedAccountFact::with_chain<O>(&self, instructions: &hopper_runtime::account::AccountView<'_>, at: u16, consume: impl for<'d> core::ops::function::FnOnce(hopper_core::check::VerifiedAccountFact<'d, T, (<L as hopper_core::check::account_fact::contract::ReadChain>::Chain<'d>, <R as hopper_core::check::account_fact::contract::ReadChain>::Chain<'d>)>) -> core::result::Result<O, hopper_runtime::error::ProgramError>) -> core::result::Result<O, hopper_runtime::error::ProgramError>
+pub fn hopper_core::check::JoinedAccountFact::with_inputs<O>(&self, instructions: &hopper_runtime::account::AccountView<'_>, body: &T, consume: impl for<'d> core::ops::function::FnOnce(<L as hopper_core::check::account_fact::contract::ReadChain>::Chain<'d>, <R as hopper_core::check::account_fact::contract::ReadChain>::Chain<'d>) -> core::result::Result<O, hopper_runtime::error::ProgramError>) -> core::result::Result<O, hopper_runtime::error::ProgramError>
 pub fn hopper_core::check::check_account(account: &hopper_runtime::account::AccountView<'_>, program_id: &hopper_runtime::address::Address, disc: u8, min_size: usize) -> hopper_runtime::result::ProgramResult
 pub fn hopper_core::check::check_accounts_unique(a: &hopper_runtime::account::AccountView<'_>, b: &hopper_runtime::account::AccountView<'_>) -> hopper_runtime::result::ProgramResult
 pub fn hopper_core::check::check_accounts_unique_3(a: &hopper_runtime::account::AccountView<'_>, b: &hopper_runtime::account::AccountView<'_>, c: &hopper_runtime::account::AccountView<'_>) -> hopper_runtime::result::ProgramResult
@@ -2531,6 +2706,7 @@ pub fn hopper_core::check::fast::check_executable_fast(account: &hopper_runtime:
 pub fn hopper_core::check::fast::check_signer_fast(account: &hopper_runtime::account::AccountView<'_>) -> hopper_runtime::result::ProgramResult
 pub fn hopper_core::check::fast::check_writable_fast(account: &hopper_runtime::account::AccountView<'_>) -> hopper_runtime::result::ProgramResult
 pub fn hopper_core::check::find_and_verify_pda(account: &hopper_runtime::account::AccountView<'_>, seeds: &[&[u8]], program_id: &hopper_runtime::address::Address) -> core::result::Result<u8, hopper_runtime::error::ProgramError>
+pub fn hopper_core::check::fold_account_writes<A, E>(instructions: &hopper_runtime::account::AccountView<'_>, subject: &hopper_runtime::address::Address, initial: A, classify: impl core::ops::function::FnMut(&hopper_core::check::IntrospectedInstruction<'_>, &hopper_runtime::address::Address) -> core::option::Option<E>, apply: impl core::ops::function::FnMut(A, E) -> core::result::Result<A, hopper_runtime::error::ProgramError>) -> core::result::Result<A, hopper_runtime::error::ProgramError>
 pub fn hopper_core::check::graph::require_all_unique_accounts() -> impl core::ops::function::Fn(&hopper_core::prelude::ValidationContext<'_>) -> hopper_runtime::result::ProgramResult
 pub fn hopper_core::check::graph::require_data_min(min: usize) -> impl core::ops::function::Fn(&hopper_core::prelude::ValidationContext<'_>) -> hopper_runtime::result::ProgramResult
 pub fn hopper_core::check::graph::require_keys_equal(a: usize, b: usize) -> impl core::ops::function::Fn(&hopper_core::prelude::ValidationContext<'_>) -> hopper_runtime::result::ProgramResult
@@ -2789,6 +2965,8 @@ pub fn hopper_core::math::scale_bps(value: u64, bps: u64) -> core::result::Resul
 pub fn hopper_core::math::scale_fraction(value: u64, numerator: u64, denominator: u64) -> core::result::Result<u64, hopper_runtime::error::ProgramError>
 pub fn hopper_core::math::to_u64(val: u128) -> core::result::Result<u64, hopper_runtime::error::ProgramError>
 pub fn hopper_core::migrate::migrate_append(account: &hopper_runtime::account::AccountView<'_>, payer: &hopper_runtime::account::AccountView<'_>, program_id: &hopper_runtime::address::Address, old_layout_id: &[u8; 8], new_version: u8, new_layout_id: &[u8; 8], new_disc: u8, new_size: usize) -> hopper_runtime::result::ProgramResult
+pub fn hopper_core::placement::IndexGeometry::from_contract(scheme: &str, slots: u16, lanes: u16, mask: core::option::Option<u8>, banks: core::option::Option<&[u8]>) -> core::option::Option<Self>
+pub fn hopper_core::placement::PageGeometry::from_contract(scheme: &str, slots: u16, lanes: u16, mask: core::option::Option<u8>) -> core::option::Option<Self>
 pub fn hopper_core::prelude::Account::data(&self) -> &[u8]
 pub fn hopper_core::prelude::Account::get(&self) -> &T
 pub fn hopper_core::prelude::Account::map<U, F>(&self, f: F) -> U where F: core::ops::function::FnOnce(&T) -> U
@@ -3134,6 +3312,12 @@ pub hopper_core::accounts::explain::ContextSchema::mutation_classes: &'static [&
 pub hopper_core::accounts::explain::ContextSchema::name: &'static str
 pub hopper_core::accounts::explain::ContextSchema::policy_names: &'static [&'static str]
 pub hopper_core::accounts::explain::ContextSchema::receipts_expected: bool
+pub hopper_core::check::VerifiedAccountFact::body: &'data T
+pub hopper_core::check::VerifiedAccountFact::issuer: hopper_core::check::IntrospectedInstruction<'data>
+pub hopper_core::check::VerifiedAccountFact::parent: P
+pub hopper_core::check::VerifiedReviews::left: hopper_core::check::VerifiedAccountFact<'d, U>
+pub hopper_core::check::VerifiedReviews::origin: O
+pub hopper_core::check::VerifiedReviews::right: hopper_core::check::VerifiedAccountFact<'d, U>
 pub hopper_core::diff::ChangedRegion::length: usize
 pub hopper_core::diff::ChangedRegion::offset: usize
 pub hopper_core::invariant::InvariantDescriptor::code: u32
@@ -3182,6 +3366,8 @@ pub hopper_core::migrate::MigrationDescriptor::kind: hopper_core::migrate::Migra
 pub hopper_core::migrate::MigrationDescriptor::to_layout_id: [u8; 8]
 pub hopper_core::migrate::MigrationDescriptor::to_name: &'static str
 pub hopper_core::migrate::MigrationDescriptor::to_version: u8
+pub hopper_core::once::Location::bit: u8
+pub hopper_core::once::Location::page: u64
 pub hopper_core::policy::PolicyPackDescriptor::capabilities: &'static hopper_core::policy::CapabilitySet
 pub hopper_core::policy::PolicyPackDescriptor::description: &'static str
 pub hopper_core::policy::PolicyPackDescriptor::invariant_hints: &'static [&'static str]
@@ -3343,6 +3529,8 @@ pub mod hopper_core::invariant
 pub mod hopper_core::manifest
 pub mod hopper_core::math
 pub mod hopper_core::migrate
+pub mod hopper_core::once
+pub mod hopper_core::placement
 pub mod hopper_core::policy
 pub mod hopper_core::prelude
 pub mod hopper_core::prelude_advanced
@@ -3416,9 +3604,14 @@ pub struct hopper_core::accounts::segmented::BorrowedSegmentRegistry<'a> { .. }
 pub struct hopper_core::accounts::segmented::SegmentedAccount<'a, T: hopper_native::pod::Pod + hopper_core::account::FixedLayout + hopper_core::prelude::HopperLayout> { .. }
 pub struct hopper_core::accounts::signer::SignerAccount<'a> { .. }
 pub struct hopper_core::accounts::unchecked::UncheckedAccount<'a> { .. }
+pub struct hopper_core::check::AccountFact<T, const SOURCES: usize, R = ()> { .. }
+pub struct hopper_core::check::AccountObservation<T> { .. }
+pub struct hopper_core::check::CommonOriginFact<'a, T, const N: usize, U, const K: usize, P, V = (), M = ()>(_)
+pub struct hopper_core::check::DerivedAccountFact<'a, T, const SOURCES: usize, P, M = ()> { .. }
 pub struct hopper_core::check::InstructionAccountMeta { .. }
 pub struct hopper_core::check::InstructionsSysvar<'a> { .. }
 pub struct hopper_core::check::IntrospectedInstruction<'a> { .. }
+pub struct hopper_core::check::JoinedAccountFact<'a, T, const N: usize, L, R, M = ()> { .. }
 pub struct hopper_core::check::graph::AccountConstraint { .. }
 pub struct hopper_core::check::graph::PostMutationValidator<const N: usize> { .. }
 pub struct hopper_core::check::graph::TransactionConstraint { .. }
@@ -3480,6 +3673,9 @@ pub struct hopper_core::math::MarginRatio(pub hopper_core::math::BasisPoints)
 pub struct hopper_core::math::Price(pub hopper_core::math::I80F48)
 pub struct hopper_core::math::QuoteAmount(pub i128)
 pub struct hopper_core::migrate::MigrationDescriptor {}
+pub struct hopper_core::once::Location {}
+pub struct hopper_core::placement::BankMap { .. }
+pub struct hopper_core::placement::PageGeometry { .. }
 pub struct hopper_core::policy::CapabilitySet { .. }
 pub struct hopper_core::policy::InstructionPolicy<const N: usize> { .. }
 pub struct hopper_core::policy::PolicyPackDescriptor {}
@@ -3676,6 +3872,7 @@ pub trait hopper_core::accounts::entry::HopperIx<'a>: core::marker::Sized
 pub trait hopper_core::accounts::meta::AccountMetaProvider
 pub trait hopper_core::accounts::traits::ExplainAccount [dyn compatible]
 pub trait hopper_core::accounts::traits::ValidateAccount [dyn compatible]
+pub trait hopper_core::check::DescribeAccountFact [dyn compatible]
 pub trait hopper_core::check::graph::Validatable [dyn compatible]
 pub trait hopper_core::check::modifier::FromAccount<'a>: core::marker::Sized
 pub trait hopper_core::check::modifier::HasView<'a> [dyn compatible]
@@ -3715,6 +3912,7 @@ pub trait hopper_core::segment_map::SegmentMap
 pub type hopper_core::abi::Token = hopper_core::abi::TokenAccount
 pub type hopper_core::account::SegmentId = [u8; 4]
 pub type hopper_core::account::registry::SegmentId = [u8; 4]
+pub type hopper_core::check::AccountFactWithRoles<T, const N: usize> = hopper_core::check::AccountFact<T, N, [hopper_core::check::FactRole; N]>
 pub type hopper_core::check::graph::InstructionTag = u8
 pub type hopper_core::check::graph::PostMutationFn = fn(&[hopper_runtime::account::AccountView<'_>], &hopper_runtime::address::Address) -> hopper_runtime::result::ProgramResult
 pub type hopper_core::check::graph::ValidateFn = fn(&hopper_core::prelude::ValidationContext<'_>) -> hopper_runtime::result::ProgramResult

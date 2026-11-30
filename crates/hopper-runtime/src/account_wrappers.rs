@@ -100,6 +100,10 @@ impl<'info> core::ops::Deref for Signer<'info> {
 /// `load::<T>()` (which verifies the header, discriminator, version,
 /// and wire fingerprint). Field access is through `get()` / `get_mut()`
 /// which return typed references into the borrowed account data.
+///
+/// Binding checks ownership and layout. Each fresh typed borrow checks the
+/// current layout again. Keep the guard returned by `get()` or `get_mut()`
+/// across related field accesses to share one validation.
 #[repr(transparent)]
 pub struct Account<'info, T: crate::layout::LayoutContract + crate::Pod> {
     inner: &'info AccountView<'info>,
@@ -175,7 +179,8 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> Account<'info, T> {
     where
         F: FnOnce(&T) -> Result<R, crate::error::ProgramError>,
     {
-        self.inner.with::<T, R, F>(f)
+        let account = self.load()?;
+        f(&*account)
     }
 
     /// Borrow the typed layout for writing.
@@ -204,7 +209,8 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> Account<'info, T> {
     where
         F: FnOnce(&mut T) -> Result<R, crate::error::ProgramError>,
     {
-        self.inner.with_mut::<T, R, F>(f)
+        let mut account = self.load_mut()?;
+        f(&mut *account)
     }
 }
 
@@ -985,6 +991,29 @@ mod resolver_tests {
         // SAFETY: `raw` points to the RuntimeAccount header initialized above.
         let backend = unsafe { NativeAccountView::new_unchecked(raw) };
         (backing, AccountView::from_backend(backend))
+    }
+
+    #[test]
+    fn bound_account_checks_the_current_layout_on_each_borrow() {
+        let (_backing, account) = make_account(VaultV2::SIZE, PROGRAM_A);
+        crate::layout::init_header::<VaultV1>(&mut account.try_borrow_mut().unwrap()).unwrap();
+        let bound = Account::<VaultV1>::try_new(&account, &PROGRAM_A).unwrap();
+        bound.get_mut().unwrap().balance = 27u64.to_le_bytes();
+        assert_eq!(bound.get().unwrap().balance, 27u64.to_le_bytes());
+
+        // Migrate in place. The allocation is large enough for either type.
+        crate::layout::init_header::<VaultV2>(&mut account.try_borrow_mut().unwrap()).unwrap();
+        assert!(matches!(
+            bound.get(),
+            Err(crate::ProgramError::InvalidAccountData)
+        ));
+        assert!(matches!(
+            bound.get_mut(),
+            Err(crate::ProgramError::InvalidAccountData)
+        ));
+        assert!(account.load_validated::<VaultV1>().is_err());
+        assert!(account.load_mut_validated::<VaultV1>().is_err());
+        assert!(account.load::<VaultV2>().is_ok());
     }
 
     #[test]

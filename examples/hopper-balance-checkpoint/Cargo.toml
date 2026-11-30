@@ -1,0 +1,19 @@
+[package]
+name = "hopper-balance-checkpoint"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Checkpoint a wallet's canonical SPL token balance in a logical record"
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+generic-seeds = []
+
+[dependencies]
+hopper = { path = "../..", package = "hopper-lang", default-features = false, features = ["proc-macros"] }
+
+[lints]
+workspace = true

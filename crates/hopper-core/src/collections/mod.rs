@@ -78,9 +78,9 @@ pub(crate) const fn assert_zero_copy_element<
 // Every collection above is a zero-copy overlay on account bytes, and
 // account bytes are attacker-writable between instructions: lengths,
 // heads, counts, and free lists are all UNTRUSTED INPUT every time a
-// handler touches them. The Batch 3 audit found five point instances of
-// the same root cause (trusted stored metadata → out-of-bounds access
-// or panic); this harness generalizes the fix into a standing property:
+// handler touches them. Trusting stored metadata leads to an
+// out-of-bounds access or a panic, so this harness holds every
+// collection to a standing property:
 //
 //   For ARBITRARY buffer contents and ANY sequence of API calls, every
 //   collection either succeeds within bounds or returns a clean `Err`,

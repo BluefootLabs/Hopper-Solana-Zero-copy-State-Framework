@@ -589,11 +589,16 @@ pub(crate) mod touch_log {
     /// Record a whole-account footprint as a `(0, data_len)` entry.
     #[inline]
     pub(crate) fn record_account(key: &Address, data_len: u32, kind: AccessKind) {
+        record_range(key, 0, data_len, kind);
+    }
+
+    #[inline]
+    pub(crate) fn record_range(key: &Address, offset: u32, size: u32, kind: AccessKind) {
         let borrow = SegmentBorrow {
             key_fp: address_fingerprint(key),
             key: *key,
-            offset: 0,
-            size: data_len,
+            offset,
+            size,
             kind,
         };
         record(&borrow);

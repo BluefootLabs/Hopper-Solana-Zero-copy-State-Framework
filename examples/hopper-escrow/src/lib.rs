@@ -3,6 +3,8 @@
 #![cfg_attr(not(target_os = "solana"), allow(dead_code))]
 use hopper::prelude::*;
 use hopper::token::{CloseAccount, InitializeAccount3, TransferChecked, TOKEN_PROGRAM_ID};
+#[cfg(test)]
+mod source_calls;
 mod state;
 mod validation;
 pub use state::{Escrow, EscrowFields};
@@ -62,7 +64,7 @@ pub struct Take<'info> {
     #[account(mut)]
     pub maker_receive: UncheckedAccount<'info>,
     #[account(mut)]
-    pub maker_refund: UncheckedAccount<'info>,
+    pub maker_refund: Option<UncheckedAccount<'info>>,
     pub token_program: UncheckedAccount<'info>,
 }
 #[derive(Accounts)]
@@ -149,7 +151,7 @@ mod escrow_program {
     pub fn take(ctx: Ctx<Take>, amount_offered: u64, amount_wanted: u64) -> ProgramResult {
         let a = &ctx.accounts;
         verify_program(a.token_program.as_account())?;
-        distinct(&[
+        let participants = [
             a.taker.key(),
             a.maker.key(),
             a.escrow.key(),
@@ -160,8 +162,11 @@ mod escrow_program {
             a.taker_receive.key(),
             a.taker_source.key(),
             a.maker_receive.key(),
-            a.maker_refund.key(),
-        ])?;
+        ];
+        distinct(&participants)?;
+        if let Some(account) = &a.maker_refund {
+            hopper::hopper_require!(!participants.contains(&account.key()), AliasedAccount);
+        }
         let state = *a.escrow.get()?;
         hopper::hopper_require!(
             amount_offered == state.amount_offered.get()
@@ -177,6 +182,7 @@ mod escrow_program {
             true,
         )?;
         hopper::hopper_require!(balance >= amount_offered, AmountMismatch);
+        let refund = hopper::guards::account_when(a.maker_refund, balance > amount_offered)?;
         token_balance(
             a.taker_receive.as_account(),
             a.mint_a.key(),
@@ -195,12 +201,9 @@ mod escrow_program {
             a.maker.key(),
             false,
         )?;
-        token_balance(
-            a.maker_refund.as_account(),
-            a.mint_a.key(),
-            a.maker.key(),
-            false,
-        )?;
+        if let Some(account) = &a.maker_refund {
+            token_balance(account.as_account(), a.mint_a.key(), a.maker.key(), false)?;
+        }
         // All data borrows end before CPI. Any later failure rolls back payment.
         TransferChecked {
             from: a.taker_source.as_account(),
@@ -224,11 +227,11 @@ mod escrow_program {
         }
         .invoke_signed_strict(&signers)?;
         // Donations do not alter the quote or strand the vault.
-        if balance > amount_offered {
+        if let Some(refund) = refund {
             TransferChecked {
                 from: a.vault.as_account(),
                 mint: a.mint_a.as_account(),
-                to: a.maker_refund.as_account(),
+                to: refund.as_account(),
                 authority: a.vault_authority.as_account(),
                 amount: balance - amount_offered,
                 decimals: decimals_a,

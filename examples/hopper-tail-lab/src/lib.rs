@@ -174,20 +174,16 @@ impl<'info> UpdateNote<'info> {
         hopper::hopper_require!(!body.is_empty(), EmptyBody);
         bump_note_revision(&self.note)?;
 
-        // Each setter edits its own field in place: the label's suffix
-        // (reviewers and body) moves once, then the body is replaced.
         let mut data = self.note.as_account().try_borrow_mut()?;
-        TailNote::set_label(&mut data, label.as_str()?)?;
-        TailNote::set_body(&mut data, body.as_str()?)
+        replace_note_text(&mut data, label.as_str()?, body.as_str()?)
     }
 
     pub fn add_reviewer(&self, reviewer: Address) -> ProgramResult {
         bump_note_revision(&self.note)?;
 
-        // In place: the body behind the reviewers moves by 32 bytes; it is
-        // never read, decoded, or re-encoded.
+        // An insertion shifts the encoded body by one address.
         let mut data = self.note.as_account().try_borrow_mut()?;
-        TailNote::push_unique_reviewer(&mut data, reviewer).map(|_| ())
+        insert_reviewer(&mut data, reviewer)
     }
 }
 
@@ -260,6 +256,16 @@ pub fn rewrite_note_data(data: &mut [u8], label: &str, body: &str) -> ProgramRes
     let fixed = TailNote::overlay_mut(&mut data[HopperHeader::SIZE..TailNote::TAIL_PREFIX_OFFSET])?;
     fixed.revision.checked_add_assign(1)?;
 
+    replace_note_text(data, label, body)
+}
+
+#[cfg(not(feature = "bench-sequential-rewrite"))]
+fn replace_note_text(data: &mut [u8], label: &str, body: &str) -> ProgramResult {
+    TailNoteTail::set_label_and_body(data, label, body)
+}
+
+#[cfg(feature = "bench-sequential-rewrite")]
+fn replace_note_text(data: &mut [u8], label: &str, body: &str) -> ProgramResult {
     TailNote::set_label(data, label)?;
     TailNote::set_body(data, body)
 }
@@ -268,7 +274,22 @@ pub fn add_reviewer_data(data: &mut [u8], reviewer: Address) -> ProgramResult {
     let fixed = TailNote::overlay_mut(&mut data[HopperHeader::SIZE..TailNote::TAIL_PREFIX_OFFSET])?;
     fixed.revision.checked_add_assign(1)?;
 
-    TailNote::push_unique_reviewer(data, reviewer).map(|_| ())
+    insert_reviewer(data, reviewer)
+}
+
+#[inline]
+fn insert_reviewer(data: &mut [u8], reviewer: Address) -> ProgramResult {
+    #[cfg(feature = "bench-separate-lookup")]
+    {
+        if !TailNote::reviewers(data)?.contains(&reviewer) {
+            TailNote::push_reviewer(data, reviewer)?;
+        }
+        Ok(())
+    }
+    #[cfg(not(feature = "bench-separate-lookup"))]
+    {
+        TailNote::push_unique_reviewer(data, reviewer).map(|_| ())
+    }
 }
 
 pub fn initialize_blob_data(
@@ -333,6 +354,125 @@ fn bump_note_revision(note: &Account<'_, TailNote>) -> ProgramResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[hopper::account(discriminator = 23, version = 1)]
+    pub struct CaptionedBytes<'a> {
+        pub tag: u8,
+        pub caption: String<'a, 8>,
+        pub image: TailBytes<'a>,
+    }
+
+    #[hopper::account(discriminator = 24, version = 1)]
+    pub struct ReviewQueue<'a> {
+        pub tag: u8,
+        pub flags: Vec<'a, bool, 2>,
+        pub reviewers: Vec<'a, Address, 2>,
+        pub payload: TailBytes<'a>,
+    }
+
+    #[test]
+    fn unique_appends_preserve_capacity_duplicate_and_validation_semantics() {
+        let alice = Address::new([1; 32]);
+        let bob = Address::new([2; 32]);
+        let mut data = [0; ReviewQueue::space_for_tail(3)];
+        ReviewQueue::tail_write(
+            &mut data,
+            &ReviewQueueTail {
+                flags: HopperVec::from_slice(&[true]).unwrap(),
+                reviewers: HopperVec::from_slice(&[alice]).unwrap(),
+                payload: TailBytes::new(&[8, 9, 10]),
+            },
+        )
+        .unwrap();
+        assert_eq!(ReviewQueue::push_unique_flag(&mut data, false), Ok(true));
+        assert_eq!(ReviewQueue::push_unique_reviewer(&mut data, bob), Ok(true));
+        assert_eq!(ReviewQueue::reviewers(&data).unwrap(), &[alice, bob]);
+        assert_eq!(ReviewQueue::payload(&data).unwrap().as_bytes(), &[8, 9, 10]);
+        let before = data;
+        assert_eq!(ReviewQueue::push_unique_flag(&mut data, true), Ok(false));
+        assert_eq!(
+            ReviewQueue::push_unique_reviewer(&mut data, alice),
+            Ok(false)
+        );
+        assert!(ReviewQueue::push_unique_reviewer(&mut data, Address::new([3; 32])).is_err());
+        assert_eq!(data, before);
+        data[ReviewQueue::TAIL_PREFIX_OFFSET + 4 + 2] = 7;
+        let before = data;
+        assert!(ReviewQueue::push_unique_reviewer(&mut data, alice).is_err());
+        assert_eq!(data, before);
+    }
+
+    #[test]
+    fn paired_note_edits_match_the_live_bytes_of_both_setters() {
+        let owner = Address::new([7; 32]);
+        for reviewers in [&[][..], &[owner][..], &[owner; 4][..]] {
+            for old_label in ["", "a", "label"] {
+                for new_label in ["", "x", "📚books"] {
+                    for new_body in ["", "old body", "a longer replacement"] {
+                        let mut data = [0xA5; TailNote::space_for_tail(NOTE_BODY_MAX)];
+                        initialize_note_data(&mut data, owner, old_label, "old body", reviewers)
+                            .unwrap();
+                        let mut sequential = data;
+                        TailNote::set_label(&mut sequential, new_label).unwrap();
+                        TailNote::set_body(&mut sequential, new_body).unwrap();
+                        let before = data;
+                        TailNoteTail::set_label_and_body(&mut data, new_label, new_body).unwrap();
+                        let end = TailNote::TAIL_PREFIX_OFFSET
+                            + 4
+                            + 2
+                            + new_label.len()
+                            + 2
+                            + 32 * reviewers.len()
+                            + new_body.len();
+                        assert_eq!(data[..end], sequential[..end]);
+                        assert_eq!(data[end..], before[end..]);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn paired_note_edit_checks_only_final_capacity_and_rejects_before_writing() {
+        let owner = Address::new([7; 32]);
+        let mut data = [0; TailNote::space_for_tail(NOTE_BODY_MAX)];
+        initialize_note_data(&mut data, owner, "x", "abcdefgh", &[owner]).unwrap();
+        let used = TailNote::TAIL_PREFIX_OFFSET + 4 + 3 + 34 + 8;
+        let data = &mut data[..used];
+        assert!(TailNote::set_label(data, "abcdefgh").is_err());
+        TailNoteTail::set_label_and_body(data, "abcdefgh", "x").unwrap();
+        assert_eq!(TailNote::reviewers(data).unwrap(), &[owner]);
+        assert_eq!(TailNote::body(data).unwrap().as_str().unwrap(), "x");
+        let before = data.to_vec();
+        assert!(TailNoteTail::set_label_and_body(data, "abcdefgh", "too long").is_err());
+        assert!(TailNoteTail::set_label_and_body(data, &"a".repeat(33), "").is_err());
+        assert_eq!(data, before.as_slice());
+
+        // An invalid reviewer count is rejected even when the replacement is smaller.
+        data[TailNote::TAIL_PREFIX_OFFSET + 4 + 10] = 5;
+        let before = data.to_vec();
+        assert!(TailNoteTail::set_label_and_body(data, "", "").is_err());
+        assert_eq!(data, before.as_slice());
+    }
+
+    #[test]
+    fn paired_binary_edit_accepts_arbitrary_bytes_with_no_middle_fields() {
+        let mut data = [0; CaptionedBytes::space_for_tail(4)];
+        CaptionedBytes::tail_write(
+            &mut data,
+            &CaptionedBytesTail {
+                caption: HopperString::from_str("old").unwrap(),
+                image: TailBytes::new(&[1]),
+            },
+        )
+        .unwrap();
+        CaptionedBytesTail::set_caption_and_image(&mut data, "é", &[0xff, 0, 0xfe]).unwrap();
+        assert_eq!(CaptionedBytes::caption(&data).unwrap(), "é");
+        assert_eq!(
+            CaptionedBytes::image(&data).unwrap().as_bytes(),
+            &[0xff, 0, 0xfe]
+        );
+    }
 
     #[test]
     fn note_roundtrips_bounded_fields_and_final_text_tail() {

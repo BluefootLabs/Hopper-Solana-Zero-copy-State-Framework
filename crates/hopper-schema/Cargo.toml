@@ -19,8 +19,11 @@ name = "hopper_schema"
 [dependencies]
 hopper-core = { workspace = true }
 hopper-runtime = { workspace = true }
+serde = { version = "1", optional = true, default-features = false, features = ["alloc", "derive"] }
+serde_json = { version = "1", optional = true, default-features = false, features = ["alloc"] }
 
 [features]
+fact-json = ["dep:serde", "dep:serde_json"]
 default = ["receipt", "policy"]
 receipt = ["hopper-core/receipt"]
 policy = ["hopper-core/policy"]

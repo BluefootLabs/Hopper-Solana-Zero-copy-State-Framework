@@ -12,6 +12,7 @@ crate-type = ["cdylib", "lib"]
 hopper = { path = "../..", package = "hopper-lang", default-features = false, features = ["proc-macros"] }
 
 [dev-dependencies]
+serde_json = "1"
 solana-client = "=4.2.1"
 solana-keypair = "=3.1.2"
 solana-pubkey = "=4.2.1"
