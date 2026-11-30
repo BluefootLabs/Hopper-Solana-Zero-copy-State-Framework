@@ -13,6 +13,10 @@ the framework macros, token batches, fallible PDA search, hook parser, and
 token payout receipts. All 28 versioned docs.rs pages responded successfully.
 The unchanged builtins package remains available.
 
+## Which version am I using?
+
+On November 27, 2026, the crates.io indexes for `hopper-lang`, `hopper-runtime`, `hopper-derive`, and `hopper-cli` each listed 0.5.0 as the newest published version. The framework checkout declares 0.6.0. The `hopper-zero-copy-v1` label in generated Solana IDLs identifies the account serialization format. Likewise, `version = 1` on an account declaration versions that account layout. [Framework registry history](https://index.crates.io/ho/pp/hopper-lang) · [CLI registry history](https://index.crates.io/ho/pp/hopper-cli)
+
 ## Programs and token operations
 
 The release includes shared SPL Token and Token-2022 builders, multisig

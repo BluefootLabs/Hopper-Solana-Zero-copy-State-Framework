@@ -594,7 +594,7 @@ fences on every generated layout:
 
 All four fire at type-check time. Malformed layouts never reach link.
 
-### Const-generic `TypedSegment<T, const OFFSET: u32>` (audit innovation item)
+### Const-generic `TypedSegment<T, const OFFSET: u32>`
 
 New [crates/hopper-runtime/src/segment.rs](../crates/hopper-runtime/src/segment.rs)
 introduces a zero-sized `TypedSegment` marker that bakes both the overlay
@@ -604,10 +604,10 @@ take such a marker and lower to `ptr + literal_offset` SBF with a literal
 size bounds check. A compile-time `const _: ()` proves the marker is
 zero-sized so passing it around is free.
 
-### Coordination with live borrow state (audit appendix)
+### Coordination with live borrow state
 
 Three Hopper-runtime regression tests lock in the cross-path coordination
-the audit wanted proven:
+the review wanted proven:
 
 - `live_load_blocks_segment_mut`. `account.load::<T>()` + subsequent
   `segment_mut` rejected via the native state byte.
@@ -623,7 +623,7 @@ that fails loudly if the coordination breaks.
 
 ---
 
-# Post-Audit Closure
+# Review closure
 
 **Last focused verification refresh: 2026-05-25.** Current proof lanes are
 listed in the Verification section; avoid treating this document as a frozen
@@ -631,11 +631,11 @@ workspace-wide test-count snapshot.
 
 This section enumerates every item in the April 2026 internal safety review
 and points at the source-of-truth closure in the current tree. It is
-the ground truth the audit will be compared against on re-review.
+the ground truth for a re-review.
 
 ## Must-fix (5 of 5. DONE)
 
-| # | Audit item | Closure |
+| # | Review item | Closure |
 |---|---|---|
 | M1 | Reject malformed duplicate-account indices | `crates/hopper-native/src/raw_input.rs:16-47, 183-207` (`malformed_duplicate_marker`, and `take_duplicate`'s trap on any forward/self-ref, the one duplicate path every materializing walk shares); `lazy.rs:182-183` and `lazy.rs:399` mirror it for the lazy parse; D3 fuzz target continuously adversarial-tests the invariant |
 | M2 | RAII segment leases | `crates/hopper-runtime/src/segment_lease.rs` (`SegmentLease`/`SegRef`/`SegRefMut` with `Drop`); integrated into `Frame::segment_ref`/`segment_mut` at `crates/hopper-core/src/frame/mod.rs:207-300`; regression tests in `trust_tests.rs` |
@@ -645,7 +645,7 @@ the ground truth the audit will be compared against on re-review.
 
 ## Should-fix (4 of 4. DONE)
 
-| # | Audit item | Closure |
+| # | Review item | Closure |
 |---|---|---|
 | S1 | Address fingerprint collision safety | `crates/hopper-runtime/src/segment_borrow.rs:45-67`. fast-path 8-byte compare + full-address fallback at line 197, 212-213 |
 | S2 | Retire `Projectable`/`SafeProjectable` split | `crates/hopper-native/Cargo.toml` `legacy-projectable` feature; `SafeProjectable` marked Tier-C; `ZeroCopy` is the unified modern surface |
@@ -654,7 +654,7 @@ the ground truth the audit will be compared against on re-review.
 
 ## Structural (3 of 4 DONE; 1 deferred with rationale below)
 
-| # | Audit item | Status |
+| # | Review item | Status |
 |---|---|---|
 | ST1 | Unify trait model -> `ZeroCopy` -> `WireLayout` -> `AccountLayout` | **DONE**. `crates/hopper-runtime/src/zerocopy.rs` defines the three-tier stack; blanket impls make every `LayoutContract` automatically an `AccountLayout` |
 | ST2 | Declarative account constraints | **DONE (parser + validation + lifecycle)**. `crates/hopper-macros-proc/src/context.rs` parses `init/init_if_needed/zero/close/realloc/realloc_payer/realloc_zero/payer/space/seeds/bump/has_one/owner/address/constraint`, emits ordered validation, and generates lifecycle helpers. `Signer<'info>`, `Account<'info, T>`, and the other public typed wrappers are shipped; they are not deferred work. |
@@ -663,16 +663,16 @@ the ground truth the audit will be compared against on re-review.
 
 ## DX (1 of 4 DONE; 3 documented)
 
-| # | Audit item | Status |
+| # | Review item | Status |
 |---|---|---|
 | DX1 | End-to-end `build/test/deploy` CLI | **DONE**. `tools/hopper-cli/src/cmd/lifecycle.rs:86-246` |
 | DX2 | Cleaner generated access surfaces | **DONE**. `#[hopper::state]` now emits `{FIELD}_ABS_OFFSET: u32` inherent consts that fold `HEADER_LEN + offset`; callers pass them to typed-segment escapes directly without arithmetic boilerplate. Regression tests at `examples/hopper-proc-vault/src/lib.rs:abs_offset_tests` |
 | DX3 | Authored-source output pipeline | **DONE for the shipped Rust-authoring path**. Source-derived manifest emission feeds IDL, Codama, schema, and client outputs through `hopper compile --emit`. This is not a claim that Hopper implements a separate authored programming language. |
-| DX4 | Canonical account/context syntax with full PDA/init/realloc/close/payer/space | **DONE via ST2 closure**. every audit-listed attribute now lowers through `#[hopper::context]` |
+| DX4 | Canonical account/context syntax with full PDA/init/realloc/close/payer/space | **DONE via ST2 closure**. every attribute the review listed now lowers through `#[hopper::context]` |
 
 ## Docs and tests (2 of 4 DONE; 2 documented)
 
-| # | Audit item | Status |
+| # | Review item | Status |
 |---|---|---|
 | D1 | Canonical unsafe-invariants document | **DONE**. this file |
 | D2 | Compile-fail coverage | **DONE**. Run `cargo test --test ui --features proc-macros --locked` and `cargo test -p hopper-trybuild --locked`. The dated 2026-08-16 source snapshot contains 17 root fail fixtures plus 14 fail and 6 pass trybuild fixtures; the commands, not the rolling counts, are the release evidence. |
@@ -681,7 +681,7 @@ the ground truth the audit will be compared against on re-review.
 
 ## Innovations (5 of 5 DONE)
 
-| # | Audit innovation | Status |
+| # | Proposed addition | Status |
 |---|---|---|
 | I1 | Borrow stack with typed leases | **DONE**. `SegmentLease` / `SegRef` / `SegRefMut` RAII stack in `crates/hopper-runtime/src/segment_lease.rs` |
 | I2 | Generated typed-segment tokens everywhere | **DONE**. `{FIELD}_OFFSET`, `{FIELD}_ABS_OFFSET`, `{FIELD}_SIZE`, `{FIELD}_TYPE` const emission from `#[hopper::state]`; `#[hopper::context]` consumes both |
@@ -691,7 +691,7 @@ the ground truth the audit will be compared against on re-review.
 
 ## Follow-up design closure
 
-On top of the original audit, a follow-up design pass called for the
+On top of the original review, a follow-up design pass called for the
 Jiminy-replacement safety surface, the `hopper verify` ABI-integrity command,
 and client-side layout verification. All three are now in-tree:
 
@@ -702,7 +702,7 @@ and client-side layout verification. All three are now in-tree:
 | `require_keys_eq!` / `require_keys_neq!` (Jiminy-familiar) | `crates/hopper-runtime/src/lib.rs` |
 | `require_gte!` / `require_gt!` | `crates/hopper-runtime/src/lib.rs` |
 | `check_signer` / `check_owner` / `check_writable` free fns | `crates/hopper-core/src/check/mod.rs` (pre-existing) |
-| `check_program(account, program_id)` free fn | `crates/hopper-core/src/check/mod.rs` (added post-audit) |
+| `check_program(account, program_id)` free fn | `crates/hopper-core/src/check/mod.rs` (added after the review) |
 | `checked_mul_div` / `checked_mul_div_ceil` safe math | `crates/hopper-core/src/math/mod.rs` (pre-existing) |
 | `hopper verify` CLI | `tools/hopper-cli/src/cmd/verify.rs` (manifest integrity + binary scan) |
 | `#[used]` `LAYOUT_ID` anchor | `crates/hopper-macros-proc/src/state.rs` emits per-layout static |
@@ -713,29 +713,29 @@ and client-side layout verification. All three are now in-tree:
 | Token CPI signer-pre-check default | `crates/hopper-runtime/src/token.rs` - `Transfer`/`MintTo`/`Burn`/`CloseAccount`/`Approve`/`Revoke` `invoke()` runs `require_authority_signed_direct` before the CPI so a missing signer surfaces `MissingRequiredSignature` instead of an opaque CPI error |
 | SPL `*Checked` builders (Token-2022 extension safety) | `crates/hopper-runtime/src/token.rs` - `TransferChecked` (idx 12), `ApproveChecked` (idx 13), `MintToChecked` (idx 14), `BurnChecked` (idx 15) carry a `decimals: u8` byte the SPL token program validates against the mint's stored decimals. Every `invoke()` applies the same signer pre-check. 7 wire-format regression tests lock the byte layout |
 | Deprecation of unchecked token builders | `crates/hopper-runtime/src/token.rs` + `crates/hopper-solana/src/typed_cpi.rs` - `Transfer`, `MintTo`, `Burn`, `Approve` structs and their `token_*` wrapper functions marked `#[deprecated(note = "use *Checked for Token-2022 safety")]`. New `token_transfer_checked`, `token_transfer_checked_signed`, `token_mint_to_checked`, `token_mint_to_checked_signed`, `token_burn_checked`, `token_burn_checked_signed`, `token_approve_checked` free functions expose the safe path in `hopper-solana` |
-| Typed-context validation binding (audit final-API Step 7) | `crates/hopper-macros-proc/src/program.rs::handler_invocation` emits `<ContextSpec>::bind(ctx)?` or `bind_with_args(...)` for typed `Ctx<Spec>` handlers before calling their body. Binding performs the checks declared by that context. Raw `&mut Context` handlers receive the raw context and own their validation, regardless of the `strict` intent flag. |
-| Sealed `ZeroCopy` trait (audit final-API Step 5) | `crates/hopper-runtime/src/zerocopy.rs::__sealed::HopperZeroCopySealed` gates the blanket `ZeroCopy` impl. Every Hopper-authored surface stamps the seal: `#[hopper::pod]`, `#[hopper::state]`, `hopper_layout!` (both forms), and every primitive wire type (`Wire{U,I}{8,16,32,64,128}`, `WireBool`, `TypedAddress<T>`, `UntypedAddress`, `AccountHeader`, `SegmentDescriptor`, `Address`, plus the `u8`/`u64`/`[u8; N]` framework primitives). A user bypassing the macros with a bare `unsafe impl Pod for Foo` does not pick up `ZeroCopy` automatically. They would have to explicitly name the doc-hidden `__sealed::HopperZeroCopySealed` path, which signals the opt-out is deliberate |
+| Typed-context validation binding | `crates/hopper-macros-proc/src/program.rs::handler_invocation` emits `<ContextSpec>::bind(ctx)?` or `bind_with_args(...)` for typed `Ctx<Spec>` handlers before calling their body. Binding performs the checks declared by that context. Raw `&mut Context` handlers receive the raw context and own their validation, regardless of the `strict` intent flag. |
+| Sealed `ZeroCopy` trait | `crates/hopper-runtime/src/zerocopy.rs::__sealed::HopperZeroCopySealed` gates the blanket `ZeroCopy` impl. Every Hopper-authored surface stamps the seal: `#[hopper::pod]`, `#[hopper::state]`, `hopper_layout!` (both forms), and every primitive wire type (`Wire{U,I}{8,16,32,64,128}`, `WireBool`, `TypedAddress<T>`, `UntypedAddress`, `AccountHeader`, `SegmentDescriptor`, `Address`, plus the `u8`/`u64`/`[u8; N]` framework primitives). A user bypassing the macros with a bare `unsafe impl Pod for Foo` does not pick up `ZeroCopy` automatically. They would have to explicitly name the doc-hidden `__sealed::HopperZeroCopySealed` path, which signals the opt-out is deliberate |
 | Canonical segment-access path documented | `crates/hopper-runtime/src/context.rs` - rustdoc table on `Context::segment_ref` points callers to `segment_ref_typed` as the compile-time-offset canonical; runtime-offset variant stays available for dynamic iteration |
-| Compile-proven borrow-guard constraint (audit Finding 2) | `HopperRefOnly` in `crates/hopper-runtime/src/ref_only.rs` is a sealed marker trait implemented only by `Ref`, `RefMut`, `SegRef`, `SegRefMut`. An API bounded by `G: HopperRefOnly` rejects naked `&T` / `&mut T` at compile time. The seal lives in a private `sealed` module so downstream crates cannot stamp the marker onto arbitrary types. Closure test: `tests/compile_fail/ref_only_rejects_raw_ref.rs` captures rustc's `error[E0277]: the trait bound '&mut u64: HopperRefOnly' is not satisfied` verbatim |
+| Compile-proven borrow-guard constraint | `HopperRefOnly` in `crates/hopper-runtime/src/ref_only.rs` is a sealed marker trait implemented only by `Ref`, `RefMut`, `SegRef`, `SegRefMut`. An API bounded by `G: HopperRefOnly` rejects naked `&T` / `&mut T` at compile time. The seal lives in a private `sealed` module so downstream crates cannot stamp the marker onto arbitrary types. Closure test: `tests/compile_fail/ref_only_rejects_raw_ref.rs` captures rustc's `error[E0277]: the trait bound '&mut u64: HopperRefOnly' is not satisfied` verbatim |
 | Policy-driven zero-copy runtime (`strict` / `sealed` / `raw`) | `HopperProgramPolicy` in `crates/hopper-runtime/src/policy.rs` ships three named modes (`STRICT`, `SEALED`, `RAW`) plus custom lever-by-lever overrides. `#[hopper::program(strict)]` / `(raw)` / `(sealed)` / `(allow_unsafe = false, ...)` parses the attribute in `crates/hopper-macros-proc/src/program.rs::parse_program_policy` and emits `pub const HOPPER_PROGRAM_POLICY: HopperProgramPolicy = ...;` inside the module. When `allow_unsafe = false`, every handler gets `#[deny(unsafe_code)]` unless it opts back in via `#[instruction(N, unsafe_memory)]`, per-handler const `<HANDLER>_POLICY: HopperInstructionPolicy` captures the override. Three-mode demonstration: `examples/hopper-policy-vault/src/lib.rs` with compile-time `assert!` blocks that lock the emitted constants to the named policies |
-| Canonical raw-pointer escape hatch on `Context` | `crates/hopper-runtime/src/context.rs::Context::as_mut_ptr` and `as_ptr` expose the explicit `unsafe fn` / safe-to-obtain pointer primitive the audit names. `as_mut_ptr` requires `require_writable`; `as_ptr` requires `check_borrow`. Both yield pointers into the loader-provided per-account buffer, transferring alias-safety to the caller as documented. Exercised by `examples/hopper-policy-vault::raw_vault::raw_pointer_reset`, which writes directly to a field at a compile-computed offset in raw mode |
+| Canonical raw-pointer escape hatch on `Context` | `crates/hopper-runtime/src/context.rs::Context::as_mut_ptr` and `as_ptr` expose the explicit `unsafe fn` / safe-to-obtain pointer primitive the review names. `as_mut_ptr` requires `require_writable`; `as_ptr` requires `check_borrow`. Both yield pointers into the loader-provided per-account buffer, transferring alias-safety to the caller as documented. Exercised by `examples/hopper-policy-vault::raw_vault::raw_pointer_reset`, which writes directly to a field at a compile-computed offset in raw mode |
 | Explicit token-authority pre-checks (`enforce_token_checks` is intent) | `crates/hopper-runtime/src/token.rs::require_token_authority` compares the token account's owner field at bytes `[32..64]` with the authority address; mismatch returns `IncorrectAuthority`. It does not establish token-program ownership, validate the complete layout, or check signer privilege. `TransferChecked`, `BurnChecked`, and `ApproveChecked` call it from `invoke_strict()` and `invoke_signed_strict()`. The direct strict methods also require signer privilege and return `MissingRequiredSignature` when absent. Signed strict methods pass PDA seeds for CPI runtime validation. The policy constant does not insert these calls. Owner-specific strict methods do not cover every valid delegate or multisig operation. The existing token-authority tests cover matching owner, mismatch, and short buffer cases. |
 
-## Audit Provability
+## Proving the review's invariants
 
-The three audit findings that remained open after the enforcement pass asked for invariants that are proven as well as enforced. Each row below names the exact file the auditor greps, what they see, and the compile-time failure mode a bypass produces:
+The three review findings that remained open after the enforcement pass asked for invariants that are proven as well as enforced. Each row below names the exact file the auditor greps, what they see, and the compile-time failure mode a bypass produces:
 
-| Audit finding | Grep target | What an auditor sees | Bypass failure mode |
+| Review finding | Grep target | What an auditor sees | Bypass failure mode |
 |---|---|---|---|
 | F1: provable single access path | `AccountView.*data_ptr_unchecked\|borrow_unchecked` | Every slice-returning accessor on `hopper_native::AccountView` is `pub unsafe fn` (`borrow_unchecked`, `borrow_unchecked_mut`) or explicitly low-level raw pointer (`data_ptr_unchecked`) consumed by same-crate internals and the documented raw-pointer escape hatches in `hopper-runtime`. Safe paths (`try_borrow`, `try_borrow_mut`, `segment_ref`, `segment_mut`) return `Ref` / `RefMut` with native borrow-state tracking | Any call to `borrow_unchecked*` requires an `unsafe` block visible in the caller's source; obtaining a raw pointer is spelled `_unchecked` and dereferencing it remains unsafe |
 | F2: compile-proven borrow safety | `HopperRefOnly` | Eight impls total (four sealed-trait impls, four marker-trait impls), all visible in `crates/hopper-runtime/src/ref_only.rs`. No macro expansion, no derive. The compile-fail fixture `tests/compile_fail/ref_only_rejects_raw_ref.rs` is the end-to-end proof | Raw reference at the call site: `error[E0277]: the trait bound '&mut u64: HopperRefOnly' is not satisfied` |
 | F3: entrypoint and execution | Compiled program fixtures | Exact source and ELF hashes accompany the tested program. | Reject unexpected state or failed validation; rerun after source changes. |
 
-## hopper-native Unsafe Surface (post-audit supplement, R10)
+## hopper-native Unsafe Surface
 
 The original audit scope centred on `hopper-core`, `hopper-runtime`, and
 `hopper-solana`. The `hopper-native` crate (raw substrate, loader parsing,
-syscall wrappers) was reviewed during the audit closure pass but its unsafe
+syscall wrappers) was reviewed during the closure pass but its unsafe
 surface was not enumerated in this document at the same level of rigour. This
 section closes that gap and lists every `unsafe` entry point in `hopper-native`
 with its invariants and test coverage pointer. Paired with the existing table
@@ -769,6 +769,7 @@ auditors.
 | Entry point | Kind | Invariant | Test coverage |
 |---|---|---|---|
 | `lazy_deserialize(input)` | `pub unsafe fn` | Same input contract as `deserialize_accounts`. Returns a `LazyContext` whose cursor points at the next unparsed account frame; no account is materialized yet | The test module of `crates/hopper-native/src/lazy.rs`: `crates/hopper-native/src/lazy.rs::agrees_with_duplicates`, `crates/hopper-native/src/lazy.rs::agrees_every_data_len_residue`, `crates/hopper-native/src/lazy.rs::agrees_exactly_max_254_accounts` compare it with the eager parser |
+| `lazy_deserialize_with_instruction_data(input, ix_data)` | `pub unsafe fn` | Same valid input frame as `lazy_deserialize`. A non-null second pointer must identify the payload in that frame, immediately after its eight-byte length. With an empty payload it points to the program ID. A null pointer, which a loader without SIMD-0321 passes, selects the first-access walk. | `crates/hopper-native/src/lazy.rs::direct_and_portable_tails_preserve_lazy_accounts`, `crates/hopper-native/src/lazy.rs::null_instruction_pointer_falls_back_to_the_walk` |
 | `LazyContext::parse_one_account()` | `unsafe fn` (private) | The cursor must point at a duplicate marker or an account frame inside the input buffer, and at least one account must remain. `next_account`, `skip`, and `drain_remaining` check the remaining count before calling it | `crates/hopper-native/src/lazy.rs::skip_past_end_errors`, `crates/hopper-native/src/lazy.rs::drain_with_duplicates_aliases_canonical` |
 
 ### `hopper-native/src/pda.rs`

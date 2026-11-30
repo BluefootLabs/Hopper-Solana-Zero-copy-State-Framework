@@ -3,68 +3,41 @@
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](LICENSE-MIT)
 ![no_std](https://img.shields.io/badge/no__std-yes-green.svg)
 
-**A Rust framework for Solana with zero-copy account state.** Declare account
-layouts and validation, write handlers, and call other programs through CPI.
-Supported layouts borrow the account bytes supplied to your program, so a field
-update does not require deserializing and serializing the whole account.
+**Build Solana programs in Rust with typed, zero-copy accounts.** Declare which accounts must sign and which accounts a handler can update. Hopper checks those constraints and lets your handler borrow its state directly from account data.
 
-Use the framework for application code and Hopper's own native runtime for
-instructions that need direct control over accounts and syscalls. Your
-program executes on chain; Hopper needs no separate execution service.
+[Build your first program](docs/FIRST_FIVE_MINUTES.md) or follow the [SOL vault](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-vault/README.md) through deposits and withdrawals.
 
-**Hopper 0.5.0 is published.** This checkout also contains explicitly marked
-unreleased additions. Upgrade the framework,
-runtime, and native crates together; see [the migration guide](docs/MIGRATION_0_5.md)
-for API changes and [0.5 validation](docs/RELEASE_0_5_VALIDATION.md)
-for token tests, registry availability, and validation scope.
+| Local Mollusk run, 2026-11-27 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
+|---|---:|---:|---:|
+| Hello world | 111 CU, 3,160 B | 111 CU, 1,456 B | 127 CU, 1,824 B |
+| PDA counter, create | 1,490 CU | 1,517 CU | 1,469 CU |
+| PDA counter, update | 1,720 CU | 1,722 CU | 324 CU |
+| PDA counter, program size | 6,520 B | 6,632 B | 8,608 B |
 
-The next release adds [composable checked borrowed arguments](docs/BORROWED_ARGUMENTS.md):
-declare a wire layout once, then accept `&MyArgs` in a program handler or parse it
-at a lower-level entrypoint. Both paths validate nested option and enum values
-without allocating or copying the struct. Borrowed layouts can be followed by
-ordinary arguments or an explicit byte tail.
-Its [Solana fixture](bench/borrowed-args/README.md) checks exact and tailed inputs,
-return bytes, and unchanged accounts after refusals. These APIs are unreleased.
+The raw implementations match on hello-world CU and differ on counter creation and updates. The
+framework generates the signer, owner, layout, and PDA checks and still comes
+in under the hand-written program on the update, because it checks the bump
+stored in the account with one hash instead of re-deriving the address.
+Every row is one Mollusk run per instruction on pina's fixtures, built with
+pina's release recipe as sBPF v0 (cargo-build-sbf 4.4.0 platform-tools v1.57); the Pinocchio column is pina's own
+hand-written fixture rebuilt by the same script, and pina's published table
+adds Pina, Quasar, and Anchor v2 rows ([the full table](bench/framework-comparison/results/RESULTS.txt),
+[why Hopper](docs/WHY_HOPPER.md), [coming from Pinocchio](docs/FROM_PINOCCHIO.md)).
+The September release has a separate set of on-chain measurements. [September devnet transactions](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/84fc445dbe20feb00554cb5a85881ed0cdf35402/audit/devnet-evidence-2026-09-30/framework-fixtures-round12).
 
-The next release also adds [checked borrowed batches](docs/BORROWED_SLICES.md).
-Accept `BoundedSlice<'_, Order, 32>` in a handler to validate a length-prefixed
-batch directly in the instruction buffer. Capacity limits and nested value
-checks run before handler admission, without copying into a 32-element array.
-Manual parsing and generated handlers share the same wire contract.
-
-The workspace now targets **0.6.0**. Its [migration guide](docs/MIGRATION_0_6.md)
-explains checked client encoders, alias-preserving metadata, and the client
-languages that support bounded arguments. Registry availability remains 0.5.0
-until the next publication completes.
-
-The [function lab](bench/function-lab/README.md) exercises Hopper's runtime
-functions as a real Solana program, with independent expected values and
-explicit cluster-feature requirements. It complements the application and
-token suites; a passing fixture is not a claim that every feature is deployed.
-The [network baseline](docs/SOLANA_NETWORK_BASELINE.md) records observed syscall
-availability and sysvar inconsistencies that applications must account for.
-
-## Build the program your users need
-
-| Application | Working starting point |
-|---|---|
-| Token trading and settlement | [Funded token escrow](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-escrow/README.md): deposit, atomic exchange, cancellation, surplus refunds, and rent recovery |
-| SOL custody and payments | [SOL vault](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-vault/README.md): create, deposit through the System Program, and authorized withdrawal |
-| Multisig administration | [Bounded multisig](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-bounded-multisig/README.md): member-approved payments, expiring single-use payouts, permissionless execution, and revocation |
-| Delegated treasury spending | [Treasury](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-treasury/README.md): real SOL transfers, operator permissions, period budgets, freeze controls, and live-clock cooldowns |
-
-The escrow example supports classic SPL Token with explicit mint/account
-restrictions. The [Token-2022 guide](https://hopperzero.dev/docs/token-2022)
-covers the extension-aware APIs, and the
-[token lab](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-token-lab/README.md)
-exercises shared token operations on both programs, plus Token-2022 extensions, on devnet. The orderbook example stores orders;
-a matching engine and exchange settlement are application logic.
-
-For claims, rewards, and asset integrations, start with the
-[capability guide](docs/PROGRAM_CAPABILITIES.md). Token CPI, vesting and
-distribution math, and Token Metadata helpers are building blocks. Eligibility,
-replay protection, marketplace settlement, and Bubblegum integration require
-application code.
+**Hopper 0.5.0 is published.** Upgrade the framework, runtime, and native
+crates together; [the migration guide](docs/MIGRATION_0_5.md) lists the API
+changes and [0.5 validation](docs/RELEASE_0_5_VALIDATION.md) the tests and
+registry checks behind it. The workspace targets **0.6.0**, which adds
+[checked borrowed arguments](docs/BORROWED_ARGUMENTS.md) (declare a wire
+layout once, accept `&MyArgs` in a handler or parse it at a raw entrypoint,
+nested option and enum values checked without a copy),
+[checked borrowed batches](docs/BORROWED_SLICES.md) (`BoundedSlice<'_, T, N>`
+straight from the instruction buffer), checked client encoders in Rust,
+TypeScript, and Python, and the [function lab](bench/function-lab/README.md),
+a deployable program that checks the runtime's own functions against
+independent expected values. [Moving to 0.6](docs/MIGRATION_0_6.md) covers the
+client changes; these APIs are on `main` and not yet on crates.io.
 
 ## Start with ordinary Rust
 
@@ -114,6 +87,79 @@ This excerpt from [the counter](https://github.com/BluefootLabs/Hopper-Solana-Ze
 initialized state. Read [your first program](https://hopperzero.dev/docs/first-five), then follow a
 funded example through its account creation, authorization, transfers, and tests.
 
+## Declare more than accounts
+
+The three declarations below are in the 0.6 source on `main` and are not yet on crates.io.
+
+**Records, wherever they are stored.** A Solana transaction locks every account it writes, so where a program keeps a record decides which users can transact at the same time. Programs usually settle that once, by hand, in their PDA seeds. In Hopper you declare the records and name the ones a handler needs:
+
+```rust
+#[hopper::state(disc = 98, indexed(field = balances, lanes = 4))]
+pub struct Book {
+    pub balances: [WireU64; 16],
+}
+
+#[instruction(2)]
+#[records_mut(Book.balances, source = issuer[from_id], recipient = issuer[to_id], fees = issuer[fee_id])]
+pub fn settle(
+    ctx: Ctx<Ledger>,
+    from_id: u64,
+    to_id: u64,
+    fee_id: u64,
+    amount: u64,
+    fee: u64,
+) -> ProgramResult {
+    let net = amount
+        .checked_sub(fee)
+        .ok_or(ProgramError::InvalidInstructionData)?;
+    source.checked_sub_assign(amount)?;
+    recipient.checked_add_assign(net)?;
+    fees.checked_add_assign(fee)
+}
+```
+
+`source`, `recipient`, and `fees` are mutable references into account data. Hopper works out which page account holds each record and checks that page's address, owner, and layout. The generated TypeScript builder takes the three IDs and adds exactly those pages to the transaction. The placement is part of the layout and is chosen before deployment: `lanes = 4` here, or a table that `hopper-topology` compiles from a sample of your own transactions so that independent users stop sharing a write lock. The handler is the same under every placement. [Ledger program](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-ledger/README.md) · [Inventory program with devnet costs](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-indexed-inventory/README.md)
+
+**An interface that follows the handler.** An interface file normally lists the accounts an instruction takes. Hopper's manifest also describes what the handler's source does with them: the token and system calls it makes and the accounts each one uses, the condition under which an optional account is needed, and a change the caller was promised (`#[outcome]`). In the escrow, the maker's refund account matters only when the vault holds more than the quote:
+
+```rust
+let refund = hopper::guards::account_when(a.maker_refund, balance > amount_offered)?;
+```
+
+The program enforces that condition against the live balance. The generated client reads the same condition from the manifest and can leave the account, and its write lock, out of a transaction that will not use it. [Escrow walkthrough](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-escrow/README.md#inspect-a-settlement-before-signing)
+
+**Results from another program, without a CPI.** When one program has already checked something in a transaction, a later program can use that result. It reads the earlier instruction from the Instructions sysvar, confirms the program and the call, and confirms that no instruction between the two was given write access to the accounts the result depends on. The contract is imported from the issuer's manifest:
+
+```rust
+hopper::declare_program!(policy, "interfaces/policy.json", facts { CAPPED_ALLOWANCE });
+```
+
+The consumer makes no call into the issuer and needs no extra account to carry the value. [Policy and observer programs](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-derived-facts/README.md) · [Guide](docs/INSTRUCTION_INTROSPECTION.md#use-a-verified-value-across-programs)
+
+## Build the program your users need
+
+| Application | Working starting point |
+|---|---|
+| Token trading and settlement | [Funded token escrow](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-escrow/README.md): deposit, atomic exchange, cancellation, surplus refunds, and rent recovery |
+| SOL custody and payments | [SOL vault](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-vault/README.md): create, deposit through the System Program, and authorized withdrawal |
+| Multisig administration | [Bounded multisig](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-bounded-multisig/README.md): member-approved payments, expiring single-use payouts, permissionless execution, and revocation |
+| Delegated treasury spending | [Treasury](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-treasury/README.md): real SOL transfers, operator permissions, period budgets, freeze controls, and live-clock cooldowns |
+
+The [application guide](docs/APPLICATION_USE_CASES.md#records-transactions-and-shared-results) has a worked program for each declaration above, with its generated client and recorded transactions.
+
+The escrow example supports classic SPL Token with explicit mint/account
+restrictions. The [Token-2022 guide](https://hopperzero.dev/docs/token-2022)
+covers the extension-aware APIs, and the
+[token lab](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-token-lab/README.md)
+exercises shared token operations on both programs, plus Token-2022 extensions, on devnet. The orderbook example stores orders;
+a matching engine and exchange settlement are application logic.
+
+For claims, rewards, and asset integrations, start with the
+[capability guide](docs/PROGRAM_CAPABILITIES.md). Token CPI, vesting and
+distribution math, and Token Metadata helpers are building blocks. Eligibility,
+replay protection, marketplace settlement, and Bubblegum integration require
+application code.
+
 ## One execution stack, from handlers to syscalls
 
 - **Framework:** typed accounts, constraints, value rules on layout fields, dispatch,
@@ -152,6 +198,8 @@ Headered accounts validate owner, discriminator, version, and layout identity.
 Compact accounts use an explicit discriminator and size contract. Bounded
 strings and vectors keep variable data controlled; segment borrows let handlers
 work with selected fields without copying an entire account.
+
+In the unreleased [tail lab](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-tail-lab/README.md), a note stores a label, reviewers, and a body in one account. A generated setter appends a unique reviewer using a borrowed address list. Another updates the label and body together while preserving the reviewers.
 
 The unreleased source also provides [composable borrowed argument validation](docs/BORROWED_ARGUMENTS.md):
 checked parsers follow aliases, arrays, nested layouts, and present optional

@@ -1,5 +1,17 @@
 # Solana compatibility baseline
 
+## November 29 devnet execution
+
+The public devnet RPC reported Agave `4.5.0-beta.0` and feature set `1591744305` during the two-builder release test. A wallet linked two policy reviews to one signed memo. The sBPF v3 publisher recorded the digest at slot 527829988 using 3,981 CU. Two byte-identical memos at different indices were rejected. [Finalized publication](https://explorer.solana.com/tx/JKQYqFyoJJo9dQEzRxfPYAAkNcNxvaVTBdB5Eu5mFDeb3pBXJAYfrBLRQotMkW7pYihnXL3t7eLV3DCorGnqK3X?cluster=devnet) · [Signatures, compute and initializer](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/quorum-facts-2026-11-29)
+
+## November 26 network update
+
+Solana reports account direct mapping active on mainnet and the restriction on new sBPF v0–v2 deployments active on testnet. Direct mapping removes validator-side account-data copies. A handler still pays to locate, validate, and move fields inside an account. Hopper’s local tail-lab verifier exercises its edits with both direct mapping and virtual address space adjustments enabled. Build the example for sBPF v3 with `hopper build -p hopper-tail-lab --arch v3` from the framework checkout. [Solana changelog](https://solana.com/news/solana-changelog-november-26-2026) · [Direct mapping](https://solana.com/upgrades/direct-mapping)
+
+The November 28 escrow deployment exposed a local toolchain difference. Solana CLI 2.3.13 rejected the sBPF v3 ELF during feature verification. Devnet's v3 feature account recorded activation at slot 461,808,000. Agave CLI 4.2.1 deployed that same ELF with feature verification enabled. Check the client on your path when reproducing a v3 deployment. [Devnet deployment](https://explorer.solana.com/tx/5mr2xpgMqutQdZXiEWprALAXEmoLTtCurBQMfyBHmMU7cNw28QpmHeA1KfauNw3DKM7dAXrtaaqULSuXbtHbR2hz?cluster=devnet)
+
+## October 7 RPC observations
+
 Observed October 7, 2026 through finalized RPC reads. This is a dated network
 snapshot, not a guarantee that feature or rent state stays unchanged.
 [Raw observations](../audit/borrowed-dispatch-2026-10-07/network.json) retain the RPC
@@ -7,7 +19,7 @@ endpoints, genesis hashes, slots, feature accounts, and validator versions.
 
 | Feature | Devnet | Mainnet-beta | Hopper consequence |
 | --- | --- | --- | --- |
-| Transaction v1 (`enable_tx_v1`) | Active at slot 492,480,000 | Active at slot 447,120,000 | Hopper's transaction builder still emits legacy transactions. V1 authoring is an implementation gap, not a feature waiting for mainnet activation. |
+| Transaction v1 (`enable_tx_v1`) | Active at slot 492,480,000 | Active at slot 447,120,000 | Hopper’s legacy transaction builder emits legacy messages. The placement SDK analyzes v1 messages decoded by Solana Kit. |
 | Direct account pointers in program input | Active at slot 474,768,000 | Feature account absent in this observation | Do not describe devnet's input path as the current mainnet path. |
 | SBPF v3 deployment and execution | Active at slot 461,808,000 | Active at slot 428,976,000 | The borrowed-argument fixture is built for v3 and exercised on devnet; v0 is separately executed in the compiled VM. |
 | Alpenglow | Active at slot 504,144,000 | Feature account absent in this observation | Keep consensus activation separate from program ABI and transaction support. Account locks, authorization, and compute limits still apply. |
@@ -31,18 +43,14 @@ activation. The RPC methods are documented by Solana:
 
 ## Transaction and deployment boundaries
 
-The latest official weekly changelog available in this review is
-[October 1](https://solana.com/news/solana-changelog-october-1-2026). It reports
+The [October 1 changelog](https://solana.com/news/solana-changelog-october-1-2026) reported
 Agave 4.4 beta and work on ABI register arguments, CPI representation, and Rust
 PDA seed validation. ABI/CPI proposals are future work, not permission to change
 Hopper's deployed calling convention. Hopper already bounds PDA seed count and
 length before its derivation paths. Any new ABI path needs its own feature
 activation checks, compiled-VM tests, and comparison against existing behavior.
 
-Hopper continues to enforce the legacy transaction envelope; v1 activation
-does not enlarge a legacy transaction. V1 encoding, signing, and acceptance
-tests are separate future work. Do not advertise support based only on RPC
-decoding configuration or the version of a host SDK dependency.
+Hopper’s legacy transaction builder uses the legacy size limit. In the 0.6 source workspace, the placement SDK also reads v1 messages decoded by Solana Kit. A local Agave 4.4.2 validator finalized a Kit-encoded v1 settlement for each of three Hopper program builds. The replay verifies the signatures and compares their logical account access to the corresponding v0 instructions. A separate 1,621-byte mainnet Whirlpool swap exercises v1 account privileges outside the legacy size limit. [Validator receipts and replay](../examples/hopper-record-ledger/README.md#fit-a-ledger-layout-to-its-transactions) · [Mainnet swap](https://explorer.solana.com/tx/4RABLqwLR9t5P2WLUFiM717YdhP8pmf6Td7gz87fC8tpkJQpVsNcXU94KfPTw4ruby1Uvt1fR47vBb5dHeyh9v7x)
 
 Local VM results, devnet execution, compile compatibility, and hosted CI are
 separate evidence lanes. The [release status](RELEASE_READINESS.md) records

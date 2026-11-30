@@ -1,55 +1,59 @@
 # Why Hopper
 
-Hopper is a zero-copy framework for Solana programs that hold funds, move
-tokens, and enforce application rules on chain.
+Hopper lets you write Rust programs that update Solana account data in place. In a vault, declare the authority as a signer and use `has_one = authority` on the vault. Hopper checks those constraints before the withdrawal handler runs. The handler decides how much can be withdrawn.
 
-## Start with a real action
+Use `get_mut()?` to borrow the typed account. Each fresh headered borrow validates the current layout. Keep the guard while updating related fields and drop it before a CPI that needs a conflicting borrow. [Vault program](../examples/hopper-vault/src/lib.rs) · [Borrowing account data](MEMORY_ACCESS.md)
 
-Build an escrow that settles a trade, a vault that makes authorized payments,
-or a treasury that limits delegated spending. The examples include account
-creation, token or SOL movement, cancellation, and failure checks. Claims,
-order matching, and NFT integrations still need your application's rules.
+## Keep a reviewer list on chain
 
-## Keep control as the program grows
+A note can store its label, reviewers, and body in one account. In the 0.6 source checkout, the generated `push_unique_reviewer` checks the address list in place. A duplicate leaves the list and body untouched. The example handler also increments a revision on each successful call. Adding a new reviewer shifts the existing body once. [Build the tail lab](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/examples/hopper-tail-lab)
 
-- **Read state in place.** Supported fixed layouts and bounded tails borrow
-  account bytes directly. Application code and other formats may still copy
-  data or allocate; zero-copy is an account-access model.
-- **Declare account checks.** Typed contexts generate the signer, owner,
-  layout, and PDA checks you request. Checked CPIs reject conflicting borrows.
-  These checks support your authorization logic; they do not invent it.
-- **Use one execution stack.** Framework handlers and lower-level account,
-  CPI, and syscall APIs share Hopper's runtime. Adopting the raw layer requires
-  explicit validation and workload testing.
-- **Enforce limits on chain.** Optional write policies and payout checks let
-  programs constrain mutations and verify the tokens a recipient received.
-  Their documented coverage and exclusions are part of the contract.
+## Control which bytes an instruction can change
 
-## Check the result
+A pause handler can declare writes to just the pause flag and revision. With `strict_writes`, the bound Hopper context checks the requested byte range when it grants a mutable borrow. The Sentinel example exercises both an allowed update and a refused request for the admin field. Direct native or unsafe code and the effects of downstream CPIs require their own review. [Compiled Sentinel example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/examples/hopper-sentinel)
 
-The next release connects borrowed argument layouts to ordinary Rust handlers:
-declare `#[hopper::args]` once and accept `&MyArgs`. The same declaration supports
-manual parsing, generated dispatch, nested value checks, and fixed wire-size
-metadata. Large fixed payloads stay borrowed instead of becoming owned argument
-structs. The [argument guide](BORROWED_ARGUMENTS.md) describes the syntax and
-boundaries. This feature is unreleased; measure the complete instruction before
-claiming a compute advantage.
+For variable-length state, the unreleased 0.6 note example updates its label and body together in the existing allocation. The generated setter preserves the reviewer list and checks the final size before changing bytes. [Dynamic tail guide](DYNAMIC_TAILS.md)
 
-The classic-token escrow at commit `847a0b0` completed 33 finalized devnet
-transactions on September 30, 2026, including expected refusals. Taking an
-offer, refunding surplus, and closing accounts cost 7,836 CU in that fixture.
-These are application measurements, not a cost guarantee for another program.
-The [transactions and state checks](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/devnet-evidence-2026-09-30/escrow-round12)
-identify the source and deployed binary.
+## Declare what programs usually write by hand
 
-Hopper 0.5.0 is published. Use the [migration guide](MIGRATION_0_5.md) when
-upgrading and [release readiness](RELEASE_READINESS.md) for the explicitly
-unreleased additions and outstanding review requirements.
+These three are in the 0.6 source on `main` and are not yet on crates.io.
 
-## Build
+- **Records.** Name the records a handler needs. Hopper finds and checks the page accounts that hold them and hands the handler mutable references. The layout that decides which transactions share a write lock is declared once and can be fitted to your own traffic before deployment. [Ledger example](../examples/hopper-record-ledger/README.md)
+- **The interface.** The manifest describes the calls a handler makes, the condition under which an optional account is needed, and the change a caller was promised. Generated clients build transactions from it. [Escrow walkthrough](../examples/hopper-escrow/README.md#inspect-a-settlement-before-signing)
+- **Results from other programs.** A handler can use what another program checked earlier in the same transaction, without calling it and without an extra account to carry the value. [Guide](INSTRUCTION_INTROSPECTION.md#use-a-verified-value-across-programs)
 
-- [Your first program](FIRST_FIVE_MINUTES.md)
-- [Token escrow](../examples/hopper-escrow/README.md)
-- [SOL vault](../examples/hopper-vault/README.md)
-- [Governance and treasury programs](GOVERNANCE_PROGRAMS.md)
-- [Lower-level programs](FROM_PINOCCHIO.md)
+## What it costs
+
+| Local Mollusk run, 2026-11-27 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
+|---|---:|---:|---:|
+| Hello world | 111 CU, 3,160 B | 111 CU, 1,456 B | 127 CU, 1,824 B |
+| PDA counter, create | 1,490 CU | 1,517 CU | 1,469 CU |
+| PDA counter, update | 1,720 CU | 1,722 CU | 324 CU |
+| PDA counter, program size | 6,520 B | 6,632 B | 8,608 B |
+
+The raw counter is the same program as Pinocchio's. The framework counter
+checks the signer, the owner, the layout, and the PDA before its handler runs,
+and checks the PDA with one hash from the bump stored in the account. One
+Mollusk run per instruction on pina's fixtures, built with pina's release
+recipe as sBPF v0 (cargo-build-sbf 4.4.0 platform-tools v1.57); the Pinocchio column is pina's hand-written
+fixture rebuilt by the same script. The [full table](../bench/framework-comparison/results/RESULTS.txt) carries the
+sBPF v3 rows and pina's published Pina, Quasar, and Anchor v2 rows;
+`scripts/bench-framework-comparison.py` reproduces it. The September release has a separate set of on-chain measurements. [September devnet transactions](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/84fc445dbe20feb00554cb5a85881ed0cdf35402/audit/devnet-evidence-2026-09-30/framework-fixtures-round12).
+
+The escrow example, a real program against the real SPL Token program, took
+an offer for 7,836 CU and cancelled one for 3,586 in 33 finalized devnet
+transactions on 2026-09-30, every account state and refusal exact
+([evidence](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/devnet-evidence-2026-09-30/escrow-round12)). These are measurements of those programs, not a cost
+guarantee for yours: measure the complete instruction you ship.
+
+## Start
+
+- [Your first program](FIRST_FIVE_MINUTES.md), then a funded example:
+  [token escrow](../examples/hopper-escrow/README.md),
+  [SOL vault](../examples/hopper-vault/README.md), or
+  [governance and treasury programs](GOVERNANCE_PROGRAMS.md).
+- [Coming from Pinocchio](FROM_PINOCCHIO.md): the port, name by name.
+- [Moving a program to Hopper](PROGRAM_MIGRATION.md): from an Anchor-style
+  program.
+- Hopper 0.5.0 is published; [moving to 0.5](MIGRATION_0_5.md) lists the API
+  changes and [moving to 0.6](MIGRATION_0_6.md) what the next release adds.

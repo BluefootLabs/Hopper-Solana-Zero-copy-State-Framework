@@ -1,11 +1,21 @@
 # Client Generation
 
+In the 0.6 development workspace, the same manifest can generate a wallet instruction builder and an on-chain Rust verifier for the result of a prior call. [Import a verified result](INSTRUCTION_INTROSPECTION.md#import-a-verified-result-from-another-program)
+
+In the 0.6.0 source workspace, `createQuoteWithRecords` derives the account list for a handler that reads and writes indexed collections. `describeInstructionCalls` reports the expected owner (`ownerProgram`), record access (`writable`) and supplied page privilege (`pageWritable`). A read-only record can live on a writable page. The CLI reads source-call schemas v1 through v5. An optional account-key encoding selects v5. Local record groups with account-backed namespaces use v2. A pinned publisher upgrades the program contract to v3 and identifies every group’s owner. An address argument used as a namespace selects v4 and records which instruction argument supplies the address. [Order quote and client example](../examples/hopper-record-quote/README.md)
+
+In the 0.6 source workspace, the generated TypeScript client can derive a wallet’s classic SPL token account and its writable checkpoint page in one call. `createCaptureInstruction({ id, minimum }, { wallet, mint }, programId)` follows the Rust context’s associated-token constraint and the handler’s `#[records]` declaration. The on-chain handler checks both addresses and the current token data. [Checkpoint example](../examples/hopper-balance-checkpoint/README.md)
+
+The optional `hopper.address-recipes.v1` manifest section describes canonical PDAs using constant bytes, public keys, account roles and primitive integer arguments with explicit width and byte order. A PDA can belong to the executing program’s address space, a constant program ID, or a program ID supplied by an account role. The helper resolves dependencies before building the instruction. The recipe compiler covers inferred canonical bumps. Opaque seed expressions and supplied bumps use the base builder's account contract. Cycles or dependencies on optional roles retain the explicit builder. Supplying every named PDA preserves the original explicit builder. If an address is omitted, Hopper derives it from the available keys. An explicit remaining-account list, including an empty list, takes precedence over automatic record pages. The manifest extension guides clients outside the program’s interface commitment.
+
 > - `hopper client gen --ts <manifest.json>` -> TypeScript SDK
 > - `hopper client gen --kt <manifest.json>` -> Kotlin SDK (`org.sol4k`)
 > - `hopper client gen --py <manifest.json>` -> Python SDK (stdlib-only)
 > - `hopper client gen --go <manifest.json>` -> Go SDK (stdlib-only)
 > - `hopper client gen --c <manifest.json>` -> C header-only client
 > - `hopper compile --emit rust-client <manifest.json>` -> Rust off-chain SDK
+
+In the unreleased 0.6 workspace, instruction builders use the complete one- to eight-byte discriminator from the manifest. This lets two handlers share a first byte and still produce distinct messages. Rust checks the full prefix when decoding. TypeScript, Python and Rust also handle bounded arguments after that prefix. Kotlin, Go and C support this path for fixed-width arguments.
 
 Hopper `0.3.1` generates TypeScript, Kotlin, Python,
 Go, C header-only, and off-chain Rust clients, plus Hopper public IDL, Codama
@@ -24,6 +34,120 @@ discriminator. Compact bytes do not contain a fingerprint, so the generated
 `LAYOUT_ID` remains manifest/IDL identity metadata. Generated readers decode
 declared fixed fields; application-specific dynamic-tail semantics remain a
 separate validation step.
+
+## Capture record access from signed messages
+
+Use the TypeScript SDK generated from the program manifest that processed the transactions. Pass successful RPC messages grouped by when their transactions could compete for accounts. For each transaction, the SDK resolves named record IDs, namespaces and declared access, then preserves the privileges of every fixed account in the message, including its fee payer. Decimal strings preserve the full width of `u64` IDs.
+
+```typescript
+import { captureRecordWorkload } from "./generated/book";
+import { writeFileSync } from "node:fs";
+
+const windows = captureRecordWorkload("Book", programId, [[left, right]]);
+writeFileSync("traffic.json", JSON.stringify({maxPages: 2, windows}));
+```
+
+Here `left` and `right` are the `transaction` objects from two successful web3.js `getTransaction` results. For a v0 message using lookup tables, pass `{message: result.transaction.message, lookup: {accountKeysFromLookups: result.meta.loadedAddresses}}` with the addresses returned for that transaction. A window defines an opportunity for contention. Two signatures alone cannot establish that the validator scheduled them concurrently.
+
+Capture supports handlers with named record declarations. To fit a foreign collection read by a consumer, pass `{ownerProgram: producer}` as the fourth argument. Other layouts and producers keep their physical keys. For composition with an external program whose addresses will stay fixed, pass `{fixedPrograms: [tokenProgram]}`. Capture rejects an unresolved table, an unsupported instruction, an unexplained writable page, or a page also used in a fixed role. Keep the original role bindings and use the manifest for each deployed binary when collecting data.
+
+For v1, request `getTransaction` with `encoding: "base64"` and `maxSupportedTransactionVersion: 1`. Decode the signed bytes with Solana Kit. Hopper accepts the decoded v1 message directly. Kit handles the transaction wire format and its resource configuration. [Solana transaction formats](https://solana.com/docs/core/transactions/versioned-transactions)
+
+```typescript
+import { getCompiledTransactionMessageDecoder, getTransactionDecoder } from "@solana/kit";
+
+const signed = getTransactionDecoder().decode(Buffer.from(result.transaction[0], "base64"));
+const message = getCompiledTransactionMessageDecoder().decode(signed.messageBytes);
+if (message.version === 1) {
+  const windows = captureRecordWorkload("Book", programId, [[{message}]]);
+}
+```
+
+To author a v1 settlement, pass the result of `createSettleInstruction` through `fromLegacyTransactionInstruction` from `@solana/compat`, then put that instruction in a Solana Kit v1 message with a fee payer, lifetime and resource limits. The worked ledger replay rebuilds the exact message bytes accepted by the validator in all three layouts. [Runnable v1 settlement](../scripts/test-settlement-placement.cjs)
+
+Feed the resulting file to `hopper-topology index-fit Book balances 16 traffic.json`. A selected `bankBits` table is part of the typed layout. Regenerate the program manifest and client together when adopting it. The replay reconstructs settlement traces across three deployments, a classic SPL transfer plus checkpoint, and read-only quotes from independent publishers. [Signed-message replay](../scripts/replay-settlement-placement.cjs)
+
+## Schedule compiled transactions
+
+Use `scheduleTransactions` when sending several transactions whose conflicting operations must keep their input order. It accepts compiled messages from any Solana program and returns zero-based indices grouped into rounds. Read-only accounts can be shared within a round. The fee payer and lookup-resolved keys participate in the calculation.
+
+```typescript
+const { batches, criticalPath } = scheduleTransactions([
+  { message: first.message },
+  { message: second.message, lookup: { accountKeysFromLookups: resolvedAddresses } },
+]);
+```
+
+Submit a round together and await the confirmation your application needs before submitting the next. The last entry in `criticalPath` ends a longest chain. Each later entry gives the account that links it to its predecessor. The calculation assumes equal transaction duration, sufficient workers, and no application dependencies outside account access. It describes the privileges requested by the messages. Bank-specific privilege demotion can permit additional overlap. Cache or fetch address tables at the appropriate bank and recheck the schedule if a message changes. [Replay five ledger credits and 25 public Bubblegum messages](../audit/bubblegum-workload-2026-11-29/README.md)
+
+For indexed records, the Rust binding `unit = arg(shop)[item]` puts `shop` in the generated instruction argument object. The builder derives the page using that address, and `describeInstructionCalls` recovers the namespace from the signed instruction bytes. `captureRecordWorkload` retains a separate grant for the shop if another instruction actually uses its account. [Quote builder and validator comparison](../examples/hopper-record-quote/README.md#pass-a-catalog-address-as-data)
+
+## Process ordered records on a page
+
+Use a page run when a handler applies the same operation to several logical records and the caller knows their IDs before signing. The generated TypeScript SDK splits an ordered list at physical page boundaries and at the row limit you supply. Each run has a canonical page address, a page number, the original start position, and one slot per row. Repeated IDs are retained. Returning to an earlier page starts another run.
+
+```typescript
+const runs = planIndexedRuns("Orders", programId, buyer, orderIds, 64);
+for (const run of runs) {
+  const logicalIds = run.slots.map(slot => indexedRecordId("Orders", run.number, slot));
+  // Pair each decoded ID with the input at run.start + its position here.
+}
+```
+
+On chain, `Orders::visit_indexed_page_mut` checks the namespace's canonical page address, owner, write privilege and layout before opening one zero-copy borrow. It passes the recovered full `u64` ID, the borrowed input row and that slot's mutable record to each callback in order. `visit_indexed_page` offers shared access. The handler supplies its signer or other application authority. Returning the first callback error from the instruction lets Solana roll back its writes. A page run is one instruction with one account context. Use it when that execution boundary is part of the protocol. [Cross-program quote example](../examples/hopper-record-quote/README.md#process-orders-by-page)
+
+In the quote example, a price publication and 47 orders occupied 1,196 signed bytes on v0. Six page runs quoted 96 orders on v1 in 2,051 bytes. Both measurements came from a local Agave 4.4.2 validator. Page locality matters. Across 43 orders from live Phoenix packets, using price ticks as IDs in this layout would have produced 43 runs. [Receipts, selection method and comparison](../audit/indexed-page-runs-2026-11-29/README.md)
+
+A wallet can call `decodeIndexedRun("Orders", programId, buyer, suppliedPage, number, rows, row => row[0])` on decoded quote rows. Pass the actual account key from the instruction. The helper derives the expected address, rejects a mismatched page or invalid slot, and returns the logical IDs in wire order. The wallet must also inspect transaction signatures and account privileges.
+
+In the original `page-runs` build, interleaving the same 47 orders across three pages left one row in every run. Individual packed quotes used 96,796 CU and 2,694 bytes. Singleton page instructions used 100,415 CU and 2,835 bytes. The `account-streams` build below accepts the interleaved order directly.
+
+## Process interleaved account updates
+
+A user can sign one ordered batch whose rows visit A, B, then A again. Give each distinct account a position in a table in order of first use. The program admits the account on its first row and retains the resulting borrow or application state for later rows. Every row still runs in caller order. A new account consumes one table entry regardless of how many times it appears.
+
+For an indexed layout, the generated TypeScript SDK derives the page table and both selectors from the logical IDs.
+
+```typescript
+const { pages, rows } = planIndexedRows("Orders", programId, buyer, orderIds, 8);
+const remainingAccounts = pages.map(({ page }) => ({
+  pubkey: page, isSigner: false, isWritable: true,
+}));
+// Each row contains pageIndex and slot. Encode them with that order's quantity and limit.
+const ids = decodeIndexedRows("Orders", programId, buyer, pages, rows, 8);
+```
+
+When inspecting a signed transaction, populate `pages` from its actual account keys and page-number operands. Compare the recovered IDs and quantities with what the user intends to authorize. A different, internally consistent binding can legitimately name another record. The inspector also needs the transaction's signer and writable grants.
+
+The program uses `visit_indexed_pages_mut` for writable records or `visit_indexed_pages` for shared reads. The example checks the buyer and two catalog prices once and applies the signed limit to each individual order. The same account-table interface also works with standard SPL accounts. Use `planAccountTable` on their base58 addresses and `RemainingAccounts::visit_rows` in Rust. A wallet can track the amount still available in each holding as it visits nonadjacent debits. The program chooses which values remain valid throughout the instruction. A handler performing a CPI that can change a cached value must read it again before relying on it. [Rust and client examples](../examples/hopper-record-quote/README.md#visit-accounts-in-first-use-order) · [Signed results](../audit/account-streams-2026-11-29/README.md)
+
+## Pack address arguments
+
+A shop address identifies the catalog in a quote. On its own, the quote carries those 32 bytes as instruction data. When the shop also publishes a price in the transaction, the message already contains the same public key. A handler with `#[account_key_arg(shop, tag = 4)]` accepts either encoding. Its Rust body receives the same `Address`, and its account context still enforces its signer, PDA, owner and layout checks.
+
+Use the generated TypeScript helper on the complete unsigned draft. With Solana Kit, measure the actual message version, fee payer, signatures, lookup tables and resource configuration you intend to send. Here `baseMessage` already has its payer, lifetime and resource configuration. The input instructions come from the web3.js-compatible program builders.
+
+```typescript
+import { getTransactionMessageSize, getTransactionMessageSizeLimit } from "@solana/kit";
+import { fromLegacyTransactionInstruction } from "@solana/compat";
+import { fitAddressArguments } from "./generated";
+
+const plan = fitAddressArguments(
+  programId, buyer, [publishPrice, ...quotes],
+  getTransactionMessageSizeLimit(baseMessage),
+  ixs => getTransactionMessageSize({
+    ...baseMessage, instructions: ixs.map(ix => fromLegacyTransactionInstruction(ix)),
+  }),
+);
+if (!plan.fits) throw new Error(`Draft still needs ${plan.bytes} bytes`);
+const messageToSign = {
+  ...baseMessage, instructions: plan.instructions.map(ix => fromLegacyTransactionInstruction(ix)),
+};
+```
+
+A draft that fits keeps its original instructions. For an oversized draft the helper tries eligible calls in order, keeping size reductions until it fits. `packedIndices` reports the zero-based positions changed. For the smallest of the two encodings at each eligible call, use `packAddressArguments(programId, buyer, instructions)`. A wallet can call `unpackAddressArgument(ix, programId)` to recover the ordinary instruction for display. Sign and submit the selected encoding. A contract that inspects literal instruction bytes or discriminators must recognize each form it accepts.
+
+On an Agave 4.4.2 local validator, eleven orders already fit an ordinary v1 transaction. Forty-seven orders and a price publication needed 4,104 bytes. Reusing the shop key in one quote brought the transaction within the 4,096-byte limit. All forty-seven totals finalized together. [Signed controls and reproduction](../audit/account-key-arguments-2026-11-29/README.md)
 
 ## Copyable generated-client flows
 

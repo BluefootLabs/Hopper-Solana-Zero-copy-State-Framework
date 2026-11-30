@@ -7,6 +7,68 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## 0.6.0 (unreleased): checked wire contracts
 
+- `hopper feature-gate` reports a key held by an account the Feature program does not own as `unowned` and still prints the rest of the report. On November 30 mainnet-beta held the SIMD-0500 key as a funded System account, which made the whole mainnet report fail. [Recorded feature accounts](audit/network-2026-11-30/README.md)
+- `lazy_entrypoint!` reads the loader's instruction-data pointer (SIMD-0321) in every build. The pointer is active on mainnet-beta, devnet and testnet, and a loader that passes none gets the earlier walk over the account records. This changes the entrypoint to two arguments and no longer needs the `simd-0321` feature, which now only selects the eager `fast_entrypoint!` path. On the dispatch fixture the entrypoint costs 123 CU whether 1 or 64 accounts are supplied, where the November 27 default cost 136 to 703. [Fixture, toolchain and hashes](audit/lazy-dispatch-2026-11-30/README.md)
+
+- A handler can check a change across instructions without writing a scratch account. `fold_account_writes` evaluates known writer effects. `AccountObservation<T>` checks a signed starting value and later compares a live projection of the same account, including after opaque CPIs. [Guide](docs/INSTRUCTION_INTROSPECTION.md#compare-an-account-across-instructions)
+
+- Rust programs can import a verified transaction result with `declare_program!(issuer, "interfaces/issuer.json", facts { RULE });`. The manifest supplies the borrowed body fields, named roles and transitive checks. A consumer can use that contract in its own declaration. [Guide and example](docs/INSTRUCTION_INTROSPECTION.md#import-a-verified-result-from-another-program)
+
+- An instruction can require two verified inputs with `derived_from_both`. When two executions of one review contract must approve the same signed instruction, `reviewed_together` authenticates their common origin once and lends it to the handler. The generated TypeScript client enforces the same index relationship before signing. The release example includes policy and entry creation and a finalized devnet comparison. [Programs and signed results](audit/quorum-facts-2026-11-29/README.md)
+
+- A consumer can borrow the original signed statement through a chain of independent programs with `DerivedAccountFact::with_chain`. Generated TypeScript clients resolve the declared parent indices in a final unsigned draft with `linkAccountFacts`. [Release registry example](examples/hopper-release-registry/README.md)
+- Generated TypeScript account and event decoders now accept field names such as `package` and `view` without conflicting with strict-mode bindings or decoder locals.
+
+- An independently deployed consumer can borrow a fixed-layout assertion from an earlier top-level instruction with `sysvar::AccountFact`. It checks that the issuer's sources stayed protected through the current outer instruction. Generated TypeScript clients locate matching assertions with `findAccountFact`. [Developer guide](docs/INSTRUCTION_INTROSPECTION.md#use-a-verified-value-across-programs)
+- Account facts can distinguish state dependencies from account identities and follow a parent index in a policy's signed instruction. Exporting the contract in `program_manifest!` gives wallet clients the same roles and parent bindings. [Compose an SPL approval and a policy decision](examples/hopper-derived-facts/README.md)
+
+- Ordered rows can revisit any admitted account through `RemainingAccounts::visit_rows`. Indexed layouts and the generated TypeScript client share a first-use page table. A second example uses the same visitor to check cumulative debits against classic SPL accounts. [Programs and receipts](audit/account-streams-2026-11-29/README.md)
+
+- Indexed layouts can visit an ordered slice of borrowed rows through a shared or mutable page. Each callback receives the original logical ID. The TypeScript client plans runs from logical IDs and can decode each slot back to its ID. [Worked example and validator receipts](audit/indexed-page-runs-2026-11-29/README.md)
+
+- A typed instruction can accept an `Address` in its original encoding or through an existing transaction key. The generated TypeScript SDK fits an unsigned draft to the caller's byte budget and recovers the original instruction for inspection. [Rust and TypeScript example](examples/hopper-record-quote/README.md#pack-addresses-across-a-transaction)
+
+- Record bindings can use a decoded `Address` as their namespace with `arg(shop)[item]`. The generated TypeScript client derives the pages and can recover the namespace from signed instructions. This changes the ABI of handlers that opt in. [Matched consumer deployments](audit/address-namespace-2026-11-29/README.md)
+
+- The layout planner can minimize the longest ordered chain of conflicting transactions. Generated TypeScript clients expose `scheduleTransactions` for compiled messages and report the account linking each step on a longest chain. [Ledger comparison and public message replay](audit/bubblegum-workload-2026-11-29/README.md)
+
+- Typed handlers can borrow shared and mutable records across indexed layouts using `#[records]`. The generated TypeScript client merges access modes per page. The instruction inspector exposes the individual record's mode and the supplied page privilege. [Order quote](examples/hopper-record-quote/README.md)
+
+- In the source workspace, `#[records_mut]` binds named logical records to simultaneous mutable Rust references. The TypeScript client derives distinct writable pages in first-use order. [Ledger example](examples/hopper-record-ledger/README.md)
+
+- A typed handler can declare one checked state change with `#[transition]`. For indexed fields the generated program verifies the page and updates the named record. The TypeScript builder takes the namespace and logical ID and derives the writable account. [Inventory program, devnet costs and lock replay](examples/hopper-indexed-inventory/README.md)
+- Generated TypeScript instruction builders reject out-of-range integer inputs before encoding. Signed 128-bit scalars now round-trip in little-endian field decoders and instruction encoders.
+- Instruction builders for TypeScript, Rust, Python, Kotlin, Go and C now write the complete instruction discriminator for the argument formats each supports. Rust decoders check every prefix byte. Manifest-derived IDL and Codama JSON include `discriminatorBytes` alongside the legacy numeric tag.
+
+- Typed handlers can declare `#[outcome]` on account fields. The program checks the caller's exact credit, debit, or final value. Generated TypeScript describes the field and the instruction operand. [Smoke example](examples/hopper-smoke/README.md#caller-specified-field-outcomes)
+
+- Generated TypeScript clients can compare caller-approved transaction alternatives against the same on-chain outcome checks and return the simulated message for signing. Optional account builders can generate the permitted omissions. [Escrow client example](examples/hopper-escrow/README.md#compare-settlements-that-pay-the-agreed-amount)
+
+- Indexed states can resolve an ID returned by a CPI within a signed set of logical records and a bounded list of page accounts. The generated TypeScript client plans the writable pages. The runtime can read an exact typed return from the expected producer. [Assignment example and finalized transactions](examples/hopper-runtime-choice/README.md)
+- `hopper-topology call-footprint` checks ordered account bindings for cross-program calls against their manifests. `hook-inputs` reports whether SPL transfer-hook key recipes read the transfer amount or account data. [Topology tools](crates/hopper-topology/README.md) · [Token-2022 transfer hooks](crates/hopper-spl/hopper-token-2022/README.md)
+
+- Experimental `once_namespace!` generates a program for unordered, single-use nonces. Loom can choose a page placement from a workload trace and resolve a nonce to its canonical page. [Example](examples/hopper-once/README.md)
+
+- Experimental `serial_namespace!` generates a standalone allocator that enforces one cap across independently writable ranges. A signed refill moves unused serials into a spent account. [Public devnet evidence](examples/hopper-ticket-ranges/README.md#public-devnet)
+
+- Generated `remove_*` tail setters validate the target vector, retain the first matching encoded span, and compact the following live bytes in one move.
+- Generated `push_unique_*` setters reuse the checked vector position and length for insertion. Address lists are searched in place. Skipping a preceding generic vector validates its elements without constructing the capacity-sized collection.
+- One-shot `hopper build` now exits with status 1 when SBF package selection fails, so CI can detect a missing or unknown package.
+- Compact accounts with a leading bounded string and a final raw field generate
+  a paired setter. It uses final capacity and preserves intervening fields.
+  Single-field replacement also checks the old payload extent and length arithmetic.
+- Bound accounts and generated typed accessors validate the current layout on each
+  fresh borrow. A handler can keep one guard across related field updates.
+  A same-length layout migration invalidates the previous typed interpretation.
+- `scripts/bench-framework-comparison.py` passes `--arch v0` explicitly for
+  the rows pina's table measures; cargo-build-sbf 4.4.0 defaults to sBPF v3,
+  so a row that left the choice to the builder would have changed meaning
+  with the toolchain. The local comparison uses 4.4.0 (platform
+  tools v1.57): the rebuilt Pinocchio reference moved by a few bytes and one
+  compute unit with it, the raw hello world stays at 1,456 bytes
+  against hand-written Pinocchio's 3,160 built the same way, and the
+  sBPF v3 rows, now the builder's default, are the ones that shrank.
+
 - Preserve scalar, array, owned-vector and string metadata through Rust aliases.
   Reject variable-stride instruction vectors and manifest-size truncation.
 - Validate bounded instruction strings as UTF-8 before account binding, including
@@ -1574,7 +1636,7 @@ has a before and after for each change.
   safe to ship and immediately improves the DX of the
   segment system.
 
-- **`hopper-svm` Phase 2.3 step 12 - `sol_invoke_signed_rust`
+- **`hopper-svm` Phase 2.3 - `sol_invoke_signed_rust`
   fully implemented.** The Rust-ABI CPI variant - what
   `solana_program::program::invoke_signed` emits by default -
   now parses through Rust's `Rc<RefCell<&mut u64>>` and
@@ -1621,15 +1683,15 @@ has a before and after for each change.
   derivation should run unmodified under `hopper-svm` once
   `cargo check --features bpf-execution` clears.
 
-  Phase 2.4+ remaining: integration smoke tests against a
+  Not covered yet: integration smoke tests against a
   compiled `.so`, the obsolete sysvars (`SlotHashes`,
   `SlotHistory`, `StakeHistory`, `Fees`,
   `RecentBlockhashes`) most modern Hopper programs don't
   read, the `inner_instructions` slice on `ExecutionOutcome`,
   and JIT execution.
-- **`hopper-svm` Phase 2.2 step 11 - CPI polish: log
+- **`hopper-svm` Phase 2.2 - CPI polish: log
   threading, realloc-across-CPI, EpochRewards sysvar.** Three
-  follow-ups to the step-10 CPI implementation:
+  follow-ups to the first CPI implementation:
   - **Inner-instruction logs land in the outer transcript.**
     The `CpiDispatcher` closure type now takes
     `&mut LogCapture` so the inner program's `Program <id>
@@ -1678,7 +1740,7 @@ has a before and after for each change.
   (`SlotHashes`, `SlotHistory`, `StakeHistory`, `Fees`,
   `RecentBlockhashes`) most modern Hopper programs don't
   read.
-- **`hopper-svm` Phase 2.1 step 10 - CPI wired in.** Adds
+- **`hopper-svm` Phase 2.1 - CPI wired in.** Adds
   `sol_invoke_signed_c` (full implementation) and
   `sol_invoke_signed_rust` (registered with structured
   "Phase 2.2" error so programs see clean failure rather than
@@ -1699,7 +1761,7 @@ has a before and after for each change.
     signature path), or one of the supplied seed sets derives
     to the signer's pubkey under the calling program's ID
     (PDA-signing path). Reuses `do_sol_create_program_address`
-    from step 6 - no new crypto. Returns
+    from the PDA syscalls - no new crypto. Returns
     `cpi_err::SIGNER_SEEDS_INVALID = 3` on mismatch.
   - **Recursive dispatch** through a `CpiDispatcher` closure
     on `BpfContext` that the engine populates with a clone of
@@ -1728,7 +1790,7 @@ has a before and after for each change.
     `dispatch_cpi` returns `FAILED` when no dispatcher is
     configured (Phase 1 path).
 
-  **Phase 2.2 (next session)**: full `sol_invoke_signed_rust`
+  **Left for Phase 2.2**: full `sol_invoke_signed_rust`
   parsing through the `Rc<RefCell<…>>` AccountInfo layout
   (Rust-internal layout that drifts between toolchain
   versions; deferring keeps 2.1 stable), realloc tail
@@ -1741,7 +1803,7 @@ has a before and after for each change.
   (12 Phase 2.0 + 2 PDA + 4 sysvar + 1 heap + 3 crypto + 2 CPI),
   matching the typical-program coverage of `mollusk-svm` while
   remaining 100% Hopper-owned above the eBPF interpreter.
-- **`hopper-svm` Phase 2.1 step 9 - crypto syscalls wired in.**
+- **`hopper-svm` Phase 2.1 - crypto syscalls wired in.**
   Adds `sol_keccak256_`, `sol_blake3`, and
   `sol_secp256k1_recover_` to the BPF engine. Each delegates to
   a published, well-vetted crate:
@@ -1768,10 +1830,10 @@ has a before and after for each change.
   range recovery_id (7), out-of-meter on hash returns OutOfMeter
   without touching the output.
 
-  Phase 2.1 remaining: **CPI** (`sol_invoke_signed_*`) - the
+  Not covered yet: **CPI** (`sol_invoke_signed_*`) - the
   recursive harness-dispatch one. After that, the BPF surface
   is feature-complete for the typical Hopper test workload.
-- **`hopper-svm` Phase 2.1 step 8 - heap allocator wired in.**
+- **`hopper-svm` Phase 2.1 - heap allocator wired in.**
   Adds `sol_alloc_free_` to the BPF engine. Bump-allocator
   semantics (matches upstream `agave-syscalls::SyscallAllocFree`):
   alloc returns monotonically-increasing 8-byte-aligned VM
@@ -1790,10 +1852,10 @@ has a before and after for each change.
   address without moving it (sentinel pattern), out-of-meter
   returns null without partial cursor movement.
 
-  Phase 2.1 remaining: crypto syscalls (`sol_keccak256_`,
+  Not covered yet: crypto syscalls (`sol_keccak256_`,
   `sol_secp256k1_recover_`, `sol_blake3`), CPI
   (`sol_invoke_signed_*`).
-- **`hopper-svm` Phase 2.1 step 7 - sysvar fetches wired in.**
+- **`hopper-svm` Phase 2.1 - sysvar fetches wired in.**
   Adds `sol_get_clock_sysvar`, `sol_get_rent_sysvar`,
   `sol_get_epoch_schedule_sysvar`, `sol_get_last_restart_slot_sysvar`
   to the BPF engine. Each writes a fixed-size `#[repr(C)]`-shaped
