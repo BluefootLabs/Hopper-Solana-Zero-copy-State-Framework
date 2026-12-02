@@ -96,7 +96,7 @@ one, so each authority has one counter.
 |---|---:|---:|---:|
 | Hopper, seeds on the account, any bump, balance quoted | 4,432 B | 1,363 CU | 185 CU |
 | Hopper, seeds on the account, any bump | 4,648 B | 1,488 CU | 185 CU |
-| Hopper, seeds on the account, canonical bump | 5,184 B | 3,161 CU | 185 CU |
+| Hopper, seeds on the account, canonical bump | 5,168 B | 3,160 CU | 185 CU |
 | Hopper, address hashed | 4,776 B | 1,479 CU | 353 CU |
 | Hopper raw | 4,880 B | 1,480 CU | 338 CU |
 | Pina 0.25.1, published | 5,384 B | 1,496 CU | 346 CU |
@@ -121,10 +121,10 @@ Hopper's hashed one is 25.
 
 Creation is where the rows promise different things. Quasar and Anchor find
 the canonical bump on chain, and a Hopper layout that declares seeds
-requires it unless it says otherwise: 3,161 compute units here, against
+requires it unless it says otherwise: 3,160 compute units here, against
 3,471 and 3,557. This benchmark's authority has a canonical bump of 250, so
 the five bumps above it are each hashed and tested against the curve, which
-is 1,673 of that. An authority whose canonical bump is 255, which is half
+is 1,672 of that. An authority whose canonical bump is 255, which is half
 of them, pays none of it.
 
 Pina and the hand-written Pinocchio program take whichever bump they are
