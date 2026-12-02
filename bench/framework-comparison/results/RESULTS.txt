@@ -1,6 +1,6 @@
 # Hello and counter: Hopper next to other frameworks
 
-Generated 2026-12-02 15:35 UTC by `scripts/bench-framework-comparison.py`.
+Generated 2026-12-02 19:34 UTC by `scripts/bench-framework-comparison.py`.
 
 The Hopper programs are Hopper's own, written once on the raw tier and
 once with the framework. They are built with the release recipe and
@@ -13,7 +13,7 @@ Rows marked `measured here` were built and run on this machine:
 - `cargo-build-sbf 4.4.0 platform-tools v1.57`
 - `rustc 1.96.0 (ac68faa20 2026-05-25)`
 - Mollusk 0.15.1
-- Source `36ab1582015007ad02c1e60c0a25ab92526ce46e`; clean tree: `False`
+- Source `5ae9dd7b8f60fbbc88c4f220f74fc593f0250eef`; clean tree: `True`
 - Artifact build mode: `rebuilt`; ELF and lockfile SHA-256 hashes in `results.json`
 
 Rows marked `pina published` are copied from pina's
@@ -51,7 +51,7 @@ reading the Hopper rows.
 | Hopper (substrate, sBPFv3) | measured here | 4,880 | 1,480 | 338 | 10 | -25% |
 | Hopper (macro, sBPFv3) | measured here | 4,776 | 1,479 | 353 | 25 | -27% |
 | Hopper (macro, sBPFv3, account walk) | measured here | 5,536 | 1,497 | 359 | 25 | -15% |
-| Hopper (macro, stored seeds, sBPFv3) | measured here | 5,184 | 3,161 | 185 | 57 | -20% |
+| Hopper (macro, stored seeds, sBPFv3) | measured here | 5,168 | 3,160 | 185 | 57 | -21% |
 | Hopper (macro, stored seeds, any bump, sBPFv3) | measured here | 4,648 | 1,488 | 185 | 57 | -29% |
 | Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3) | measured here | 4,432 | 1,363 | 185 | 57 | -32% |
 | Pinocchio (pina reference, rebuilt here) | measured here (cross-check) | 6,520 | 1,490 | 1,720 | 10 | +0% |

@@ -294,7 +294,7 @@ several accounts that all store the same seeds.
 So `init` with `bump = <expr>` on this layout checks the bump is the
 canonical one: no higher bump derives an address. That costs nothing when
 the bump is 255, which it is for half of all seed sets, and one hash and
-one curve test for each higher bump otherwise, about 335 compute units
+one curve test for each higher bump otherwise, about 334 compute units
 each. Bare `bump` searches for the canonical bump and needs no check.
 
 If a layout does not need one account per set of seeds, say so on the
