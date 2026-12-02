@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: #[receipt] snapshots each mutable account before and after the handler, and a `StateMut<..>` field keeps its account exclusively borrowed for the whole handler. Declare that field `Account<'info, T>` in a context used with #[receipt].
+  --> tests/compile_fail/held_state_mut_receipt.rs:20:1
+   |
+20 | #[program(entrypoint = false)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `receipted::increment::_` failed here

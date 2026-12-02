@@ -273,7 +273,56 @@ impl<'a> Walker<'a> {
         self.env = caller;
     }
 
+    /// `lend`, `lend_mut` and the generated `sign_as_<field>` call the
+    /// closure they are given once, in line, so its body is part of the
+    /// handler. Walks it with the lent account bound to its role and returns
+    /// `true`; returns `false` for any other call.
+    fn lending(&mut self, m: &'a syn::ExprMethodCall) -> bool {
+        let method = m.method.to_string();
+        let Some(Expr::Closure(closure)) = m.args.last() else {
+            return false;
+        };
+        // The role the closure's first parameter stands for, when it is the
+        // lent account: the receiver of `lend`, or the field `sign_as_`
+        // names when its closure also takes the account and the state.
+        let lent = match method.as_str() {
+            "lend" | "lend_mut" if m.args.len() == 1 => match origin(&m.receiver, &self.env) {
+                role @ Origin::Role(_) => Some(role),
+                _ => return false,
+            },
+            name if name.starts_with("sign_as_")
+                && matches!(origin(&m.receiver, &self.env), Origin::Context) =>
+            {
+                (closure.inputs.len() == 3)
+                    .then(|| Origin::Role(name["sign_as_".len()..].to_owned()))
+            }
+            _ => return false,
+        };
+        for arg in m.args.iter().take(m.args.len() - 1) {
+            self.visit_expr(arg);
+        }
+        let before = self.env.clone();
+        for (index, input) in closure.inputs.iter().enumerate() {
+            shadow_pattern(input, &mut self.env);
+            if let (0, Some(origin), Pat::Ident(id)) = (index, &lent, input) {
+                self.env.insert(
+                    id.ident.to_string(),
+                    Binding {
+                        origin: origin.clone(),
+                        ..Binding::default()
+                    },
+                );
+            }
+        }
+        self.visit_expr(&closure.body);
+        self.env = before;
+        true
+    }
+
     fn method(&mut self, m: &'a syn::ExprMethodCall) {
+        if self.lending(m) {
+            return;
+        }
         self.visit_expr(&m.receiver);
         for arg in &m.args {
             self.visit_expr(arg);
@@ -713,6 +762,69 @@ mod tests {
             .unwrap()
             .iter()
             .any(|r| r["expression"] == "outsider" && r["guards"][0]["branch"] == "else"));
+    }
+
+    /// A CPI written inside `lend`, `lend_mut` or `sign_as_<field>` is a
+    /// call site of the handler, with the lent account under its own role.
+    /// Any other closure stays unexamined.
+    #[test]
+    fn a_cpi_inside_a_lending_closure_is_a_call_site_of_the_handler() {
+        let report = for_module(
+            r#"mod vault {
+            #[instruction(0)] fn pay(ctx: Ctx<Pay>, amount: u64) -> ProgramResult {
+                let from = ctx.accounts.reserve.as_account();
+                let mint = ctx.accounts.mint.as_account();
+                let to = ctx.accounts.user.as_account();
+                ctx.sign_as_vault(|vault, state, signers| {
+                    TransferChecked {from, mint, to, authority: vault,
+                        amount, decimals: 6}.invoke_signed(signers)
+                })?;
+                ctx.accounts.vault.lend(|vault, _| {
+                    CloseAccount {account: from, destination: to, authority: vault}.invoke()
+                })?;
+                ctx.sign_as_drawer(|signers| {
+                    CloseAccount {account: from, destination: to,
+                        authority: ctx.accounts.drawer.as_account()}.invoke_signed(signers)
+                })?;
+                let later = |vault| CloseAccount {account: from, destination: to,
+                    authority: vault}.invoke();
+                other.lend(|vault, _| CloseAccount {account: from, destination: to,
+                    authority: vault}.invoke());
+                Ok(())
+            }
+        }"#,
+        );
+        let h = &report["handlers"][0];
+        let sites = h["sites"].as_array().unwrap();
+        assert_eq!(
+            builders_of(sites),
+            ["TransferChecked", "CloseAccount", "CloseAccount"]
+        );
+        let roles = |site: &Value| -> Vec<String> {
+            site["roles"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| r["source"].as_str().unwrap().to_owned())
+                .collect()
+        };
+        assert_eq!(roles(&sites[0]), ["reserve", "mint", "user", "vault"]);
+        assert_eq!(roles(&sites[1]), ["reserve", "user", "vault"]);
+        assert_eq!(roles(&sites[2]), ["reserve", "user", "drawer"]);
+        // Straight-line code: no guard on any of the three.
+        assert!(sites.iter().all(|s| s["guards"] == json!([])));
+        // The stored closure and the receiver that is not an account of the
+        // context are not walked.
+        let unknowns = h["unknowns"].as_array().unwrap();
+        assert!(unknowns.iter().any(|r| r["expression"] == "control flow"));
+        assert!(unknowns.iter().any(|r| r["expression"] == "lend"));
+    }
+
+    fn builders_of(sites: &[Value]) -> Vec<&str> {
+        sites
+            .iter()
+            .map(|s| s["builder"].as_str().unwrap())
+            .collect()
     }
 
     #[test]

@@ -11,11 +11,12 @@
 
 use proc_macro2::TokenStream;
 mod address_recipes;
-use quote::{format_ident, quote};
+use quote::{format_ident, quote, quote_spanned, ToTokens};
 use syn::{
     parse::{Parse, ParseStream, Parser},
     parse2,
     punctuated::Punctuated,
+    spanned::Spanned,
     token::Comma,
     Attribute, Expr, Fields, GenericParam, Ident, ItemStruct, Result, Token, Type, TypePath,
 };
@@ -51,8 +52,8 @@ struct AccountAttr {
 
     // Declarative account constraints.
     /// `init`. account must be created fresh this instruction.
-    /// Requires `payer` and `space`; implies `mut`. PDA-init also
-    /// requires `seeds` + `bump`.
+    /// Requires `payer`; implies `mut`. `space` defaults to the layout's
+    /// fixed size. PDA-init also requires `seeds` + `bump`.
     init: bool,
     /// `init_if_needed`. Anchor-parity sibling of `init`. Empty account slots
     /// are allowed through binding so the handler can create them with the
@@ -62,6 +63,9 @@ struct AccountAttr {
     init_if_needed: bool,
     /// Per-field opt-in for bind-time lifecycle execution.
     auto_lifecycle: bool,
+    /// `manual`: the account is created when the handler calls
+    /// `ctx.init_<field>()`, not when the context binds.
+    manual_init: bool,
     /// `zero`. assert the account was previously zero-initialized.
     /// Cheaper than `init` for already-allocated accounts.
     zero: bool,
@@ -80,9 +84,14 @@ struct AccountAttr {
     /// `payer = field`. the field in this context struct that funds
     /// an `init` or `realloc` operation. Must itself be a signer.
     payer: Option<Ident>,
-    /// `space = expr`. byte count for an `init`. Typically
-    /// `Layout::LEN`.
+    /// `space = expr`. byte count for an `init`. Left out, the layout's
+    /// `FixedSpace::SPACE` is used; a layout with a tail has to state it.
     space: Option<Expr>,
+    /// `rent = expr`. the balance `init` creates the account with, quoted
+    /// by the caller, in place of a read of the Rent sysvar. The runtime
+    /// refuses any transaction that leaves a new account below rent
+    /// exemption, so a quote that is too low fails the transaction.
+    quoted_rent: Option<Expr>,
     /// `seeds = [expr1, expr2, ...]`. PDA derivation input.
     seeds: Option<Vec<Expr>>,
     /// Namespace account and logical ID for an indexed state page.
@@ -188,6 +197,11 @@ struct AccountAttr {
     /// `ctx.program_id()`. Anchor emits this as the third positional
     /// argument to `Pubkey::find_program_address(..., program_id)`.
     seeds_program: Option<Expr>,
+    /// `seeds::stored`: the layout declares these seeds and stores the
+    /// variable ones. On `init` they are written into the account. On an
+    /// existing account they are compared with what it stores, after the
+    /// owner and layout checks, and no hash runs.
+    stored_seeds: bool,
 
     // ── Token-2022 extension constraints (zero-copy TLV readers) ──
     //
@@ -388,12 +402,11 @@ enum BumpSpec {
     /// verification. Matches the on-chain-PDA cache pattern from
     /// `hopper_verify_pda!`.
     Stored(Expr),
-    /// `bump = stored`. the golden path: read the bump byte from THIS
-    /// account's own `#[bump]`-marked state field
-    /// (`<T>::CANONICAL_BUMP_ABS_OFFSET`) and verify with one
-    /// `create_program_address` hash. Explicit twice over, the state
-    /// author marked the field, the context author asked for it; so
-    /// there is no name-based auto-detection anywhere.
+    /// `bump = stored`, and what `seeds = [..]` with no `bump` means on a
+    /// typed account: a layout that declares seeds is compared with the
+    /// seeds the account stores; any other is hashed once with the bump
+    /// its `#[bump]` field keeps. The layout's own declaration picks,
+    /// through a constant, so nothing is detected by name.
     StoredField,
 }
 
@@ -480,8 +493,12 @@ impl Parse for InstructionArgDecl {
 struct ContextOptions {
     /// Opt-in Anchor-like lifecycle execution. When true, bind runs generated
     /// init/realloc/close helpers in field declaration order after built-in
-    /// validation and before returning the bound context.
+    /// validation and before returning the bound context. `init` and
+    /// `init_if_needed` run at bind without it.
     auto_lifecycle: bool,
+    /// `manual_lifecycle`: every `init` / `init_if_needed` field of the
+    /// context waits for `ctx.init_<field>()`, as `manual` does for one.
+    manual_lifecycle: bool,
     /// Write-policy generation: compile the context's `mut` / `mut(seg, ...)` /
     /// lifecycle declarations into a `static` [`WritePolicy`] installed on
     /// the raw context during `bind()`. Every Context-mediated write
@@ -582,6 +599,8 @@ fn parse_context_options(attr: TokenStream, attrs: &mut Vec<Attribute>) -> Resul
         for meta in parsed {
             if meta.path().is_ident("auto_lifecycle") {
                 options.auto_lifecycle = true;
+            } else if meta.path().is_ident("manual_lifecycle") {
+                options.manual_lifecycle = true;
             } else if meta.path().is_ident("strict_writes") {
                 options.strict_writes = true;
             } else if meta.path().is_ident("emit_touch_map") {
@@ -597,7 +616,8 @@ fn parse_context_options(attr: TokenStream, attrs: &mut Vec<Attribute>) -> Resul
                 return Err(syn::Error::new_spanned(
                     meta,
                     "unknown Hopper context option; supported: `auto_lifecycle`, \
-                     `strict_writes`, `emit_touch_map`, `event_cpi`, `lamports(field, ...)`",
+                     `manual_lifecycle`, `strict_writes`, `emit_touch_map`, `event_cpi`, \
+                     `lamports(field, ...)`",
                 ));
             }
         }
@@ -609,6 +629,9 @@ fn parse_context_options(attr: TokenStream, attrs: &mut Vec<Attribute>) -> Resul
             attr.parse_nested_meta(|meta| {
                 if meta.path.is_ident("auto_lifecycle") {
                     options.auto_lifecycle = true;
+                    Ok(())
+                } else if meta.path.is_ident("manual_lifecycle") {
+                    options.manual_lifecycle = true;
                     Ok(())
                 } else if meta.path.is_ident("strict_writes") {
                     options.strict_writes = true;
@@ -629,7 +652,8 @@ fn parse_context_options(attr: TokenStream, attrs: &mut Vec<Attribute>) -> Resul
                 } else {
                     Err(meta.error(
                         "unknown #[accounts(...)] option; supported: auto_lifecycle, \
-                         strict_writes, emit_touch_map, event_cpi, lamports(field, ...)",
+                         manual_lifecycle, strict_writes, emit_touch_map, event_cpi, \
+                         lamports(field, ...)",
                     ))
                 }
             })?;
@@ -641,6 +665,9 @@ fn parse_context_options(attr: TokenStream, attrs: &mut Vec<Attribute>) -> Resul
             attr.parse_nested_meta(|meta| {
                 if meta.path.is_ident("auto_lifecycle") {
                     options.auto_lifecycle = true;
+                    Ok(())
+                } else if meta.path.is_ident("manual_lifecycle") {
+                    options.manual_lifecycle = true;
                     Ok(())
                 } else if meta.path.is_ident("strict_writes") {
                     options.strict_writes = true;
@@ -783,6 +810,14 @@ fn collect_field_refs(
 fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Result<TokenStream> {
     let mut input: ItemStruct = parse2(item)?;
     let context_options = parse_context_options(attr, &mut input.attrs)?;
+    if context_options.auto_lifecycle && context_options.manual_lifecycle {
+        return Err(syn::Error::new_spanned(
+            &input.ident,
+            "`auto_lifecycle` and `manual_lifecycle` ask for opposite things: \
+             `init` already runs when the context binds, so leave `manual_lifecycle` \
+             out, or drop `auto_lifecycle` to keep `realloc` and `close` explicit",
+        ));
+    }
 
     // Instruction-argument typing.
     //
@@ -881,9 +916,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 ));
             }
             let layout = match classify_wrapper(&field_ty) {
-                Some(WrapperKind::Account { inner }) | Some(WrapperKind::InitAccount { inner }) => {
-                    inner
-                }
+                Some(WrapperKind::Account { inner, .. })
+                | Some(WrapperKind::InitAccount { inner }) => inner,
                 _ => {
                     return Err(syn::Error::new_spanned(
                         &field_ty,
@@ -910,6 +944,22 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 .any(|a| a.path().is_ident("account") || a.path().is_ident("signer"));
             validate_composite_field(&field_name, &field_ty, has_slot_attrs)?;
         } else {
+            validate_held_field(&field_name, &field_ty, &mut attr)?;
+            // A typed account of this program that lists its seeds and no
+            // bump is checked with what the account stores: the seeds of a
+            // layout that declares them, or the bump of one that marks a
+            // `#[bump]` field. Creation fields take their bump from the
+            // instruction or search for it.
+            let typed_program_account = matches!(
+                classify_wrapper(option_inner_type(&field_ty).unwrap_or(&field_ty)),
+                Some(WrapperKind::Account { .. })
+            );
+            if attr.bump.is_none()
+                && !(attr.init || attr.init_if_needed || attr.zero)
+                && (attr.stored_seeds || (attr.seeds.is_some() && typed_program_account))
+            {
+                attr.bump = Some(BumpSpec::StoredField);
+            }
             validate_account_attr(&field_name, &attr)?;
             validate_optional_field(&field_name, &field_ty, &attr)?;
             validate_migrate_field(&field_name, &field_ty, &attr)?;
@@ -948,6 +998,23 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             index: i,
             synthetic: None,
         });
+    }
+
+    // A seed that is nothing but the name of an account of this context is
+    // that account's address, so `seeds = [SEED, authority]` reads as the
+    // layout's own `seeds = [SEED, authority: Address]` does. Written out
+    // here once, so every later stage sees the full expression.
+    let account_names: Vec<Ident> = ctx_fields.iter().map(|field| field.name.clone()).collect();
+    for field in ctx_fields.iter_mut() {
+        for seed in field.attr.seeds.iter_mut().flatten() {
+            let Expr::Path(path) = &*seed else { continue };
+            let Some(ident) = path.path.get_ident().filter(|_| path.qself.is_none()) else {
+                continue;
+            };
+            if account_names.contains(ident) {
+                *seed = syn::parse_quote!(#ident.address().as_array());
+            }
+        }
     }
 
     // The bare identifier `stored` is RESERVED in `bump = ...` position
@@ -1147,6 +1214,184 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             quote! { let #name = #ctx_access.account(#slot)?; }
         });
         quote! { #(#binds)* }
+    };
+
+    // A struct whose only use of the rent is one `init` reads the sysvar
+    // without filling the cache; any other reads through the cache, which
+    // makes the second read free. A nested context may read it too, so a
+    // struct with one keeps the cache.
+    let rent_uses = ctx_fields
+        .iter()
+        .filter(|c| {
+            (c.attr.init && c.attr.quoted_rent.is_none())
+                || c.attr.init_if_needed
+                || c.attr.realloc.is_some()
+                || matches!(c.attr.rent_exempt, Some(RentExemptPolicy::Enforce))
+                || c.attr.migrate.is_some()
+        })
+        .count();
+    let nests_a_context = ctx_fields.iter().any(|c| c.attr.composite);
+    let read_rent = if rent_uses == 1 && !nests_a_context {
+        quote! { ::hopper::__runtime::rent::minimum_balance_once }
+    } else {
+        quote! { ::hopper::__runtime::rent::minimum_balance_live }
+    };
+
+    // Whether a seed changes from one account to the next: it mentions an
+    // account of this context or an instruction argument. Any other seed is
+    // a constant.
+    let variable_names: Vec<String> = ctx_fields
+        .iter()
+        .map(|c| c.name.to_string())
+        .chain(arg_names.iter().map(|a| a.to_string()))
+        .collect();
+    let seed_is_variable =
+        |expr: &Expr| -> bool { mentions_any(quote! { #expr }, &variable_names) };
+
+    // An address a token constraint names. A bare sibling field name is that
+    // account's address; any other expression is an `Address`, with the
+    // sibling accounts it mentions bound first. Returns the bindings and a
+    // `&Address` expression.
+    let address_tokens = |expr: &Expr, ctx_access: &TokenStream| -> (TokenStream, TokenStream) {
+        match sibling_field_named(expr, &ctx_fields) {
+            Some(index) => {
+                let slot = slot_abs(index);
+                (
+                    TokenStream::new(),
+                    quote! { #ctx_access.account(#slot)?.address() },
+                )
+            }
+            None => (
+                sibling_binds(&[quote! { #expr }], ctx_access),
+                quote! { &(#expr) },
+            ),
+        }
+    };
+    // One check with the sibling bindings it needs. Without bindings the
+    // check is emitted exactly as written.
+    let scoped = |binds: TokenStream, check: TokenStream| -> TokenStream {
+        if binds.is_empty() {
+            check
+        } else {
+            quote! { { #binds #check } }
+        }
+    };
+    // The token program a creation runs under: SPL Token unless the
+    // constraint names another, and never a program that is not one of the
+    // two token programs.
+    let token_program_tokens = |program: &Option<Expr>,
+                                ctx_access: &TokenStream|
+     -> (TokenStream, TokenStream) {
+        match program {
+            None => (
+                TokenStream::new(),
+                quote! { ::hopper::hopper_runtime::token::TokenProgram::Legacy },
+            ),
+            Some(expr) => {
+                let (binds, address) = address_tokens(expr, ctx_access);
+                (
+                    binds,
+                    quote! {
+                        match ::hopper::hopper_runtime::token::TokenProgram::from_address(#address) {
+                            ::core::option::Option::Some(program) => program,
+                            ::core::option::Option::None => {
+                                return ::core::result::Result::Err(
+                                    ::hopper::__runtime::ProgramError::IncorrectProgramId,
+                                );
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    };
+    // Statements that leave `__hopper_plan`, the `TokenAccountPlan` a token
+    // account or associated token account field describes, in scope.
+    let token_plan_tokens =
+        |cf: &ContextField, kind: TokenCreation, ctx_access: &TokenStream| -> Result<TokenStream> {
+            let (mint, authority, program, family) = match kind {
+                TokenCreation::Associated => (
+                    &cf.attr.associated_token_mint,
+                    &cf.attr.associated_token_authority,
+                    &cf.attr.associated_token_token_program,
+                    "associated_token",
+                ),
+                _ => (
+                    &cf.attr.token_mint,
+                    &cf.attr.token_authority,
+                    &cf.attr.token_token_program,
+                    "token",
+                ),
+            };
+            let (Some(mint), Some(authority)) = (mint, authority) else {
+                return Err(syn::Error::new_spanned(
+                    &cf.name,
+                    format!("`{family}::mint` and `{family}::authority` are both required"),
+                ));
+            };
+            let mint_index = sibling_field_named(mint, &ctx_fields).ok_or_else(|| {
+                syn::Error::new_spanned(
+                    mint,
+                    format!(
+                        "`{family}::mint` on `{}` must name an account field of this context: \
+                     creating the account passes the mint itself to the token program, and \
+                     an address alone is not enough",
+                        cf.name
+                    ),
+                )
+            })?;
+            let mint_slot = slot_abs(mint_index);
+            let (authority_binds, authority_address) = address_tokens(authority, ctx_access);
+            let (program_binds, program_value) = token_program_tokens(program, ctx_access);
+            let immutable_owner = cf.attr.ext_immutable_owner;
+            Ok(quote! {
+                #authority_binds
+                #program_binds
+                let __hopper_authority: &::hopper::__runtime::Address = #authority_address;
+                let __hopper_plan = ::hopper::hopper_runtime::token_account::TokenAccountPlan {
+                    program: #program_value,
+                    mint: #ctx_access.account(#mint_slot)?,
+                    authority: __hopper_authority,
+                    immutable_owner: #immutable_owner,
+                };
+            })
+        };
+    // Statements that leave `__hopper_program` and `__hopper_config`, the
+    // token program and `MintConfig` a mint field describes, in scope.
+    let mint_config_tokens = |cf: &ContextField, ctx_access: &TokenStream| -> Result<TokenStream> {
+        let (Some(decimals), Some(authority)) = (&cf.attr.mint_decimals, &cf.attr.mint_authority)
+        else {
+            return Err(syn::Error::new_spanned(
+                &cf.name,
+                "`mint::decimals` and `mint::authority` are both required",
+            ));
+        };
+        let (authority_binds, authority_address) = address_tokens(authority, ctx_access);
+        let (freeze_binds, freeze_value) = match &cf.attr.mint_freeze_authority {
+            Some(freeze) => {
+                let (binds, address) = address_tokens(freeze, ctx_access);
+                (binds, quote! { ::core::option::Option::Some(#address) })
+            }
+            None => (TokenStream::new(), quote! { ::core::option::Option::None }),
+        };
+        let (program_binds, program_value) =
+            token_program_tokens(&cf.attr.mint_token_program, ctx_access);
+        let decimals_binds = sibling_binds(&[quote! { #decimals }], ctx_access);
+        Ok(quote! {
+            #authority_binds
+            #freeze_binds
+            #program_binds
+            #decimals_binds
+            let __hopper_program = #program_value;
+            let __hopper_mint_authority: &::hopper::__runtime::Address = #authority_address;
+            let __hopper_freeze_authority: ::core::option::Option<&::hopper::__runtime::Address> =
+                #freeze_value;
+            let __hopper_config = ::hopper::hopper_runtime::token_mint::MintConfig {
+                decimals: (#decimals) as u8,
+                mint_authority: __hopper_mint_authority,
+                freeze_authority: __hopper_freeze_authority,
+            };
+        })
     };
 
     // Generate per-field validation functions and collect check descriptions.
@@ -1397,7 +1642,13 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                                         ::hopper::__runtime::ProgramError::IncorrectProgramId
                                     );
                                 }
-                                if !ctx.account(#slot)?.executable() {
+                                // The address above is the whole check for
+                                // a builtin: the runtime keeps its account
+                                // executable. The constant folds the test
+                                // away for those and leaves it for the rest.
+                                if !<#program_ty as ::hopper::__runtime::ProgramId>::BUILTIN
+                                    && !ctx.account(#slot)?.executable()
+                                {
                                     return ::core::result::Result::Err(
                                         ::hopper::__runtime::ProgramError::InvalidAccountData
                                     );
@@ -1570,7 +1821,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         //   Signer/Program/raw    → has_layout = false
         //   Plain T               → has_layout from skips_layout_validation
         let (has_layout, layout_ty): (bool, Option<Type>) = match &wrapper {
-            Some(WrapperKind::Account { inner }) => (true, Some(inner.clone())),
+            Some(WrapperKind::Account { inner, .. }) => (true, Some(inner.clone())),
             Some(WrapperKind::InitAccount { .. })
             | Some(WrapperKind::Signer)
             | Some(WrapperKind::Program)
@@ -1628,7 +1879,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 let __hopper_account = ctx.account(#slot)?;
                 if __hopper_account.data_len() > 0 {
                     #owner_check
-                    let _ = __hopper_account.load::<#field_ty>()?;
+                    __hopper_account.check_loadable::<#field_ty>()?;
                 }
             });
             check_descriptions.push(format!(
@@ -1694,6 +1945,17 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     }
                 };
                 quote! {
+                    // A layout that declares its seeds takes over only an
+                    // account whose old layout declares the same ones, and
+                    // one that keeps one account per set of seeds does not
+                    // take over accounts created at any bump.
+                    const _: () = ::core::assert!(
+                        ::hopper::__runtime::layout::migration_keeps_seeds::<#from_ty, #field_ty>(),
+                        "`migrate`: the new layout declares seeds its old layout does not, or \
+                         drops `any_bump` where the old layout had it. An account that was not \
+                         created at those seeds cannot become one that stores them, and one \
+                         created at any bump cannot become one whose bump is the canonical one"
+                    );
                     {
                         let __hopper_migrate_data = ctx.account(#slot)?.try_borrow()?;
                         if let ::core::result::Result::Err(__hopper_new_err) =
@@ -1737,7 +1999,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     }
                 }
             } else {
-                quote! { let _ = ctx.account(#slot)?.load::<#field_ty>()?; }
+                quote! { ctx.account(#slot)?.check_loadable::<#field_ty>()?; }
             };
             field_checks.push(quote! {
                 #owner_check
@@ -1928,6 +2190,24 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             });
         }
 
+        // `init` creates the account, so one that already holds data is
+        // refused before its address is checked, before anything is created
+        // and before the handler runs, and the creation does not test it
+        // again. `init_if_needed` takes such an account as it is.
+        if cf.attr.init {
+            field_checks.push(quote! {
+                if ctx.account(#slot)?.data_len() != 0 {
+                    return ::core::result::Result::Err(
+                        ::hopper::__runtime::ProgramError::AccountAlreadyInitialized
+                    );
+                }
+            });
+            check_descriptions.push(format!(
+                "accounts[{}] ({}) must hold no data (init)",
+                idx, field_name
+            ));
+        }
+
         // -- Stage 4a: typed-seeds sugar (`seeds_fn = Type::seeds(...)`) --
         //
         // PDA seed wiring: the user centralizes their PDA seed
@@ -2076,27 +2356,44 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         )?;
                     }
                 },
-                BumpSpec::Stored(bump_expr) if cpi_proven => quote! {
-                    let __hopper_validated_bump: u8 = {
-                        #seed_binds
-                        let bump: u8 = #bump_expr;
-                        let __hopper_pda_view = ctx.account(#slot)?;
-                        // Proven by the creation CPI's signer derivation
-                        // unless the account signs or holds data; see the
-                        // derive's note on CPI-proven PDAs.
-                        if __hopper_pda_view.is_signer() || __hopper_pda_view.data_len() != 0 {
-                            ::hopper::pda::verify_pda_address_cold(
-                                &[
-                                    #( AsRef::<[u8]>::as_ref(&(#seed_exprs)) ),*,
-                                    ::core::slice::from_ref(&bump),
-                                ],
-                                #pda_program_expr,
-                                __hopper_pda_view.address(),
-                            )?;
+                BumpSpec::Stored(bump_expr) if cpi_proven => {
+                    // What the creation CPI cannot prove. `init_if_needed`
+                    // takes an account that already holds data, where no
+                    // CPI happens. Plain `init` never does: the field
+                    // refuses one where it is validated.
+                    let unproven = if cf.attr.init_if_needed {
+                        quote! {
+                            __hopper_pda_view.is_signer() || __hopper_pda_view.data_len() != 0
                         }
-                        bump
+                    } else {
+                        quote! { __hopper_pda_view.is_signer() }
                     };
-                },
+                    quote! {
+                        let __hopper_validated_bump: u8 = {
+                            #seed_binds
+                            let bump: u8 = #bump_expr;
+                            let __hopper_pda_view = ctx.account(#slot)?;
+                            // Proven by the creation CPI's signer derivation
+                            // unless the account signs or holds data; see
+                            // the derive's note on CPI-proven PDAs.
+                            if #unproven {
+                                // A copy, so that taking its address here
+                                // does not put `bump` in memory on the path
+                                // that skips this branch.
+                                let __hopper_cold_bump: u8 = bump;
+                                ::hopper::pda::verify_pda_address_cold(
+                                    &[
+                                        #( AsRef::<[u8]>::as_ref(&(#seed_exprs)) ),*,
+                                        ::core::slice::from_ref(&__hopper_cold_bump),
+                                    ],
+                                    #pda_program_expr,
+                                    __hopper_pda_view.address(),
+                                )?;
+                            }
+                            bump
+                        };
+                    }
+                }
                 BumpSpec::Stored(bump_expr) => quote! {
                     let __hopper_validated_bump: u8 = {
                         #seed_binds
@@ -2117,56 +2414,180 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         bump
                     };
                 },
-                // `bump = stored`: read the selected bump from THIS
-                // account's `#[bump]`-marked field. This runs in Stage 4,
-                // AFTER the wrapper validated owner / discriminator /
-                // layout identity, so the byte is read from an
-                // validated layout. The byte is bound to this account's
-                // address, but neither ownership nor this check establishes
-                // canonicality or proves how initialization chose the byte.
-                BumpSpec::StoredField => match &layout_ty {
-                    Some(bump_ty) => quote! {
-                        let __hopper_validated_bump: u8 = {
-                            #seed_binds
-                            let bump: u8 = {
-                                let __bump_data = ctx.account(#slot)?.try_borrow()?;
-                                match __bump_data.get(
-                                    <#bump_ty>::CANONICAL_BUMP_ABS_OFFSET as usize,
-                                ) {
-                                    ::core::option::Option::Some(__b) => *__b,
-                                    ::core::option::Option::None => {
-                                        return ::core::result::Result::Err(
-                                            ::hopper::__runtime::ProgramError::AccountDataTooSmall
-                                        );
+                // `bump = stored`, or `seeds = [..]` and no bump on a typed
+                // account of this program. Two ways to check the address,
+                // and a constant of the layout picks one, so a program holds
+                // only the one its layout needs:
+                //
+                // - The layout declares the seeds its address derives from.
+                //   `init` wrote the variable ones into the account under
+                //   the signature that proved the address, and the owner and
+                //   layout checks above show this program created it, so
+                //   comparing the stored seeds with the ones given here
+                //   answers what the hash would, with no hash. The constant
+                //   seeds are the layout's: checked when the program
+                //   compiles for a literal, and by a comparison of two
+                //   constants, which folds away, for anything else.
+                // - Any other layout: one hash under the bump its `#[bump]`
+                //   field stores. Neither ownership nor this check
+                //   establishes canonicality or proves how initialization
+                //   chose the byte.
+                BumpSpec::StoredField => {
+                    let hashed = layout_ty.as_ref().map(|bump_ty| {
+                        let offset = kept_bump_offset(&cf.name, bump_ty);
+                        quote! {
+                            {
+                                #seed_binds
+                                let bump: u8 = ctx.account(#slot)?.data_byte(#offset)?;
+                                #verify_fn(
+                                    &[
+                                        #( AsRef::<[u8]>::as_ref(&(#seed_exprs)) ),*,
+                                        ::core::slice::from_ref(&bump),
+                                    ],
+                                    #pda_program_expr,
+                                    ctx.account(#slot)?.address(),
+                                )?;
+                                bump
+                            }
+                        }
+                    });
+                    // Where the stored seeds are those of the address: an
+                    // account this program owns and created, checked as a
+                    // typed layout, with no other owner or program named.
+                    let comparable = option_inner_type(&cf.ty).is_none()
+                        && cheap_pda
+                        && cf.attr.seeds_program.is_none()
+                        && !cf.attr.zero
+                        && cf.attr.owner.is_none()
+                        && cf.attr.owner_any.is_empty();
+                    match (&layout_ty, hashed) {
+                        (Some(seeds_ty), Some(hashed)) if comparable => {
+                            let (asserts, stored, constants) = stored_seed_positions(
+                                &cf.name,
+                                seeds_ty,
+                                &seed_exprs,
+                                &seed_is_variable,
+                                cf.attr.stored_seeds,
+                            );
+                            // The compares and the bump, against the layout
+                            // `ty`. The bump is refused when it reads zero: no
+                            // account is created at bump 0, and a seed block
+                            // that was cut off and grew back reads as zeros.
+                            let compared_as = |ty: &Type| {
+                                let compares = stored.iter().map(|(index, expr)| {
+                                    quote! {
+                                        ::hopper::__runtime::layout::check_stored_seed::<#ty>(
+                                            __hopper_pda_view,
+                                            #index,
+                                            ::core::convert::AsRef::<[u8]>::as_ref(&(#expr)),
+                                        )?;
                                     }
+                                });
+                                quote! {
+                                    #(#compares)*
+                                    ::hopper::__runtime::layout::stored_seed_bump::<#ty>(
+                                        __hopper_pda_view,
+                                    )?
                                 }
                             };
-                            #verify_fn(
-                                &[
-                                    #( AsRef::<[u8]>::as_ref(&(#seed_exprs)) ),*,
-                                    ::core::slice::from_ref(&bump),
-                                ],
-                                #pda_program_expr,
-                                ctx.account(#slot)?.address(),
-                            )?;
-                            bump
-                        };
-                    },
-                    None => syn::Error::new_spanned(
-                        &cf.name,
-                        "`bump = stored` requires a typed `Account<'info, T>` wrapper whose \
-                         `T` marks its stored-bump field with `#[bump]` (the marker emits \
-                         `T::CANONICAL_BUMP_ABS_OFFSET`)",
-                    )
-                    .to_compile_error(),
-                },
+                            let constant_checks = constants.iter().map(|(index, expr)| {
+                                quote! {
+                                    ::hopper::__runtime::layout::check_constant_seed::<#seeds_ty>(
+                                        #index,
+                                        ::core::convert::AsRef::<[u8]>::as_ref(&(#expr)),
+                                    )?;
+                                }
+                            });
+                            let as_new = compared_as(seeds_ty);
+                            let compare = match &cf.attr.migrate {
+                                // A field that migrates is bound after the
+                                // migration, as its new layout. Checked
+                                // read-only it may still be the old one, whose
+                                // seed block sits where the old fields end. The
+                                // header check above accepted one of the two,
+                                // and their versions differ.
+                                Some((from_ty, _)) => {
+                                    let as_old = compared_as(from_ty);
+                                    quote! {
+                                        // The version byte is what tells the
+                                        // two layouts apart here.
+                                        const _: () = ::core::assert!(
+                                            <#seeds_ty as ::hopper::__runtime::LayoutContract>::SEED_PARTS.is_empty()
+                                                || <#seeds_ty as ::hopper::__runtime::LayoutContract>::VERSION
+                                                    > <#from_ty as ::hopper::__runtime::LayoutContract>::VERSION,
+                                            "`migrate`: the new layout's version has to be higher than the version of the layout it migrates from"
+                                        );
+                                        if __hopper_pda_view.data_byte(1)?
+                                            == <#seeds_ty as ::hopper::__runtime::LayoutContract>::VERSION
+                                        {
+                                            #as_new
+                                        } else {
+                                            #as_old
+                                        }
+                                    }
+                                }
+                                None => as_new,
+                            };
+                            let compared = quote! {
+                                #asserts
+                                #seed_binds
+                                let __hopper_pda_view = ctx.account(#slot)?;
+                                #(#constant_checks)*
+                                #compare
+                            };
+                            if cf.attr.stored_seeds {
+                                // `seeds::stored` says the layout declares
+                                // seeds, and the asserts refuse one that
+                                // does not, so there is nothing to hash.
+                                quote! {
+                                    let __hopper_validated_bump: u8 = { #compared };
+                                }
+                            } else {
+                                quote! {
+                                    let __hopper_validated_bump: u8 = if <#seeds_ty as ::hopper::__runtime::LayoutContract>::SEED_PARTS.is_empty() {
+                                        #hashed
+                                    } else {
+                                        #compared
+                                    };
+                                }
+                            }
+                        }
+                        (Some(_), _) if cf.attr.stored_seeds && option_inner_type(&cf.ty).is_some() => {
+                            syn::Error::new_spanned(
+                                &cf.name,
+                                "`seeds::stored` is not supported on an optional account: use \
+                                 `bump = stored`, which hashes when the account is present",
+                            )
+                            .to_compile_error()
+                        }
+                        _ if cf.attr.stored_seeds => syn::Error::new_spanned(
+                            &cf.name,
+                            "`seeds::stored` requires a typed `Account<'info, T>` wrapper whose `T` \
+                             declares `seeds = [..]`: the owner and layout checks on the wrapper \
+                             are what show the stored seeds belong to this address",
+                        )
+                        .to_compile_error(),
+                        (Some(_), Some(hashed)) => quote! {
+                            let __hopper_validated_bump: u8 = #hashed;
+                        },
+                        _ => syn::Error::new_spanned(
+                            &cf.name,
+                            "`bump = stored` requires a typed `Account<'info, T>` wrapper whose \
+                             `T` declares `seeds = [..]` or marks its stored-bump field with \
+                             `#[bump]`",
+                        )
+                        .to_compile_error(),
+                    }
+                }
             };
             field_checks.push(verify_call);
             check_descriptions.push(format!(
                 "accounts[{}] ({}) matches PDA derived from declared seeds{}",
                 idx,
                 field_name,
-                if cf.attr.seeds_program.is_some() {
+                if matches!(bump, BumpSpec::StoredField) && cf.attr.seeds_program.is_none() {
+                    " (compared with the seeds the account stores when its layout declares them, creation having proved them; hashed with the stored bump otherwise)"
+                } else if cf.attr.seeds_program.is_some() {
                     " (under custom program ID)"
                 } else if cpi_proven && matches!(bump, BumpSpec::Stored(_)) {
                     " (proven by the creation CPI's signer derivation; hashed only for a signer or a non-empty account)"
@@ -2191,21 +2612,10 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 // hashes; the verify in Stage 4 has bound it to the
                 // account address, so the gather is a plain field read.
                 BumpSpec::StoredField => match &layout_ty {
-                    Some(bump_ty) => quote! {
-                        {
-                            let __bump_data = ctx.account(#slot)?.try_borrow()?;
-                            match __bump_data.get(
-                                <#bump_ty>::CANONICAL_BUMP_ABS_OFFSET as usize,
-                            ) {
-                                ::core::option::Option::Some(__b) => *__b,
-                                ::core::option::Option::None => {
-                                    return ::core::result::Result::Err(
-                                        ::hopper::__runtime::ProgramError::AccountDataTooSmall
-                                    );
-                                }
-                            }
-                        }
-                    },
+                    Some(bump_ty) => {
+                        let offset = kept_bump_offset(&cf.name, bump_ty);
+                        quote! { ctx.account(#slot)?.data_byte(#offset)? }
+                    }
                     // The verify arm already emitted the compile error for
                     // a missing typed wrapper; keep the gather well-formed.
                     None => quote! { 0u8 },
@@ -2239,10 +2649,14 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // lifecycle helper runs for an empty slot, owned by this
             // program. The helper itself handles CPI + header write.
             // For `init_if_needed`, nonempty slots have already taken
-            // the owner+layout validation path above.
-            field_checks.push(quote! {
-                ctx.account(#slot)?.check_writable()?;
-            });
+            // the owner+layout validation path above. The fused flag test
+            // at the top of the field already required the writable bit
+            // whenever the field is `mut`, which `init` implies.
+            if !needs_writable {
+                field_checks.push(quote! {
+                    ctx.account(#slot)?.check_writable()?;
+                });
+            }
             let lifecycle = if cf.attr.init_if_needed {
                 "init_if_needed"
             } else {
@@ -2254,9 +2668,11 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             ));
         }
         if cf.attr.realloc.is_some() {
-            field_checks.push(quote! {
-                ctx.account(#slot)?.check_writable()?;
-            });
+            if !needs_writable {
+                field_checks.push(quote! {
+                    ctx.account(#slot)?.check_writable()?;
+                });
+            }
             check_descriptions.push(format!(
                 "accounts[{}] ({}) must be writable (realloc precondition)",
                 idx, field_name
@@ -2281,15 +2697,27 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     }
                 }
             });
+            // A pre-allocated account sits at whatever address its creator
+            // chose, so it cannot become a layout whose accounts are known
+            // to store the seeds of their address.
+            if let Some(zero_ty) = &layout_ty {
+                let refusal = refuse_declared_seeds(
+                    zero_ty,
+                    "this layout declares the seeds its address derives from, so it cannot be adopted with `zero`: create it with `init` and `seeds = [..]`",
+                );
+                field_checks.push(quote! { { #refusal } });
+            }
             check_descriptions.push(format!(
                 "accounts[{}] ({}) must be allocated with a zero discriminator (uninitialized)",
                 idx, field_name
             ));
         }
         if cf.attr.close.is_some() {
-            field_checks.push(quote! {
-                ctx.account(#slot)?.check_writable()?;
-            });
+            if !needs_writable {
+                field_checks.push(quote! {
+                    ctx.account(#slot)?.check_writable()?;
+                });
+            }
             check_descriptions.push(format!(
                 "accounts[{}] ({}) must be writable (close precondition)",
                 idx, field_name
@@ -2461,16 +2889,23 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         // routes to X instead (the Token-2022 pattern). A standalone
         // `token::token_program` with no shape check is valid and
         // still enforces owner alone, matching Anchor's behavior.
+        let token_family_start = (field_checks.len(), check_descriptions.len());
         let has_token_shape = cf.attr.token_mint.is_some() || cf.attr.token_authority.is_some();
         if has_token_shape || cf.attr.token_token_program.is_some() {
-            let prog_expr = if let Some(tp) = &cf.attr.token_token_program {
-                quote! { &(#tp) }
+            let (prog_binds, prog_expr) = if let Some(tp) = &cf.attr.token_token_program {
+                address_tokens(tp, &quote! { ctx })
             } else {
-                quote! { &::hopper::__runtime::token::TOKEN_PROGRAM_ID }
+                (
+                    TokenStream::new(),
+                    quote! { &::hopper::__runtime::token::TOKEN_PROGRAM_ID },
+                )
             };
-            field_checks.push(quote! {
-                ctx.account(#slot)?.check_owned_by(#prog_expr)?;
-            });
+            field_checks.push(scoped(
+                prog_binds,
+                quote! {
+                    ctx.account(#slot)?.check_owned_by(#prog_expr)?;
+                },
+            ));
             check_descriptions.push(format!(
                 "accounts[{}] ({}) is owned by the declared token program{}",
                 idx,
@@ -2487,44 +2922,53 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // `token::mint = m @ MyError::X`: the @-named error replaces
             // the generic `require_token_mint` error; without `@` the
             // original `?`-propagated call is emitted byte-unchanged.
-            field_checks.push(match &cf.attr.token_mint_err {
-                Some(e) => quote! {
-                    if ::hopper::__runtime::token::require_token_mint(
-                        ctx.account(#slot)?,
-                        &(#expected_mint),
-                    ).is_err() {
-                        return ::core::result::Result::Err((#e).into());
-                    }
+            let (mint_binds, mint_address) = address_tokens(expected_mint, &quote! { ctx });
+            field_checks.push(scoped(
+                mint_binds,
+                match &cf.attr.token_mint_err {
+                    Some(e) => quote! {
+                        if ::hopper::__runtime::token::require_token_mint(
+                            ctx.account(#slot)?,
+                            #mint_address,
+                        ).is_err() {
+                            return ::core::result::Result::Err((#e).into());
+                        }
+                    },
+                    None => quote! {
+                        ::hopper::__runtime::token::require_token_mint(
+                            ctx.account(#slot)?,
+                            #mint_address,
+                        )?;
+                    },
                 },
-                None => quote! {
-                    ::hopper::__runtime::token::require_token_mint(
-                        ctx.account(#slot)?,
-                        &(#expected_mint),
-                    )?;
-                },
-            });
+            ));
             check_descriptions.push(format!(
                 "accounts[{}] ({}) is a token account for the declared mint",
                 idx, field_name
             ));
         }
         if let Some(expected_authority) = &cf.attr.token_authority {
-            field_checks.push(match &cf.attr.token_authority_err {
-                Some(e) => quote! {
-                    if ::hopper::__runtime::token::require_token_owner_eq(
-                        ctx.account(#slot)?,
-                        &(#expected_authority),
-                    ).is_err() {
-                        return ::core::result::Result::Err((#e).into());
-                    }
+            let (authority_binds, authority_address) =
+                address_tokens(expected_authority, &quote! { ctx });
+            field_checks.push(scoped(
+                authority_binds,
+                match &cf.attr.token_authority_err {
+                    Some(e) => quote! {
+                        if ::hopper::__runtime::token::require_token_owner_eq(
+                            ctx.account(#slot)?,
+                            #authority_address,
+                        ).is_err() {
+                            return ::core::result::Result::Err((#e).into());
+                        }
+                    },
+                    None => quote! {
+                        ::hopper::__runtime::token::require_token_owner_eq(
+                            ctx.account(#slot)?,
+                            #authority_address,
+                        )?;
+                    },
                 },
-                None => quote! {
-                    ::hopper::__runtime::token::require_token_owner_eq(
-                        ctx.account(#slot)?,
-                        &(#expected_authority),
-                    )?;
-                },
-            });
+            ));
             check_descriptions.push(format!(
                 "accounts[{}] ({}) token account authority matches declared authority",
                 idx, field_name
@@ -2539,14 +2983,20 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             || cf.attr.mint_decimals.is_some()
             || cf.attr.mint_freeze_authority.is_some();
         if has_mint_shape || cf.attr.mint_token_program.is_some() {
-            let prog_expr = if let Some(tp) = &cf.attr.mint_token_program {
-                quote! { &(#tp) }
+            let (prog_binds, prog_expr) = if let Some(tp) = &cf.attr.mint_token_program {
+                address_tokens(tp, &quote! { ctx })
             } else {
-                quote! { &::hopper::__runtime::token::TOKEN_PROGRAM_ID }
+                (
+                    TokenStream::new(),
+                    quote! { &::hopper::__runtime::token::TOKEN_PROGRAM_ID },
+                )
             };
-            field_checks.push(quote! {
-                ctx.account(#slot)?.check_owned_by(#prog_expr)?;
-            });
+            field_checks.push(scoped(
+                prog_binds,
+                quote! {
+                    ctx.account(#slot)?.check_owned_by(#prog_expr)?;
+                },
+            ));
             check_descriptions.push(format!(
                 "accounts[{}] ({}) is a mint owned by the declared token program{}",
                 idx,
@@ -2560,12 +3010,16 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         }
 
         if let Some(expected_mint_authority) = &cf.attr.mint_authority {
-            field_checks.push(quote! {
-                ::hopper::__runtime::token::require_mint_authority(
-                    ctx.account(#slot)?,
-                    &(#expected_mint_authority),
-                )?;
-            });
+            let (binds, address) = address_tokens(expected_mint_authority, &quote! { ctx });
+            field_checks.push(scoped(
+                binds,
+                quote! {
+                    ::hopper::__runtime::token::require_mint_authority(
+                        ctx.account(#slot)?,
+                        #address,
+                    )?;
+                },
+            ));
             check_descriptions.push(format!(
                 "accounts[{}] ({}) mint_authority matches declared authority",
                 idx, field_name
@@ -2584,18 +3038,23 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             ));
         }
         if let Some(expected_freeze) = &cf.attr.mint_freeze_authority {
-            field_checks.push(quote! {
-                ::hopper::__runtime::token::require_mint_freeze_authority(
-                    ctx.account(#slot)?,
-                    &(#expected_freeze),
-                )?;
-            });
+            let (binds, address) = address_tokens(expected_freeze, &quote! { ctx });
+            field_checks.push(scoped(
+                binds,
+                quote! {
+                    ::hopper::__runtime::token::require_mint_freeze_authority(
+                        ctx.account(#slot)?,
+                        #address,
+                    )?;
+                },
+            ));
             check_descriptions.push(format!(
                 "accounts[{}] ({}) mint freeze_authority matches declared authority",
                 idx, field_name
             ));
         }
 
+        let token_family_base_end = (field_checks.len(), check_descriptions.len());
         // An extension constraint must never authenticate caller-owned bytes
         // merely because they resemble a Token-2022 TLV envelope. Establish
         // owner provenance even when no mint/token constraint was also named.
@@ -2693,72 +3152,96 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             ));
         }
         if let Some(expected) = &cf.attr.ext_mint_close_authority {
-            field_checks.push(quote! {
-                ::hopper::__runtime::token_2022_ext::require_mint_close_authority(
-                    ctx.account(#slot)?,
-                    &(#expected),
-                )?;
-            });
+            let (binds, address) = address_tokens(expected, &quote! { ctx });
+            field_checks.push(scoped(
+                binds,
+                quote! {
+                    ::hopper::__runtime::token_2022_ext::require_mint_close_authority(
+                        ctx.account(#slot)?,
+                        #address,
+                    )?;
+                },
+            ));
             check_descriptions.push(format!(
                 "accounts[{}] ({}) MintCloseAuthority matches",
                 idx, field_name
             ));
         }
         if let Some(expected) = &cf.attr.ext_permanent_delegate {
-            field_checks.push(quote! {
-                ::hopper::__runtime::token_2022_ext::require_permanent_delegate(
-                    ctx.account(#slot)?,
-                    &(#expected),
-                )?;
-            });
+            let (binds, address) = address_tokens(expected, &quote! { ctx });
+            field_checks.push(scoped(
+                binds,
+                quote! {
+                    ::hopper::__runtime::token_2022_ext::require_permanent_delegate(
+                        ctx.account(#slot)?,
+                        #address,
+                    )?;
+                },
+            ));
             check_descriptions.push(format!(
                 "accounts[{}] ({}) PermanentDelegate matches",
                 idx, field_name
             ));
         }
         if let Some(expected) = &cf.attr.ext_transfer_hook_authority {
-            field_checks.push(quote! {
-                ::hopper::__runtime::token_2022_ext::require_transfer_hook_authority(
-                    ctx.account(#slot)?,
-                    &(#expected),
-                )?;
-            });
+            let (binds, address) = address_tokens(expected, &quote! { ctx });
+            field_checks.push(scoped(
+                binds,
+                quote! {
+                    ::hopper::__runtime::token_2022_ext::require_transfer_hook_authority(
+                        ctx.account(#slot)?,
+                        #address,
+                    )?;
+                },
+            ));
             check_descriptions.push(format!(
                 "accounts[{}] ({}) TransferHook authority matches",
                 idx, field_name
             ));
         }
         if let Some(expected) = &cf.attr.ext_transfer_hook_program {
-            field_checks.push(quote! {
-                ::hopper::__runtime::token_2022_ext::require_transfer_hook_program(
-                    ctx.account(#slot)?,
-                    &(#expected),
-                )?;
-            });
+            let (binds, address) = address_tokens(expected, &quote! { ctx });
+            field_checks.push(scoped(
+                binds,
+                quote! {
+                    ::hopper::__runtime::token_2022_ext::require_transfer_hook_program(
+                        ctx.account(#slot)?,
+                        #address,
+                    )?;
+                },
+            ));
             check_descriptions.push(format!(
                 "accounts[{}] ({}) TransferHook program_id matches",
                 idx, field_name
             ));
         }
         if let Some(expected) = &cf.attr.ext_metadata_pointer_authority {
-            field_checks.push(quote! {
-                ::hopper::__runtime::token_2022_ext::require_metadata_pointer_authority(
-                    ctx.account(#slot)?,
-                    &(#expected),
-                )?;
-            });
+            let (binds, address) = address_tokens(expected, &quote! { ctx });
+            field_checks.push(scoped(
+                binds,
+                quote! {
+                    ::hopper::__runtime::token_2022_ext::require_metadata_pointer_authority(
+                        ctx.account(#slot)?,
+                        #address,
+                    )?;
+                },
+            ));
             check_descriptions.push(format!(
                 "accounts[{}] ({}) MetadataPointer authority matches",
                 idx, field_name
             ));
         }
         if let Some(expected) = &cf.attr.ext_metadata_pointer_address {
-            field_checks.push(quote! {
-                ::hopper::__runtime::token_2022_ext::require_metadata_pointer_address(
-                    ctx.account(#slot)?,
-                    &(#expected),
-                )?;
-            });
+            let (binds, address) = address_tokens(expected, &quote! { ctx });
+            field_checks.push(scoped(
+                binds,
+                quote! {
+                    ::hopper::__runtime::token_2022_ext::require_metadata_pointer_address(
+                        ctx.account(#slot)?,
+                        #address,
+                    )?;
+                },
+            ));
             check_descriptions.push(format!(
                 "accounts[{}] ({}) MetadataPointer metadata_address matches",
                 idx, field_name
@@ -2777,41 +3260,55 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             ));
         }
         if let Some(expected) = &cf.attr.ext_interest_bearing_authority {
-            field_checks.push(quote! {
-                ::hopper::__runtime::token_2022_ext::require_interest_bearing_authority(
-                    ctx.account(#slot)?,
-                    &(#expected),
-                )?;
-            });
+            let (binds, address) = address_tokens(expected, &quote! { ctx });
+            field_checks.push(scoped(
+                binds,
+                quote! {
+                    ::hopper::__runtime::token_2022_ext::require_interest_bearing_authority(
+                        ctx.account(#slot)?,
+                        #address,
+                    )?;
+                },
+            ));
             check_descriptions.push(format!(
                 "accounts[{}] ({}) InterestBearing rate_authority matches",
                 idx, field_name
             ));
         }
         if let Some(expected) = &cf.attr.ext_transfer_fee_config_authority {
-            field_checks.push(quote! {
-                ::hopper::__runtime::token_2022_ext::require_transfer_fee_config_authority(
-                    ctx.account(#slot)?,
-                    &(#expected),
-                )?;
-            });
+            let (binds, address) = address_tokens(expected, &quote! { ctx });
+            field_checks.push(scoped(
+                binds,
+                quote! {
+                    ::hopper::__runtime::token_2022_ext::require_transfer_fee_config_authority(
+                        ctx.account(#slot)?,
+                        #address,
+                    )?;
+                },
+            ));
             check_descriptions.push(format!(
                 "accounts[{}] ({}) TransferFeeConfig authority matches",
                 idx, field_name
             ));
         }
         if let Some(expected) = &cf.attr.ext_transfer_fee_withdraw_authority {
-            field_checks.push(quote! {
-                ::hopper::__runtime::token_2022_ext::require_transfer_fee_withdraw_authority(
-                    ctx.account(#slot)?,
-                    &(#expected),
-                )?;
-            });
+            let (binds, address) = address_tokens(expected, &quote! { ctx });
+            field_checks.push(scoped(
+                binds,
+                quote! {
+                    ::hopper::__runtime::token_2022_ext::require_transfer_fee_withdraw_authority(
+                        ctx.account(#slot)?,
+                        #address,
+                    )?;
+                },
+            ));
             check_descriptions.push(format!(
                 "accounts[{}] ({}) TransferFeeConfig withdraw_authority matches",
                 idx, field_name
             ));
         }
+
+        let token_family_end = (field_checks.len(), check_descriptions.len());
 
         // Metaplex Token Metadata constraints. These are primarily
         // CPI-helper inputs, but validation still performs the cheap
@@ -2883,6 +3380,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 idx, field_name, other_idx, other
             ));
         }
+        let associated_start = (field_checks.len(), check_descriptions.len());
         // ATA derivation: both mint and authority must be declared to
         // be verifiable. Validation enforces that in
         // `validate_account_attr`. Here we can assume the pair is
@@ -2894,24 +3392,25 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // Optional token-program override. when omitted we fall
             // back to the canonical SPL Token program ID re-exported
             // from `hopper_runtime::token`.
-            let token_program_expr = if let Some(tp) = &cf.attr.associated_token_token_program {
-                quote! { &(#tp) }
-            } else {
-                quote! { &::hopper::__runtime::token::TOKEN_PROGRAM_ID }
-            };
-            let binds = sibling_binds(
-                &[
-                    quote!(#ata_auth),
-                    quote!(#ata_mint),
-                    quote!(#token_program_expr),
-                ],
-                &quote!(ctx),
-            );
+            let ctx_ref = quote!(ctx);
+            let (program_binds, token_program_expr) =
+                if let Some(tp) = &cf.attr.associated_token_token_program {
+                    address_tokens(tp, &ctx_ref)
+                } else {
+                    (
+                        TokenStream::new(),
+                        quote! { &::hopper::__runtime::token::TOKEN_PROGRAM_ID },
+                    )
+                };
+            let (authority_binds, authority_address) = address_tokens(ata_auth, &ctx_ref);
+            let (mint_binds, mint_address) = address_tokens(ata_mint, &ctx_ref);
             field_checks.push(quote! {
                 {
-                    #binds
+                    #authority_binds
+                    #mint_binds
+                    #program_binds
                     let (expected, _) = ::hopper::hopper_associated_token::derive_ata_for_program(
-                        &(#ata_auth), &(#ata_mint), #token_program_expr,
+                        #authority_address, #mint_address, #token_program_expr,
                     );
                     if ctx.account(#slot)?.address() != &expected {
                         return Err(::hopper::__runtime::ProgramError::InvalidSeeds);
@@ -2922,6 +3421,121 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 "accounts[{}] ({}) is the ATA for (authority, mint, token_program)",
                 idx, field_name
             ));
+        }
+
+        // A field that creates its token account, mint or associated token
+        // account holds nothing when the context binds: the constraints
+        // above say what the creation produces, so they are not checks
+        // here. `init_if_needed` runs them only for an account that already
+        // holds data, and compares that account with what the creation
+        // would have left.
+        if let Some(kind) = token_creation(&cf.attr) {
+            let associated_end = (field_checks.len(), check_descriptions.len());
+            let associated_checks: Vec<TokenStream> = field_checks
+                .drain(associated_start.0..associated_end.0)
+                .collect();
+            let extension_checks: Vec<TokenStream> = field_checks
+                .drain(token_family_base_end.0..token_family_end.0)
+                .collect();
+            field_checks.drain(token_family_start.0..token_family_base_end.0);
+            check_descriptions.drain(associated_start.1..associated_end.1);
+            check_descriptions.drain(token_family_start.1..token_family_end.1);
+            if cf.attr.init_if_needed {
+                let ctx_ref = quote! { ctx };
+                // A mint's extension constraints are checked on an existing
+                // mint as written. A token account declares at most the
+                // immutable owner, which the comparison below handles.
+                let kept_extension_checks: Vec<TokenStream> = if kind == TokenCreation::Mint {
+                    extension_checks
+                } else {
+                    Vec::new()
+                };
+                let (existing, how) = match kind {
+                    TokenCreation::Mint => {
+                        let config = mint_config_tokens(cf, &ctx_ref)?;
+                        (
+                            quote! {
+                                #config
+                                __hopper_config.check(__hopper_program, ctx.account(#slot)?)?;
+                            },
+                            "has the declared decimals and authorities",
+                        )
+                    }
+                    TokenCreation::Account | TokenCreation::Associated => {
+                        let plan = token_plan_tokens(cf, kind, &ctx_ref)?;
+                        // The extension exists only under Token-2022: SPL
+                        // Token accepts the instruction that sets it and
+                        // stores nothing. So an existing account has to
+                        // carry it only where creation would have left it.
+                        let plan = if cf.attr.ext_immutable_owner {
+                            quote! {
+                                #plan
+                                if matches!(
+                                    __hopper_plan.program,
+                                    ::hopper::hopper_runtime::token::TokenProgram::Token2022
+                                ) {
+                                    ::hopper::__runtime::token_2022_ext::require_immutable_owner(
+                                        ctx.account(#slot)?,
+                                    )?;
+                                }
+                            }
+                        } else {
+                            plan
+                        };
+                        // An associated address derives from the wallet,
+                        // so the account at it was created for this holder
+                        // and only this holder could have changed it. No
+                        // other address says that much: a key can sign for
+                        // anything, and an address derived from this
+                        // program's seeds may have been created through
+                        // this very instruction for an earlier holder, who
+                        // set a close authority and then handed the account
+                        // on.
+                        let known_history = kind == TokenCreation::Associated;
+                        if known_history {
+                            (
+                                quote! {
+                                    #plan
+                                    __hopper_plan.check(ctx.account(#slot)?)?;
+                                },
+                                "is the declared mint's account under the declared authority",
+                            )
+                        } else {
+                            (
+                                quote! {
+                                    #plan
+                                    __hopper_plan.check_untouched(ctx.account(#slot)?)?;
+                                },
+                                "is the declared mint's account under the declared authority, \
+                                 with no delegate and no close authority",
+                            )
+                        }
+                    }
+                };
+                field_checks.push(quote! {
+                    if ctx.account(#slot)?.data_len() > 0 {
+                        #(#associated_checks)*
+                        {
+                            #existing
+                        }
+                        #(#kept_extension_checks)*
+                    }
+                });
+                check_descriptions.push(format!(
+                    "accounts[{}] ({}) may be empty for init_if_needed; an existing {} {}",
+                    idx,
+                    field_name,
+                    kind.noun(),
+                    how
+                ));
+            } else {
+                check_descriptions.push(format!(
+                    "accounts[{}] ({}) is created here as a {}",
+                    idx,
+                    field_name,
+                    kind.noun()
+                ));
+            }
         }
 
         // ── Optional gate: absent ⇒ zero checks ────────────────────────
@@ -3080,6 +3694,10 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
 
     // Generate segment accessor methods with const segment bindings.
     let mut accessors = Vec::new();
+    // `close = target` on a `StateMut` field: the account is still held
+    // while the handler runs, so there is no `close_<field>()` to call from
+    // inside it. These statements run after the handler returned `Ok`.
+    let mut held_close_stmts: Vec<TokenStream> = Vec::new();
 
     for cf in &ctx_fields {
         // Composite fields expose the inner bound context through a
@@ -3438,9 +4056,333 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         let slot = slot_abs(cf.index);
         let _ = &slot;
 
-        if cf.attr.init || cf.attr.init_if_needed {
+        let token_kind = token_creation(&cf.attr);
+        if let Some(kind) = token_kind {
+            // The account is a token program's, so there is no layout to
+            // size and no header to write: the helper allocates it under
+            // the token program and has that program initialize it.
+            let kw = if cf.attr.init_if_needed {
+                "init_if_needed"
+            } else {
+                "init"
+            };
+            let creatable_type = matches!(
+                classify_wrapper(&cf.ty),
+                Some(WrapperKind::Signer) | Some(WrapperKind::UncheckedAccount)
+            ) || (classify_wrapper(&cf.ty).is_none()
+                && skips_layout_validation(&cf.ty));
+            if !creatable_type {
+                return Err(syn::Error::new_spanned(
+                    &cf.ty,
+                    format!(
+                        "the {} `{}` does not exist when this context binds, so its type \
+                         cannot check it. Declare it `UncheckedAccount<'info>`, or \
+                         `Signer<'info>` when the new address signs.",
+                        kind.noun(),
+                        field_name
+                    ),
+                ));
+            }
+            let signs =
+                cf.attr.is_signer || matches!(classify_wrapper(&cf.ty), Some(WrapperKind::Signer));
+            if cf.attr.init
+                && kind != TokenCreation::Associated
+                && cf.attr.seeds.is_none()
+                && !signs
+            {
+                return Err(syn::Error::new_spanned(
+                    field_name,
+                    format!(
+                        "the new {} `{}` must sign its own creation. Declare it \
+                         `Signer<'info>`, or give it `seeds = [..], bump` so this program \
+                         signs for it.",
+                        kind.noun(),
+                        field_name
+                    ),
+                ));
+            }
+            let payer_ident = cf
+                .attr
+                .payer
+                .as_ref()
+                .expect("validate_account_attr guarantees init/init_if_needed has payer");
+            let payer_idx = sibling_index(&ctx_fields, payer_ident, "init payer")?;
+            let payer_slot = slot_abs(payer_idx);
+            if !ctx_fields.iter().any(|c| c.name == "system_program") {
+                return Err(syn::Error::new_spanned(
+                    field_name,
+                    "#[account(init | init_if_needed)] requires a `system_program` field in the context",
+                ));
+            }
+            // The token program is called by the creation, so the
+            // instruction has to carry it: the field the constraint names,
+            // or one called `token_program`.
+            let program_constraint = match kind {
+                TokenCreation::Account => &cf.attr.token_token_program,
+                TokenCreation::Mint => &cf.attr.mint_token_program,
+                TokenCreation::Associated => &cf.attr.associated_token_token_program,
+            };
+            let token_program_idx = program_constraint
+                .as_ref()
+                .and_then(|expr| sibling_field_named(expr, &ctx_fields))
+                .or_else(|| ctx_fields.iter().position(|c| c.name == "token_program"))
+                .ok_or_else(|| {
+                    syn::Error::new_spanned(
+                        field_name,
+                        format!(
+                            "`{kw}` on the {} `{}` calls the token program, which must be one \
+                             of this instruction's accounts. Add a `token_program` field.",
+                            kind.noun(),
+                            field_name
+                        ),
+                    )
+                })?;
+            let self_ctx = quote! { self.ctx };
+            // A program-derived address signs through its seeds and the
+            // bump `bind()` gathered; an address that signs the
+            // transaction needs nothing here.
+            let (seed_prelude, signers) = if let Some(seeds) = &cf.attr.seeds {
+                let seed_exprs: Vec<_> = seeds.iter().collect();
+                let seed_tokens: Vec<TokenStream> =
+                    seed_exprs.iter().map(|e| quote! { #e }).collect();
+                let seed_binds = sibling_binds(&seed_tokens, &self_ctx);
+                let seed_locals: Vec<Ident> = (0..seed_exprs.len())
+                    .map(|i| format_ident!("__hopper_seed_{}", i))
+                    .collect();
+                let seed_local_bindings = seed_locals
+                    .iter()
+                    .zip(seed_exprs.iter())
+                    .map(|(local, expr)| quote! { let #local = &(#expr); });
+                (
+                    quote! {
+                        #seed_binds
+                        #(#seed_local_bindings)*
+                        let __hopper_bump: u8 = self.bumps.#field_name;
+                        let __hopper_seeds = [
+                            #( ::hopper::__runtime::Seed::from(
+                                ::core::convert::AsRef::<[u8]>::as_ref(#seed_locals)
+                            ), )*
+                            ::hopper::__runtime::Seed::from(
+                                ::core::slice::from_ref(&__hopper_bump)
+                            ),
+                        ];
+                    },
+                    quote! { &[::hopper::__runtime::Signer::from(&__hopper_seeds[..])] },
+                )
+            } else {
+                (TokenStream::new(), quote! { &[] })
+            };
+            let create = match kind {
+                TokenCreation::Account => {
+                    let plan = token_plan_tokens(cf, kind, &self_ctx)?;
+                    quote! {
+                        #plan
+                        #seed_prelude
+                        __hopper_plan.create(__hopper_payer, __hopper_account, #signers)
+                    }
+                }
+                TokenCreation::Associated => {
+                    let (Some(mint), Some(wallet)) = (
+                        &cf.attr.associated_token_mint,
+                        &cf.attr.associated_token_authority,
+                    ) else {
+                        unreachable!("validate_account_attr requires the pair");
+                    };
+                    let named = |expr: &Expr, role: &str| {
+                        sibling_field_named(expr, &ctx_fields).ok_or_else(|| {
+                            syn::Error::new_spanned(
+                                expr,
+                                format!(
+                                    "`associated_token::{role}` on `{field_name}` must name an \
+                                     account field of this context: creating the account passes \
+                                     that account to the associated token account program"
+                                ),
+                            )
+                        })
+                    };
+                    let mint_slot = slot_abs(named(mint, "mint")?);
+                    let wallet_slot = slot_abs(named(wallet, "authority")?);
+                    let system_program_idx = ctx_fields
+                        .iter()
+                        .position(|c| c.name == "system_program")
+                        .expect("checked above");
+                    let system_program_slot = slot_abs(system_program_idx);
+                    let token_program_slot = slot_abs(token_program_idx);
+                    if !ctx_fields
+                        .iter()
+                        .any(|c| c.name == "associated_token_program")
+                    {
+                        return Err(syn::Error::new_spanned(
+                            field_name,
+                            format!(
+                                "`{kw}` on the associated token account `{field_name}` calls \
+                                 the associated token account program, which must be one of \
+                                 this instruction's accounts. Add an \
+                                 `associated_token_program` field."
+                            ),
+                        ));
+                    }
+                    // The associated token account program derives the
+                    // address under, and then calls, whichever program it
+                    // is handed. So the account in the token program slot
+                    // has to be the program the constraints name, and the
+                    // mint has to be that program's, before the call.
+                    let plan = token_plan_tokens(cf, kind, &self_ctx)?;
+                    quote! {
+                        #plan
+                        let __hopper_token_program = self.ctx.account(#token_program_slot)?;
+                        if __hopper_token_program.address() != __hopper_plan.program.address()
+                            || !__hopper_plan.mint.owned_by(__hopper_plan.program.address())
+                        {
+                            return ::core::result::Result::Err(
+                                ::hopper::__runtime::ProgramError::IncorrectProgramId,
+                            );
+                        }
+                        ::hopper::hopper_associated_token::Create {
+                            payer: __hopper_payer,
+                            associated_account: __hopper_account,
+                            wallet: self.ctx.account(#wallet_slot)?,
+                            mint: self.ctx.account(#mint_slot)?,
+                            system_program: self.ctx.account(#system_program_slot)?,
+                            token_program: __hopper_token_program,
+                        }
+                        .invoke()
+                    }
+                }
+                TokenCreation::Mint => {
+                    let config = mint_config_tokens(cf, &self_ctx)?;
+                    let mut extension_binds: Vec<TokenStream> = Vec::new();
+                    let mut extensions: Vec<TokenStream> = Vec::new();
+                    let mut address = |expr: &Expr| {
+                        let (binds, value) = address_tokens(expr, &self_ctx);
+                        extension_binds.push(binds);
+                        value
+                    };
+                    let optional = |value: Option<TokenStream>| match value {
+                        Some(value) => quote! { ::core::option::Option::Some(#value) },
+                        None => quote! { ::core::option::Option::None },
+                    };
+                    let ext = quote! { ::hopper::hopper_runtime::token_mint::MintExtension };
+                    if cf.attr.ext_non_transferable {
+                        extensions.push(quote! { #ext::NonTransferable });
+                    }
+                    if let Some(authority) = &cf.attr.ext_mint_close_authority {
+                        let authority = address(authority);
+                        extensions.push(quote! {
+                            #ext::MintCloseAuthority(::core::option::Option::Some(#authority))
+                        });
+                    }
+                    if let Some(delegate) = &cf.attr.ext_permanent_delegate {
+                        let delegate = address(delegate);
+                        extensions.push(quote! { #ext::PermanentDelegate(#delegate) });
+                    }
+                    if cf.attr.ext_transfer_hook_authority.is_some()
+                        || cf.attr.ext_transfer_hook_program.is_some()
+                    {
+                        let authority = optional(
+                            cf.attr
+                                .ext_transfer_hook_authority
+                                .as_ref()
+                                .map(&mut address),
+                        );
+                        let program =
+                            optional(cf.attr.ext_transfer_hook_program.as_ref().map(&mut address));
+                        extensions.push(quote! {
+                            #ext::TransferHook { authority: #authority, program_id: #program }
+                        });
+                    }
+                    if cf.attr.ext_metadata_pointer_authority.is_some()
+                        || cf.attr.ext_metadata_pointer_address.is_some()
+                    {
+                        let authority = optional(
+                            cf.attr
+                                .ext_metadata_pointer_authority
+                                .as_ref()
+                                .map(&mut address),
+                        );
+                        let metadata = optional(
+                            cf.attr
+                                .ext_metadata_pointer_address
+                                .as_ref()
+                                .map(&mut address),
+                        );
+                        extensions.push(quote! {
+                            #ext::MetadataPointer {
+                                authority: #authority,
+                                metadata_address: #metadata,
+                            }
+                        });
+                    }
+                    if let Some(state) = &cf.attr.ext_default_account_state {
+                        let binds = sibling_binds(&[quote! { #state }], &self_ctx);
+                        extension_binds.push(binds);
+                        extensions.push(quote! { #ext::DefaultAccountState((#state) as u8) });
+                    }
+                    let extension_count = extensions.len();
+                    quote! {
+                        #config
+                        #(#extension_binds)*
+                        let __hopper_extensions: [#ext<'_>; #extension_count] =
+                            [ #(#extensions),* ];
+                        #seed_prelude
+                        ::hopper::hopper_runtime::token_mint::MintPlan::new(
+                            __hopper_program,
+                            __hopper_config,
+                            &__hopper_extensions,
+                        )?
+                        .create(__hopper_payer, __hopper_account, #signers)
+                    }
+                }
+            };
+            let existing = if cf.attr.init_if_needed {
+                // An account that already holds data was compared with the
+                // constraints when the context bound.
+                quote! {
+                    if __hopper_account.data_len() > 0 {
+                        return ::core::result::Result::Ok(());
+                    }
+                }
+            } else {
+                TokenStream::new()
+            };
+            let doc = format!(
+                "Create the {} `{}`: allocate it under the token program and have that \
+                 program initialize it with the declared constraints.{}",
+                kind.noun(),
+                field_name,
+                if cf.attr.init_if_needed {
+                    " Does nothing when the account already holds data."
+                } else {
+                    ""
+                }
+            );
+            // The constraint expressions may name declared instruction
+            // arguments, so the helper takes them like a seeded init does.
+            let init_arg_fragment = if has_instruction_args {
+                let aps = arg_params.clone();
+                quote! { , #(#aps),* }
+            } else {
+                TokenStream::new()
+            };
+            let real_init_fn = format_ident!("__hopper_init_{}", field_name);
+            accessors.push(quote! {
+                #[doc = #doc]
+                #[doc(hidden)]
+                #[allow(unused_variables)]
+                #vis fn #real_init_fn(&self #init_arg_fragment) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
+                    // Named so that a sibling the constraints mention,
+                    // bound below under its own field name, cannot take
+                    // their place.
+                    let __hopper_account = self.ctx.account(#slot)?;
+                    #existing
+                    let __hopper_payer = self.ctx.account(#payer_slot)?;
+                    #create
+                }
+            });
+        }
+
+        if token_kind.is_none() && (cf.attr.init || cf.attr.init_if_needed) {
             let is_if_needed = cf.attr.init_if_needed;
-            let init_fn = format_ident!("init_{}", field_name);
             let payer_ident = cf
                 .attr
                 .payer
@@ -3469,11 +4411,16 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         "#[account(init | init_if_needed)] requires a `system_program` field in the context",
                     )
                 })?;
-            let space_expr = cf
-                .attr
-                .space
-                .as_ref()
-                .expect("validate_account_attr guarantees init/init_if_needed has space");
+            // A field that states no `space` allocates its layout's one
+            // fixed size. A layout with a tail has no such size and does
+            // not implement `FixedSpace`, so leaving `space` off there is a
+            // compile error that says to state it.
+            let space_expr = match &cf.attr.space {
+                Some(expr) => quote! { #expr },
+                None => quote! {
+                    <#field_ty as ::hopper::hopper_runtime::layout::FixedSpace>::SPACE
+                },
+            };
             // Sibling-role lookups at their flattened, base-parametric
             // slots (composite-aware): a payer / system_program declared
             // after a `#[composite]` field lives past the inner
@@ -3498,6 +4445,39 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // `seeds_fn` fields keep the unsigned path (their seed count
             // is not known at expansion time); non-PDA inits are
             // unaffected (`signers = &[]` is the old behavior).
+            // `rent = <expr>`: the caller quotes the balance. The runtime
+            // compares every writable account's balance with its
+            // rent-exempt minimum when the transaction ends and refuses one
+            // that is new and holds some lamports but too few, so a quote
+            // between one lamport and the minimum fails the transaction and
+            // a high one costs the payer, with the payer's signature on it.
+            // Zero is the one figure the runtime lets through: an account
+            // with no lamports is not underfunded, it is dropped, after the
+            // instruction that created it has succeeded. That one is
+            // refused here.
+            let init_rent = match &cf.attr.quoted_rent {
+                Some(quote_expr) => {
+                    let self_ctx_ref = quote! { self.ctx };
+                    let quote_binds = sibling_binds(&[quote! { #quote_expr }], &self_ctx_ref);
+                    quote! {
+                        |_: usize| -> ::core::result::Result<
+                            u64,
+                            ::hopper::__runtime::ProgramError,
+                        > {
+                            #quote_binds
+                            match #quote_expr {
+                                0u64 => ::core::result::Result::Err(
+                                    ::hopper::__runtime::ProgramError::AccountNotRentExempt,
+                                ),
+                                __hopper_quote => ::core::result::Result::Ok(__hopper_quote),
+                            }
+                        }
+                    }
+                }
+                None => read_rent.clone(),
+            };
+            let init_takes_args =
+                has_instruction_args && (cf.attr.seeds.is_some() || cf.attr.quoted_rent.is_some());
             let init_invoke = if let Some(seeds) = &cf.attr.seeds {
                 let seed_exprs: Vec<_> = seeds.iter().collect();
                 // Sibling accounts named by the PDA-init seeds resolve as
@@ -3519,8 +4499,98 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     .iter()
                     .zip(seed_exprs.iter())
                     .map(|(local, expr)| quote! { let #local = &(#expr); });
+                // A layout that declares its seeds stores the variable ones
+                // the creation is signed with, each at its place in the
+                // layout's declared seeds, after the constant ones are
+                // checked to be the layout's; any other layout gets its
+                // header and, if it marks one, its `#[bump]` byte. The
+                // layout's constant picks the form, so a program holds the
+                // one it needs.
+                //
+                // A bump the caller supplies to a layout that declares seeds
+                // is checked to be the canonical one, unless the layout says
+                // `any_bump`, so the bump such an account stores always is
+                // and one set of seeds has one account. Nothing to check for
+                // 255; one hash and one curve test for each bump skipped
+                // otherwise. Bare `bump` found the canonical one already.
+                let canonical_check = if matches!(cf.attr.bump, Some(BumpSpec::Stored(_))) {
+                    quote! {
+                        if !<#field_ty as ::hopper::__runtime::LayoutContract>::SEEDS_ANY_BUMP {
+                            ::hopper::pda::require_canonical_bump(
+                                &[ #( ::core::convert::AsRef::<[u8]>::as_ref(#seed_locals) ),* ],
+                                __hopper_bump,
+                                self.ctx.program_id(),
+                            )?;
+                        }
+                    }
+                } else {
+                    TokenStream::new()
+                };
+                let (stored_seed_asserts, stored, constants) = stored_seed_positions(
+                    &cf.name,
+                    field_ty,
+                    &seed_exprs,
+                    &seed_is_variable,
+                    cf.attr.stored_seeds,
+                );
+                let pairs = stored.iter().map(|(index, _)| {
+                    let local = &seed_locals[*index];
+                    quote! { (#index, ::core::convert::AsRef::<[u8]>::as_ref(#local)) }
+                });
+                let constant_checks = constants.iter().map(|(index, _)| {
+                    let local = &seed_locals[*index];
+                    quote! {
+                        ::hopper::__runtime::layout::check_constant_seed::<#field_ty>(
+                            #index,
+                            ::core::convert::AsRef::<[u8]>::as_ref(#local),
+                        )?;
+                    }
+                });
+                let seeded_creation = quote! {
+                    #(#constant_checks)*
+                    #canonical_check
+                    ::hopper::hopper_init!(
+                        @derive_seeded
+                        __hopper_payer,
+                        __hopper_account,
+                        __hopper_system_program,
+                        self.ctx.program_id(),
+                        #field_ty,
+                        #space_expr,
+                        signers = &[::hopper::__runtime::Signer::from(&__hopper_seeds[..])],
+                        bump = ::core::option::Option::Some(__hopper_bump),
+                        stored_seeds = [#(#pairs),*],
+                        rent = #init_rent
+                    )
+                };
+                // `seeds::stored` says the layout declares seeds, and the
+                // asserts refuse one that does not: the seeded creation is
+                // the only one. Otherwise the layout's constant picks.
+                let creation = if cf.attr.stored_seeds {
+                    seeded_creation
+                } else {
+                    quote! {
+                        if <#field_ty as ::hopper::__runtime::LayoutContract>::SEED_PARTS.is_empty() {
+                            ::hopper::hopper_init!(
+                                @derive_plain
+                                __hopper_payer,
+                                __hopper_account,
+                                __hopper_system_program,
+                                self.ctx.program_id(),
+                                #field_ty,
+                                #space_expr,
+                                signers = &[::hopper::__runtime::Signer::from(&__hopper_seeds[..])],
+                                bump = ::core::option::Option::Some(__hopper_bump),
+                                rent = #init_rent
+                            )
+                        } else {
+                            #seeded_creation
+                        }
+                    }
+                };
                 quote! {
                     {
+                        #stored_seed_asserts
                         #init_seed_binds
                         #(#seed_local_bindings)*
                         let __hopper_bump: u8 = self.bumps.#field_name;
@@ -3532,32 +4602,30 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                                 ::core::slice::from_ref(&__hopper_bump)
                             ),
                         ];
-                        // A layout that marks a `#[bump]` field stores the
-                        // bump the creation was just signed with, under the
-                        // same borrow that writes the header; any other
-                        // layout resolves to the no-op probe.
-                        ::hopper::hopper_init!(
-                            payer,
-                            account,
-                            system_program,
-                            self.ctx.program_id(),
-                            #field_ty,
-                            #space_expr,
-                            signers = &[::hopper::__runtime::Signer::from(&__hopper_seeds[..])],
-                            bump = ::core::option::Option::Some(__hopper_bump)
-                        )
+                        #creation
                     }
                 }
             } else {
+                let refusal = refuse_declared_seeds(
+                    field_ty,
+                    "this layout declares the seeds its address derives from, so it is created at them: give this `init` field `seeds = [..]` and a `bump`",
+                );
                 quote! {
-                    ::hopper::hopper_init!(
-                        payer,
-                        account,
-                        system_program,
-                        self.ctx.program_id(),
-                        #field_ty,
-                        #space_expr
-                    )
+                    {
+                        #refusal
+                        ::hopper::hopper_init!(
+                            @derive_plain
+                            __hopper_payer,
+                            __hopper_account,
+                            __hopper_system_program,
+                            self.ctx.program_id(),
+                            #field_ty,
+                            #space_expr,
+                            signers = &[],
+                            bump = ::core::option::Option::<u8>::None,
+                            rent = #init_rent
+                        )
+                    }
                 }
             };
 
@@ -3575,22 +4643,22 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             //                     the existing layout separately.
             let body = if is_if_needed {
                 quote! {
-                    let account = self.ctx.account(#slot)?;
-                    if account.data_len() > 0 {
+                    let __hopper_account = self.ctx.account(#slot)?;
+                    if __hopper_account.data_len() > 0 {
                         // Already allocated; nothing to do. Caller
                         // should still validate the layout via
                         // `<ctx>_load()` or equivalent.
                         return ::core::result::Result::Ok(());
                     }
-                    let payer = self.ctx.account(#payer_slot)?;
-                    let system_program = self.ctx.account(#system_program_slot)?;
+                    let __hopper_payer = self.ctx.account(#payer_slot)?;
+                    let __hopper_system_program = self.ctx.account(#system_program_slot)?;
                     #init_invoke
                 }
             } else {
                 quote! {
-                    let payer = self.ctx.account(#payer_slot)?;
-                    let account = self.ctx.account(#slot)?;
-                    let system_program = self.ctx.account(#system_program_slot)?;
+                    let __hopper_payer = self.ctx.account(#payer_slot)?;
+                    let __hopper_account = self.ctx.account(#slot)?;
+                    let __hopper_system_program = self.ctx.account(#system_program_slot)?;
                     #init_invoke
                 }
             };
@@ -3609,7 +4677,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // seeded init helper threads the args through its signature
             // exactly like the metadata CPI helpers do. Arg-less contexts
             // and unseeded inits keep the zero-arg shape.
-            let init_arg_fragment = if has_instruction_args && cf.attr.seeds.is_some() {
+            let init_arg_fragment = if init_takes_args {
                 let aps = arg_params.clone();
                 quote! { , #(#aps),* }
             } else {
@@ -3619,32 +4687,45 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // The threaded args exist for the seed expressions; an arg the
             // seeds never name (a `bump = <arg>` proof, say) is legitimately
             // unused here and must not warn at the user's attribute site.
+            let real_init_fn = format_ident!("__hopper_init_{}", field_name);
             accessors.push(quote! {
                 #[doc = #doc]
+                #[doc(hidden)]
                 #[inline]
                 #[allow(unused_variables)]
-                #vis fn #init_fn(&self #init_arg_fragment) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
+                #vis fn #real_init_fn(&self #init_arg_fragment) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
                     #body
                 }
             });
 
             // Initialization values are an open trait on the input, not a new
-            // requirement on every hand-written layout. Do not offer a helper
-            // that could silently reset existing init_if_needed/auto-init data.
-            if cf.attr.init && !context_options.auto_lifecycle && !cf.attr.auto_lifecycle {
+            // requirement on every hand-written layout. Not offered for
+            // `init_if_needed`, where it could reset an account's data.
+            if cf.attr.init {
                 let init_with_fn = format_ident!("init_{}_with", field_name);
-                let call_args = if has_instruction_args && cf.attr.seeds.is_some() {
+                let real_init_fn = format_ident!("__hopper_init_{}", field_name);
+                let call_args = if init_takes_args {
                     quote! { #(#arg_names),* }
                 } else {
                     TokenStream::new()
                 };
+                let create = if init_at_bind(cf, &context_options) {
+                    TokenStream::new()
+                } else {
+                    quote! { self.#real_init_fn(#call_args)?; }
+                };
                 accessors.push(quote! {
-                    /// Create a fresh account, acquire a checked mutable layout,
-                    /// and apply named values or an application-defined initializer.
-                    /// Dynamic tails require separate initialization. Propagate
-                    /// errors to the instruction boundary for transaction rollback;
-                    /// this helper does not undo a successful CPI locally.
+                    /// Write the first values into the account `init`
+                    /// creates, through a checked mutable layout, from named
+                    /// values or an application-defined initializer. Where
+                    /// the account is created when the context binds, it is
+                    /// there already; a field marked `manual` is created
+                    /// here first. Dynamic tails require separate
+                    /// initialization. Propagate errors to the instruction
+                    /// boundary for transaction rollback; this helper does
+                    /// not undo a successful CPI locally.
                     #[inline]
+                    #[allow(unused_variables)]
                     #vis fn #init_with_fn<__HopperFields>(
                         &self,
                         __hopper_fields: __HopperFields
@@ -3653,9 +4734,50 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     where
                         __HopperFields: ::hopper::__runtime::AccountFields<Layout = #field_ty>,
                     {
-                        self.#init_fn(#call_args)?;
+                        #create
                         let mut __hopper_layout = self.ctx.account(#slot)?.load_mut::<#field_ty>()?;
                         ::hopper::__runtime::AccountFields::write(__hopper_fields, &mut __hopper_layout)
+                    }
+                });
+            }
+        }
+
+        // `init_<field>`: the account is created when the context binds,
+        // and the call does nothing and is deprecated, or, for a field
+        // marked `manual`, the call creates it.
+        if cf.attr.init || cf.attr.init_if_needed {
+            let init_fn = format_ident!("init_{}", field_name);
+            let real_init_fn = format_ident!("__hopper_init_{}", field_name);
+            let takes_args = has_instruction_args
+                && (cf.attr.seeds.is_some()
+                    || cf.attr.quoted_rent.is_some()
+                    || token_creation(&cf.attr).is_some());
+            let (params, call_args) = if takes_args {
+                let aps = arg_params.clone();
+                (quote! { , #(#aps),* }, quote! { #(#arg_names),* })
+            } else {
+                (TokenStream::new(), TokenStream::new())
+            };
+            if init_at_bind(cf, &context_options) {
+                accessors.push(quote! {
+                    /// Nothing to do: `init` created the account when the
+                    /// context bound, before the handler ran.
+                    #[deprecated(
+                        note = "`init` creates the account when the context binds, before the handler runs, so this call does nothing. Remove it, or write `manual` on the field to create the account with this call"
+                    )]
+                    #[inline(always)]
+                    #[allow(unused_variables)]
+                    #vis fn #init_fn(&self #params) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
+                        ::core::result::Result::Ok(())
+                    }
+                });
+            } else {
+                accessors.push(quote! {
+                    /// Create the account. The field is marked `manual`, so
+                    /// the context did not create it when it bound.
+                    #[inline(always)]
+                    #vis fn #init_fn(&self #params) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
+                        self.#real_init_fn(#call_args)
                     }
                 });
             }
@@ -3850,6 +4972,104 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             });
         }
 
+        // ── Seeds written once: `sign_as_{field}` ───────────────────────
+        //
+        // A field that declares `seeds` and `bump` under this program has
+        // already said everything a CPI signer needs. The accessor rebuilds
+        // the same seed list, appends the bump gathered at bind, and hands
+        // the closure a one-element signer array, so no handler spells the
+        // seeds a second time and a seed that changes in the context changes
+        // in every CPI with it.
+        //
+        // The seed expressions are evaluated inside the one statement that
+        // calls the closure, the way the validator evaluates them inside its
+        // one verify call, so a seed that is a temporary (`id.to_le_bytes()`)
+        // lives exactly as long as the signer that points at it.
+        //
+        // A `StateMut` field is lent for the call: its closure also gets the
+        // account view and the state, and the accessor takes `&mut self`.
+        // `seeds::program` names another program's PDA, which this program
+        // cannot sign for, and an optional slot may hold no account, so
+        // neither gets the accessor.
+        if let (Some(seeds), Some(_)) = (&cf.attr.seeds, &cf.attr.bump) {
+            if cf.attr.seeds_program.is_none() && option_inner_type(&cf.ty).is_none() {
+                let sign_fn = format_ident!("sign_as_{}", field_name);
+                let seed_exprs: Vec<TokenStream> = seeds.iter().map(|e| quote! { #e }).collect();
+                let self_ctx_ref = quote! { self.ctx };
+                let seed_binds = sibling_binds(&seed_exprs, &self_ctx_ref);
+                let method_arg_fragment = if has_instruction_args {
+                    let aps = arg_params.clone();
+                    quote! { , #(#aps),* }
+                } else {
+                    TokenStream::new()
+                };
+                let signers = quote! {
+                    &[::hopper::cpi::Signer::from(&[
+                        #( ::hopper::cpi::Seed::from(
+                            ::core::convert::AsRef::<[u8]>::as_ref(&(#seed_exprs))
+                        ), )*
+                        ::hopper::cpi::Seed::from(&__hopper_bump[..]),
+                    ][..])]
+                };
+                let held_inner = match classify_wrapper(&cf.ty) {
+                    Some(WrapperKind::Account {
+                        inner,
+                        hold: Hold::Exclusive,
+                    }) => Some(inner),
+                    _ => None,
+                };
+                if let Some(inner) = held_inner {
+                    accessors.push(quote! {
+                        /// Sign a CPI as `#field_name`, with the seeds declared
+                        /// on the field and the bump gathered at bind.
+                        ///
+                        /// The account is held, so it is lent for the call:
+                        /// the closure gets the account view to name in the
+                        /// CPI (read-only), the state to read from, and the
+                        /// signer array to pass to `invoke_signed`. The hold
+                        /// resumes when the closure returns.
+                        #[inline]
+                        #[allow(unused_variables)]
+                        #vis fn #sign_fn<__HopperR>(
+                            &mut self
+                            #method_arg_fragment,
+                            __hopper_f: impl ::core::ops::FnOnce(
+                                &::hopper::prelude::AccountView<'_>,
+                                &#inner,
+                                &[::hopper::cpi::Signer<'_, '_>; 1],
+                            ) -> ::core::result::Result<__HopperR, ::hopper::__runtime::ProgramError>,
+                        ) -> ::core::result::Result<__HopperR, ::hopper::__runtime::ProgramError> {
+                            #seed_binds
+                            let __hopper_bump = [self.bumps.#field_name];
+                            self.accounts.#field_name.lend(|__hopper_account, __hopper_state| {
+                                __hopper_f(__hopper_account, __hopper_state, #signers)
+                            })
+                        }
+                    });
+                } else {
+                    accessors.push(quote! {
+                        /// Sign a CPI as `#field_name`, with the seeds declared
+                        /// on the field and the bump gathered at bind. The
+                        /// closure gets the signer array to pass to
+                        /// `invoke_signed`.
+                        #[inline]
+                        #[allow(unused_variables)]
+                        #vis fn #sign_fn<__HopperR>(
+                            &self
+                            #method_arg_fragment,
+                            __hopper_f: impl ::core::ops::FnOnce(
+                                &[::hopper::cpi::Signer<'_, '_>; 1],
+                            ) -> ::core::result::Result<__HopperR, ::hopper::__runtime::ProgramError>,
+                        ) -> ::core::result::Result<__HopperR, ::hopper::__runtime::ProgramError> {
+                            #seed_binds
+                            let __hopper_bump = [self.bumps.#field_name];
+                            __hopper_f(#signers)
+                        }
+                    });
+                }
+            }
+        }
+
         if let Some(close_target) = &cf.attr.close {
             let close_fn = format_ident!("close_{}", field_name);
             let close_target_idx = ctx_fields
@@ -3867,7 +5087,16 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // Sibling-role lookup at the flattened, base-parametric slot
             // (composite-aware).
             let close_target_slot = slot_abs(close_target_idx);
-            accessors.push(quote! {
+            if field_is_held(&cf.ty) {
+                held_close_stmts.push(quote! {
+                    ::hopper::hopper_close!(
+                        ctx.account(#slot)?,
+                        ctx.account(#close_target_slot)?,
+                        ctx.program_id()
+                    )?;
+                });
+            } else {
+                accessors.push(quote! {
                 /// Drain lamports from `#field_name` into the declared
                 /// close target and mark the data for reclaim. Uses the
                 /// sentinel-protected close path so a double-close (via
@@ -3880,6 +5109,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     ::hopper::hopper_close!(account, destination, self.ctx.program_id())
                 }
             });
+            }
         }
 
         if let Some(realloc_expr) = &cf.attr.realloc {
@@ -3916,7 +5146,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // they keep the unbounded resize.
             let realloc_effective_ty: &Type = option_inner_type(&cf.ty).unwrap_or(&cf.ty);
             let realloc_floor = match classify_wrapper(realloc_effective_ty) {
-                Some(WrapperKind::Account { inner }) => quote! {
+                Some(WrapperKind::Account { inner, .. }) => quote! {
                     <#inner as ::hopper::__runtime::LayoutContract>::required_len()
                 },
                 None if !skips_layout_validation(realloc_effective_ty) => quote! {
@@ -4161,6 +5391,32 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 .unwrap_or_default();
             let init_space_expr = if let Some(expr) = &cf.attr.space {
                 quote! { (#expr) as u32 }
+            } else if let Some(kind) = token_creation(&cf.attr) {
+                // SPL Token sizes are fixed. Under another token program,
+                // or with extensions, the program decides at run time and
+                // no size is published.
+                let plain = declared_extensions(&cf.attr).is_empty();
+                match kind {
+                    TokenCreation::Account if plain && cf.attr.token_token_program.is_none() => {
+                        quote! { 165u32 }
+                    }
+                    TokenCreation::Associated
+                        if cf.attr.associated_token_token_program.is_none() =>
+                    {
+                        quote! { 165u32 }
+                    }
+                    TokenCreation::Mint if plain && cf.attr.mint_token_program.is_none() => {
+                        quote! { 82u32 }
+                    }
+                    _ => quote! { 0u32 },
+                }
+            } else if cf.attr.init || cf.attr.init_if_needed {
+                // No `space`: the layout's one fixed size, the same value
+                // the lifecycle helper allocates.
+                let space_ty = layout_ty.as_ref().unwrap_or(&cf.ty);
+                quote! {
+                    (<#space_ty as ::hopper::hopper_runtime::layout::FixedSpace>::SPACE) as u32
+                }
             } else {
                 quote! { 0u32 }
             };
@@ -4333,6 +5589,36 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         quote! { , #(#names),* }
     } else {
         TokenStream::new()
+    };
+    // The binder `#[program]` calls for a handler that does not state
+    // `ctx_args`: it is handed references to every value the handler takes
+    // and keeps the leading ones this context declared. The bound names the
+    // declared types, where an elided lifetime cannot be written, so a
+    // context with a reference-typed argument has no such binder and its
+    // handlers state the count.
+    let arg_tys: Vec<&Type> = instruction_args.iter().map(|a| &a.ty).collect();
+    let names_a_lifetime = arg_tys.iter().any(|ty| {
+        let tokens = ty.to_token_stream().to_string();
+        tokens.contains('&') || tokens.contains('\'')
+    });
+    let bind_from = if names_a_lifetime {
+        TokenStream::new()
+    } else {
+        let bound_name = format_ident!("{}Ctx", input.ident);
+        quote! {
+            #[doc(hidden)]
+            #[inline(always)]
+            pub fn __hopper_bind_from<'ctx, 'a, __HopperArgs>(
+                ctx: &'ctx mut ::hopper::prelude::Context<'a>,
+                args: __HopperArgs,
+            ) -> ::core::result::Result<#bound_name<'ctx, 'a>, ::hopper::__runtime::ProgramError>
+            where
+                __HopperArgs: ::hopper::__macro_support::ArgPrefix<( #( #arg_tys, )* )>,
+            {
+                let ( #( #arg_names, )* ) = ::hopper::__macro_support::ArgPrefix::prefix(args);
+                Self::#top_bind_ident(ctx #top_arg_name_fragment)
+            }
+        }
     };
 
     // ── bind()'s validation entry ──────────────────────────────────────
@@ -5514,29 +6800,34 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         .iter()
         .flat_map(|cf| {
             let should_auto = context_options.auto_lifecycle || cf.attr.auto_lifecycle;
-            if !should_auto {
+            let creates_at_bind = init_at_bind(cf, &context_options);
+            if !should_auto && !creates_at_bind {
                 return Vec::new();
             }
 
             let field_name = &cf.name;
             let mut calls = Vec::new();
-            if cf.attr.init || cf.attr.init_if_needed {
-                let init_fn = format_ident!("init_{}", field_name);
+            if creates_at_bind {
+                let init_fn = format_ident!("__hopper_init_{}", field_name);
                 // Seeded init helpers take the declared instruction args
                 // (their seed expressions may reference them); bind's body
                 // has those bindings in scope as parameters.
-                if has_instruction_args && cf.attr.seeds.is_some() {
+                if has_instruction_args
+                    && (cf.attr.seeds.is_some()
+                        || cf.attr.quoted_rent.is_some()
+                        || token_creation(&cf.attr).is_some())
+                {
                     let names = arg_names.clone();
                     calls.push(quote! { __hopper_bound.#init_fn(#(#names),*)?; });
                 } else {
                     calls.push(quote! { __hopper_bound.#init_fn()?; });
                 }
             }
-            if cf.attr.realloc.is_some() {
+            if should_auto && cf.attr.realloc.is_some() {
                 let realloc_fn = format_ident!("realloc_{}", field_name);
                 calls.push(quote! { __hopper_bound.#realloc_fn()?; });
             }
-            if cf.attr.close.is_some() {
+            if should_auto && cf.attr.close.is_some() && !field_is_held(&cf.ty) {
                 let close_fn = format_ident!("close_{}", field_name);
                 calls.push(quote! { __hopper_bound.#close_fn()?; });
             }
@@ -5688,7 +6979,19 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             || metadata_cpi_helper_declared(&cf.attr)
             || master_edition_cpi_helper_declared(&cf.attr)
     });
+    // A held field (`State` / `StateMut`) takes its borrow in the full
+    // `bind()`. An outer composite bind only validates the inner context
+    // and rebuilds its view on each access, long after the validator ran,
+    // so the hold's "validated moments ago" contract would not hold there.
+    let has_held_field = ctx_fields
+        .iter()
+        .any(|cf| !cf.attr.composite && field_is_held(&cf.ty));
+    let holds_exclusive = ctx_fields
+        .iter()
+        .any(|cf| !cf.attr.composite && field_hold(&cf.ty) == Some(Hold::Exclusive));
+    let closes_held = !held_close_stmts.is_empty();
     let embeddable = !has_composite
+        && !has_held_field
         && !has_instruction_args
         && !context_options.strict_writes
         && context_options.lamports.is_none()
@@ -5727,10 +7030,14 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 #inner_bound_ty<'_, 'a, { #local }>,
                 ::hopper::__runtime::ProgramError,
             > {
-                #inner_spec::__hopper_view_at::<{ #local }>(
-                    &mut *self.ctx,
-                    self.bumps.#field_name,
-                )
+                // SAFETY: this bound context exists only after its `bind`
+                // validated the nested context at this offset.
+                unsafe {
+                    #inner_spec::__hopper_view_at::<{ #local }>(
+                        &mut *self.ctx,
+                        self.bumps.#field_name,
+                    )
+                }
             }
         });
         let inner_str = type_ident(&cf.ty)
@@ -5741,7 +7048,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
              `#[composite]` inner context must be a plain validation context, no \
              `#[instruction(...)]` args, no `strict_writes` / `lamports(...)` / `emit_touch_map` \
              / `event_cpi` options, no `init` / `init_if_needed` / `zero` / `close` / `realloc` \
-             / `sweep` / `migrate` (or Metaplex-CPI) lifecycle, and no nested `#[composite]` \
+             / `sweep` / `migrate` (or Metaplex-CPI) lifecycle, no `State<..>` / `StateMut<..>` \
+             field, and no nested `#[composite]` \
              field of its own. Flatten it into the outer context, or split it into a separate \
              instruction.",
             field_name, inner_str
@@ -5868,13 +7176,17 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             }
 
             /// Reconstruct the bound context at a flattened base offset
-            /// WITHOUT re-running the full validation (already validated
-            /// during the outer bind). The inner bumps are supplied by the
-            /// caller. Fallible only because rebuilding the typed `accounts`
-            /// facade re-runs the cheap wrapper role checks (`try_new`).
+            /// without validating it again. The inner bumps are supplied by
+            /// the caller. Fallible only through the slot lookups.
+            ///
+            /// # Safety
+            ///
+            /// This context's accounts at `__HOPPER_BASE` have passed its
+            /// validators in the current instruction. An outer context's
+            /// `bind` establishes that for each `#[composite]` field.
             #[doc(hidden)]
             #[inline]
-            pub fn __hopper_view_at<'ctx, 'a, const __HOPPER_BASE: usize>(
+            pub unsafe fn __hopper_view_at<'ctx, 'a, const __HOPPER_BASE: usize>(
                 ctx: &'ctx mut ::hopper::prelude::Context<'a>,
                 __hopper_bumps: #bumps_name,
             ) -> ::core::result::Result<
@@ -6175,6 +7487,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 #( #context_arg_entries ),*
             ];
 
+            #bind_from
+
             // ── Per-field validators + top-level validate/bind ───────────
             //
             // Composite-free contexts get a base-parametric `validate_at` /
@@ -6192,6 +7506,40 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             /// non-embeddable inner is a clean compile-time error.
             #[doc(hidden)]
             pub const __HOPPER_EMBEDDABLE: bool = #embeddable;
+
+            /// Whether a field of this context keeps its account exclusively
+            /// borrowed for the whole handler (`StateMut<..>`). `#[receipt]`
+            /// asserts this is `false`: its snapshots borrow each mutable
+            /// account while the bound context is alive.
+            #[doc(hidden)]
+            pub const __HOPPER_HOLDS_EXCLUSIVE: bool = #holds_exclusive;
+
+            /// Whether [`close_held`](Self::close_held) has an account to
+            /// close. The generated dispatcher tests this constant, so a
+            /// context with nothing to close pays for no call.
+            pub const CLOSES_HELD: bool = #closes_held;
+
+            /// Close every `StateMut<..>` field declared `close = target`,
+            /// moving its lamports to the target.
+            ///
+            /// A held account stays borrowed for as long as the bound context
+            /// is alive, so it cannot be closed from inside the handler. The
+            /// generated dispatcher calls this after the handler returned
+            /// `Ok`, when the bound context and its holds are gone. Code that
+            /// calls `bind()` by hand calls this the same way, after the
+            /// bound context is dropped.
+            #[inline]
+            pub fn close_held(
+                ctx: &::hopper::prelude::Context<'_>,
+            ) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
+                // A context with a held field is never embedded, so its
+                // slots start at zero.
+                #[allow(dead_code)]
+                const __HOPPER_BASE: usize = 0;
+                let _ = &ctx;
+                #(#held_close_stmts)*
+                Ok(())
+            }
 
             #[inline]
             pub fn begin_receipt_scope<const SNAP: usize>(
@@ -6368,7 +7716,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
 /// `constraint = expr` (repeatable).
 ///
 /// After parsing, `validate_account_attr` runs cross-attribute
-/// consistency rules (e.g. `init` requires `payer` + `space`).
+/// consistency rules (e.g. `init` requires `payer`).
 /// After a constraint's value has been parsed, peek for Anchor's
 /// `@ CustomError` error-override token and, if present, consume the
 /// `@` and parse the trailing error expression.
@@ -6697,6 +8045,15 @@ fn parse_account_attr(attrs: &[Attribute]) -> Result<AccountAttr> {
                         result.seeds_program = Some(expr);
                         Ok(())
                     }
+                    ("seeds", "stored") => {
+                        if meta.input.peek(Token![=]) {
+                            return Err(meta.error(
+                                "`seeds::stored` takes no value: list the seeds in `seeds = [..]`",
+                            ));
+                        }
+                        result.stored_seeds = true;
+                        Ok(())
+                    }
                     // Anchor colon spelling `realloc::payer = p`. Pure
                     // alias of the underscore `realloc_payer = p` field;
                     // both spellings resolve to the same slot so an Anchor
@@ -6877,6 +8234,10 @@ fn parse_account_attr(attrs: &[Attribute]) -> Result<AccountAttr> {
                     result.auto_lifecycle = true;
                     Ok(())
                 }
+                "manual" | "manual_lifecycle" => {
+                    result.manual_init = true;
+                    Ok(())
+                }
                 "zero" => {
                     result.zero = true;
                     Ok(())
@@ -6923,6 +8284,11 @@ fn parse_account_attr(attrs: &[Attribute]) -> Result<AccountAttr> {
                 "payer" => {
                     let ident: Ident = meta.value()?.parse()?;
                     result.payer = Some(ident);
+                    Ok(())
+                }
+                "rent" => {
+                    let expr: Expr = meta.value()?.parse()?;
+                    result.quoted_rent = Some(expr);
                     Ok(())
                 }
                 "space" => {
@@ -7292,6 +8658,235 @@ fn check_seed_list(field_name: &Ident, seeds: &[Expr]) -> Result<()> {
     Ok(())
 }
 
+/// What an `init` or `init_if_needed` field creates when the account
+/// belongs to a token program and not to this one.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TokenCreation {
+    /// `token::mint` and `token::authority`: a token account.
+    Account,
+    /// `mint::decimals` and `mint::authority`: a mint.
+    Mint,
+    /// `associated_token::mint` and `associated_token::authority`.
+    Associated,
+}
+
+impl TokenCreation {
+    fn noun(self) -> &'static str {
+        match self {
+            Self::Account => "token account",
+            Self::Mint => "mint",
+            Self::Associated => "associated token account",
+        }
+    }
+}
+
+fn names_token_family(attr: &AccountAttr) -> bool {
+    attr.token_mint.is_some()
+        || attr.token_authority.is_some()
+        || attr.token_token_program.is_some()
+}
+
+fn names_mint_family(attr: &AccountAttr) -> bool {
+    attr.mint_decimals.is_some()
+        || attr.mint_authority.is_some()
+        || attr.mint_freeze_authority.is_some()
+        || attr.mint_token_program.is_some()
+}
+
+fn names_associated_family(attr: &AccountAttr) -> bool {
+    attr.associated_token_mint.is_some() || attr.associated_token_authority.is_some()
+}
+
+/// The token-program account a creation field makes, if it makes one.
+fn token_creation(attr: &AccountAttr) -> Option<TokenCreation> {
+    if !(attr.init || attr.init_if_needed) {
+        return None;
+    }
+    if names_associated_family(attr) {
+        Some(TokenCreation::Associated)
+    } else if names_token_family(attr) {
+        Some(TokenCreation::Account)
+    } else if names_mint_family(attr) {
+        Some(TokenCreation::Mint)
+    } else {
+        None
+    }
+}
+
+/// The Token-2022 extension constraints a field declares, as written after
+/// `extensions::`.
+fn declared_extensions(attr: &AccountAttr) -> Vec<&'static str> {
+    [
+        (attr.ext_non_transferable, "non_transferable"),
+        (attr.ext_immutable_owner, "immutable_owner"),
+        (attr.ext_cpi_guard, "cpi_guard"),
+        (
+            attr.ext_confidential_transfer_mint,
+            "confidential_transfer_mint",
+        ),
+        (
+            attr.ext_confidential_transfer_account,
+            "confidential_transfer_account",
+        ),
+        (attr.ext_scaled_ui_amount_config, "scaled_ui_amount_config"),
+        (
+            attr.ext_mint_close_authority.is_some(),
+            "mint_close_authority::authority",
+        ),
+        (
+            attr.ext_permanent_delegate.is_some(),
+            "permanent_delegate::delegate",
+        ),
+        (
+            attr.ext_transfer_hook_authority.is_some(),
+            "transfer_hook::authority",
+        ),
+        (
+            attr.ext_transfer_hook_program.is_some(),
+            "transfer_hook::program_id",
+        ),
+        (
+            attr.ext_metadata_pointer_authority.is_some(),
+            "metadata_pointer::authority",
+        ),
+        (
+            attr.ext_metadata_pointer_address.is_some(),
+            "metadata_pointer::metadata_address",
+        ),
+        (
+            attr.ext_default_account_state.is_some(),
+            "default_account_state::state",
+        ),
+        (
+            attr.ext_interest_bearing_authority.is_some(),
+            "interest_bearing::rate_authority",
+        ),
+        (
+            attr.ext_transfer_fee_config_authority.is_some(),
+            "transfer_fee_config::authority",
+        ),
+        (
+            attr.ext_transfer_fee_withdraw_authority.is_some(),
+            "transfer_fee_config::withdraw_withheld_authority",
+        ),
+    ]
+    .into_iter()
+    .filter(|(declared, _)| *declared)
+    .map(|(_, name)| name)
+    .collect()
+}
+
+/// Extension constraints a mint can be created with: the ones whose whole
+/// configuration the constraint states.
+const CREATABLE_MINT_EXTENSIONS: &[&str] = &[
+    "non_transferable",
+    "mint_close_authority::authority",
+    "permanent_delegate::delegate",
+    "transfer_hook::authority",
+    "transfer_hook::program_id",
+    "metadata_pointer::authority",
+    "metadata_pointer::metadata_address",
+    "default_account_state::state",
+];
+
+/// Rules for a field that creates a token account, a mint or an associated
+/// token account, as far as the attribute alone decides them.
+fn validate_token_creation(field_name: &Ident, attr: &AccountAttr) -> Result<()> {
+    let Some(kind) = token_creation(attr) else {
+        return Ok(());
+    };
+    let kw = if attr.init_if_needed {
+        "init_if_needed"
+    } else {
+        "init"
+    };
+    let refuse = |message: String| Err(syn::Error::new_spanned(field_name, message));
+    let families = [
+        names_associated_family(attr),
+        names_token_family(attr),
+        names_mint_family(attr),
+    ];
+    if families.iter().filter(|named| **named).count() > 1 {
+        return refuse(format!(
+            "`{kw}` creates one account, and `{field_name}` mixes `token::`, `mint::` and \
+             `associated_token::` constraints. Keep the family that says what is created."
+        ));
+    }
+    if attr.space.is_some() {
+        return refuse(format!(
+            "`space` does not apply to the {} `{field_name}`: the token program decides its \
+             size. Remove `space`.",
+            kind.noun()
+        ));
+    }
+    let extensions = declared_extensions(attr);
+    match kind {
+        TokenCreation::Account => {
+            if attr.token_mint.is_none() || attr.token_authority.is_none() {
+                return refuse(format!(
+                    "`{kw}` on the token account `{field_name}` needs both \
+                     `token::mint = <mint field>` and `token::authority = <address>`"
+                ));
+            }
+            if let Some(other) = extensions.iter().find(|name| **name != "immutable_owner") {
+                return refuse(format!(
+                    "`extensions::{other}` cannot be set up while `{field_name}` is created. \
+                     `extensions::immutable_owner` is the one extension `{kw}` creates a token \
+                     account with; configure the others in the handler once the account exists."
+                ));
+            }
+        }
+        TokenCreation::Mint => {
+            if attr.mint_decimals.is_none() || attr.mint_authority.is_none() {
+                return refuse(format!(
+                    "`{kw}` on the mint `{field_name}` needs both `mint::decimals = <u8>` and \
+                     `mint::authority = <address>`"
+                ));
+            }
+            if attr.init_if_needed && attr.seeds.is_none() {
+                return refuse(format!(
+                    "`init_if_needed` on the mint `{field_name}` needs `seeds`. At an address a \
+                     key can sign for, a mint that already exists may have been created by \
+                     someone else, who minted supply to themselves and handed the mint \
+                     authority over afterwards. Derive the mint's address from seeds, or use \
+                     `init`."
+                ));
+            }
+            if let Some(other) = extensions
+                .iter()
+                .find(|name| !CREATABLE_MINT_EXTENSIONS.contains(*name))
+            {
+                return refuse(format!(
+                    "`extensions::{other}` cannot be created from a constraint, because the \
+                     constraint does not state the extension's whole configuration. Build a \
+                     `MintPlan` in the handler for `{field_name}`."
+                ));
+            }
+            if !extensions.is_empty() && attr.mint_token_program.is_none() {
+                return refuse(format!(
+                    "mint extensions exist only under Token-2022: add \
+                     `mint::token_program = <the Token-2022 program>` to `{field_name}`"
+                ));
+            }
+        }
+        TokenCreation::Associated => {
+            if attr.seeds.is_some() {
+                return refuse(format!(
+                    "the associated token account program derives the address of \
+                     `{field_name}`; remove `seeds`"
+                ));
+            }
+            if let Some(first) = extensions.first() {
+                return refuse(format!(
+                    "the associated token account program decides the extensions of \
+                     `{field_name}`; remove `extensions::{first}`"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn validate_account_attr(field_name: &Ident, attr: &AccountAttr) -> Result<()> {
     if attr.init && attr.init_if_needed {
         return Err(syn::Error::new_spanned(
@@ -7317,12 +8912,9 @@ fn validate_account_attr(field_name: &Ident, attr: &AccountAttr) -> Result<()> {
                 format!("#[account({})] requires `payer = <field>`", kw),
             ));
         }
-        if attr.space.is_none() {
-            return Err(syn::Error::new_spanned(
-                field_name,
-                format!("#[account({})] requires `space = <expr>`", kw),
-            ));
-        }
+        // `space` is optional: without it the layout's `FixedSpace::SPACE`
+        // is allocated, and a layout that has no fixed size is refused where
+        // that constant is named.
         if attr.seeds.is_some() && attr.bump.is_none() {
             return Err(syn::Error::new_spanned(
                 field_name,
@@ -7367,6 +8959,21 @@ fn validate_account_attr(field_name: &Ident, attr: &AccountAttr) -> Result<()> {
             "#[account(close = ...)] requires `mut`. lamports must be drainable",
         ));
     }
+    if attr.manual_init {
+        if !(attr.init || attr.init_if_needed) {
+            return Err(syn::Error::new_spanned(
+                field_name,
+                "`manual` says when `init` creates the account, and this field has no \
+                 `init` or `init_if_needed`",
+            ));
+        }
+        if attr.auto_lifecycle {
+            return Err(syn::Error::new_spanned(
+                field_name,
+                "`manual` and `auto` ask for opposite things on one field",
+            ));
+        }
+    }
     if attr.seeds.is_some() && attr.bump.is_none() && !attr.init {
         return Err(syn::Error::new_spanned(
             field_name,
@@ -7375,6 +8982,61 @@ fn validate_account_attr(field_name: &Ident, attr: &AccountAttr) -> Result<()> {
     }
     if let Some(seeds) = &attr.seeds {
         check_seed_list(field_name, seeds)?;
+    }
+    if attr.quoted_rent.is_some() {
+        if !attr.init {
+            return Err(syn::Error::new_spanned(
+                field_name,
+                "`rent = <expr>` is the balance `init` creates the account with, so it goes on \
+                 an `init` field. `init_if_needed` and `realloc` read the Rent sysvar",
+            ));
+        }
+        if token_creation(attr).is_some() {
+            return Err(syn::Error::new_spanned(
+                field_name,
+                "`rent = <expr>` is not supported for token accounts and mints, whose size the \
+                 token program can decide",
+            ));
+        }
+    }
+    if attr.stored_seeds {
+        if attr.seeds.is_none() {
+            return Err(syn::Error::new_spanned(
+                field_name,
+                "`seeds::stored` goes with `seeds = [..]`: the list is what gets compared \
+                 with, or written into, the account",
+            ));
+        }
+        if attr.seeds_program.is_some() {
+            return Err(syn::Error::new_spanned(
+                field_name,
+                "`seeds::stored` cannot be combined with `seeds::program`: only an account \
+                 this program created is known to store the seeds of its address",
+            ));
+        }
+        if attr.zero {
+            return Err(syn::Error::new_spanned(
+                field_name,
+                "`seeds::stored` cannot be combined with `zero`: a pre-allocated account was \
+                 not created at the address the seeds derive",
+            ));
+        }
+        if attr.owner.is_some() || !attr.owner_any.is_empty() {
+            return Err(syn::Error::new_spanned(
+                field_name,
+                "`seeds::stored` cannot be combined with `owner` or `owner_any`: the stored \
+                 seeds are only the seeds of the address in an account this program created, \
+                 and those constraints replace the check that it did",
+            ));
+        }
+        let creates = attr.init || attr.init_if_needed;
+        if !creates && !matches!(attr.bump, Some(BumpSpec::StoredField)) {
+            return Err(syn::Error::new_spanned(
+                field_name,
+                "`seeds::stored` reads the bump the account stores. Leave `bump` out, or write \
+                 `bump = stored`",
+            ));
+        }
     }
     // `seeds::program = X` only makes sense when `seeds = [...]` is
     // declared. otherwise there's no PDA derivation to redirect.
@@ -7504,7 +9166,7 @@ fn validate_account_attr(field_name: &Ident, attr: &AccountAttr) -> Result<()> {
             "master_edition helpers require master_edition::{max_supply,mint,metadata,update_authority,mint_authority,payer,token_program,system_program}; `master_edition::rent` is optional",
         ));
     }
-    Ok(())
+    validate_token_creation(field_name, attr)
 }
 
 /// Whether this field declares the complete `metadata::*` surface that
@@ -7564,6 +9226,19 @@ fn grant_cpi_delegable(
         whole_account_positions.push(pos);
         delegable_extra_positions.push(pos);
     }
+}
+
+/// The position of the sibling field an expression names, when the
+/// expression is nothing but that field's name.
+fn sibling_field_named(expr: &Expr, ctx_fields: &[ContextField]) -> Option<usize> {
+    let Expr::Path(path) = expr else {
+        return None;
+    };
+    if path.qself.is_some() {
+        return None;
+    }
+    let ident = path.path.get_ident()?;
+    ctx_fields.iter().position(|field| field.name == *ident)
 }
 
 fn sibling_index(ctx_fields: &[ContextField], ident: &Ident, role: &str) -> Result<usize> {
@@ -7627,12 +9302,17 @@ fn reject_reference_wrapped_account(field_name: &Ident, ty: &Type) -> Result<()>
     };
 
     match wrapper {
-        WrapperKind::Account { inner } => {
+        WrapperKind::Account { inner, hold } => {
             let inner = type_ident(&inner)
                 .map(|ident| ident.to_string())
                 .unwrap_or_else(|_| "T".to_string());
-            let account_ty = format!("Account<'info, {}>", inner);
-            let hint = if reference.mutability.is_some() {
+            let wrapper_name = match hold {
+                Hold::OnDemand => "Account",
+                Hold::Shared => "State",
+                Hold::Exclusive => "StateMut",
+            };
+            let account_ty = format!("{}<'info, {}>", wrapper_name, inner);
+            let hint = if reference.mutability.is_some() && hold == Hold::OnDemand {
                 format!("#[account(mut)] pub {}: {}", field_name, account_ty)
             } else {
                 format!("pub {}: {}", field_name, account_ty)
@@ -7704,6 +9384,19 @@ fn skips_layout_validation(ty: &Type) -> bool {
     }
 }
 
+/// How long a typed program-owned account keeps its data borrow.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Hold {
+    /// `Account<'info, T>`: the handler borrows per access.
+    OnDemand,
+    /// `State<'info, T>`: `bind()` takes the shared borrow and the bound
+    /// accounts keep it.
+    Shared,
+    /// `StateMut<'info, T>`: `bind()` takes the exclusive borrow and the
+    /// bound accounts keep it.
+    Exclusive,
+}
+
 /// Classify wrapper types so the context macro can derive the
 /// appropriate checks from the type name alone.
 #[derive(Clone)]
@@ -7720,9 +9413,10 @@ enum WrapperKind {
     UncheckedAccount,
     /// `SystemAccount<'info>`. emit owner == System Program.
     SystemAccount,
-    /// `Account<'info, T>`. emit `check_owned_by(program_id)` +
-    /// `load::<T>()` using `T` as the layout.
-    Account { inner: Type },
+    /// `Account<'info, T>`, `State<'info, T>` or `StateMut<'info, T>`.
+    /// emit `check_owned_by(program_id)` + `check_loadable::<T>()` using
+    /// `T` as the layout. `hold` says how long the data borrow lasts.
+    Account { inner: Type, hold: Hold },
     /// `InitAccount<'info, T>`. skip pre-instruction layout check
     /// (account doesn't exist yet); the `init_{field}` lifecycle
     /// helper will create + initialise it.
@@ -7778,7 +9472,8 @@ fn classify_wrapper(ty: &Type) -> Option<WrapperKind> {
         }
         "UncheckedAccount" => Some(WrapperKind::UncheckedAccount),
         "SystemAccount" => Some(WrapperKind::SystemAccount),
-        "Account" | "InitAccount" | "InterfaceAccount" | "ExternalAccount" => {
+        "Account" | "State" | "StateMut" | "InitAccount" | "InterfaceAccount"
+        | "ExternalAccount" => {
             // Pull out the generic `T` arg. `Account<'info, T>` has
             // a lifetime arg first, then a type arg. we want the
             // last type arg.
@@ -7793,7 +9488,20 @@ fn classify_wrapper(ty: &Type) -> Option<WrapperKind> {
                 }
             })?;
             if name == "Account" {
-                Some(WrapperKind::Account { inner })
+                Some(WrapperKind::Account {
+                    inner,
+                    hold: Hold::OnDemand,
+                })
+            } else if name == "State" {
+                Some(WrapperKind::Account {
+                    inner,
+                    hold: Hold::Shared,
+                })
+            } else if name == "StateMut" {
+                Some(WrapperKind::Account {
+                    inner,
+                    hold: Hold::Exclusive,
+                })
             } else if name == "InitAccount" {
                 Some(WrapperKind::InitAccount { inner })
             } else if name == "ExternalAccount" {
@@ -7858,6 +9566,96 @@ fn is_account_view(ty: &Type) -> bool {
             .unwrap_or(false),
         _ => false,
     }
+}
+
+/// How long a field's data borrow lasts, looking through `Option<..>`.
+/// `None` for every field that is not a typed program-owned account.
+fn field_hold(ty: &Type) -> Option<Hold> {
+    match classify_wrapper(ty)? {
+        WrapperKind::Account { hold, .. } => Some(hold),
+        WrapperKind::Optional { inner } => match *inner {
+            WrapperKind::Account { hold, .. } => Some(hold),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Whether `bind()` takes this field's data borrow and the bound accounts
+/// keep it (`State<..>` / `StateMut<..>`).
+fn field_is_held(ty: &Type) -> bool {
+    matches!(field_hold(ty), Some(Hold::Shared) | Some(Hold::Exclusive))
+}
+
+/// Rules for `State<'info, T>` and `StateMut<'info, T>` fields.
+///
+/// The bound accounts keep the field's data borrow until the context is
+/// dropped, so anything that must resize, rewrite or re-borrow the account
+/// during the instruction cannot be declared on it: the runtime would refuse
+/// it with `AccountBorrowFailed` every time. Those spellings are compile
+/// errors here, each naming `Account<'info, T>` as the type that borrows per
+/// access. `close` is the exception on a `StateMut` field: it runs after the
+/// handler returned and the hold is gone. `StateMut` implies `mut`.
+fn validate_held_field(field_name: &Ident, ty: &Type, attr: &mut AccountAttr) -> Result<()> {
+    let Some(hold) = field_hold(ty) else {
+        return Ok(());
+    };
+    if hold == Hold::OnDemand {
+        return Ok(());
+    }
+    let wrapper = if hold == Hold::Exclusive {
+        "StateMut"
+    } else {
+        "State"
+    };
+    let instead = if attr.init { "InitAccount" } else { "Account" };
+    let refused: Option<&str> = if attr.init || attr.init_if_needed {
+        Some("`init` creates the account after the context is bound")
+    } else if attr.zero {
+        Some("`zero` stamps the layout after the context is bound")
+    } else if attr.close.is_some() && hold == Hold::Shared {
+        return Err(syn::Error::new_spanned(
+            ty,
+            format!(
+                "`State<..>` field `{field_name}` is held for reading, and `close` empties the \
+                 account. Declare the field `StateMut<'info, T>`: it is closed after the handler \
+                 returns `Ok`."
+            ),
+        ));
+    } else if attr.realloc.is_some() {
+        Some("`realloc` needs the data borrow released")
+    } else if attr.sweep.is_some() {
+        Some("`sweep` needs the data borrow released")
+    } else if attr.migrate.is_some() || attr.epoch_migrate {
+        Some("a migration rewrites the layout the held value points at")
+    } else if attr.dup.is_some() {
+        Some(
+            "`dup` names a second slot for the same account, and a held account admits no \
+             second borrow",
+        )
+    } else if !attr.mut_segments.is_empty()
+        || !attr.read_segments.is_empty()
+        || !attr.tail_segments.is_empty()
+        || !attr.cell_groups.is_empty()
+    {
+        Some("segment, tail and cell accessors take their own leases on the account")
+    } else {
+        None
+    };
+    if let Some(reason) = refused {
+        return Err(syn::Error::new_spanned(
+            ty,
+            format!(
+                "`{wrapper}<..>` field `{field_name}` holds its data borrow from bind until the \
+                 context is dropped: {reason}. Declare the field `{instead}<'info, T>`, which \
+                 borrows per access."
+            ),
+        ));
+    }
+    if hold == Hold::Exclusive {
+        attr.is_mut = true;
+    }
+    Ok(())
 }
 
 /// Expansion-time legality of `Option<...>` context fields (Anchor's
@@ -8001,7 +9799,7 @@ fn validate_migrate_field(field_name: &Ident, ty: &Type, attr: &AccountAttr) -> 
     // type-directed `init` spelling (rejected for the same reason as the
     // attr); every other wrapper carries no migratable Hopper layout.
     let layout_ty: Type = match classify_wrapper(ty) {
-        Some(WrapperKind::Account { inner }) => inner,
+        Some(WrapperKind::Account { inner, .. }) => inner,
         Some(WrapperKind::InitAccount { .. }) => {
             return Err(syn::Error::new_spanned(
                 field_name,
@@ -8231,19 +10029,33 @@ fn accounts_binding_fragments(
 }
 
 /// The construction expression for one bound wrapper field. `bind()`
-/// runs strictly AFTER `validate()`, so `try_new` constructors re-verify
-/// only cheap role invariants and `new_unchecked` constructors rely on
-/// the per-field validator having already proven owner + layout.
+/// runs strictly after the per-field validators, and each validator has
+/// already made the check its wrapper stands for, so every wrapper is
+/// built with `new_unchecked`. Testing the role a second time here would
+/// repeat loads and branches the optimizer cannot always merge across the
+/// calls in between.
 fn wrapper_init_expr(kind: &WrapperKind, idx: usize) -> TokenStream {
     match kind {
         WrapperKind::Signer => quote! {
-            ::hopper::prelude::Signer::try_new(ctx.account(__HOPPER_BASE + #idx)?)?
+            // SAFETY: the generated validator required this slot's signer
+            // flag (`expect_signer_writable`) before `bind()` reached here.
+            unsafe {
+                ::hopper::prelude::Signer::new_unchecked(ctx.account(__HOPPER_BASE + #idx)?)
+            }
         },
         WrapperKind::Program => quote! {
-            ::hopper::prelude::Program::try_new(ctx.account(__HOPPER_BASE + #idx)?)?
+            // SAFETY: the generated validator compared this slot's address
+            // with the declared program id and required the executable flag.
+            unsafe {
+                ::hopper::prelude::Program::new_unchecked(ctx.account(__HOPPER_BASE + #idx)?)
+            }
         },
         WrapperKind::Interface { spec } => quote! {
-            ::hopper::prelude::Interface::<#spec>::try_new(ctx.account(__HOPPER_BASE + #idx)?)?
+            // SAFETY: the generated validator required this slot's address
+            // to be one of the interface's programs and the executable flag.
+            unsafe {
+                ::hopper::prelude::Interface::<#spec>::new_unchecked(ctx.account(__HOPPER_BASE + #idx)?)
+            }
         },
         WrapperKind::UncheckedAccount => quote! {
             // SAFETY: This wrapper intentionally promises no role, owner, or
@@ -8254,14 +10066,42 @@ fn wrapper_init_expr(kind: &WrapperKind, idx: usize) -> TokenStream {
             }
         },
         WrapperKind::SystemAccount => quote! {
-            ::hopper::prelude::SystemAccount::try_new(ctx.account(__HOPPER_BASE + #idx)?)?
+            // SAFETY: the generated validator required System Program
+            // ownership of this slot.
+            unsafe {
+                ::hopper::prelude::SystemAccount::new_unchecked(ctx.account(__HOPPER_BASE + #idx)?)
+            }
         },
-        WrapperKind::Account { .. } => quote! {
+        WrapperKind::Account {
+            hold: Hold::OnDemand,
+            ..
+        } => quote! {
             // SAFETY: `bind()` runs only after the generated validator has
             // checked this account's owner and Hopper layout for the declared
             // account type.
             unsafe {
                 ::hopper::prelude::Account::new_unchecked(ctx.account(__HOPPER_BASE + #idx)?)
+            }
+        },
+        WrapperKind::Account {
+            hold: Hold::Shared, ..
+        } => quote! {
+            // SAFETY: the generated validator ran `check_loadable` for the
+            // declared layout on this slot, and `bind()` runs no user code
+            // and writes no account between that check and this line.
+            unsafe {
+                ::hopper::prelude::State::hold_validated(ctx.account(__HOPPER_BASE + #idx)?)?
+            }
+        },
+        WrapperKind::Account {
+            hold: Hold::Exclusive,
+            ..
+        } => quote! {
+            // SAFETY: the generated validator ran `check_loadable` for the
+            // declared layout on this slot, and `bind()` runs no user code
+            // and writes no account between that check and this line.
+            unsafe {
+                ::hopper::prelude::StateMut::hold_validated(ctx.account(__HOPPER_BASE + #idx)?)?
             }
         },
         WrapperKind::InitAccount { .. } => quote! {
@@ -8310,6 +10150,175 @@ fn wrapper_init_expr(kind: &WrapperKind, idx: usize) -> TokenStream {
     }
 }
 
+/// A compile-time refusal for a creation path that stores no seeds, when
+/// the layout it creates declares them. A layout that declares none passes.
+/// The account-absolute offset of the bump `layout` keeps, as a constant
+/// expression that names nothing a layout may lack: the last byte of its
+/// seed block when it declares seeds, its `#[bump]` field otherwise. A
+/// layout that keeps neither is a compile error naming `field`.
+fn kept_bump_offset(field: &Ident, layout: &Type) -> TokenStream {
+    let message = format!(
+        "`{}` checks its address with the bump the account keeps, and `{}` keeps none: \
+         declare `seeds = [..]` on the layout, mark a `u8` field `#[bump]`, or write \
+         `bump` on the field to search for the canonical bump",
+        field,
+        layout.to_token_stream().to_string().replace(' ', ""),
+    );
+    quote! {{
+        #[allow(unused_imports)]
+        use ::hopper::__runtime::layout::StoresNoBump as _;
+        const _: () = ::core::assert!(
+            !<#layout as ::hopper::__runtime::LayoutContract>::SEED_PARTS.is_empty()
+                || ::hopper::__runtime::layout::BumpProbe::<#layout>::STORES_BUMP,
+            #message
+        );
+        if <#layout as ::hopper::__runtime::LayoutContract>::SEED_PARTS.is_empty() {
+            ::hopper::__runtime::layout::BumpProbe::<#layout>::BUMP_OFFSET
+        } else {
+            ::hopper::__runtime::layout::seed_bump_offset::<#layout>()
+        }
+    }}
+}
+
+fn refuse_declared_seeds(layout: &Type, message: &str) -> TokenStream {
+    quote! {
+        const _: () = ::core::assert!(
+            <#layout as ::hopper::__runtime::LayoutContract>::SEED_PARTS.is_empty(),
+            #message
+        );
+    }
+}
+
+/// Whether bind creates the account of an `init` or `init_if_needed`
+/// field: unless the field says `manual` or the context says
+/// `manual_lifecycle`.
+fn init_at_bind(cf: &ContextField, options: &ContextOptions) -> bool {
+    (cf.attr.init || cf.attr.init_if_needed) && !cf.attr.manual_init && !options.manual_lifecycle
+}
+
+/// Whether `tokens` names any of `names`, at any depth.
+fn mentions_any(tokens: TokenStream, names: &[String]) -> bool {
+    tokens.into_iter().any(|tt| match tt {
+        proc_macro2::TokenTree::Ident(id) => names.iter().any(|name| id == name),
+        proc_macro2::TokenTree::Group(group) => mentions_any(group.stream(), names),
+        _ => false,
+    })
+}
+
+/// Line a field's `seeds = [..]` up with the seeds its layout declares, for
+/// the stored-seed path.
+///
+/// Every assertion holds for a layout that declares no seeds, which never
+/// takes that path, so the code can be emitted for any layout and the
+/// layout's constant decides. Returns the compile-time assertions (the
+/// same count; each seed that names an account or an argument sits where
+/// the layout stores one; each literal is the layout's constant at its
+/// place), the variable seeds with their places, and the other constant
+/// seeds with their places. The path compares those at run time, two
+/// constants, which the compiler folds away. A seed written some other way
+/// than a literal cannot be named in a constant item for every layout.
+#[allow(clippy::type_complexity)]
+fn stored_seed_positions<'a>(
+    field: &Ident,
+    layout: &Type,
+    seeds: &[&'a Expr],
+    is_variable: &dyn Fn(&Expr) -> bool,
+    stated: bool,
+) -> (TokenStream, Vec<(usize, &'a Expr)>, Vec<(usize, &'a Expr)>) {
+    let parts = quote! {
+        <#layout as ::hopper::__runtime::LayoutContract>::SEED_PARTS
+    };
+    let layout_name = layout.to_token_stream().to_string().replace(' ', "");
+    let count = seeds.len();
+    let count_message = format!(
+        "seeds on `{field}`: {count} seed(s) are listed here, and `{layout_name}` declares a different number in its `seeds = [..]`"
+    );
+    let disc_message = format!(
+        "seeds on `{field}`: `{layout_name}` does not carry the discriminator reserved for layouts that declare seeds, or this build does not reserve it"
+    );
+    let mut asserts = vec![quote_spanned! {field.span()=>
+        const _: () = ::core::assert!(#parts.is_empty() || #parts.len() == #count, #count_message);
+        // What the layout stores is trusted because nothing else this
+        // program owns can carry its discriminator.
+        const _: () = ::core::assert!(
+            ::hopper::__runtime::layout::carries_seeded_disc::<#layout>(),
+            #disc_message
+        );
+    }];
+    if stated {
+        let message = format!(
+            "`seeds::stored` on `{field}`: `{layout_name}` declares no seeds. Declare them on the layout, `seeds = [CONSTANT, name: Type]`, or drop `seeds::stored`"
+        );
+        asserts.push(quote_spanned! {field.span()=>
+            const _: () = ::core::assert!(!#parts.is_empty(), #message);
+        });
+    }
+    let mut stored = Vec::new();
+    let mut constants = Vec::new();
+    for (index, seed) in seeds.iter().enumerate() {
+        // The messages name the field, the seed's place and the seed as it
+        // is written, and the error points at the seed.
+        let written = seed.to_token_stream().to_string();
+        let place = index + 1;
+        if is_variable(seed) {
+            let message = format!(
+                "seeds on `{field}`: seed {place}, `{written}`, names an account or an argument, and `{layout_name}` declares a constant at that place"
+            );
+            asserts.push(quote_spanned! {seed.span()=>
+                const _: () = ::core::assert!(
+                    #parts.is_empty() || ::hopper::__runtime::layout::seed_part_is_stored(#parts, #index),
+                    #message
+                );
+            });
+            stored.push((index, *seed));
+        } else if is_literal_seed(seed) || stated {
+            // A literal is a constant whatever the program says, and a field
+            // that states `seeds::stored` promises its other seeds are
+            // constants, so both are compared when the program compiles. A
+            // named seed on a field that does not state it may be any
+            // expression, and is compared by `check_constant_seed`, which
+            // folds away when the two constants match.
+            let message = format!(
+                "seeds on `{field}`: seed {place}, `{written}`, is a constant, and `{layout_name}` declares another constant or a stored seed at that place"
+            );
+            asserts.push(quote_spanned! {seed.span()=>
+                const _: () = {
+                    const __HOPPER_SEED: &[u8] = #seed;
+                    ::core::assert!(
+                        #parts.is_empty()
+                            || ::hopper::__runtime::layout::seed_part_is_fixed(
+                                #parts,
+                                #index,
+                                __HOPPER_SEED,
+                            ),
+                        #message
+                    );
+                };
+            });
+        } else {
+            constants.push((index, *seed));
+        }
+    }
+    (quote! { #(#asserts)* }, stored, constants)
+}
+
+/// Whether a seed is written as a literal: a byte string, or a reference
+/// to an array of integer literals. Those are `&[u8]` constants whatever
+/// else the program says, so they can be compared in a constant item.
+fn is_literal_seed(seed: &Expr) -> bool {
+    match seed {
+        Expr::Lit(lit) => matches!(lit.lit, syn::Lit::ByteStr(_)),
+        Expr::Reference(reference) => match &*reference.expr {
+            Expr::Array(array) => array
+                .elems
+                .iter()
+                .all(|elem| matches!(elem, Expr::Lit(lit) if matches!(lit.lit, syn::Lit::Int(_)))),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
 /// Whether a field's PDA check may use the one-sha256 verifier (no
 /// `create_program_address` syscall, no curve check). True for `init` and
 /// `init_if_needed` fields, whose CreateAccount CPI is signed with the same
@@ -8333,7 +10342,7 @@ fn cheap_pda_field(field: &ContextField) -> bool {
 
 fn layout_type_for_field(field: &ContextField) -> Option<Type> {
     match classify_wrapper(&field.ty) {
-        Some(WrapperKind::Account { inner }) | Some(WrapperKind::InitAccount { inner }) => {
+        Some(WrapperKind::Account { inner, .. }) | Some(WrapperKind::InitAccount { inner }) => {
             Some(inner)
         }
         // `Option<Account<'info, T>>` resolves to `T` so `has_one`
@@ -8342,7 +10351,7 @@ fn layout_type_for_field(field: &ContextField) -> Option<Type> {
         // presence-gated. Non-layout optional wrappers carry no layout,
         // exactly like their required forms.
         Some(WrapperKind::Optional { inner }) => match *inner {
-            WrapperKind::Account { inner } | WrapperKind::InitAccount { inner } => Some(inner),
+            WrapperKind::Account { inner, .. } | WrapperKind::InitAccount { inner } => Some(inner),
             _ => None,
         },
         Some(WrapperKind::Signer)
@@ -9189,8 +11198,8 @@ mod instruction_arg_tests {
         let derived = expand_for_derive(item).expect("derive expand ok");
         let s = derived.to_string();
         let init_idx = s
-            .find("__hopper_bound . init_first")
-            .expect("auto lifecycle should call init_first in bind");
+            .find("__hopper_bound . __hopper_init_first")
+            .expect("bind should create first");
         let realloc_idx = s
             .find("__hopper_bound . realloc_second")
             .expect("auto lifecycle should call realloc_second in bind");
@@ -9203,34 +11212,317 @@ mod instruction_arg_tests {
         );
     }
 
+    /// `init` creates the account when the context binds. `manual` on a
+    /// field leaves the creation to `ctx.init_<field>()`; the public helper
+    /// of a field created at bind does nothing and is deprecated.
     #[test]
-    fn field_auto_lifecycle_keeps_other_fields_explicit() {
+    fn init_creates_at_bind_unless_the_field_is_manual() {
         let item: TokenStream = quote! {
             #[derive(Accounts)]
             pub struct Mixed<'info> {
                 #[account(mut)]
                 pub payer: Signer<'info>,
 
-                #[account(init, payer = payer, space = AutoState::INIT_SPACE, auto)]
+                #[account(init, payer = payer, space = AutoState::INIT_SPACE)]
                 pub auto_state: InitAccount<'info, AutoState>,
 
-                #[account(init, payer = payer, space = ExplicitState::INIT_SPACE)]
+                #[account(init, payer = payer, space = ExplicitState::INIT_SPACE, manual)]
                 pub explicit_state: InitAccount<'info, ExplicitState>,
 
                 pub system_program: Program<'info, System>,
             }
         };
 
-        let derived = expand_for_derive(item).expect("derive expand ok");
-        let s = derived.to_string();
+        let s = expand_for_derive(item)
+            .expect("derive expand ok")
+            .to_string();
         assert!(
-            s.contains("__hopper_bound . init_auto_state"),
-            "field-level auto should call only the opted-in lifecycle helper: {s}"
+            s.contains("__hopper_bound . __hopper_init_auto_state () ?"),
+            "an init field is created at bind: {s}"
         );
         assert!(
-            !s.contains("__hopper_bound . init_explicit_state"),
-            "non-auto field must stay explicit by default: {s}"
+            !s.contains("__hopper_bound . __hopper_init_explicit_state"),
+            "a manual field is not: {s}"
         );
+        let compact: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+        let auto_public = compact
+            .find("pubfninit_auto_state(&self)")
+            .expect("the field created at bind keeps its public helper");
+        let deprecated = compact[..auto_public]
+            .rfind("#[deprecated(")
+            .expect("and the helper is deprecated");
+        assert!(
+            !compact[deprecated..auto_public].contains("pubfn"),
+            "the deprecation sits on that helper: {compact}"
+        );
+        assert!(
+            compact.contains("pubfninit_explicit_state(&self)->::core::result::Result<(),::hopper::__runtime::ProgramError>{self.__hopper_init_explicit_state()}"),
+            "the manual field's helper creates the account: {compact}"
+        );
+    }
+
+    /// `manual_lifecycle` on the context opts every field out at once.
+    #[test]
+    fn manual_lifecycle_leaves_every_creation_to_the_handler() {
+        let item: TokenStream = quote! {
+            #[derive(Accounts)]
+            #[accounts(manual_lifecycle)]
+            pub struct Open<'info> {
+                #[account(mut)]
+                pub payer: Signer<'info>,
+                #[account(init, payer = payer, space = 64)]
+                pub first: InitAccount<'info, Note>,
+                #[account(init_if_needed, payer = payer, space = 64)]
+                pub second: Account<'info, Note>,
+                pub system_program: Program<'info, System>,
+            }
+        };
+        let s = expand_for_derive(item)
+            .expect("derive expand ok")
+            .to_string();
+        assert!(!s.contains("__hopper_bound . __hopper_init_"), "{s}");
+        assert!(!s.contains("deprecated"), "{s}");
+    }
+
+    #[test]
+    fn held_fields_validate_once_and_bind_through_the_hold() {
+        let item: TokenStream = quote! {
+            #[derive(Accounts)]
+            pub struct Tally<'info> {
+                pub authority: Signer<'info>,
+                pub config: State<'info, AuditState>,
+                pub counter: StateMut<'info, AuditState>,
+                pub spare: Option<StateMut<'info, AuditState>>,
+            }
+        };
+
+        let s = expand_for_derive(item)
+            .expect("derive expand ok")
+            .to_string();
+        assert!(
+            s.contains("check_loadable :: < AuditState > ()"),
+            "a held field keeps the validator's layout check: {s}"
+        );
+        assert!(
+            s.contains(":: hopper :: prelude :: State :: hold_validated"),
+            "State binds through the shared hold: {s}"
+        );
+        assert!(
+            s.contains(":: hopper :: prelude :: StateMut :: hold_validated"),
+            "StateMut binds through the exclusive hold: {s}"
+        );
+        assert!(
+            !s.contains("Account :: new_unchecked"),
+            "no held field binds as an on-demand handle: {s}"
+        );
+        // `StateMut` implies `mut`: `counter` and `spare` are the mutable
+        // accounts, `config` is not.
+        assert!(
+            s.contains("MUTABLE_ACCOUNT_COUNT : usize = 2usize"),
+            "StateMut implies mut: {s}"
+        );
+        assert!(
+            s.contains("__HOPPER_HOLDS_EXCLUSIVE : bool = true"),
+            "the context reports its exclusive hold: {s}"
+        );
+        assert!(
+            s.contains("__HOPPER_EMBEDDABLE : bool = false"),
+            "a context with held fields is not embeddable: {s}"
+        );
+    }
+
+    #[test]
+    fn a_read_only_hold_reports_no_exclusive_hold() {
+        let item: TokenStream = quote! {
+            #[derive(Accounts)]
+            pub struct Quote<'info> {
+                pub config: State<'info, AuditState>,
+                #[account(mut)]
+                pub ledger: Account<'info, AuditState>,
+            }
+        };
+
+        let s = expand_for_derive(item)
+            .expect("derive expand ok")
+            .to_string();
+        assert!(s.contains("__HOPPER_HOLDS_EXCLUSIVE : bool = false"), "{s}");
+        assert!(s.contains("MUTABLE_ACCOUNT_COUNT : usize = 1usize"), "{s}");
+        assert!(s.contains("Account :: new_unchecked"), "{s}");
+    }
+
+    /// A field's seeds are written once. `sign_as_<field>` rebuilds them,
+    /// appends the bump gathered at bind, and hands a closure the signer; a
+    /// `StateMut` field is lent for the call.
+    #[test]
+    fn a_seeded_field_gets_a_signer_built_from_its_own_seeds() {
+        let item: TokenStream = quote! {
+            #[derive(Accounts)]
+            pub struct Pay<'info> {
+                pub owner: Signer<'info>,
+                #[account(seeds = [b"vault", owner.address().as_array()], bump = stored)]
+                pub vault: StateMut<'info, AuditState>,
+                #[account(seeds = [b"authority", vault.address().as_array()], bump)]
+                pub authority: UncheckedAccount<'info>,
+                #[account(seeds = [b"theirs"], bump, seeds::program = OTHER)]
+                pub foreign: UncheckedAccount<'info>,
+                #[account(seeds = [b"maybe"], bump)]
+                pub maybe: Option<UncheckedAccount<'info>>,
+            }
+        };
+        let s = expand_for_derive(item).expect("expands").to_string();
+
+        // The plain PDA: `&self`, and a closure over the signer array.
+        let plain = s
+            .split("fn sign_as_authority")
+            .nth(1)
+            .expect("sign_as_authority is emitted");
+        let plain = plain.split("pub fn ").next().unwrap();
+        assert!(plain.contains("& self"), "{plain}");
+        assert!(
+            plain.contains("let vault = self . ctx . account (__HOPPER_BASE + 1usize) ?"),
+            "the seed's sibling is bound from the context: {plain}"
+        );
+        assert!(
+            plain.contains("let __hopper_bump = [self . bumps . authority]"),
+            "{plain}"
+        );
+        assert!(
+            plain.contains("as_ref (& (b\"authority\"))")
+                && plain.contains("as_ref (& (vault . address () . as_array ()))")
+                && plain.contains("Seed :: from (& __hopper_bump [..])"),
+            "the declared seeds in order, then the bump: {plain}"
+        );
+
+        // The held PDA: `&mut self`, lent, with the view and the state.
+        let held = s
+            .split("fn sign_as_vault")
+            .nth(1)
+            .expect("sign_as_vault is emitted");
+        let held = held.split("pub fn ").next().unwrap();
+        assert!(held.contains("& mut self"), "{held}");
+        assert!(held.contains("& AuditState"), "{held}");
+        assert!(
+            held.contains("self . accounts . vault . lend (| __hopper_account , __hopper_state |"),
+            "{held}"
+        );
+
+        // Another program's PDA cannot be signed for, and an optional slot
+        // may hold nothing.
+        assert!(!s.contains("fn sign_as_foreign"), "{s}");
+        assert!(!s.contains("fn sign_as_maybe"), "{s}");
+    }
+
+    /// `close = target` on a `StateMut` field has no accessor to call from
+    /// the handler, where the account is still held. It becomes a statement
+    /// of `close_held`, which the dispatcher runs after the handler.
+    #[test]
+    fn a_held_field_closes_after_the_handler() {
+        let item: TokenStream = quote! {
+            #[derive(Accounts)]
+            pub struct Settle<'info> {
+                #[account(mut)]
+                pub payer: Signer<'info>,
+                #[account(close = payer)]
+                pub state: StateMut<'info, AuditState>,
+                #[account(mut, close = payer)]
+                pub ledger: Account<'info, AuditState>,
+            }
+        };
+        let s = expand_for_derive(item)
+            .expect("close on a StateMut field expands")
+            .to_string();
+
+        assert!(s.contains("CLOSES_HELD : bool = true"), "{s}");
+        // The held field: one statement in `close_held`, no accessor.
+        assert!(!s.contains("fn close_state"), "{s}");
+        let exit = s
+            .split("pub fn close_held")
+            .nth(1)
+            .expect("close_held is emitted");
+        let exit = exit.split("pub fn ").next().unwrap();
+        assert_eq!(exit.matches("hopper_close !").count(), 1, "{exit}");
+        assert!(
+            exit.contains("ctx . account (__HOPPER_BASE + 1usize) ?"),
+            "the held account is slot 1: {exit}"
+        );
+        assert!(
+            exit.contains("ctx . account (__HOPPER_BASE + 0usize) ?"),
+            "the recipient is slot 0: {exit}"
+        );
+        // The per-access field keeps its explicit accessor.
+        assert!(s.contains("fn close_ledger"), "{s}");
+
+        let plain: TokenStream = quote! {
+            #[derive(Accounts)]
+            pub struct Touch<'info> {
+                pub state: StateMut<'info, AuditState>,
+            }
+        };
+        let s = expand_for_derive(plain).expect("expands").to_string();
+        assert!(s.contains("CLOSES_HELD : bool = false"), "{s}");
+    }
+
+    #[test]
+    fn held_fields_refuse_what_needs_the_borrow_released() {
+        let cases: [(TokenStream, &str); 5] = [
+            (
+                quote! {
+                    #[account(realloc = 64, realloc_payer = payer)]
+                    pub state: StateMut<'info, AuditState>,
+                },
+                "`realloc` needs the data borrow released",
+            ),
+            (
+                quote! {
+                    #[account(init, payer = payer, space = 64)]
+                    pub state: StateMut<'info, AuditState>,
+                },
+                "`init` creates the account after the context is bound",
+            ),
+            (
+                quote! { #[account(zero)] pub state: StateMut<'info, AuditState>, },
+                "`zero` stamps the layout after the context is bound",
+            ),
+            (
+                quote! { #[account(mut, close = payer)] pub state: State<'info, AuditState>, },
+                "Declare the field `StateMut<'info, T>`",
+            ),
+            (
+                quote! { #[account(dup = payer)] pub state: StateMut<'info, AuditState>, },
+                "a held account admits no second borrow",
+            ),
+        ];
+
+        for (field, expected) in cases {
+            let item: TokenStream = quote! {
+                #[derive(Accounts)]
+                pub struct Held<'info> {
+                    #[account(mut)]
+                    pub payer: Signer<'info>,
+                    #field
+                    pub system_program: Program<'info, System>,
+                }
+            };
+            let message = expand_for_derive(item)
+                .expect_err("a held field cannot carry this attribute")
+                .to_string();
+            assert!(
+                message.contains(expected),
+                "expected `{expected}` in: {message}"
+            );
+            let instead = if expected.contains("`init`") {
+                "Declare the field `InitAccount<'info, T>`"
+            } else if expected.contains("StateMut") {
+                // `close` on a read hold: the answer is the write hold.
+                "Declare the field `StateMut<'info, T>`"
+            } else {
+                "Declare the field `Account<'info, T>`"
+            };
+            assert!(
+                message.contains(instead),
+                "the error names the wrapper to declare instead: {message}"
+            );
+        }
     }
 
     #[test]
@@ -9255,7 +11547,7 @@ mod instruction_arg_tests {
             "init_if_needed validation must branch on the existing data length: {s}"
         );
         assert!(
-            s.contains("__hopper_account . load :: < AuditState > ()"),
+            s.contains("__hopper_account . check_loadable :: < AuditState > ()"),
             "nonempty init_if_needed accounts must be layout-checked before binding: {s}"
         );
         assert!(
@@ -9649,14 +11941,15 @@ mod instruction_arg_tests {
             .to_string();
         let compact =
             |window: &str| -> String { window.chars().filter(|c| !c.is_whitespace()).collect() };
-        let seeded = compact(fn_window(&s, "init_config"));
+        let seeded = compact(fn_window(&s, "__hopper_init_config"));
         assert!(
             seeded.contains("bump=::core::option::Option::Some(__hopper_bump)"),
             "seeded init must hand the bump it signed with to hopper_init!: {seeded}"
         );
-        let plain = compact(fn_window(&s, "init_plain"));
+        let plain = compact(fn_window(&s, "__hopper_init_plain"));
         assert!(
-            !plain.contains("bump="),
+            plain.contains("bump=::core::option::Option::<u8>::None")
+                && !plain.contains("__hopper_bump"),
             "an unseeded init has no bump to store: {plain}"
         );
     }
@@ -9762,9 +12055,22 @@ mod instruction_arg_tests {
         let wrapper = compact(fn_window(&s, "validate_counter"));
         assert!(wrapper.contains("Self::__hopper_validate_counter_and_bump::<__HOPPER_BASE>("));
         let counter = compact(fn_window(&s, "__hopper_validate_counter_and_bump"));
+        // Plain `init` refuses an account that holds data where the field
+        // is validated, so only a signer is left for the cold derivation,
+        // which reads the bump from its own copy.
         assert!(
-            counter.contains("if__hopper_pda_view.is_signer()||__hopper_pda_view.data_len()!=0{"),
-            "init field must hash only for a signer or a non-empty account: {counter}"
+            counter.contains(
+                "ifctx.account(__HOPPER_BASE+1usize)?.data_len()!=0{return::core::result::Result::Err(::hopper::__runtime::ProgramError::AccountAlreadyInitialized);}"
+            ),
+            "an account that holds data is refused at validation: {counter}"
+        );
+        assert!(
+            counter.contains("if__hopper_pda_view.is_signer(){"),
+            "init field must derive only for a signer: {counter}"
+        );
+        assert!(
+            counter.contains("::core::slice::from_ref(&__hopper_cold_bump)"),
+            "the cold branch takes the address of its own copy of the bump: {counter}"
         );
         assert!(
             counter.contains("::hopper::pda::verify_pda_address_cold("),
@@ -9782,6 +12088,35 @@ mod instruction_arg_tests {
                 && !other.contains("is_signer()||"),
             "a typed non-init field keeps the inline one-sha256 verify: {other}"
         );
+
+        // `init_if_needed` takes an account that already holds data, where
+        // no creation CPI runs, so that case derives too and is not refused.
+        let needed: TokenStream = quote! {
+            #[derive(Accounts)]
+            #[instruction(bump: u8)]
+            pub struct Open<'info> {
+                #[account(mut)]
+                pub authority: Signer<'info>,
+                #[account(
+                    init_if_needed,
+                    payer = authority,
+                    space = 32,
+                    seeds = [b"counter", authority.address().as_array()],
+                    bump = bump,
+                )]
+                pub counter: InitAccount<'info, Counter>,
+                pub system_program: Program<'info, System>,
+            }
+        };
+        let s = expand_for_derive(needed)
+            .expect("derive expand ok")
+            .to_string();
+        let counter = compact(fn_window(&s, "__hopper_validate_counter_and_bump"));
+        assert!(
+            counter.contains("if__hopper_pda_view.is_signer()||__hopper_pda_view.data_len()!=0{"),
+            "{counter}"
+        );
+        assert!(!counter.contains("AccountAlreadyInitialized"), "{counter}");
     }
 
     /// A trailing run of optional fields is not demanded by the count
@@ -10049,7 +12384,7 @@ mod instruction_arg_tests {
         // No opaque-layout misbinding: nothing loads a layout named
         // `Option`, and raw views never form the typed facade.
         assert!(
-            !s.contains("load :: < Option"),
+            !s.contains("load :: < Option") && !s.contains("check_loadable :: < Option"),
             "Option<AccountView> must not be treated as a layout type: {s}"
         );
         assert!(
@@ -10352,7 +12687,7 @@ mod migrate_attr_tests {
             "neither-version accounts must surface the New layout's own error, unchanged: {w}"
         );
         assert!(
-            !w.contains("load :: < VaultV2 >"),
+            !w.contains("load :: < VaultV2 >") && !w.contains("check_loadable :: < VaultV2 >"),
             "the plain New-only load must be replaced by the either-version check: {w}"
         );
         assert!(
@@ -10932,13 +13267,13 @@ mod composite_v2_tests {
         let s = expand(attr, item).expect("expand ok").to_string();
         let bind = fn_window(&s, "bind");
         assert!(
-            bind.contains("__hopper_bound . init_vault () ? ;"),
+            bind.contains("__hopper_bound . __hopper_init_vault () ? ;"),
             "auto_lifecycle must call the leaf's init helper from bind: {bind}"
         );
         // The helper's sibling-role lookups are composite-aware: the
         // created account and the system_program sit past the composite,
         // at rebased const-expr slots.
-        let init = fn_window(&s, "init_vault");
+        let init = fn_window(&s, "__hopper_init_vault");
         assert!(
             init.contains("account (__HOPPER_BASE + 1usize + VaultCheck :: ACCOUNT_COUNT)"),
             "the init helper must address the flattened account slot: {init}"
@@ -10988,5 +13323,897 @@ mod composite_v2_tests {
             s.contains("__HOPPER_EMBEDDABLE : bool = true"),
             "a plain validation context must stay embeddable: {s}"
         );
+    }
+}
+
+#[cfg(test)]
+mod token_creation_tests {
+    use super::*;
+
+    fn expanded(item: TokenStream) -> String {
+        expand_for_derive(item).expect("expands").to_string()
+    }
+
+    fn refused(item: TokenStream) -> String {
+        expand_for_derive(item)
+            .expect_err("the derive refuses this context")
+            .to_string()
+    }
+
+    /// The text of one generated function.
+    fn function<'a>(s: &'a str, name: &str) -> &'a str {
+        let needle = format!("fn {name} ");
+        let start = s
+            .find(&needle)
+            .unwrap_or_else(|| panic!("missing `{needle}` in: {s}"));
+        let tail = &s[start + needle.len()..];
+        let end = tail.find(" fn ").unwrap_or(tail.len());
+        &s[start..start + needle.len() + end]
+    }
+
+    /// `init` with `token::` constraints allocates under the token program
+    /// and has it initialize the account. No Hopper header is involved, and
+    /// the constraints are not checked against an account that is empty.
+    #[test]
+    fn a_token_account_is_created_from_the_constraints_that_describe_it() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Open<'info> {
+                #[account(mut)]
+                pub payer: Signer<'info>,
+                pub mint: UncheckedAccount<'info>,
+                pub holder: UncheckedAccount<'info>,
+                #[account(init, payer = payer, token::mint = mint, token::authority = holder)]
+                pub vault: Signer<'info>,
+                pub token_program: UncheckedAccount<'info>,
+                pub system_program: Program<'info, System>,
+            }
+        });
+        let init = function(&s, "__hopper_init_vault");
+        assert!(init.contains("TokenAccountPlan"), "{init}");
+        assert!(init.contains("TokenProgram :: Legacy"), "{init}");
+        assert!(
+            init.contains("mint : self . ctx . account (__HOPPER_BASE + 1usize) ?"),
+            "the mint is the sibling account itself: {init}"
+        );
+        assert!(
+            init.contains("= self . ctx . account (__HOPPER_BASE + 2usize) ? . address ()"),
+            "the authority is the sibling's address: {init}"
+        );
+        assert!(
+            init.contains("__hopper_plan . create (__hopper_payer , __hopper_account , & [])"),
+            "{init}"
+        );
+        assert!(!s.contains("hopper_init !"), "{s}");
+        assert!(!s.contains("init_vault_with"), "{s}");
+        assert!(
+            !s.contains("require_token_mint") && !s.contains("require_token_owner_eq"),
+            "an account that does not exist yet is not checked: {s}"
+        );
+        assert!(s.contains("init_space : 165u32"), "{s}");
+    }
+
+    /// A derived address signs through its seeds, and a named token program
+    /// is resolved to one of the two token programs or refused.
+    #[test]
+    fn a_derived_token_account_signs_with_its_seeds_under_the_named_program() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Open<'info> {
+                #[account(mut)]
+                pub payer: Signer<'info>,
+                pub mint: UncheckedAccount<'info>,
+                #[account(
+                    init,
+                    payer = payer,
+                    seeds = [b"vault", mint.address().as_array()],
+                    bump,
+                    token::mint = mint,
+                    token::authority = *payer.address(),
+                    token::token_program = token_program,
+                    extensions::immutable_owner,
+                )]
+                pub vault: UncheckedAccount<'info>,
+                pub token_program: UncheckedAccount<'info>,
+                pub system_program: Program<'info, System>,
+            }
+        });
+        let init = function(&s, "__hopper_init_vault");
+        assert!(
+            init.contains(
+                "TokenProgram :: from_address (self . ctx . account (__HOPPER_BASE + 3usize) ? . address ())"
+            ),
+            "{init}"
+        );
+        assert!(
+            init.contains("ProgramError :: IncorrectProgramId"),
+            "{init}"
+        );
+        assert!(init.contains("immutable_owner : true"), "{init}");
+        assert!(
+            init.contains("let payer = self . ctx . account (__HOPPER_BASE + 0usize) ?")
+                && init.contains("& (* payer . address ())"),
+            "an address expression has its siblings bound: {init}"
+        );
+        assert!(
+            init.contains("let __hopper_bump : u8 = self . bumps . vault")
+                && init.contains("Signer :: from (& __hopper_seeds [..])"),
+            "{init}"
+        );
+        // Under another program, or with an extension, the size is the
+        // token program's to decide.
+        assert!(s.contains("init_space : 0u32"), "{s}");
+    }
+
+    /// `init_if_needed` compares an existing account with what creation
+    /// would have left. How much has to match depends on who could have
+    /// written the account before.
+    #[test]
+    fn an_existing_account_is_compared_by_what_its_address_proves() {
+        let at = |seeds: TokenStream| {
+            expanded(quote! {
+                #[derive(Accounts)]
+                pub struct Ensure<'info> {
+                    #[account(mut)]
+                    pub payer: Signer<'info>,
+                    pub mint: UncheckedAccount<'info>,
+                    #[account(init_if_needed, payer = payer, #seeds token::mint = mint, token::authority = payer)]
+                    pub vault: UncheckedAccount<'info>,
+                    pub token_program: UncheckedAccount<'info>,
+                    pub system_program: Program<'info, System>,
+                }
+            })
+        };
+        let keyed = at(TokenStream::new());
+        assert!(
+            keyed.contains(
+                "__hopper_plan . check_untouched (ctx . account (__HOPPER_BASE + 2usize) ?) ?"
+            ),
+            "an address a key signs for proves nothing about its history: {keyed}"
+        );
+        // Seeds that do not name the holder say nothing about who held the
+        // account before, so a derived address is compared the same way.
+        let derived = at(quote! { seeds = [b"vault"], bump, });
+        assert!(
+            derived.contains(
+                "__hopper_plan . check_untouched (ctx . account (__HOPPER_BASE + 2usize) ?) ?"
+            ),
+            "{derived}"
+        );
+        for s in [&keyed, &derived] {
+            assert!(
+                s.contains("if ctx . account (__HOPPER_BASE + 2usize) ? . data_len () > 0"),
+                "the comparison runs only for an account that holds data: {s}"
+            );
+            let init = function(s, "__hopper_init_vault");
+            assert!(
+                init.contains(
+                    "if __hopper_account . data_len () > 0 { return :: core :: result :: Result :: Ok (()) ; }"
+                ),
+                "{init}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_associated_token_account_is_created_by_its_program() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Ensure<'info> {
+                #[account(mut)]
+                pub payer: Signer<'info>,
+                pub wallet: UncheckedAccount<'info>,
+                pub mint: UncheckedAccount<'info>,
+                #[account(
+                    init_if_needed,
+                    payer = payer,
+                    associated_token::mint = mint,
+                    associated_token::authority = wallet,
+                )]
+                pub tokens: UncheckedAccount<'info>,
+                pub token_program: UncheckedAccount<'info>,
+                pub associated_token_program: UncheckedAccount<'info>,
+                pub system_program: Program<'info, System>,
+            }
+        });
+        let init = function(&s, "__hopper_init_tokens");
+        assert!(init.contains("hopper_associated_token :: Create"), "{init}");
+        assert!(
+            init.contains("wallet : self . ctx . account (__HOPPER_BASE + 1usize) ?")
+                && init.contains("mint : self . ctx . account (__HOPPER_BASE + 2usize) ?")
+                && init.contains(
+                    "let __hopper_token_program = self . ctx . account (__HOPPER_BASE + 4usize) ?"
+                )
+                && init.contains(
+                    "__hopper_token_program . address () != __hopper_plan . program . address ()"
+                )
+                && init.contains("token_program : __hopper_token_program")
+                && init
+                    .contains("system_program : self . ctx . account (__HOPPER_BASE + 6usize) ?"),
+            "{init}"
+        );
+        // An existing account: the address derives from the wallet, and the
+        // account is still the wallet's.
+        assert!(s.contains("derive_ata_for_program"), "{s}");
+        assert!(
+            s.contains("__hopper_plan . check (ctx . account (__HOPPER_BASE + 3usize) ?) ?"),
+            "{s}"
+        );
+    }
+
+    #[test]
+    fn a_mint_is_created_with_its_configuration_and_extensions() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            #[instruction(decimals: u8)]
+            pub struct Create<'info> {
+                #[account(mut)]
+                pub payer: Signer<'info>,
+                pub authority: UncheckedAccount<'info>,
+                #[account(
+                    init_if_needed,
+                    payer = payer,
+                    seeds = [b"mint"],
+                    bump,
+                    mint::decimals = decimals,
+                    mint::authority = authority,
+                    mint::token_program = token_program,
+                    extensions::non_transferable,
+                    extensions::permanent_delegate::delegate = authority,
+                    extensions::transfer_hook::program_id = HOOK,
+                )]
+                pub mint: UncheckedAccount<'info>,
+                pub token_program: UncheckedAccount<'info>,
+                pub system_program: Program<'info, System>,
+            }
+        });
+        let init = function(&s, "__hopper_init_mint");
+        assert!(
+            init.contains("& self , decimals : u8"),
+            "the constraints may name instruction arguments: {init}"
+        );
+        assert!(init.contains("decimals : (decimals) as u8"), "{init}");
+        assert!(
+            init.contains("freeze_authority : __hopper_freeze_authority")
+                && init.contains("= :: core :: option :: Option :: None ;"),
+            "{init}"
+        );
+        assert!(
+            init.contains("MintExtension < '_ > ; 3usize]"),
+            "three extensions, in a fixed array: {init}"
+        );
+        assert!(
+            init.contains("MintExtension :: NonTransferable")
+                && init.contains("MintExtension :: PermanentDelegate (")
+                && init.contains(
+                    "TransferHook { authority : :: core :: option :: Option :: None , program_id : :: core :: option :: Option :: Some (& (HOOK)) }"
+                ),
+            "{init}"
+        );
+        assert!(
+            init.contains(
+                "MintPlan :: new (__hopper_program , __hopper_config , & __hopper_extensions ,) ?"
+            ),
+            "{init}"
+        );
+        // An existing mint: its whole configuration, then its extensions.
+        assert!(
+            s.contains(
+                "__hopper_config . check (__hopper_program , ctx . account (__HOPPER_BASE + 2usize) ?) ?"
+            ),
+            "{s}"
+        );
+        assert!(
+            s.contains("require_non_transferable") && s.contains("require_permanent_delegate"),
+            "{s}"
+        );
+        assert!(
+            !s.contains("require_mint_decimals"),
+            "the configuration check replaces the per-field checks: {s}"
+        );
+    }
+
+    /// A constraint on an account that already exists may name a sibling
+    /// field directly; an address expression is passed through unchanged.
+    #[test]
+    fn a_check_names_a_sibling_account_or_an_address() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Use<'info> {
+                pub mint: UncheckedAccount<'info>,
+                pub holder: UncheckedAccount<'info>,
+                #[account(token::mint = mint, token::authority = HOLDER)]
+                pub vault: UncheckedAccount<'info>,
+            }
+        });
+        assert!(
+            s.contains(
+                "require_token_mint (ctx . account (__HOPPER_BASE + 2usize) ? , ctx . account (__HOPPER_BASE + 0usize) ? . address () ,)"
+            ),
+            "{s}"
+        );
+        assert!(
+            s.contains(
+                "require_token_owner_eq (ctx . account (__HOPPER_BASE + 2usize) ? , & (HOLDER) ,)"
+            ),
+            "{s}"
+        );
+    }
+
+    fn open(vault_attr: TokenStream, vault_ty: TokenStream, extra: TokenStream) -> TokenStream {
+        quote! {
+            #[derive(Accounts)]
+            pub struct Open<'info> {
+                #[account(mut)]
+                pub payer: Signer<'info>,
+                pub mint: UncheckedAccount<'info>,
+                pub wallet: UncheckedAccount<'info>,
+                #[account(#vault_attr)]
+                pub vault: #vault_ty,
+                #extra
+                pub system_program: Program<'info, System>,
+            }
+        }
+    }
+
+    #[test]
+    fn what_cannot_work_is_refused_with_the_reason() {
+        let token_program = quote! { pub token_program: UncheckedAccount<'info>, };
+        let signer = quote! { Signer<'info> };
+        let unchecked = quote! { UncheckedAccount<'info> };
+        let cases: [(TokenStream, TokenStream, TokenStream, &str); 14] = [
+            (
+                quote! { init, payer = payer, token::mint = mint },
+                signer.clone(),
+                token_program.clone(),
+                "needs both `token::mint = <mint field>` and `token::authority = <address>`",
+            ),
+            (
+                quote! { init, payer = payer, token::mint = mint, token::authority = wallet, space = 165 },
+                signer.clone(),
+                token_program.clone(),
+                "the token program decides its size",
+            ),
+            (
+                quote! { init, payer = payer, token::mint = mint, token::authority = wallet, mint::decimals = 6 },
+                signer.clone(),
+                token_program.clone(),
+                "creates one account",
+            ),
+            (
+                quote! { init, payer = payer, token::mint = *mint.address(), token::authority = wallet },
+                signer.clone(),
+                token_program.clone(),
+                "must name an account field of this context",
+            ),
+            (
+                quote! { init, payer = payer, token::mint = mint, token::authority = wallet },
+                unchecked.clone(),
+                token_program.clone(),
+                "must sign its own creation",
+            ),
+            (
+                quote! { init, payer = payer, token::mint = mint, token::authority = wallet },
+                signer.clone(),
+                TokenStream::new(),
+                "Add a `token_program` field",
+            ),
+            (
+                quote! { init, payer = payer, token::mint = mint, token::authority = wallet },
+                quote! { Account<'info, Vault> },
+                token_program.clone(),
+                "does not exist when this context binds",
+            ),
+            (
+                quote! { init, payer = payer, token::mint = mint, token::authority = wallet, extensions::cpi_guard },
+                signer.clone(),
+                token_program.clone(),
+                "`extensions::immutable_owner` is the one extension",
+            ),
+            (
+                quote! { init, payer = payer, mint::decimals = 6 },
+                signer.clone(),
+                token_program.clone(),
+                "needs both `mint::decimals = <u8>` and `mint::authority = <address>`",
+            ),
+            (
+                quote! { init_if_needed, payer = payer, mint::decimals = 6, mint::authority = wallet },
+                unchecked.clone(),
+                token_program.clone(),
+                "who minted supply to themselves",
+            ),
+            (
+                quote! { init, payer = payer, mint::decimals = 6, mint::authority = wallet, extensions::non_transferable },
+                signer.clone(),
+                token_program.clone(),
+                "mint extensions exist only under Token-2022",
+            ),
+            (
+                quote! {
+                    init, payer = payer, mint::decimals = 6, mint::authority = wallet,
+                    mint::token_program = token_program,
+                    extensions::transfer_fee_config::authority = wallet
+                },
+                signer.clone(),
+                token_program.clone(),
+                "does not state the extension's whole configuration",
+            ),
+            (
+                quote! {
+                    init, payer = payer, seeds = [b"a"], bump,
+                    associated_token::mint = mint, associated_token::authority = wallet
+                },
+                unchecked.clone(),
+                token_program.clone(),
+                "derives the address",
+            ),
+            (
+                quote! { init, payer = payer, associated_token::mint = mint, associated_token::authority = wallet },
+                unchecked.clone(),
+                token_program.clone(),
+                "Add an `associated_token_program` field",
+            ),
+        ];
+        for (attr, ty, extra, expected) in cases {
+            let message = refused(open(attr.clone(), ty, extra));
+            assert!(
+                message.contains(expected),
+                "`{attr}` should say `{expected}`, said: {message}"
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod stored_seeds_tests {
+    use super::*;
+
+    fn expanded(item: TokenStream) -> String {
+        expand_for_derive(item).expect("expands").to_string()
+    }
+
+    fn refused(item: TokenStream) -> String {
+        expand_for_derive(item)
+            .expect_err("the derive refuses this context")
+            .to_string()
+    }
+
+    /// The text of one generated function.
+    fn function<'a>(s: &'a str, name: &str) -> &'a str {
+        let needle = format!("fn {name} ");
+        let start = s
+            .find(&needle)
+            .unwrap_or_else(|| panic!("missing `{needle}` in: {s}"));
+        let tail = &s[start + needle.len()..];
+        let end = tail.find(" fn ").unwrap_or(tail.len());
+        &s[start..start + needle.len() + end]
+    }
+
+    /// An existing account is compared with the seeds it stores. The count
+    /// and the places are checked at compile time, a named constant by a
+    /// comparison of two constants that folds away, the variable seed at
+    /// run time, and no address is hashed.
+    #[test]
+    fn an_existing_account_is_compared_with_the_seeds_it_stores() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Increment<'info> {
+                pub authority: Signer<'info>,
+                #[account(seeds = [SEED, authority.address().as_array()], seeds::stored)]
+                pub counter: Account<'info, Counter>,
+            }
+        });
+        assert!(
+            s.contains("SEED_PARTS . len () == 2usize"),
+            "the count is compared at compile time: {s}"
+        );
+        assert!(
+            s.contains("const __HOPPER_SEED : & [u8] = SEED ;") && s.contains("seed_part_is_fixed"),
+            "a field that states `seeds::stored` compares its constants at compile time: {s}"
+        );
+        assert!(!s.contains("check_constant_seed"), "{s}");
+        assert!(
+            s.contains(
+                "seed_part_is_stored (< Counter as :: hopper :: __runtime :: LayoutContract > :: SEED_PARTS , 1usize)"
+            ),
+            "the variable seed has to sit where the layout stores one: {s}"
+        );
+        assert!(
+            s.contains("check_stored_seed :: < Counter > (__hopper_pda_view , 1usize ,"),
+            "{s}"
+        );
+        assert!(
+            s.contains("layout :: stored_seed_bump :: < Counter > (__hopper_pda_view ,)"),
+            "the bump is the one the account stores, refused when it reads zero: {s}"
+        );
+        assert!(
+            !s.contains("verify_pda_address") && !s.contains("find_canonical_bump"),
+            "nothing is hashed: {s}"
+        );
+    }
+
+    /// Without `seeds::stored` a named seed may be any expression, so it is
+    /// compared with the layout's constant by a check of two constants that
+    /// folds away, and the hashed branch stays for a layout with no seeds.
+    #[test]
+    fn a_named_constant_is_compared_by_a_folding_check_without_seeds_stored() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Increment<'info> {
+                pub authority: Signer<'info>,
+                #[account(seeds = [SEED, authority])]
+                pub counter: Account<'info, Counter>,
+            }
+        });
+        assert!(
+            s.contains("check_constant_seed :: < Counter > (0usize ,"),
+            "{s}"
+        );
+        assert!(!s.contains("const __HOPPER_SEED : & [u8] = SEED ;"), "{s}");
+        assert!(
+            s.contains("if < Counter as :: hopper :: __runtime :: LayoutContract > :: SEED_PARTS . is_empty ()"),
+            "the layout picks comparison or hash: {s}"
+        );
+
+        // A literal is a constant whatever the program says.
+        let literal = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Increment<'info> {
+                pub authority: Signer<'info>,
+                #[account(seeds = [b"counter", authority])]
+                pub counter: Account<'info, Counter>,
+            }
+        });
+        assert!(
+            literal.contains("const __HOPPER_SEED : & [u8] = b\"counter\" ;"),
+            "{literal}"
+        );
+    }
+
+    /// A field that migrates is bound as its new layout. Checked read-only
+    /// it may still be the old one, whose seed block sits where the old
+    /// fields end, so the stored seeds are compared there. The new layout
+    /// has to declare the seeds the old one does and may not promise one
+    /// account per set of seeds where the old one took any bump.
+    #[test]
+    fn a_field_that_migrates_compares_the_seeds_where_the_account_keeps_them() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Bump<'info> {
+                pub authority: Signer<'info>,
+                #[account(
+                    mut,
+                    migrate(from = CounterV1, with = crate::grow),
+                    seeds = [SEED, authority.address().as_array()],
+                    seeds::stored,
+                )]
+                pub counter: Account<'info, Counter>,
+            }
+        });
+        assert!(
+            s.contains("__hopper_pda_view . data_byte (1) ? == < Counter as :: hopper :: __runtime :: LayoutContract > :: VERSION"),
+            "{s}"
+        );
+        assert!(
+            s.contains("check_stored_seed :: < Counter > (__hopper_pda_view , 1usize ,")
+                && s.contains("stored_seed_bump :: < Counter > (__hopper_pda_view ,)"),
+            "{s}"
+        );
+        assert!(
+            s.contains("check_stored_seed :: < CounterV1 > (__hopper_pda_view , 1usize ,")
+                && s.contains("stored_seed_bump :: < CounterV1 > (__hopper_pda_view ,)"),
+            "{s}"
+        );
+        assert!(
+            s.contains("layout :: migration_keeps_seeds :: < CounterV1 , Counter > ()"),
+            "{s}"
+        );
+    }
+
+    /// `init` writes each variable seed it signs the creation with, at its
+    /// position in the layout's seeds.
+    #[test]
+    fn init_stores_the_seeds_it_signs_with() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            #[instruction(bump: u8)]
+            pub struct Initialize<'info> {
+                #[account(mut)]
+                pub authority: Signer<'info>,
+                #[account(
+                    init,
+                    payer = authority,
+                    seeds = [SEED, authority.address().as_array()],
+                    seeds::stored,
+                    bump = bump,
+                )]
+                pub counter: InitAccount<'info, Counter>,
+                pub system_program: Program<'info, System>,
+            }
+        });
+        let init = function(&s, "__hopper_init_counter");
+        assert!(
+            init.contains(
+                "stored_seeds = [(1usize , :: core :: convert :: AsRef :: < [u8] > :: as_ref (__hopper_seed_1))]"
+            ),
+            "{init}"
+        );
+        assert!(
+            init.contains("const __HOPPER_SEED : & [u8] = SEED ;")
+                && init.contains("seed_part_is_fixed"),
+            "the constant is compared with the layout's at compile time: {init}"
+        );
+        assert!(
+            !init.contains("@ derive_plain"),
+            "`seeds::stored` creates seeded: {init}"
+        );
+        assert!(
+            init.contains("rent = :: hopper :: __runtime :: rent :: minimum_balance_once"),
+            "one account created, one uncached rent read: {init}"
+        );
+        // The bump is the caller's, so it is checked to be the canonical
+        // one before anything is created.
+        assert!(
+            init.contains(
+                "if ! < Counter as :: hopper :: __runtime :: LayoutContract > :: SEEDS_ANY_BUMP"
+            ),
+            "the layout says whether the bump has to be canonical: {init}"
+        );
+        let canonical = init
+            .find(":: hopper :: pda :: require_canonical_bump (")
+            .expect("the supplied bump is checked");
+        let create = init.find("hopper_init !").expect("the account is created");
+        assert!(canonical < create, "{init}");
+    }
+
+    /// Bare `bump` searches for the canonical bump, so there is nothing
+    /// left to check, and a layout that declares no seeds keeps the bump it
+    /// is given.
+    #[test]
+    fn only_a_supplied_bump_of_a_seeded_layout_is_checked() {
+        let searched = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Initialize<'info> {
+                #[account(mut)]
+                pub authority: Signer<'info>,
+                #[account(
+                    init,
+                    payer = authority,
+                    seeds = [SEED, authority.address().as_array()],
+                    seeds::stored,
+                    bump,
+                )]
+                pub counter: InitAccount<'info, Counter>,
+                pub system_program: Program<'info, System>,
+            }
+        });
+        assert!(!searched.contains("require_canonical_bump"), "{searched}");
+
+        let hashed = expanded(quote! {
+            #[derive(Accounts)]
+            #[instruction(bump: u8)]
+            pub struct Initialize<'info> {
+                #[account(mut)]
+                pub authority: Signer<'info>,
+                #[account(
+                    init,
+                    payer = authority,
+                    seeds = [SEED, authority.address().as_array()],
+                    bump = bump,
+                )]
+                pub counter: InitAccount<'info, Counter>,
+                pub system_program: Program<'info, System>,
+            }
+        });
+        // The layout decides, through a constant: one that declares no
+        // seeds takes the plain creation, and only the seeded branch checks
+        // the bump.
+        let branch = hashed
+            .find("if < Counter as :: hopper :: __runtime :: LayoutContract > :: SEED_PARTS . is_empty ()")
+            .expect("the layout picks the branch");
+        let plain = hashed.find("@ derive_plain").expect("plain creation");
+        let canonical = hashed
+            .find("require_canonical_bump")
+            .expect("the seeded branch checks the bump");
+        assert!(branch < plain && plain < canonical, "{hashed}");
+    }
+
+    /// A seed that is nothing but the name of an account of the context is
+    /// that account's address: the short spelling expands to the long one.
+    #[test]
+    fn a_bare_account_name_in_a_seed_list_is_its_address() {
+        let short = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Increment<'info> {
+                pub authority: Signer<'info>,
+                #[account(seeds = [SEED, authority], seeds::stored)]
+                pub counter: Account<'info, Counter>,
+            }
+        });
+        let long = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Increment<'info> {
+                pub authority: Signer<'info>,
+                #[account(seeds = [SEED, authority.address().as_array()], seeds::stored)]
+                pub counter: Account<'info, Counter>,
+            }
+        });
+        assert_eq!(short, long);
+        assert!(
+            short.contains("authority . address () . as_array ()"),
+            "{short}"
+        );
+
+        // A name that is not an account of the context is left as written.
+        let constant = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Increment<'info> {
+                pub authority: Signer<'info>,
+                #[account(seeds = [SEED, OTHER], bump = stored)]
+                pub counter: Account<'info, Counter>,
+            }
+        });
+        assert!(!constant.contains("OTHER . address ()"), "{constant}");
+    }
+
+    /// An instruction argument is a variable seed, the same as an account.
+    #[test]
+    fn an_instruction_argument_is_a_stored_seed() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            #[instruction(id: u64)]
+            pub struct Open<'info> {
+                pub owner: Signer<'info>,
+                #[account(
+                    seeds = [b"order", owner.address().as_array(), &id.to_le_bytes()],
+                    seeds::stored,
+                )]
+                pub order: Account<'info, Order>,
+            }
+        });
+        assert!(
+            s.contains("check_stored_seed :: < Order > (__hopper_pda_view , 1usize ,"),
+            "{s}"
+        );
+        assert!(
+            s.contains("check_stored_seed :: < Order > (__hopper_pda_view , 2usize ,"),
+            "{s}"
+        );
+        assert!(
+            s.contains("const __HOPPER_SEED : & [u8] = b\"order\" ;"),
+            "{s}"
+        );
+    }
+
+    #[test]
+    fn stored_seeds_need_a_seed_list_a_typed_account_and_the_stored_bump() {
+        let no_list = refused(quote! {
+            #[derive(Accounts)]
+            pub struct Bad<'info> {
+                #[account(seeds::stored)]
+                pub counter: Account<'info, Counter>,
+            }
+        });
+        assert!(no_list.contains("goes with `seeds = [..]`"), "{no_list}");
+
+        let other_program = refused(quote! {
+            #[derive(Accounts)]
+            pub struct Bad<'info> {
+                #[account(seeds = [SEED], seeds::stored, seeds::program = OTHER)]
+                pub counter: Account<'info, Counter>,
+            }
+        });
+        assert!(other_program.contains("seeds::program"), "{other_program}");
+
+        let given_bump = refused(quote! {
+            #[derive(Accounts)]
+            #[instruction(bump: u8)]
+            pub struct Bad<'info> {
+                pub authority: Signer<'info>,
+                #[account(seeds = [SEED, authority.address().as_array()], seeds::stored, bump = bump)]
+                pub counter: Account<'info, Counter>,
+            }
+        });
+        assert!(
+            given_bump.contains("reads the bump the account stores"),
+            "{given_bump}"
+        );
+
+        // A raw account has had no owner or layout check, so nothing shows
+        // its bytes are stored seeds.
+        let untyped = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Bad<'info> {
+                pub authority: Signer<'info>,
+                #[account(seeds = [SEED, authority.address().as_array()], seeds::stored)]
+                pub counter: UncheckedAccount<'info>,
+            }
+        });
+        assert!(untyped.contains("compile_error"), "{untyped}");
+        assert!(untyped.contains("requires a typed"), "{untyped}");
+    }
+
+    /// `rent = <expr>` funds the account with the caller's figure and reads
+    /// no sysvar. It belongs to `init` alone.
+    #[test]
+    fn a_quoted_balance_replaces_the_rent_read() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            #[instruction(rent: u64)]
+            pub struct Open<'info> {
+                #[account(mut)]
+                pub payer: Signer<'info>,
+                #[account(init, payer = payer, rent = rent)]
+                pub note: InitAccount<'info, Note>,
+                pub system_program: Program<'info, System>,
+            }
+        });
+        let init = function(&s, "__hopper_init_note");
+        assert!(
+            init.contains("rent : u64"),
+            "the helper takes the argument: {init}"
+        );
+        // The figure is used as given, except zero: an account created with
+        // no lamports is dropped when the transaction ends, without an error.
+        assert!(
+            init.contains("match rent { 0u64 => :: core :: result :: Result :: Err (:: hopper :: __runtime :: ProgramError :: AccountNotRentExempt ,) ,"),
+            "{init}"
+        );
+        assert!(!init.contains("minimum_balance"), "{init}");
+
+        let on_existing = refused(quote! {
+            #[derive(Accounts)]
+            #[instruction(rent: u64)]
+            pub struct Bad<'info> {
+                #[account(mut)]
+                pub payer: Signer<'info>,
+                #[account(init_if_needed, payer = payer, rent = rent)]
+                pub note: Account<'info, Note>,
+                pub system_program: Program<'info, System>,
+            }
+        });
+        assert!(
+            on_existing.contains("goes on an `init` field"),
+            "{on_existing}"
+        );
+    }
+
+    /// Two accounts created in one context share one cached rent read.
+    #[test]
+    fn two_creations_read_the_rent_through_the_cache() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Open<'info> {
+                #[account(mut)]
+                pub payer: Signer<'info>,
+                #[account(init, payer = payer)]
+                pub first: InitAccount<'info, Note>,
+                #[account(init, payer = payer)]
+                pub second: InitAccount<'info, Note>,
+                pub system_program: Program<'info, System>,
+            }
+        });
+        assert!(s.contains("rent :: minimum_balance_live"), "{s}");
+        assert!(!s.contains("minimum_balance_once"), "{s}");
+    }
+
+    /// A pre-allocated account was not created at the seeds a layout
+    /// declares, so a `zero` field asks the layout whether it declares any.
+    #[test]
+    fn a_zero_field_asks_whether_the_layout_declares_seeds() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Adopt<'info> {
+                #[account(zero)]
+                pub note: Account<'info, Note>,
+            }
+        });
+        assert!(
+            s.contains(
+                "< Note as :: hopper :: __runtime :: LayoutContract > :: SEED_PARTS . is_empty ()"
+            ),
+            "{s}"
+        );
+        assert!(!s.contains("creation_writes_no_seeds"), "{s}");
     }
 }

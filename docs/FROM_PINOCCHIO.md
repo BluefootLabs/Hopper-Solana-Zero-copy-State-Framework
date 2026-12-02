@@ -6,25 +6,30 @@ generated account checks, `#[program]` dispatch.
 
 ## What it costs
 
-| Local Mollusk run, 2026-11-27 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
+| Local Mollusk run, 2026-12-02 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
 |---|---:|---:|---:|
-| Hello world | 111 CU, 3,160 B | 111 CU, 1,456 B | 127 CU, 1,824 B |
-| PDA counter, create | 1,490 CU | 1,517 CU | 1,469 CU |
-| PDA counter, update | 1,720 CU | 1,722 CU | 324 CU |
-| PDA counter, program size | 6,520 B | 6,632 B | 8,608 B |
+| Hello world | 111 CU, 3,160 B | 105 CU, 1,232 B | 113 CU, 1,464 B |
+| PDA counter, create | 1,490 CU | 1,480 CU | 1,479 CU |
+| PDA counter, update | 1,720 CU | 338 CU | 353 CU |
+| PDA counter, program size | 6,520 B | 5,936 B | 5,848 B |
 
-One Mollusk run per instruction on pina's framework-comparison fixtures,
-built with pina's release recipe as sBPF v0 (cargo-build-sbf 4.4.0 platform-tools v1.57); the Pinocchio column is
-pina's own hand-written fixture, rebuilt by the same script
-(`scripts/bench-framework-comparison.py`). The September release has a separate set of on-chain measurements. [September devnet transactions](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/84fc445dbe20feb00554cb5a85881ed0cdf35402/audit/devnet-evidence-2026-09-30/framework-fixtures-round12).
+One Mollusk run per instruction, built as sBPF v0 with one release recipe
+(cargo-build-sbf 4.4.0 platform-tools v1.57). The Hopper programs are Hopper's
+own, every program logs one line per instruction, and the Pinocchio column is
+pina's hand-written program, vendored unmodified and rebuilt by the same
+script (`scripts/bench-framework-comparison.py`). The September release has a separate set of on-chain measurements. [September devnet transactions](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/84fc445dbe20feb00554cb5a85881ed0cdf35402/audit/devnet-evidence-2026-09-30/framework-fixtures-round12).
 
-The raw counter is the same program as Pinocchio's: the same 10-byte account,
-the same `CreateAccount` CPI, the same `create_program_address` on every
-increment. Most of what it adds on create goes to checks Pinocchio does not
-make (see [What behaves differently](#what-behaves-differently)). The
-`#[program]` counter checks the PDA from the bump stored in the account with
-one SHA-256 instead of re-deriving it, which is why its update is
-324 CU; it keeps a 16-byte header, so its account is 25 bytes.
+The raw counter keeps the 10-byte account and is otherwise written the way
+the raw tier allows: it creates the account with `CreateAccountAllowPrefund`
+and checks the PDA on every increment with one SHA-256 under the stored bump,
+where the Pinocchio program re-derives the address through the syscall. That
+difference is the update column. Its entrypoint is `fast_entrypoint!`, which
+takes the accounts from the table the loader writes after the program id
+where `program_entrypoint!` walks the account records, and that is most of
+the create column. A line-for-line port, shown below, costs
+what the original costs: it measured 1,722 compute units against 1,720 on
+2026-11-27. The `#[program]` counter makes the same one-hash check and adds a
+16-byte header, so its account is 25 bytes.
 
 ## The port, side by side
 
@@ -117,17 +122,54 @@ fn increment(program_id: &Address, accounts: &[AccountView]) -> ProgramResult {
 }
 ```
 
-The whole program, create and increment, is
-[`bench/framework-comparison/programs/counter/hopper-substrate`](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/programs/counter/hopper-substrate/src/lib.rs),
-next to the Pinocchio original it is measured against in
+That is the port: the same checks in the same order, with the byte offsets
+replaced by a type. It costs what the original costs, because the derivation
+syscall is most of both.
+
+## One step past the port
+
+The raw tier has two things the port does not use yet. Both are ordinary
+function calls.
+
+```rust
+fn count(program_id: &Address, accounts: &[AccountView]) -> ProgramResult {
+    let [authority, counter] = accounts else {
+        return Err(ProgramError::NotEnoughAccountKeys);
+    };
+    authority.check_signer()?;
+    counter.check_owned_by(program_id)?;
+
+    let mut state = counter.load_compact_mut::<Counter>()?;
+    hopper::pda::verify_pda_address(
+        &[b"counter", authority.address().as_array(), core::slice::from_ref(&state.bump)],
+        program_id,
+        counter.address(),
+    )?;
+    state.count.checked_add_assign(1)?;
+    Ok(())
+}
+```
+
+`verify_pda_address` is one SHA-256 and no curve check. It is sound here
+because the account is owned by the program and holds a `Counter`, so it can
+only have been created by the program's own create instruction, signed with
+these seeds. The create instruction uses `CreateAccountAllowPrefund` instead
+of `CreateAccount`, so lamports sent to the address beforehand do not stop
+the account from being created.
+
+This is the program the table measures:
+[`bench/framework-comparison/programs/counter/hopper-substrate`](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/programs/counter/hopper-substrate/src/lib.rs).
+The Pinocchio program it sits next to is pina's hand-written counter,
+vendored unmodified in
 [`bench/framework-comparison/reference/counter`](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/reference/counter/src/lib.rs).
 
 ## Name by name
 
 | Pinocchio | Hopper |
 |---|---|
-| `pinocchio::program_entrypoint!(process)` | `hopper::program_entrypoint!(process)`, or `(process, N)` to size the account scratch for at most `N` accounts |
+| `pinocchio::program_entrypoint!(process)` | `hopper::program_entrypoint!(process)`, or `(process, N)` to size the account scratch for at most `N` accounts. `hopper::fast_entrypoint!(process, N)` has the same handler signature and reads the loader's account table, so it walks no record |
 | `pinocchio::lazy_program_entrypoint!` | `hopper::lazy_entrypoint!` |
+| `pinocchio::no_allocator!()` and `nostd_panic_handler!()` together | `hopper::nostd_runtime!()`, one line, compiled for the chain target only |
 | `pinocchio::no_allocator!()`, `default_allocator!()` | `hopper::no_allocator!()`, `hopper::default_allocator!()` |
 | `pinocchio::nostd_panic_handler!()` | `hopper::nostd_panic_handler!()`; the `panic-location` feature reports the file and line |
 | `account::AccountView` | `hopper::prelude::AccountView` |
@@ -191,7 +233,7 @@ callee runs.
   program and its layout has validated, `hopper::pda::verify_pda_address(
   &[seed, key, &[bump]], program_id, account.address())` checks its address
   with one SHA-256, about 150 CU, where the derivation syscall costs 1,500.
-  It is the check the framework counter's update makes. For an address with
+  It is the check both counters' updates make. For an address with
   no such binding, `verify_pda_address_checked` keeps the curve check.
 - **Instruction bytes without a copy.** In the unreleased 0.6 workspace,
   `#[hopper::args]` declares a fixed wire layout once; a raw entrypoint parses
@@ -200,8 +242,8 @@ callee runs.
   [borrowed arguments](BORROWED_ARGUMENTS.md).
 - **The framework path.** `#[derive(Accounts)]` generates the signer,
   owner, seed, and layout checks from the struct, and `#[program]` generates
-  the dispatch. It is where the counter's update drops to
-  324 CU. See [the Hopper model](THE_HOPPER_MODEL.md) and
+  the dispatch. The counter written that way has no check in its handlers at
+  all. See [the Hopper model](THE_HOPPER_MODEL.md) and
   [writing a program](WRITING_HOPPER_PROGRAMS.md).
 - **Tokens.** [The Token-2022 guide](TOKEN_2022_GUIDE.md) covers transfers,
   mints, extensions, and confidential transfers.

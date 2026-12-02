@@ -80,13 +80,13 @@ pub mod quotes {
     }
 
     #[instruction(1, ctx_args = 1)]
-    pub fn open_catalog(ctx: Ctx<OpenCatalog>, id: u64) -> ProgramResult {
-        ctx.init_page(id)
+    pub fn open_catalog(_ctx: Ctx<OpenCatalog>, _id: u64) -> ProgramResult {
+        Ok(())
     }
 
     #[instruction(2, ctx_args = 1)]
-    pub fn open_orders(ctx: Ctx<OpenOrders>, id: u64) -> ProgramResult {
-        ctx.init_page(id)
+    pub fn open_orders(_ctx: Ctx<OpenOrders>, _id: u64) -> ProgramResult {
+        Ok(())
     }
 
     #[instruction(3)]
@@ -123,8 +123,8 @@ pub mod quotes {
     }
 
     #[instruction(2, ctx_args = 1)]
-    pub fn open_orders(ctx: Ctx<OpenOrders>, id: u64) -> ProgramResult {
-        ctx.init_page(id)
+    pub fn open_orders(_ctx: Ctx<OpenOrders>, _id: u64) -> ProgramResult {
+        Ok(())
     }
 }
 
@@ -180,8 +180,8 @@ pub mod quotes {
     }
 
     #[instruction(2, ctx_args = 1)]
-    pub fn open_orders(ctx: Ctx<OpenOrders>, id: u64) -> ProgramResult {
-        ctx.init_page(id)
+    pub fn open_orders(_ctx: Ctx<OpenOrders>, _id: u64) -> ProgramResult {
+        Ok(())
     }
     $($extra)*
 }

@@ -164,6 +164,18 @@ where
             return Err(ProgramError::InvalidAccountData);
         }
         let (header_bytes, body_bytes) = data.split_at_mut(header_len);
+        // An edge rewrites the layout's fields. The seeds a layout declares
+        // sit after them and are not an edge's to write, so it is handed
+        // the bytes up to the block.
+        let body_bytes = if !T::SEED_PARTS.is_empty() {
+            let fields = T::SEED_BLOCK.0.saturating_sub(header_len);
+            match body_bytes.get_mut(..fields) {
+                Some(fields) => fields,
+                None => return Err(ProgramError::AccountDataTooSmall),
+            }
+        } else {
+            body_bytes
+        };
         // Step 1: mutate the body.
         (edge.migrator)(body_bytes)?;
         // Step 2: atomically bump the header's schema_epoch field.
@@ -176,6 +188,76 @@ where
     }
 
     Ok(applied)
+}
+
+/// The longest seed block a layout can declare: fifteen seeds of 32 bytes
+/// and the bump.
+const MAX_SEED_BLOCK: usize = 15 * 32 + 1;
+
+/// A seed block copied aside while the bytes it sat in are rewritten.
+struct SavedSeedBlock {
+    bytes: core::mem::MaybeUninit<[u8; MAX_SEED_BLOCK]>,
+    len: usize,
+}
+
+impl SavedSeedBlock {
+    #[inline(always)]
+    const fn new() -> Self {
+        Self {
+            bytes: core::mem::MaybeUninit::uninit(),
+            len: 0,
+        }
+    }
+
+    /// Copy `block` aside. `None`, a block the account does not hold, and
+    /// a block longer than any layout declares are refused.
+    #[inline(always)]
+    fn save(&mut self, block: Option<&[u8]>) -> Result<(), ProgramError> {
+        match block {
+            Some(block) if block.len() <= MAX_SEED_BLOCK => {
+                // SAFETY: `block.len()` readable bytes go into a local
+                // buffer at least that long, which cannot overlap account
+                // data.
+                unsafe {
+                    core::ptr::copy_nonoverlapping(
+                        block.as_ptr(),
+                        self.bytes.as_mut_ptr() as *mut u8,
+                        block.len(),
+                    );
+                }
+                self.len = block.len();
+                Ok(())
+            }
+            _ => Err(ProgramError::InvalidSeeds),
+        }
+    }
+
+    #[inline(always)]
+    fn bytes(&self) -> &[u8] {
+        // SAFETY: `save` wrote the first `len` bytes, and `len` is zero
+        // until it has.
+        unsafe { core::slice::from_raw_parts(self.bytes.as_ptr() as *const u8, self.len) }
+    }
+}
+
+/// Whether accounts of `Old` may become accounts of `New`: the same account
+/// kind, a higher version, and seeds the old layout's accounts were created
+/// at. Every term is a constant of the two layouts, so the passing case
+/// compiles to nothing.
+#[inline(always)]
+fn check_layout_step<Old: LayoutContract, New: LayoutContract>() -> Result<(), ProgramError> {
+    if New::DISC != Old::DISC || New::VERSION <= Old::VERSION {
+        return Err(ProgramError::InvalidAccountData);
+    }
+    // A layout that declares its seeds can only take over an account that
+    // was created at them: one whose old layout declares the same seeds.
+    // Anything else would give the new header to an account at an address
+    // its seeds do not derive. Nor does a layout that promises one account
+    // per set of seeds take over accounts that were created at any bump.
+    if !crate::layout::migration_keeps_seeds::<Old, New>() {
+        return Err(ProgramError::InvalidSeeds);
+    }
+    Ok(())
 }
 
 /// Typed, in-place, cross-VERSION layout migration: `Old` → `New`.
@@ -227,7 +309,13 @@ where
 ///    identity). A transform error therefore leaves the header on
 ///    `Old`, same transaction-abort atomicity contract as the epoch
 ///    edges above: the error must propagate to instruction failure so
-///    the runtime rolls the partially-written body back.
+///    the runtime rolls the partially-written body back. When `Old`
+///    declares seeds, its fields and its seed block are put back before
+///    the error is returned and what the attempt wrote past the old
+///    layout is cleared, so the account is the `Old` it was even if the
+///    caller goes on. (A tail that sat where the new fields were
+///    written is not put back; grow the account before migrating a
+///    layout that has one.)
 ///
 /// # Guard rails (all refuse before touching a byte)
 ///
@@ -236,6 +324,9 @@ where
 ///   check folds away when it passes.
 /// * `New::VERSION > Old::VERSION`, versions only move forward
 ///   (also const-folded).
+/// * A `New` that declares seeds takes over only an `Old` that declares
+///   the same ones and promised as much about the bump (`InvalidSeeds`,
+///   const-folded as well).
 /// * The account is **writable** and **owned by `program_id`**, the
 ///   crank runs at bind BEFORE the per-field validators (so validators
 ///   see the upgraded account), which means this function is the first
@@ -253,16 +344,7 @@ where
     New: LayoutContract + crate::Pod,
     F: FnOnce(&Old, &mut New) -> Result<(), ProgramError>,
 {
-    // Const-foldable direction guards: same account kind, strictly
-    // forward version. (Written as runtime `if`s so they work on every
-    // toolchain; the comparisons are monomorphized constants and the
-    // passing branch compiles to nothing.)
-    if New::DISC != Old::DISC {
-        return Err(ProgramError::InvalidAccountData);
-    }
-    if New::VERSION <= Old::VERSION {
-        return Err(ProgramError::InvalidAccountData);
-    }
+    check_layout_step::<Old, New>()?;
     check_migratable(account, program_id)?;
 
     let mut data = account.try_borrow_mut_ungated()?;
@@ -282,6 +364,19 @@ where
     let old: Old =
         unsafe { core::ptr::read_unaligned((*data).as_ptr().add(Old::TYPE_OFFSET) as *const Old) };
 
+    // A layout that declares seeds keeps them in a block after its fields.
+    // The block is not the transform's to write, and until the header is
+    // restamped it is what the `Old` header vouches for. The new fields may
+    // run over where it sits, so it is copied aside before anything is
+    // written, whether or not the new layout keeps it.
+    let old_seeded = !Old::SEED_PARTS.is_empty();
+    let (old_block, block_len) = Old::SEED_BLOCK;
+    let old_end = old_block.saturating_add(block_len);
+    let mut saved = SavedSeedBlock::new();
+    if old_seeded {
+        saved.save(data.get(old_block..old_end))?;
+    }
+
     // Deterministic defaults: zero the New span so unset fields carry
     // the framework's canonical empty value rather than stale bytes.
     let new_start = New::TYPE_OFFSET;
@@ -293,7 +388,53 @@ where
     // layout types are wire-aligned (align 1 by construction, same
     // contract `load_mut` relies on when it projects at TYPE_OFFSET).
     let new: &mut New = unsafe { &mut *(data.as_bytes_mut_ptr().add(new_start) as *mut New) };
-    transform(&old, new)?;
+    if let Err(error) = transform(&old, new) {
+        // The header still says `Old`. For a layout that declares seeds
+        // that header is a statement about the bytes in its seed block, so
+        // the block and the old fields go back before the error is
+        // returned, and what the attempt wrote past the old layout is
+        // cleared. A handler that carries on after the error then holds
+        // the account it started with, not one whose header and seeds
+        // disagree.
+        if old_seeded {
+            if new_end > old_end {
+                data[old_end..new_end].fill(0);
+            }
+            data[old_block..old_end].copy_from_slice(saved.bytes());
+            // SAFETY: `Old::validate_header` proved the buffer holds an
+            // `Old` at TYPE_OFFSET, which is where `old` was read from;
+            // `write_unaligned` has no alignment requirement.
+            unsafe {
+                core::ptr::write_unaligned(
+                    data.as_bytes_mut_ptr().add(Old::TYPE_OFFSET) as *mut Old,
+                    old,
+                );
+            }
+        }
+        return Err(error);
+    }
+
+    if old_seeded {
+        // Where the layout's own bytes end now: after the seed block when
+        // it keeps its seeds, which `check_layout_step` showed is the same
+        // length and the length test above showed is inside the data, and
+        // after the fields when it drops them.
+        let kept_to = if New::SEED_PARTS.is_empty() {
+            new_end
+        } else {
+            let to = New::SEED_BLOCK.0;
+            if to != old_block {
+                data[to..to + block_len].copy_from_slice(saved.bytes());
+            }
+            to + block_len
+        };
+        // What is left of the old block past that is cleared, so no stale
+        // seed bytes follow the layout, where a tail would read them.
+        let stale = old_block.max(kept_to)..old_end;
+        if !stale.is_empty() {
+            data[stale].fill(0);
+        }
+    }
 
     // Success: re-stamp the header as New, LAST, so an erroring
     // transform leaves the header on Old (see atomicity note above).
@@ -363,12 +504,9 @@ where
     New: LayoutContract + crate::Pod,
     F: FnOnce(&Old, &mut New) -> Result<(), ProgramError>,
 {
-    if New::DISC != Old::DISC {
-        return Err(ProgramError::InvalidAccountData);
-    }
-    if New::VERSION <= Old::VERSION {
-        return Err(ProgramError::InvalidAccountData);
-    }
+    // Before the account is grown and the payer debited for a migration
+    // that cannot happen.
+    check_layout_step::<Old, New>()?;
     check_migratable(account, program_id)?;
 
     let new_required = New::required_len();
@@ -873,6 +1011,201 @@ mod tests {
             const SCHEMA_EPOCH: u32 = 5;
         }
 
+        /// The seeds of the two layouts below: a constant, an eight-byte
+        /// value each account stores, and the bump after it.
+        const SEED_BLOCK_LEN: usize = 9;
+        const fn vault_seeds(block: usize) -> [crate::layout::SeedPart; 2] {
+            [
+                crate::layout::SeedPart::Fixed(b"vault"),
+                crate::layout::SeedPart::Stored {
+                    offset: block,
+                    len: 8,
+                },
+            ]
+        }
+
+        /// Version 2 again, declaring seeds version 1 does not. Twelve
+        /// bytes of fields, then the seed block.
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct SeededV2 {
+            count: [u8; 8],
+            flag: u8,
+            pad: [u8; 3],
+        }
+        // SAFETY: repr(C), byte/byte-array fields, every bit pattern
+        // valid, align 1, no padding.
+        unsafe impl crate::Zeroable for SeededV2 {}
+        // SAFETY: as above.
+        unsafe impl crate::Pod for SeededV2 {}
+        // SAFETY: test-local layout upholding the sealed overlay contract.
+        unsafe impl crate::zerocopy::__sealed::HopperZeroCopySealed for SeededV2 {}
+        impl crate::field_map::FieldMap for SeededV2 {
+            const FIELDS: &'static [crate::field_map::FieldInfo] = &[];
+        }
+        impl SeededV2 {
+            const BLOCK: usize = HopperHeader::SIZE + core::mem::size_of::<Self>();
+            const PARTS: [crate::layout::SeedPart; 2] = vault_seeds(Self::BLOCK);
+        }
+        impl LayoutContract for SeededV2 {
+            const DISC: u8 = KIND;
+            const VERSION: u8 = 2;
+            const LAYOUT_ID: [u8; 8] = [0x2a; 8];
+            const SIZE: usize = Self::BLOCK + SEED_BLOCK_LEN;
+            const SEED_PARTS: &'static [crate::layout::SeedPart] = &Self::PARTS;
+            const SEED_BLOCK: (usize, usize) = (Self::BLOCK, SEED_BLOCK_LEN);
+        }
+
+        /// Version 3 of the seeded layout: the same seeds, four more bytes
+        /// of fields, so the block sits four bytes further in.
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct SeededV3 {
+            count: [u8; 8],
+            total: [u8; 8],
+        }
+        // SAFETY: repr(C), byte-array fields, every bit pattern valid,
+        // align 1, no padding.
+        unsafe impl crate::Zeroable for SeededV3 {}
+        // SAFETY: as above.
+        unsafe impl crate::Pod for SeededV3 {}
+        // SAFETY: test-local layout upholding the sealed overlay contract.
+        unsafe impl crate::zerocopy::__sealed::HopperZeroCopySealed for SeededV3 {}
+        impl crate::field_map::FieldMap for SeededV3 {
+            const FIELDS: &'static [crate::field_map::FieldInfo] = &[];
+        }
+        impl SeededV3 {
+            const BLOCK: usize = HopperHeader::SIZE + core::mem::size_of::<Self>();
+            const PARTS: [crate::layout::SeedPart; 2] = vault_seeds(Self::BLOCK);
+        }
+        impl LayoutContract for SeededV3 {
+            const DISC: u8 = KIND;
+            const VERSION: u8 = 3;
+            const LAYOUT_ID: [u8; 8] = [0x3a; 8];
+            const SIZE: usize = Self::BLOCK + SEED_BLOCK_LEN;
+            const SEED_PARTS: &'static [crate::layout::SeedPart] = &Self::PARTS;
+            const SEED_BLOCK: (usize, usize) = (Self::BLOCK, SEED_BLOCK_LEN);
+        }
+
+        /// Version 4, with fewer bytes of fields than version 3, so the
+        /// block moves back toward the header.
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct SeededV4 {
+            count: [u8; 8],
+        }
+        // SAFETY: repr(C), one byte-array field, every bit pattern valid,
+        // align 1, no padding.
+        unsafe impl crate::Zeroable for SeededV4 {}
+        // SAFETY: as above.
+        unsafe impl crate::Pod for SeededV4 {}
+        // SAFETY: test-local layout upholding the sealed overlay contract.
+        unsafe impl crate::zerocopy::__sealed::HopperZeroCopySealed for SeededV4 {}
+        impl crate::field_map::FieldMap for SeededV4 {
+            const FIELDS: &'static [crate::field_map::FieldInfo] = &[];
+        }
+        impl SeededV4 {
+            const BLOCK: usize = HopperHeader::SIZE + core::mem::size_of::<Self>();
+            const PARTS: [crate::layout::SeedPart; 2] = vault_seeds(Self::BLOCK);
+        }
+        impl LayoutContract for SeededV4 {
+            const DISC: u8 = KIND;
+            const VERSION: u8 = 4;
+            const LAYOUT_ID: [u8; 8] = [0x4a; 8];
+            const SIZE: usize = Self::BLOCK + SEED_BLOCK_LEN;
+            const SEED_PARTS: &'static [crate::layout::SeedPart] = &Self::PARTS;
+            const SEED_BLOCK: (usize, usize) = (Self::BLOCK, SEED_BLOCK_LEN);
+        }
+
+        /// Version 2 with the same seeds, saying creation may take any
+        /// bump.
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct LooseV2 {
+            count: [u8; 8],
+            flag: u8,
+            pad: [u8; 3],
+        }
+        // SAFETY: repr(C), byte/byte-array fields, every bit pattern
+        // valid, align 1, no padding.
+        unsafe impl crate::Zeroable for LooseV2 {}
+        // SAFETY: as above.
+        unsafe impl crate::Pod for LooseV2 {}
+        // SAFETY: test-local layout upholding the sealed overlay contract.
+        unsafe impl crate::zerocopy::__sealed::HopperZeroCopySealed for LooseV2 {}
+        impl crate::field_map::FieldMap for LooseV2 {
+            const FIELDS: &'static [crate::field_map::FieldInfo] = &[];
+        }
+        impl LooseV2 {
+            const BLOCK: usize = HopperHeader::SIZE + core::mem::size_of::<Self>();
+            const PARTS: [crate::layout::SeedPart; 2] = vault_seeds(Self::BLOCK);
+        }
+        impl LayoutContract for LooseV2 {
+            const DISC: u8 = KIND;
+            const VERSION: u8 = 2;
+            const LAYOUT_ID: [u8; 8] = [0x2b; 8];
+            const SIZE: usize = Self::BLOCK + SEED_BLOCK_LEN;
+            const SEED_PARTS: &'static [crate::layout::SeedPart] = &Self::PARTS;
+            const SEED_BLOCK: (usize, usize) = (Self::BLOCK, SEED_BLOCK_LEN);
+            const SEEDS_ANY_BUMP: bool = true;
+        }
+
+        /// Version 5 of the seeded layout with twenty-four bytes of
+        /// fields, so its block starts past the end of version 2's.
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct SeededV5 {
+            count: [u8; 8],
+            total: [u8; 16],
+        }
+        // SAFETY: repr(C), byte-array fields, every bit pattern valid,
+        // align 1, no padding.
+        unsafe impl crate::Zeroable for SeededV5 {}
+        // SAFETY: as above.
+        unsafe impl crate::Pod for SeededV5 {}
+        // SAFETY: test-local layout upholding the sealed overlay contract.
+        unsafe impl crate::zerocopy::__sealed::HopperZeroCopySealed for SeededV5 {}
+        impl crate::field_map::FieldMap for SeededV5 {
+            const FIELDS: &'static [crate::field_map::FieldInfo] = &[];
+        }
+        impl SeededV5 {
+            const BLOCK: usize = HopperHeader::SIZE + core::mem::size_of::<Self>();
+            const PARTS: [crate::layout::SeedPart; 2] = vault_seeds(Self::BLOCK);
+        }
+        impl LayoutContract for SeededV5 {
+            const DISC: u8 = KIND;
+            const VERSION: u8 = 5;
+            const LAYOUT_ID: [u8; 8] = [0x5a; 8];
+            const SIZE: usize = Self::BLOCK + SEED_BLOCK_LEN;
+            const SEED_PARTS: &'static [crate::layout::SeedPart] = &Self::PARTS;
+            const SEED_BLOCK: (usize, usize) = (Self::BLOCK, SEED_BLOCK_LEN);
+        }
+
+        /// Version 3 without seeds: twenty bytes of fields, which run over
+        /// all of version 2's seed block but its last byte.
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct PlainV3 {
+            count: [u8; 8],
+            owner: [u8; 12],
+        }
+        // SAFETY: repr(C), byte-array fields, every bit pattern valid,
+        // align 1, no padding.
+        unsafe impl crate::Zeroable for PlainV3 {}
+        // SAFETY: as above.
+        unsafe impl crate::Pod for PlainV3 {}
+        // SAFETY: test-local layout upholding the sealed overlay contract.
+        unsafe impl crate::zerocopy::__sealed::HopperZeroCopySealed for PlainV3 {}
+        impl crate::field_map::FieldMap for PlainV3 {
+            const FIELDS: &'static [crate::field_map::FieldInfo] = &[];
+        }
+        impl LayoutContract for PlainV3 {
+            const DISC: u8 = KIND;
+            const VERSION: u8 = 3;
+            const LAYOUT_ID: [u8; 8] = [0x3b; 8];
+            const SIZE: usize = HopperHeader::SIZE + core::mem::size_of::<Self>();
+        }
+
         /// A different account kind entirely (wrong disc).
         #[repr(C)]
         #[derive(Clone, Copy)]
@@ -1074,6 +1407,265 @@ mod tests {
                 migrate_layout::<VaultV1, OtherKind, _>(&account, &pid(), |_, _| Ok(())),
                 Err(ProgramError::InvalidAccountData)
             );
+        }
+
+        /// A layout that declares seeds takes over only an account whose
+        /// old layout declares the same ones. Version 1 declares none, so
+        /// its accounts were created at addresses nothing ties to the
+        /// seeds, and the account is left a valid version 1.
+        #[test]
+        fn a_layout_that_declares_seeds_is_not_migrated_into_from_one_that_does_not() {
+            let (_b, account) = seeded_v1(HopperHeader::SIZE + 32);
+            let before = account.try_borrow().unwrap().to_vec();
+            assert_eq!(
+                migrate_layout::<VaultV1, SeededV2, _>(&account, &pid(), |_, _| Ok(())),
+                Err(ProgramError::InvalidSeeds)
+            );
+            assert_eq!(account.try_borrow().unwrap().to_vec(), before);
+        }
+
+        /// The seeds are not the transform's to write. The framework carries
+        /// the block to where the new layout keeps it, which is further in
+        /// when the fields grow and nearer the header when they shrink, and
+        /// leaves no stale seed bytes behind.
+        #[test]
+        fn the_seed_block_follows_the_fields_through_a_migration() {
+            const STORED: [u8; SEED_BLOCK_LEN] =
+                [0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xFE];
+            let (_b, account) = raw_account(HopperHeader::SIZE + 32, 1, true, false, [6; 32]);
+            {
+                let mut data = account.try_borrow_mut().expect("fixture borrow");
+                write_header(
+                    &mut data,
+                    <SeededV2 as LayoutContract>::DISC,
+                    <SeededV2 as LayoutContract>::VERSION,
+                    &<SeededV2 as LayoutContract>::LAYOUT_ID,
+                )
+                .expect("fixture header");
+                data[16..24].copy_from_slice(&7u64.to_le_bytes());
+                data[SeededV2::BLOCK..SeededV2::BLOCK + SEED_BLOCK_LEN].copy_from_slice(&STORED);
+            }
+
+            // Growing: twelve bytes of fields become sixteen.
+            migrate_layout::<SeededV2, SeededV3, _>(&account, &pid(), |old, new| {
+                new.count = old.count;
+                new.total = [9; 8];
+                Ok(())
+            })
+            .expect("the same seeds carry over");
+            {
+                let data = account.try_borrow().expect("read back");
+                assert_eq!(data[1], 3);
+                assert_eq!(&data[16..24], &7u64.to_le_bytes());
+                assert_eq!(&data[24..32], &[9; 8]);
+                assert_eq!(
+                    &data[SeededV3::BLOCK..SeededV3::BLOCK + SEED_BLOCK_LEN],
+                    &STORED
+                );
+                assert!(data[SeededV3::BLOCK + SEED_BLOCK_LEN..]
+                    .iter()
+                    .all(|byte| *byte == 0));
+            }
+
+            // Shrinking: sixteen bytes of fields become eight.
+            migrate_layout::<SeededV3, SeededV4, _>(&account, &pid(), |old, new| {
+                new.count = old.count;
+                Ok(())
+            })
+            .expect("the same seeds carry over");
+            let data = account.try_borrow().expect("read back");
+            assert_eq!(data[1], 4);
+            assert_eq!(&data[16..24], &7u64.to_le_bytes());
+            assert_eq!(
+                &data[SeededV4::BLOCK..SeededV4::BLOCK + SEED_BLOCK_LEN],
+                &STORED
+            );
+            assert!(
+                data[SeededV4::BLOCK + SEED_BLOCK_LEN..]
+                    .iter()
+                    .all(|byte| *byte == 0),
+                "nothing of the old block is left after the new one: {:?}",
+                &data[SeededV4::BLOCK + SEED_BLOCK_LEN..]
+            );
+        }
+
+        /// An account of `layout` with `fields` after the header and
+        /// `block` where the layout keeps its seeds.
+        fn seeded_account<L: LayoutContract>(
+            fields: &[u8],
+            block: &[u8; SEED_BLOCK_LEN],
+        ) -> (std::vec::Vec<u64>, crate::AccountView<'static>) {
+            let (backing, account) = raw_account(HopperHeader::SIZE + 40, 1, true, false, [6; 32]);
+            {
+                let mut data = account.try_borrow_mut().expect("fixture borrow");
+                write_header(&mut data, L::DISC, L::VERSION, &L::LAYOUT_ID)
+                    .expect("fixture header");
+                data[16..16 + fields.len()].copy_from_slice(fields);
+                data[L::SEED_BLOCK.0..L::SEED_BLOCK.0 + SEED_BLOCK_LEN].copy_from_slice(block);
+            }
+            (backing, account)
+        }
+
+        /// A transform that fails leaves the account the old layout it was.
+        /// The block had been moved and the fields overwritten by then;
+        /// both are put back before the error is returned, so a caller that
+        /// goes on after the error has no account whose header says one
+        /// thing and whose seeds say another.
+        #[test]
+        fn a_failed_transform_puts_the_fields_and_the_seed_block_back() {
+            const STORED: [u8; SEED_BLOCK_LEN] =
+                [0xB1, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xFD];
+
+            // Growing: the new fields are written over the old block.
+            let (_b, account) = seeded_account::<SeededV2>(&[0x11; 12], &STORED);
+            let before = account.try_borrow().unwrap().to_vec();
+            assert_eq!(
+                migrate_layout::<SeededV2, SeededV3, _>(&account, &pid(), |_, new| {
+                    new.count = [0xEE; 8];
+                    new.total = [0xEE; 8];
+                    Err(ProgramError::Custom(7))
+                }),
+                Err(ProgramError::Custom(7))
+            );
+            assert_eq!(account.try_borrow().unwrap().to_vec(), before);
+
+            // Shrinking: the new block is written over the old fields.
+            let (_b, account) = seeded_account::<SeededV3>(&[0x22; 16], &STORED);
+            let before = account.try_borrow().unwrap().to_vec();
+            assert_eq!(
+                migrate_layout::<SeededV3, SeededV4, _>(&account, &pid(), |_, new| {
+                    new.count = [0xEE; 8];
+                    Err(ProgramError::Custom(8))
+                }),
+                Err(ProgramError::Custom(8))
+            );
+            assert_eq!(account.try_borrow().unwrap().to_vec(), before);
+
+            // And the same account still migrates when the transform passes.
+            migrate_layout::<SeededV3, SeededV4, _>(&account, &pid(), |old, new| {
+                new.count.copy_from_slice(&old.count);
+                Ok(())
+            })
+            .expect("the account is still a version 3");
+            let data = account.try_borrow().unwrap();
+            assert_eq!(data[1], 4);
+            assert_eq!(
+                &data[SeededV4::BLOCK..SeededV4::BLOCK + SEED_BLOCK_LEN],
+                &STORED
+            );
+        }
+
+        /// The same when the new fields are longer than the old fields and
+        /// the old block together, so that the transform's bytes land past
+        /// the end of the old layout: nothing of the attempt is left.
+        #[test]
+        fn a_failed_transform_leaves_nothing_past_the_old_layout() {
+            const STORED: [u8; SEED_BLOCK_LEN] =
+                [0xD1, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8, 0xFA];
+            let (_b, account) = seeded_account::<SeededV2>(&[0x44; 12], &STORED);
+            let before = account.try_borrow().unwrap().to_vec();
+            const _: () = assert!(SeededV5::BLOCK > SeededV2::BLOCK + SEED_BLOCK_LEN);
+            assert_eq!(
+                migrate_layout::<SeededV2, SeededV5, _>(&account, &pid(), |_, new| {
+                    new.count = [0xEE; 8];
+                    new.total = [0xEE; 16];
+                    Err(ProgramError::Custom(5))
+                }),
+                Err(ProgramError::Custom(5))
+            );
+            assert_eq!(account.try_borrow().unwrap().to_vec(), before);
+
+            migrate_layout::<SeededV2, SeededV5, _>(&account, &pid(), |old, new| {
+                new.count = old.count;
+                Ok(())
+            })
+            .expect("the account is still a version 2");
+            let data = account.try_borrow().unwrap();
+            assert_eq!(data[1], 5);
+            assert_eq!(
+                &data[SeededV5::BLOCK..SeededV5::BLOCK + SEED_BLOCK_LEN],
+                &STORED
+            );
+        }
+
+        /// A layout may drop its seeds in a later version. If that
+        /// migration's transform fails, the account is still the seeded
+        /// layout it was, seed block included: the new fields had run over
+        /// all of the block but its bump. When the migration goes through,
+        /// what was left of the block past the new fields is cleared.
+        #[test]
+        fn dropping_the_seeds_restores_them_when_the_transform_fails() {
+            const STORED: [u8; SEED_BLOCK_LEN] =
+                [0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xF9];
+            let (_b, account) = seeded_account::<SeededV2>(&[0x55; 12], &STORED);
+            let before = account.try_borrow().unwrap().to_vec();
+            let fields_end = HopperHeader::SIZE + core::mem::size_of::<PlainV3>();
+            assert_eq!(fields_end, SeededV2::BLOCK + SEED_BLOCK_LEN - 1);
+
+            assert_eq!(
+                migrate_layout::<SeededV2, PlainV3, _>(&account, &pid(), |_, new| {
+                    new.count = [0xEE; 8];
+                    new.owner = [0xEE; 12];
+                    Err(ProgramError::Custom(3))
+                }),
+                Err(ProgramError::Custom(3))
+            );
+            assert_eq!(account.try_borrow().unwrap().to_vec(), before);
+
+            migrate_layout::<SeededV2, PlainV3, _>(&account, &pid(), |old, new| {
+                new.count = old.count;
+                new.owner = [7; 12];
+                Ok(())
+            })
+            .expect("a layout may drop its seeds");
+            let data = account.try_borrow().unwrap();
+            assert_eq!(data[1], 3);
+            assert_eq!(&data[24..36], &[7; 12]);
+            assert!(
+                data[fields_end..].iter().all(|byte| *byte == 0),
+                "the old bump does not follow the new layout: {:?}",
+                &data[fields_end..]
+            );
+        }
+
+        /// The form that resizes refuses a pairing that cannot migrate
+        /// before it grows the account or takes anything from the payer.
+        #[test]
+        fn the_resizing_form_refuses_before_it_grows() {
+            const STORED: [u8; SEED_BLOCK_LEN] =
+                [0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF7];
+            let (_b, account) = seeded_account::<LooseV2>(&[0x66; 12], &STORED);
+            let (_p, payer) = raw_account(0, 1_000_000_000, true, true, [0; 32]);
+            let before = account.try_borrow().unwrap().to_vec();
+            let lamports = (account.lamports(), payer.lamports());
+            assert_eq!(
+                migrate_layout_resizing::<LooseV2, SeededV5, _>(
+                    &account,
+                    &payer,
+                    &pid(),
+                    false,
+                    |_, _| Ok(())
+                ),
+                Err(ProgramError::InvalidSeeds)
+            );
+            assert_eq!(account.try_borrow().unwrap().to_vec(), before);
+            assert_eq!((account.lamports(), payer.lamports()), lamports);
+        }
+
+        /// A layout that keeps one account per set of seeds does not take
+        /// over accounts of a layout that let creation use any bump: their
+        /// stored bumps were never checked to be the canonical ones.
+        #[test]
+        fn accounts_created_at_any_bump_do_not_become_canonical_ones() {
+            const STORED: [u8; SEED_BLOCK_LEN] =
+                [0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC8, 0xFB];
+            let (_b, account) = seeded_account::<LooseV2>(&[0x33; 12], &STORED);
+            let before = account.try_borrow().unwrap().to_vec();
+            assert_eq!(
+                migrate_layout::<LooseV2, SeededV3, _>(&account, &pid(), |_, _| Ok(())),
+                Err(ProgramError::InvalidSeeds)
+            );
+            assert_eq!(account.try_borrow().unwrap().to_vec(), before);
         }
 
         #[test]

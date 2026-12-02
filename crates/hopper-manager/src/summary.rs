@@ -236,6 +236,7 @@ mod tests {
     // A trivial manifest keeps tests self-contained and fast.
     fn empty_manifest() -> ProgramManifest {
         ProgramManifest {
+            errors: &[],
             name: "test",
             version: "0.1.0",
             description: "",

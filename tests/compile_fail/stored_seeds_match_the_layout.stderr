@@ -1,0 +1,17 @@
+error[E0080]: evaluation panicked: seeds on `counter`: seed 1, `b"tally"`, is a constant, and `Counter` declares another constant or a stored seed at that place
+  --> tests/compile_fail/stored_seeds_match_the_layout.rs:19:24
+   |
+19 |     #[account(seeds = [b"tally", authority.address().as_array()], seeds::stored)]
+   |                        ^^^^^^^^ evaluation of `OtherConstant::<'info>::__hopper_validate_counter_and_bump::_` failed here
+
+error[E0080]: evaluation panicked: seeds on `counter`: 1 seed(s) are listed here, and `Counter` declares a different number in its `seeds = [..]`
+  --> tests/compile_fail/stored_seeds_match_the_layout.rs:26:9
+   |
+26 |     pub counter: Account<'info, Counter>,
+   |         ^^^^^^^ evaluation of `OneSeedShort::<'info>::__hopper_validate_counter_and_bump::_` failed here
+
+error[E0080]: evaluation panicked: seeds on `counter`: seed 2, `SEED`, is a constant, and `Counter` declares another constant or a stored seed at that place
+  --> tests/compile_fail/stored_seeds_match_the_layout.rs:31:30
+   |
+31 |     #[account(seeds = [SEED, SEED], seeds::stored)]
+   |                              ^^^^ evaluation of `ConstantWhereOneIsStored::<'info>::__hopper_validate_counter_and_bump::_` failed here

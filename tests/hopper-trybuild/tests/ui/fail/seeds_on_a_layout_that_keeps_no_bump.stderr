@@ -1,0 +1,11 @@
+error[E0080]: evaluation panicked: `config` checks its address with the bump the account keeps, and `NoBump` keeps none: declare `seeds = [..]` on the layout, mark a `u8` field `#[bump]`, or write `bump` on the field to search for the canonical bump
+  --> tests/ui/fail/seeds_on_a_layout_that_keeps_no_bump.rs:14:10
+   |
+14 | #[derive(Accounts)]
+   |          ^^^^^^^^ evaluation of `UsesSeeds::<'info>::__hopper_validate_config_and_bump::_` failed here
+
+error[E0080]: evaluation panicked: `config` checks its address with the bump the account keeps, and `NoBump` keeps none: declare `seeds = [..]` on the layout, mark a `u8` field `#[bump]`, or write `bump` on the field to search for the canonical bump
+  --> tests/ui/fail/seeds_on_a_layout_that_keeps_no_bump.rs:14:10
+   |
+14 | #[derive(Accounts)]
+   |          ^^^^^^^^ evaluation of `UsesSeeds::<'info>::__hopper_gather_bumps_at::_` failed here

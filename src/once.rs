@@ -72,7 +72,6 @@ macro_rules! once_namespace {
 
         impl OpenBookCtx<'_, '_> {
             fn write_placement(self, authority: Address, placement: u8) -> ProgramResult {
-                self.init_book()?;
                 let mut book = self.accounts.book.get_mut_after_init()?;
                 book.authority = authority;
                 book.lane_bits = placement;
@@ -93,7 +92,6 @@ macro_rules! once_namespace {
             #[instruction(1, ctx_args = 1)]
             pub fn open_page(ctx: Ctx<OpenPage>, number: u64) -> ProgramResult {
                 hopper::hopper_require!(number <= u64::MAX >> 8, WrongPage);
-                ctx.init_page(number)?;
                 let book = ctx.accounts.book.get()?;
                 let mut page = ctx.accounts.page.get_mut_after_init()?;
                 page.book = *ctx.accounts.book.key();

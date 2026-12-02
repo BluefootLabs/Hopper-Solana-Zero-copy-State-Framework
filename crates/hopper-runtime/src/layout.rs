@@ -30,17 +30,20 @@ pub trait AccountFields {
 /// A layout whose `#[bump]`-marked field stores its PDA bump.
 ///
 /// Implemented by `#[hopper::state]` for every layout that marks a field
-/// with `#[bump]`. `#[derive(Accounts)]`'s `init` helper writes the
-/// canonical bump it just signed the creation with into this byte, so an
-/// account created by Hopper always stores a canonical bump, and
-/// `bump = stored` then verifies the PDA with one hash.
+/// with `#[bump]`. `#[derive(Accounts)]`'s `init` helper writes the bump it
+/// just signed the creation with into this byte, and `bump = stored` then
+/// verifies the PDA with one hash. The byte is the canonical bump when the
+/// `init` field says bare `bump`, which searches for it. With
+/// `bump = <expr>` it is whatever off-curve bump the caller supplied, so
+/// one set of seeds can have accounts at more than one address; a record
+/// that must exist once per set of seeds creates with bare `bump`.
 pub trait StoredBump {
     /// Account-absolute offset of the bump byte.
     const BUMP_ABS_OFFSET: usize;
 }
 
 /// Selector for [`StoredBump`] in generated code: `(&BumpProbe::<T>(..))
-/// .write_stored_bump(..)` resolves to the writing impl when `T:
+/// .write_stored_bump_into(..)` resolves to the writing impl when `T:
 /// StoredBump` and to the no-op otherwise, with no trait bound on `T`.
 #[doc(hidden)]
 pub struct BumpProbe<T>(pub core::marker::PhantomData<T>);
@@ -49,15 +52,6 @@ pub struct BumpProbe<T>(pub core::marker::PhantomData<T>);
 pub trait WriteStoredBump {
     /// Write `bump` into the layout's bump byte of `data`.
     fn write_stored_bump_into(&self, data: &mut [u8], bump: u8) -> ProgramResult;
-
-    /// Borrow `account` mutably and write `bump` into its bump byte. The
-    /// borrow is taken here, inside the marked-layout impl only, so an
-    /// unmarked layout's `init` pays nothing for the probe.
-    fn write_stored_bump(
-        &self,
-        account: &crate::account::AccountView<'_>,
-        bump: u8,
-    ) -> ProgramResult;
 }
 
 impl<T: StoredBump> WriteStoredBump for BumpProbe<T> {
@@ -71,16 +65,6 @@ impl<T: StoredBump> WriteStoredBump for BumpProbe<T> {
             None => Err(ProgramError::AccountDataTooSmall),
         }
     }
-
-    #[inline(always)]
-    fn write_stored_bump(
-        &self,
-        account: &crate::account::AccountView<'_>,
-        bump: u8,
-    ) -> ProgramResult {
-        let mut data = account.try_borrow_mut()?;
-        self.write_stored_bump_into(&mut data, bump)
-    }
 }
 
 #[doc(hidden)]
@@ -89,18 +73,488 @@ pub trait NoStoredBump {
     fn write_stored_bump_into(&self, _data: &mut [u8], _bump: u8) -> ProgramResult {
         Ok(())
     }
+}
+
+impl<T> NoStoredBump for &BumpProbe<T> {}
+
+// Whether the layout keeps a `#[bump]` byte, and where, as constants: these
+// inherent ones when `T: StoredBump`, and the trait's otherwise, whose
+// offset is past any account.
+impl<T: StoredBump> BumpProbe<T> {
+    pub const STORES_BUMP: bool = true;
+    pub const BUMP_OFFSET: usize = T::BUMP_ABS_OFFSET;
+}
+
+#[doc(hidden)]
+pub trait StoresNoBump {
+    const STORES_BUMP: bool = false;
+    const BUMP_OFFSET: usize = usize::MAX;
+}
+
+impl<T> StoresNoBump for BumpProbe<T> {}
+
+/// The discriminator of every layout that declares its seeds.
+///
+/// A seeded account is trusted for what it stores, so nothing else this
+/// program owns may be able to pass for one. Headered layouts cannot: the
+/// 8-byte fingerprint after the discriminator differs. A compact account is
+/// one discriminator byte followed by whatever its handlers wrote, and could
+/// spell out a header. So seeded layouts all take this one discriminator,
+/// told apart by their fingerprints, and no compact layout may use it: the
+/// state macro refuses it at compile time, and the compact initializers and
+/// loaders refuse it at run time.
+///
+/// Tooling that pairs account types by discriminator pairs the ones that
+/// carry this byte by name and fingerprint.
+pub const SEEDED_DISC: u8 = 0x5D;
+
+/// Whether [`SEEDED_DISC`] is reserved in this build. True unless the
+/// `legacy-disc-5d` feature is on.
+///
+/// A program that deployed a compact or `hopper_layout!` account with
+/// discriminator `0x5D` before the byte was reserved cannot give those
+/// accounts another one. The feature lets it keep building: the compact
+/// paths accept the byte again, and layouts that declare seeds, which rest
+/// on the reservation, are refused at compile time.
+pub const SEEDED_DISC_RESERVED: bool = cfg!(not(feature = "legacy-disc-5d"));
+
+/// One seed of a layout that declares the seeds its address derives from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SeedPart {
+    /// The same bytes for every account of the layout.
+    Fixed(&'static [u8]),
+    /// A value each account stores in its seed block, at this
+    /// account-absolute offset and length.
+    Stored { offset: usize, len: usize },
+}
+
+/// A layout that declares the seeds its address derives from and stores the
+/// variable ones.
+///
+/// Implemented by `#[hopper::state(seeds = [..])]`. `init` signs the
+/// creation with the seeds and writes the variable ones and the bump into
+/// the account, so an account that passes this program's owner and layout
+/// checks was created at the address its stored seeds derive. `seeds::stored`
+/// on a later instruction compares the seeds it is given with the stored
+/// ones and runs no hash.
+///
+/// The stored seeds are not fields of the layout. They sit in a block after
+/// it, [`Seeds`](Self::Seeds), which the typed loads and the held account
+/// types never hand out mutably: `&mut T` covers the layout's own fields and
+/// stops where the block starts. Assigning, copying or swapping a `T` cannot
+/// reach them. A handler reads them through `seeds()` on the account.
+///
+/// What the comparison rests on:
+///
+/// - Only `#[derive(Accounts)]`'s `init` with `seeds::stored` gives an
+///   account this layout's header. The framework's other ways to stamp a
+///   header refuse the layout ([`init_header`], `zero`, a migration from a
+///   layout with other seeds, the append migration), and the layout has no
+///   public `write_init_header`. The `stored_seeds` form of `hopper_init!`
+///   and the hidden header writer it calls are that `init`'s internals:
+///   called by hand they check neither the seeds nor the bump.
+/// - The bump `init` stores is the canonical one, so one set of seeds has
+///   one address, unless the layout says `any_bump`
+///   ([`CANONICAL_BUMP`](Self::CANONICAL_BUMP)).
+/// - No compact account can carry this layout's header, because none can
+///   carry [`SEEDED_DISC`].
+/// - The stored bump is never zero, and every read of the seeds refuses a
+///   zero. The bump is the last byte of the fixed part of the account, so
+///   anything that cuts the account short and lets it grow back, or zeroes
+///   it from some offset to the end, takes the bump before it takes a seed.
+///   A block that has been wiped fails closed; it cannot be read as seeds
+///   of zeros. `init` refuses to create at bump 0, which costs nothing: a
+///   canonical bump of 0 needs the 255 bumps above it to fail first.
+/// - A handler that writes account bytes itself can write anything, here
+///   as in any account: through a raw mutable borrow of the data, or
+///   through a `hopper_layout!` type, whose typed view starts at byte 0
+///   and includes its own header.
+/// - What a shrink cuts off is zeroed when it is cut (`resize` and
+///   `resize_raw` both), so the bump cannot be cut away and brought back
+///   around seeds that were cleared in between.
+///
+/// # Safety
+///
+/// The framework reads the seed block of a validated account without a
+/// second bounds check. An implementation promises that:
+///
+/// - [`Seeds`](Self::Seeds) has alignment 1 and at least one byte, and its
+///   last byte is the bump.
+/// - `SEEDS_OFFSET + size_of::<Seeds>()` is at most the layout's
+///   [`LayoutContract::SIZE`], and the block does not overlap the bytes the
+///   layout's typed projection covers.
+/// - Every [`SeedPart::Stored`] in [`PARTS`](Self::PARTS) lies inside the
+///   block and before its last byte.
+/// - The layout's [`LayoutContract::DISC`] is [`SEEDED_DISC`]. The
+///   `seeds::stored` comparison and the creation that stores the seeds
+///   check this, and [`SEEDED_DISC_RESERVED`], at compile time.
+///
+/// `#[hopper::state(seeds = [..])]` is the implementation to use.
+pub unsafe trait StoredSeeds {
+    /// The stored seeds and the bump, as they sit in the account.
+    type Seeds: crate::Pod;
+
+    /// The seeds, in derivation order, without the bump.
+    const PARTS: &'static [SeedPart];
+
+    /// Account-absolute offset of the seed block.
+    const SEEDS_OFFSET: usize;
+
+    /// Whether every account of the layout stores the canonical bump, so
+    /// that one set of seeds has exactly one account. True unless the layout
+    /// says `any_bump`, which lets creation take whichever valid bump it is
+    /// given.
+    const CANONICAL_BUMP: bool;
+}
+
+/// Whether `T`'s stored seeds can be trusted in this build: `T` declares
+/// none, or it carries [`SEEDED_DISC`] and the build reserves that byte.
+/// Checked at compile time wherever stored seeds are trusted: by the
+/// creation that writes them and by the comparison that reads them.
+#[doc(hidden)]
+pub const fn carries_seeded_disc<T: LayoutContract>() -> bool {
+    T::SEED_PARTS.is_empty() || (SEEDED_DISC_RESERVED && T::DISC == SEEDED_DISC)
+}
+
+/// Account-absolute offset of the bump `T` stores: the last byte of its
+/// seed block. Past any account for a layout that declares no seeds.
+#[doc(hidden)]
+#[inline(always)]
+pub const fn seed_bump_offset<T: LayoutContract>() -> usize {
+    (T::SEED_BLOCK.0 + T::SEED_BLOCK.1).wrapping_sub(1)
+}
+
+/// Write the header of an account `T` that this instruction has just
+/// created: `T`'s discriminator, version and fingerprint, no flags, and
+/// the first schema epoch. The same bytes as `write_init_header` on a
+/// generated layout, which a layout that declares seeds does not have.
+#[doc(hidden)]
+#[inline(always)]
+pub fn write_created_header<T: LayoutContract>(data: &mut [u8]) -> ProgramResult {
+    write_header(data, T::DISC, T::VERSION, &T::LAYOUT_ID)
+}
+
+/// The bump `account` stores with its seeds, refusing a wiped block.
+///
+/// The caller has already checked that this program owns the account and
+/// that it carries `T`'s header.
+#[doc(hidden)]
+#[inline(always)]
+pub fn stored_seed_bump<T: LayoutContract>(
+    account: &crate::account::AccountView<'_>,
+) -> Result<u8, ProgramError> {
+    // A seed block whose bump reads zero was cut off or zeroed after
+    // creation.
+    match account.data_byte(seed_bump_offset::<T>())? {
+        0 => Err(ProgramError::InvalidSeeds),
+        bump => Ok(bump),
+    }
+}
+
+/// Write the bump the creation was just signed with into `T`'s seed block.
+/// A seeded account is never created at bump 0, which is what a wiped block
+/// reads as.
+#[doc(hidden)]
+#[inline(always)]
+pub fn write_seed_bump<T: LayoutContract>(data: &mut [u8], bump: Option<u8>) -> ProgramResult {
+    match (bump, data.get_mut(seed_bump_offset::<T>())) {
+        (Some(0) | None, _) => Err(ProgramError::InvalidSeeds),
+        (Some(bump), Some(slot)) => {
+            *slot = bump;
+            Ok(())
+        }
+        (Some(_), None) => Err(ProgramError::AccountDataTooSmall),
+    }
+}
+
+/// Whether `given`, the positions a creation writes seeds at, is exactly the
+/// positions `parts` stores, in order.
+#[doc(hidden)]
+pub const fn writes_every_stored_seed(parts: &[SeedPart], given: &[usize]) -> bool {
+    let mut next = 0;
+    let mut i = 0;
+    while i < parts.len() {
+        if matches!(parts[i], SeedPart::Stored { .. }) {
+            if next >= given.len() || given[next] != i {
+                return false;
+            }
+            next += 1;
+        }
+        i += 1;
+    }
+    next == given.len()
+}
+
+/// Whether two layouts declare the same seeds: the same constants, and the
+/// same stored values in the same places within their seed blocks. The
+/// blocks themselves may sit at different offsets, which is what a layout
+/// whose fields grew or shrank between versions has.
+pub const fn same_seeds(
+    a: &[SeedPart],
+    a_block: (usize, usize),
+    b: &[SeedPart],
+    b_block: (usize, usize),
+) -> bool {
+    if a.len() != b.len() || a_block.1 != b_block.1 {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        let same = match (a[i], b[i]) {
+            (SeedPart::Fixed(bytes), _) => seed_part_is_fixed(b, i, bytes),
+            (
+                SeedPart::Stored { offset, len },
+                SeedPart::Stored {
+                    offset: other_offset,
+                    len: other_len,
+                },
+            ) => {
+                len == other_len
+                    && offset >= a_block.0
+                    && other_offset >= b_block.0
+                    && offset - a_block.0 == other_offset - b_block.0
+            }
+            (SeedPart::Stored { .. }, SeedPart::Fixed(_)) => false,
+        };
+        if !same {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// Whether a layout may take over the accounts of an older one in a
+/// migration and keep their seed blocks: the two declare the same seeds
+/// ([`same_seeds`]), and the new one does not promise one account per set
+/// of seeds where the old one let creation take any bump.
+pub const fn seeds_carry_over(
+    new: &[SeedPart],
+    new_block: (usize, usize),
+    new_any_bump: bool,
+    old: &[SeedPart],
+    old_block: (usize, usize),
+    old_any_bump: bool,
+) -> bool {
+    same_seeds(new, new_block, old, old_block) && (new_any_bump || !old_any_bump)
+}
+
+/// Whether accounts of `Old` keep their seeds when they become accounts
+/// of `New` in a migration: `New` declares none, or the two pass
+/// [`seeds_carry_over`].
+#[doc(hidden)]
+pub const fn migration_keeps_seeds<Old: LayoutContract, New: LayoutContract>() -> bool {
+    New::SEED_PARTS.is_empty()
+        || seeds_carry_over(
+            New::SEED_PARTS,
+            New::SEED_BLOCK,
+            New::SEEDS_ANY_BUMP,
+            Old::SEED_PARTS,
+            Old::SEED_BLOCK,
+            Old::SEEDS_ANY_BUMP,
+        )
+}
+
+/// Fold a layout's declared seeds into its fingerprint: the bytes of each
+/// constant, and the place and size of each stored one.
+///
+/// The state macro sees how a constant seed is spelled, not what it
+/// evaluates to, so the part of the fingerprint that depends on the seeds
+/// is computed here, at compile time, from the evaluated bytes. Two layouts
+/// that differ only in the value of a constant seed get different
+/// fingerprints, and neither loads as the other.
+#[doc(hidden)]
+pub const fn layout_id_with_seeds(base: [u8; 8], parts: &[SeedPart]) -> [u8; 8] {
+    const PRIME: u64 = 0x0000_0100_0000_01B3;
+    const fn step(hash: u64, byte: u8) -> u64 {
+        (hash ^ byte as u64).wrapping_mul(PRIME)
+    }
+    const fn word(mut hash: u64, value: u64) -> u64 {
+        let bytes = value.to_le_bytes();
+        let mut i = 0;
+        while i < 8 {
+            hash = step(hash, bytes[i]);
+            i += 1;
+        }
+        hash
+    }
+    let mut hash = 0xCBF2_9CE4_8422_2325u64;
+    let mut i = 0;
+    while i < 8 {
+        hash = step(hash, base[i]);
+        i += 1;
+    }
+    hash = word(hash, parts.len() as u64);
+    let mut p = 0;
+    while p < parts.len() {
+        match parts[p] {
+            SeedPart::Fixed(bytes) => {
+                hash = step(hash, 1);
+                hash = word(hash, bytes.len() as u64);
+                let mut b = 0;
+                while b < bytes.len() {
+                    hash = step(hash, bytes[b]);
+                    b += 1;
+                }
+            }
+            SeedPart::Stored { offset, len } => {
+                hash = step(hash, 2);
+                hash = word(hash, offset as u64);
+                hash = word(hash, len as u64);
+            }
+        }
+        p += 1;
+    }
+    hash.to_le_bytes()
+}
+
+/// Whether seed `index` of `parts` is the fixed bytes `bytes`.
+#[doc(hidden)]
+pub const fn seed_part_is_fixed(parts: &[SeedPart], index: usize, bytes: &[u8]) -> bool {
+    if index >= parts.len() {
+        return false;
+    }
+    match parts[index] {
+        SeedPart::Fixed(expected) => {
+            if expected.len() != bytes.len() {
+                return false;
+            }
+            let mut i = 0;
+            while i < bytes.len() {
+                if expected[i] != bytes[i] {
+                    return false;
+                }
+                i += 1;
+            }
+            true
+        }
+        SeedPart::Stored { .. } => false,
+    }
+}
+
+/// Whether seed `index` of `parts` is one the account stores.
+#[doc(hidden)]
+pub const fn seed_part_is_stored(parts: &[SeedPart], index: usize) -> bool {
+    index < parts.len() && matches!(parts[index], SeedPart::Stored { .. })
+}
+
+/// Refuse a seed list whose constant at `index` is not `T`'s.
+///
+/// For a seed a context does not write as a literal. Both sides are
+/// constants where the seed is one, so the compiler folds the comparison
+/// away; a list that names another constant than the layout declares is
+/// refused before anything is compared or created.
+#[doc(hidden)]
+#[inline(always)]
+pub fn check_constant_seed<T: LayoutContract>(index: usize, given: &[u8]) -> ProgramResult {
+    if seed_part_is_fixed(T::SEED_PARTS, index, given) {
+        Ok(())
+    } else {
+        Err(ProgramError::InvalidSeeds)
+    }
+}
+
+/// Compare the seed an instruction was given with the one `account` stores
+/// at position `index` of `T`'s seeds.
+///
+/// The caller has already checked that this program owns the account and
+/// that it carries `T`'s header, which is what makes the stored bytes the
+/// seeds of the account's address.
+#[doc(hidden)]
+#[inline(always)]
+pub fn check_stored_seed<T: LayoutContract>(
+    account: &crate::account::AccountView<'_>,
+    index: usize,
+    given: &[u8],
+) -> ProgramResult {
+    match T::SEED_PARTS.get(index) {
+        Some(SeedPart::Stored { offset, len }) if given.len() == *len => {
+            if account.data_matches(*offset, given)? {
+                Ok(())
+            } else {
+                Err(ProgramError::InvalidSeeds)
+            }
+        }
+        _ => Err(ProgramError::InvalidSeeds),
+    }
+}
+
+/// Write the seed the creation was just signed with into position `index`
+/// of `T`'s stored seeds.
+#[doc(hidden)]
+#[inline(always)]
+pub fn write_stored_seed<T: LayoutContract>(
+    data: &mut [u8],
+    index: usize,
+    seed: &[u8],
+) -> ProgramResult {
+    match T::SEED_PARTS.get(index) {
+        Some(SeedPart::Stored { offset, len }) if seed.len() == *len => {
+            match data.get_mut(*offset..*offset + *len) {
+                Some(slot) => {
+                    slot.copy_from_slice(seed);
+                    Ok(())
+                }
+                None => Err(ProgramError::AccountDataTooSmall),
+            }
+        }
+        _ => Err(ProgramError::InvalidSeeds),
+    }
+}
+
+/// Selector for [`StoredSeeds`] in `hopper_init!`: a creation that does not
+/// write the stored seeds resolves to a refusal when the layout declares
+/// them and to nothing otherwise, with no trait bound on `T`.
+#[doc(hidden)]
+pub struct SeedsProbe<T>(pub core::marker::PhantomData<T>);
+
+#[doc(hidden)]
+pub trait RefuseUnseeded {
+    /// Evaluated when a creation path that writes no seeds is compiled for
+    /// a layout that stores them.
+    const REFUSED: ();
+
+    fn creation_writes_no_seeds(&self) -> ProgramResult;
+}
+
+impl<T: StoredSeeds> RefuseUnseeded for SeedsProbe<T> {
+    const REFUSED: () = panic!(
+        "this layout declares the seeds its address derives from, so it can only be created \
+         by `init` on a field with `seeds = [..]` and `seeds::stored`, which stores them"
+    );
 
     #[inline(always)]
-    fn write_stored_bump(
-        &self,
-        _account: &crate::account::AccountView<'_>,
-        _bump: u8,
-    ) -> ProgramResult {
+    fn creation_writes_no_seeds(&self) -> ProgramResult {
+        #[allow(clippy::let_unit_value)]
+        let _ = Self::REFUSED;
+        Err(ProgramError::InvalidSeeds)
+    }
+}
+
+#[doc(hidden)]
+pub trait AllowUnseeded {
+    #[inline(always)]
+    fn creation_writes_no_seeds(&self) -> ProgramResult {
         Ok(())
     }
 }
 
-impl<T> NoStoredBump for &BumpProbe<T> {}
+impl<T> AllowUnseeded for &SeedsProbe<T> {}
+
+// The same question as a constant, for code that names a concrete layout
+// and can ask it where the type is checked instead of where it is
+// instantiated: `SeedsProbe::<L>::DECLARES_SEEDS` is this inherent `true`
+// when `L: StoredSeeds`, and the trait's `false` otherwise.
+impl<T: StoredSeeds> SeedsProbe<T> {
+    pub const DECLARES_SEEDS: bool = true;
+}
+
+#[doc(hidden)]
+pub trait DeclaresNoSeeds {
+    const DECLARES_SEEDS: bool = false;
+}
+
+impl<T> DeclaresNoSeeds for SeedsProbe<T> {}
 
 /// A layout with value rules: `#[check(..)]` on a field of a
 /// `#[hopper::state]` struct implements this.
@@ -272,6 +726,22 @@ impl LayoutInfo {
     }
 }
 
+/// A layout whose accounts are always one size.
+///
+/// `#[account(init, payer = ..)]` allocates [`SPACE`](Self::SPACE) bytes when
+/// the field states no `space`. `#[hopper::state]` implements this for a
+/// layout with no tail. A layout that ends in a tail has no single size, so
+/// it does not implement the trait and its `init` fields state `space`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` has no fixed account size",
+    label = "`init` cannot choose how many bytes to allocate for this type",
+    note = "state the size on the field: `#[account(init, payer = .., space = <bytes>)]`"
+)]
+pub trait FixedSpace {
+    /// Bytes to allocate for a fresh account of this layout.
+    const SPACE: usize;
+}
+
 // ══════════════════════════════════════════════════════════════════════
 //  LayoutContract -- the central state contract trait
 // ══════════════════════════════════════════════════════════════════════
@@ -322,6 +792,23 @@ pub trait LayoutContract: Sized + Copy + FieldMap {
     /// header-inclusive layouts set this to `0` so `AccountView::load()`
     /// projects the full account struct.
     const TYPE_OFFSET: usize = HopperHeader::SIZE;
+
+    /// The seeds this layout declares its address derives from, or none.
+    ///
+    /// `#[hopper::state(seeds = [..])]` sets it to the layout's
+    /// [`StoredSeeds::PARTS`]. Code that is generic over the layout reads it
+    /// here to refuse a header write that would not store them.
+    const SEED_PARTS: &'static [SeedPart] = &[];
+
+    /// Where the stored seeds and the bump sit: account-absolute offset and
+    /// length. `(0, 0)` for a layout that declares none.
+    const SEED_BLOCK: (usize, usize) = (0, 0);
+
+    /// Whether accounts of this layout may store a bump that is not the
+    /// canonical one: a layout that declares seeds and says `any_bump`. A
+    /// migration does not carry such accounts into a layout that promises
+    /// one account per set of seeds.
+    const SEEDS_ANY_BUMP: bool = false;
 
     /// Schema-evolution epoch expected in the Hopper header.
     ///
@@ -569,5 +1056,450 @@ pub fn read_schema_epoch(data: &[u8]) -> Option<u32> {
 /// schema_epoch from the type.
 #[inline(always)]
 pub fn init_header<T: LayoutContract>(data: &mut [u8]) -> ProgramResult {
+    // A layout that declares its seeds gets its header from `init`, which
+    // stores them. Stamping one here would make an account at any address
+    // look like one created at them.
+    if !T::SEED_PARTS.is_empty() {
+        return Err(ProgramError::InvalidSeeds);
+    }
     write_header_with_epoch(data, T::DISC, T::VERSION, &T::LAYOUT_ID, T::SCHEMA_EPOCH)
+}
+
+#[cfg(test)]
+mod stored_seeds_tests {
+    use super::*;
+    use crate::account::AccountView;
+    use hopper_native::{
+        AccountView as NativeAccountView, Address as NativeAddress, RuntimeAccount, NOT_BORROWED,
+    };
+
+    /// `["tally", owner: 32 bytes at 16, id: 8 bytes at 48]`, bump at 56.
+    #[derive(Clone, Copy)]
+    struct Tally;
+
+    impl crate::field_map::FieldMap for Tally {
+        const FIELDS: &'static [crate::field_map::FieldInfo] = &[];
+    }
+
+    impl LayoutContract for Tally {
+        const DISC: u8 = SEEDED_DISC;
+        const VERSION: u8 = 1;
+        const LAYOUT_ID: [u8; 8] = [0x7a; 8];
+        const SIZE: usize = 57;
+        const SEED_PARTS: &'static [SeedPart] = <Tally as StoredSeeds>::PARTS;
+        const SEED_BLOCK: (usize, usize) = (16, 41);
+    }
+
+    // SAFETY: a 41-byte block of alignment 1 whose stored parts are its
+    // first 40 bytes and whose last byte is the bump. The tests give every
+    // account they read through it at least 57 bytes, or expect a refusal.
+    unsafe impl StoredSeeds for Tally {
+        type Seeds = [u8; 41];
+        const SEEDS_OFFSET: usize = 16;
+        const CANONICAL_BUMP: bool = true;
+        const PARTS: &'static [SeedPart] = &[
+            SeedPart::Fixed(b"tally"),
+            SeedPart::Stored {
+                offset: 16,
+                len: 32,
+            },
+            SeedPart::Stored { offset: 48, len: 8 },
+        ];
+    }
+
+    struct Plain;
+
+    struct Host {
+        // Words, so the record at the front is aligned.
+        backing: std::vec::Vec<u64>,
+    }
+
+    impl Host {
+        fn new(data: &[u8]) -> Self {
+            let mut backing = std::vec![0u64; (RuntimeAccount::SIZE + data.len()).div_ceil(8)];
+            let raw = backing.as_mut_ptr() as *mut RuntimeAccount;
+            // SAFETY: the backing vector is aligned for the record and large
+            // enough for it and the data that follows, and nothing else
+            // points into it yet.
+            unsafe {
+                raw.write(RuntimeAccount {
+                    borrow_state: NOT_BORROWED,
+                    is_signer: 0,
+                    is_writable: 1,
+                    executable: 0,
+                    resize_delta: 0,
+                    address: NativeAddress::new_from_array([3; 32]),
+                    owner: NativeAddress::new_from_array([4; 32]),
+                    lamports: 1,
+                    data_len: data.len() as u64,
+                });
+                core::ptr::copy_nonoverlapping(
+                    data.as_ptr(),
+                    (raw as *mut u8).add(RuntimeAccount::SIZE),
+                    data.len(),
+                );
+            }
+            Self { backing }
+        }
+
+        fn view(&mut self) -> AccountView<'_> {
+            let raw = self.backing.as_mut_ptr() as *mut RuntimeAccount;
+            // SAFETY: `raw` points at the record written in `new`, which
+            // lives as long as `self`.
+            AccountView::from_backend(unsafe { NativeAccountView::new_unchecked(raw) })
+        }
+    }
+
+    #[test]
+    fn the_compile_time_questions_have_the_obvious_answers() {
+        const PARTS: &[SeedPart] = Tally::PARTS;
+        // Both are usable where a constant is required.
+        const _: () = assert!(seed_part_is_fixed(PARTS, 0, b"tally"));
+        const _: () = assert!(seed_part_is_stored(PARTS, 1));
+        assert!(!seed_part_is_fixed(PARTS, 0, b"tallx"));
+        assert!(!seed_part_is_fixed(PARTS, 0, b"tall"));
+        assert!(!seed_part_is_fixed(PARTS, 0, b"tally!"));
+        assert!(!seed_part_is_fixed(PARTS, 1, b"tally"));
+        assert!(!seed_part_is_fixed(PARTS, 3, b"tally"));
+        assert!(!seed_part_is_stored(PARTS, 0));
+        assert!(seed_part_is_stored(PARTS, 2));
+        assert!(!seed_part_is_stored(PARTS, 3));
+    }
+
+    #[test]
+    fn a_seed_is_written_where_the_layout_stores_it_and_nowhere_else() {
+        let mut data = [0u8; 56];
+        let owner = [7u8; 32];
+        assert_eq!(write_stored_seed::<Tally>(&mut data, 1, &owner), Ok(()));
+        assert_eq!(
+            write_stored_seed::<Tally>(&mut data, 2, &9u64.to_le_bytes()),
+            Ok(())
+        );
+        assert_eq!(&data[..16], &[0u8; 16]);
+        assert_eq!(&data[16..48], &owner);
+        assert_eq!(&data[48..56], &9u64.to_le_bytes());
+
+        // A constant position, a position past the end, a seed of another
+        // length, and an account too short for the field.
+        assert_eq!(
+            write_stored_seed::<Tally>(&mut data, 0, b"tally"),
+            Err(ProgramError::InvalidSeeds)
+        );
+        assert_eq!(
+            write_stored_seed::<Tally>(&mut data, 3, &owner),
+            Err(ProgramError::InvalidSeeds)
+        );
+        assert_eq!(
+            write_stored_seed::<Tally>(&mut data, 1, &owner[..31]),
+            Err(ProgramError::InvalidSeeds)
+        );
+        assert_eq!(
+            write_stored_seed::<Tally>(&mut data[..55], 2, &9u64.to_le_bytes()),
+            Err(ProgramError::AccountDataTooSmall)
+        );
+    }
+
+    #[test]
+    fn a_given_seed_passes_only_when_it_is_the_stored_one() {
+        let mut data = [0u8; 56];
+        let owner = [7u8; 32];
+        data[16..48].copy_from_slice(&owner);
+        data[48..56].copy_from_slice(&9u64.to_le_bytes());
+        let mut host = Host::new(&data);
+        let view = host.view();
+
+        assert_eq!(check_stored_seed::<Tally>(&view, 1, &owner), Ok(()));
+        assert_eq!(
+            check_stored_seed::<Tally>(&view, 2, &9u64.to_le_bytes()),
+            Ok(())
+        );
+        for byte in [0, 7, 8, 15, 16, 23, 24, 31] {
+            let mut other = owner;
+            other[byte] ^= 1;
+            assert_eq!(
+                check_stored_seed::<Tally>(&view, 1, &other),
+                Err(ProgramError::InvalidSeeds),
+                "byte {byte}"
+            );
+        }
+        assert_eq!(
+            check_stored_seed::<Tally>(&view, 2, &10u64.to_le_bytes()),
+            Err(ProgramError::InvalidSeeds)
+        );
+        // A prefix of the stored seed is not the stored seed.
+        assert_eq!(
+            check_stored_seed::<Tally>(&view, 1, &owner[..8]),
+            Err(ProgramError::InvalidSeeds)
+        );
+        assert_eq!(
+            check_stored_seed::<Tally>(&view, 0, b"tally"),
+            Err(ProgramError::InvalidSeeds)
+        );
+        assert_eq!(
+            check_stored_seed::<Tally>(&view, 3, &owner),
+            Err(ProgramError::InvalidSeeds)
+        );
+    }
+
+    #[test]
+    fn an_account_too_short_for_the_field_is_refused() {
+        let mut host = Host::new(&[7u8; 47]);
+        let view = host.view();
+        assert_eq!(
+            check_stored_seed::<Tally>(&view, 1, &[7u8; 32]),
+            Err(ProgramError::AccountDataTooSmall)
+        );
+    }
+
+    #[test]
+    fn stored_bytes_are_not_read_under_a_mutable_borrow() {
+        let mut data = [0u8; 56];
+        data[16..48].copy_from_slice(&[7u8; 32]);
+        let mut host = Host::new(&data);
+        let view = host.view();
+        let held = view.try_borrow_mut().unwrap();
+        assert!(check_stored_seed::<Tally>(&view, 1, &[7u8; 32]).is_err());
+        drop(held);
+        assert_eq!(check_stored_seed::<Tally>(&view, 1, &[7u8; 32]), Ok(()));
+    }
+
+    #[test]
+    fn data_matches_compares_the_whole_range() {
+        let mut data = [0u8; 64];
+        for (index, byte) in data.iter_mut().enumerate() {
+            *byte = index as u8;
+        }
+        let mut host = Host::new(&data);
+        let view = host.view();
+        assert_eq!(view.data_matches(0, &data), Ok(true));
+        assert_eq!(view.data_matches(5, &data[5..37]), Ok(true));
+        assert_eq!(view.data_matches(5, &data[6..38]), Ok(false));
+        assert_eq!(view.data_matches(60, &data[60..]), Ok(true));
+        assert_eq!(view.data_matches(64, &[]), Ok(true));
+        assert!(view.data_matches(60, &data[..5]).is_err());
+        assert!(view.data_matches(usize::MAX, &data[..2]).is_err());
+    }
+
+    #[test]
+    fn two_seed_lists_are_the_same_when_bytes_and_places_are() {
+        const BLOCK: (usize, usize) = (16, 41);
+        const OTHER_CONSTANT: &[SeedPart] = &[
+            SeedPart::Fixed(b"tallx"),
+            SeedPart::Stored {
+                offset: 16,
+                len: 32,
+            },
+            SeedPart::Stored { offset: 48, len: 8 },
+        ];
+        // The same block, eight bytes further into the account.
+        const MOVED: &[SeedPart] = &[
+            SeedPart::Fixed(b"tally"),
+            SeedPart::Stored {
+                offset: 24,
+                len: 32,
+            },
+            SeedPart::Stored { offset: 56, len: 8 },
+        ];
+        // The two stored seeds in the other order within the block.
+        const REORDERED: &[SeedPart] = &[
+            SeedPart::Fixed(b"tally"),
+            SeedPart::Stored {
+                offset: 24,
+                len: 32,
+            },
+            SeedPart::Stored { offset: 16, len: 8 },
+        ];
+        // The same bytes, reached through a constant instead of a literal.
+        const WORD: [u8; 5] = *b"tally";
+        const SAME: &[SeedPart] = &[
+            SeedPart::Fixed(&WORD),
+            SeedPart::Stored {
+                offset: 16,
+                len: 32,
+            },
+            SeedPart::Stored { offset: 48, len: 8 },
+        ];
+        assert!(same_seeds(Tally::PARTS, BLOCK, SAME, BLOCK));
+        assert!(same_seeds(Tally::PARTS, BLOCK, MOVED, (24, 41)));
+        assert!(!same_seeds(Tally::PARTS, BLOCK, MOVED, BLOCK));
+        assert!(!same_seeds(Tally::PARTS, BLOCK, REORDERED, BLOCK));
+        assert!(!same_seeds(Tally::PARTS, BLOCK, OTHER_CONSTANT, BLOCK));
+        assert!(!same_seeds(Tally::PARTS, BLOCK, SAME, (16, 42)));
+        assert!(!same_seeds(Tally::PARTS, BLOCK, &Tally::PARTS[..2], BLOCK));
+        assert!(!same_seeds(Tally::PARTS, BLOCK, &[], (0, 0)));
+        assert!(same_seeds(&[], (0, 0), &[], (0, 0)));
+
+        // A migration keeps the seed block when the seeds are the same and
+        // the new layout promises no more than the old one did: a layout
+        // with one account per set of seeds does not take over accounts
+        // that were created at any bump.
+        assert!(seeds_carry_over(
+            Tally::PARTS,
+            BLOCK,
+            false,
+            SAME,
+            BLOCK,
+            false
+        ));
+        assert!(seeds_carry_over(
+            Tally::PARTS,
+            BLOCK,
+            true,
+            SAME,
+            BLOCK,
+            true
+        ));
+        assert!(seeds_carry_over(
+            Tally::PARTS,
+            BLOCK,
+            true,
+            SAME,
+            BLOCK,
+            false
+        ));
+        assert!(!seeds_carry_over(
+            Tally::PARTS,
+            BLOCK,
+            false,
+            SAME,
+            BLOCK,
+            true
+        ));
+        assert!(!seeds_carry_over(
+            Tally::PARTS,
+            BLOCK,
+            true,
+            OTHER_CONSTANT,
+            BLOCK,
+            true
+        ));
+
+        // A creation writes every seed the layout stores, once, in order.
+        assert!(writes_every_stored_seed(Tally::PARTS, &[1, 2]));
+        assert!(!writes_every_stored_seed(Tally::PARTS, &[1]));
+        assert!(!writes_every_stored_seed(Tally::PARTS, &[2, 1]));
+        assert!(!writes_every_stored_seed(Tally::PARTS, &[1, 1]));
+        assert!(!writes_every_stored_seed(Tally::PARTS, &[0, 1, 2]));
+        assert!(!writes_every_stored_seed(Tally::PARTS, &[1, 2, 2]));
+        assert!(writes_every_stored_seed(&[], &[]));
+        const _: () = assert!(writes_every_stored_seed(Tally::PARTS, &[1, 2]));
+
+        // The fingerprint is about bytes and places too, not about how
+        // either is written down.
+        let base = [9u8; 8];
+        let id = layout_id_with_seeds(base, Tally::PARTS);
+        assert_eq!(id, layout_id_with_seeds(base, SAME));
+        assert_ne!(id, layout_id_with_seeds(base, OTHER_CONSTANT));
+        assert_ne!(id, layout_id_with_seeds(base, MOVED));
+        assert_ne!(id, layout_id_with_seeds(base, &Tally::PARTS[..2]));
+        assert_ne!(id, layout_id_with_seeds([8u8; 8], Tally::PARTS));
+        assert_ne!(id, base);
+        const _: [u8; 8] = layout_id_with_seeds([0; 8], Tally::PARTS);
+    }
+
+    /// The bump is the last byte of the block and is never zero, so a block
+    /// that was cut off and grew back, or was zeroed from some offset to the
+    /// end, is refused instead of read as seeds of zeros.
+    #[test]
+    fn a_wiped_seed_block_is_refused() {
+        assert_eq!(seed_bump_offset::<Tally>(), 56);
+
+        let mut data = [0u8; 57];
+        assert_eq!(
+            write_seed_bump::<Tally>(&mut data, Some(0)),
+            Err(ProgramError::InvalidSeeds),
+            "an account is not created at bump 0"
+        );
+        assert_eq!(
+            write_seed_bump::<Tally>(&mut data, None),
+            Err(ProgramError::InvalidSeeds)
+        );
+        assert_eq!(data, [0u8; 57], "nothing was written");
+        assert_eq!(
+            write_seed_bump::<Tally>(&mut data[..56], Some(254)),
+            Err(ProgramError::AccountDataTooSmall)
+        );
+        assert_eq!(write_seed_bump::<Tally>(&mut data, Some(254)), Ok(()));
+        assert_eq!(data[56], 254);
+        assert_eq!(data.iter().filter(|byte| **byte != 0).count(), 1);
+
+        data[16..48].copy_from_slice(&[7u8; 32]);
+        let mut host = Host::new(&data);
+        assert_eq!(stored_seed_bump::<Tally>(&host.view()), Ok(254));
+
+        // Cut to any length inside the block and grown back with zeros, the
+        // bump is among the bytes that went.
+        for cut in [16usize, 17, 47, 48, 55, 56] {
+            let mut wiped = data;
+            wiped[cut..].fill(0);
+            let mut host = Host::new(&wiped);
+            assert_eq!(
+                stored_seed_bump::<Tally>(&host.view()),
+                Err(ProgramError::InvalidSeeds),
+                "cut at {cut}"
+            );
+        }
+        let mut short = Host::new(&data[..56]);
+        assert_eq!(
+            stored_seed_bump::<Tally>(&short.view()),
+            Err(ProgramError::AccountDataTooSmall)
+        );
+    }
+
+    /// The header writer that is generic over the layout refuses one that
+    /// declares seeds: it has no seeds to store, and an account stamped
+    /// that way would pass for one created at them.
+    #[test]
+    fn the_generic_header_writer_refuses_a_layout_that_declares_seeds() {
+        #[derive(Clone, Copy)]
+        #[repr(C)]
+        struct Body([u8; 40]);
+        impl crate::field_map::FieldMap for Body {
+            const FIELDS: &'static [crate::field_map::FieldInfo] = &[];
+        }
+        impl LayoutContract for Body {
+            const DISC: u8 = 4;
+            const VERSION: u8 = 1;
+            const LAYOUT_ID: [u8; 8] = [4; 8];
+            const SIZE: usize = HopperHeader::SIZE + 41;
+            const SEED_PARTS: &'static [SeedPart] = Tally::PARTS;
+            const SEED_BLOCK: (usize, usize) = (16, 41);
+        }
+        #[derive(Clone, Copy)]
+        #[repr(C)]
+        struct Unseeded([u8; 40]);
+        impl crate::field_map::FieldMap for Unseeded {
+            const FIELDS: &'static [crate::field_map::FieldInfo] = &[];
+        }
+        impl LayoutContract for Unseeded {
+            const DISC: u8 = 5;
+            const VERSION: u8 = 1;
+            const LAYOUT_ID: [u8; 8] = [5; 8];
+            const SIZE: usize = HopperHeader::SIZE + 40;
+        }
+
+        let mut data = [0u8; 56];
+        assert_eq!(
+            init_header::<Body>(&mut data),
+            Err(ProgramError::InvalidSeeds)
+        );
+        assert_eq!(data, [0u8; 56], "nothing was written");
+        assert_eq!(init_header::<Unseeded>(&mut data), Ok(()));
+        assert_eq!(data[0], 5);
+    }
+
+    /// A creation that stores no seeds is allowed for a layout that declares
+    /// none. For one that declares them the same call does not compile, so
+    /// only this half can be run.
+    #[test]
+    fn a_layout_without_seeds_is_created_as_before() {
+        #[allow(unused_imports)]
+        use super::{AllowUnseeded as _, DeclaresNoSeeds as _, RefuseUnseeded as _};
+        assert_eq!(
+            (&SeedsProbe::<Plain>(core::marker::PhantomData)).creation_writes_no_seeds(),
+            Ok(())
+        );
+        const _: () = assert!(!SeedsProbe::<Plain>::DECLARES_SEEDS);
+        const _: () = assert!(SeedsProbe::<Tally>::DECLARES_SEEDS);
+    }
 }

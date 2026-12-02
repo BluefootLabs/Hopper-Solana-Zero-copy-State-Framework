@@ -92,6 +92,7 @@ pub use hopper_token::SyncNative = hopper_runtime::token::SyncNative
 pub use hopper_token::TOKEN_2022_PROGRAM_ID = hopper_runtime::token::TOKEN_2022_PROGRAM_ID
 pub use hopper_token::TOKEN_PROGRAM_ID = hopper_runtime::token::TOKEN_PROGRAM_ID
 pub use hopper_token::ThawAccount = hopper_runtime::token::ThawAccount
+pub use hopper_token::TokenAccountPlan = hopper_runtime::token_account::TokenAccountPlan
 pub use hopper_token::TokenAmountSnapshot = hopper_runtime::token::TokenAmountSnapshot
 pub use hopper_token::TokenAuthorityType = hopper_runtime::token::TokenAuthorityType
 pub use hopper_token::TokenBatch = hopper_runtime::token_batch::TokenBatch

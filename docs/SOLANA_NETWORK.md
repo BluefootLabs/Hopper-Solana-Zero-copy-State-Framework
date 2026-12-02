@@ -1,5 +1,28 @@
 # Solana network compatibility
 
+## December 1 feature check
+
+Read from finalized public RPC on December 1, 2026. Each cell is the activation slot stored in the feature account. [Raw responses](../audit/network-2026-12-01/README.md)
+
+| Feature | Mainnet-beta | Devnet | Testnet |
+|---|---|---|---|
+| SIMD-0385 transaction version 1 | 447,120,000 | 492,480,000 | 437,276,256 |
+| SIMD-0449 direct account pointers | 476,064,000 | 474,768,000 | 418,268,256 |
+| SIMD-0312 `CreateAccountAllowPrefund` | 422,928,004 | 454,464,000 | 406,604,256 |
+| SHA-512 syscall | Pending | 471,744,000 | 416,540,256 |
+
+Two things changed since the November 30 table below. SIMD-0449 activated on mainnet-beta at slot 476,064,000, so a `simd-0449` build can now target all three clusters, and Hopper builds that way by default. A program built with it reads the account-pointer table without checking that it is there, and a local validator or test runtime without the feature serializes none. For one of those, enable `account-walk`. The SHA-512 key on mainnet-beta is a feature account that has not activated yet, so keep `sha512-syscall` builds off mainnet-beta until it does.
+
+### Version 1 transactions
+
+Version 1 transactions are active on all three clusters. A program sees no difference: the input a program is handed, the syscalls, CPI and the Instructions sysvar do not depend on the transaction version. Three things change around the program:
+
+- **Limits live in the message header.** A version 1 message states its compute unit limit, its loaded-accounts data size limit, its heap size and its priority fee in the header. A `ComputeBudget` instruction in a version 1 transaction runs as a no-op and sets nothing. A compute unit limit or a loaded-data limit that the header leaves out is zero, not the legacy default, so the transaction fails. Heap is 32 KiB unless the header asks for more, in 1 KiB steps up to 256 KiB.
+- **A transaction can be 4,096 bytes**, with up to 12 signatures and 64 instructions, and no address lookup tables.
+- **One instruction can carry more than 1,232 bytes of data.** The sibling-instruction helpers that copy an instruction onto the stack (`get_processed_instruction` and the `require_ed25519_instruction` family) hold 1,232 bytes of data, and refuse a larger instruction. For a larger one, `get_processed_instruction_into` and the `_data::<N>` forms take a buffer of the size you choose, and the `InstructionsSysvar` view borrows a top-level instruction's bytes in place.
+
+A handler states what it was measured to cost with `#[instruction(0, cu = 1600)]`. Generated TypeScript and Rust clients turn that into `*_CU_LIMIT`, the number to request, and `v1Limits` / `v1_limits`, which adds up the header values for a transaction. The loaded-data limit needs the data length of every account the transaction loads, programs and their program data accounts included, plus 64 bytes each; those lengths come from the RPC node, not from the manifest. `hopper tx send --v1` builds and sends a version 1 transaction with the header filled in. [SIMD-0385](https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0385-transaction-v1.md)
+
 ## November 30 feature check
 
 Read from finalized public RPC on November 30, 2026. Mainnet-beta reported Agave 4.4.2. Devnet and testnet reported 4.5.0-beta.0. Each cell is the activation slot stored in the feature account. [Raw responses](../audit/network-2026-11-30/README.md)
@@ -23,11 +46,11 @@ With direct mapping, a borrow of account data addresses the validator's own acco
 - A write past the current length, inside the 10 KiB growth allowance, grows the account at that moment. The length the program stores is what the account keeps when the instruction returns, so call `resize` before writing the new bytes.
 - A write to an account the transaction did not mark writable fails at the write.
 
-`lazy_entrypoint!` reads the `r2` pointer in every build and falls back to walking the account records when a loader passes none. A `simd-0321` build, which selects the same pointer for the eager `fast_entrypoint!`, can target every public cluster. Keep `simd-0449` and `sha512-syscall` builds on devnet and testnet until those features reach mainnet-beta. [Region construction](https://github.com/anza-xyz/agave/blob/0acf5a6d727e9b6e7c1106de106437fca00d43d1/program-runtime/src/serialization.rs) · [Growth on write](https://github.com/anza-xyz/agave/blob/0acf5a6d727e9b6e7c1106de106437fca00d43d1/transaction-context/src/transaction.rs)
+`lazy_entrypoint!` reads the `r2` pointer in every build and falls back to walking the account records when a loader passes none. A `simd-0321` build, which selects the same pointer for the eager `fast_entrypoint!`, can target every public cluster. On November 30 neither `simd-0449` nor `sha512-syscall` was on mainnet-beta; the December 1 check above has the current state. [Region construction](https://github.com/anza-xyz/agave/blob/0acf5a6d727e9b6e7c1106de106437fca00d43d1/program-runtime/src/serialization.rs) · [Growth on write](https://github.com/anza-xyz/agave/blob/0acf5a6d727e9b6e7c1106de106437fca00d43d1/transaction-context/src/transaction.rs)
 
 ## November 26 deployment update
 
-The Solana Foundation reported account direct mapping on mainnet and the restriction on new sBPF v0–v2 deployments on testnet on November 26, 2026. Build new testnet deployments with `cargo build-sbf --arch v3`. Hopper’s v0 comparison rows preserve the historical benchmark format. Agave handles account memory mapping in its loader. Application code still needs to check ownership, layout and borrows. [Solana changelog](https://solana.com/news/solana-changelog-november-26-2026) · [Agave serialization code](https://github.com/anza-xyz/agave/blob/v4.5.0-rc.0/program-runtime/src/serialization.rs)
+The Solana Foundation reported account direct mapping on mainnet and the restriction on new sBPF v0 to v2 deployments on testnet on November 26, 2026. Build new testnet deployments with `cargo build-sbf --arch v3`. Hopper’s v0 comparison rows preserve the historical benchmark format. Agave handles account memory mapping in its loader. Application code still needs to check ownership, layout and borrows. [Solana changelog](https://solana.com/news/solana-changelog-november-26-2026) · [Agave serialization code](https://github.com/anza-xyz/agave/blob/v4.5.0-rc.0/program-runtime/src/serialization.rs)
 
 For the October 7 devnet/mainnet feature and rent refresh, see the
 [current compatibility baseline](SOLANA_NETWORK_BASELINE.md). The broader

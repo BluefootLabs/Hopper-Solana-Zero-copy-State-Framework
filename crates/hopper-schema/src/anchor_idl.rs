@@ -45,7 +45,6 @@ use crate::{
 const IDL_SPEC_VERSION: &str = "0.1.0";
 const ACCOUNT_SERIALIZATION: &str = "hopper-zero-copy-v1";
 const EVENT_SERIALIZATION: &str = "hopper-event-v1";
-const HOPPER_HEADER_SIZE: usize = 16;
 
 // ---------------------------------------------------------------------------
 // JSON and identifier helpers
@@ -886,6 +885,12 @@ fn write_manifest_instructions(
         write_indent(f, 3)?;
         write!(f, "\"args\": ")?;
         write_instruction_args(f, instruction.args, 3)?;
+        if let Some(returned) = instruction.returns {
+            writeln!(f, ",")?;
+            write_indent(f, 3)?;
+            write!(f, "\"returns\": ")?;
+            write_anchor_type(f, returned.canonical_type, Some(returned.size.into()))?;
+        }
         writeln!(f)?;
         write_indent(f, 2)?;
         write!(f, "}}")?;
@@ -894,6 +899,29 @@ fn write_manifest_instructions(
         } else {
             writeln!(f, ",")?;
         }
+    }
+    writeln!(f, "  ],")
+}
+
+/// The program's declared errors in the IDL's `errors` shape: code, name
+/// and, when the variant has one, its message.
+fn write_error_declarations(
+    f: &mut fmt::Formatter<'_>,
+    errors: &[crate::ErrorDescriptor],
+) -> fmt::Result {
+    if errors.is_empty() {
+        return writeln!(f, "  \"errors\": [],");
+    }
+    writeln!(f, "  \"errors\": [")?;
+    for (index, error) in errors.iter().enumerate() {
+        write_indent(f, 2)?;
+        write!(f, "{{ \"code\": {}, \"name\": ", error.code)?;
+        write_json_str(f, error.name)?;
+        if !error.doc.is_empty() {
+            write!(f, ", \"msg\": ")?;
+            write_json_str(f, error.doc)?;
+        }
+        writeln!(f, " }}{}", if index + 1 == errors.len() { "" } else { "," })?;
     }
     writeln!(f, "  ],")
 }
@@ -907,8 +935,7 @@ fn layout_is_compact(layout: &LayoutManifest) -> bool {
     // start their first field at account offset 1; an empty compact layout is
     // shorter than the universal 16-byte header. Headered layouts start their
     // fields at offset 16 or later.
-    layout.fields.iter().map(|field| field.offset).min() == Some(1)
-        || layout.total_size < HOPPER_HEADER_SIZE
+    !layout.is_headered()
 }
 
 fn account_discriminators_collide(left: &LayoutManifest, right: &LayoutManifest) -> bool {
@@ -918,7 +945,16 @@ fn account_discriminators_collide(left: &LayoutManifest, right: &LayoutManifest)
 
     // A compact one-byte prefix collides with every account beginning with the
     // same byte. Two headered layouts remain distinguishable by version.
-    layout_is_compact(left) || layout_is_compact(right) || left.version == right.version
+    // Layouts that declare seeds all carry one discriminator and are named
+    // by the first twelve header bytes, which end in the fingerprint, so
+    // two of them collide only when version and fingerprint are both equal.
+    if layout_is_compact(left) || layout_is_compact(right) {
+        return true;
+    }
+    if left.disc == crate::SEEDED_DISC {
+        return left.version == right.version && left.layout_id == right.layout_id;
+    }
+    left.version == right.version
 }
 
 fn first_account_discriminator_collision(
@@ -965,6 +1001,10 @@ fn event_discriminator_is_ambiguous(events: &[EventDescriptor], index: usize) ->
 fn write_account_discriminator(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest) -> fmt::Result {
     if layout_is_compact(layout) {
         write_tag_discriminator(f, layout.disc)
+    } else if layout.named_by_fingerprint() {
+        // A function of the layout alone, so that a layout's discriminator
+        // does not change when the program gains another one.
+        write_discriminator(f, &layout.header_prefix())
     } else {
         write_discriminator(f, &[layout.disc, layout.version])
     }
@@ -1735,7 +1775,7 @@ impl fmt::Display for AnchorIdlFromManifest<'_> {
         write_manifest_instructions(f, self.manifest)?;
         write_account_declarations(f, self.manifest.layouts)?;
         write_event_declarations(f, self.manifest.events)?;
-        writeln!(f, "  \"errors\": [],")?;
+        write_error_declarations(f, self.manifest.errors)?;
         write_types(f, self.manifest.layouts, self.manifest.events)?;
         write_constants(f, &[])?;
         finish_idl(f)
@@ -1810,7 +1850,7 @@ impl fmt::Display for AnchorIdlFromManifestWithConstants<'_> {
         write_manifest_instructions(f, self.manifest)?;
         write_account_declarations(f, self.manifest.layouts)?;
         write_event_declarations(f, self.manifest.events)?;
-        writeln!(f, "  \"errors\": [],")?;
+        write_error_declarations(f, self.manifest.errors)?;
         write_types(f, self.manifest.layouts, self.manifest.events)?;
         write_constants(f, self.constants)?;
         finish_idl(f)
@@ -1938,6 +1978,7 @@ mod tests {
     ];
 
     static MANIFEST_INSTRUCTIONS: &[InstructionDescriptor] = &[InstructionDescriptor {
+        returns: None,
         name: "make_deposit",
         tag: 9,
         discriminator: &[9, 8, 7],
@@ -1989,6 +2030,7 @@ mod tests {
         }];
 
     static MANIFEST: ProgramManifest = ProgramManifest {
+        errors: &[],
         name: "test_program",
         version: "0.3.0",
         description: "Current IDL",
@@ -2065,6 +2107,7 @@ mod tests {
             ..LAYOUTS[0]
         };
         let dynamic_manifest = ProgramManifest {
+            errors: &[],
             layouts: std::boxed::Box::leak(std::boxed::Box::new([dynamic_layout])),
             ..MANIFEST
         };
@@ -2137,6 +2180,7 @@ mod tests {
                 lamport_accounts: &[],
             }];
         static UNRESOLVED_ADDRESS_MANIFEST: ProgramManifest = ProgramManifest {
+            errors: &[],
             name: "unresolved_address",
             version: "0.3.0",
             description: "",
@@ -2183,6 +2227,7 @@ mod tests {
             seeds: &["CONFIG_SEED"],
         }];
         static INSTRUCTIONS: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             name: "initialize_config",
             tag: 1,
             discriminator: &[1],
@@ -2200,6 +2245,7 @@ mod tests {
             cu_estimate: 0,
         }];
         static SYMBOLIC_SEED_MANIFEST: ProgramManifest = ProgramManifest {
+            errors: &[],
             name: "symbolic_seed",
             version: "0.3.0",
             description: "",
@@ -2310,6 +2356,7 @@ mod tests {
     fn manifest_rejects_equal_or_prefix_overlapping_effective_instruction_discriminators() {
         static INSTRUCTIONS: &[InstructionDescriptor] = &[
             InstructionDescriptor {
+                returns: None,
                 name: "short_prefix",
                 tag: 1,
                 discriminator: &[],
@@ -2327,6 +2374,7 @@ mod tests {
                 cu_estimate: 0,
             },
             InstructionDescriptor {
+                returns: None,
                 name: "long_prefix",
                 tag: 1,
                 discriminator: &[1, 2],
@@ -2344,6 +2392,7 @@ mod tests {
                 cu_estimate: 0,
             },
             InstructionDescriptor {
+                returns: None,
                 name: "safe_handler",
                 tag: 2,
                 discriminator: &[2],
@@ -2362,6 +2411,7 @@ mod tests {
             },
         ];
         static MANIFEST: ProgramManifest = ProgramManifest {
+            errors: &[],
             name: "ambiguous_instructions",
             version: "0.3.0",
             description: "",
@@ -2496,6 +2546,7 @@ mod tests {
     fn manifest_remaining_account_contract_is_rejected_and_omitted() {
         static INSTRUCTIONS: &[InstructionDescriptor] = &[
             InstructionDescriptor {
+                returns: None,
                 name: "execute_route",
                 tag: 6,
                 discriminator: &[6],
@@ -2513,6 +2564,7 @@ mod tests {
                 cu_estimate: 0,
             },
             InstructionDescriptor {
+                returns: None,
                 name: "fixed_accounts_only",
                 tag: 7,
                 discriminator: &[7],
@@ -2531,6 +2583,7 @@ mod tests {
             },
         ];
         static MANIFEST: ProgramManifest = ProgramManifest {
+            errors: &[],
             name: "remaining_accounts",
             version: "0.3.0",
             description: "",
@@ -2601,6 +2654,7 @@ mod tests {
             },
         ];
         static MANIFEST_INSTRUCTIONS: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             name: "execute_intent",
             tag: 6,
             discriminator: &[6],
@@ -2627,6 +2681,7 @@ mod tests {
             fingerprints: &[],
         };
         static MANIFEST: ProgramManifest = ProgramManifest {
+            errors: &[],
             name: "bounded_program",
             version: "0.3.0",
             description: "",
@@ -2816,6 +2871,142 @@ mod tests {
         assert!(rendered.contains("\"accounts\": []"));
         assert!(!rendered.contains("\"name\": \"CompactValue\", \"discriminator\""));
         assert!(!rendered.contains("\"name\": \"HeaderedValue\", \"discriminator\""));
+    }
+
+    /// Layouts that declare seeds all carry one discriminator, so each is
+    /// named by the first twelve header bytes, which end in its
+    /// fingerprint. That is a function of the layout alone: adding a second
+    /// one to a program does not change the first one's discriminator. A
+    /// layout under any other discriminator keeps its two bytes.
+    #[test]
+    fn layouts_under_the_shared_discriminator_are_named_by_fingerprint() {
+        static FIELDS: &[FieldDescriptor] = &[FieldDescriptor {
+            name: "value",
+            canonical_type: "u64",
+            size: 8,
+            offset: 16,
+            intent: FieldIntent::Custom,
+        }];
+        static ACCOUNTS: &[LayoutManifest] = &[
+            LayoutManifest {
+                name: "Vault",
+                disc: 0x5D,
+                version: 1,
+                layout_id: [0xA1; 8],
+                total_size: 57,
+                has_dynamic_tail: false,
+                field_count: 1,
+                fields: FIELDS,
+            },
+            LayoutManifest {
+                name: "Order",
+                disc: 0x5D,
+                version: 1,
+                layout_id: [0xB2; 8],
+                total_size: 65,
+                has_dynamic_tail: false,
+                field_count: 1,
+                fields: FIELDS,
+            },
+            LayoutManifest {
+                name: "OrderV2",
+                disc: 0x5D,
+                version: 2,
+                layout_id: [0xC3; 8],
+                total_size: 73,
+                has_dynamic_tail: false,
+                field_count: 1,
+                fields: FIELDS,
+            },
+            LayoutManifest {
+                name: "Config",
+                disc: 9,
+                version: 1,
+                layout_id: [0xD4; 8],
+                total_size: 24,
+                has_dynamic_tail: false,
+                field_count: 1,
+                fields: FIELDS,
+            },
+        ];
+        static IDL: ProgramIdl = ProgramIdl {
+            name: "seeded_program",
+            version: "0.6.0",
+            description: "",
+            instructions: &[],
+            accounts: ACCOUNTS,
+            events: &[],
+            fingerprints: &[],
+        };
+        let projection = AnchorIdlJson {
+            idl: &IDL,
+            address: ADDRESS,
+        };
+        assert_eq!(projection.validate(), Ok(()));
+        let rendered = format!("{}", projection);
+        assert!(
+            rendered.contains(
+                "\"name\": \"Vault\", \"discriminator\": [93, 1, 0, 0, 161, 161, 161, 161, 161, 161, 161, 161]"
+            ),
+            "{rendered}"
+        );
+        assert!(
+            rendered.contains(
+                "\"name\": \"Order\", \"discriminator\": [93, 1, 0, 0, 178, 178, 178, 178, 178, 178, 178, 178]"
+            ),
+            "{rendered}"
+        );
+        assert!(
+            rendered.contains(
+                "\"name\": \"OrderV2\", \"discriminator\": [93, 2, 0, 0, 195, 195, 195, 195, 195, 195, 195, 195]"
+            ),
+            "{rendered}"
+        );
+        assert!(rendered.contains("\"name\": \"Config\", \"discriminator\": [9, 1]"));
+
+        // The same layout listed twice is still one prefix for two names.
+        static TWICE: &[LayoutManifest] = &[
+            LayoutManifest {
+                name: "Vault",
+                disc: 0x5D,
+                version: 1,
+                layout_id: [0xA1; 8],
+                total_size: 57,
+                has_dynamic_tail: false,
+                field_count: 1,
+                fields: FIELDS,
+            },
+            LayoutManifest {
+                name: "VaultAgain",
+                disc: 0x5D,
+                version: 1,
+                layout_id: [0xA1; 8],
+                total_size: 57,
+                has_dynamic_tail: false,
+                field_count: 1,
+                fields: FIELDS,
+            },
+        ];
+        static AMBIGUOUS: ProgramIdl = ProgramIdl {
+            name: "seeded_program",
+            version: "0.6.0",
+            description: "",
+            instructions: &[],
+            accounts: TWICE,
+            events: &[],
+            fingerprints: &[],
+        };
+        assert_eq!(
+            AnchorIdlJson {
+                idl: &AMBIGUOUS,
+                address: ADDRESS,
+            }
+            .validate(),
+            Err(AnchorIdlProjectionError::AmbiguousAccountDiscriminator {
+                first: "Vault",
+                second: "VaultAgain",
+            })
+        );
     }
 
     #[test]

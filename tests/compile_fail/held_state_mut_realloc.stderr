@@ -1,0 +1,5 @@
+error: `StateMut<..>` field `counter` holds its data borrow from bind until the context is dropped: `realloc` needs the data borrow released. Declare the field `Account<'info, T>`, which borrows per access.
+  --> tests/compile_fail/held_state_mut_realloc.rs:20:18
+   |
+20 |     pub counter: StateMut<'info, Counter>,
+   |                  ^^^^^^^^^^^^^^^^^^^^^^^^

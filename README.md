@@ -3,27 +3,142 @@
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](LICENSE-MIT)
 ![no_std](https://img.shields.io/badge/no__std-yes-green.svg)
 
-**Build Solana programs in Rust with typed, zero-copy accounts.** Declare which accounts must sign and which accounts a handler can update. Hopper checks those constraints and lets your handler borrow its state directly from account data.
+**The zero-copy framework for Solana.** Write accounts and handlers the way
+you would in Anchor. Hopper checks every account before your handler runs and
+hands it the state in place, and the counter below is smaller and cheaper to
+run than the same program written by hand with Pinocchio.
 
-[Build your first program](docs/FIRST_FIVE_MINUTES.md) or follow the [SOL vault](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-vault/README.md) through deposits and withdrawals.
+[Build your first program](docs/FIRST_FIVE_MINUTES.md) ·
+[Coming from Anchor](docs/PROGRAM_MIGRATION.md) ·
+[Coming from Pinocchio](docs/FROM_PINOCCHIO.md) ·
+[The SOL vault](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-vault/README.md)
 
-| Local Mollusk run, 2026-11-27 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
+This is a whole program, and it is the one in the benchmark below
+([source](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/programs/counter/hopper-seeded-any/src/lib.rs)).
+It uses the 0.6 source on `main`; crates.io has 0.5.0.
+
+```rust
+#![cfg_attr(target_os = "solana", no_std)]
+
+use hopper::prelude::*;
+use hopper::substrate::log::log;
+
+hopper::nostd_runtime!();
+
+pub const SEED: &[u8] = b"counter";
+
+#[account(seeds = [SEED, authority: Address], any_bump)]
+pub struct Counter {
+    pub count: u64,
+}
+
+#[derive(Accounts)]
+#[instruction(bump: u8)]
+pub struct Initialize<'info> {
+    #[account(mut)]
+    pub authority: Signer<'info>,
+
+    #[account(init, payer = authority, seeds = [SEED, authority], bump = bump)]
+    pub counter: InitAccount<'info, Counter>,
+
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct Increment<'info> {
+    pub authority: Signer<'info>,
+
+    #[account(seeds = [SEED, authority])]
+    pub counter: StateMut<'info, Counter>,
+}
+
+#[program(profile = "tiny")]
+mod counter_program {
+    use super::*;
+
+    #[instruction(0)]
+    pub fn initialize(_ctx: Ctx<Initialize>, _bump: u8) -> ProgramResult {
+        log("Counter initialized");
+        Ok(())
+    }
+
+    #[instruction(1)]
+    pub fn increment(ctx: Ctx<Increment>) -> ProgramResult {
+        ctx.accounts.counter.count.checked_add_assign(1)?;
+        log("Counter incremented");
+        Ok(())
+    }
+}
+```
+
+Before `increment` runs, its context has checked:
+
+1. The instruction carries the two accounts it declares. A shorter list is
+   refused before any account is read.
+2. `authority` signed.
+3. `counter` is writable and this program owns it.
+4. Its first 16 bytes are `Counter`'s header: discriminator, version and
+   layout fingerprint.
+5. Its address. The signer is compared with the authority the account has
+   stored since creation, so no hash runs.
+6. Nothing else holds `counter`. The handler borrows it for its whole run,
+   and a second borrow, a close or a resize is refused until it returns.
+
+`initialize` gets the creation instead. `init` refuses an account that
+already holds data, signs the creation with the seeds, and stores the
+authority and the bump next to the count. The System program accepting
+that signature is what proves the address. `any_bump` lets creation take
+the bump the caller sends, as the Pinocchio and Pina counters it is measured
+against do. Leave it out and `init` also checks the bump is the canonical
+one, so each authority has one counter.
+
+| PDA counter, sBPF v3 | Program size | Create | Update |
 |---|---:|---:|---:|
-| Hello world | 111 CU, 3,160 B | 111 CU, 1,456 B | 127 CU, 1,824 B |
-| PDA counter, create | 1,490 CU | 1,517 CU | 1,469 CU |
-| PDA counter, update | 1,720 CU | 1,722 CU | 324 CU |
-| PDA counter, program size | 6,520 B | 6,632 B | 8,608 B |
+| Hopper, seeds on the account, any bump, balance quoted | 4,432 B | 1,363 CU | 185 CU |
+| Hopper, seeds on the account, any bump | 4,648 B | 1,488 CU | 185 CU |
+| Hopper, seeds on the account, canonical bump | 5,184 B | 3,161 CU | 185 CU |
+| Hopper, address hashed | 4,776 B | 1,479 CU | 353 CU |
+| Hopper raw | 4,880 B | 1,480 CU | 338 CU |
+| Pina 0.25.1, published | 5,384 B | 1,496 CU | 346 CU |
+| Pina 0.25.1 with SIMD-0312, published | 5,056 B | 1,505 CU | 346 CU |
+| Quasar, published | 12,040 B | 3,471 CU | 338 CU |
+| Anchor v2 rc.4, published | 9,408 B | 3,557 CU | 640 CU |
+| Pinocchio 0.12.0 by hand, published | 6,504 B | 1,489 CU | 1,719 CU |
 
-The raw implementations match on hello-world CU and differ on counter creation and updates. The
-framework generates the signer, owner, layout, and PDA checks and still comes
-in under the hand-written program on the update, because it checks the bump
-stored in the account with one hash instead of re-deriving the address.
-Every row is one Mollusk run per instruction on pina's fixtures, built with
-pina's release recipe as sBPF v0 (cargo-build-sbf 4.4.0 platform-tools v1.57); the Pinocchio column is pina's own
-hand-written fixture rebuilt by the same script, and pina's published table
-adds Pina, Quasar, and Anchor v2 rows ([the full table](bench/framework-comparison/results/RESULTS.txt),
-[why Hopper](docs/WHY_HOPPER.md), [coming from Pinocchio](docs/FROM_PINOCCHIO.md)).
-The September release has a separate set of on-chain measurements. [September devnet transactions](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/84fc445dbe20feb00554cb5a85881ed0cdf35402/audit/devnet-evidence-2026-09-30/framework-fixtures-round12).
+The Hopper framework rows are one counter. Every Hopper row takes its
+accounts from the table the loader writes, which is the default build. The
+published rows are pina's own measurements of each framework at the
+versions named, built as sBPF v3 with its toolchain.
+
+The update is the instruction a counter runs for the rest of its life, and
+it is the column [seeds stored on the account](docs/WRITING_HOPPER_PROGRAMS.md#seeds-on-the-account)
+change: 185 compute units, where the next lowest row is 338. Every check
+is still made. The owner, the 16-byte header with its layout fingerprint,
+the borrow and the write gate are tested on that path, and the address is
+proven by comparing the signer with the authority the account has stored
+since creation, where the other rows hash. That account is 57 bytes where
+Hopper's hashed one is 25.
+
+Creation is where the rows promise different things. Quasar and Anchor find
+the canonical bump on chain, and a Hopper layout that declares seeds
+requires it unless it says otherwise: 3,161 compute units here, against
+3,471 and 3,557. This benchmark's authority has a canonical bump of 250, so
+the five bumps above it are each hashed and tested against the curve, which
+is 1,673 of that. An authority whose canonical bump is 255, which is half
+of them, pays none of it.
+
+Pina and the hand-written Pinocchio program take whichever bump they are
+given, and create for 1,496 and 1,489. The three Hopper rows that
+do the same, with the same instruction data, create for less: 1,480 raw,
+1,479 with the framework and a hashed address, and 1,488 with the seeds
+stored. The framework rows also write the 16-byte header and pass the
+write gate, and the last one writes the 32-byte seed the update then never
+hashes. All three use the System instruction that lamports sent to the
+address beforehand cannot block, and all three are smaller than every
+published program. Told the balance by the caller, creation costs 1,363
+and the program is 4,432 bytes. That row takes eight more bytes of
+instruction data than the others, so read its create next to the row below
+it.
 
 **Hopper 0.5.0 is published.** Upgrade the framework, runtime, and native
 crates together; [the migration guide](docs/MIGRATION_0_5.md) lists the API
@@ -36,8 +151,13 @@ nested option and enum values checked without a copy),
 straight from the instruction buffer), checked client encoders in Rust,
 TypeScript, and Python, and the [function lab](bench/function-lab/README.md),
 a deployable program that checks the runtime's own functions against
-independent expected values. [Moving to 0.6](docs/MIGRATION_0_6.md) covers the
-client changes; these APIs are on `main` and not yet on crates.io.
+independent expected values. It also adds held accounts (`State` and
+`StateMut`), creation when the context binds, token accounts and mints
+created by `init`, seeds stored on the account, layouts written as plain
+structs, calls into other programs that return typed values, and error
+names in the manifest and the Anchor IDL projection.
+[Moving to 0.6](docs/MIGRATION_0_6.md) covers the program and client
+changes; these APIs are on `main` and not yet on crates.io.
 
 ## Start with ordinary Rust
 
@@ -52,21 +172,27 @@ source-pinned comparisons with Pinocchio, Pina, Quasar, and Anchor v2.
 hopper = { package = "hopper-lang", version = "0.5.0", features = ["proc-macros"] }
 ```
 
+That is what crates.io has. The code on this page is 0.6, which is on `main`
+until it is published:
+
+```toml
+[dependencies]
+hopper = { package = "hopper-lang", git = "https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework", features = ["proc-macros"] }
+```
+
 ```rust
 use hopper::prelude::*;
 
-#[derive(Clone, Copy)]
-#[repr(C)]
-#[account(discriminator = 1, version = 1)]
+#[account(discriminator = 1)]
 pub struct Counter {
     pub authority: Address,
-    pub value: WireU64,
+    pub value: u64,
 }
 
 #[derive(Accounts)]
 pub struct Increment<'info> {
-    #[account(mut, has_one = authority)]
-    pub counter: Account<'info, Counter>,
+    #[account(has_one = authority)]
+    pub counter: StateMut<'info, Counter>,
     pub authority: Signer<'info>,
 }
 
@@ -76,16 +202,257 @@ mod counter_program {
 
     #[instruction(0)]
     pub fn increment(ctx: Ctx<Increment>) -> ProgramResult {
-        let mut counter = ctx.accounts.counter.get_mut()?;
-        counter.value.checked_add_assign(1)?;
-        Ok(())
+        ctx.accounts.counter.value.checked_add_assign(1)
     }
 }
 ```
 
-This excerpt from [the counter](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-counter/src/lib.rs) expects
-initialized state. Read [your first program](https://hopperzero.dev/docs/first-five), then follow a
-funded example through its account creation, authorization, transfers, and tests.
+This excerpt is from [the counter](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-counter/src/lib.rs)
+and expects an initialized account.
+[Your first program](https://hopperzero.dev/docs/first-five) creates one.
+
+`Counter` is a plain struct. The state macro adds `#[repr(C)]`, `Clone` and
+`Copy`, and keeps `value` as `WireU64`, an alignment-1 integer with `get()`,
+`set()` and checked arithmetic. `StateMut<'info, Counter>` has the derive
+check the writable flag, the owner, the layout, and `has_one`, then hold the
+account for the handler, which reads and writes its fields in place. While the account is held nothing else can
+borrow, close, or resize it, so two `StateMut` fields are always two different
+accounts. `State<'info, T>` is the read-only form.
+
+A held account still does what a vault has to do. This is the deposit and the
+close from [the SOL vault](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-vault/src/lib.rs):
+
+```rust
+#[derive(Accounts)]
+pub struct Deposit<'info> {
+    #[account(mut)]
+    pub authority: Signer<'info>,
+
+    #[account(has_one = authority)]
+    pub vault: StateMut<'info, Vault>,
+
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct Close<'info> {
+    #[account(mut)]
+    pub authority: Signer<'info>,
+
+    #[account(has_one = authority, close = authority)]
+    pub vault: StateMut<'info, Vault>,
+}
+
+#[instruction(1)]
+pub fn deposit(ctx: Ctx<Deposit>, amount: u64) -> Result<u64, ProgramError> {
+    hopper::hopper_require!(amount > 0, ZeroAmount);
+
+    let authority = ctx.accounts.authority.as_account();
+    ctx.accounts.vault.lend_mut(|vault| {
+        hopper::system::Transfer {
+            from: authority,
+            to: vault,
+            lamports: amount,
+        }
+        .invoke()
+    })?;
+
+    ctx.accounts.vault.balance.checked_add_assign(amount)?;
+    Ok(ctx.accounts.vault.balance.get())
+}
+
+#[instruction(3)]
+pub fn close(ctx: Ctx<Close>) -> Result<u64, ProgramError> {
+    Ok(ctx.accounts.vault.balance.get())
+}
+```
+
+- `lend_mut` releases the vault for the one call that writes it, then holds
+  it again and checks it is still a `Vault` under the same owner. `lend` is
+  the read-only version and releases nothing.
+- A field that also declares `seeds = [..], bump` gets
+  `ctx.sign_as_<field>(|account, state, signers| ..)`, which builds the
+  signer from those seeds. This vault has none.
+- Returning `Result<u64, ProgramError>` publishes the `Ok` value as return
+  data. The manifest names the type and the TypeScript client gets
+  `decodeDepositReturn`.
+- `close = authority` pays the vault's lamports to the authority after the
+  handler returns `Ok`. If the handler fails, nothing closes.
+
+An account the instruction resizes or migrates stays an `Account<'info, T>`,
+borrowed per use with `get()` and `get_mut()`.
+
+### Token accounts
+
+`token::mint` and `token::authority` check an existing token account. On a
+field with `init` and `payer` they are what the context creates the account
+with, when it binds. This is from
+[the token creation fixture](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/token-init/program/src/lib.rs):
+
+```rust
+#[derive(Accounts)]
+pub struct OpenDerived<'info> {
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    pub mint: UncheckedAccount<'info>,
+    pub holder: UncheckedAccount<'info>,
+    #[account(
+        init,
+        payer = payer,
+        seeds = [VAULT_SEED, mint.address().as_array()],
+        bump,
+        token::mint = mint,
+        token::authority = holder,
+        token::token_program = token_program,
+    )]
+    pub vault: UncheckedAccount<'info>,
+    pub token_program: Interface<'info, TokenPrograms>,
+    pub system_program: Program<'info, System>,
+}
+
+#[instruction(2)]
+pub fn open_derived(_ctx: Ctx<OpenDerived>) -> ProgramResult {
+    Ok(())
+}
+```
+
+That instruction checks the address, allocates the account under the token
+program and initializes it, for about 3,250 compute units against the SPL
+Token program mainnet runs. `init_if_needed` recognises an existing token
+account at a signing address for 261 compute units. That is `EnsureVault` in
+the fixture.
+
+`mint::` constraints create a mint the same way, and `associated_token::`
+constraints create a wallet's associated token account. A Token-2022 mint
+picks up the `extensions::` constraints on its field.
+
+Three things it will not do:
+
+- Call a program that is not SPL Token or Token-2022. The program comes from
+  the constraint, is checked against those two addresses, and has to own the
+  mint. If the named field holds any other program, the instruction fails
+  with `IncorrectProgramId` before any CPI.
+- Guess the size of a Token-2022 account. It asks the token program, so a
+  non-transferable mint or a mint with a transfer fee gets an account with
+  the extensions it requires.
+- Accept an existing account because its mint and holder match. Anyone can
+  create a token account at a key they hold, make themselves its close
+  authority, and hand it to your program. `init_if_needed` takes an existing
+  account only when it has no delegate and no close authority, and under
+  Token-2022 none of the MemoTransfer, CpiGuard or
+  ConfidentialTransferAccount extensions. That covers every address that is
+  not an associated token address, including one derived from your seeds,
+  because an earlier holder could have set a close authority and handed the
+  account on. An associated token address derives from the wallet, so only
+  that holder could have changed the account, and there the mint and the
+  holder are enough.
+
+Fourteen compiled [tests](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/verifier/tests/token_init_sbf.rs)
+create each kind of account under SPL Token and Token-2022. They check that
+a program that is not a token program, a wrong mint or holder, a delegate
+and a close authority are refused. The three Token-2022 extension refusals
+are unit tests in `hopper-runtime`.
+
+### Calls that return a value
+
+`declare_program!` reads another program's manifest when yours compiles.
+Every instruction in it becomes a struct you fill in and invoke. From
+[the calling fixture](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/typed-calls/client/src/lib.rs):
+
+```rust
+hopper::declare_program!(
+    desk,
+    "interfaces/desk.json",
+    id = "FPixV9CAxXGFiHH6udUhyTPUzposTYEf1uxmQxYc8xha"
+);
+
+#[derive(Accounts)]
+pub struct Ask<'info> {
+    pub book: UncheckedAccount<'info>,
+    pub desk_program: Program<'info, desk::Id>,
+}
+
+#[instruction(0)]
+pub fn price(ctx: Ctx<Ask>, amount: u64) -> Result<u64, ProgramError> {
+    desk::cpi::Quote {
+        book: ctx.accounts.book.as_account(),
+        amount,
+    }
+    .invoke()
+}
+```
+
+`invoke` makes the CPI, then reads the return data as a `u64`. It fails with
+`InvalidAccountData` if no return data was set or more than eight bytes
+were, with `IncorrectProgramId` if a program the desk called set it, and
+with `AccountDataTooSmall` if fewer than eight bytes were set.
+
+`id` is the address your program calls the desk at.
+`Program<'info, desk::Id>` admits only that program's account, and `invoke`
+calls only that address. An account your program holds goes into the call
+through `lend` or `lend_mut`. The round trip above costs 1,630 compute units.
+[The tests](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/verifier/tests/typed_calls_sbf.rs)
+run it between two compiled programs.
+
+### Seeds on the account
+
+A program-derived address is a hash of its seeds, and most programs hash
+again on every instruction to check it. An account can keep its seeds
+instead. Declare them on the layout and creation stores them. From
+[the seeded counter](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/programs/counter/hopper-seeded/src/lib.rs):
+
+```rust
+#[account(seeds = [SEED, authority: Address])]
+pub struct Counter {
+    pub count: u64,
+}
+
+#[derive(Accounts)]
+pub struct Increment<'info> {
+    pub authority: Signer<'info>,
+
+    #[account(seeds = [SEED, authority])]
+    pub counter: StateMut<'info, Counter>,
+}
+```
+
+`init` on a field with those seeds signs the creation with them and writes
+the authority and the bump into the account in the same step, when the
+context binds. The System program accepted that signature for this address,
+so the stored bytes are the seeds of the address. `Increment` checks the owner and the layout
+fingerprint, which show your program created the account, then compares the
+signer with the stored authority. No hash runs.
+
+The update costs 185 compute units. The same counter checked by hashing
+costs 353, Pina 0.25.1 costs 346 and Quasar 338. You pay for it with 32 more
+bytes of account.
+
+The authority and the bump are not fields of `Counter`. They sit after its
+fields in the account, and `ctx.accounts.counter.seeds()?` reads them. A
+mutable borrow of `Counter` ends where they start, so assigning, copying or
+swapping a `Counter` cannot change them. Four more things hold the
+comparison up, and each is checked for you:
+
+- Creation requires the canonical bump, so one set of seeds has one account.
+- Layouts that declare seeds carry a reserved discriminator that no compact
+  account can be given or loaded under, so nothing else your program owns
+  passes for one.
+- The stored bump is the last byte of the layout and is never zero. An
+  account that was cut short and grew back reads zero there, and its seeds
+  are refused.
+- The seeds a context lists are the layout's. The count, where each stored
+  seed sits and every literal constant are compared when your program
+  compiles. A named constant is too when the field writes `seeds::stored`,
+  and otherwise by a check the compiler removes when it matches.
+
+[The guide](docs/WRITING_HOPPER_PROGRAMS.md#seeds-on-the-account) has the
+details, and
+[the tests](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs)
+run the refusals against the compiled program.
+
+`init` reads the Rent sysvar to fund the account it creates. `rent = <expr>`
+on the field funds it with a figure your caller supplies and skips the read,
+about 120 compute units. The guide covers when that is safe.
 
 ## Declare more than accounts
 

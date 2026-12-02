@@ -1165,6 +1165,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "counter-hopper-quoted"
+version = "0.0.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
+name = "counter-hopper-seeded"
+version = "0.0.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
+name = "counter-hopper-seeded-any"
+version = "0.0.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
 name = "counter-hopper-substrate"
 version = "0.0.0"
 dependencies = [
@@ -2984,6 +3005,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hopper-token-init-fixture"
+version = "0.0.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
 name = "hopper-token-lab"
 version = "0.4.0"
 dependencies = [
@@ -3028,6 +3056,20 @@ version = "0.4.0"
 dependencies = [
  "hopper-lang",
  "trybuild",
+]
+
+[[package]]
+name = "hopper-typed-calls-client"
+version = "0.0.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
+name = "hopper-typed-calls-desk"
+version = "0.0.0"
+dependencies = [
+ "hopper-lang",
 ]
 
 [[package]]

@@ -646,7 +646,6 @@ pub mod cicada_program {
             ctx.accounts.program.as_account(),
             ctx.accounts.program_data.as_account(),
         )?;
-        ctx.init_config()?;
 
         let mut config = ctx.accounts.config.get_mut_after_init()?;
         config.admin = *ctx.accounts.payer.key();
@@ -660,7 +659,6 @@ pub mod cicada_program {
 
     #[instruction(1)]
     pub fn initialize_shard(ctx: Ctx<InitializeShard>, shard_id: u32) -> ProgramResult {
-        ctx.init_shard()?;
         let mut shard = ctx.accounts.shard.get_mut_after_init()?;
         shard.config = *ctx.accounts.config.key();
         shard.shard_id = WireU32::new(shard_id);
@@ -758,7 +756,6 @@ pub mod cicada_program {
             )
         };
 
-        ctx.init_source_lease()?;
         {
             let mut lease = ctx.accounts.source_lease.get_mut_after_init()?;
             lease.source_token = source_token;

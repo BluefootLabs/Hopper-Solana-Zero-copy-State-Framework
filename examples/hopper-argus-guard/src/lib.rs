@@ -57,7 +57,6 @@ mod argus_guard {
     #[instruction(0)]
     pub fn initialize(ctx: Ctx<InitializeRisk>, limit: u64, bump: u8) -> ProgramResult {
         hopper::hopper_require!(limit > 0, ZeroAmount);
-        ctx.init_risk_book()?;
         ctx.accounts.risk_book.with_mut_after_init(|risk| {
             risk.set_inner(*ctx.accounts.authority.key(), 0, limit, bump)
         })

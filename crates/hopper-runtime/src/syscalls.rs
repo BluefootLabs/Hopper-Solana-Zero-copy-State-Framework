@@ -470,9 +470,57 @@ pub unsafe fn sol_set_return_data(data: *const u8, length: u64) {
         syscall_sol_set_return_data(data, length);
     }
 
-    #[cfg(not(target_os = "solana"))]
+    #[cfg(all(
+        not(target_os = "solana"),
+        any(test, feature = "thread-local-registry")
+    ))]
+    // SAFETY: Caller guarantees that `data` is valid for `length` bytes.
+    host_return_data::set(unsafe { core::slice::from_raw_parts(data, length as usize) });
+
+    #[cfg(all(
+        not(target_os = "solana"),
+        not(any(test, feature = "thread-local-registry"))
+    ))]
     {
         let _ = (data, length);
+    }
+}
+
+/// Off-chain return data for tests: the last bytes published on this thread.
+///
+/// A test build keeps what `sol_set_return_data` was given, so a host test
+/// can run a handler and read its return value back with
+/// `get_return_data()`. The producing program id is not known off chain and
+/// reads as all zeroes.
+#[cfg(all(
+    not(target_os = "solana"),
+    any(test, feature = "thread-local-registry")
+))]
+mod host_return_data {
+    use std::cell::RefCell;
+    use std::vec::Vec;
+
+    std::thread_local! {
+        static PUBLISHED: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    }
+
+    pub(super) fn set(bytes: &[u8]) {
+        PUBLISHED.with(|published| {
+            let mut published = published.borrow_mut();
+            published.clear();
+            published.extend_from_slice(bytes);
+        });
+    }
+
+    /// Copy up to `out.len()` bytes and report the full length.
+    pub(super) fn get(out: &mut [core::mem::MaybeUninit<u8>]) -> usize {
+        PUBLISHED.with(|published| {
+            let published = published.borrow();
+            for (slot, byte) in out.iter_mut().zip(published.iter()) {
+                slot.write(*byte);
+            }
+            published.len()
+        })
     }
 }
 
@@ -493,7 +541,28 @@ pub unsafe fn sol_get_return_data(data: *mut u8, length: u64, program_id: *mut u
         return syscall_sol_get_return_data(data, length, program_id);
     }
 
-    #[cfg(not(target_os = "solana"))]
+    #[cfg(all(
+        not(target_os = "solana"),
+        any(test, feature = "thread-local-registry")
+    ))]
+    {
+        // SAFETY: Caller provides `length` writable bytes at `data` and 32 at
+        // `program_id`. The data bytes are written, never read, so they may
+        // start uninitialized.
+        unsafe {
+            core::ptr::write_bytes(program_id, 0, 32);
+            let out = core::slice::from_raw_parts_mut(
+                data as *mut core::mem::MaybeUninit<u8>,
+                length as usize,
+            );
+            host_return_data::get(out) as u64
+        }
+    }
+
+    #[cfg(all(
+        not(target_os = "solana"),
+        not(any(test, feature = "thread-local-registry"))
+    ))]
     {
         let _ = (data, length, program_id);
         0

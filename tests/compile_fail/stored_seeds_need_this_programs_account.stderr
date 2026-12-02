@@ -1,0 +1,23 @@
+error: `seeds::stored` cannot be combined with `owner` or `owner_any`: the stored seeds are only the seeds of the address in an account this program created, and those constraints replace the check that it did
+  --> tests/compile_fail/stored_seeds_need_this_programs_account.rs:22:9
+   |
+22 |     pub counter: Account<'info, Counter>,
+   |         ^^^^^^^
+
+error[E0599]: no associated function or constant named `write_init_header` found for struct `Counter` in the current scope
+  --> tests/compile_fail/stored_seeds_need_this_programs_account.rs:26:14
+   |
+14 | pub struct Counter {
+   | ------------------ associated function or constant `write_init_header` not found for this struct
+...
+26 |     Counter::write_init_header(data)
+   |              ^^^^^^^^^^^^^^^^^ associated function or constant not found in `Counter`
+   |
+note: if you're trying to build a new `Counter` consider using one of the following associated functions:
+      Counter::new
+      Counter::from_fields
+  --> tests/compile_fail/stored_seeds_need_this_programs_account.rs:13:1
+   |
+13 | #[account(version = 1, seeds = [SEED, authority: Address])]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `account` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -224,6 +224,7 @@ mod tests {
             },
         ];
         static IX: [InstructionDescriptor; 1] = [InstructionDescriptor {
+            returns: None,
             name: "deposit",
             tag: 3,
             discriminator: &[3],
@@ -241,6 +242,7 @@ mod tests {
             cu_estimate: 0,
         }];
         ProgramManifest {
+            errors: &[],
             name: "test",
             version: "0",
             description: "",

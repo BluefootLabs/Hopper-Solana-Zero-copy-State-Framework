@@ -74,7 +74,6 @@ pub fn process_instruction<'info>(
         if supplied_bump != validated_bump {
             return Err(ProgramError::InvalidSeeds);
         }
-        bound.init_config()?;
         // Initialization must persist the validated result, not an independent
         // instruction-data byte or a second bump expression.
         bound.accounts.config.get_mut_after_init()?.value = validated_bump;

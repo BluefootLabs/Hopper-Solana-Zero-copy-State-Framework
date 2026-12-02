@@ -43,7 +43,9 @@ availability and validation.
   mutable roles (`ERR_ALIASED_MUTABLE_ACCOUNTS`) with one record-pointer
   compare per mutable pair; `dup = other` still declares an intended alias.
 - The count-exact entrypoint refuses accounts past the matched bound
-  (`ERR_TOO_MANY_ACCOUNTS`) instead of running on a truncated list;
+  (`ERR_TOO_MANY_ACCOUNTS`) instead of running on a truncated list, and
+  fewer than the instruction needs (`NotEnoughAccountKeys`) in the same
+  range test, so the binder does not test the count again;
   `cu_trace!`, `cu_measure!`, and the DSL's `context_schema` work from a
   downstream crate; user error codes cannot land in the framework's refusal
   pages; oversized CPI events fail at compile time; `hopper build` fails on

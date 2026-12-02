@@ -17,7 +17,7 @@ categories = ["no-std", "embedded"]
 name = "hopper_runtime"
 
 [features]
-default = []
+default = ["simd-0449"]
 
 cu-trace = ["hopper-native/cu-trace"]
 panic-location = ["hopper-native/panic-location"]
@@ -38,11 +38,20 @@ touch-map = []
 # alias for the standard scanning entrypoint.
 simd-0321 = ["hopper-native/simd-0321"]
 # SIMD-0449 pre-computed account-pointer table (implies simd-0321; see
-# hopper-native's feature docs). The gate is active on testnet and devnet,
-# pending mainnet-beta; the runtime `hopper_fast_entrypoint!` consumes the
-# table on the same terms as the native entrypoint. Enable only when
-# targeting a cluster where the SIMD is active.
+# hopper-native's feature docs). The gate is active on mainnet-beta (slot
+# 476,064,000), devnet and testnet on 2026-12-01. The runtime entrypoints
+# read the table in place. On by default; `account-walk` turns it off for a
+# runtime that does not serialize the table.
 simd-0449 = ["hopper-native/simd-0449", "simd-0321"]
+# Walk the account records at entry even when `simd-0449` is enabled. See
+# hopper-native's feature of the same name.
+account-walk = ["hopper-native/account-walk"]
+# Discriminator 0x5D is reserved for layouts that declare seeds, and compact
+# and `hopper_layout!` layouts are refused it. A program that deployed such
+# a layout with that discriminator before the byte was reserved turns this
+# on to keep building. It gives the byte back to them and refuses layouts
+# that declare seeds, which rest on the reservation.
+legacy-disc-5d = []
 cpi = []
 copy = []
 # OPT-OUT of the ambient write gate on the PUBLIC raw AccountView

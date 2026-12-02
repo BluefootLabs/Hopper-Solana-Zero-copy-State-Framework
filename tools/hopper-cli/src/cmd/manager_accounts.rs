@@ -129,8 +129,14 @@ fn run_list(
 
     let mut results: BTreeMap<String, LayoutResult> = BTreeMap::new();
     for layout in &targets {
-        let hits = get_program_accounts_by_disc(rpc_url, program_id, layout.disc, layout.byte_size)
-            .map_err(|e| format!("getProgramAccounts({}): {e}", layout.name))?;
+        let hits = get_program_accounts_by_disc(
+            rpc_url,
+            program_id,
+            layout.disc,
+            layout.fingerprint,
+            layout.byte_size,
+        )
+        .map_err(|e| format!("getProgramAccounts({}): {e}", layout.name))?;
         results.insert(
             layout.name.clone(),
             LayoutResult {
@@ -156,7 +162,51 @@ fn run_list(
 struct LayoutEntry {
     name: String,
     disc: u8,
+    /// The fingerprint at bytes 4 to 12 of the header, for a layout the
+    /// discriminator does not name: layouts that declare seeds all carry
+    /// one discriminator.
+    fingerprint: Option<[u8; 8]>,
     byte_size: Option<u64>,
+}
+
+/// The discriminator every layout that declares seeds carries.
+const SEEDED_DISC: u8 = hopper_schema::SEEDED_DISC;
+
+/// A headered layout's fingerprint from the manifest's `layoutId`, sixteen
+/// hex digits, when the layout carries the shared discriminator. A compact
+/// layout, whose first field sits at offset 1, has no header to match on.
+fn shared_disc_fingerprint(layout: &serde_json::Value, disc: u8) -> Option<[u8; 8]> {
+    if disc != SEEDED_DISC {
+        return None;
+    }
+    let first_field = layout
+        .get("fields")
+        .and_then(|v| v.as_array())
+        .and_then(|fields| {
+            fields
+                .iter()
+                .filter_map(|field| field.get("offset").and_then(|v| v.as_u64()))
+                .min()
+        });
+    let total = layout
+        .get("totalSize")
+        .or_else(|| layout.get("total_size"))
+        .and_then(|v| v.as_u64());
+    if first_field == Some(1) || total.is_some_and(|size| size < 16) {
+        return None;
+    }
+    let hex = layout
+        .get("layoutId")
+        .or_else(|| layout.get("layout_id"))
+        .and_then(|v| v.as_str())?;
+    if hex.len() != 16 || !hex.is_ascii() {
+        return None;
+    }
+    let mut id = [0u8; 8];
+    for (index, byte) in id.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&hex[index * 2..index * 2 + 2], 16).ok()?;
+    }
+    Some(id)
 }
 
 fn parse_layouts(manifest_json: &str) -> Result<Vec<LayoutEntry>, String> {
@@ -187,6 +237,7 @@ fn parse_layouts(manifest_json: &str) -> Result<Vec<LayoutEntry>, String> {
         out.push(LayoutEntry {
             name,
             disc,
+            fingerprint: shared_disc_fingerprint(layout, disc),
             byte_size,
         });
     }
@@ -197,17 +248,26 @@ fn parse_layouts(manifest_json: &str) -> Result<Vec<LayoutEntry>, String> {
 // RPC
 // ---------------------------------------------------------------------------
 
-/// Call `getProgramAccounts` with a 1-byte memcmp filter on byte 0
-/// plus an optional `dataSize` filter. Returns the list of matching
-/// account pubkeys. We deliberately do not return data (base64
-/// payloads balloon the response for minimal extra value; users who
-/// want the bytes follow up with `hopper inspect`).
+/// Call `getProgramAccounts` with a 1-byte memcmp filter on byte 0,
+/// a second memcmp on the header fingerprint at byte 4 for a layout the
+/// discriminator does not name, and an optional `dataSize` filter.
+/// Returns the list of matching account pubkeys. We deliberately do not
+/// return data (base64 payloads balloon the response for minimal extra
+/// value; users who want the bytes follow up with `hopper inspect`).
 fn get_program_accounts_by_disc(
     rpc_url: &str,
     program_id: &str,
     disc_byte: u8,
+    fingerprint: Option<[u8; 8]>,
     data_size: Option<u64>,
 ) -> Result<Vec<String>, String> {
+    let fingerprint_filter = match fingerprint {
+        Some(id) => format!(
+            r#",{{"memcmp":{{"offset":4,"bytes":"{}"}}}}"#,
+            bs58::encode(id).into_string()
+        ),
+        None => String::new(),
+    };
     let data_size_filter = match data_size {
         Some(n) => format!(r#",{{"dataSize":{n}}}"#),
         None => String::new(),
@@ -217,7 +277,7 @@ fn get_program_accounts_by_disc(
     // directly.
     let memcmp_bytes = bs58::encode([disc_byte]).into_string();
     let body = format!(
-        r#"{{"jsonrpc":"2.0","id":1,"method":"getProgramAccounts","params":["{program_id}",{{"encoding":"base64","commitment":"confirmed","dataSlice":{{"offset":0,"length":0}},"filters":[{{"memcmp":{{"offset":0,"bytes":"{memcmp_bytes}"}}}}{data_size_filter}]}}]}}"#
+        r#"{{"jsonrpc":"2.0","id":1,"method":"getProgramAccounts","params":["{program_id}",{{"encoding":"base64","commitment":"confirmed","dataSlice":{{"offset":0,"length":0}},"filters":[{{"memcmp":{{"offset":0,"bytes":"{memcmp_bytes}"}}}}{fingerprint_filter}{data_size_filter}]}}]}}"#
     );
     let resp = ureq::post(rpc_url)
         .set("Content-Type", "application/json")

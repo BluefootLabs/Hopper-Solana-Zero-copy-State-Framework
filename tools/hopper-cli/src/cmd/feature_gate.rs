@@ -12,9 +12,15 @@ pub const SIMD_0339_GATE: &str = "H6iVbVaDZgDphcPbcZwc5LoznMPWQfnJ1AM7L1xzqvt5";
 pub const SIMD_0449_GATE: &str = "ptr9umikaeAS7ZBBp2fsfRhie16F1V2jCKA2y6gXNAK";
 const FEATURE_PROGRAM: &str = "Feature111111111111111111111111111111111111";
 
-/// Keys checked against Agave c17c5962 on 2026-09-23. A source entry or
-/// proposal status alone does not establish activation on a cluster.
+/// Keys checked against Agave c17c5962 on 2026-09-23, and SIMD-0312 against
+/// Agave 0acf5a6d on 2026-11-30. A source entry or proposal status alone does
+/// not establish activation on a cluster.
 pub const KNOWN_GATES: &[(&str, &str, &str)] = &[
+    (
+        "SIMD-0312",
+        "6sPDzwyARRExKH52LECxcGoqziH8G7SZofwuxi8Ja331",
+        "CreateAccountAllowPrefund, the System instruction `init` uses",
+    ),
     ("SIMD-0321", SIMD_0321_GATE, "r2 instruction-data pointer"),
     ("SIMD-0339", SIMD_0339_GATE, "CPI account-info limit of 255"),
     (

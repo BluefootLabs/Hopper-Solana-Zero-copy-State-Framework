@@ -50,7 +50,24 @@ pub fn migrate_append(
     check_owner(account, program_id)?;
     check_writable(account)?;
 
+    // A layout that declares its seeds keeps them in a block after its
+    // fields. Stamping its header here would give it to an account that was
+    // not created at those seeds, and appending to one would leave the
+    // block where the old fields ended. Both go through
+    // `hopper_runtime::migrate_layout`, which checks the seeds and carries
+    // the block. Such layouts all carry one reserved discriminator, which is
+    // what this function, working from raw ids, can test. A layout with a
+    // header and no seeds can carry the same byte, chosen or derived; it is
+    // refused here too and migrates through `migrate_layout`.
+    let reserved = hopper_runtime::layout::SEEDED_DISC_RESERVED;
+    if reserved && new_disc == hopper_runtime::layout::SEEDED_DISC {
+        return Err(ProgramError::InvalidSeeds);
+    }
+
     let data = account.try_borrow()?;
+    if reserved && data.first() == Some(&hopper_runtime::layout::SEEDED_DISC) {
+        return Err(ProgramError::InvalidSeeds);
+    }
     let current_layout = read_layout_id(&data)?;
     if &current_layout != old_layout_id {
         return Err(ProgramError::InvalidAccountData);

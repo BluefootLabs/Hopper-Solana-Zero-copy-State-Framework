@@ -7,6 +7,9 @@
 //! inferred or initialized automatically.
 
 use crate::instruction::{InstructionAccount, InstructionView, Signer};
+use crate::token_2022_ext::{
+    ACCOUNT_TYPE_MINT, ACCOUNT_TYPE_OFFSET, BASE_MINT_LEN, TOKEN_MULTISIG_LEN,
+};
 use crate::token_2022_ix::encoders as ext;
 use crate::{AccountView, Address, ProgramError, ProgramResult};
 
@@ -332,6 +335,59 @@ impl MintInstructionData {
 }
 
 impl MintConfig<'_> {
+    /// Whether `mint` is an initialized mint of `program` with exactly this
+    /// configuration: the same decimals, this mint authority, and this
+    /// freeze authority or none where none is configured.
+    ///
+    /// It says nothing about the supply. A mint found at an address a key
+    /// can sign for may have been created by someone else, who minted to
+    /// themselves and then handed the mint authority over; this check
+    /// passes for it. Pair it with an address only this program can sign
+    /// for.
+    pub fn check(&self, program: MintProgram, mint: &AccountView<'_>) -> ProgramResult {
+        if !mint.owned_by(program.address()) {
+            return Err(ProgramError::IncorrectProgramId);
+        }
+        let data = mint.try_borrow()?;
+        let len = data.len();
+        if len < BASE_MINT_LEN {
+            return Err(ProgramError::AccountDataTooSmall);
+        }
+        // Past the base layout a Token-2022 mint is padded to the account
+        // length and says "mint" in the account-type byte; 165 bytes is a
+        // token account under either program.
+        let shaped = len == BASE_MINT_LEN
+            || (program == MintProgram::Token2022
+                && len > ACCOUNT_TYPE_OFFSET
+                && len != TOKEN_MULTISIG_LEN
+                && data[ACCOUNT_TYPE_OFFSET] == ACCOUNT_TYPE_MINT);
+        if !shaped {
+            return Err(ProgramError::InvalidAccountData);
+        }
+        if data[45] != 1 {
+            return Err(ProgramError::UninitializedAccount);
+        }
+        if data[44] != self.decimals {
+            return Err(ProgramError::InvalidAccountData);
+        }
+        if data[0..4] != [1, 0, 0, 0]
+            || !crate::address::keys_eq_bytes(&data[4..36], self.mint_authority.as_array())
+        {
+            return Err(ProgramError::IncorrectAuthority);
+        }
+        let freeze_matches = match self.freeze_authority {
+            Some(expected) => {
+                data[46..50] == [1, 0, 0, 0]
+                    && crate::address::keys_eq_bytes(&data[50..82], expected.as_array())
+            }
+            None => data[46..50] == [0, 0, 0, 0],
+        };
+        if !freeze_matches {
+            return Err(ProgramError::IncorrectAuthority);
+        }
+        Ok(())
+    }
+
     /// Encode `InitializeMint2` (no Rent sysvar account is required).
     pub fn instruction_data(&self) -> MintInstructionData {
         let mut out = MintInstructionData::new();

@@ -3,28 +3,21 @@
 //! This is the first-contact example: account, context, handler, done.
 
 #![cfg_attr(target_os = "solana", no_std)]
-#![allow(dead_code)]
 
 use hopper::prelude::*;
 
-#[cfg(target_os = "solana")]
-mod __hopper_sbf {
-    hopper::no_allocator!();
-    hopper::nostd_panic_handler!();
-}
+hopper::nostd_runtime!();
 
-#[derive(Clone, Copy)]
-#[repr(C)]
-#[account(discriminator = 1, version = 1)]
+#[account(discriminator = 1)]
 pub struct Counter {
     pub authority: Address,
-    pub value: WireU64,
+    pub value: u64,
 }
 
 #[derive(Accounts)]
 pub struct Increment<'info> {
-    #[account(mut, has_one = authority)]
-    pub counter: Account<'info, Counter>,
+    #[account(has_one = authority)]
+    pub counter: StateMut<'info, Counter>,
     pub authority: Signer<'info>,
 }
 
@@ -34,9 +27,7 @@ mod counter_program {
 
     #[instruction(0)]
     pub fn increment(ctx: Ctx<Increment>) -> ProgramResult {
-        let mut counter = ctx.accounts.counter.get_mut()?;
-        counter.value.checked_add_assign(1)?;
-        Ok(())
+        ctx.accounts.counter.value.checked_add_assign(1)
     }
 }
 

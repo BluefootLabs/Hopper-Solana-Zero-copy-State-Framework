@@ -53,7 +53,7 @@ All 44 test transactions finalized, including the expected replay, wrong-page an
 | 2 | `consume(book: Address, nonce: u64)` | signer book authority, writable page |
 | 3 | `open_folded_book(authority: Address, lanes: u16)` | writable signer payer, fresh writable signer book, System Program |
 
-Integers are little-endian. Striped books accept powers of two from 1 through 256. Folded books accept 2 through 256. A page's seeds are `b"once-page-v1"`, the book's 32 address bytes and the page number as eight little-endian bytes. For an active book, stored `lane_bits` values 0–8 select stripes. Values 129–136 select folding. The exponent is the low nibble in either encoding. Pass the corresponding lane count and, for folded books, `--folded` to the route command. Other values are invalid. Rust callers can use `hopper::once::locate_stored(nonce, lane_bits)`.
+Integers are little-endian. Striped books accept powers of two from 1 through 256. Folded books accept 2 through 256. A page's seeds are `b"once-page-v1"`, the book's 32 address bytes and the page number as eight little-endian bytes. For an active book, stored `lane_bits` values 0 to 8 select stripes. Values 129 to 136 select folding. The exponent is the low nibble in either encoding. Pass the corresponding lane count and, for folded books, `--folded` to the route command. Other values are invalid. Rust callers can use `hopper::once::locate_stored(nonce, lane_bits)`.
 
 ```text
 hopper-topology once-route <program-address> <book-address> <lanes> <nonce> [--folded]

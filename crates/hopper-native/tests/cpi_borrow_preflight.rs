@@ -18,7 +18,7 @@ fn backing(tag: u8, writable: bool) -> Backing {
             is_signer: 1,
             is_writable: u8::from(writable),
             executable: 0,
-            resize_delta: 16,
+            resize_delta: 0,
             address: Address::new_from_array([tag; 32]),
             owner: Address::new_from_array([0xA1; 32]),
             lamports: 1_000,

@@ -447,6 +447,7 @@ mod tests {
         parametric_write_ranges: &'static [ParametricWriteRange],
     ) -> InstructionDescriptor {
         InstructionDescriptor {
+            returns: None,
             name,
             tag: 0,
             discriminator: &[0],
@@ -467,6 +468,7 @@ mod tests {
 
     const fn manifest(instructions: &'static [InstructionDescriptor]) -> ProgramManifest {
         ProgramManifest {
+            errors: &[],
             name: "demo",
             version: "0.0.0",
             description: "",

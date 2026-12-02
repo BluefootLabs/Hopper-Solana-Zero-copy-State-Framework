@@ -214,12 +214,436 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> Account<'info, T> {
     }
 }
 
+impl<'info, T> Account<'info, T>
+where
+    T: crate::layout::LayoutContract + crate::Pod + crate::layout::StoredSeeds,
+{
+    /// The seeds this account was created at: the stored values and the
+    /// bump. Read only; the layout's fields do not include them.
+    ///
+    /// `InvalidSeeds` when the block was wiped: see
+    /// [`AccountView::stored_seeds`].
+    #[inline]
+    pub fn seeds(&self) -> Result<crate::borrow::Ref<'_, T::Seeds>, crate::error::ProgramError> {
+        self.as_account().stored_seeds::<T>()
+    }
+}
+
+/// Compile-time proof that `T`'s seed block lies inside an account of `T`,
+/// evaluated where a held account's block is read without a length test.
+struct SeedBlockFits<T>(core::marker::PhantomData<T>);
+
+impl<T> SeedBlockFits<T>
+where
+    T: crate::layout::LayoutContract + crate::layout::StoredSeeds,
+{
+    const PROVEN: () = assert!(
+        core::mem::size_of::<T::Seeds>() != 0
+            && core::mem::align_of::<T::Seeds>() == 1
+            && T::SEEDS_OFFSET + core::mem::size_of::<T::Seeds>() <= T::SIZE,
+        "a layout's seed block must lie inside the layout"
+    );
+}
+
+/// The seed block of an account that is held as a `T`, refusing one whose
+/// bump reads zero: no account is created at bump 0, and a block that was
+/// cut off and grew back reads as zeros.
+///
+/// # Safety
+///
+/// `view` holds a validated `T` (so its data is at least `T::SIZE` long),
+/// and a borrow of the account is held for as long as the returned
+/// reference lives, so no mutable borrow of its data can begin.
+#[inline(always)]
+unsafe fn held_seeds<'a, T>(
+    view: &'a AccountView<'_>,
+) -> Result<&'a T::Seeds, crate::error::ProgramError>
+where
+    T: crate::layout::LayoutContract + crate::Pod + crate::layout::StoredSeeds,
+{
+    #[allow(clippy::let_unit_value)]
+    let () = SeedBlockFits::<T>::PROVEN;
+    // SAFETY: the data is at least `T::SIZE` long by this function's
+    // contract, and the constant above proves the block ends inside that,
+    // so the block is inside the data.
+    let block = unsafe { view.data_ptr_unchecked().add(T::SEEDS_OFFSET) };
+    // SAFETY: the block has at least one byte and lies inside the data, as
+    // above, so its last byte is readable.
+    if unsafe { *block.add(core::mem::size_of::<T::Seeds>() - 1) } == 0 {
+        return Err(crate::error::ProgramError::InvalidSeeds);
+    }
+    // SAFETY: the block is inside the data, as above, and nothing can write
+    // it while the reference lives. `T::Seeds: Pod` accepts every bit
+    // pattern, and the constant proves alignment one. The block does not
+    // overlap the fields a held `&mut T` covers: it starts where they end.
+    Ok(unsafe { &*(block as *const T::Seeds) })
+}
+
+impl<'info, T> State<'info, T>
+where
+    T: crate::layout::LayoutContract + crate::Pod + crate::layout::StoredSeeds,
+{
+    /// The seeds this account was created at: the stored values and the
+    /// bump. Read only; the layout's fields do not include them.
+    ///
+    /// `InvalidSeeds` when the block was wiped: see
+    /// [`AccountView::stored_seeds`].
+    #[inline(always)]
+    pub fn seeds(&self) -> Result<&T::Seeds, crate::error::ProgramError> {
+        // SAFETY: this value holds a shared borrow of a validated `T`.
+        unsafe { held_seeds::<T>(self.view) }
+    }
+}
+
+impl<'info, T> StateMut<'info, T>
+where
+    T: crate::layout::LayoutContract + crate::Pod + crate::layout::StoredSeeds,
+{
+    /// The seeds this account was created at: the stored values and the
+    /// bump. Read only, also here: the exclusive hold is over the layout's
+    /// fields, and the seeds sit after them.
+    ///
+    /// `InvalidSeeds` when the block was wiped: see
+    /// [`AccountView::stored_seeds`].
+    #[inline(always)]
+    pub fn seeds(&self) -> Result<&T::Seeds, crate::error::ProgramError> {
+        // SAFETY: this value holds the exclusive borrow of a validated `T`.
+        // `lend_mut` releases it only while `self` is borrowed mutably, so
+        // no reference returned here is alive then.
+        unsafe { held_seeds::<T>(self.view) }
+    }
+}
+
 impl<'info, T: crate::layout::LayoutContract + crate::Pod> core::ops::Deref for Account<'info, T> {
     type Target = AccountView<'info>;
 
     #[inline(always)]
     fn deref(&self) -> &AccountView<'info> {
         self.inner
+    }
+}
+
+/// A program-owned account whose state is held for reading, from bind until
+/// the bound context is dropped.
+///
+/// `#[derive(Accounts)]` checks the owner and the layout once, takes the
+/// shared data borrow, and keeps it. The handler reads fields in place:
+///
+/// ```ignore
+/// #[derive(Accounts)]
+/// pub struct Quote<'info> {
+///     pub config: State<'info, Config>,
+/// }
+///
+/// let fee = ctx.accounts.config.fee_bps.get();
+/// ```
+///
+/// While the account is held:
+///
+/// - other shared borrows still succeed, and a CPI may name it read-only;
+/// - a mutable borrow, `close`, `resize` or migration of it is refused with
+///   `AccountBorrowFailed`, through this slot or any other that names the
+///   same account, so the layout these fields show cannot change under them.
+///
+/// Declare the field [`StateMut`] when the instruction closes the account or
+/// names it writable in a CPI, and [`Account`] when it resizes or migrates
+/// it.
+pub struct State<'info, T: crate::layout::LayoutContract + crate::Pod> {
+    guard: crate::borrow::Ref<'info, T>,
+    view: &'info AccountView<'info>,
+}
+
+impl<'info, T: crate::layout::LayoutContract + crate::Pod> State<'info, T> {
+    /// Check the owner and the layout, then hold the account for reading.
+    #[inline]
+    pub fn try_new(
+        view: &'info AccountView<'info>,
+        owner: &Address,
+    ) -> Result<Self, crate::error::ProgramError> {
+        view.check_owned_by(owner)?;
+        Ok(Self {
+            guard: view.load::<T>()?,
+            view,
+        })
+    }
+
+    /// Hold an account whose owner and layout were checked moments ago.
+    ///
+    /// # Safety
+    ///
+    /// `view.check_loadable::<T>()` succeeded earlier in this instruction
+    /// and nothing has written, resized, closed or reassigned the account
+    /// since. The generated `bind()` calls this straight after the field's
+    /// validator, with no user code in between.
+    #[inline(always)]
+    pub unsafe fn hold_validated(
+        view: &'info AccountView<'info>,
+    ) -> Result<Self, crate::error::ProgramError> {
+        Ok(Self {
+            // SAFETY: this function's contract is `load_prevalidated`'s.
+            guard: unsafe { view.load_prevalidated::<T>()? },
+            view,
+        })
+    }
+
+    /// The underlying account view.
+    #[inline(always)]
+    pub fn as_account(&self) -> &'info AccountView<'info> {
+        self.view
+    }
+
+    /// The account address.
+    #[inline(always)]
+    pub fn address(&self) -> &Address {
+        self.view.address()
+    }
+
+    /// The account address. Same as [`address`](Self::address).
+    #[inline(always)]
+    pub fn key(&self) -> &Address {
+        self.view.address()
+    }
+
+    /// The account balance.
+    #[inline(always)]
+    pub fn lamports(&self) -> u64 {
+        self.view.lamports()
+    }
+}
+
+impl<'info, T: crate::layout::LayoutContract + crate::Pod> core::ops::Deref for State<'info, T> {
+    type Target = T;
+
+    #[inline(always)]
+    fn deref(&self) -> &T {
+        &self.guard
+    }
+}
+
+/// A writable program-owned account whose state is held exclusively, from
+/// bind until the bound context is dropped.
+///
+/// `#[derive(Accounts)]` checks the writable flag, the owner and the layout
+/// once, takes the exclusive data borrow, and keeps it. The type implies
+/// `mut`. The handler reads and writes fields in place:
+///
+/// ```ignore
+/// #[derive(Accounts)]
+/// pub struct Increment<'info> {
+///     pub authority: Signer<'info>,
+///     #[account(seeds = [b"counter", authority.address().as_array()], bump = stored)]
+///     pub counter: StateMut<'info, Counter>,
+/// }
+///
+/// ctx.accounts.counter.count.checked_add_assign(1)?;
+/// ```
+///
+/// While the account is held, every other borrow of it is refused with
+/// `AccountBorrowFailed`: a second field over the same account does not
+/// bind, a remaining account that repeats it cannot be loaded, it cannot be
+/// closed, resized or migrated, and a CPI cannot name it. Two `StateMut`
+/// fields are therefore always two different accounts.
+///
+/// Three things the instruction may still do with a held account:
+///
+/// - **Sign or be read by a CPI.** [`lend`](Self::lend) hands the account to
+///   a closure for a CPI that names it read-only, which is how a PDA that
+///   stores state also signs. Nothing is released and nothing is checked
+///   again afterwards.
+/// - **Be written by a CPI.** [`lend_mut`](Self::lend_mut) releases the
+///   account for a CPI that names it writable, then takes it back and checks
+///   it is still the same layout under the same owner.
+/// - **Be closed.** `#[account(close = recipient)]` on the field closes the
+///   account after the handler returns `Ok`.
+///
+/// Declare the field [`Account`] and take a scoped `get_mut()` instead when
+/// the instruction resizes or migrates the account.
+pub struct StateMut<'info, T: crate::layout::LayoutContract + crate::Pod> {
+    guard: crate::borrow::RefMut<'info, T>,
+    view: &'info AccountView<'info>,
+}
+
+impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
+    /// Check the writable flag, the owner and the layout, then hold the
+    /// account for writing.
+    #[inline]
+    pub fn try_new(
+        view: &'info AccountView<'info>,
+        owner: &Address,
+    ) -> Result<Self, crate::error::ProgramError> {
+        view.check_writable()?;
+        view.check_owned_by(owner)?;
+        Ok(Self {
+            guard: view.load_mut::<T>()?,
+            view,
+        })
+    }
+
+    /// Hold an account whose writable flag, owner and layout were checked
+    /// moments ago.
+    ///
+    /// # Safety
+    ///
+    /// `view.check_loadable::<T>()` succeeded earlier in this instruction
+    /// and nothing has written, resized, closed or reassigned the account
+    /// since. The generated `bind()` calls this straight after the field's
+    /// validator, with no user code in between.
+    #[inline(always)]
+    pub unsafe fn hold_validated(
+        view: &'info AccountView<'info>,
+    ) -> Result<Self, crate::error::ProgramError> {
+        Ok(Self {
+            // SAFETY: this function's contract is `load_mut_prevalidated`'s.
+            guard: unsafe { view.load_mut_prevalidated::<T>()? },
+            view,
+        })
+    }
+
+    /// The underlying account view. A CPI that names it is refused while
+    /// this value is alive, outside [`lend`](Self::lend) and
+    /// [`lend_mut`](Self::lend_mut).
+    #[inline(always)]
+    pub fn as_account(&self) -> &'info AccountView<'info> {
+        self.view
+    }
+
+    /// The account address.
+    #[inline(always)]
+    pub fn address(&self) -> &Address {
+        self.view.address()
+    }
+
+    /// The account address. Same as [`address`](Self::address).
+    #[inline(always)]
+    pub fn key(&self) -> &Address {
+        self.view.address()
+    }
+
+    /// The account balance.
+    #[inline(always)]
+    pub fn lamports(&self) -> u64 {
+        self.view.lamports()
+    }
+
+    /// Lend the account to a CPI that names it read-only, and keep holding
+    /// it.
+    ///
+    /// The closure gets the account view to put in the CPI and the state to
+    /// read seeds and amounts from. The usual caller is a PDA that stores
+    /// state and also signs:
+    ///
+    /// ```ignore
+    /// ctx.accounts.vault.lend(|vault, state| {
+    ///     let bump = [state.bump];
+    ///     let seeds = hopper::seeds!(b"vault", owner.as_array(), &bump);
+    ///     Transfer { from, to, authority: vault, amount }
+    ///         .invoke_signed(&[hopper::cpi::Signer::from(&seeds)])
+    /// })?;
+    /// ctx.accounts.vault.paid_out.checked_add_assign(amount)?;
+    /// ```
+    ///
+    /// For the length of the closure the account reads as shared-borrowed
+    /// with no room for another borrow. A CPI may name it read-only. It
+    /// cannot be borrowed, closed or resized through any slot, and a CPI
+    /// that names it writable is refused. A callee cannot change an account
+    /// it is given read-only, so the hold resumes without a second check and
+    /// this call cannot fail on its own: it returns what the closure returns.
+    #[inline(always)]
+    pub fn lend<R>(&mut self, f: impl FnOnce(&'info AccountView<'info>, &T) -> R) -> R {
+        let view = self.view;
+        let state: *const T = self.guard.as_ptr();
+        // SAFETY: `state` is the pointer this hold validated. While the
+        // borrow is parked no mutable borrow of the account can begin, a
+        // callee cannot write an account it is passed read-only, and `self`
+        // is borrowed mutably, so nothing writes the bytes behind the shared
+        // reference while the closure holds it.
+        self.guard.lend_shared(|| f(view, unsafe { &*state }))
+    }
+
+    /// Release the account for a CPI that names it writable, then hold it
+    /// again.
+    ///
+    /// ```ignore
+    /// ctx.accounts.vault.lend_mut(|vault| {
+    ///     hopper::system::Transfer { from: payer, to: vault, lamports }.invoke()
+    /// })?;
+    /// ctx.accounts.vault.received.checked_add_assign(lamports)?;
+    /// ```
+    ///
+    /// Inside the closure the account is not borrowed at all, so the callee
+    /// may credit it and, when the callee is this program, rewrite it. When
+    /// the closure returns, the hold is taken back and the account is
+    /// checked again: same owner, and still a loadable `T`.
+    ///
+    /// If that fails, the transaction is aborted on the spot. A borrow of
+    /// the account that outlives the closure, or a callee that closed,
+    /// reassigned or re-laid-out the account, would leave this value pointing
+    /// at something that is no longer a `T`, and no handler code may run
+    /// against that. On chain an error return and an abort both fail the
+    /// transaction; the abort also covers a handler that would have ignored
+    /// the error. Off chain it is a panic.
+    #[inline]
+    pub fn lend_mut<R>(&mut self, f: impl FnOnce(&'info AccountView<'info>) -> R) -> R {
+        struct Reclaim<'g, 'info, T: crate::layout::LayoutContract + crate::Pod> {
+            held: &'g mut StateMut<'info, T>,
+            owner: Address,
+        }
+
+        impl<T: crate::layout::LayoutContract + crate::Pod> Drop for Reclaim<'_, '_, T> {
+            #[inline]
+            fn drop(&mut self) {
+                let view = self.held.view;
+                let intact = view.owned_by(&self.owner)
+                    && view.check_loadable::<T>().is_ok()
+                    && self.held.guard.resume().is_ok();
+                if !intact {
+                    // Whoever took the account in between owns its borrow
+                    // byte now, so this guard must not release it.
+                    self.held.guard.detach();
+                    hold_lost();
+                }
+            }
+        }
+
+        let view = self.view;
+        let owner = view.read_owner();
+        self.guard.suspend();
+        let _reclaim = Reclaim { held: self, owner };
+        f(view)
+    }
+}
+
+/// Abort: an account released with `lend_mut` could not be held again.
+#[cold]
+#[inline(never)]
+fn hold_lost() -> ! {
+    const MESSAGE: &str = "an account released with lend_mut came back borrowed, or no longer \
+                           holds the layout it was held as";
+    #[cfg(target_os = "solana")]
+    // SAFETY: the pointer and length describe a static string, which is all
+    // the syscall reads before it ends the transaction.
+    unsafe {
+        hopper_native::syscalls::sol_panic_(MESSAGE.as_ptr(), MESSAGE.len() as u64, 0, 0)
+    }
+    #[cfg(not(target_os = "solana"))]
+    panic!("{MESSAGE}");
+}
+
+impl<'info, T: crate::layout::LayoutContract + crate::Pod> core::ops::Deref for StateMut<'info, T> {
+    type Target = T;
+
+    #[inline(always)]
+    fn deref(&self) -> &T {
+        &self.guard
+    }
+}
+
+impl<'info, T: crate::layout::LayoutContract + crate::Pod> core::ops::DerefMut
+    for StateMut<'info, T>
+{
+    #[inline(always)]
+    fn deref_mut(&mut self) -> &mut T {
+        &mut self.guard
     }
 }
 
@@ -436,13 +860,27 @@ impl<'info, P: ProgramId> Clone for Program<'info, P> {
 impl<'info, P: ProgramId> Copy for Program<'info, P> {}
 
 impl<'info, P: ProgramId> Program<'info, P> {
+    /// Wrap an account already known to be the program `P`.
+    ///
+    /// # Safety
+    ///
+    /// The caller has checked that the account's address is `P::ID` and
+    /// that the account is executable.
+    #[inline(always)]
+    pub unsafe fn new_unchecked(view: &'info AccountView<'info>) -> Self {
+        Self {
+            inner: view,
+            _ty: PhantomData,
+        }
+    }
+
     /// Wrap with address-pin and executable-flag verification.
     #[inline]
     pub fn try_new(view: &'info AccountView<'info>) -> Result<Self, crate::error::ProgramError> {
         if view.address() != &P::ID {
             return Err(crate::error::ProgramError::IncorrectProgramId);
         }
-        if !view.executable() {
+        if !P::BUILTIN && !view.executable() {
             return Err(crate::error::ProgramError::InvalidAccountData);
         }
         Ok(Self {
@@ -804,12 +1242,42 @@ impl<'info, T: InterfaceAccountLayout> core::ops::Deref for InterfaceAccount<'in
 /// Solana programs most Hopper programs depend on.
 pub trait ProgramId: 'static {
     const ID: Address;
+
+    /// Whether the program is one of the runtime's builtins, whose account
+    /// is executable on every cluster for as long as the address exists.
+    /// `Program<'info, P>` then checks the address and does not read the
+    /// executable flag, which cannot be clear. False for every program
+    /// that is deployed, since a deployed program can be closed.
+    const BUILTIN: bool = false;
 }
 
 /// Solana System Program.
 pub struct SystemId;
 impl ProgramId for SystemId {
     const ID: Address = Address::new_from_array([0u8; 32]);
+    const BUILTIN: bool = true;
+}
+
+/// SPL Token, for `Program<'info, TokenId>`.
+pub struct TokenId;
+impl ProgramId for TokenId {
+    const ID: Address = crate::token::TOKEN_PROGRAM_ID;
+}
+
+/// Token-2022, for `Program<'info, Token2022Id>`.
+pub struct Token2022Id;
+impl ProgramId for Token2022Id {
+    const ID: Address = crate::token::TOKEN_2022_PROGRAM_ID;
+}
+
+/// Either token program, for `Interface<'info, TokenPrograms>`: the field
+/// accepts SPL Token or Token-2022 and nothing else.
+pub struct TokenPrograms;
+impl InterfaceSpec for TokenPrograms {
+    const IDS: &'static [Address] = &[
+        crate::token::TOKEN_PROGRAM_ID,
+        crate::token::TOKEN_2022_PROGRAM_ID,
+    ];
 }
 
 #[cfg(test)]
@@ -971,6 +1439,25 @@ mod resolver_tests {
         total_data_len: usize,
         owner: Address,
     ) -> (std::vec::Vec<u64>, AccountView<'static>) {
+        make_account_with_flag(total_data_len, owner, 1)
+    }
+
+    fn make_account_with_flag(
+        total_data_len: usize,
+        owner: Address,
+        is_writable: u8,
+    ) -> (std::vec::Vec<u64>, AccountView<'static>) {
+        make_account_at([0x44; 32], total_data_len, owner, is_writable)
+    }
+
+    /// An account at `address`. Two accounts a test holds at once need two
+    /// addresses: the host borrow registry tells accounts apart by address.
+    fn make_account_at(
+        address: [u8; 32],
+        total_data_len: usize,
+        owner: Address,
+        is_writable: u8,
+    ) -> (std::vec::Vec<u64>, AccountView<'static>) {
         let mut backing = std::vec![0u64; (RuntimeAccount::SIZE + total_data_len).div_ceil(8)];
         let raw = backing.as_mut_ptr() as *mut RuntimeAccount;
         // SAFETY: The test owns `backing`, writes one RuntimeAccount header,
@@ -979,10 +1466,10 @@ mod resolver_tests {
             raw.write(RuntimeAccount {
                 borrow_state: NOT_BORROWED,
                 is_signer: 1,
-                is_writable: 1,
+                is_writable,
                 executable: 0,
                 resize_delta: 0,
-                address: NativeAddress::new_from_array([0x44; 32]),
+                address: NativeAddress::new_from_array(address),
                 owner: NativeAddress::new_from_array(*owner.as_array()),
                 lamports: 42,
                 data_len: total_data_len as u64,
@@ -1014,6 +1501,511 @@ mod resolver_tests {
         assert!(account.load_validated::<VaultV1>().is_err());
         assert!(account.load_mut_validated::<VaultV1>().is_err());
         assert!(account.load::<VaultV2>().is_ok());
+    }
+
+    fn stamped_vault(is_writable: u8) -> (std::vec::Vec<u64>, AccountView<'static>) {
+        let (backing, account) = make_account_with_flag(VaultV1::SIZE, PROGRAM_A, is_writable);
+        crate::layout::init_header::<VaultV1>(&mut account.try_borrow_mut_ungated().unwrap())
+            .unwrap();
+        (backing, account)
+    }
+
+    #[test]
+    fn held_state_reads_in_place_and_refuses_every_change_to_the_account() {
+        let (_backing, account) = stamped_vault(1);
+        account.load_mut::<VaultV1>().unwrap().balance = 9u64.to_le_bytes();
+
+        // The owner and the layout are checked before anything is held.
+        assert!(State::<VaultV1>::try_new(&account, &OTHER_PROGRAM).is_err());
+        assert!(State::<VaultV2>::try_new(&account, &PROGRAM_A).is_err());
+        assert!(account.check_borrow_mut().is_ok());
+
+        {
+            let held = State::<VaultV1>::try_new(&account, &PROGRAM_A).unwrap();
+            assert_eq!(held.balance, 9u64.to_le_bytes());
+            assert_eq!(held.address(), account.address());
+            assert_eq!(held.key(), account.address());
+            assert_eq!(held.lamports(), 42);
+            assert!(core::ptr::eq(held.as_account(), &account));
+
+            // Readers share, and a CPI may name the account read-only.
+            let second = State::<VaultV1>::try_new(&account, &PROGRAM_A).unwrap();
+            assert_eq!(second.balance, held.balance);
+            assert!(account.load::<VaultV1>().is_ok());
+            assert!(account.check_borrow().is_ok());
+
+            // Nothing may write, resize or close it while it is held.
+            assert!(account.load_mut::<VaultV1>().is_err());
+            assert!(StateMut::<VaultV1>::try_new(&account, &PROGRAM_A).is_err());
+            assert_eq!(
+                account.check_borrow_mut(),
+                Err(crate::ProgramError::AccountBorrowFailed)
+            );
+            assert_eq!(
+                account.resize(VaultV2::SIZE),
+                Err(crate::ProgramError::AccountBorrowFailed)
+            );
+            assert_eq!(
+                account.close(),
+                Err(crate::ProgramError::AccountBorrowFailed)
+            );
+        }
+        assert!(account.check_borrow_mut().is_ok());
+    }
+
+    /// A layout that declares seeds: eight bytes of fields, then the block
+    /// with a 32-byte seed and the bump.
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct Tally {
+        count: [u8; 8],
+    }
+    // SAFETY: repr(C), one byte-array field, every bit pattern valid,
+    // align 1, no padding.
+    unsafe impl crate::Zeroable for Tally {}
+    // SAFETY: as above.
+    unsafe impl crate::Pod for Tally {}
+    impl crate::field_map::FieldMap for Tally {
+        const FIELDS: &'static [crate::field_map::FieldInfo] = &[];
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct TallySeeds {
+        owner: [u8; 32],
+        bump: u8,
+    }
+    // SAFETY: repr(C), byte-array and byte fields, every bit pattern valid,
+    // align 1, no padding.
+    unsafe impl crate::Zeroable for TallySeeds {}
+    // SAFETY: as above.
+    unsafe impl crate::Pod for TallySeeds {}
+
+    const TALLY_BLOCK: usize = HopperHeader::SIZE + 8;
+    // SAFETY: `TallySeeds` is 33 bytes of alignment 1 ending in the bump,
+    // the block ends at `Tally::SIZE`, starts where the 8 bytes of fields
+    // end, and the one stored part is its first 32 bytes.
+    unsafe impl crate::layout::StoredSeeds for Tally {
+        type Seeds = TallySeeds;
+        const SEEDS_OFFSET: usize = TALLY_BLOCK;
+        const CANONICAL_BUMP: bool = true;
+        const PARTS: &'static [crate::layout::SeedPart] = &[
+            crate::layout::SeedPart::Fixed(b"tally"),
+            crate::layout::SeedPart::Stored {
+                offset: TALLY_BLOCK,
+                len: 32,
+            },
+        ];
+    }
+    impl LayoutContract for Tally {
+        const DISC: u8 = crate::layout::SEEDED_DISC;
+        const VERSION: u8 = 1;
+        const LAYOUT_ID: [u8; 8] = [0x7a; 8];
+        const SIZE: usize = TALLY_BLOCK + 33;
+        const SEED_PARTS: &'static [crate::layout::SeedPart] =
+            <Tally as crate::layout::StoredSeeds>::PARTS;
+        const SEED_BLOCK: (usize, usize) = (TALLY_BLOCK, 33);
+    }
+
+    /// An account as `init` leaves it for `owner`: header, zeroed fields,
+    /// the seed and the bump in the block.
+    fn tally_of(owner: u8, count: u64) -> (std::vec::Vec<u64>, AccountView<'static>) {
+        let (backing, account) = make_account_at([0x50 + owner; 32], Tally::SIZE, PROGRAM_A, 1);
+        {
+            let mut data = account.try_borrow_mut_ungated().unwrap();
+            crate::layout::write_header_with_epoch(
+                &mut data,
+                Tally::DISC,
+                Tally::VERSION,
+                &Tally::LAYOUT_ID,
+                Tally::SCHEMA_EPOCH,
+            )
+            .unwrap();
+            data[16..24].copy_from_slice(&count.to_le_bytes());
+            data[TALLY_BLOCK..TALLY_BLOCK + 32].copy_from_slice(&[owner; 32]);
+            data[TALLY_BLOCK + 32] = 250 + owner;
+        }
+        (backing, account)
+    }
+
+    /// The seeds an account was created at are read through `seeds()`. The
+    /// layout struct ends where the block starts, so assigning or swapping
+    /// whole states moves the fields and leaves each account its own seeds.
+    #[test]
+    fn a_mutable_hold_reads_the_seed_block_and_cannot_reach_it() {
+        let (_a, first) = tally_of(1, 10);
+        let (_b, second) = tally_of(2, 20);
+        let mut held_first = StateMut::<Tally>::try_new(&first, &PROGRAM_A).unwrap();
+        let mut held_second = StateMut::<Tally>::try_new(&second, &PROGRAM_A).unwrap();
+
+        assert_eq!(held_first.seeds().unwrap().owner, [1; 32]);
+        assert_eq!(held_first.seeds().unwrap().bump, 251);
+        assert_eq!(held_second.seeds().unwrap().owner, [2; 32]);
+        assert_eq!(held_second.seeds().unwrap().bump, 252);
+
+        // Everything safe code can do to the two states as wholes.
+        core::mem::swap(&mut *held_first, &mut *held_second);
+        assert_eq!(held_first.count, 20u64.to_le_bytes());
+        assert_eq!(held_second.count, 10u64.to_le_bytes());
+        *held_first = *held_second;
+        assert_eq!(held_first.count, 10u64.to_le_bytes());
+
+        // Each account still stores the seeds of its own address.
+        assert_eq!(held_first.seeds().unwrap().owner, [1; 32]);
+        assert_eq!(held_first.seeds().unwrap().bump, 251);
+        assert_eq!(held_second.seeds().unwrap().owner, [2; 32]);
+        assert_eq!(held_second.seeds().unwrap().bump, 252);
+        drop(held_first);
+        drop(held_second);
+
+        let data = first.try_borrow().unwrap();
+        assert_eq!(&data[TALLY_BLOCK..TALLY_BLOCK + 32], &[1; 32]);
+        assert_eq!(data[TALLY_BLOCK + 32], 251);
+    }
+
+    /// The same read through an account that is not held, as a guard, and
+    /// through a shared hold. A scoped mutable borrow covers the fields only.
+    #[test]
+    fn the_seed_block_is_read_through_every_typed_wrapper() {
+        let (_backing, account) = tally_of(3, 7);
+
+        let bound = Account::<Tally>::try_new(&account, &PROGRAM_A).unwrap();
+        {
+            let seeds = bound.seeds().unwrap();
+            assert_eq!(seeds.owner, [3; 32]);
+            assert_eq!(seeds.bump, 253);
+            // A shared borrow is held while the guard lives.
+            assert!(bound.get_mut().is_err());
+        }
+        {
+            let mut fields = bound.get_mut().unwrap();
+            *fields = Tally { count: [0xFF; 8] };
+            // The block cannot be read under a mutable borrow of the data.
+            assert!(bound.seeds().is_err());
+        }
+        assert_eq!(bound.seeds().unwrap().owner, [3; 32]);
+        assert_eq!(bound.seeds().unwrap().bump, 253);
+
+        let held = State::<Tally>::try_new(&account, &PROGRAM_A).unwrap();
+        assert_eq!(held.seeds().unwrap().owner, [3; 32]);
+        assert_eq!(held.count, [0xFF; 8]);
+    }
+
+    /// An account that is not this layout, or is too short to hold the
+    /// block, has no seeds to read.
+    #[test]
+    fn stored_seeds_are_read_only_from_an_account_of_the_layout() {
+        let (_backing, vault) = stamped_vault(1);
+        assert!(vault.stored_seeds::<Tally>().is_err());
+
+        let (_short, short) = make_account(Tally::SIZE - 1, PROGRAM_A);
+        {
+            let mut data = short.try_borrow_mut_ungated().unwrap();
+            crate::layout::write_header_with_epoch(
+                &mut data,
+                Tally::DISC,
+                Tally::VERSION,
+                &Tally::LAYOUT_ID,
+                Tally::SCHEMA_EPOCH,
+            )
+            .unwrap();
+        }
+        assert!(short.stored_seeds::<Tally>().is_err());
+        assert!(StateMut::<Tally>::try_new(&short, &PROGRAM_A).is_err());
+    }
+
+    /// The bump is the last byte of the layout, so a truncation that reaches
+    /// the block takes it first. An account whose block was cut off and grew
+    /// back with zeros still has its header, and its seeds are refused
+    /// through every wrapper instead of being read as zeros.
+    #[test]
+    fn a_seed_block_that_was_cut_off_and_grew_back_is_refused() {
+        for cut in [
+            TALLY_BLOCK,
+            TALLY_BLOCK + 1,
+            TALLY_BLOCK + 31,
+            TALLY_BLOCK + 32,
+        ] {
+            let (_backing, account) = tally_of(4, 1);
+            account.try_borrow_mut_ungated().unwrap()[cut..].fill(0);
+
+            assert!(matches!(
+                account.stored_seeds::<Tally>(),
+                Err(crate::ProgramError::InvalidSeeds)
+            ));
+            let bound = Account::<Tally>::try_new(&account, &PROGRAM_A).unwrap();
+            assert!(matches!(
+                bound.seeds(),
+                Err(crate::ProgramError::InvalidSeeds)
+            ));
+            {
+                let held = State::<Tally>::try_new(&account, &PROGRAM_A).unwrap();
+                assert!(matches!(
+                    held.seeds(),
+                    Err(crate::ProgramError::InvalidSeeds)
+                ));
+            }
+            let held = StateMut::<Tally>::try_new(&account, &PROGRAM_A).unwrap();
+            assert!(matches!(
+                held.seeds(),
+                Err(crate::ProgramError::InvalidSeeds)
+            ));
+        }
+    }
+
+    /// The routes that would bring a cut-off bump back around seeds that
+    /// were cleared in between: shrink to the block, grow to one byte short
+    /// with a zero-fill, then grow the last byte without one. A shrink
+    /// zeroes what it cuts off, so the bump is gone when the byte returns,
+    /// and the seeds are refused.
+    #[test]
+    fn a_bump_that_was_cut_off_does_not_come_back() {
+        for raw_shrink in [false, true] {
+            let (_backing, account) = tally_of(5, 1);
+            if raw_shrink {
+                account.resize_raw(TALLY_BLOCK).unwrap();
+            } else {
+                account.resize(TALLY_BLOCK).unwrap();
+            }
+            account.resize(Tally::SIZE - 1).unwrap();
+            account.resize_raw(Tally::SIZE).unwrap();
+            assert_eq!(
+                account.try_borrow().unwrap()[TALLY_BLOCK..],
+                [0u8; 33],
+                "raw shrink: {raw_shrink}"
+            );
+            assert!(matches!(
+                account.stored_seeds::<Tally>(),
+                Err(crate::ProgramError::InvalidSeeds)
+            ));
+        }
+
+        // The same with the seeds cleared by `zero_appended` under a length
+        // that reaches into the block.
+        let (_backing, account) = tally_of(3, 1);
+        account.resize(Tally::SIZE - 1).unwrap();
+        account.zero_appended(TALLY_BLOCK).unwrap();
+        account.resize_raw(Tally::SIZE).unwrap();
+        assert!(matches!(
+            account.stored_seeds::<Tally>(),
+            Err(crate::ProgramError::InvalidSeeds)
+        ));
+        assert!(matches!(
+            Account::<Tally>::try_new(&account, &PROGRAM_A)
+                .unwrap()
+                .seeds(),
+            Err(crate::ProgramError::InvalidSeeds)
+        ));
+    }
+
+    #[test]
+    fn held_state_mut_writes_in_place_and_admits_no_second_borrow() {
+        let (_backing, account) = stamped_vault(1);
+
+        assert!(StateMut::<VaultV1>::try_new(&account, &OTHER_PROGRAM).is_err());
+        assert!(StateMut::<VaultV2>::try_new(&account, &PROGRAM_A).is_err());
+        assert!(account.check_borrow_mut().is_ok());
+
+        {
+            let mut held = StateMut::<VaultV1>::try_new(&account, &PROGRAM_A).unwrap();
+            held.balance = 31u64.to_le_bytes();
+            assert_eq!(held.balance, 31u64.to_le_bytes());
+            assert_eq!(held.address(), account.address());
+            assert_eq!(held.key(), account.address());
+            assert_eq!(held.lamports(), 42);
+            assert!(core::ptr::eq(held.as_account(), &account));
+
+            // No second borrow of any kind, so no CPI can name it either.
+            assert!(account.load::<VaultV1>().is_err());
+            assert!(account.load_mut::<VaultV1>().is_err());
+            assert!(State::<VaultV1>::try_new(&account, &PROGRAM_A).is_err());
+            assert!(StateMut::<VaultV1>::try_new(&account, &PROGRAM_A).is_err());
+            assert_eq!(
+                account.check_borrow(),
+                Err(crate::ProgramError::AccountBorrowFailed)
+            );
+            assert_eq!(
+                account.resize(VaultV2::SIZE),
+                Err(crate::ProgramError::AccountBorrowFailed)
+            );
+            assert_eq!(
+                account.close(),
+                Err(crate::ProgramError::AccountBorrowFailed)
+            );
+        }
+
+        // Dropping the value releases the account, and the write is in it.
+        assert_eq!(
+            account.load::<VaultV1>().unwrap().balance,
+            31u64.to_le_bytes()
+        );
+        assert!(account.check_borrow_mut().is_ok());
+    }
+
+    #[test]
+    fn state_mut_requires_the_writable_flag() {
+        let (_backing, account) = stamped_vault(0);
+        assert!(StateMut::<VaultV1>::try_new(&account, &PROGRAM_A).is_err());
+        // Reading a read-only account is fine.
+        assert!(State::<VaultV1>::try_new(&account, &PROGRAM_A).is_ok());
+    }
+
+    #[test]
+    fn hold_validated_takes_the_borrow_a_checked_load_would() {
+        let (_backing, account) = stamped_vault(1);
+
+        account.check_loadable::<VaultV1>().unwrap();
+        {
+            // SAFETY: `check_loadable::<VaultV1>` passed on the line above
+            // and nothing has touched the account since.
+            let mut held = unsafe { StateMut::<VaultV1>::hold_validated(&account) }.unwrap();
+            held.balance = 5u64.to_le_bytes();
+            // SAFETY: as above; the write went through the typed view and
+            // left the header alone. The call is refused before it projects.
+            assert!(unsafe { State::<VaultV1>::hold_validated(&account) }.is_err());
+            assert!(account.load::<VaultV1>().is_err());
+        }
+
+        account.check_loadable::<VaultV1>().unwrap();
+        {
+            // SAFETY: `check_loadable::<VaultV1>` passed on the line above
+            // and nothing has touched the account since.
+            let first = unsafe { State::<VaultV1>::hold_validated(&account) }.unwrap();
+            // SAFETY: as above; a shared hold changes no account data.
+            let second = unsafe { State::<VaultV1>::hold_validated(&account) }.unwrap();
+            assert_eq!(first.balance, 5u64.to_le_bytes());
+            assert_eq!(second.balance, 5u64.to_le_bytes());
+            // SAFETY: as above. The call is refused before it projects.
+            assert!(unsafe { StateMut::<VaultV1>::hold_validated(&account) }.is_err());
+        }
+        assert!(account.check_borrow_mut().is_ok());
+    }
+
+    #[test]
+    fn lend_admits_a_read_only_cpi_and_nothing_else() {
+        let (_backing, account) = stamped_vault(1);
+        let mut held = StateMut::<VaultV1>::try_new(&account, &PROGRAM_A).unwrap();
+        held.balance = 7u64.to_le_bytes();
+
+        let seen = held.lend(|view, state| {
+            assert!(core::ptr::eq(view, &account));
+            assert_eq!(state.balance, 7u64.to_le_bytes());
+            // The test a CPI runs on a read-only account passes.
+            assert!(view.check_borrow().is_ok());
+            // The test it runs on a writable account does not.
+            assert_eq!(
+                view.check_borrow_mut(),
+                Err(crate::ProgramError::AccountBorrowFailed)
+            );
+            // No borrow of either kind can be added, through any view.
+            assert!(view.load::<VaultV1>().is_err());
+            assert!(view.load_mut::<VaultV1>().is_err());
+            assert!(view.try_borrow().is_err());
+            assert!(State::<VaultV1>::try_new(view, &PROGRAM_A).is_err());
+            assert!(StateMut::<VaultV1>::try_new(view, &PROGRAM_A).is_err());
+            assert_eq!(
+                view.resize(VaultV2::SIZE),
+                Err(crate::ProgramError::AccountBorrowFailed)
+            );
+            assert_eq!(view.close(), Err(crate::ProgramError::AccountBorrowFailed));
+            u64::from_le_bytes(state.balance) + 2
+        });
+        assert_eq!(seen, 9);
+
+        // The hold is exclusive again, with no second check and no gap.
+        assert_eq!(
+            account.check_borrow(),
+            Err(crate::ProgramError::AccountBorrowFailed)
+        );
+        held.balance = 8u64.to_le_bytes();
+        // Lending twice in a row works the same.
+        assert_eq!(held.lend(|_, state| state.balance), 8u64.to_le_bytes());
+        drop(held);
+        assert!(account.check_borrow_mut().is_ok());
+        assert_eq!(
+            account.load::<VaultV1>().unwrap().balance,
+            8u64.to_le_bytes()
+        );
+    }
+
+    #[test]
+    fn lend_mut_releases_for_a_writable_cpi_and_holds_again() {
+        let (_backing, account) = stamped_vault(1);
+        let mut held = StateMut::<VaultV1>::try_new(&account, &PROGRAM_A).unwrap();
+        held.balance = 1u64.to_le_bytes();
+
+        let credited = held.lend_mut(|view| {
+            // The test a CPI runs on a writable account passes.
+            assert!(view.check_borrow_mut().is_ok());
+            // What a callee may do: credit the account, and when it is this
+            // program, write its data under a borrow it gives back.
+            view.set_lamports(view.lamports() + 58).unwrap();
+            view.load_mut::<VaultV1>().unwrap().balance = 99u64.to_le_bytes();
+            58u64
+        });
+        assert_eq!(credited, 58);
+
+        assert_eq!(
+            account.check_borrow(),
+            Err(crate::ProgramError::AccountBorrowFailed)
+        );
+        assert_eq!(held.balance, 99u64.to_le_bytes());
+        assert_eq!(held.lamports(), 100);
+        held.balance = 100u64.to_le_bytes();
+        drop(held);
+        assert!(account.check_borrow_mut().is_ok());
+        assert_eq!(
+            account.load::<VaultV1>().unwrap().balance,
+            100u64.to_le_bytes()
+        );
+    }
+
+    #[test]
+    fn a_borrow_that_outlives_lend_mut_ends_the_instruction_and_stays_intact() {
+        let (_backing, account) = stamped_vault(1);
+        let mut stash = None;
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut held = StateMut::<VaultV1>::try_new(&account, &PROGRAM_A).unwrap();
+            held.lend_mut(|view| {
+                stash = Some(view.load::<VaultV1>().unwrap());
+            });
+        }));
+        assert!(outcome.is_err());
+
+        // The lost hold released nothing: the borrow that displaced it still
+        // stands, and ends when its own guard is dropped.
+        assert!(account.check_borrow().is_ok());
+        assert_eq!(
+            account.check_borrow_mut(),
+            Err(crate::ProgramError::AccountBorrowFailed)
+        );
+        assert!(account.load_mut::<VaultV1>().is_err());
+        drop(stash);
+        assert!(account.check_borrow_mut().is_ok());
+        assert!(account.load_mut::<VaultV1>().is_ok());
+    }
+
+    #[test]
+    #[should_panic(expected = "released with lend_mut")]
+    fn lend_mut_ends_the_instruction_when_the_layout_is_gone() {
+        let (_backing, account) = stamped_vault(1);
+        let mut held = StateMut::<VaultV1>::try_new(&account, &PROGRAM_A).unwrap();
+        held.lend_mut(|view| {
+            let mut data = view.try_borrow_mut().unwrap();
+            data[0] = !data[0];
+        });
+    }
+
+    #[test]
+    #[should_panic(expected = "released with lend_mut")]
+    fn lend_mut_ends_the_instruction_when_the_owner_changed() {
+        let (_backing, account) = stamped_vault(1);
+        let mut held = StateMut::<VaultV1>::try_new(&account, &PROGRAM_A).unwrap();
+        held.lend_mut(|view| {
+            // SAFETY: the account is writable and not borrowed inside the
+            // closure; the reassignment stands in for what a callee did.
+            unsafe { view.assign(&OTHER_PROGRAM) };
+        });
     }
 
     #[test]

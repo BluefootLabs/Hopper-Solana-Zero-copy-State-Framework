@@ -404,18 +404,20 @@ pub fn cmd_manager_accounts_read(args: &[String]) {
     }
     let disc = info.data[0];
     println!("disc     : 0x{:02x}", disc);
-    match layout_name_by_disc(&manifest_json, disc) {
-        Some(name) => println!("layout   : {name}"),
-        None => println!("layout   : (no match in manifest for disc 0x{:02x})", disc),
-    }
+    // The header is disc, version, two flag bytes, the fingerprint at
+    // bytes 4 to 12, and the schema epoch.
     let (version, layout_id) = if info.data.len() >= 16 {
         let ver = info.data[1];
         let mut id = [0u8; 8];
-        id.copy_from_slice(&info.data[8..16]);
+        id.copy_from_slice(&info.data[4..12]);
         (Some(ver), Some(id))
     } else {
         (None, None)
     };
+    match layout_name_for(&manifest_json, disc, layout_id) {
+        Some(name) => println!("layout   : {name}"),
+        None => println!("layout   : (no match in manifest for disc 0x{:02x})", disc),
+    }
     if let Some(v) = version {
         println!("version  : {v}");
     }
@@ -427,14 +429,32 @@ pub fn cmd_manager_accounts_read(args: &[String]) {
     }
 }
 
-fn layout_name_by_disc(manifest_json: &str, disc: u8) -> Option<String> {
+/// The layout an account is, by its header fingerprint when a layout in
+/// the manifest has it, and by its discriminator otherwise. Layouts that
+/// declare seeds all carry one discriminator, so the byte names a layout
+/// only when a single layout in the manifest has it.
+fn layout_name_for(manifest_json: &str, disc: u8, layout_id: Option<[u8; 8]>) -> Option<String> {
     let v: serde_json::Value = serde_json::from_str(manifest_json).ok()?;
     let layouts = v.get("layouts")?.as_array()?;
-    for l in layouts {
-        let d = l.get("disc").and_then(|x| x.as_u64())? as u8;
-        if d == disc {
-            return l.get("name").and_then(|x| x.as_str()).map(String::from);
+    let name = |l: &serde_json::Value| l.get("name").and_then(|x| x.as_str()).map(String::from);
+    let with_disc: Vec<&serde_json::Value> = layouts
+        .iter()
+        .filter(|l| l.get("disc").and_then(|x| x.as_u64()) == Some(u64::from(disc)))
+        .collect();
+    if let Some(id) = layout_id {
+        let hex: String = id.iter().map(|b| format!("{:02x}", b)).collect();
+        let by_fingerprint = with_disc.iter().find(|l| {
+            l.get("layoutId")
+                .or_else(|| l.get("layout_id"))
+                .and_then(|x| x.as_str())
+                .is_some_and(|stored| stored.eq_ignore_ascii_case(&hex))
+        });
+        if let Some(l) = by_fingerprint {
+            return name(l);
         }
     }
-    None
+    if disc == hopper_schema::SEEDED_DISC && with_disc.len() > 1 {
+        return None;
+    }
+    with_disc.first().and_then(|l| name(l))
 }
