@@ -51,9 +51,310 @@ that passes no pointer gets the earlier walk over the account records.
 `lazy_deserialize_with_instruction_data` is available in every build for code
 that constructs a `LazyContext` by hand.
 
+`#[program(profile = "tiny")]` needs no source change. A program that invokes
+`hopper_exact_entrypoint!` by hand writes each arm as
+`(disc, floor, bound, helper)`, where `floor` is the fewest accounts the
+instruction can run with, and declares each helper as
+`unsafe fn(&Address, &[AccountView], &[u8]) -> u64`. The helper builds its own
+`Context` from those three arguments. A transaction with fewer accounts than
+the floor is refused with `NotEnoughAccountKeys` before the helper runs.
+
+A typed account field can now be held for the whole handler. Nothing has to
+change: `Account<'info, T>` with `get()` and `get_mut()` works as before. To
+read or write fields directly, change the field type and drop the load:
+
+```rust
+#[derive(Accounts)]
+pub struct Increment<'info> {
+    pub authority: Signer<'info>,
+    #[account(has_one = authority)]          // `StateMut` implies `mut`
+    pub counter: StateMut<'info, Counter>,   // was Account<'info, Counter>
+    pub limits: State<'info, Limits>,        // read-only
+}
+
+ctx.accounts.counter.count.checked_add_assign(1)?;   // was get_mut()?.count...
+```
+
+A held account is validated once, at bind, and stays borrowed until the
+handler returns. Three things it can still do:
+
+- **Sign or be read by a CPI.** `ctx.accounts.vault.lend(|vault, state| ..)`
+  lends it to a CPI that names it read-only. `ctx.sign_as_vault(|vault, state,
+  signers| ..)` is the same loan plus the signer built from the field's own
+  `seeds` and `bump`.
+- **Be written by a CPI.** `ctx.accounts.vault.lend_mut(|vault| ..)` releases
+  it for a CPI that names it writable, then holds it again and checks the
+  owner and the layout. A failed check aborts the transaction.
+- **Be closed.** `close = recipient` on the field closes it after the handler
+  returns `Ok`. A held field has no `close_<field>()` accessor.
+
+Outside those, a CPI that names a held account fails with
+`AccountBorrowFailed`. Keep `Account<'info, T>` for an account the instruction
+resizes, migrates, or creates. The derive turns those attributes on a held
+field, `close` on a `State` field, and `#[receipt]` on a context with a
+`StateMut` field, into compile errors. The generated `<field>_load_mut()`
+accessor of a `StateMut` field is refused at run time for the same reason;
+use the field.
+
+Every field that declares `seeds` and `bump` under the program gains
+`ctx.sign_as_<field>(..)`. The seeds are evaluated the way the address check
+evaluates them, so a hand-written `hopper::seeds!(..)` for the same PDA can be
+deleted.
+
+A handler may return a value. `-> Result<u64, ProgramError>` publishes the
+`Ok` value as return data and adds `returns` to the handler's manifest row;
+`ProgramResult` handlers are unchanged.
+
+`#[hopper::error_code]` enums accept `#[msg("..")]` and expose
+`ERROR_DESCRIPTORS`. List the enum under `errors = [..]` in
+`hopper::program_manifest!` and its names, codes, and messages reach the
+manifest, the Anchor IDL projection, and the generated TypeScript client.
+
+Two manifest structs grew a field. Code that builds them with a struct
+literal adds the new one: `returns: None` on
+`hopper_schema::InstructionDescriptor` and `errors: &[]` on
+`hopper_schema::ProgramManifest`. A manifest with neither a returning handler
+nor a listed error renders the same JSON as before.
+
+`hopper::sysvar::Rent::minimum_balance` and `CachedRent::exempt_min` give
+the same figures as before for the two thresholds clusters have stored,
+`1.0` and `2.0`. Any other threshold used to be rounded up to a whole
+number of years, so `2.5` gave three times the base. Now one below `2.0` is
+charged as `2.0`, and one above it asks for `u64::MAX`, which no account
+meets, so a creation under it fails instead of underfunding. No cluster has
+held another, and SIMD-0194 fixed the value at `1.0`. On a private cluster
+with a threshold above `2.0`, quote the balance with `rent = <expr>`.
+Rounding in the program cost at least 200 bytes in every program that
+creates an account.
+
 Consult the [network baseline](SOLANA_NETWORK_BASELINE.md) before enabling optional
 syscalls. Recorded BLAKE3 failures, unavailable modular exponentiation and the
 EpochSchedule discrepancy remain distinct from successful fixture execution.
+
+### Token accounts created by `init`
+
+A field with `init` or `init_if_needed` and `token::`, `mint::` or
+`associated_token::` constraints now creates the account. Before 0.6 that
+combination did not compile, so no existing program changes meaning.
+
+A hand-written sequence such as
+
+```rust
+hopper::system::CreateAccount { from, to, lamports, space: 165, owner: &TOKEN_PROGRAM_ID }.invoke()?;
+InitializeAccount3 { account, mint, owner }.invoke()?;
+```
+
+becomes `#[account(init, payer = .., token::mint = .., token::authority = ..)]`
+on the field, and the context creates the account when it binds. The
+generated form also creates an address that already holds lamports, sizes a
+Token-2022 account from its mint, and refuses a program that is not a token
+program.
+
+Token, mint, associated-token and extension constraints accept a sibling
+field's name where they took an address expression. `token::mint = mint`
+means what `token::mint = *mint.address()` did, and the expression form
+still compiles. `hopper::prelude` gains `TokenId`, `Token2022Id`,
+`AssociatedTokenId` and `TokenPrograms`.
+
+### `init` creates the account when the context binds
+
+An `init` or `init_if_needed` field is created inside `bind`, after the
+context is validated and before your handler runs. That is what Anchor
+does, and it covers hand-written dispatch that calls `bind` too.
+
+`ctx.init_<field>()` still compiles. It does nothing now and is
+deprecated, so the compiler points at every call. Delete them. A handler
+whose only line was that call becomes `Ok(())`:
+
+```rust
+#[instruction(0)]
+pub fn open(_ctx: Ctx<Open>, _id: u64) -> ProgramResult {
+    Ok(())
+}
+```
+
+Two things move with it. An `init` field that already holds data is
+refused with `AccountAlreadyInitialized` when the context is validated,
+every `init` field, where the refusal used to come from the helper call.
+And a `validate` hook on the context runs after the creation.
+
+If a handler created the account on some paths only, or has work that must
+come first, write `manual` on the field, or `manual_lifecycle` on the
+context for all of them, and keep calling `ctx.init_<field>()`.
+`init_<field>_with(..)` writes the first values as before; on a field
+created at bind it only writes them.
+
+### Shorter layouts and contexts
+
+None of these is required. The longer forms still compile.
+
+A layout can be a plain struct. Without a `#[repr(..)]` the state macro
+adds `#[repr(C)]`, `Clone` and `Copy`, and stores `u16` to `u128`, `i16` to
+`i128` and `bool` as their wire types. The fingerprint and the manifest are
+the ones the written-out layout has.
+
+```rust
+#[account(seeds = [SEED, authority: Address])]
+pub struct Counter {
+    pub count: u64,
+}
+```
+
+`seeds = [..]` on a typed account with no `bump` checks the address with
+what the layout keeps: the stored seeds when it declares them, one hash
+with its `#[bump]` byte otherwise. `seeds::stored` and `bump = stored` say
+the same thing and still work. A layout that keeps neither is a compile
+error that says what to add.
+
+`hopper::nostd_runtime!()` is the no-allocator and panic-handler pair in
+one line, compiled for the chain target only. `#[program]` no longer leaves
+dead-code warnings in a host build, so `#![allow(dead_code)]` can go.
+
+An argument written `_id` in a handler is the argument `id` in the
+manifest, in generated clients and when it is matched with the context's
+`#[instruction(id: u64)]`. A program whose handlers already had arguments
+with a leading underscore publishes them without it, so regenerate its
+clients.
+
+### Calls generated from a manifest
+
+`declare_program!` keeps the instruction builders it had. It adds a `cpi`
+module, an optional `id = "<address>"` argument, and, when an address is
+known, `ID` and `Id`. A hand-built `InstructionView` followed by
+`read_return_exact` becomes one `cpi::<Instruction> { .. }.invoke()?`.
+
+### Compute limits
+
+`#[instruction(N, cu = <units>)]` publishes a measured cost. Generated
+TypeScript and Rust clients for an instruction with one gain `*_CU_LIMIT`
+and `v1Limits` / `v1_limits`. If your client sends version 1 transactions,
+put the limits in the message header. The `ComputeBudget` instruction that
+`create<Name>InstructionWithBudget` and `<name>_ix_with_budget` prepend is
+ignored there.
+
+### The memory builtins under sBPF v3
+
+A program with the `builtins` feature did not link as sBPF v3, which
+cargo-build-sbf 4.4 builds by default. It does now. Nothing changes for
+sBPF v0 to v2.
+
+### Seeds declared on a layout
+
+Nothing changes for a layout that declares no seeds. Its fingerprint and
+its discriminator are the ones it had.
+
+`seeds = [..]` on a layout is new, and it is a different layout from the
+same fields without it. The fingerprint includes which seeds are stored
+and the bytes of the constant ones, the discriminator is the reserved
+`0x5D`, and the account is longer by the stored seeds and one byte for the
+bump. Existing accounts do not load as the seeded layout, and a
+`migrate(from = Old, ..)` into it is refused unless `Old` declares the same
+seeds, because an account created some other way is not at the address the
+seeds derive. An `any_bump` layout does not migrate into one without
+`any_bump` either. To adopt stored seeds for accounts that already exist,
+keep hashing them with `bump = stored` and create new accounts under the
+seeded layout.
+
+A compact layout can no longer use discriminator `0x5D`, and neither can a
+`hopper_layout!` layout. Both fail to compile, and the compact initializers
+and loaders return `InvalidAccountData` for a hand-written `CompactLayout`
+that claims the byte. If you already deployed accounts with it, you cannot
+change their first byte. Build with `legacy-disc-5d`:
+
+```toml
+hopper = { version = "0.6", features = ["legacy-disc-5d"] }
+```
+
+That hands the byte back and turns off `seeds = [..]` on layouts for the
+program. A seeded account is trusted because nothing else can carry its
+first byte, so a program gets one or the other.
+
+A layout with a header and no seeds keeps `0x5D` if it has it, chosen or
+derived. Its fingerprint tells it apart. It loses one thing:
+`hopper_core::migrate::migrate_append` works from raw ids and refuses the
+byte. `migrate_layout` takes it.
+
+Tools that pair account types by discriminator pair the `0x5D` rows by
+name and fingerprint. `diff_registries` and `diff_descriptors_vs_registry`
+match on the name hash for that byte, on the fingerprint when two layouts
+share a name, and report `Breaking` when they cannot tell.
+`ProgramManifestView::find_account_type` looks a row up by name. The
+Anchor IDL names a headered layout under `0x5D` by its first twelve header
+bytes, the Codama projection adds them as `discriminatorPrefix`, and the
+CLI matches on the fingerprint.
+
+### A shrink zeroes what it cuts off
+
+`resize` and `resize_raw` now zero the bytes between the new length and
+the old one before the length drops. Bytes cut off in an instruction used
+to stay in the buffer, and a `resize_raw` back up exposed them again. If
+you relied on that to get data back after a shrink, keep the length where
+it is instead. Growth is unchanged: `resize` zeroes it and `resize_raw`
+does not.
+
+`LayoutContract` gains `SEED_PARTS`, `SEED_BLOCK` and `SEEDS_ANY_BUMP`, with
+defaults for a layout that declares no seeds. A hand-written implementation
+does not need to set them. `StoredSeeds` is an `unsafe trait`. Use the
+state macro to implement it.
+
+### The account table is on by default
+
+`simd-0449` is now a default feature of `hopper`, `hopper-runtime` and
+`hopper-native`. The entrypoint takes its account slice from the pointer
+table the loader writes after the program id and walks no account record.
+The table is serialized on mainnet-beta, devnet and testnet, by Mollusk
+0.15 and by current test validators.
+
+Nothing in the input says whether the table is there, so a program built
+this way cannot check, and on a runtime that passes the `r2` pointer and
+writes no table it reads past its input and fails. If your local validator
+or test runtime is one of those, turn the walk back on:
+
+```toml
+hopper = { version = "0.6", features = ["account-walk"] }
+```
+
+`account-walk` wins over `simd-0449` wherever it is enabled, and it is
+correct on every runtime. A runtime that passes no `r2` pointer at all gets
+the walk from `fast_entrypoint!` without the feature. The count-exact
+entrypoint of `#[program(profile = "tiny")]` needs `r2` either way. All
+three public clusters pass it (SIMD-0321), and so do Mollusk 0.15 and
+current test validators. The entrypoint no longer tests for it: on an older
+runtime without the pointer its first read faults, where 0.5 returned
+`InvalidArgument`. The instruction fails either way.
+
+### How `init` funds an account
+
+A context whose only use of the rent is one `init` reads the Rent sysvar
+directly and no longer fills the per-instruction cache. A context with two
+creations, a `realloc`, `rent_exempt = enforce`, a `migrate` or a nested
+context reads through the cache as before. The figure is the same either
+way. A handler that calls `minimum_balance_live` itself after such an
+`init` pays for a second read; call it before, or put both uses in the
+context.
+
+`hopper_init!` takes a new optional argument after `bump`, `rent = <fn>`,
+a function from the account's size to the balance it is created with. The
+function must not return zero. Called by hand, `hopper_init!` refuses an
+account that already holds data with `AccountAlreadyInitialized` before it
+reads the rent, as in 0.5.
+
+`Program<'info, System>` checks the address and does not read the
+executable flag. `ProgramId` gains `BUILTIN`, false by default, and a
+program id you declare yourself keeps both checks.
+
+### The entry-time length record
+
+`AccountView::resize` allows 10,240 bytes of growth over the length the
+account had when the instruction started. That length used to be written
+into the account record's four padding bytes by the entrypoint, for every
+account. It is now written the first time something can change the length:
+a resize, a close, or the account going into a CPI. The slot holds the
+length plus one, and zero means not recorded.
+
+Programs do not see the difference. A test or harness that builds
+`RuntimeAccount` records by hand sets `resize_delta: 0`. A record built with
+the old encoding reads as one byte short.
 
 ## Verification scope
 

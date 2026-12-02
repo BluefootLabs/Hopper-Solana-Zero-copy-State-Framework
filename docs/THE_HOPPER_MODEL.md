@@ -81,6 +81,15 @@ Choose the checks needed at the point where bytes become a typed view:
 | --- | --- |
 | Typed `Account<T>` binding | Owner and selected layout contract, plus declared context constraints |
 | `ctx.accounts.state.get()` / `get_mut()` | A checked shared or mutable borrow of an admitted account |
+| `ctx.accounts.state.field` on a `State<..>` / `StateMut<..>` field | The same borrow, taken once at bind and held until the handler returns |
+| `ctx.accounts.state.lend(..)` / `lend_mut(..)` | The held borrow parked for one CPI that names the account, then resumed |
+| `ctx.sign_as_<field>(..)` | A signer built from the seeds and bump the field declares |
+| `seeds = [..]` on a field whose layout declares `seeds = [..]` | This program created the account at the address the seeds it stores derive, and the seeds given are those seeds. Established by the owner check, the layout fingerprint and a comparison, with no hash |
+| `ctx.accounts.<field>.seeds()?` | The stored seeds and the bump, read only. No mutable borrow of the layout covers them. `InvalidSeeds` if the block was wiped |
+| `init` with `rent = <expr>` | An account funded with the caller's figure, which is not zero. The runtime refuses the transaction if the figure is below rent exemption |
+| `init` on a field with `token::`, `mint::` or `associated_token::` constraints | An account allocated through the System program and initialized by SPL Token or Token-2022 (through the associated token account program for an associated address) with exactly those constraints; no other token program is called |
+| `init_if_needed` on such a field, account already there | A token account with the declared mint and holder, and at every address that is not an associated token address also no delegate, no close authority and, under Token-2022, none of the MemoTransfer, CpiGuard or ConfidentialTransferAccount extensions; a mint with the declared decimals, authorities and extensions |
+| `<program>::cpi::<Instruction> { .. }.invoke()` | A value the called program itself set as return data, of exactly the declared length |
 | Runtime account loaders | The checks documented by that loader; compact loading alone does not authorize a write |
 | Slice overlays / `pod_from_bytes` | A supported in-memory representation; caller establishes provenance and application meaning |
 | Unsafe raw access | Caller must uphold the function's full safety contract |

@@ -326,9 +326,30 @@ impl<'a> ProgramManifestView<'a> {
     }
 
     /// Find the first entry with a given discriminator.
+    ///
+    /// Layouts that declare seeds all carry
+    /// [`SEEDED_DISC`](hopper_runtime::layout::SEEDED_DISC); for those use
+    /// [`find_account_type`](Self::find_account_type).
     #[inline]
     pub fn find_by_disc(&self, disc: u8) -> Option<&'a AccountLayoutEntry> {
         self.entries().find(|e| e.disc == disc)
+    }
+
+    /// Find the entry of one account type across versions of a program.
+    ///
+    /// An account type is its discriminator. Layouts that declare seeds
+    /// share one discriminator, so a row that carries it is the same type
+    /// as another only when the name hashes match too. Two such layouts
+    /// with one name are told apart by fingerprint only; this returns the
+    /// first, and the registry comparisons refuse to guess between them.
+    #[inline]
+    pub fn find_account_type(
+        &self,
+        disc: u8,
+        name_hash: &[u8; 8],
+    ) -> Option<&'a AccountLayoutEntry> {
+        self.entries()
+            .find(|e| same_account_type(e.disc, &e.name_hash, disc, name_hash))
     }
 
     /// Recompute the registry hash over the entry table.
@@ -561,11 +582,80 @@ pub fn diff_entry(old: &AccountLayoutEntry, new: &AccountLayoutEntry) -> Registr
     RegistryCompat::MigrationRequired
 }
 
+/// Whether two rows describe the same account type: the same
+/// discriminator, and for the discriminator that layouts which declare
+/// seeds share, the same name hash.
+#[inline]
+fn same_account_type(disc: u8, name_hash: &[u8; 8], other: u8, other_name_hash: &[u8; 8]) -> bool {
+    disc == other && (disc != hopper_runtime::layout::SEEDED_DISC || name_hash == other_name_hash)
+}
+
+/// How an account type on one side of a comparison pairs with a registry.
+enum Pairing<'a> {
+    /// The registry has no row of the type.
+    Missing,
+    /// This row is the type.
+    With(&'a AccountLayoutEntry),
+    /// Layouts that declare seeds share a discriminator and are paired by
+    /// name. More than one row here, or more than one layout on the other
+    /// side, has the name, and none has the same fingerprint, so which row
+    /// is the type cannot be told.
+    Ambiguous,
+}
+
+/// How many rows of `view` are the account type `(disc, name_hash)`.
+fn rows_of_type(view: &ProgramManifestView<'_>, disc: u8, name_hash: &[u8; 8]) -> usize {
+    view.entries()
+        .filter(|e| same_account_type(e.disc, &e.name_hash, disc, name_hash))
+        .count()
+}
+
+/// Pair an account type with a row of `view`.
+///
+/// `layout_id` is the type's fingerprint as the registry stores it, and
+/// `siblings` is how many layouts on the type's own side carry its
+/// discriminator and name. For every discriminator but the one layouts that
+/// declare seeds share, the first row with the discriminator is the type.
+/// Under that one, a row with the same name and fingerprint is, and
+/// otherwise the row with the name when the name is unique on both sides.
+fn pair_with_row<'a>(
+    view: &ProgramManifestView<'a>,
+    disc: u8,
+    name_hash: &[u8; 8],
+    layout_id: u64,
+    siblings: usize,
+) -> Pairing<'a> {
+    if disc != hopper_runtime::layout::SEEDED_DISC {
+        return match view.find_by_disc(disc) {
+            Some(entry) => Pairing::With(entry),
+            None => Pairing::Missing,
+        };
+    }
+    let mut named: Option<&'a AccountLayoutEntry> = None;
+    let mut count = 0usize;
+    for entry in view.entries() {
+        if entry.disc == disc && entry.name_hash == *name_hash {
+            if entry.layout_id.get() == layout_id {
+                return Pairing::With(entry);
+            }
+            count += 1;
+            named = Some(entry);
+        }
+    }
+    match named {
+        None => Pairing::Missing,
+        Some(entry) if count == 1 && siblings == 1 => Pairing::With(entry),
+        Some(_) => Pairing::Ambiguous,
+    }
+}
+
 /// Classify the change from registry `old` to registry `new`.
 ///
-/// Walks both entry tables (no allocation): every old discriminator must
-/// still be present and compatible, and any brand-new discriminator is
-/// additive. The returned verdict is the worst across all rows.
+/// Walks both entry tables (no allocation): every old account type must
+/// still be present and compatible, and any brand-new one is additive. An
+/// account type is its discriminator, or its discriminator and name for
+/// layouts that declare seeds, which share one. A pairing that cannot be
+/// told is `Breaking`. The returned verdict is the worst across all rows.
 pub fn diff_registries(
     old: &ProgramManifestView<'_>,
     new: &ProgramManifestView<'_>,
@@ -573,20 +663,68 @@ pub fn diff_registries(
     let mut verdict = RegistryCompat::Unchanged;
 
     for old_entry in old.entries() {
-        match new.find_by_disc(old_entry.disc) {
-            Some(new_entry) => verdict = verdict.worst(diff_entry(old_entry, new_entry)),
+        let siblings = rows_of_type(old, old_entry.disc, &old_entry.name_hash);
+        match pair_with_row(
+            new,
+            old_entry.disc,
+            &old_entry.name_hash,
+            old_entry.layout_id.get(),
+            siblings,
+        ) {
+            Pairing::With(new_entry) => verdict = verdict.worst(diff_entry(old_entry, new_entry)),
             // A type that used to exist is gone: existing accounts orphaned.
-            None => verdict = verdict.worst(RegistryCompat::Breaking),
+            Pairing::Missing | Pairing::Ambiguous => {
+                verdict = verdict.worst(RegistryCompat::Breaking)
+            }
         }
     }
 
     for new_entry in new.entries() {
-        if old.find_by_disc(new_entry.disc).is_none() {
-            verdict = verdict.worst(RegistryCompat::Additive);
+        let siblings = rows_of_type(new, new_entry.disc, &new_entry.name_hash);
+        match pair_with_row(
+            old,
+            new_entry.disc,
+            &new_entry.name_hash,
+            new_entry.layout_id.get(),
+            siblings,
+        ) {
+            Pairing::With(_) => {}
+            Pairing::Missing => verdict = verdict.worst(RegistryCompat::Additive),
+            Pairing::Ambiguous => verdict = verdict.worst(RegistryCompat::Breaking),
         }
     }
 
     verdict
+}
+
+/// How many of `descriptors` are the account type `(disc, name_hash)`.
+fn descriptors_of_type(descriptors: &[AccountDescriptor], disc: u8, name_hash: &[u8; 8]) -> usize {
+    descriptors
+        .iter()
+        .filter(|d| same_account_type(d.disc, &d.name_hash, disc, name_hash))
+        .count()
+}
+
+/// Whether an on-chain row is still described by `descriptors`: for the
+/// discriminator layouts that declare seeds share, by one with its name and
+/// fingerprint, or by the only one with its name when the row is the only
+/// row with it.
+fn row_is_described(
+    descriptors: &[AccountDescriptor],
+    onchain: &ProgramManifestView<'_>,
+    entry: &AccountLayoutEntry,
+) -> bool {
+    if entry.disc != hopper_runtime::layout::SEEDED_DISC {
+        return descriptors.iter().any(|d| d.disc == entry.disc);
+    }
+    let same_fingerprint = descriptors.iter().any(|d| {
+        d.disc == entry.disc
+            && d.name_hash == entry.name_hash
+            && u64::from_le_bytes(d.layout_id) == entry.layout_id.get()
+    });
+    same_fingerprint
+        || (descriptors_of_type(descriptors, entry.disc, &entry.name_hash) == 1
+            && rows_of_type(onchain, entry.disc, &entry.name_hash) == 1)
 }
 
 /// Hash-consistency helper for an application-defined governed-upgrade gate.
@@ -932,26 +1070,34 @@ pub fn diff_descriptors_vs_registry(
     descriptors: &[AccountDescriptor],
     onchain: &ProgramManifestView<'_>,
 ) -> RegistryCompat {
+    diff_descriptors_with(descriptors, onchain, diff_entry)
+}
+
+/// The walk both descriptor diffs make. `classify` judges a descriptor
+/// against the on-chain row it is paired with, the row first.
+fn diff_descriptors_with(
+    descriptors: &[AccountDescriptor],
+    onchain: &ProgramManifestView<'_>,
+    classify: impl Fn(&AccountLayoutEntry, &AccountLayoutEntry) -> RegistryCompat,
+) -> RegistryCompat {
     let mut verdict = RegistryCompat::Unchanged;
 
     for entry in onchain.entries() {
-        let mut described = false;
-        for d in descriptors {
-            if d.disc == entry.disc {
-                described = true;
-                break;
-            }
-        }
-        if !described {
+        if !row_is_described(descriptors, onchain, entry) {
             verdict = verdict.worst(RegistryCompat::Breaking);
         }
     }
 
     for d in descriptors {
-        match onchain.find_by_disc(d.disc) {
-            Some(entry) => verdict = verdict.worst(diff_entry(entry, &d.registry_entry())),
-            None => verdict = verdict.worst(RegistryCompat::Additive),
-        }
+        let siblings = descriptors_of_type(descriptors, d.disc, &d.name_hash);
+        let row = d.registry_entry();
+        verdict = verdict.worst(
+            match pair_with_row(onchain, d.disc, &d.name_hash, row.layout_id.get(), siblings) {
+                Pairing::With(entry) => classify(entry, &row),
+                Pairing::Missing => RegistryCompat::Additive,
+                Pairing::Ambiguous => RegistryCompat::Breaking,
+            },
+        );
     }
 
     verdict
@@ -1119,31 +1265,9 @@ pub fn diff_descriptors_vs_registry_detailed(
     descriptors: &[AccountDescriptor],
     onchain: &ProgramManifestView<'_>,
 ) -> RegistryCompat {
-    let mut verdict = RegistryCompat::Unchanged;
-
-    for entry in onchain.entries() {
-        let mut described = false;
-        for d in descriptors {
-            if d.disc == entry.disc {
-                described = true;
-                break;
-            }
-        }
-        if !described {
-            verdict = verdict.worst(RegistryCompat::Breaking);
-        }
-    }
-
-    for d in descriptors {
-        match onchain.find_by_disc(d.disc) {
-            Some(entry) => {
-                verdict = verdict.worst(classify_entry_change(entry, &d.registry_entry()).compat())
-            }
-            None => verdict = verdict.worst(RegistryCompat::Additive),
-        }
-    }
-
-    verdict
+    diff_descriptors_with(descriptors, onchain, |row, described| {
+        classify_entry_change(row, described).compat()
+    })
 }
 
 // ══════════════════════════════════════════════════════════════════════
@@ -1615,6 +1739,157 @@ mod tests {
         assert_eq!(
             diff_descriptors_vs_registry(&[v_grown], &onchain),
             RegistryCompat::MigrationRequired
+        );
+    }
+
+    /// Layouts that declare seeds share one discriminator, so the gate tells
+    /// them apart by name: removing one is seen, and redeploying the same
+    /// two is not a change.
+    #[test]
+    fn layouts_that_declare_seeds_are_paired_by_name() {
+        let disc = hopper_runtime::layout::SEEDED_DISC;
+        let vault = AccountDescriptor::headered("Vault", disc, 1, 41, [0xA1; 8]);
+        let order = AccountDescriptor::headered("Order", disc, 1, 49, [0xB2; 8]);
+        let mut buf = [0u8; registry_len(2)];
+        let n = write_registry(
+            &mut buf,
+            REGISTRY_VERSION,
+            0,
+            &[0; 32],
+            &[vault.registry_entry(), order.registry_entry()],
+        )
+        .unwrap();
+        let onchain = ProgramManifestView::parse(&buf[..n]).unwrap();
+
+        // The same two layouts, in either order.
+        for set in [[vault, order], [order, vault]] {
+            assert_eq!(
+                diff_descriptors_vs_registry(&set, &onchain),
+                RegistryCompat::Unchanged
+            );
+            assert_eq!(
+                diff_descriptors_vs_registry_detailed(&set, &onchain),
+                RegistryCompat::Unchanged
+            );
+        }
+        assert_eq!(
+            diff_registries(&onchain, &onchain),
+            RegistryCompat::Unchanged
+        );
+
+        // One of them removed: its accounts are orphaned.
+        assert_eq!(
+            diff_descriptors_vs_registry(&[vault], &onchain),
+            RegistryCompat::Breaking
+        );
+        assert_eq!(
+            diff_descriptors_vs_registry_detailed(&[order], &onchain),
+            RegistryCompat::Breaking
+        );
+
+        // A third one is an addition, not a change to either.
+        let ticket = AccountDescriptor::headered("Ticket", disc, 1, 41, [0xC3; 8]);
+        assert_eq!(
+            diff_descriptors_vs_registry(&[vault, order, ticket], &onchain),
+            RegistryCompat::Additive
+        );
+
+        // One of them changed shape: paired with its own row, not the other.
+        let order_v2 = AccountDescriptor::headered("Order", disc, 2, 57, [0xB3; 8]);
+        assert_eq!(
+            diff_descriptors_vs_registry(&[vault, order_v2], &onchain),
+            RegistryCompat::Breaking
+        );
+
+        let mut one = [0u8; registry_len(1)];
+        let n = write_one(&mut one, vault.registry_entry());
+        let only_vault = ProgramManifestView::parse(&one[..n]).unwrap();
+        assert_eq!(
+            diff_registries(&onchain, &only_vault),
+            RegistryCompat::Breaking
+        );
+        assert_eq!(
+            diff_registries(&only_vault, &onchain),
+            RegistryCompat::Additive
+        );
+        assert!(onchain
+            .find_account_type(disc, &name_hash("Order"))
+            .is_some_and(|row| row.layout_id.get() == u64::from_le_bytes([0xB2; 8])));
+        assert!(onchain
+            .find_account_type(disc, &name_hash("Ticket"))
+            .is_none());
+    }
+
+    /// Two layouts that declare seeds can share a name, in two modules.
+    /// Their rows then differ by fingerprint alone. The same two are not a
+    /// change in either order, a removed one is seen, and a pairing that
+    /// cannot be told is refused instead of guessed.
+    #[test]
+    fn two_seeded_layouts_of_one_name_are_paired_by_fingerprint() {
+        let disc = hopper_runtime::layout::SEEDED_DISC;
+        let first = AccountDescriptor::headered("Position", disc, 1, 41, [0xA1; 8]);
+        let second = AccountDescriptor::headered("Position", disc, 1, 49, [0xB2; 8]);
+        let write = |buf: &mut [u8], rows: &[AccountLayoutEntry]| {
+            write_registry(buf, REGISTRY_VERSION, 0, &[0; 32], rows).unwrap()
+        };
+        let mut buf = [0u8; registry_len(2)];
+        let n = write(&mut buf, &[first.registry_entry(), second.registry_entry()]);
+        let onchain = ProgramManifestView::parse(&buf[..n]).unwrap();
+        let mut swapped_buf = [0u8; registry_len(2)];
+        let n = write(
+            &mut swapped_buf,
+            &[second.registry_entry(), first.registry_entry()],
+        );
+        let swapped = ProgramManifestView::parse(&swapped_buf[..n]).unwrap();
+
+        assert_eq!(
+            diff_registries(&onchain, &onchain),
+            RegistryCompat::Unchanged
+        );
+        assert_eq!(
+            diff_registries(&onchain, &swapped),
+            RegistryCompat::Unchanged
+        );
+        for set in [[first, second], [second, first]] {
+            for view in [&onchain, &swapped] {
+                assert_eq!(
+                    diff_descriptors_vs_registry(&set, view),
+                    RegistryCompat::Unchanged
+                );
+                assert_eq!(
+                    diff_descriptors_vs_registry_detailed(&set, view),
+                    RegistryCompat::Unchanged
+                );
+            }
+        }
+
+        // One of the two removed, whichever row comes first.
+        for kept in [first, second] {
+            for view in [&onchain, &swapped] {
+                assert_eq!(
+                    diff_descriptors_vs_registry(&[kept], view),
+                    RegistryCompat::Breaking
+                );
+                assert_eq!(
+                    diff_descriptors_vs_registry_detailed(&[kept], view),
+                    RegistryCompat::Breaking
+                );
+            }
+        }
+        let mut one = [0u8; registry_len(1)];
+        let n = write(&mut one, &[first.registry_entry()]);
+        let only_first = ProgramManifestView::parse(&one[..n]).unwrap();
+        assert_eq!(
+            diff_registries(&onchain, &only_first),
+            RegistryCompat::Breaking
+        );
+
+        // One of the two changed shape: it has the name of both rows and
+        // the fingerprint of neither, so which it replaces cannot be told.
+        let changed = AccountDescriptor::headered("Position", disc, 2, 57, [0xC3; 8]);
+        assert_eq!(
+            diff_descriptors_vs_registry(&[first, changed], &onchain),
+            RegistryCompat::Breaking
         );
     }
 

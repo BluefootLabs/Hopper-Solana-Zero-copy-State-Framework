@@ -49,7 +49,7 @@ pub struct Plain {
 
 #[derive(Clone, Copy)]
 #[repr(C)]
-#[hopper::state(compact, disc = 93, version = 1)]
+#[hopper::state(compact, disc = 94, version = 1)]
 pub struct CompactLimit {
     #[check(value != 0)]
     pub limit: WireU32,

@@ -1,0 +1,7 @@
+error[E0596]: cannot borrow data in dereference of `hopper::prelude::State<'_, Counter>` as mutable
+  --> tests/compile_fail/held_state_is_read_only.rs:25:9
+   |
+25 |         ctx.accounts.counter.count.checked_add_assign(1)
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot borrow as mutable
+   |
+   = help: trait `DerefMut` is required to modify through a dereference, but it is not implemented for `hopper::prelude::State<'_, Counter>`

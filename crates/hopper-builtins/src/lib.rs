@@ -205,6 +205,21 @@ pub(crate) unsafe fn memset_inline(s: *mut u8, c: u8, n: usize) {
 }
 
 // ---------------------------------------------------------------------
+// Static-syscall dispatch keys.
+// ---------------------------------------------------------------------
+
+/// Dispatch key of `sol_memcmp_` under static syscalls (sBPF v3): the
+/// murmur3-32 hash of the name, seed 0.
+#[cfg(any(test, all(target_os = "solana", target_feature = "static-syscalls")))]
+const SOL_MEMCMP_KEY: usize = 0x5FDC_DE31;
+/// Dispatch key of `sol_memcpy_`.
+#[cfg(any(test, all(target_os = "solana", target_feature = "static-syscalls")))]
+const SOL_MEMCPY_KEY: usize = 0x717C_C4A3;
+/// Dispatch key of `sol_memset_`.
+#[cfg(any(test, all(target_os = "solana", target_feature = "static-syscalls")))]
+const SOL_MEMSET_KEY: usize = 0x3770_FB22;
+
+// ---------------------------------------------------------------------
 // SBF-only intrinsic overrides.
 // ---------------------------------------------------------------------
 
@@ -217,9 +232,9 @@ mod sbf {
     /// overhead; above it the flat base amortizes and the syscall wins.
     const INLINE_MAX: usize = 32;
 
-    // Dynamic-relocation syscall declarations, same shape as
-    // `hopper-native/src/syscalls.rs` (the loader resolves these by
-    // symbol name at load time, no transmute-by-hash indirection).
+    // sBPF v0 to v2: the loader resolves each syscall by symbol name when
+    // the program is loaded, so a declaration is all it takes.
+    #[cfg(not(target_feature = "static-syscalls"))]
     extern "C" {
         /// Compare `n` bytes. Sets `*result` to <0, 0, or >0.
         fn sol_memcmp_(s1: *const u8, s2: *const u8, n: u64, result: *mut i32);
@@ -228,6 +243,57 @@ mod sbf {
         /// Fill `n` bytes with `c`.
         fn sol_memset_(s: *mut u8, c: u8, n: u64);
     }
+
+    // sBPF v3: an undefined symbol does not link, and a syscall is called
+    // through its dispatch key, the murmur3-32 hash of its name.
+    #[cfg(target_feature = "static-syscalls")]
+    mod keyed {
+        use super::super::{SOL_MEMCMP_KEY, SOL_MEMCPY_KEY, SOL_MEMSET_KEY};
+
+        /// Compare `n` bytes. Sets `*result` to <0, 0, or >0.
+        ///
+        /// # Safety
+        ///
+        /// The `sol_memcmp_` contract: both ranges readable for `n` bytes,
+        /// `result` writable.
+        #[inline(always)]
+        pub unsafe fn sol_memcmp_(s1: *const u8, s2: *const u8, n: u64, result: *mut i32) {
+            // SAFETY: under static syscalls the loader treats a call to this
+            // key as a call to `sol_memcmp_`, whose C signature this is.
+            let call: extern "C" fn(*const u8, *const u8, u64, *mut i32) =
+                unsafe { core::mem::transmute(SOL_MEMCMP_KEY) };
+            call(s1, s2, n, result)
+        }
+
+        /// Copy `n` bytes from `src` to `dst` (non-overlapping).
+        ///
+        /// # Safety
+        ///
+        /// The `sol_memcpy_` contract: `src` readable and `dst` writable
+        /// for `n` bytes, not overlapping.
+        #[inline(always)]
+        pub unsafe fn sol_memcpy_(dst: *mut u8, src: *const u8, n: u64) {
+            // SAFETY: as above, for `sol_memcpy_`.
+            let call: extern "C" fn(*mut u8, *const u8, u64) =
+                unsafe { core::mem::transmute(SOL_MEMCPY_KEY) };
+            call(dst, src, n)
+        }
+
+        /// Fill `n` bytes with `c`.
+        ///
+        /// # Safety
+        ///
+        /// The `sol_memset_` contract: `s` writable for `n` bytes.
+        #[inline(always)]
+        pub unsafe fn sol_memset_(s: *mut u8, c: u8, n: u64) {
+            // SAFETY: as above, for `sol_memset_`.
+            let call: extern "C" fn(*mut u8, u8, u64) =
+                unsafe { core::mem::transmute(SOL_MEMSET_KEY) };
+            call(s, c, n)
+        }
+    }
+    #[cfg(target_feature = "static-syscalls")]
+    use keyed::{sol_memcmp_, sol_memcpy_, sol_memset_};
 
     /// Link marker: CI greps built `.so` files for this symbol to
     /// confirm the override archive actually made it into the link
@@ -329,6 +395,49 @@ mod sbf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// murmur3-32, seed 0: how the loader derives a static syscall's key
+    /// from its name.
+    fn murmur3_32(bytes: &[u8]) -> u32 {
+        let mix = |chunk: [u8; 4]| {
+            u32::from_le_bytes(chunk)
+                .wrapping_mul(0xcc9e2d51)
+                .rotate_left(15)
+                .wrapping_mul(0x1b873593)
+        };
+        let mut hash = 0u32;
+        let mut chunks = bytes.chunks_exact(4);
+        for chunk in &mut chunks {
+            hash ^= mix([chunk[0], chunk[1], chunk[2], chunk[3]]);
+            hash = hash
+                .rotate_left(13)
+                .wrapping_mul(5)
+                .wrapping_add(0xe6546b64);
+        }
+        let rest = chunks.remainder();
+        if !rest.is_empty() {
+            let mut last = [0u8; 4];
+            last[..rest.len()].copy_from_slice(rest);
+            hash ^= mix(last);
+        }
+        hash ^= bytes.len() as u32;
+        hash ^= hash >> 16;
+        hash = hash.wrapping_mul(0x85ebca6b);
+        hash ^= hash >> 13;
+        hash = hash.wrapping_mul(0xc2b2ae35);
+        hash ^ (hash >> 16)
+    }
+
+    /// The keys an sBPF v3 build calls through are the hashes of the three
+    /// syscall names. A wrong key would call a different syscall, or none.
+    #[test]
+    fn the_static_keys_are_the_hashes_of_the_syscall_names() {
+        assert_eq!(murmur3_32(b"sol_memcmp_") as usize, SOL_MEMCMP_KEY);
+        assert_eq!(murmur3_32(b"sol_memcpy_") as usize, SOL_MEMCPY_KEY);
+        assert_eq!(murmur3_32(b"sol_memset_") as usize, SOL_MEMSET_KEY);
+        // The hash itself, against a published vector.
+        assert_eq!(murmur3_32(b"abort"), 0xb6fc_1a11);
+    }
 
     /// Reference byte-loop memcmp (the semantics we must match).
     fn memcmp_ref(a: &[u8], b: &[u8]) -> i32 {

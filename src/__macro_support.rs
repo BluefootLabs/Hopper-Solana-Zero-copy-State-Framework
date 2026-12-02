@@ -128,6 +128,115 @@ impl<'a> Decoder<'a> {
     }
 }
 
+/// A handler's `Ok` value on its way to return data.
+///
+/// The generated dispatcher wraps the value and calls `publish` on a
+/// reference to the wrapper. Method lookup tries [`PublishWire`] first,
+/// which covers every padding-free wire type (`WireU64`, `Address`, byte
+/// arrays, `#[hopper::pod]` structs), and falls back to [`PublishNative`]
+/// for the native integers and `bool`, which go out little-endian. A type
+/// that is neither does not compile as a handler return value.
+pub struct Returned<'a, T>(pub &'a T);
+
+/// Return-data publication for wire types. See [`Returned`].
+pub trait PublishWire {
+    fn publish(&self) -> Result<(), ProgramError>;
+}
+
+impl<T: hopper_runtime::Pod> PublishWire for Returned<'_, T> {
+    #[inline(always)]
+    fn publish(&self) -> Result<(), ProgramError> {
+        hopper_runtime::return_data::try_set_return_pod(self.0)
+    }
+}
+
+/// Return-data publication for native integers and `bool`. See [`Returned`].
+pub trait PublishNative {
+    fn publish(&self) -> Result<(), ProgramError>;
+}
+
+macro_rules! publish_native {
+    ($($ty:ty),* $(,)?) => {$(
+        impl PublishNative for &Returned<'_, $ty> {
+            #[inline(always)]
+            fn publish(&self) -> Result<(), ProgramError> {
+                hopper_runtime::return_data::set_return_data(&self.0.to_le_bytes());
+                Ok(())
+            }
+        }
+    )*};
+}
+publish_native!(u16, u32, u64, u128, i16, i32, i64, i128);
+
+impl PublishNative for &Returned<'_, bool> {
+    #[inline(always)]
+    fn publish(&self) -> Result<(), ProgramError> {
+        hopper_runtime::return_data::set_return_data(&[*self.0 as u8]);
+        Ok(())
+    }
+}
+
+/// Compile-time proof that the type a caller reads a returned value into is
+/// as large as the manifest says the value is. `declare_program!` names
+/// `MATCHES` for a return type it cannot spell itself, so a caller that
+/// binds the result to a type of another size does not compile.
+pub struct ReturnSize<T, const N: usize>(core::marker::PhantomData<T>);
+
+impl<T, const N: usize> ReturnSize<T, N> {
+    pub const MATCHES: () = assert!(
+        core::mem::size_of::<T>() == N,
+        "the type this returned value is read into is not the size the manifest gives"
+    );
+}
+
+/// The leading values of a handler's arguments, copied out for the context
+/// that declared them with `#[instruction(..)]`.
+///
+/// `Self` is a tuple of references to every value the handler takes and `P`
+/// the tuple of the values the context declared. `#[program]` passes the
+/// first; the context's generated binder names the second, so a handler
+/// does not state how many of its arguments the context takes.
+#[diagnostic::on_unimplemented(
+    message = "the handler's leading arguments are not the instruction arguments its context declares",
+    note = "the context's `#[instruction(name: Type, ..)]` list has to be the first arguments of the handler, in the same order and of the same types",
+    note = "a handler with more than twelve arguments states the count: `#[instruction(N, ctx_args = K)]`"
+)]
+pub trait ArgPrefix<P> {
+    fn prefix(self) -> P;
+}
+
+macro_rules! arg_prefix {
+    ([$($head:ident)*] [$($tail:ident)*]) => {
+        impl<$($head: Copy,)* $($tail,)*> ArgPrefix<($($head,)*)> for ($(&$head,)* $(&$tail,)*) {
+            #[inline(always)]
+            #[allow(non_snake_case, unused_variables, clippy::unused_unit)]
+            fn prefix(self) -> ($($head,)*) {
+                let ($($head,)* $($tail,)*) = self;
+                ($(*$head,)*)
+            }
+        }
+    };
+}
+
+// Every split of every argument list of up to twelve values.
+macro_rules! arg_prefixes {
+    (@splits [$($head:ident)*] []) => {
+        arg_prefix!([$($head)*] []);
+    };
+    (@splits [$($head:ident)*] [$next:ident $($tail:ident)*]) => {
+        arg_prefix!([$($head)*] [$next $($tail)*]);
+        arg_prefixes!(@splits [$($head)* $next] [$($tail)*]);
+    };
+    () => {
+        arg_prefixes!(@splits [] []);
+    };
+    ($first:ident $($rest:ident)*) => {
+        arg_prefixes!(@splits [] [$first $($rest)*]);
+        arg_prefixes!($($rest)*);
+    };
+}
+arg_prefixes!(A B C D E F G H I J K L);
+
 /// Decode a single authored handler argument from instruction bytes.
 pub trait DecodeInstructionArg<'a>: Sized {
     /// Maximum wire footprint when supplied by a decoder.
@@ -372,6 +481,28 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A context is handed references to every value its handler takes and
+    /// copies out the leading ones it declared. The rest need not be `Copy`.
+    #[test]
+    fn a_context_takes_the_leading_arguments_it_declared() {
+        struct NotCopy(u8);
+        let (bump, rent, extra) = (254u8, 1_000u64, NotCopy(7));
+
+        let (): () = ArgPrefix::prefix((&bump, &rent, &extra));
+        let (first,): (u8,) = ArgPrefix::prefix((&bump, &rent, &extra));
+        let (b, r): (u8, u64) = ArgPrefix::prefix((&bump, &rent, &extra));
+        assert_eq!((first, b, r), (254, 254, 1_000));
+        let (only,): (u8,) = ArgPrefix::prefix((&bump,));
+        assert_eq!(only, 254);
+        let (): () = ArgPrefix::prefix(());
+        assert_eq!(extra.0, 7);
+
+        // Twelve values is the longest list, with any prefix of it.
+        let v = 3u8;
+        let (a, b): (u8, u8) = ArgPrefix::prefix((&v, &v, &v, &v, &v, &v, &v, &v, &v, &v, &v, &v));
+        assert_eq!((a, b), (3, 3));
+    }
 
     #[test]
     fn decodes_scalars_in_order() {

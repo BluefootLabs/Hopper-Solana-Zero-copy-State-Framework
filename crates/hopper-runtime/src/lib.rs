@@ -14,6 +14,14 @@
 #[cfg(any(test, feature = "thread-local-registry"))]
 extern crate std;
 
+// As in `hopper-native`: the host arms of this crate (a CPI that only
+// validates, for one) must not be built for the upstream BPF target.
+#[cfg(all(target_arch = "bpf", not(target_os = "solana")))]
+compile_error!(
+    "Hopper selects its on-chain code with `target_os = \"solana\"`. Build with `cargo build-sbf`; \
+     the upstream `bpfel-unknown-none` target is not supported."
+);
+
 #[doc(hidden)]
 pub mod native_boundary;
 
@@ -76,6 +84,7 @@ pub mod system;
 pub mod token;
 pub mod token_2022_ext;
 pub mod token_2022_ix;
+pub mod token_account;
 pub mod token_admin;
 pub mod token_batch;
 pub mod token_confidential_ix;
@@ -90,8 +99,8 @@ pub mod write_policy;
 pub use account::AccountView;
 pub use account_wrappers::{
     Account, InitAccount, Interface, InterfaceAccount, InterfaceAccountLayout,
-    InterfaceAccountResolve, InterfaceSpec, Program, ProgramId, Signer as HopperSigner,
-    SystemAccount, SystemId, UncheckedAccount,
+    InterfaceAccountResolve, InterfaceSpec, Program, ProgramId, Signer as HopperSigner, State,
+    StateMut, SystemAccount, SystemId, Token2022Id, TokenId, TokenPrograms, UncheckedAccount,
 };
 pub use address::Address;
 pub use audit::{AccountAudit, DuplicateAccount};
@@ -787,25 +796,16 @@ macro_rules! hopper_fast_entrypoint {
                     unsafe { &*(ix_data.add(ix_len) as *const $crate::__hopper_native::Address) };
 
                 if $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED {
-                    // SIMD-0449 build: consume the runtime's appended
-                    // pre-deduplicated account-pointer table, O(1)
-                    // resolution plus one pointer copy per account. The gate
-                    // is a `const`, so the untaken branch folds away entirely.
-                    // Macro programs reach this arm the same way the native
-                    // entrypoint does, so `hopper/simd-0449` is not a no-op
-                    // one tier up.
-                    // SAFETY: the `simd-0449` feature asserts the SIMD is
-                    // active on the target cluster (table present);
-                    // `instruction_data`/`program_id` were derived from the
-                    // SIMD-0321 r2 register above.
-                    unsafe {
-                        $crate::__hopper_native::raw_input::deserialize_accounts_0449_into::<$maximum>(
-                            input,
-                            &mut accounts,
-                            instruction_data,
-                            program_id,
-                        )
-                    }
+                    // SIMD-0449 build: the accounts are the runtime's
+                    // appended, pre-deduplicated pointer table, read in
+                    // place below. Nothing is walked or copied here. The
+                    // gate is a `const`, so the untaken branch folds away
+                    // entirely.
+                    // SAFETY: `input` is the loader input buffer.
+                    let count = unsafe {
+                        $crate::__hopper_native::raw_input::account_table_len::<$maximum>(input)
+                    };
+                    (program_id, count, instruction_data)
                 } else {
                     // SAFETY: `input` is the loader input buffer; account-slot
                     // framing is validated by `deserialize_accounts_fast`.
@@ -825,11 +825,27 @@ macro_rules! hopper_fast_entrypoint {
             let hopper_program_id = unsafe {
                 &*(program_id as *const $crate::__hopper_native::Address as *const $crate::Address)
             };
-            // SAFETY: the first `count` slots were initialized by the parser;
-            // runtime `AccountView` is repr(transparent) over the native view.
-            let hopper_accounts = unsafe {
-                core::slice::from_raw_parts(accounts.as_ptr() as *const $crate::AccountView, count)
-            };
+            // Where the views are: the loader's table in a `simd-0449`
+            // build that was handed `r2`, the array the walk filled otherwise.
+            let views: *const $crate::AccountView =
+                if $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED && !ix_data.is_null()
+                {
+                    // SAFETY: the `simd-0449` feature states that the runtime
+                    // serializes the table, and `instruction_data` came from
+                    // the `r2` pointer, so the table follows the program id
+                    // that trails it.
+                    unsafe {
+                        $crate::__hopper_native::raw_input::account_table(instruction_data)
+                            as *const $crate::AccountView
+                    }
+                } else {
+                    accounts.as_ptr() as *const $crate::AccountView
+                };
+            // SAFETY: `views` holds at least `count` views: table entries
+            // the loader wrote, or slots the walk initialized. Runtime
+            // `AccountView` is repr(transparent) over the native view, which
+            // is one record pointer.
+            let hopper_accounts = unsafe { core::slice::from_raw_parts(views, count) };
 
             match $process_instruction(hopper_program_id, hopper_accounts, instruction_data) {
                 Ok(()) => $crate::__hopper_native::SUCCESS,
@@ -868,22 +884,39 @@ macro_rules! hopper_fast_entrypoint {
 /// `SUCCESS` or the mapped error, so the dispatch is the entrypoint's last
 /// call. Accounts past the bound are neither materialized nor walked, and
 /// there is no transaction-sized pointer table: the entry cost is the
-/// declared accounts only. The `Context` (segment borrow registry, write
-/// gate, parametric args) is built exactly as on the scanning path.
+/// declared accounts only. Each helper builds the `Context` (segment
+/// borrow registry, write gate, parametric args) in its own frame, exactly
+/// as the scanning path builds it, so the parts an instruction never
+/// touches cost it nothing.
 ///
 /// The `r2` gate (`5xXZc66h4UdB6Yq7FzdBxBiRAFMMScMLwHxk2QZDaNZL`) is active
-/// on mainnet-beta, devnet, and testnet. A runtime that leaves `r2` zero
-/// gets `ProgramError::InvalidArgument` back instead of a scanning
-/// fallback, which keeps the dual-path code out of the binary; `hopper
+/// on mainnet-beta, devnet, and testnet. There is no scanning fallback,
+/// which keeps the dual-path code out of the binary, and no test for the
+/// pointer: on a runtime that leaves `r2` zero the entrypoint's first read
+/// is at an unmapped address and the program faults there. `hopper
 /// feature-gate` reports the gate for a target cluster.
 ///
 /// A transaction that passes more accounts than the matched arm's bound is
 /// refused with [`ERR_TOO_MANY_ACCOUNTS`] before any account is walked:
 /// the extra accounts would never be materialized, and a handler with
 /// `#[remaining_accounts(max = N)]` must not run on a truncated list.
+///
+/// Each arm also names its floor, the accounts the instruction cannot run
+/// without. A transaction below the floor is refused with
+/// `NotEnoughAccountKeys` in the same range test, so a helper never binds a
+/// short account list and does not test the count again. An arm whose floor
+/// equals its bound, the usual case, pays one compare for both limits.
 #[macro_export]
 macro_rules! hopper_exact_entrypoint {
-    ( $( ( $disc:literal $( if $guard:expr )?, $bound:expr, $helper:path ) ),* $(,)? ) => {
+    ( $( ( $disc:literal $( if $guard:expr )?, $floor:expr, $bound:expr, $helper:path ) ),* $(,)? ) => {
+        $(
+            // The walk materializes at most `MAX_TX_ACCOUNTS` views, so a
+            // floor past that could never be met.
+            const _: () = assert!(
+                $floor <= $bound && $floor <= $crate::MAX_TX_ACCOUNTS,
+                "an instruction's account floor exceeds its bound or the transaction maximum"
+            );
+        )*
         /// # Safety
         ///
         /// Called by the Solana runtime with the loader input in `input` and,
@@ -891,9 +924,11 @@ macro_rules! hopper_exact_entrypoint {
         /// at `ix_data - 8`, program id after the data).
         #[no_mangle]
         pub unsafe extern "C" fn entrypoint(input: *mut u8, ix_data: *const u8) -> u64 {
-            if ix_data.is_null() {
-                return $crate::entry_refusal($crate::ProgramError::InvalidArgument);
-            }
+            // No test for a null `ix_data`. A runtime that does not pass the
+            // pointer leaves the register zero, and the read below is then
+            // at an address in no region: the program faults before it has
+            // done anything, which is the refusal, without an instruction
+            // spent on every call to make it.
             // SAFETY: SIMD-0321 serialization contract, see above.
             let ix_len =
                 unsafe { core::ptr::read_unaligned(ix_data.sub(8) as *const u64) as usize };
@@ -915,52 +950,140 @@ macro_rules! hopper_exact_entrypoint {
                     return $crate::entry_refusal($crate::ProgramError::InvalidInstructionData)
                 }
             };
-            // The matched arm's bound first, so one walk and one `Context`
-            // serve every instruction (no per-arm copy of either). A guarded
-            // arm whose guard is a false constant folds away.
-            let bound: usize = match disc {
-                $( $disc $( if $guard )? => $bound, )*
-                _ => return $crate::entry_refusal($crate::ProgramError::InvalidInstructionData),
-            };
-            // Count-exact means exact. Accounts past the arm's bound are
-            // never materialized, so a remaining-accounts handler handed
-            // more than its declared maximum would otherwise process a
-            // silently truncated batch. The loader's count word is compared
-            // with the bound before the walk (two instructions).
             // SAFETY: `input` is the loader input, which starts with the
             // account count.
             let total = unsafe { $crate::__hopper_native::raw_input::loader_account_count(input) };
-            if total > bound {
-                return $crate::entry_refusal($crate::ERR_TOO_MANY_ACCOUNTS);
-            }
-            const WIDEST: usize = $crate::max_account_bound(&[ $( $bound ),* ]);
+            // An arm whose guard is a false constant is not in the dispatch,
+            // so its bound does not count: a program whose live instructions
+            // take one account keeps the one-account path below.
+            const WIDEST: usize = $crate::max_account_bound(&[
+                $( $crate::__hopper_live_bound!($bound $(, $guard)?) ),*
+            ]);
             const UNINIT: core::mem::MaybeUninit<
                 $crate::__hopper_native::AccountView<'static>,
             > = core::mem::MaybeUninit::uninit();
             let mut views = [UNINIT; WIDEST];
-            // SAFETY: `input` is the loader input buffer; the prefix walk
-            // validates its own framing and never exceeds `WIDEST` slots.
-            let count = unsafe {
-                $crate::__hopper_native::raw_input::deserialize_leading_accounts::<WIDEST>(
-                    input,
-                    &mut views,
-                    bound,
-                )
-            };
-            // SAFETY: the first `count` slots were initialized by the walk;
-            // runtime `AccountView` is repr(transparent) over the native view.
-            let accounts = unsafe {
-                core::slice::from_raw_parts(views.as_ptr() as *const $crate::AccountView<'_>, count)
-            };
-            let mut ctx = $crate::Context::new(program_id, accounts, instruction_data);
-            // Each helper returns the entry code itself (`SUCCESS` or the
-            // mapped error), so this is the last call.
+            // Each arm tests the count against its own constants and calls
+            // its own helper, so nothing about the matched instruction is
+            // carried in registers to a shared tail and the call is direct.
+            // A guarded arm whose guard is a false constant folds away.
             match disc {
-                $( $disc $( if $guard )? => $helper(&mut ctx, instruction_data), )*
+                $( $disc $( if $guard )? => {
+                    // The walk materializes at most `MAX_TX_ACCOUNTS` views.
+                    // Capping the bound there refuses a longer list in the
+                    // range test, where it used to lose its last account,
+                    // and keeps the table arm in step with the walk.
+                    const BOUND: usize = if $bound > $crate::MAX_TX_ACCOUNTS {
+                        $crate::MAX_TX_ACCOUNTS
+                    } else {
+                        $bound
+                    };
+                    // Count-exact means exact. Accounts past the arm's bound
+                    // are never materialized, so a remaining-accounts handler
+                    // handed more than its declared maximum would otherwise
+                    // process a silently truncated batch, and a list below
+                    // the floor cannot be bound at all.
+                    if total < $floor || total > BOUND {
+                        return $crate::entry_count_refusal(total > BOUND);
+                    }
+                    let accounts: &[$crate::AccountView<'_>] = if
+                        $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED && WIDEST > 1
+                    {
+                        // A `simd-0449` build: the loader wrote one record
+                        // pointer per account after the program id, and a
+                        // view is that pointer, so the table is the account
+                        // slice. No record is walked and nothing is copied.
+                        // The gate is a constant, so the other arm is not in
+                        // the binary.
+                        //
+                        // A program whose every instruction takes at most
+                        // one account keeps the walk: the first record sits
+                        // at a fixed offset, so its view is one store, which
+                        // is less than finding where the table starts.
+                        // SAFETY: the feature states that the runtime
+                        // serializes the table; `instruction_data` came from
+                        // the `r2` pointer, so the table follows the program
+                        // id that trails it. Runtime `AccountView` is
+                        // repr(transparent) over the native view.
+                        unsafe {
+                            let table = $crate::__hopper_native::raw_input::deserialize_accounts_0449(
+                                input,
+                                instruction_data,
+                            );
+                            core::slice::from_raw_parts(
+                                table.as_ptr() as *const $crate::AccountView<'_>,
+                                table.len(),
+                            )
+                        }
+                    } else {
+                        // SAFETY: `input` is the loader input buffer; the
+                        // prefix walk validates its own framing and never
+                        // exceeds `WIDEST` slots. `total` is the loader's
+                        // own count and is at most this arm's bound.
+                        let count = unsafe {
+                            $crate::__hopper_native::raw_input::deserialize_leading_accounts::<WIDEST>(
+                                input,
+                                &mut views,
+                                total,
+                            )
+                        };
+                        // SAFETY: the first `count` slots were initialized
+                        // by the walk; runtime `AccountView` is
+                        // repr(transparent) over the native view.
+                        unsafe {
+                            core::slice::from_raw_parts(
+                                views.as_ptr() as *const $crate::AccountView<'_>,
+                                count,
+                            )
+                        }
+                    };
+                    // The helper builds its own `Context` and returns the
+                    // entry code itself (`SUCCESS` or the mapped error), so
+                    // this is the last call.
+                    // SAFETY: the range test above passed for this arm, so
+                    // the loader supplied at least its floor, and the walk
+                    // materialized `min(total, MAX_TX_ACCOUNTS)` views,
+                    // which the assertion above keeps at or over that
+                    // floor. The discriminator was read from
+                    // `instruction_data`, so it is not empty.
+                    unsafe { $helper(program_id, accounts, instruction_data) }
+                } )*
                 _ => $crate::entry_refusal($crate::ProgramError::InvalidInstructionData),
             }
         }
     };
+}
+
+/// The entrypoint's return code for an account count outside the matched
+/// instruction's range. Cold and out of line, like [`entry_refusal`].
+#[doc(hidden)]
+#[cold]
+#[inline(never)]
+pub fn entry_count_refusal(too_many: bool) -> u64 {
+    if too_many {
+        ERR_TOO_MANY_ACCOUNTS.into()
+    } else {
+        crate::ProgramError::NotEnoughAccountKeys.into()
+    }
+}
+
+/// Tell the optimizer what the count-exact entrypoint has already tested:
+/// `accounts` holds at least `floor` views and `data` starts with the
+/// discriminator byte. A binder's own count test and an argument decoder's
+/// own length test then fold away.
+///
+/// # Safety
+///
+/// `accounts` holds at least `floor` views and `data` is not empty. The
+/// count-exact entrypoint establishes both before it calls an instruction's
+/// helper: it dispatches on `data[0]` and range-tests the loader's count.
+#[doc(hidden)]
+#[inline(always)]
+pub unsafe fn assume_entry_checked(accounts: &[AccountView<'_>], floor: usize, data: &[u8]) {
+    if accounts.len() < floor || data.is_empty() {
+        // SAFETY: the caller's contract excludes both conditions.
+        unsafe { core::hint::unreachable_unchecked() }
+    }
 }
 
 /// The entrypoint's return code for a refused instruction. Cold and out of
@@ -993,6 +1116,23 @@ pub const ERR_TOO_MANY_ACCOUNTS: ProgramError = ProgramError::Custom(ENTRY_REFUS
 /// are live at the same time).
 pub const ERR_ALIASED_MUTABLE_ACCOUNTS: ProgramError =
     ProgramError::Custom(ENTRY_REFUSAL_PAGE | 0x02);
+
+/// An arm's account bound as the count-exact entrypoint sizes its scratch
+/// by it: the bound, or zero for an arm whose constant guard is false.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __hopper_live_bound {
+    ($bound:expr) => {
+        $bound
+    };
+    ($bound:expr, $guard:expr) => {
+        if $guard {
+            $bound
+        } else {
+            0
+        }
+    };
+}
 
 /// The widest of a program's per-instruction account bounds; sizes the
 /// scratch the count-exact entrypoint materializes into.
@@ -1069,7 +1209,8 @@ macro_rules! no_allocator {
 /// cold path. See [`hopper_native::BumpAllocator`].
 ///
 /// `default_allocator!(heap = 128 * 1024)` declares a larger heap, up to
-/// 256 KiB, for transactions that carry `RequestHeapFrame`.
+/// 256 KiB, for transactions that ask for it: `RequestHeapFrame` in a
+/// legacy or version 0 transaction, the header heap size in version 1.
 #[macro_export]
 macro_rules! default_allocator {
     () => {
@@ -1090,5 +1231,28 @@ macro_rules! default_allocator {
 macro_rules! nostd_panic_handler {
     () => {
         $crate::__hopper_native::nostd_panic_handler!();
+    };
+}
+
+/// What a `no_std` program needs on the chain target, in one line: the
+/// allocator that refuses every allocation ([`no_allocator!`]) and the panic
+/// handler that aborts ([`nostd_panic_handler!`]). Both are compiled for the
+/// chain target only, so host tests of the same crate keep `std`'s. A
+/// program that allocates writes [`default_allocator!`] and
+/// [`nostd_panic_handler!`] instead.
+///
+/// ```ignore
+/// #![cfg_attr(target_os = "solana", no_std)]
+/// hopper::nostd_runtime!();
+/// ```
+#[macro_export]
+macro_rules! nostd_runtime {
+    () => {
+        #[cfg(target_os = "solana")]
+        #[doc(hidden)]
+        mod __hopper_nostd_runtime {
+            $crate::no_allocator!();
+            $crate::nostd_panic_handler!();
+        }
     };
 }

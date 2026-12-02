@@ -34,8 +34,7 @@ use crate::{
 const HOPPER_HEADER_SIZE: usize = 16;
 
 pub(crate) fn layout_is_compact(layout: &LayoutManifest) -> bool {
-    layout.fields.iter().map(|field| field.offset).min() == Some(1)
-        || layout.total_size < HOPPER_HEADER_SIZE
+    !layout.is_headered()
 }
 
 // ---------------------------------------------------------------------------
@@ -879,7 +878,9 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             // bound plus a 10% margin, clamped to the 1.4M runtime cap.
             // the margin only ever raises the limit, never shrinks it, so an
             // honest estimate cannot fail the transaction.
-            if let Some(budget) = ix.cu_budget_with_margin() {
+            if let (Some(budget), Some(request)) =
+                (ix.cu_budget_with_margin(), ix.cu_budget_with_request())
+            {
                 write!(f, "/** Measured CU upper bound for `")?;
                 write_camel(f, ix.name)?;
                 writeln!(f, "` (author-published, conservative). */")?;
@@ -887,18 +888,42 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 write_upper_snake(f, ix.name)?;
                 writeln!(f, "_CU_ESTIMATE = {};", ix.cu_estimate)?;
                 writeln!(f)?;
+                write!(f, "/**\n * Compute units to request for `")?;
+                write_camel(f, ix.name)?;
+                writeln!(f, "`: the measured bound plus a 10% margin.")?;
+                writeln!(
+                    f,
+                    " * A version 1 transaction states this in its header (see `v1Limits`)."
+                )?;
+                writeln!(f, " */")?;
+                write!(f, "export const ")?;
+                write_upper_snake(f, ix.name)?;
+                writeln!(f, "_CU_LIMIT = {};", budget)?;
+                writeln!(f)?;
                 write!(f, "/**\n * Like `create")?;
                 write_pascal(f, ix.name)?;
                 writeln!(f, "Instruction`, but prepends a")?;
                 writeln!(
                     f,
-                    " * `SetComputeUnitLimit({})` (estimate + 10% margin) so the",
-                    budget
+                    " * `SetComputeUnitLimit({})` (estimate + 10% margin + the 150 units",
+                    request
                 )?;
+                writeln!(f, " * that instruction itself costs) so the")?;
                 writeln!(
                     f,
                     " * transaction requests only the CU it was measured to need."
                 )?;
+                writeln!(
+                    f,
+                    " * For legacy and version 0 transactions. A version 1 transaction"
+                )?;
+                writeln!(
+                    f,
+                    " * ignores this instruction and runs with the limits in its header,"
+                )?;
+                write!(f, " * so use `")?;
+                write_upper_snake(f, ix.name)?;
+                writeln!(f, "_CU_LIMIT` with `v1Limits` there.")?;
                 writeln!(f, " */")?;
                 write!(f, "export function create")?;
                 write_pascal(f, ix.name)?;
@@ -918,7 +943,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 writeln!(
                     f,
                     "  new DataView(budgetData.buffer).setUint32(1, {}, true);",
-                    budget
+                    request
                 )?;
                 writeln!(f, "  const budgetIx = new TransactionInstruction({{")?;
                 writeln!(f, "    keys: [],")?;
@@ -940,7 +965,139 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             }
         }
 
+        // What a version 1 transaction has to state. Emitted with the
+        // budgets, so a program that publishes no estimate keeps its output.
+        if prog.instructions.iter().any(|ix| ix.cu_estimate > 0) {
+            writeln!(
+                f,
+                "/** The limits a version 1 transaction states in its message header. */"
+            )?;
+            writeln!(f, "export interface V1Limits {{")?;
+            writeln!(f, "  computeUnitLimit: number;")?;
+            writeln!(f, "  loadedAccountsDataSizeLimit: number;")?;
+            writeln!(f, "}}")?;
+            writeln!(f)?;
+            writeln!(f, "/**")?;
+            writeln!(f, " * Header limits for a version 1 transaction.")?;
+            writeln!(f, " *")?;
+            writeln!(
+                f,
+                " * A version 1 message carries its limits in the header. A limit that is"
+            )?;
+            writeln!(
+                f,
+                " * left out is zero, not a default, and a ComputeBudget instruction does"
+            )?;
+            writeln!(
+                f,
+                " * not change it, so a transaction without both limits fails."
+            )?;
+            writeln!(f, " *")?;
+            writeln!(
+                f,
+                " * `cuLimits` has one entry per instruction: the `*_CU_LIMIT` constants"
+            )?;
+            writeln!(
+                f,
+                " * above, plus what any other instruction in the transaction needs."
+            )?;
+            writeln!(
+                f,
+                " * `accountDataLengths` has the data length of every account the"
+            )?;
+            writeln!(
+                f,
+                " * transaction loads: each account key once, programs included, and the"
+            )?;
+            writeln!(
+                f,
+                " * program data account of each upgradeable program. The runtime counts"
+            )?;
+            writeln!(
+                f,
+                " * 64 bytes on top of each. Ask the RPC node for the lengths; they are"
+            )?;
+            writeln!(f, " * not in the program's manifest.")?;
+            writeln!(f, " */")?;
+            writeln!(f, "export function v1Limits(")?;
+            writeln!(f, "  cuLimits: readonly number[],")?;
+            writeln!(f, "  accountDataLengths: readonly number[],")?;
+            writeln!(f, "): V1Limits {{")?;
+            writeln!(
+                f,
+                "  const units = cuLimits.reduce((sum, limit) => sum + limit, 0);"
+            )?;
+            writeln!(
+                f,
+                "  const loaded = accountDataLengths.reduce((sum, length) => sum + length + 64, 0);"
+            )?;
+            writeln!(f, "  return {{")?;
+            writeln!(
+                f,
+                "    computeUnitLimit: Math.min(units, {}),",
+                crate::MAX_COMPUTE_UNIT_LIMIT
+            )?;
+            writeln!(
+                f,
+                "    loadedAccountsDataSizeLimit: Math.min(loaded, 64 * 1024 * 1024),"
+            )?;
+            writeln!(f, "  }};")?;
+            writeln!(f, "}}")?;
+            writeln!(f)?;
+        }
+
+        // One decoder per instruction that returns a value. The caller
+        // passes the return data of a simulation or of the CPI, after
+        // checking that this program is the one that set it.
+        for ix in prog.instructions.iter() {
+            let Some(returned) = ix.returns else {
+                continue;
+            };
+            let canonical = return_wire_type(returned.canonical_type);
+            let size = usize::from(returned.size);
+            write!(f, "/** Decode the value `{}` returns", ix.name)?;
+            writeln!(f, " from the instruction's return data. */")?;
+            write!(f, "export function decode")?;
+            write_pascal(f, ix.name)?;
+            writeln!(f, "Return(data: Uint8Array): {} {{", ts_type(canonical))?;
+            writeln!(f, "  if (data.length !== {size}) {{")?;
+            writeln!(
+                f,
+                "    throw new Error(`{} returns {size} bytes, got ${{data.length}}`);",
+                ix.name
+            )?;
+            writeln!(f, "  }}")?;
+            writeln!(
+                f,
+                "  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);"
+            )?;
+            writeln!(f, "  void view;")?;
+            write!(f, "  return ")?;
+            write_decode_expr(f, canonical, 0, size)?;
+            writeln!(f, ";")?;
+            writeln!(f, "}}")?;
+            writeln!(f)?;
+        }
+
         Ok(())
+    }
+}
+
+/// The primitive a returned type travels as: wire integers decode like the
+/// native integer of the same width, and an address is a public key.
+fn return_wire_type(canonical: &str) -> &str {
+    match canonical {
+        "WireU16" => "u16",
+        "WireU32" => "u32",
+        "WireU64" => "u64",
+        "WireU128" => "u128",
+        "WireI16" => "i16",
+        "WireI32" => "i32",
+        "WireI64" => "i64",
+        "WireI128" => "i128",
+        "WireBool" => "bool",
+        "Address" | "Pubkey" => "Pubkey",
+        other => other,
     }
 }
 
@@ -1217,6 +1374,45 @@ impl<'a> fmt::Display for TsTypes<'a> {
             writeln!(f, ": {},", layout.disc)?;
         }
         writeln!(f, "}} as const;")?;
+
+        // The program's declared errors, when it lists any. A failed
+        // transaction reports `Custom(code)`; this turns the code back into
+        // the name and message the program author wrote.
+        if !prog.errors.is_empty() {
+            writeln!(f)?;
+            writeln!(
+                f,
+                "/** Errors {} v{} declares, by custom error code. */",
+                prog.name, prog.version
+            )?;
+            writeln!(f, "export const ProgramErrors = {{")?;
+            for error in prog.errors.iter() {
+                write!(f, "  {}: {{ name: ", error.code)?;
+                write_ts_string(f, error.name)?;
+                write!(f, ", msg: ")?;
+                write_ts_string(f, error.doc)?;
+                if !error.invariant.is_empty() {
+                    write!(f, ", invariant: ")?;
+                    write_ts_string(f, error.invariant)?;
+                }
+                writeln!(f, " }},")?;
+            }
+            writeln!(f, "}} as const;")?;
+            writeln!(f)?;
+            writeln!(
+                f,
+                "/** The declared error for a custom error code, or undefined when the program declares none for it. */"
+            )?;
+            writeln!(
+                f,
+                "export function describeError(code: number): {{ name: string; msg: string; invariant?: string }} | undefined {{"
+            )?;
+            writeln!(
+                f,
+                "  return (ProgramErrors as Record<number, {{ name: string; msg: string; invariant?: string }}>)[code];"
+            )?;
+            writeln!(f, "}}")?;
+        }
 
         Ok(())
     }
@@ -2545,6 +2741,7 @@ mod tests {
         ];
 
         static INSTRUCTIONS: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             name: "deposit",
             tag: 0,
             discriminator: &[0],
@@ -2586,6 +2783,7 @@ mod tests {
         }];
 
         ProgramManifest {
+            errors: &[],
             name: "test_vault",
             version: "0.1.0",
             description: "A test vault program",
@@ -2630,6 +2828,7 @@ mod tests {
         }];
 
         ProgramManifest {
+            errors: &[],
             name: "compact_vault_program",
             version: "0.1.0",
             description: "A compact account manifest",
@@ -2651,6 +2850,7 @@ mod tests {
             ..fixed.layouts[0]
         };
         ProgramManifest {
+            errors: &[],
             layouts: alloc::boxed::Box::leak(alloc::boxed::Box::new([dynamic_layout])),
             ..fixed
         }
@@ -2895,6 +3095,7 @@ mod tests {
             },
         ];
         let ix = InstructionDescriptor {
+            returns: None,
             name: "test",
             tag: 0,
             discriminator: &[0],
@@ -2935,6 +3136,7 @@ mod tests {
             },
         ];
         static IX: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             name: "execute_intent",
             tag: 6,
             discriminator: &[6],
@@ -2996,6 +3198,7 @@ mod tests {
 
     fn wr_manifest(strict: bool) -> ProgramManifest {
         static STRICT_IX: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             name: "deposit",
             tag: 0,
             discriminator: &[0],
@@ -3013,6 +3216,7 @@ mod tests {
             cu_estimate: 0,
         }];
         static LOOSE_IX: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             name: "deposit",
             tag: 0,
             discriminator: &[0],
@@ -3030,6 +3234,7 @@ mod tests {
             cu_estimate: 0,
         }];
         ProgramManifest {
+            errors: &[],
             name: "vault_prog",
             version: "1.0.0",
             description: "",
@@ -3067,6 +3272,7 @@ mod tests {
 
     fn cu_manifest(estimate: u32) -> ProgramManifest {
         static CU_IX_SET: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             name: "deposit",
             tag: 0,
             discriminator: &[0],
@@ -3084,6 +3290,7 @@ mod tests {
             cu_estimate: 10_000,
         }];
         static CU_IX_UNSET: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             name: "deposit",
             tag: 0,
             discriminator: &[0],
@@ -3101,6 +3308,7 @@ mod tests {
             cu_estimate: 0,
         }];
         ProgramManifest {
+            errors: &[],
             name: "vault_prog",
             version: "1.0.0",
             description: "",
@@ -3124,11 +3332,32 @@ mod tests {
         assert!(out.contains("export function createDepositInstructionWithBudget("));
         assert!(out.contains("budgetData[0] = 2; // SetComputeUnitLimit"));
         assert!(out.contains("data: Buffer.from(budgetData.buffer)"));
-        assert!(out.contains("new DataView(budgetData.buffer).setUint32(1, 11000, true);"));
+        // 10,000 measured, 1,000 margin, 150 for the budget instruction.
+        assert!(out.contains("new DataView(budgetData.buffer).setUint32(1, 11150, true);"));
         assert!(out.contains("ComputeBudget111111111111111111111111111111"));
         assert!(out.contains("return [budgetIx, createDepositInstruction(accounts, programId)];"));
         // The plain builder is still generated unchanged.
         assert!(out.contains("export function createDepositInstruction("));
+    }
+
+    /// A version 1 transaction ignores ComputeBudget instructions, and a
+    /// limit its header leaves out is zero. The client exports the padded
+    /// limit as a number and a helper that produces both header limits.
+    #[test]
+    fn ts_cu_estimate_also_states_what_a_v1_header_needs() {
+        let out = TsInstructions(&cu_manifest(10_000)).to_string();
+        assert!(out.contains("export const DEPOSIT_CU_LIMIT = 11000;"));
+        assert!(out.contains("ignores this instruction and runs with the limits in its header"));
+        assert!(out.contains("export interface V1Limits {"));
+        assert!(out.contains("export function v1Limits("));
+        assert!(out.contains("computeUnitLimit: Math.min(units, 1400000),"));
+        assert!(out.contains("(sum, length) => sum + length + 64, 0)"));
+        assert!(out.contains("loadedAccountsDataSizeLimit: Math.min(loaded, 64 * 1024 * 1024),"));
+        assert_eq!(out.matches("export function v1Limits(").count(), 1);
+
+        let unmeasured = TsInstructions(&cu_manifest(0)).to_string();
+        assert!(!unmeasured.contains("CU_LIMIT"));
+        assert!(!unmeasured.contains("v1Limits"));
     }
 
     #[test]

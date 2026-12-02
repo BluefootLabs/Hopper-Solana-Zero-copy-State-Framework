@@ -95,6 +95,15 @@ macro_rules! hopper_layout {
                 core::mem::align_of::<$name>() == 1,
                 "Layout alignment must be 1 for zero-copy safety"
             );
+            // This layout's `&mut` starts at byte 0 and its compatible
+            // loads test the discriminator alone, so with the
+            // discriminator of the layouts that declare seeds it would
+            // load their accounts and cover the seeds they store.
+            assert!(
+                !$crate::hopper_runtime::layout::SEEDED_DISC_RESERVED
+                    || $disc != $crate::hopper_runtime::layout::SEEDED_DISC,
+                "discriminator 0x5D is reserved for layouts that declare seeds. Pick another, or build with the `legacy-disc-5d` feature if accounts of this layout are already deployed"
+            );
         };
 
         const _: fn() = || {
@@ -158,6 +167,10 @@ macro_rules! hopper_layout {
             const LAYOUT_ID: [u8; 8] = $name::LAYOUT_ID;
             const SIZE: usize = $name::LEN;
             const TYPE_OFFSET: usize = 0;
+        }
+
+        impl $crate::hopper_runtime::layout::FixedSpace for $name {
+            const SPACE: usize = $name::LEN;
         }
 
         impl $crate::hopper_schema::SchemaExport for $name {
@@ -713,7 +726,124 @@ macro_rules! hopper_init {
     // `bump = Some(b)`: after the header, store `b` in the layout's `#[bump]`
     // byte under the same borrow. A layout without the marker resolves to the
     // no-op probe and the argument folds away.
+    //
+    // None of the forms up to here writes a stored seed, so a layout that
+    // declares its seeds refuses them at compile time.
     ($payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr) => {{
+        $crate::hopper_init!(
+            $payer, $account, $system, $program_id, $layout, $space,
+            signers = $signers, bump = $bump,
+            rent = $crate::hopper_runtime::rent::minimum_balance_live
+        )
+    }};
+    // `rent = <fn>`: where the balance the account is created with comes
+    // from, as a function of its size. It must not return zero: the System
+    // program creates an account with no lamports without complaint, and
+    // the runtime drops it when the transaction ends. The forms above use
+    // `minimum_balance_live`, which caches the sysvar for the rest of the
+    // instruction. `#[derive(Accounts)]` passes `minimum_balance_once` when
+    // nothing else in the context needs the rent, and a closure over the
+    // caller's own figure for `rent = <expr>` on the field.
+    ($payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, rent = $rent:expr) => {{
+        $crate::hopper_init!(
+            @create $payer, $account, $system, $program_id, $layout, $space,
+            signers = $signers, bump = $bump, rent = $rent,
+            refuse_existing = true,
+            stamp = |__hopper_data: &mut [u8],
+                     __hopper_init_bump: ::core::option::Option<u8>|
+             -> $crate::hopper_runtime::ProgramResult {
+                #[allow(unused_imports)]
+                use $crate::hopper_runtime::layout::{
+                    AllowUnseeded as _, NoStoredBump as _, RefuseUnseeded as _,
+                    WriteStoredBump as _,
+                };
+                (&$crate::hopper_runtime::layout::SeedsProbe::<$layout>(
+                    ::core::marker::PhantomData,
+                ))
+                    .creation_writes_no_seeds()?;
+                // A layout that declares its seeds has no `write_init_header`
+                // at all, so this line is a second refusal for one.
+                <$layout>::write_init_header(__hopper_data)?;
+                match __hopper_init_bump {
+                    ::core::option::Option::Some(__hopper_init_bump) => {
+                        (&$crate::hopper_runtime::layout::BumpProbe::<$layout>(
+                            ::core::marker::PhantomData,
+                        ))
+                            .write_stored_bump_into(__hopper_data, __hopper_init_bump)
+                    }
+                    ::core::option::Option::None => ::core::result::Result::Ok(()),
+                }
+            }
+        )
+    }};
+    // The two forms `#[derive(Accounts)]` emits, not for use by hand. The
+    // derive has refused an account that holds data before it gets here,
+    // so neither tests that again, and it picks one by whether the layout
+    // declares seeds, a constant, so the other is never in the program.
+    //
+    // `@derive_plain` writes the header and, for a layout that marks one,
+    // the `#[bump]` byte.
+    (@derive_plain $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, rent = $rent:expr) => {{
+        $crate::hopper_init!(
+            @create $payer, $account, $system, $program_id, $layout, $space,
+            signers = $signers, bump = $bump, rent = $rent,
+            refuse_existing = false,
+            stamp = |__hopper_data: &mut [u8],
+                     __hopper_init_bump: ::core::option::Option<u8>|
+             -> $crate::hopper_runtime::ProgramResult {
+                #[allow(unused_imports)]
+                use $crate::hopper_runtime::layout::{NoStoredBump as _, WriteStoredBump as _};
+                $crate::hopper_runtime::layout::write_created_header::<$layout>(__hopper_data)?;
+                match __hopper_init_bump {
+                    ::core::option::Option::Some(__hopper_init_bump) => {
+                        (&$crate::hopper_runtime::layout::BumpProbe::<$layout>(
+                            ::core::marker::PhantomData,
+                        ))
+                            .write_stored_bump_into(__hopper_data, __hopper_init_bump)
+                    }
+                    ::core::option::Option::None => ::core::result::Result::Ok(()),
+                }
+            }
+        )
+    }};
+    // `@derive_seeded` stores the seeds the creation is signed with. Each
+    // pair is one of them and its place in the layout's declared seeds; the
+    // derive has checked the constants. This form checks that the pairs are
+    // the seeds the layout stores, each once and in order, and writes them,
+    // then the bump, then the header: until every seed is in place the
+    // account is not one of this layout. A bump of zero is refused, because
+    // zero is what a wiped seed block reads as.
+    (@derive_seeded $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, stored_seeds = [$(($index:expr, $seed:expr)),* $(,)?], rent = $rent:expr) => {{
+        $crate::hopper_init!(
+            @create $payer, $account, $system, $program_id, $layout, $space,
+            signers = $signers, bump = $bump, rent = $rent,
+            refuse_existing = false,
+            stamp = |__hopper_data: &mut [u8],
+                     __hopper_init_bump: ::core::option::Option<u8>|
+             -> $crate::hopper_runtime::ProgramResult {
+                const _: () = ::core::assert!(
+                    <$layout as $crate::hopper_runtime::layout::LayoutContract>::SEED_PARTS
+                        .is_empty()
+                        || $crate::hopper_runtime::layout::writes_every_stored_seed(
+                            <$layout as $crate::hopper_runtime::layout::LayoutContract>::SEED_PARTS,
+                            &[$($index),*],
+                        ),
+                    "every seed the layout stores is written once, in the order it declares them"
+                );
+                $(
+                    $crate::hopper_runtime::layout::write_stored_seed::<$layout>(
+                        __hopper_data, $index, $seed,
+                    )?;
+                )*
+                $crate::hopper_runtime::layout::write_seed_bump::<$layout>(
+                    __hopper_data,
+                    __hopper_init_bump,
+                )?;
+                $crate::hopper_runtime::layout::write_created_header::<$layout>(__hopper_data)
+            }
+        )
+    }};
+    (@create $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, rent = $rent:expr, refuse_existing = $refuse_existing:tt, stamp = $stamp:expr) => {{
         let payer = $payer;
         let account = $account;
         let program_id = $program_id;
@@ -728,16 +858,21 @@ macro_rules! hopper_init {
             Err($crate::hopper_runtime::ProgramError::InvalidAccountData)?;
         }
 
+        // An account that already holds data is refused before the rent
+        // read. The System program would refuse it too, with its own error
+        // and after the CPI has started. `#[derive(Accounts)]` refuses such
+        // an account when it validates the field and passes `false`, so the
+        // creation it generates does not test the same length twice.
+        if $refuse_existing && account.data_len() != 0 {
+            Err($crate::hopper_runtime::ProgramError::AccountAlreadyInitialized)?;
+        }
+
         // Live Rent sysvar on-chain (SIMD-0194 moved the whole price into
         // `lamports_per_byte_year`, and SIMD-0437 repriced it, so a baked
         // constant either overfunds or underfunds); the documented launch
         // snapshot on hosts, where no sysvar exists.
-        let lamports = $crate::hopper_runtime::rent::minimum_balance_live(space)?;
+        let lamports: u64 = ($rent)(space)?;
         let space = space as u64;
-
-        if account.data_len() != 0 {
-            Err($crate::hopper_runtime::ProgramError::AccountAlreadyInitialized)?;
-        }
 
         // One CPI whether or not the account was pre-funded: the System
         // Program's CreateAccountAllowPrefund allocates, assigns, and tops the
@@ -746,10 +881,11 @@ macro_rules! hopper_init {
         // payer, so the payer's balance is never touched and one CPI body
         // serves both shapes (the builder keeps the payer in the instruction
         // for exactly that reason).
-        let current_lamports = account.lamports();
+        let shortfall =
+            $crate::hopper_runtime::rent::funding_shortfall(lamports, account.lamports());
         $crate::hopper_system::CreateAccountAllowPrefund {
             to: account,
-            funding: Some((payer, lamports.saturating_sub(current_lamports))),
+            funding: Some((payer, shortfall)),
             space,
             owner: program_id,
         }
@@ -762,22 +898,24 @@ macro_rules! hopper_init {
         // data, so there is never stale content to clear). Re-zeroing here
         // compiled to a `sol_memset_` syscall on every init: 100 CU for
         // nothing (removed 2026-09-21). Only the header is written.
-        let mut data = account.try_borrow_mut()?;
-        <$layout>::write_init_header(&mut *data)?;
-        {
-            #[allow(unused_imports)]
-            use $crate::hopper_runtime::layout::{NoStoredBump as _, WriteStoredBump as _};
-            let __hopper_init_bump: ::core::option::Option<u8> = $bump;
-            match __hopper_init_bump {
-                ::core::option::Option::Some(__hopper_init_bump) => {
-                    (&$crate::hopper_runtime::layout::BumpProbe::<$layout>(
-                        ::core::marker::PhantomData,
-                    ))
-                        .write_stored_bump_into(&mut *data, __hopper_init_bump)
-                }
-                ::core::option::Option::None => ::core::result::Result::Ok(()),
-            }
+        //
+        // The CPI above refused an account whose data was borrowed, and
+        // nothing has run since, so the header goes in through the data
+        // itself: a borrow taken here would test and set a flag that is
+        // known to be clear, and release it four lines later.
+        // SAFETY: no borrow of the account is alive, as above, and `data`
+        // is last used by the closure call that ends this block.
+        #[allow(unsafe_code)]
+        let data = unsafe { account.created_data_mut() }?;
+        // One length test for the header, the stored seeds and the bump.
+        if data.len() < <$layout>::LEN {
+            Err($crate::hopper_runtime::ProgramError::AccountDataTooSmall)?;
         }
+        // The header and the bump of a layout that marks one, or the stored
+        // seeds, their bump and then the header, or, on the forms a program
+        // calls, the refusal of a layout that declares seeds. A closure so
+        // that it names the data through its own parameter.
+        ($stamp)(data, $bump)
     }};
 }
 
@@ -812,20 +950,29 @@ macro_rules! hopper_close {
 /// }
 /// ```
 ///
-/// Fails at compile time if any two types share the same DISC value.
+/// Fails at compile time if any two types share the same DISC value. The
+/// one pair that may: two layouts that both declare seeds, which all carry
+/// the reserved discriminator and are told apart by fingerprint.
 #[macro_export]
 macro_rules! hopper_register_discs {
     ( $( $layout:ty ),+ $(,)? ) => {
         const _: () = {
+            #[allow(unused_imports)]
+            use $crate::hopper_runtime::layout::DeclaresNoSeeds as _;
             let discs: &[u8] = &[ $( <$layout>::DISC, )+ ];
-            let names: &[&str] = &[ $( stringify!($layout), )+ ];
+            let seeded: &[bool] = &[
+                $( $crate::hopper_runtime::layout::SeedsProbe::<$layout>::DECLARES_SEEDS, )+
+            ];
             let n = discs.len();
             let mut i = 0;
             while i < n {
                 let mut j = i + 1;
                 while j < n {
+                    // Layouts that declare seeds all carry the reserved
+                    // discriminator and are told apart by fingerprint. No
+                    // other pair may share one.
                     assert!(
-                        discs[i] != discs[j],
+                        discs[i] != discs[j] || (seeded[i] && seeded[j]),
                         // Can't format at const time, but this gives a clear enough message
                         "Duplicate discriminator detected in hopper_register_discs!"
                     );
@@ -833,7 +980,6 @@ macro_rules! hopper_register_discs {
                 }
                 i += 1;
             }
-            let _ = names; // consumed for error messages in non-const contexts
         };
     };
 }
@@ -1525,6 +1671,10 @@ macro_rules! hopper_interface {
             const LAYOUT_ID: [u8; 8] = $name::LAYOUT_ID;
             const SIZE: usize = $name::LEN;
             const TYPE_OFFSET: usize = 0;
+        }
+
+        impl $crate::hopper_runtime::layout::FixedSpace for $name {
+            const SPACE: usize = $name::LEN;
         }
 
         impl $crate::hopper_schema::SchemaExport for $name {

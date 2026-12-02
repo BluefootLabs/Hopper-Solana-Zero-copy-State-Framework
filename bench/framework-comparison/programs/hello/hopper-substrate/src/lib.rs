@@ -1,13 +1,9 @@
-//! Hopper substrate half of the pina hello comparison.
+//! Hello on Hopper's raw tier: an entrypoint and one log line.
 //!
-//! Same contract as pina's hand-written pinocchio floor
-//! (`benchmarks/framework-comparison/programs/hello/pinocchio`): one
-//! instruction, no data read, log exactly `Hello, Solana!`, return `Ok`.
-//! The verifier passes one readonly signer and asserts the log line.
-//!
-//! This is the raw `hopper::program_entrypoint!` path: no context binding,
-//! no dispatch table, so it measures the entrypoint and the log syscall
-//! and nothing else.
+//! This is the floor measurement. The handler reads no account and no
+//! instruction data, so what is measured is the entrypoint's walk over the
+//! one account it is given and the log syscall. Nothing is validated here;
+//! the framework fixture beside this one checks its signer.
 #![cfg_attr(target_os = "solana", no_std)]
 
 use hopper::prelude::{AccountView, Address, ProgramResult};
@@ -18,17 +14,12 @@ mod __hopper_sbf {
     hopper::nostd_panic_handler!();
 }
 
-// The verifier hands over exactly one account; declaring the bound keeps
-// the entrypoint's account scratch at one slot instead of the default
-// transaction maximum.
+// One account is the most this program is given, so the entrypoint's
+// account scratch is one slot instead of the transaction maximum.
 #[cfg(target_os = "solana")]
-hopper::program_entrypoint!(process_instruction, 1);
+hopper::program_entrypoint!(process, 1);
 
-pub fn process_instruction(
-    _program_id: &Address,
-    _accounts: &[AccountView],
-    _instruction_data: &[u8],
-) -> ProgramResult {
+pub fn process(_program_id: &Address, _accounts: &[AccountView], _data: &[u8]) -> ProgramResult {
     hopper::substrate::log::log("Hello, Solana!");
     Ok(())
 }

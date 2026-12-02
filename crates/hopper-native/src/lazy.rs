@@ -357,30 +357,28 @@ impl<'info> LazyContext<'info> {
         // account record; the marker byte selects canonical vs duplicate
         // framing and each branch advances by the loader-defined stride.
         unsafe {
-            let dup_marker = *self.cursor;
+            // The first record is canonical by the loader's contract, so on
+            // chain its marker is not read (`FIRST_RECORD_IS_CANONICAL`).
+            let canonical = (crate::raw_input::FIRST_RECORD_IS_CANONICAL && self.parsed_count == 0)
+                || *self.cursor == u8::MAX;
 
-            if dup_marker == u8::MAX {
+            if canonical {
                 // Non-duplicate: RuntimeAccount header starts here.
                 let raw = self.cursor as *mut RuntimeAccount;
                 let view = AccountView::new_unchecked(raw);
-                // Capture the invocation-wide resize baseline before this
-                // newly materialized view can escape or be passed to CPI.
-                view.initialize_original_data_len();
                 let data_len = (*raw).data_len as usize;
                 // Folded straight-line stride (see `non_dup_stride`).
                 self.cursor = self.cursor.add(non_dup_stride(data_len));
                 view
             } else {
-                // Duplicate: references an earlier account.
+                // Duplicate: the marker names an earlier account, and the
+                // record is that byte plus seven bytes of padding.
+                let dup_marker = *self.cursor;
                 let original_idx = dup_marker as usize;
-                self.cursor = self.cursor.add(8); // skip 8-byte padding
-                                                  // The loader guarantees duplicate markers refer to
-                                                  // **previously parsed** slots. A marker that points at
-                                                  // ourselves or forward is malformed loader input -
-                                                  // Previously this returned `self.resolved[0]`, which is a
-                                                  // zeroed `AccountView` until a real account has been
-                                                  // parsed, silently handing out a null-pointer view. The
-                                                  // Parser input is malformed, so we trap.
+                self.cursor = self.cursor.add(8);
+                // A marker that names this slot or a later one cannot come
+                // from the loader. Resolving it would hand out a view that
+                // was never written, so the parse traps.
                 if original_idx >= self.parsed_count {
                     crate::raw_input::malformed_duplicate_marker(dup_marker, self.parsed_count);
                 }

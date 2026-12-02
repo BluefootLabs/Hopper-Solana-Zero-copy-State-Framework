@@ -283,7 +283,6 @@ mod smoke_program {
 
     #[instruction(0)]
     pub fn initialize(ctx: Ctx<Initialize>) -> ProgramResult {
-        ctx.init_vault()?;
         ctx.accounts.initialize()
     }
 
@@ -350,7 +349,6 @@ mod smoke_program {
     /// Create a NoteV1 with the given tag, the old shape, on purpose.
     #[instruction(6)]
     pub fn init_note(ctx: Ctx<InitNote>, tag: u32) -> ProgramResult {
-        ctx.init_note()?;
         let mut note = ctx.accounts.note.get_mut_after_init()?;
         note.tag = WireU32::new(tag);
         Ok(())

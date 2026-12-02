@@ -163,13 +163,39 @@ pub fn verify_pda_address(
     .map_err(ProgramError::from)
 }
 
-/// [`verify_pda_address`] kept out of line.
+/// Refuse `bump` unless it is the canonical bump of `seeds` (given without
+/// the bump): no higher bump derives an address.
 ///
-/// `#[derive(Accounts)]` calls this on the branch of a CPI-proven `init`
-/// field that the creation CPI cannot prove (a signer, or an account that
-/// already holds data). That branch is cold, so the seed staging and the
-/// hash compare, about 700 bytes inlined, are linked once for the program
-/// instead of once per such field.
+/// Free for a bump of 255. One hash and one curve test for each bump
+/// skipped otherwise. `#[derive(Accounts)]` calls this before creating an
+/// account whose layout declares its seeds with a bump the caller supplied,
+/// so the bump such an account stores is always the canonical one and one
+/// set of seeds has one account.
+#[inline(always)]
+pub fn require_canonical_bump(
+    seeds: &[&[u8]],
+    bump: u8,
+    program_id: &Address,
+) -> Result<(), ProgramError> {
+    hopper_native::pda::require_canonical_bump(
+        seeds,
+        bump,
+        crate::native_boundary::as_backend_address(program_id),
+    )
+    .map_err(ProgramError::from)
+}
+
+/// The address check for the branch of a CPI-proven `init` field that the
+/// creation CPI cannot prove: a signer, or an account that already holds
+/// data.
+///
+/// That branch is cold and nearly always ends in a refusal, so it is kept
+/// out of line and spends compute units to save bytes: it derives the
+/// address through the `create_program_address` syscall, which takes the
+/// seeds as they are, where the one-hash form stages each seed, the
+/// program id and the marker for `sol_sha256` (392 bytes against about
+/// half that, measured 2026-12-02). The syscall also refuses an address
+/// on the curve.
 #[cold]
 #[inline(never)]
 pub fn verify_pda_address_cold(
@@ -177,7 +203,7 @@ pub fn verify_pda_address_cold(
     program_id: &Address,
     expected: &Address,
 ) -> Result<(), ProgramError> {
-    verify_pda_address(seeds, program_id, expected)
+    verify_pda_address_checked(seeds, program_id, expected)
 }
 
 /// [`verify_pda_address`] with the full `create_program_address` syscall,

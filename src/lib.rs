@@ -168,12 +168,14 @@ pub mod account {
         ExternalAccount, ExternalBytes, ExternalChecked, ExternalExplainSink, ExternalLens,
         ExternalLensValue, ExternalProof, ExternalResolve, ExternalZeroCopy,
         HopperSigner as Signer, InitAccount, Interface, InterfaceAccount, InterfaceAccountLayout,
-        InterfaceAccountResolve, InterfaceSpec, Program, ProgramId, SystemAccount, SystemId,
-        UncheckedAccount, COMPACT_BODY_OFFSET,
+        InterfaceAccountResolve, InterfaceSpec, Program, ProgramId, State, StateMut, SystemAccount,
+        SystemId, Token2022Id, TokenId, TokenPrograms, UncheckedAccount, COMPACT_BODY_OFFSET,
     };
 
     /// Anchor-style spelling for the System Program marker.
     pub type System = SystemId;
+
+    pub use hopper_associated_token::AssociatedTokenId;
 }
 
 /// Tier 2 of the three-tier metadata model: the on-chain program
@@ -204,8 +206,8 @@ pub mod context {
 pub mod cpi {
     pub use hopper_core::cpi::*;
     pub use hopper_runtime::cpi::{
-        invoke, invoke_checked, invoke_signed, invoke_signed_checked, MAX_CPI_ACCOUNTS,
-        MAX_STATIC_CPI_ACCOUNTS,
+        invoke, invoke_borrow_checked, invoke_checked, invoke_signed, invoke_signed_borrow_checked,
+        invoke_signed_checked, MAX_CPI_ACCOUNTS, MAX_STATIC_CPI_ACCOUNTS,
     };
     pub use hopper_runtime::cpi::{
         invoke_signed_unchecked, invoke_signed_with_bounds, invoke_unchecked, invoke_with_bounds,
@@ -456,13 +458,14 @@ pub mod systems {
     pub use hopper_runtime::{
         default_allocator, fast_entrypoint, hopper_entrypoint, hopper_exact_entrypoint,
         hopper_fast_entrypoint, hopper_lazy_entrypoint, lazy_entrypoint, no_allocator,
-        nostd_panic_handler, program_entrypoint, AccountProof, BoundedSlice, BoundedString,
-        BoundedVec, ExecutableChecked, ExplainExternal, ExternalBytes, ExternalChecked,
-        ExternalExplainSink, ExternalLens, ExternalLensValue, ExternalProof, ExternalResolve,
-        HasOneChecked, HopperString, HopperVec, InstructionAccount, InstructionView, LayoutChecked,
-        OwnerChecked, RemainingExternalAccounts, RemainingGroup, RemainingLazy, RemainingLazySlot,
-        Seed, SeedsChecked, SignerChecked, StoredAccountMeta, StoredInstruction, TailCodec,
-        TailElement, TokenExtensionsChecked, Unchecked, WritableChecked,
+        nostd_panic_handler, nostd_runtime, program_entrypoint, AccountProof, BoundedSlice,
+        BoundedString, BoundedVec, ExecutableChecked, ExplainExternal, ExternalBytes,
+        ExternalChecked, ExternalExplainSink, ExternalLens, ExternalLensValue, ExternalProof,
+        ExternalResolve, HasOneChecked, HopperString, HopperVec, InstructionAccount,
+        InstructionView, LayoutChecked, OwnerChecked, RemainingExternalAccounts, RemainingGroup,
+        RemainingLazy, RemainingLazySlot, Seed, SeedsChecked, SignerChecked, StoredAccountMeta,
+        StoredInstruction, TailCodec, TailElement, TokenExtensionsChecked, Unchecked,
+        WritableChecked,
     };
 
     pub use crate::{
@@ -836,8 +839,8 @@ pub use hopper_runtime::{
     address, const_pda, declare_id, default_allocator, err, error, fast_entrypoint,
     hopper_emit_cpi, hopper_entrypoint, hopper_exact_entrypoint, hopper_fast_entrypoint,
     hopper_lazy_entrypoint, hopper_log, hopper_unsafe_region, lazy_entrypoint, msg, no_allocator,
-    nostd_panic_handler, program_entrypoint, require, require_eq, require_gt, require_gte,
-    require_keys_eq, require_keys_neq, require_lt, require_lte, require_neq,
+    nostd_panic_handler, nostd_runtime, program_entrypoint, require, require_eq, require_gt,
+    require_gte, require_keys_eq, require_keys_neq, require_lt, require_lte, require_neq,
 };
 
 /// Declare a bounded multi-layout interface account resolver.
@@ -988,6 +991,9 @@ macro_rules! __hopper_manifest_default {
 ///   `LAYOUT_MANIFEST` (`#[account]` / `#[hopper::state]`);
 /// - **events** are each listed type's `EVENT_DESCRIPTOR`
 ///   (`#[hopper::event]`);
+/// - **errors** are each listed type's `ERROR_DESCRIPTORS`
+///   (`#[hopper::error_code]`): name, code, invariant and message, in
+///   declaration order;
 /// - **name / version / description** default to the crate's
 ///   `CARGO_PKG_*` values; pass `name = ...`, `version = ...`, or
 ///   `description = ...` to override.
@@ -1002,6 +1008,7 @@ macro_rules! __hopper_manifest_default {
 ///     program = counter_program,
 ///     layouts = [Counter],
 ///     events = [Deposited],
+///     errors = [CounterError],
 /// }
 /// ```
 #[macro_export]
@@ -1013,6 +1020,7 @@ macro_rules! program_manifest {
         $(, description = $description:expr)?
         $(, layouts = [ $($layout:ty),* $(,)? ])?
         $(, events = [ $($event:ty),* $(,)? ])?
+        $(, errors = [ $($error:ty),* $(,)? ])?
         $(, facts = [ $($fact:ident),* $(,)? ])?
         $(,)?
     ) => {
@@ -1024,6 +1032,29 @@ macro_rules! program_manifest {
         /// to `hopper.manifest.json`.
         pub static PROGRAM_MANIFEST: $crate::hopper_schema::ProgramManifest =
             $crate::hopper_schema::ProgramManifest {
+                errors: {
+                    const __HOPPER_ERROR_COUNT: usize =
+                        0 $($( + <$error>::ERROR_DESCRIPTORS.len() )*)?;
+                    const __HOPPER_ERRORS:
+                        [$crate::hopper_schema::ErrorDescriptor; __HOPPER_ERROR_COUNT] = {
+                        #[allow(unused_mut)]
+                        let mut rows = [$crate::hopper_schema::ErrorDescriptor::EMPTY;
+                            __HOPPER_ERROR_COUNT];
+                        #[allow(unused_mut, unused_variables)]
+                        let mut at = 0;
+                        $($(
+                            let listed = <$error>::ERROR_DESCRIPTORS;
+                            let mut index = 0;
+                            while index < listed.len() {
+                                rows[at] = listed[index];
+                                at += 1;
+                                index += 1;
+                            }
+                        )*)?
+                        rows
+                    };
+                    &__HOPPER_ERRORS
+                },
                 name: $crate::__hopper_manifest_default!(
                     ($($name)?) (env!("CARGO_PKG_NAME"))
                 ),
@@ -1178,6 +1209,7 @@ pub use hopper_macros_proc::__hopper_source_calls_json;
 pub mod __runtime {
     pub use hopper_runtime::layout;
     pub use hopper_runtime::layout::AccountFields;
+    pub use hopper_runtime::rent;
     pub use hopper_runtime::token_2022_ext;
     pub use hopper_runtime::ProgramResult;
     pub use hopper_runtime::ERR_TOO_MANY_ACCOUNTS;
@@ -1206,8 +1238,9 @@ pub mod __runtime {
     pub use hopper_runtime::dyn_cpi::DynCpi;
 
     // The count-exact entrypoint's per-instruction helpers return the
-    // entry code, mapping a refusal through the runtime's cold converter.
-    pub use hopper_runtime::entry_refusal;
+    // entry code, mapping a refusal through the runtime's cold converter,
+    // and restate the account count the entrypoint already tested.
+    pub use hopper_runtime::{assume_entry_checked, entry_refusal};
 
     // `#[hopper::state]` and `#[hopper::pod]` emit Hopper-owned
     // zero-copy proofs through this path so user code never needs a

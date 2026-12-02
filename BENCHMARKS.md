@@ -6,7 +6,131 @@ Numbers below are dated fixtures, not guarantees for other applications.
 
 Run `python scripts/bench-framework-comparison.py --check-docs` to compare the four developer guide tables with the latest local results JSON. This check also prints the expected table if a guide drifts.
 
+## Hello world and PDA counter, December 1, 2026
+
+Hopper's own hello and counter programs, each written once on the raw tier
+and once with the framework, built as sBPF v0 with one release recipe
+(cargo-build-sbf 4.4.0 platform-tools v1.57) and run once per instruction in
+Mollusk. The Pinocchio column is pina's hand-written program, vendored
+unmodified and rebuilt and measured by the same script,
+`scripts/bench-framework-comparison.py`. Every program logs one line per
+instruction.
+
+| Local Mollusk run, 2026-12-02 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
+|---|---:|---:|---:|
+| Hello world | 111 CU, 3,160 B | 105 CU, 1,232 B | 113 CU, 1,464 B |
+| PDA counter, create | 1,490 CU | 1,480 CU | 1,479 CU |
+| PDA counter, update | 1,720 CU | 338 CU | 353 CU |
+| PDA counter, program size | 6,520 B | 5,936 B | 5,848 B |
+
+Five things changed since the November table, and the numbers are not
+comparable with it row for row.
+
+- The Hopper programs do the same observable work as the others. Every
+  program in pina's table logs one line per counter instruction, about 100
+  compute units each. The framework counter logged nothing until this run, so
+  its earlier rows were lower than a like-for-like program's. It now logs, and
+  its create and update rows rose by that amount.
+- The raw counter is no longer a port. It was a line-for-line port of the
+  Pinocchio program and cost the same. It is now written the way the raw tier
+  allows: it creates the account with `CreateAccountAllowPrefund`, which
+  lamports sent to the address beforehand cannot block, and checks the PDA on
+  every update with one SHA-256 under the stored bump, after the owner and
+  layout checks. The Pinocchio program re-derives the address through the
+  syscall on every update, which is most of its 1,720.
+- The entry path is shorter. The count-exact entrypoint tests the account
+  count once, each instruction builds only the context it uses, and CPI
+  wrappers no longer test a syscall result that is always zero. Before the
+  logging change this took the framework counter from 8,608 to 7,288 bytes
+  and its update from 324 to 279 compute units.
+- The framework counter holds its account. The update declares the
+  counter `StateMut<'info, Counter>`, so the derive validates it once, keeps
+  the exclusive borrow, and the handler adds to the field in place. With
+  `Account<'info, Counter>` and `get_mut()` the same program measured 382
+  compute units and 7,496 bytes; held, it measured 373 and 7,392.
+- Less happens around the handler. The entrypoint takes its accounts from
+  the table the loader writes and walks no record, which is now the default
+  build, and no longer writes a word into every account record: the length
+  an account started with is recorded when a resize, a close or a CPI can
+  change it. A context that creates one account reads the Rent sysvar once
+  and skips the cache, and the funding account of a create goes into the
+  CPI without that record. The framework counter is 353 compute units to
+  update, 1,479 to create and 5,848 bytes. With `account-walk`, which
+  turns the table off for a runtime that does not write it, the sBPF v3
+  build is 359 to update and 5,536 bytes against 353 and 4,776. A
+  program whose instructions take at most one account walks in every
+  build, because its one record sits at a fixed offset.
+
+The framework counter carries a 16-byte header, so its account is 25 bytes.
+Checking that header (discriminator, version, and layout fingerprint), the
+write gate, and the borrow byte that keeps a second slot from aliasing the
+account are the 15 compute units between the two Hopper update rows.
+
+### sBPF v3, next to the published frameworks
+
+The same script builds every Hopper program as sBPF v3 as well, and the
+[full table](bench/framework-comparison/results/RESULTS.txt) prints those
+rows next to pina's published table at pina commit `d09c6f379fbf`.
+
+| PDA counter, sBPF v3 | Program size | Create | Update |
+|---|---:|---:|---:|
+| Hopper, seeds on the account, any bump, balance quoted | 4,432 B | 1,363 CU | 185 CU |
+| Hopper, seeds on the account, any bump | 4,648 B | 1,488 CU | 185 CU |
+| Hopper, seeds on the account, canonical bump | 5,184 B | 3,161 CU | 185 CU |
+| Hopper, address hashed | 4,776 B | 1,479 CU | 353 CU |
+| Hopper raw | 4,880 B | 1,480 CU | 338 CU |
+| Pina 0.25.1, published | 5,384 B | 1,496 CU | 346 CU |
+| Pina 0.25.1 with SIMD-0312, published | 5,056 B | 1,505 CU | 346 CU |
+| Quasar, published | 12,040 B | 3,471 CU | 338 CU |
+| Anchor v2 rc.4, published | 9,408 B | 3,557 CU | 640 CU |
+| Pinocchio 0.12.0 by hand, published | 6,504 B | 1,489 CU | 1,719 CU |
+
+The Hopper framework rows are one counter. Every Hopper row takes its
+accounts from the table the loader writes, which is the default build. The
+published rows are pina's own measurements of each framework at the
+versions named, built as sBPF v3 with its toolchain.
+
+The update is the instruction a counter runs for the rest of its life, and
+it is the column [seeds stored on the account](docs/WRITING_HOPPER_PROGRAMS.md#seeds-on-the-account)
+change: 185 compute units, where the next lowest row is 338. Every check
+is still made. The owner, the 16-byte header with its layout fingerprint,
+the borrow and the write gate are tested on that path, and the address is
+proven by comparing the signer with the authority the account has stored
+since creation, where the other rows hash. That account is 57 bytes where
+Hopper's hashed one is 25.
+
+Creation is where the rows promise different things. Quasar and Anchor find
+the canonical bump on chain, and a Hopper layout that declares seeds
+requires it unless it says otherwise: 3,161 compute units here, against
+3,471 and 3,557. This benchmark's authority has a canonical bump of 250, so
+the five bumps above it are each hashed and tested against the curve, which
+is 1,673 of that. An authority whose canonical bump is 255, which is half
+of them, pays none of it.
+
+Pina and the hand-written Pinocchio program take whichever bump they are
+given, and create for 1,496 and 1,489. The three Hopper rows that
+do the same, with the same instruction data, create for less: 1,480 raw,
+1,479 with the framework and a hashed address, and 1,488 with the seeds
+stored. The framework rows also write the 16-byte header and pass the
+write gate, and the last one writes the 32-byte seed the update then never
+hashes. All three use the System instruction that lamports sent to the
+address beforehand cannot block, and all three are smaller than every
+published program. Told the balance by the caller, creation costs 1,363
+and the program is 4,432 bytes. That row takes eight more bytes of
+instruction data than the others, so read its create next to the row below
+it.
+
+The verifier checks the same post-state for every row, at the offsets each
+layout puts its bump and count, and that the account `initialize` leaves
+holds at least its rent-exempt minimum. Twelve compiled
+[tests](bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs) run
+the stored-seed refusals.
+
 ## Hello world and PDA counter, November 27, 2026
+
+The framework counter in this run and in the September run below logged
+nothing, while the Pinocchio program logged one line per instruction. Read
+the December table for a like-for-like comparison.
 
 pina's framework-comparison fixtures, rebuilt with the current toolchain
 (cargo-build-sbf 4.4.0 platform-tools v1.57, every row as sBPF v0, pina's format) and run once per instruction in

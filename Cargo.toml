@@ -81,6 +81,9 @@ members = [
     "bench/framework-comparison/programs/hello/hopper",
     "bench/framework-comparison/programs/hello/hopper-substrate",
     "bench/framework-comparison/programs/counter/hopper",
+    "bench/framework-comparison/programs/counter/hopper-seeded",
+    "bench/framework-comparison/programs/counter/hopper-seeded-any",
+    "bench/framework-comparison/programs/counter/hopper-quoted",
     "bench/framework-comparison/programs/counter/hopper-substrate",
     "bench/framework-comparison/verifier",
     "bench/runtime-gate/program",
@@ -93,6 +96,9 @@ members = [
     "bench/lifecycle/native",
     "bench/lifecycle/runtime",
     "bench/token-outcomes/program",
+    "bench/token-init/program",
+    "bench/typed-calls/desk",
+    "bench/typed-calls/client",
     "bench/sibling-introspection/program",
     "bench/pda-boundaries/program",
     "bench/canonical-pda/program",
@@ -218,7 +224,12 @@ trybuild = "1"
 # reaches macro programs (`#[hopper::program]` emits the feature-aware
 # `fast_entrypoint!`) and is the base of the SIMD-0449 account table.
 # `lazy_entrypoint!` reads the pointer in every build.
-default = []
+#
+# `simd-0449`, the account table, is on by default: the entrypoint takes its
+# account slice from the table the loader writes and walks no record. The
+# table is serialized on every public cluster, by Mollusk 0.15 and by
+# current test validators. `account-walk` turns it off.
+default = ["simd-0449"]
 framework = []
 systems = ["advanced", "collections"]
 proc-macros = ["hopper-macros-proc", "receipt"]
@@ -269,8 +280,9 @@ cu-trace = ["hopper-runtime/cu-trace"]
 # said) before the transaction fails. For the builds you debug with.
 panic-location = ["hopper-runtime/panic-location"]
 panic-message = ["hopper-runtime/panic-message"]
-# `hopper::hash::sha512` through the `sol_sha512` syscall; devnet and testnet
-# only on 2026-09-27, see crates/hopper-native/Cargo.toml.
+# `hopper::hash::sha512` through the `sol_sha512` syscall; active on devnet
+# and testnet and pending on mainnet-beta on 2026-12-01, see
+# crates/hopper-native/Cargo.toml.
 sha512-syscall = ["hopper-runtime/sha512-syscall"]
 # Opt-in instruction touch maps: Context::for_each_touch
 # yields every distinct (account, offset, size, R/W) range an instruction
@@ -300,12 +312,26 @@ remaining-compute-units-syscall = [
 simd-0321 = ["hopper-runtime/simd-0321"]
 # SIMD-0449 pre-computed account-pointer table (implies simd-0321). Gate
 # `ptr9umikaeAS7ZBBp2fsfRhie16F1V2jCKA2y6gXNAK` (rekeyed 2026-04-15) is
-# active on testnet and devnet, pending mainnet-beta; `hopper
-# feature-gate` reports its per-cluster status. Enable ONLY when targeting
-# a cluster where the SIMD is active. A build that reads the appended
-# table where the runtime does not serialize it reads past the input. The
-# scanning path stays the default.
+# active on mainnet-beta (slot 476,064,000), devnet and testnet on
+# 2026-12-01; `hopper feature-gate` reports its per-cluster status. On by
+# default. A build with it reads the appended table without a check that it
+# is there, because nothing in the input says whether it is. A runtime that
+# passes no r2 pointer gets the walk from the fast and lazy entrypoints. One
+# that passes r2 and serializes no table needs `account-walk`. The
+# count-exact entrypoint of `profile = "tiny"` reads the instruction data
+# through r2 in every build, this one included, and faults on a null r2.
 simd-0449 = ["hopper-runtime/simd-0449", "simd-0321"]
+# Walk the account records at entry even when `simd-0449` is enabled: for a
+# local validator or test runtime that does not serialize the account table.
+# It wins over `simd-0449` wherever it is turned on, and the fast and lazy
+# entrypoints built with it are correct on every runtime.
+account-walk = ["hopper-runtime/account-walk"]
+# Give discriminator 0x5D back to compact and `hopper_layout!` layouts, for
+# a program that deployed one with it before the byte was reserved for
+# layouts that declare seeds. Layouts that declare seeds do not compile with
+# this on: what they store is trusted because nothing else can carry their
+# discriminator.
+legacy-disc-5d = ["hopper-runtime/legacy-disc-5d"]
 
 # Opt-in sBPF v3 / SIMD-0178 static syscalls. SIMD-0178 replaces
 # relocation-based syscall symbols with murmur32-hashed static calls;

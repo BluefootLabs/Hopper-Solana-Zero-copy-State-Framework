@@ -32,11 +32,13 @@ pub struct RuntimeAccount {
     pub is_writable: u8,
     /// 1 if executable, 0 otherwise.
     pub executable: u8,
-    /// Original account data length, stored in the ABI's four padding bytes.
+    /// The account's data length when the invocation started, plus one, in
+    /// the ABI's four padding bytes. Zero, which is what the loader writes,
+    /// means the length has not changed and is not recorded yet.
     ///
     /// The field name is retained for source compatibility with Hopper 0.3.0;
-    /// it is an immutable resize baseline, not a cumulative delta. Entrypoint
-    /// parsing initializes it before exposing an [`AccountView`](crate::AccountView).
+    /// it is a resize baseline, not a cumulative delta. Read it through
+    /// [`AccountView::original_data_len`](crate::AccountView::original_data_len).
     pub resize_delta: u32,
     /// Account public key (32 bytes).
     pub address: Address,

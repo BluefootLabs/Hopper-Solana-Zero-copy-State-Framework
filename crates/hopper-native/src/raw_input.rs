@@ -155,9 +155,6 @@ unsafe fn take_canonical<'info>(cursor: *mut u8, slot: *mut AccountView<'info>) 
     let raw = cursor as *mut RuntimeAccount;
     // SAFETY: `raw` is a canonical loader record (the caller's contract).
     let view = unsafe { AccountView::new_unchecked(raw) };
-    // SAFETY: the view wraps the record just decoded and has not escaped,
-    // the contract of `initialize_original_data_len`.
-    unsafe { view.initialize_original_data_len() };
     let data_len = view.data_len();
     // SAFETY: the caller hands over a writable slot.
     unsafe { slot.write(view) };
@@ -268,7 +265,7 @@ unsafe fn materialize<'info, const MAX: usize>(
     let slots = accounts.as_mut_ptr() as *mut AccountView<'info>;
     let mut slot = 'canonical: {
         macro_rules! unrolled_slot {
-            ($slot:literal) => {
+            ($slot:literal, $marker_is_known:expr) => {
                 // `limit` is a constant, so for a small bound the first test
                 // folds into an unconditional return after the last slot.
                 if $slot == limit || $slot == stop {
@@ -276,7 +273,7 @@ unsafe fn materialize<'info, const MAX: usize>(
                 }
                 // SAFETY: `$slot < stop <= num_accounts` puts `cursor` on
                 // this slot's record boundary.
-                if unsafe { *cursor } != NON_DUP_MARKER {
+                if !$marker_is_known && unsafe { *cursor } != NON_DUP_MARKER {
                     break 'canonical $slot;
                 }
                 // SAFETY: a 0xFF marker opens a canonical record, and
@@ -284,10 +281,10 @@ unsafe fn materialize<'info, const MAX: usize>(
                 cursor = unsafe { take_canonical(cursor, slots.add($slot)) };
             };
         }
-        unrolled_slot!(0);
-        unrolled_slot!(1);
-        unrolled_slot!(2);
-        unrolled_slot!(3);
+        unrolled_slot!(0, FIRST_RECORD_IS_CANONICAL);
+        unrolled_slot!(1, false);
+        unrolled_slot!(2, false);
+        unrolled_slot!(3, false);
         4usize
     };
     while slot < limit {
@@ -311,6 +308,17 @@ const MATERIALIZE_CLAMP: usize = 254;
 /// A canonical record's marker byte (the borrow state it starts in).
 const NON_DUP_MARKER: u8 = u8::MAX;
 
+/// Whether the walk may take the first record as canonical without reading
+/// its marker.
+///
+/// The loader writes a duplicate marker only for an account that an earlier
+/// record of the same instruction already carries, so the first record never
+/// has one. On chain the input always comes from the loader and the marker
+/// test is two instructions that cannot fail. A host build can be handed any
+/// bytes by a test or a fuzzer, so it keeps the test and traps on a first
+/// record that claims to be a duplicate.
+pub(crate) const FIRST_RECORD_IS_CANONICAL: bool = cfg!(target_os = "solana");
+
 /// Deserialize the loader input into `AccountView`s.
 ///
 /// Duplicate-account resolution happens here. A duplicate slot reuses the
@@ -321,9 +329,9 @@ const NON_DUP_MARKER: u8 = u8::MAX;
 /// of the first `MAX` records (never past slot 253) with a pointer cursor,
 /// and a skip-only walk carries the cursor over any records past the bound
 /// to the instruction data and program id. For a declared bound of three
-/// the walk is straight-line code, about eight instructions per account,
-/// one of them the store that records the account's original data length
-/// so every later `resize` is checked against it.
+/// the walk is straight-line code, about seven instructions per account.
+/// It writes nothing into a record: an account's original data length is
+/// recorded later, by the first thing that can change it.
 ///
 /// # Safety
 ///
@@ -504,19 +512,26 @@ pub unsafe fn deserialize_accounts_fast<'info, const MAX: usize>(
 // rekey in agave PR #11934, the original `ptrXWLk…` gate is dead, and the
 // same PR pinned each table entry to the account RECORD start, i.e. the
 // dup-marker/borrow byte where `RuntimeAccount` begins, which is exactly
-// what the overlay below casts). Activated on testnet and devnet; pending
-// mainnet-beta (min agave v4.1.0-beta.0), check `hopper feature-gate`.
+// what the overlay below casts). Active on mainnet-beta (slot
+// 476,064,000), devnet and testnet on 2026-12-01; `hopper feature-gate`
+// reports the state of a cluster. A local validator or test runtime without
+// the feature serializes no table.
 // These functions are compiled unconditionally (they are inert unless
 // called); the `simd-0449` cargo feature only flips
 // [`SIMD_0449_TABLE_ENABLED`], which `hopper_fast_entrypoint!` consults to
 // select the table path, a `const`, so the untaken branch folds away
 // entirely.
 
-/// Whether this build trusts the SIMD-0449 account-pointer table
-/// (`feature = "simd-0449"`). Enabling it before the SIMD activates on
-/// the target cluster reads garbage, ship it only alongside the
-/// cluster gate, exactly like `simd-0321`.
-pub const SIMD_0449_TABLE_ENABLED: bool = cfg!(feature = "simd-0449");
+/// Whether this build takes its accounts from the SIMD-0449
+/// account-pointer table: `simd-0449`, which is a default feature, without
+/// `account-walk`. The table is read without a check that it is there.
+/// Nothing in the input says whether it is, and reading where it would be
+/// faults when it is not. So such a build runs where the SIMD is active,
+/// which is all three public clusters on 2026-12-01, Mollusk 0.15 and
+/// current test validators, and a runtime that passes `r2` without the
+/// table needs `account-walk`.
+pub const SIMD_0449_TABLE_ENABLED: bool =
+    cfg!(all(feature = "simd-0449", not(feature = "account-walk")));
 
 /// Failure reported by the host/replay SIMD-0449 conformance decoder.
 ///
@@ -575,8 +590,7 @@ fn checked_end(offset: usize, size: usize, input_len: usize) -> Result<usize, Di
 /// harnesses as well as ordinary host tests. It is intentionally not selected
 /// by the on-chain entrypoint: its full O(n) legacy-layout validation would
 /// discard SIMD-0449's O(1) pointer-resolution benefit. The production table
-/// path still performs the smaller per-account write required to capture safe
-/// resize baselines.
+/// path reads the table in place and touches no account record.
 ///
 /// # Safety
 ///
@@ -711,9 +725,6 @@ pub unsafe fn deserialize_accounts_0449_checked<'info, const MAX: usize>(
         // SAFETY: this pointer was derived from a bounds-checked canonical
         // header and its corresponding table entry matched exactly.
         let view = unsafe { AccountView::new_unchecked(pointer as *mut RuntimeAccount) };
-        // SAFETY: full validation above proved this is a canonical loader
-        // record and no materialized view has escaped yet.
-        unsafe { view.initialize_original_data_len() };
         accounts[slot] = MaybeUninit::new(view);
         slot += 1;
     }
@@ -731,13 +742,12 @@ const _: () = assert!(
 );
 
 /// SIMD-0449 direct account resolution: overlay the runtime's appended
-/// account-pointer table as a borrowed `[AccountView]`, one bounds
-/// computation and one `from_raw_parts`, then capture each account's
-/// invocation-wide resize baseline.
+/// account-pointer table as a borrowed `[AccountView]`, one address
+/// computation and one `from_raw_parts`.
 ///
-/// Pointer resolution itself is O(1). Safe account resizing requires one
-/// tiny write per account because ABIv1 serializes zero padding in the
-/// original-length slot; this matches the scanning entrypoint.
+/// No account record is read or written, so the cost does not depend on
+/// how many accounts the instruction carries. An account's original length
+/// is recorded later, by the first thing that can change it.
 ///
 /// # Safety
 ///
@@ -765,15 +775,40 @@ pub unsafe fn deserialize_accounts_0449<'info>(
     // `num_accounts` pre-deduplicated canonical record pointers at
     // `table`; the layout const-assert above proves `AccountView` is
     // pointer-shaped, and the buffer outlives `'info`.
-    let views = unsafe { core::slice::from_raw_parts(table, num_accounts) };
-    let mut slot = 0usize;
-    while slot < num_accounts {
-        // SAFETY: every table entry is a loader-provided canonical record
-        // pointer and initialization occurs before the returned slice escapes.
-        unsafe { views.get_unchecked(slot).initialize_original_data_len() };
-        slot += 1;
+    unsafe { core::slice::from_raw_parts(table, num_accounts) }
+}
+
+/// Where the SIMD-0449 account-pointer table starts: the first 8-aligned
+/// byte after the instruction data and the program id that trails it.
+///
+/// # Safety
+///
+/// `instruction_data` must be the loader-serialized instruction data of
+/// this invocation, and the runtime must have serialized the table.
+#[inline(always)]
+pub unsafe fn account_table<'info>(instruction_data: &'info [u8]) -> *const AccountView<'info> {
+    let tail_end = instruction_data.as_ptr() as usize + instruction_data.len() + 32;
+    ((tail_end + (BPF_ALIGN_OF_U128 - 1)) & !(BPF_ALIGN_OF_U128 - 1)) as *const AccountView<'info>
+}
+
+/// How many entries of the table an entrypoint with room for `MAX` accounts
+/// exposes: the loader's count, under the same 254 clamp as the scanning
+/// walk, so one program reports one count for one input whichever way it
+/// reads its accounts.
+///
+/// # Safety
+///
+/// `input` must point to a valid Solana BPF input buffer.
+#[inline(always)]
+pub unsafe fn account_table_len<const MAX: usize>(input: *const u8) -> usize {
+    // SAFETY: the input buffer starts with the account count.
+    let total = unsafe { core::ptr::read_unaligned(input as *const u64) as usize };
+    let addressable = if total > 254 { 254 } else { total };
+    if addressable > MAX {
+        MAX
+    } else {
+        addressable
     }
-    views
 }
 
 /// Adapter matching the `deserialize_accounts_fast` shape: copy up to
@@ -1551,7 +1586,7 @@ mod fused_walk_tests {
     }
 
     #[test]
-    fn take_canonical_writes_the_view_records_the_baseline_and_strides() {
+    fn take_canonical_writes_the_view_and_strides() {
         let mut frame = build_frame(&[fresh(13, 7), fresh(2, 1)], &[], PID);
         let base = frame.as_mut_ptr();
         let mut views = uninit_views::<1>();

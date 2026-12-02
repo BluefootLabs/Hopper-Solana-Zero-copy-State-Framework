@@ -1,5 +1,12 @@
-error: #[account(init)] requires `space = <expr>`
-  --> tests/compile_fail/state_init_no_space.rs:19:9
+error[E0277]: `Notes` has no fixed account size
+  --> tests/compile_fail/state_init_no_space.rs:21:16
    |
-19 |     pub vault: Vault,
-   |         ^^^^^
+21 |     pub notes: Notes,
+   |                ^^^^^ `init` cannot choose how many bytes to allocate for this type
+   |
+help: the trait `FixedSpace` is not implemented for `Notes`
+  --> tests/compile_fail/state_init_no_space.rs:11:1
+   |
+11 | pub struct Notes {
+   | ^^^^^^^^^^^^^^^^
+   = note: state the size on the field: `#[account(init, payer = .., space = <bytes>)]`

@@ -79,6 +79,46 @@ pub fn minimum_balance_live(data_len: usize) -> Result<u64, ProgramError> {
     }
 }
 
+/// [`minimum_balance_live`] for an instruction that asks once.
+///
+/// Reads the Rent sysvar and keeps nothing. The cache behind
+/// `minimum_balance_live` pays for itself from the second read on; an
+/// instruction that creates one account and does nothing else with rent
+/// only pays for filling it. `#[derive(Accounts)]` calls this from `init`
+/// when the context has no other field that needs the rent.
+#[inline]
+pub fn minimum_balance_once(data_len: usize) -> Result<u64, ProgramError> {
+    #[cfg(target_os = "solana")]
+    {
+        Ok(hopper_native::sysvar::get_rent()?.minimum_balance(data_len))
+    }
+    #[cfg(not(target_os = "solana"))]
+    {
+        Ok(minimum_balance(data_len))
+    }
+}
+
+/// What `payer` still has to send for an account to hold `target`
+/// lamports: all of it for an account with no balance, the difference for
+/// one that was sent lamports before it was created, nothing for one that
+/// already holds enough.
+///
+/// The empty account is the usual case and costs one branch. The
+/// subtraction is out of line.
+#[inline(always)]
+pub fn funding_shortfall(target: u64, current: u64) -> u64 {
+    if current == 0 {
+        return target;
+    }
+    prefunded_shortfall(target, current)
+}
+
+#[cold]
+#[inline(never)]
+fn prefunded_shortfall(target: u64, current: u64) -> u64 {
+    target.saturating_sub(current)
+}
+
 /// Per-invocation cache of the Rent sysvar, in the reserved heap scratch
 /// (`hopper_native::RENT_CACHE_HEAP_OFFSET`). All-zero is the empty cache,
 /// which is what the VM's zeroed heap gives every invocation; a CPI callee

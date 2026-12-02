@@ -85,6 +85,30 @@ fn compile_fail_state_constraints() {
 }
 
 #[test]
+fn compile_fail_held_accounts() {
+    install_sol_callback_check_cfg();
+    let t = trybuild::TestCases::new();
+    t.compile_fail("tests/compile_fail/held_state_is_read_only.rs");
+    t.compile_fail("tests/compile_fail/held_state_close.rs");
+    t.compile_fail("tests/compile_fail/held_state_mut_realloc.rs");
+    t.compile_fail("tests/compile_fail/held_state_mut_receipt.rs");
+}
+
+#[test]
+fn compile_fail_stored_seeds() {
+    install_sol_callback_check_cfg();
+    let t = trybuild::TestCases::new();
+    t.compile_fail("tests/compile_fail/stored_seed_is_write_once.rs");
+    t.compile_fail("tests/compile_fail/stored_seed_is_not_a_field.rs");
+    t.compile_fail("tests/compile_fail/stored_seeds_creation_stores_them.rs");
+    t.compile_fail("tests/compile_fail/stored_seeds_match_the_layout.rs");
+    t.compile_fail("tests/compile_fail/stored_seeds_need_this_programs_account.rs");
+    t.compile_fail("tests/compile_fail/stored_seeds_reserved_discriminator.rs");
+    t.compile_fail("tests/compile_fail/stored_seeds_compact_discriminator.rs");
+    t.compile_fail("tests/compile_fail/stored_seeds_layout_macro_discriminator.rs");
+}
+
+#[test]
 fn compile_fail_dynamic_tails() {
     install_sol_callback_check_cfg();
     let t = trybuild::TestCases::new();

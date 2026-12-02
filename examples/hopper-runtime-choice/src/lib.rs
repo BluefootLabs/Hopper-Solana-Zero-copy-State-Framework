@@ -80,8 +80,8 @@ pub mod assignment {
     }
 
     #[instruction(2, ctx_args = 1)]
-    pub fn open(ctx: Ctx<Open>, id: u64) -> ProgramResult {
-        ctx.init_page(id)
+    pub fn open(_ctx: Ctx<Open>, _id: u64) -> ProgramResult {
+        Ok(())
     }
 
     #[instruction(3)]

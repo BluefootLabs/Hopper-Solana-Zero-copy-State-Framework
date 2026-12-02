@@ -13,7 +13,7 @@ fn backing(tag: u8) -> Backing {
             is_signer: 1,
             is_writable: 1,
             executable: 0,
-            resize_delta: 16,
+            resize_delta: 0,
             address: Address::new_from_array([tag; 32]),
             owner: Address::new_from_array([0xA1; 32]),
             lamports: 1000,
@@ -24,7 +24,7 @@ fn backing(tag: u8) -> Backing {
 }
 
 fn view(backing: &mut Backing) -> AccountView<'_> {
-    // SAFETY: Backing has the loader header layout, initialized original length,
+    // SAFETY: Backing has the loader header layout, a zero `resize_delta` slot,
     // and sufficient initialized storage for every resize exercised below.
     unsafe { AccountView::new_unchecked((backing as *mut Backing).cast()) }
 }

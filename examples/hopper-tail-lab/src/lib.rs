@@ -103,7 +103,6 @@ mod tail_lab_program {
         label: HopperString<32>,
         body: HopperString<NOTE_BODY_MAX>,
     ) -> ProgramResult {
-        ctx.init_note()?;
         ctx.accounts.initialize(label, body)
     }
 
@@ -127,7 +126,6 @@ mod tail_lab_program {
         tag: u8,
         payload: HopperVec<u8, BLOB_BYTES_MAX>,
     ) -> ProgramResult {
-        ctx.init_blob()?;
         ctx.accounts.initialize(tag, payload)
     }
 

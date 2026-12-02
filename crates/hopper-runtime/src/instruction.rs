@@ -288,6 +288,54 @@ const _: () = {
 impl<'a> From<&'a AccountView<'a>> for CpiAccount<'a> {
     #[inline(always)]
     fn from(view: &'a AccountView<'a>) -> Self {
+        // The called program may resize the account, so its entry-time
+        // length is recorded before it goes out. Every CPI this crate makes
+        // builds its account records here, or through `lamports_only`.
+        view.as_backend().record_original_data_len();
+        // SAFETY: the length was recorded on the line above.
+        unsafe { Self::from_recorded(view) }
+    }
+}
+
+impl<'a> CpiAccount<'a> {
+    /// The record for an account the called instruction can only move
+    /// lamports in or out of: the two accounts of a System transfer, the
+    /// funding account of a System create.
+    ///
+    /// # Safety
+    ///
+    /// The instruction this record is passed with must be unable to change
+    /// the account's data length. The entry-time length is not recorded
+    /// here, so a callee that resized the account would move the baseline
+    /// `resize` measures growth from.
+    #[inline(always)]
+    pub(crate) unsafe fn lamports_only(view: &'a AccountView<'a>) -> Self {
+        // SAFETY: the caller's contract is that the length cannot change,
+        // which is what `from_recorded` needs when nothing was recorded.
+        unsafe { Self::from_recorded(view) }
+    }
+
+    /// The record for the account a System create is about to make.
+    ///
+    /// # Safety
+    ///
+    /// The instruction this record is passed with must be a System create
+    /// of this account. The System program refuses to create an account
+    /// that holds data, so the entry-time length is written down as zero
+    /// without reading what is recorded.
+    #[inline(always)]
+    pub(crate) unsafe fn created(view: &'a AccountView<'a>) -> Self {
+        view.as_backend().record_created();
+        // SAFETY: the length was recorded on the line above.
+        unsafe { Self::from_recorded(view) }
+    }
+
+    /// # Safety
+    ///
+    /// The account's entry-time length is already recorded, or the callee
+    /// cannot change the length.
+    #[inline(always)]
+    unsafe fn from_recorded(view: &'a AccountView<'a>) -> Self {
         let raw = view.account_ptr();
         let mut out = core::mem::MaybeUninit::<Self>::uninit();
         let slot = out.as_mut_ptr();
@@ -373,6 +421,17 @@ pub struct Signer<'a, 'b> {
     pub(crate) seeds: *const Seed<'a>,
     pub(crate) len: u64,
     _seeds: PhantomData<&'b [Seed<'a>]>,
+}
+
+impl<'a, 'b> Signer<'a, 'b> {
+    /// The seeds this signer derives its address from, in order, with the
+    /// bump last.
+    #[inline(always)]
+    pub fn seeds(&self) -> &'b [Seed<'a>] {
+        // SAFETY: `seeds` and `len` were taken from one `&'b [Seed<'a>]` in
+        // the constructor, and the `PhantomData` ties `self` to that borrow.
+        unsafe { core::slice::from_raw_parts(self.seeds, self.len as usize) }
+    }
 }
 
 impl<'a, 'b> From<&'b [Seed<'a>]> for Signer<'a, 'b> {

@@ -170,8 +170,8 @@ pub fn blake3_single(input: &[u8]) -> Result<Blake3Hash, ProgramError> {
 ///
 /// Bound only under the `sha512-syscall` cargo feature, because a program
 /// that references the symbol fails to load on a cluster where the gate is
-/// inactive (`Unresolved symbol`), and on 2026-09-27 the gate was active on
-/// devnet and testnet but absent on mainnet-beta. Query the target cluster
+/// inactive (`Unresolved symbol`), and on 2026-12-01 the gate was active on
+/// devnet and testnet and pending on mainnet-beta. Query the target cluster
 /// (`hopper feature-gate`) before enabling it for a deployment. Off-chain
 /// the result is all zeros.
 #[cfg(feature = "sha512-syscall")]

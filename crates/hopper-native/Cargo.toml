@@ -17,7 +17,7 @@ categories = ["no-std", "embedded"]
 name = "hopper_native"
 
 [features]
-default = ["cpi", "legacy-projectable"]
+default = ["cpi", "legacy-projectable", "simd-0449"]
 cpi = []
 copy = []
 cu-trace = []
@@ -36,9 +36,10 @@ static-syscalls = []
 # Enable only on a target cluster verified to support this syscall. Host
 # implementations do not establish public-cluster availability.
 remaining-compute-units-syscall = []
-# Binds `sol_sha512` (SIMD-0512, active on devnet and testnet, absent on
-# mainnet-beta on 2026-09-27); a program that references the symbol fails to
-# load where the gate is inactive.
+# Binds `sol_sha512` (SIMD-0512). On 2026-12-01 the gate was active on
+# devnet and testnet and pending, not yet active, on mainnet-beta; a
+# program that references the symbol fails to load where the gate is
+# inactive.
 sha512-syscall = []
 # Opt-in for the SIMD-0321 two-argument entrypoint (`r2` carries a
 # direct instruction-data pointer). The SIMD's feature gate
@@ -52,18 +53,25 @@ sha512-syscall = []
 # entrypoint. The lazy entrypoint reads `r2` in every build: it parses
 # no account up front, so the pointer saves the whole walk.
 simd-0321 = []
-# Opt-in for the SIMD-0449 pre-computed account-pointer table: the
-# runtime appends a pre-deduplicated `[u64; n]` array of canonical
-# account-record pointers after the instruction tail, making account
-# resolution O(1), with no stride walk or duplicate resolution. Requires
-# `simd-0321` (the table is located relative to the r2 instruction-data
-# pointer). Runtime gate: ptr9umikaeAS7ZBBp2fsfRhie16F1V2jCKA2y6gXNAK
-# (rekeyed 2026-04-15, agave PR #11934; the original ptrXWLk… gate is
-# dead). Activated on testnet and devnet, pending mainnet-beta. Enable
-# only for clusters where `hopper feature-gate` reports it active;
-# elsewhere the table is absent and this path reads garbage. Off by
-# default, scanning stays the default path.
+# The SIMD-0449 pre-computed account-pointer table: the runtime appends a
+# pre-deduplicated `[u64; n]` array of canonical account-record pointers
+# after the instruction tail, so the entrypoint takes its account slice from
+# it and walks no record. Requires `simd-0321` (the table is located
+# relative to the r2 instruction-data pointer). Runtime gate:
+# ptr9umikaeAS7ZBBp2fsfRhie16F1V2jCKA2y6gXNAK (rekeyed 2026-04-15, agave PR
+# #11934; the original ptrXWLk… gate is dead). Active on mainnet-beta (slot
+# 476,064,000), devnet and testnet on 2026-12-01, and serialized by Mollusk
+# 0.15 and current Agave test validators. On by default. A runtime that
+# passes no r2 pointer gets the walk; one that passes r2 and serializes no
+# table does not, and the program reads past its input and fails. For such a
+# runtime enable `account-walk`.
 simd-0449 = ["simd-0321"]
+# Walk the account records at entry even when `simd-0449` is enabled. For a
+# local validator or test runtime that passes the r2 pointer and does not
+# serialize the account table. It wins over `simd-0449` wherever it is
+# turned on in the dependency graph, and it is correct on every runtime: the
+# walk does not need the table and ignores it when it is there.
+account-walk = []
 # `legacy-projectable` exposes the `Projectable` / `SafeProjectable`
 # cross-program lens traits. They sit behind a feature and are
 # marked Tier-C so new code reaches for

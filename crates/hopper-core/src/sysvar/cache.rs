@@ -280,7 +280,8 @@ mod tests {
         assert!(CachedRent::from_account_data(&rent_bytes(3_480, 2.0)).is_ok());
     }
 
-    /// `exempt_min` byte-matches Solana across sizes and rent regimes.
+    /// `exempt_min` byte-matches Solana across sizes and the rent regimes
+    /// the integer scaling is exact for (a power-of-two threshold).
     #[test]
     fn exempt_min_byte_matches_solana_reference() {
         let cases: &[(usize, u64, f64)] = &[
@@ -289,7 +290,6 @@ mod tests {
             (165, 3_480, 2.0),
             (10_240, 3_480, 2.0),
             (1_000_000, 6_960, 2.0),
-            (500_000, 3_480, 3.0),
             (0, 6_333, 1.0),
             (167_829, 6_333, 1.0),
             (10_485_760, 3_480, 2.0),
@@ -333,10 +333,18 @@ mod tests {
             .unwrap();
         let cr = ctx.rent().unwrap();
         assert_eq!(cr.exemption_threshold, 2.5);
-        // A threshold no cluster has stored rounds up to whole years with
-        // integer arithmetic (no soft-float on sBPF): never below Solana's
-        // float formula, here 3 years instead of 2.5.
-        assert_eq!(cr.exempt_min(0), 128 * 3_480 * 3);
+        // A threshold above the two any cluster has stored asks for a
+        // balance no account meets (no soft-float on sBPF, and never below
+        // Solana's float formula), so a check made under it refuses.
+        assert_eq!(cr.exempt_min(0), u64::MAX);
         assert!(cr.exempt_min(0) >= solana_reference_exempt_min(0, 3_480, 2.5));
+
+        // One below 2.0 is charged as 2.0.
+        let ctx = SysvarContext::new()
+            .with_rent(&rent_bytes(3_480, 1.5))
+            .unwrap();
+        let cr = ctx.rent().unwrap();
+        assert_eq!(cr.exempt_min(0), 128 * 3_480 * 2);
+        assert!(cr.exempt_min(0) >= solana_reference_exempt_min(0, 3_480, 1.5));
     }
 }

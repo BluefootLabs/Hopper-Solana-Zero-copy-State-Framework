@@ -162,17 +162,16 @@ macro_rules! program_entrypoint {
 /// that ever leaves `r2` zero, the null-check below still falls back to
 /// the scanning parse.
 ///
-/// - **Default (feature off):** this macro expands to the standard
-///   scanning entrypoint ([`hopper_program_entrypoint!`]). Identical
-///   semantics, sound on every cluster today, and source-compatible:
-///   when the gate activates, rebuild with the feature to claim the
-///   CU savings.
-/// - **`simd-0321` enabled:** the macro expands to the two-argument
-///   entrypoint. As defense in depth it null-checks `r2` and falls
-///   back to the scanning parse when the register is zero (current
-///   SBPF VMs zero-initialize unused argument registers), so a binary
-///   built with the feature degrades to the slow path instead of
-///   reading garbage if it lands on a cluster without the activation.
+/// - **`simd-0321` enabled**, which a default build has through
+///   `simd-0449`: the macro expands to the two-argument entrypoint. As
+///   defense in depth it null-checks `r2` and falls back to the scanning
+///   parse when the register is zero (current SBPF VMs zero-initialize
+///   unused argument registers), so the binary degrades to the slow path
+///   instead of reading garbage on a runtime that does not set it.
+/// - **Feature off** (`default-features = false` without `simd-0321`):
+///   this macro expands to the standard scanning entrypoint
+///   ([`hopper_program_entrypoint!`]). Identical semantics, sound on
+///   every runtime.
 ///
 /// `hopper doctor` / `hopper deploy` can check the feature-gate account
 /// on the target cluster before a `simd-0321` build ships.
@@ -237,23 +236,14 @@ macro_rules! hopper_fast_entrypoint {
                     unsafe { &*(ix_data.add(ix_len) as *const $crate::Address) };
 
                 if $crate::raw_input::SIMD_0449_TABLE_ENABLED {
-                    // SIMD-0449 build: consume the runtime's appended
-                    // pre-deduplicated account-pointer table, O(1)
-                    // resolution plus one pointer copy per account. The
+                    // SIMD-0449 build: the accounts are the runtime's
+                    // appended, pre-deduplicated pointer table, read in
+                    // place below. Nothing is walked or copied here. The
                     // gate is a `const`, so the untaken branch folds
                     // away entirely.
-                    // SAFETY: the `simd-0449` feature asserts the SIMD
-                    // is active on the target cluster (table present);
-                    // `instruction_data`/`program_id` were derived from
-                    // the SIMD-0321 r2 register above.
-                    unsafe {
-                        $crate::raw_input::deserialize_accounts_0449_into::<$maximum>(
-                            input,
-                            &mut accounts,
-                            instruction_data,
-                            program_id,
-                        )
-                    }
+                    // SAFETY: `input` is the loader input buffer.
+                    let count = unsafe { $crate::raw_input::account_table_len::<$maximum>(input) };
+                    (program_id, count, instruction_data)
                 } else {
                     // SAFETY: `input` is the loader input buffer; account-slot
                     // framing is validated by `deserialize_accounts_fast`.
@@ -268,16 +258,25 @@ macro_rules! hopper_fast_entrypoint {
                 }
             };
 
+            // Where the views are: the loader's table in a `simd-0449`
+            // build that was handed `r2`, the array the walk filled otherwise.
+            let views: *const $crate::AccountView<'_> =
+                if $crate::raw_input::SIMD_0449_TABLE_ENABLED && !ix_data.is_null() {
+                    // SAFETY: the `simd-0449` feature states that the runtime
+                    // serializes the table, and `instruction_data` came from
+                    // the `r2` pointer, so the table follows the program id
+                    // that trails it.
+                    unsafe { $crate::raw_input::account_table(instruction_data) }
+                } else {
+                    accounts.as_ptr() as *const $crate::AccountView<'_>
+                };
+
             match $process_instruction(
                 program_id,
-                // SAFETY: the first `count` slots were initialized by the
-                // parser above; `AccountView` is repr(C) over the slot data.
-                unsafe {
-                    core::slice::from_raw_parts(
-                        accounts.as_ptr() as *const $crate::AccountView<'_>,
-                        count,
-                    )
-                },
+                // SAFETY: `views` holds at least `count` views: table
+                // entries the loader wrote, or slots the walk initialized.
+                // An `AccountView` is one record pointer.
+                unsafe { core::slice::from_raw_parts(views, count) },
                 instruction_data,
             ) {
                 Ok(()) => $crate::SUCCESS,
@@ -288,11 +287,11 @@ macro_rules! hopper_fast_entrypoint {
 }
 
 /// Without the `simd-0321` feature the "fast" entrypoint is an alias for
-/// the standard scanning entrypoint. The SIMD-0321 gate is live on every
-/// public cluster (mainnet-beta 2026-04-01); the r2 form is sound to build
-/// and stays opt-in only because it measured CU-neutral against the fused
-/// scanning walk for ~368 bytes of extra `.text`. The two-argument r2 form
-/// also null-checks the register and falls back to scanning, so it is safe
+/// the standard scanning entrypoint. A default build has the feature,
+/// through `simd-0449`, so this form is what `default-features = false`
+/// without `simd-0321` gets. The SIMD-0321 gate is live on every public
+/// cluster (mainnet-beta 2026-04-01), and the two-argument r2 form
+/// null-checks the register and falls back to scanning, so it is safe
 /// even where the gate is somehow inactive.
 #[cfg(not(feature = "simd-0321"))]
 #[macro_export]
@@ -416,8 +415,9 @@ pub const RENT_CACHE_BYTES: usize = 32;
 /// Heap offset of the Rent cache, relative to [`HEAP_START_ADDRESS`].
 pub const RENT_CACHE_HEAP_OFFSET: usize = HEAP_RUNTIME_RESERVED - RENT_CACHE_BYTES;
 
-/// The largest heap a transaction can request with
-/// `ComputeBudgetInstruction::RequestHeapFrame` (256 KiB).
+/// The largest heap a transaction can request (256 KiB): with
+/// `ComputeBudgetInstruction::RequestHeapFrame` in a legacy or version 0
+/// transaction, or with the heap size in a version 1 message header.
 pub const MAX_HEAP_LENGTH: usize = 256 * 1024;
 
 /// A bump allocator over the SVM heap region.
@@ -433,8 +433,10 @@ pub const MAX_HEAP_LENGTH: usize = 256 * 1024;
 ///
 /// The cursor starts just above Hopper's reserved scratch and moves up. A
 /// program that declares a larger heap with `default_allocator!(heap = N)`
-/// can use all of it when the transaction carries
-/// `RequestHeapFrame(N)`. When the transaction does not, the first 32 KiB
+/// can use all of it when the transaction asks for `N`: a
+/// `RequestHeapFrame(N)` instruction in a legacy or version 0 transaction,
+/// the header heap size in version 1, which ignores that instruction.
+/// When the transaction does not, the first 32 KiB
 /// still work exactly as before, because small allocations land at the
 /// bottom either way; only an allocation that reaches past the memory the
 /// VM mapped faults, and the VM, not the allocator, stops it. An allocator
@@ -642,9 +644,10 @@ unsafe impl core::alloc::GlobalAlloc for BumpAllocator {
 /// the whole heap is reclaimed when the instruction returns.
 ///
 /// `default_allocator!(heap = 128 * 1024)` declares a larger heap, up to
-/// 256 KiB. The transactions that need it carry
-/// `ComputeBudgetInstruction::RequestHeapFrame` with the same size; the
-/// ones that allocate less than 32 KiB work without it.
+/// 256 KiB. The transactions that need it ask for the same size, with
+/// `ComputeBudgetInstruction::RequestHeapFrame` or, in a version 1
+/// transaction, the header heap size; the ones that allocate less than
+/// 32 KiB work without it.
 #[macro_export]
 macro_rules! default_allocator {
     () => {

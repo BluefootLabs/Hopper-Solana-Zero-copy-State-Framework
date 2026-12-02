@@ -511,12 +511,15 @@ pub fn cmd_build(args: &[String]) {
     });
 
     let mut use_host = false;
+    let mut lint = true;
     let mut cargo_args: Vec<String> = Vec::new();
     for arg in args {
         if arg == "--host" {
             use_host = true;
         } else if arg == "--sbf" {
             use_host = false;
+        } else if arg == "--no-lint" {
+            lint = false;
         } else {
             cargo_args.push(arg.clone());
         }
@@ -552,6 +555,22 @@ pub fn cmd_build(args: &[String]) {
                 }
                 let after = snapshot_so_sizes(&deploy_dir);
                 report_size_delta(&before, &after);
+                // The source lints ride along with every SBF build, so a
+                // signer nobody compares with anything is seen without a
+                // second command. They report and never fail the build.
+                if lint {
+                    let findings = crate::cmd::lint::build_findings(&project_root);
+                    if !findings.is_empty() {
+                        eprintln!();
+                        for line in &findings {
+                            eprintln!("{line}");
+                        }
+                        eprintln!(
+                            "hopper lint: {} finding(s). Run `hopper lint` for the full report, or build with `--no-lint` to skip this pass.",
+                            findings.len()
+                        );
+                    }
+                }
             }
         }
     };
@@ -1674,20 +1693,12 @@ fn render_cargo_toml(crate_name: &str, dependency: &str) -> String {
 
 fn render_lib_rs() -> String {
     r##"#![cfg_attr(target_os = "solana", no_std)]
-#![allow(dead_code, unused_variables)]
 
 use hopper::prelude::*;
 
-#[cfg(target_os = "solana")]
-mod __hopper_sbf {
-    hopper::no_allocator!();
+hopper::nostd_runtime!();
 
-    hopper::nostd_panic_handler!();
-}
-
-#[derive(Clone, Copy)]
-#[repr(C)]
-#[account(discriminator = 1, version = 1)]
+#[account(discriminator = 1)]
 pub struct Config {
     pub authority: Address,
     pub bump: u8,
@@ -1698,7 +1709,8 @@ pub struct Initialize<'info> {
     #[account(mut)]
     pub authority: Signer<'info>,
 
-    #[account(init, payer = authority, space = Config::INIT_SPACE)]
+    // Created when the context binds, before the handler runs.
+    #[account(init, payer = authority)]
     pub config: InitAccount<'info, Config>,
 
     pub system_program: Program<'info, System>,
@@ -1710,7 +1722,6 @@ mod app {
 
     #[instruction(0)]
     pub fn initialize(ctx: Ctx<Initialize>) -> ProgramResult {
-        ctx.init_config()?;
         ctx.accounts.initialize()
     }
 }
@@ -2218,9 +2229,10 @@ fn print_init_usage() {
 }
 
 fn print_build_usage() {
-    eprintln!("Usage: hopper build [--host|--sbf] [-w|--watch] [cargo args...]");
+    eprintln!("Usage: hopper build [--host|--sbf] [--no-lint] [-w|--watch] [cargo args...]");
     eprintln!();
     eprintln!("Build the current Hopper project. Default mode is SBF (`cargo build-sbf`).");
+    eprintln!("An SBF build ends with the warnings of `hopper lint`; `--no-lint` skips them.");
     eprintln!();
     eprintln!("Common cargo args that pass through:");
     eprintln!("  --features <NAME[,NAME]>   enable cargo features");

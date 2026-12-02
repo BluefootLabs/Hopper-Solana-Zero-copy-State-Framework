@@ -1,0 +1,275 @@
+{
+  "name": "hopper-typed-calls-desk",
+  "version": "0.0.0",
+  "description": "",
+  "layouts": [],
+  "instructions": [
+    {
+      "name": "quote",
+      "tag": 0,
+      "discriminatorBytes": [0],
+      "args": [
+        { "name": "amount", "type": "u64", "size": 8, "encoding": "fixed" }
+      ],
+      "returns": { "type": "u64", "size": 8, "encoding": "fixed" },
+      "accounts": [
+        { "name": "book", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "is_open",
+      "tag": 1,
+      "discriminatorBytes": [1],
+      "args": [],
+      "returns": { "type": "bool", "size": 1, "encoding": "fixed" },
+      "accounts": [
+        { "name": "book", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "keeper",
+      "tag": 2,
+      "discriminatorBytes": [2],
+      "args": [],
+      "returns": { "type": "Address", "size": 32, "encoding": "fixed" },
+      "accounts": [
+        { "name": "book", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "terms",
+      "tag": 3,
+      "discriminatorBytes": [3],
+      "args": [
+        { "name": "lot", "type": "u32", "size": 4, "encoding": "fixed" }
+      ],
+      "returns": { "type": "Terms", "size": 16, "encoding": "fixed" },
+      "accounts": [
+        { "name": "book", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "touch",
+      "tag": 4,
+      "discriminatorBytes": [4],
+      "args": [],
+      "accounts": [
+        { "name": "book", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "weigh",
+      "tag": 5,
+      "discriminatorBytes": [5],
+      "args": [],
+      "returns": { "type": "u64", "size": 8, "encoding": "fixed" },
+      "accounts": [
+        { "name": "book", "writable": true, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "relay",
+      "tag": 6,
+      "discriminatorBytes": [6],
+      "args": [],
+      "accounts": [
+        { "name": "other", "writable": false, "signer": false },
+        { "name": "book", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "level",
+      "tag": 7,
+      "discriminatorBytes": [7],
+      "args": [],
+      "returns": { "type": "u32", "size": 4, "encoding": "fixed" },
+      "accounts": [
+        { "name": "book", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "flag",
+      "tag": 8,
+      "discriminatorBytes": [8],
+      "args": [],
+      "returns": { "type": "u8", "size": 1, "encoding": "fixed" },
+      "accounts": [
+        { "name": "book", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "tip",
+      "tag": 9,
+      "discriminatorBytes": [9],
+      "args": [],
+      "returns": { "type": "u64", "size": 8, "encoding": "fixed" },
+      "accounts": [
+        { "name": "book", "writable": false, "signer": false },
+        { "name": "tip", "writable": true, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "events": [],
+  "policies": [],
+  "layoutMetadata": [],
+  "contexts": [
+    {
+      "name": "Read",
+      "accounts": [
+        { "name": "book", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "quote",
+        "is_open",
+        "keeper",
+        "terms",
+        "touch",
+        "level",
+        "flag"
+      ],
+      "policies": [],
+      "receiptsExpected": false,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "Weigh",
+      "accounts": [
+        { "name": "book", "kind": "UncheckedAccount", "writable": true, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "weigh"
+      ],
+      "policies": [],
+      "receiptsExpected": false,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "Relay",
+      "accounts": [
+        { "name": "other", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "book", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "relay"
+      ],
+      "policies": [],
+      "receiptsExpected": false,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "Tip",
+      "accounts": [
+        { "name": "book", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] },
+        { "name": "tip", "kind": "UncheckedAccount", "writable": true, "signer": false, "seeds": [], "optional": true, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "tip"
+      ],
+      "policies": [],
+      "receiptsExpected": false,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "compatRules": [],
+  "receiptSchema": {
+    "size": 72,
+    "legacySize": 64,
+    "fields": [
+      { "name": "layout_id", "type": "bytes", "offset": 0, "size": 8 },
+      { "name": "changed_fields", "type": "u64", "offset": 8, "size": 8 },
+      { "name": "changed_bytes", "type": "u32", "offset": 16, "size": 4 },
+      { "name": "changed_regions", "type": "u16", "offset": 20, "size": 2 },
+      { "name": "old_size", "type": "u32", "offset": 22, "size": 4 },
+      { "name": "new_size", "type": "u32", "offset": 26, "size": 4 },
+      { "name": "invariants_checked", "type": "u16", "offset": 30, "size": 2 },
+      { "name": "flags", "type": "u8", "offset": 32, "size": 1 },
+      { "name": "before_fingerprint", "type": "bytes", "offset": 33, "size": 8 },
+      { "name": "after_fingerprint", "type": "bytes", "offset": 41, "size": 8 },
+      { "name": "segment_changed_mask", "type": "u16", "offset": 49, "size": 2 },
+      { "name": "policy_flags", "type": "u32", "offset": 51, "size": 4 },
+      { "name": "journal_appends", "type": "u16", "offset": 55, "size": 2 },
+      { "name": "cpi_count", "type": "u8", "offset": 57, "size": 1 },
+      { "name": "phase", "type": "u8", "offset": 58, "size": 1 },
+      { "name": "validation_bundle_id", "type": "u16", "offset": 59, "size": 2 },
+      { "name": "compat_impact", "type": "u8", "offset": 61, "size": 1 },
+      { "name": "migration_flags", "type": "u8", "offset": 62, "size": 1 },
+      { "name": "failed_invariant_idx", "type": "u8", "offset": 63, "size": 1 },
+      { "name": "failed_error_code", "type": "u32", "offset": 64, "size": 4 },
+      { "name": "failure_stage", "type": "u8", "offset": 68, "size": 1 },
+      { "name": "reserved", "type": "bytes", "offset": 69, "size": 3 }
+    ]
+  },
+  "toolingHints": []
+}

@@ -35,6 +35,23 @@ fn check_typed_projection<T>(data_len: usize, offset: usize) -> Result<usize, Pr
     Ok(end)
 }
 
+/// Refuse a compact layout that claims the discriminator of the layouts
+/// that declare seeds.
+///
+/// A compact account is its discriminator and then whatever a handler
+/// writes. Given that discriminator it could spell out one of their
+/// headers, and a compact view of one of their accounts would cover the
+/// seeds it stores. So no compact layout is stamped or loaded under that
+/// byte. Both sides of the test are constants of the layout and the build;
+/// it folds away.
+#[inline(always)]
+fn refuse_reserved_compact_disc(disc: u8) -> ProgramResult {
+    if crate::layout::SEEDED_DISC_RESERVED && disc == crate::layout::SEEDED_DISC {
+        return Err(ProgramError::InvalidAccountData);
+    }
+    Ok(())
+}
+
 /// The length test of `init_compact` and `init_compact_mut`: the account
 /// must be exactly `T::COMPACT_LEN` bytes and hold a whole `T` after the
 /// discriminator.
@@ -797,6 +814,40 @@ impl<'info> AccountView<'info> {
         Ok(unsafe { data.project(ptr) })
     }
 
+    /// The seeds this account was created at, for a layout that declares
+    /// them: the stored values and the bump, read only.
+    ///
+    /// Checks the header and the length first, as [`load`](Self::load) does,
+    /// and holds a shared borrow for as long as the guard lives. There is no
+    /// mutable counterpart. The block sits after the layout's fields, where
+    /// `load_mut` does not reach.
+    ///
+    /// `InvalidSeeds` when the stored bump is zero, which is what a block
+    /// reads as after the account was cut short and grew back. No account
+    /// is created at bump 0.
+    #[inline]
+    pub fn stored_seeds<T>(&self) -> Result<Ref<'_, T::Seeds>, ProgramError>
+    where
+        T: LayoutContract + crate::Pod + crate::layout::StoredSeeds,
+    {
+        let data = self.try_borrow()?;
+        T::validate_header(&data)?;
+        let size = core::mem::size_of::<T::Seeds>();
+        let end = match T::SEEDS_OFFSET.checked_add(size) {
+            Some(end) if size != 0 && end <= data.len() => end,
+            _ => return ProgramError::err_data_too_small(),
+        };
+        if data[end - 1] == 0 {
+            return Err(ProgramError::InvalidSeeds);
+        }
+        // SAFETY: the length test above keeps a `T::Seeds` at this offset
+        // inside the borrowed bytes.
+        let ptr = unsafe { data.as_bytes_ptr().add(T::SEEDS_OFFSET) as *const T::Seeds };
+        // SAFETY: `ptr` points into the borrowed bytes, and `T::Seeds: Pod`
+        // accepts every bit pattern at alignment one.
+        Ok(unsafe { data.project(ptr) })
+    }
+
     /// Borrow a typed layout for the duration of a closure.
     ///
     /// This is the ergonomic safe path for read-only handlers: Hopper still
@@ -850,6 +901,124 @@ impl<'info> AccountView<'info> {
         Ok(unsafe { data.project(ptr) })
     }
 
+    /// Check that the account holds a valid `T` right now, with the same
+    /// discriminator, version, layout and length tests as
+    /// [`load`](Self::load), and keep no reference to it.
+    ///
+    /// `load` hands back a guard, so it records a shared borrow and releases
+    /// it again when the guard is dropped. A caller that only wants the
+    /// answer pays for neither here. The check is refused while the data is
+    /// mutably borrowed, as `load` is.
+    #[inline(always)]
+    pub fn check_loadable<T: LayoutContract + crate::Pod>(&self) -> ProgramResult {
+        self.check_borrow()?;
+        // SAFETY: `check_borrow` found no mutable borrow of this account's
+        // data, and the slice is read and dropped before this function
+        // returns, so no mutable borrow can begin while it is alive.
+        let data = unsafe { self.borrow_unchecked() };
+        check_typed_projection::<T>(data.len(), T::TYPE_OFFSET)?;
+        T::validate_header(data)?;
+        if data.len() < T::required_len() {
+            return ProgramError::err_data_too_small();
+        }
+        Ok(())
+    }
+
+    /// The data byte at `offset`, copied out without a borrow guard.
+    ///
+    /// Refused while the data is mutably borrowed, and
+    /// `AccountDataTooSmall` when `offset` is past the end.
+    /// `#[derive(Accounts)]` reads a stored PDA bump this way.
+    #[inline(always)]
+    pub fn data_byte(&self, offset: usize) -> Result<u8, ProgramError> {
+        self.check_borrow()?;
+        // SAFETY: `check_borrow` found no mutable borrow of this account's
+        // data, and the byte is copied out before this function returns.
+        match unsafe { self.borrow_unchecked() }.get(offset) {
+            Some(byte) => Ok(*byte),
+            None => ProgramError::err_data_too_small(),
+        }
+    }
+
+    /// Whether the data at `offset` equals `expected`, read without a
+    /// borrow guard.
+    ///
+    /// Refused while the data is mutably borrowed, and
+    /// `AccountDataTooSmall` when the range runs past the end.
+    /// `#[derive(Accounts)]` compares a stored seed this way.
+    #[inline(always)]
+    pub fn data_matches(&self, offset: usize, expected: &[u8]) -> Result<bool, ProgramError> {
+        self.check_borrow()?;
+        // SAFETY: `check_borrow` found no mutable borrow of this account's
+        // data, and the comparison finishes before this function returns.
+        let data = unsafe { self.borrow_unchecked() };
+        let end = match offset.checked_add(expected.len()) {
+            Some(end) if end <= data.len() => end,
+            _ => return ProgramError::err_data_too_small(),
+        };
+        let stored = &data[offset..end];
+        if let Ok(expected) = <&[u8; 32]>::try_from(expected) {
+            // The common seed is an address: four word compares.
+            return Ok(crate::address::keys_eq_bytes(stored, expected));
+        }
+        Ok(stored == expected)
+    }
+
+    /// [`load`](Self::load) for a caller that validated `T` moments ago.
+    ///
+    /// Takes the shared borrow and projects `T` without repeating the
+    /// discriminator, version, layout and length tests. `#[derive(Accounts)]`
+    /// binds a [`State`](crate::State) field this way, right after its own
+    /// validator ran [`check_loadable`](Self::check_loadable).
+    ///
+    /// # Safety
+    ///
+    /// `check_loadable::<T>` (or `load::<T>`) succeeded for this account
+    /// earlier in the same instruction, and nothing has written its data,
+    /// resized it, closed it or reassigned it since.
+    #[inline(always)]
+    pub unsafe fn load_prevalidated<T: LayoutContract + crate::Pod>(
+        &self,
+    ) -> Result<Ref<'_, T>, ProgramError> {
+        let data = self.try_borrow()?;
+        // SAFETY: by this function's contract the account still holds the
+        // bytes `check_loadable::<T>` accepted, and that check proved a `T`
+        // at `T::TYPE_OFFSET` ends inside them.
+        let ptr = unsafe { data.as_bytes_ptr().add(T::TYPE_OFFSET) as *const T };
+        // SAFETY: `ptr` points into the borrowed bytes (see above) and
+        // `T: Pod` accepts every bit pattern at alignment one.
+        Ok(unsafe { data.project(ptr) })
+    }
+
+    /// [`load_mut`](Self::load_mut) for a caller that validated `T` moments
+    /// ago. The write gate and the touch record are the same as `load_mut`'s;
+    /// only the repeated header and length tests are left out.
+    /// `#[derive(Accounts)]` binds a [`StateMut`](crate::StateMut) field
+    /// this way.
+    ///
+    /// # Safety
+    ///
+    /// The contract of [`load_prevalidated`](Self::load_prevalidated).
+    #[inline(always)]
+    pub unsafe fn load_mut_prevalidated<T: LayoutContract + crate::Pod>(
+        &self,
+    ) -> Result<RefMut<'_, T>, ProgramError> {
+        let mut data = self.try_borrow_mut()?;
+        #[cfg(feature = "touch-map")]
+        crate::segment_borrow::touch_log::record_account(
+            self.address(),
+            data.len() as u32,
+            crate::segment_borrow::AccessKind::Write,
+        );
+        // SAFETY: by this function's contract the account still holds the
+        // bytes `check_loadable::<T>` accepted, and that check proved a `T`
+        // at `T::TYPE_OFFSET` ends inside them.
+        let ptr = unsafe { data.as_bytes_mut_ptr().add(T::TYPE_OFFSET) as *mut T };
+        // SAFETY: `ptr` points into the exclusively borrowed bytes (see
+        // above) and `T: Pod` accepts every bit pattern at alignment one.
+        Ok(unsafe { data.project(ptr) })
+    }
+
     /// Borrow the current layout under the same checks as [`Self::load`].
     /// An earlier borrow may have ended before an in-place migration.
     #[inline(always)]
@@ -900,6 +1069,7 @@ impl<'info> AccountView<'info> {
         let data = self.try_borrow()?;
         // The exact-length test first: for a layout with the default
         // `COMPACT_LEN` it implies the projection bound, which then folds.
+        refuse_reserved_compact_disc(T::DISC)?;
         T::validate_compact(&data)?;
         check_typed_projection::<T>(data.len(), crate::compact::COMPACT_BODY_OFFSET)?;
         // SAFETY: `check_typed_projection` proved that a `T` at this offset
@@ -916,6 +1086,7 @@ impl<'info> AccountView<'info> {
         let mut data = self.try_borrow_mut()?;
         // As in `load_compact`: the exact-length test makes the projection
         // bound fold.
+        refuse_reserved_compact_disc(T::DISC)?;
         T::validate_compact(&data)?;
         check_typed_projection::<T>(data.len(), crate::compact::COMPACT_BODY_OFFSET)?;
         // Same ambient stamp as `load_mut`: typed whole-account write.
@@ -968,6 +1139,7 @@ impl<'info> AccountView<'info> {
         self.check_writable()?;
         let mut data = self.try_borrow_mut()?;
         check_compact_init_len::<T>(data.len())?;
+        refuse_reserved_compact_disc(T::DISC)?;
         data[0] = T::DISC;
         Ok(())
     }
@@ -993,6 +1165,7 @@ impl<'info> AccountView<'info> {
         self.check_writable()?;
         let mut data = self.try_borrow_mut()?;
         check_compact_init_len::<T>(data.len())?;
+        refuse_reserved_compact_disc(T::DISC)?;
         data[0] = T::DISC;
         // Same ambient stamp as `load_compact_mut`: typed whole-account write.
         #[cfg(feature = "touch-map")]
@@ -1038,6 +1211,7 @@ impl<'info> AccountView<'info> {
         &self,
     ) -> Result<Ref<'_, T>, ProgramError> {
         let data = self.try_borrow()?;
+        refuse_reserved_compact_disc(T::DISC)?;
         check_typed_projection::<T>(data.len(), crate::compact::COMPACT_BODY_OFFSET)?;
         T::validate_compact_dynamic(&data)?;
         // SAFETY: the independent projection check guarantees `data.len() >= 1 +
@@ -1057,6 +1231,7 @@ impl<'info> AccountView<'info> {
         &self,
     ) -> Result<RefMut<'_, T>, ProgramError> {
         let mut data = self.try_borrow_mut()?;
+        refuse_reserved_compact_disc(T::DISC)?;
         check_typed_projection::<T>(data.len(), crate::compact::COMPACT_BODY_OFFSET)?;
         T::validate_compact_dynamic(&data)?;
         // SAFETY: see `load_compact_dynamic`; the head window is exclusively
@@ -1114,6 +1289,7 @@ impl<'info> AccountView<'info> {
         if data.len() < T::MIN_LEN {
             return Err(ProgramError::AccountDataTooSmall);
         }
+        refuse_reserved_compact_disc(T::DISC)?;
         data[0] = T::DISC;
         // Stamp an empty-tail length prefix when the allocation has room for it.
         if data.len() >= tail_end {
@@ -1334,8 +1510,13 @@ impl<'info> AccountView<'info> {
     ///   declared data authority cannot resize in the first place. Same
     ///   check here, so this method can never reach an account the
     ///   instruction has no data authority over.
-    /// - It is strictly narrower than the pre-existing body: a caller
-    ///   cannot name an offset, only "whatever the grow added."
+    /// - It is meant for "whatever the grow added": the caller passes the
+    ///   length the account had before the grow. Nothing checks that
+    ///   figure, so a smaller one zeroes live bytes from there to the end,
+    ///   under the same transition authority. A layout that declares seeds
+    ///   fails closed when that happens: the stored bump is the last byte
+    ///   of the layout and reads zero afterwards, which every read of the
+    ///   seeds refuses.
     ///
     /// Writes into the PRE-EXISTING body remain governed by the byte-range
     /// policy through every other surface.
@@ -1353,6 +1534,31 @@ impl<'info> AccountView<'info> {
             *byte = 0;
         }
         Ok(())
+    }
+
+    /// The data of an account this instruction has just created, for the
+    /// write of its header.
+    ///
+    /// The write gate is consulted as it is for a change of length: the
+    /// bytes did not exist when a write policy was declared, and the
+    /// authority to create them is the authority to give them their first
+    /// contents. No borrow is taken and none is tested.
+    ///
+    /// # Safety
+    ///
+    /// No borrow of this account's data is alive, and none starts while the
+    /// returned slice is in use. `hopper_init!` calls this directly after
+    /// the creation CPI, whose builder refused a borrowed account, and is
+    /// done with the slice before any other code runs.
+    #[doc(hidden)]
+    #[inline(always)]
+    #[allow(clippy::mut_from_ref)]
+    pub unsafe fn created_data_mut(&self) -> Result<&mut [u8], ProgramError> {
+        crate::write_policy::check_account_transition(self.address())?;
+        // SAFETY: the pointer and the length are the account's own, and by
+        // this function's contract nothing else refers to the bytes while
+        // the slice lives.
+        Ok(unsafe { core::slice::from_raw_parts_mut(self.data_ptr_unchecked(), self.data_len()) })
     }
 
     /// Initialize an account with the given layout contract header.
@@ -2348,6 +2554,88 @@ mod tests {
         assert_eq!(from_le_u64(reread.b), 99);
     }
 
+    #[test]
+    fn check_loadable_agrees_with_load_and_keeps_no_borrow() {
+        let (_backing, account) = make_account(TestLayout::SIZE, 193);
+
+        // No header yet: the refusal is the one `load` gives.
+        assert_eq!(
+            account.check_loadable::<TestLayout>().unwrap_err(),
+            account.load::<TestLayout>().unwrap_err()
+        );
+
+        {
+            let mut data = account.try_borrow_mut().unwrap();
+            crate::layout::init_header::<TestLayout>(&mut data).unwrap();
+            // Refused while the data is mutably borrowed, as `load` is.
+            assert!(account.check_loadable::<TestLayout>().is_err());
+            assert!(account.load::<TestLayout>().is_err());
+        }
+        assert_eq!(account.check_loadable::<TestLayout>(), Ok(()));
+        // Nothing stays borrowed after the check.
+        assert!(account.try_borrow_mut().is_ok());
+
+        // One byte short of the layout.
+        let (_short_backing, short) = make_account(TestLayout::SIZE - 1, 194);
+        assert_eq!(
+            short.check_loadable::<TestLayout>().unwrap_err(),
+            short.load::<TestLayout>().unwrap_err()
+        );
+    }
+
+    #[test]
+    fn data_byte_copies_one_byte_and_checks_the_bound_and_the_borrow() {
+        let (_backing, account) = make_account(4, 195);
+        {
+            let mut data = account.try_borrow_mut().unwrap();
+            data[3] = 0xAB;
+            // Refused while the data is mutably borrowed.
+            assert!(account.data_byte(3).is_err());
+        }
+        assert_eq!(account.data_byte(3), Ok(0xAB));
+        assert_eq!(account.data_byte(0), Ok(0));
+        assert_eq!(account.data_byte(4), Err(ProgramError::AccountDataTooSmall));
+        // Nothing stays borrowed after the read.
+        assert!(account.try_borrow_mut().is_ok());
+    }
+
+    #[test]
+    fn prevalidated_loads_take_the_same_borrows_and_see_the_same_bytes() {
+        let (_backing, account) = make_account(TestLayout::SIZE, 196);
+        {
+            let mut data = account.try_borrow_mut().unwrap();
+            crate::layout::init_header::<TestLayout>(&mut data).unwrap();
+        }
+
+        account.check_loadable::<TestLayout>().unwrap();
+        {
+            // SAFETY: `check_loadable::<TestLayout>` passed on the line
+            // above and nothing has touched the account since.
+            let mut held = unsafe { account.load_mut_prevalidated::<TestLayout>() }.unwrap();
+            held.b = 7u64.to_le_bytes();
+            // Exclusive, exactly as `load_mut` is.
+            assert!(account.load::<TestLayout>().is_err());
+            assert!(account.check_loadable::<TestLayout>().is_err());
+            // SAFETY: as above; the write went through the typed view and
+            // left the header alone. The call is refused before it projects.
+            assert!(unsafe { account.load_prevalidated::<TestLayout>() }.is_err());
+        }
+
+        account.check_loadable::<TestLayout>().unwrap();
+        {
+            // SAFETY: `check_loadable::<TestLayout>` passed on the line
+            // above and nothing has touched the account since.
+            let shared = unsafe { account.load_prevalidated::<TestLayout>() }.unwrap();
+            assert_eq!(from_le_u64(shared.b), 7);
+            // Shared, exactly as `load` is.
+            assert_eq!(from_le_u64(account.load::<TestLayout>().unwrap().b), 7);
+            assert!(account.load_mut::<TestLayout>().is_err());
+            // SAFETY: as above. The call is refused before it projects.
+            assert!(unsafe { account.load_mut_prevalidated::<TestLayout>() }.is_err());
+        }
+        assert!(account.try_borrow_mut().is_ok());
+    }
+
     #[repr(C)]
     #[derive(Clone, Copy, Debug, Default)]
     struct CompactVault {
@@ -2358,6 +2646,71 @@ mod tests {
     unsafe impl crate::Pod for CompactVault {}
     impl crate::CompactLayout for CompactVault {
         const DISC: u8 = 1;
+    }
+
+    /// A compact layout that claims the discriminator of the layouts that
+    /// declare seeds. The state macro refuses to generate one; this is a
+    /// hand-written impl, which the initializers refuse at run time.
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct Impostor {
+        bytes: [u8; 63],
+    }
+    // SAFETY: repr(C), one byte-array field, every bit pattern valid,
+    // align 1, no padding.
+    unsafe impl crate::Zeroable for Impostor {}
+    // SAFETY: as above.
+    unsafe impl crate::Pod for Impostor {}
+    impl crate::CompactLayout for Impostor {
+        const DISC: u8 = crate::layout::SEEDED_DISC;
+    }
+
+    #[test]
+    #[cfg(not(feature = "legacy-disc-5d"))]
+    fn a_compact_account_cannot_be_given_the_seeded_discriminator() {
+        let (_backing, account) = make_account(64, 71);
+        assert_eq!(
+            account.init_compact::<Impostor>(),
+            Err(ProgramError::InvalidAccountData)
+        );
+        assert!(account.init_compact_mut::<Impostor>().is_err());
+        assert_eq!(account.try_borrow().unwrap()[0], 0, "nothing was stamped");
+    }
+
+    /// The data of an account an instruction has just created is handed out
+    /// for the header write without a borrow being taken, so the account
+    /// is free again as soon as the write is done.
+    #[test]
+    fn the_data_of_a_created_account_is_written_without_a_borrow() {
+        let (_backing, account) = make_account(24, 73);
+        {
+            // SAFETY: no borrow of the account is alive, and the slice is
+            // dropped at the end of this block.
+            let data = unsafe { account.created_data_mut() }.unwrap();
+            assert_eq!(data.len(), 24);
+            data[0] = 0x2A;
+            data[23] = 0x2B;
+        }
+        let data = account.try_borrow_mut().unwrap();
+        assert_eq!((data[0], data[23]), (0x2A, 0x2B));
+    }
+
+    /// Nor is an account that carries the byte loaded as a compact one: the
+    /// view would start at byte 1 and cover a seeded account's header and
+    /// the seeds it stores.
+    #[test]
+    #[cfg(not(feature = "legacy-disc-5d"))]
+    fn an_account_with_the_seeded_discriminator_is_not_loaded_as_compact() {
+        let (_backing, account) = make_account(64, 72);
+        account.try_borrow_mut().unwrap()[0] = crate::layout::SEEDED_DISC;
+        assert!(matches!(
+            account.load_compact::<Impostor>(),
+            Err(ProgramError::InvalidAccountData)
+        ));
+        assert!(matches!(
+            account.load_compact_mut::<Impostor>(),
+            Err(ProgramError::InvalidAccountData)
+        ));
     }
 
     #[test]
