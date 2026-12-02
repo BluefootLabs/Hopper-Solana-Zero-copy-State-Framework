@@ -375,6 +375,115 @@ pub fn based_try_find_program_address(
     }
 }
 
+/// Refuse `bump` unless it is the canonical bump of `seeds`: the highest
+/// one that derives an address.
+///
+/// `seeds` are the seeds without the bump. The caller shows by other means
+/// that `bump` itself derives a valid address; at creation the System
+/// program's signature check does. What is left to show is that no higher
+/// bump derives one. For a bump of 255, which about half of all seed sets
+/// have, that is nothing. Otherwise it is one hash and one curve test for
+/// each bump from 255 down to `bump + 1`, and on average one such bump.
+///
+/// A creation that stores the bump it was given accepts any off-curve bump
+/// unless this runs, and then one set of seeds has an account at up to 128
+/// addresses.
+#[inline(always)]
+pub fn require_canonical_bump(
+    seeds: &[&[u8]],
+    bump: u8,
+    program_id: &Address,
+) -> Result<(), ProgramError> {
+    if bump == u8::MAX {
+        return Ok(());
+    }
+    refuse_if_a_higher_bump_derives(seeds, bump, program_id)
+}
+
+/// The search behind [`require_canonical_bump`], out of line: a bump below
+/// 255 is the less common case and the loop is the larger half.
+#[cold]
+#[inline(never)]
+fn refuse_if_a_higher_bump_derives(
+    seeds: &[&[u8]],
+    bump: u8,
+    program_id: &Address,
+) -> Result<(), ProgramError> {
+    validate_seeds(seeds, MAX_SEEDS - 1)?;
+
+    #[cfg(target_os = "solana")]
+    {
+        let n = seeds.len();
+        let mut slices = core::mem::MaybeUninit::<[&[u8]; MAX_SEEDS + 2]>::uninit();
+        let slice_ptr = slices.as_mut_ptr() as *mut &[u8];
+        let mut i = 0;
+        while i < n {
+            // SAFETY: `validate_seeds` bounded `n` below `MAX_SEEDS`, so the
+            // index is inside the `MAX_SEEDS + 2` descriptor array, and
+            // `write` initializes the slot without reading it.
+            unsafe { slice_ptr.add(i).write(seeds[i]) };
+            i += 1;
+        }
+        // SAFETY: `n + 2 < MAX_SEEDS + 2`, and `write` initializes each slot
+        // without reading it.
+        unsafe {
+            slice_ptr.add(n + 1).write(program_id.as_ref());
+            slice_ptr.add(n + 2).write(PDA_MARKER_BYTES.as_slice());
+        }
+
+        let mut hash = core::mem::MaybeUninit::<[u8; 32]>::uninit();
+        let mut candidate = u8::MAX;
+        while candidate > bump {
+            let candidate_seed = [candidate];
+            // SAFETY: slot `n` is inside the array (see above). The slice
+            // points at `candidate_seed`, which lives until the end of this
+            // iteration, and the syscall below reads it before then.
+            unsafe {
+                slice_ptr
+                    .add(n)
+                    .write(core::slice::from_raw_parts(candidate_seed.as_ptr(), 1))
+            };
+            // SAFETY: the first `n + 3` descriptors are initialized.
+            let input = unsafe { core::slice::from_raw_parts(slice_ptr, n + 3) };
+            // SAFETY: every descriptor points at live bytes for the call and
+            // `hash` has room for the 32-byte output.
+            unsafe {
+                crate::syscalls::sol_sha256(
+                    input as *const _ as *const u8,
+                    input.len() as u64,
+                    hash.as_mut_ptr() as *mut u8,
+                );
+            }
+            // SAFETY: `sol_sha256` wrote all 32 bytes of `hash`, which is
+            // all the syscall reads. It returns 0 for a point on the curve
+            // and nonzero for one off it, which is a valid address.
+            let off_curve = unsafe {
+                crate::syscalls::sol_curve_validate_point(
+                    CURVE25519_EDWARDS,
+                    hash.as_ptr() as *const u8,
+                    core::ptr::null_mut(),
+                )
+            } != 0;
+            if off_curve {
+                return Err(ProgramError::InvalidSeeds);
+            }
+            candidate -= 1;
+        }
+        Ok(())
+    }
+    #[cfg(not(target_os = "solana"))]
+    {
+        let mut candidate = u8::MAX;
+        while candidate > bump {
+            if !crate::curve25519::is_on_curve(&pda_hash(seeds, Some(candidate), program_id)) {
+                return Err(ProgramError::InvalidSeeds);
+            }
+            candidate -= 1;
+        }
+        Ok(())
+    }
+}
+
 /// Verify that an account's address matches a PDA derived from the given seeds.
 ///
 /// Returns `Ok(())` if the account address matches the derived PDA,

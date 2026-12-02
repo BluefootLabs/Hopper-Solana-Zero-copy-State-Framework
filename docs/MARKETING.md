@@ -15,10 +15,16 @@ Rules that do not change:
   the toolchain, and links the script that reproduces it. Numbers are written
   from `bench/framework-comparison/results/results.json`, never by hand; the
   site keeps its figures in one file (`lib/measurements.ts`).
-- Compare against hand-written Pinocchio, the floor every Solana framework is
-  measured against, and say that the column is pina's own fixture rebuilt by
-  the same script. The full table, with pina's published Pina, Quasar, and
-  Anchor v2 rows, lives in the repository and is linked, not retyped.
+- Compare against the frameworks readers are choosing between: hand-written
+  Pinocchio, Pina, Quasar and Anchor. Hopper rows are measured here; every
+  other row is pina's published measurement at the versions it names, and
+  says so. Show every row of a table, including the ones where Hopper is
+  behind, and say why it is behind. Generate the table from `results.json`
+  (`scripts/bench-framework-comparison.py` for the guides,
+  `scripts/sync-measurements.mjs` for the site), never by hand.
+- The program shown first is the program measured. A sample written for the
+  page and a fixture tuned for the benchmark are two programs, and a reader
+  who builds the first should get the second's numbers.
 - Safety statements explain their boundary: what is checked, where, and what
   the unchecked path is. The self-audit covers Hopper's own code; it is not
   an external audit, and the readiness page says what is still open.

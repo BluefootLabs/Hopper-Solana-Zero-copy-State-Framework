@@ -24,7 +24,7 @@ solana-svm-log-collector = "4.2"
 [dev-dependencies]
 mollusk-svm = { version = "0.15", features = ["inner-instructions"] }
 serde_json = "1"
-mollusk-svm-programs-token = { version = "0.15.0", default-features = false, features = ["token", "token-2022"] }
+mollusk-svm-programs-token = { version = "0.15.0", default-features = false, features = ["token", "token-2022", "associated-token"] }
 spl-token-2022-interface = "=3.1.1"
 solana-instruction-error = "2.5"
 hopper = { workspace = true, features = ["proc-macros"] }

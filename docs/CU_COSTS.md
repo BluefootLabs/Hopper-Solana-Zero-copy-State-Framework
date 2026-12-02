@@ -17,7 +17,7 @@ Use the provenance matching the program and runtime being compared. Later end-to
 | Raw artifacts | `hopper-bench/results/primitive-bench-2026-07-09/primitive-cu.{md,csv}`, the CSV (`disc,primitive,whole_ix_cu,bracketed_cu,net_cu,...`) is the machine-readable source for any tooling that consumes this table |
 
 **Method.** Each primitive is one instruction of the benchmark program
-(discriminators 0–21), executed under Mollusk. Two columns per row:
+(discriminators 0 to 21), executed under Mollusk. Two columns per row:
 
 - **Net CU**: the delta between the two `sol_log_compute_units()` calls
   bracketing the primitive, minus the empty-bracket overhead measured by a
@@ -30,7 +30,7 @@ Use the provenance matching the program and runtime being compared. Later end-to
 
 The runner executes every disc twice and refuses to publish if the two runs
 disagree, so each number is CU-exact for this artifact. Treat net values of
-0–2 CU as *at measurement resolution*: at that scale the bracket cannot
+0 to 2 CU as *at measurement resolution*: at that scale the bracket cannot
 distinguish the primitive from zero.
 
 CU costs are toolchain- and runtime-relative (identical code has been
@@ -257,15 +257,15 @@ Retired token/mint constraint estimates: `token::mint`/`token::authority`
 ~8, `token::token_program` ~4, `mint::authority`/`mint::freeze_authority`
 ~12, `mint::decimals` ~3, `associated_token::mint` ~60.
 
-Retired Token-2022 TLV estimates: single-extension scans ~35–50 depending
+Retired Token-2022 TLV estimates: single-extension scans ~35 to 50 depending
 on extension and compare width.
 
-Retired PDA estimates: inferred bump ~1,500–3,000; stored bump ~25.
+Retired PDA estimates: inferred bump ~1,500 to 3,000; stored bump ~25.
 
 Retired dispatch estimates: ~3 per single-byte match arm.
 
 Retired logging estimates: `hopper_log!` literal ~100; label+u64 ~200;
-`msg!` formatted ~300–600; `emit!` ~250; `hopper_emit_cpi!` ~1,500.
+`msg!` formatted ~300 to 600; `emit!` ~250; `hopper_emit_cpi!` ~1,500.
 
 Retired CPI estimates: `invoke` ~600 + recipient; `invoke_signed` ~750 +
 recipient; signer-seed threading ~150.

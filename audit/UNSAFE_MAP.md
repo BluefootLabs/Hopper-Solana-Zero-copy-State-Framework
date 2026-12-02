@@ -11,14 +11,14 @@ one, with a SHA-256 of its code.
 
 ## Totals
 
-- Sites: 856 (271 more inside test and proof modules are not listed)
-- `specific`: a `SAFETY` comment or `# Safety` section written for the site: 788
+- Sites: 938 (312 more inside test and proof modules are not listed)
+- `specific`: a `SAFETY` comment or `# Safety` section written for the site: 870
 - `shared`: the `SAFETY` comment of a neighbouring site within three lines: 68
 - `unlabelled`: a comment directly above with no `SAFETY` label: 0
 - `boilerplate`: the sentence every unreasoned site carries: 0
 - `none`: no comment next to the site: 0
-- Enclosing function called by name from a test, proof, or fuzz target: 480 of 662 attributable
-- Not called by name, reached through a function a test calls: 165
+- Enclosing function called by name from a test, proof, or fuzz target: 516 of 737 attributable
+- Not called by name, reached through a function a test calls: 204
 - Compiled for the VM only, so covered by the compiled-program suites and devnet, not by host tests: 29
 - Attributable, on the host, and not reached from any test: 0
 
@@ -39,12 +39,12 @@ names too common to attribute (`new`, `get`, `load`).
 
 | Crate | Sites | Specific | Shared | Unlabelled | Boilerplate | None | Public unsafe fn | Called from a test |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `hopper-native` | 365 | 316 | 49 | 0 | 0 | 0 | 40 | 236 |
-| `hopper-runtime` | 298 | 290 | 8 | 0 | 0 | 0 | 58 | 149 |
+| `hopper-native` | 373 | 324 | 49 | 0 | 0 | 0 | 41 | 241 |
+| `hopper-runtime` | 350 | 342 | 8 | 0 | 0 | 0 | 67 | 178 |
 | `hopper-core` | 126 | 117 | 9 | 0 | 0 | 0 | 6 | 60 |
-| `hopper-builtins` | 25 | 25 | 0 | 0 | 0 | 0 | 8 | 22 |
-| `hopper-macros-proc` | 19 | 19 | 0 | 0 | 0 | 0 | 0 | 1 |
-| `hopper-macros` | 9 | 7 | 2 | 0 | 0 | 0 | 1 | 3 |
+| `hopper-macros-proc` | 34 | 34 | 0 | 0 | 0 | 0 | 3 | 2 |
+| `hopper-builtins` | 31 | 31 | 0 | 0 | 0 | 0 | 11 | 22 |
+| `hopper-macros` | 10 | 8 | 2 | 0 | 0 | 0 | 1 | 4 |
 | `hopper-solana` | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 5 |
 | `hopper-svm` | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 2 |
 | `hopper-memo` | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
@@ -55,20 +55,22 @@ names too common to attribute (`new`, `get`, `load`).
 
 | File | Sites | Boilerplate or none | Not called from a test |
 |---|---:|---:|---:|
-| `crates/hopper-native/src/account_view.rs` | 69 | 0 | 15 |
-| `crates/hopper-native/src/raw_input.rs` | 68 | 0 | 4 |
-| `crates/hopper-runtime/src/account.rs` | 50 | 0 | 18 |
-| `crates/hopper-runtime/src/syscalls.rs` | 44 | 0 | 36 |
-| `crates/hopper-native/src/entrypoint.rs` | 32 | 0 | 19 |
+| `crates/hopper-native/src/account_view.rs` | 69 | 0 | 14 |
+| `crates/hopper-native/src/raw_input.rs` | 68 | 0 | 1 |
+| `crates/hopper-runtime/src/account.rs` | 63 | 0 | 18 |
+| `crates/hopper-runtime/src/syscalls.rs` | 46 | 0 | 38 |
+| `crates/hopper-native/src/entrypoint.rs` | 33 | 0 | 20 |
+| `crates/hopper-builtins/src/lib.rs` | 31 | 0 | 9 |
 | `crates/hopper-native/src/pod.rs` | 31 | 0 | 30 |
 | `crates/hopper-native/src/project.rs` | 27 | 0 | 15 |
-| `crates/hopper-builtins/src/lib.rs` | 25 | 0 | 3 |
-| `crates/hopper-runtime/src/lib.rs` | 21 | 0 | 20 |
-| `crates/hopper-native/src/pda.rs` | 20 | 0 | 0 |
-| `crates/hopper-runtime/src/cpi.rs` | 20 | 0 | 17 |
+| `crates/hopper-native/src/pda.rs` | 26 | 0 | 6 |
+| `crates/hopper-runtime/src/lib.rs` | 26 | 0 | 25 |
+| `crates/hopper-runtime/src/cpi.rs` | 23 | 0 | 20 |
+| `crates/hopper-runtime/src/borrow.rs` | 21 | 0 | 9 |
+| `crates/hopper-runtime/src/account_wrappers.rs` | 20 | 0 | 5 |
 | `crates/hopper-native/src/lazy.rs` | 19 | 0 | 6 |
 | `crates/hopper-native/src/mem.rs` | 17 | 0 | 1 |
-| `crates/hopper-runtime/src/borrow.rs` | 16 | 0 | 6 |
+| `crates/hopper-macros-proc/src/context.rs` | 16 | 0 | 16 |
 | `crates/hopper-runtime/src/native_boundary.rs` | 14 | 0 | 5 |
 | `crates/hopper-native/src/lens.rs` | 13 | 0 | 0 |
 | `crates/hopper-runtime/src/segment_borrow.rs` | 13 | 0 | 3 |
@@ -76,19 +78,19 @@ names too common to attribute (`new`, `get`, `load`).
 | `crates/hopper-native/src/wire.rs` | 12 | 0 | 12 |
 | `crates/hopper-runtime/src/memory.rs` | 12 | 0 | 0 |
 | `crates/hopper-runtime/src/context.rs` | 11 | 0 | 4 |
+| `crates/hopper-macros-proc/src/state.rs` | 10 | 0 | 10 |
+| `crates/hopper-macros/src/lib.rs` | 10 | 0 | 6 |
+| `crates/hopper-runtime/src/instruction.rs` | 10 | 0 | 7 |
 | `crates/hopper-core/src/account/pod.rs` | 9 | 0 | 1 |
 | `crates/hopper-core/src/account/segment.rs` | 9 | 0 | 7 |
 | `crates/hopper-core/src/frame/mod.rs` | 9 | 0 | 0 |
-| `crates/hopper-macros/src/lib.rs` | 9 | 0 | 6 |
 | `crates/hopper-runtime/src/crypto.rs` | 9 | 0 | 3 |
 | `crates/hopper-core/src/abi/typed_address.rs` | 8 | 0 | 6 |
 | `crates/hopper-core/src/account/registry.rs` | 8 | 0 | 3 |
 | `crates/hopper-core/src/cpi/mod.rs` | 8 | 0 | 2 |
 | `crates/hopper-core/src/manifest.rs` | 8 | 0 | 5 |
-| `crates/hopper-macros-proc/src/context.rs` | 8 | 0 | 8 |
 | `crates/hopper-native/src/sysvar.rs` | 8 | 0 | 3 |
 | `crates/hopper-native/src/borrow.rs` | 7 | 0 | 4 |
-| `crates/hopper-runtime/src/account_wrappers.rs` | 7 | 0 | 0 |
 | `crates/hopper-runtime/src/dyn_cpi.rs` | 7 | 0 | 1 |
 | `crates/hopper-runtime/src/return_data.rs` | 7 | 0 | 1 |
 | `crates/hopper-runtime/src/segment_lease.rs` | 7 | 0 | 2 |
@@ -96,27 +98,27 @@ names too common to attribute (`new`, `get`, `load`).
 | `crates/hopper-core/src/account/verified.rs` | 6 | 0 | 2 |
 | `crates/hopper-core/src/collections/fixed_vec.rs` | 6 | 0 | 4 |
 | `crates/hopper-core/src/collections/packed_map.rs` | 6 | 0 | 6 |
-| `crates/hopper-macros-proc/src/state.rs` | 6 | 0 | 6 |
+| `crates/hopper-native/src/instruction.rs` | 6 | 0 | 5 |
 | `crates/hopper-runtime/src/address.rs` | 6 | 0 | 3 |
 | `crates/hopper-core/src/collections/slab.rs` | 5 | 0 | 2 |
 | `crates/hopper-core/src/collections/sorted_vec.rs` | 5 | 0 | 2 |
 | `crates/hopper-native/src/hash.rs` | 5 | 0 | 1 |
-| `crates/hopper-native/src/instruction.rs` | 5 | 0 | 5 |
 | `crates/hopper-native/src/log.rs` | 5 | 0 | 4 |
 | `crates/hopper-runtime/src/interop.rs` | 5 | 0 | 3 |
+| `crates/hopper-runtime/src/migrate.rs` | 5 | 0 | 0 |
 | `crates/hopper-core/src/abi/boolean.rs` | 4 | 0 | 4 |
 | `crates/hopper-core/src/abi/integers.rs` | 4 | 0 | 4 |
 | `crates/hopper-core/src/check/mod.rs` | 4 | 0 | 2 |
+| `crates/hopper-runtime/src/layout.rs` | 4 | 0 | 1 |
 | `crates/hopper-runtime/src/lazy.rs` | 4 | 0 | 1 |
 | `crates/hopper-svm/src/lib.rs` | 4 | 0 | 2 |
 | `crates/hopper-core/src/account/header.rs` | 3 | 0 | 3 |
 | `crates/hopper-core/src/collections/journal.rs` | 3 | 0 | 2 |
 | `crates/hopper-core/src/collections/slot_map.rs` | 3 | 0 | 1 |
 | `crates/hopper-macros-proc/src/pod.rs` | 3 | 0 | 3 |
+| `crates/hopper-macros-proc/src/program.rs` | 3 | 0 | 2 |
 | `crates/hopper-native/src/return_data.rs` | 3 | 0 | 1 |
 | `crates/hopper-runtime/src/error.rs` | 3 | 0 | 3 |
-| `crates/hopper-runtime/src/instruction.rs` | 3 | 0 | 3 |
-| `crates/hopper-runtime/src/layout.rs` | 3 | 0 | 0 |
 | `crates/hopper-runtime/src/log.rs` | 3 | 0 | 2 |
 | `crates/hopper-runtime/src/token_batch.rs` | 3 | 0 | 1 |
 | `crates/hopper-runtime/src/write_policy.rs` | 3 | 0 | 2 |
@@ -135,7 +137,6 @@ names too common to attribute (`new`, `get`, `load`).
 | `crates/hopper-runtime/src/cpi_event.rs` | 2 | 0 | 0 |
 | `crates/hopper-runtime/src/enum_byte.rs` | 2 | 0 | 2 |
 | `crates/hopper-runtime/src/foreign.rs` | 2 | 0 | 0 |
-| `crates/hopper-runtime/src/migrate.rs` | 2 | 0 | 0 |
 | `crates/hopper-runtime/src/option_byte.rs` | 2 | 0 | 2 |
 | `crates/hopper-runtime/src/pda.rs` | 2 | 0 | 0 |
 | `crates/hopper-runtime/src/token.rs` | 2 | 0 | 0 |
@@ -169,19 +170,22 @@ with its code.
 
 | Site | Line | Kind | Justification | Tests |
 |---|---:|---|---|---|
-| `crates/hopper-builtins/src/lib.rs::bcmp#1` | 272 | pub unsafe fn | specific | VM only |
+| `crates/hopper-builtins/src/lib.rs::bcmp#1` | 338 | pub unsafe fn | specific | VM only |
+| `crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1` | 7189 | pub unsafe fn | specific | through `expand` |
+| `crates/hopper-macros-proc/src/program.rs::?#1` | 559 | pub unsafe fn | specific | none |
+| `crates/hopper-macros-proc/src/program.rs::__hopper_exact_event_sink#1` | 1165 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-native/src/cpi.rs::invoke_unchecked#1` | 145 | pub unsafe fn | specific | through `invoke_signed` |
-| `crates/hopper-native/src/cpi.rs::invoke_signed_unchecked#1` | 190 | pub unsafe fn | specific | through `invoke_signed` |
+| `crates/hopper-native/src/cpi.rs::invoke_signed_unchecked#1` | 189 | pub unsafe fn | specific | through `invoke_signed` |
 | `crates/hopper-native/src/entrypoint.rs::entrypoint#1` | 101 | pub unsafe fn | specific | through `expand_program` |
-| `crates/hopper-native/src/entrypoint.rs::entrypoint#4` | 211 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-native/src/entrypoint.rs::entrypoint#4` | 210 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-native/src/pod.rs::Pod#1` | 71 | pub unsafe trait | specific | none |
-| `crates/hopper-native/src/raw_input.rs::deserialize_accounts_0449_into#1` | 789 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-runtime/src/context.rs::as_mut_ptr#1` | 979 | pub unsafe fn | specific | none |
-| `crates/hopper-runtime/src/cpi.rs::invoke_unchecked#1` | 69 | pub unsafe fn | specific | through `invoke_signed` |
-| `crates/hopper-runtime/src/cpi.rs::invoke_signed_unchecked#1` | 87 | pub unsafe fn | specific | through `invoke_signed` |
-| `crates/hopper-runtime/src/lib.rs::entrypoint#1` | 678 | pub unsafe fn | specific | through `expand_program` |
-| `crates/hopper-runtime/src/lib.rs::entrypoint#5` | 758 | pub unsafe fn | specific | through `expand_program` |
-| `crates/hopper-runtime/src/lib.rs::entrypoint#14` | 893 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-runtime/src/cpi.rs::invoke_unchecked#1` | 70 | pub unsafe fn | specific | through `invoke_signed` |
+| `crates/hopper-runtime/src/cpi.rs::invoke_signed_unchecked#1` | 88 | pub unsafe fn | specific | through `invoke_signed` |
+| `crates/hopper-runtime/src/layout.rs::StoredSeeds#1` | 193 | pub unsafe trait | specific | none |
+| `crates/hopper-runtime/src/lib.rs::entrypoint#1` | 687 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-runtime/src/lib.rs::entrypoint#5` | 767 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-runtime/src/lib.rs::entrypoint#15` | 926 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-runtime/src/native_boundary.rs::entrypoint#1` | 227 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-runtime/src/syscalls.rs::sol_log_data#1` | 69 | pub unsafe fn | specific | through `emit_event` |
 | `crates/hopper-runtime/src/syscalls.rs::sol_secp256k1_recover#1` | 158 | pub unsafe fn | specific | through `secp256k1_recover` |
@@ -193,42 +197,39 @@ with its code.
 | `crates/hopper-runtime/src/syscalls.rs::sol_alt_bn128_compression#1` | 373 | pub unsafe fn | specific | through `alt_bn128_g1_compress_be` |
 | `crates/hopper-runtime/src/syscalls.rs::sol_big_mod_exp#1` | 401 | pub unsafe fn | specific | through `big_mod_exp` |
 | `crates/hopper-runtime/src/syscalls.rs::sol_set_return_data#1` | 466 | pub unsafe fn | specific | through `set_return_data` |
-| `crates/hopper-runtime/src/syscalls.rs::sol_get_return_data#1` | 489 | pub unsafe fn | specific | through `get_return_data` |
-| `crates/hopper-runtime/src/syscalls.rs::sol_memcpy_#1` | 528 | pub unsafe fn | specific | through `copy_nonoverlapping` |
-| `crates/hopper-runtime/src/syscalls.rs::sol_memmove_#1` | 548 | pub unsafe fn | specific | through `copy` |
-| `crates/hopper-runtime/src/syscalls.rs::sol_memcmp_#1` | 569 | pub unsafe fn | specific | through `compare` |
-| `crates/hopper-runtime/src/syscalls.rs::sol_memset_#1` | 595 | pub unsafe fn | specific | through `fill` |
+| `crates/hopper-runtime/src/syscalls.rs::sol_get_return_data#1` | 537 | pub unsafe fn | specific | through `get_return_data` |
+| `crates/hopper-runtime/src/syscalls.rs::sol_memcpy_#1` | 597 | pub unsafe fn | specific | through `copy_nonoverlapping` |
+| `crates/hopper-runtime/src/syscalls.rs::sol_memmove_#1` | 617 | pub unsafe fn | specific | through `copy` |
+| `crates/hopper-runtime/src/syscalls.rs::sol_memcmp_#1` | 638 | pub unsafe fn | specific | through `compare` |
+| `crates/hopper-runtime/src/syscalls.rs::sol_memset_#1` | 664 | pub unsafe fn | specific | through `fill` |
 | `crates/hopper-builtins/src/lib.rs::memcmp_inline#1` | 85 | pub unsafe fn | specific | 1 |
 | `crates/hopper-builtins/src/lib.rs::bcmp_inline#1` | 128 | pub unsafe fn | specific | 1 |
 | `crates/hopper-builtins/src/lib.rs::memcpy_inline#1` | 166 | pub unsafe fn | specific | 1 |
 | `crates/hopper-builtins/src/lib.rs::memset_inline#1` | 191 | pub unsafe fn | specific | 1 |
-| `crates/hopper-builtins/src/lib.rs::memcmp#1` | 246 | pub unsafe fn | specific | 1 |
-| `crates/hopper-builtins/src/lib.rs::memcpy#1` | 294 | pub unsafe fn | specific | 1 |
+| `crates/hopper-builtins/src/lib.rs::sol_memcmp_#1` | 260 | pub unsafe fn | specific | through `compare` |
+| `crates/hopper-builtins/src/lib.rs::sol_memcpy_#1` | 275 | pub unsafe fn | specific | through `copy_nonoverlapping` |
+| `crates/hopper-builtins/src/lib.rs::sol_memset_#1` | 288 | pub unsafe fn | specific | through `fill` |
+| `crates/hopper-builtins/src/lib.rs::memcmp#1` | 312 | pub unsafe fn | specific | 1 |
+| `crates/hopper-builtins/src/lib.rs::memcpy#1` | 360 | pub unsafe fn | specific | 1 |
 | `crates/hopper-core/src/abi/mod.rs::WireType#1` | 32 | pub unsafe trait | specific | none |
 | `crates/hopper-core/src/accounts/hopper_account.rs::owner#1` | 104 | pub unsafe fn | specific | none |
 | `crates/hopper-core/src/accounts/program_account.rs::owner#1` | 70 | pub unsafe fn | specific | none |
 | `crates/hopper-core/src/accounts/unchecked.rs::owner#1` | 54 | pub unsafe fn | specific | none |
 | `crates/hopper-core/src/frame/mod.rs::segment_mut_unchecked#1` | 337 | pub unsafe fn | specific | 1 |
 | `crates/hopper-native/src/account_view.rs::owner#1` | 79 | pub unsafe fn | specific | none |
-| `crates/hopper-native/src/account_view.rs::initialize_original_data_len#1` | 146 | pub unsafe fn | specific | through `deserialize_accounts_0449` |
-| `crates/hopper-native/src/account_view.rs::segment_ref_unchecked#1` | 445 | pub unsafe fn | specific | 1 |
-| `crates/hopper-native/src/account_view.rs::segment_mut_unchecked#1` | 510 | pub unsafe fn | specific | 1 |
-| `crates/hopper-native/src/account_view.rs::close_unchecked#1` | 696 | pub unsafe fn | specific | 1 |
-| `crates/hopper-native/src/account_view.rs::disc_unchecked#1` | 811 | pub unsafe fn | specific | through `project_mut` |
+| `crates/hopper-native/src/account_view.rs::segment_ref_unchecked#1` | 476 | pub unsafe fn | specific | 1 |
+| `crates/hopper-native/src/account_view.rs::segment_mut_unchecked#1` | 541 | pub unsafe fn | specific | 1 |
+| `crates/hopper-native/src/account_view.rs::resize_unchecked#1` | 674 | pub unsafe fn | specific | 1 |
+| `crates/hopper-native/src/account_view.rs::close_unchecked#1` | 743 | pub unsafe fn | specific | 1 |
+| `crates/hopper-native/src/account_view.rs::disc_unchecked#1` | 859 | pub unsafe fn | specific | through `project_mut` |
 | `crates/hopper-native/src/entrypoint.rs::process_entrypoint#1` | 39 | pub unsafe fn | specific | 1 |
-| `crates/hopper-native/src/entrypoint.rs::entrypoint#12` | 334 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-native/src/entrypoint.rs::entrypoint#13` | 333 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-native/src/heap.rs::release_to#1` | 68 | pub unsafe fn | specific | 1 |
-| `crates/hopper-native/src/lazy.rs::lazy_deserialize#1` | 408 | pub unsafe fn | specific | 3 |
-| `crates/hopper-native/src/lazy.rs::lazy_deserialize_with_instruction_data#1` | 448 | pub unsafe fn | specific | 1 |
+| `crates/hopper-native/src/lazy.rs::lazy_deserialize#1` | 406 | pub unsafe fn | specific | 3 |
+| `crates/hopper-native/src/lazy.rs::lazy_deserialize_with_instruction_data#1` | 446 | pub unsafe fn | specific | 1 |
 | `crates/hopper-native/src/mem.rs::memcpy#1` | 18 | pub unsafe fn | specific | 1 |
 | `crates/hopper-native/src/mem.rs::memmove#1` | 41 | pub unsafe fn | specific | 1 |
 | `crates/hopper-native/src/mem.rs::memset#1` | 64 | pub unsafe fn | specific | 1 |
-| `crates/hopper-native/src/mem.rs::memcmp#1` | 88 | pub unsafe fn | specific | 1 |
-| `crates/hopper-native/src/pod.rs::Zeroable#1` | 42 | pub unsafe trait | specific | none |
-| `crates/hopper-native/src/pod.rs::ValuePod#1` | 175 | pub unsafe trait | specific | none |
-| `crates/hopper-native/src/project.rs::Projectable#1` | 84 | pub unsafe trait | specific | none |
-| `crates/hopper-native/src/project.rs::SafeProjectable#1` | 130 | pub unsafe trait | specific | none |
-| `crates/hopper-native/src/project.rs::project_safe_mut#1` | 176 | pub unsafe fn | specific | 1 |
 
 ## Review ledger
 

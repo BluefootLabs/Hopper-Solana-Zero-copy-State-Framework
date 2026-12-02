@@ -172,7 +172,6 @@ mod styx_ferry_program {
         verifier_program: Address,
         base_fee_lamports: u64,
     ) -> ProgramResult {
-        ctx.init_config()?;
         let domain_separator = derive_styx_vsl_domain_separator(ctx.program_id())?;
         ctx.accounts
             .init(verifier_program, domain_separator, base_fee_lamports)
@@ -194,7 +193,6 @@ mod styx_ferry_program {
         published_at: u64,
         ed25519_sibling_index: u64,
     ) -> ProgramResult {
-        ctx.init_bundle()?;
         ctx.accounts.publish(
             &domain,
             &identity_key,
@@ -221,7 +219,6 @@ mod styx_ferry_program {
 
     #[instruction(3)]
     pub fn init_thread(ctx: Ctx<InitThread>, recipient: Address) -> ProgramResult {
-        ctx.init_thread()?;
         ctx.accounts.init(recipient)
     }
 

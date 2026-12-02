@@ -25,7 +25,7 @@ fn backing() -> Backing {
             is_signer: 0,
             is_writable: 1,
             executable: 0,
-            resize_delta: LEN as u32,
+            resize_delta: 0,
             address: Address::new_from_array([7; 32]),
             owner: Address::new_from_array([0xA1; 32]),
             lamports: 1_000,
@@ -38,7 +38,7 @@ fn backing() -> Backing {
 fn view(backing: &mut Backing) -> AccountView<'_> {
     // SAFETY: `Backing` has the loader's header layout followed by 256
     // initialized bytes, more than any length these tests set, and its
-    // `resize_delta` slot holds the entry length.
+    // `resize_delta` slot is zero, as the loader writes it.
     unsafe { AccountView::new_unchecked((backing as *mut Backing).cast()) }
 }
 

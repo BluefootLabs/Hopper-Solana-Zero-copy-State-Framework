@@ -41,11 +41,11 @@ impl<'info> AccountView<'info> {
     ///
     /// `raw` must point to a valid `RuntimeAccount` in the BPF input buffer
     /// (or a test allocation with the same layout), followed by at least
-    /// `(*raw).data_len` bytes of account data. Before any safe resize method
-    /// is called, the four-byte `resize_delta` ABI slot must contain the
-    /// little-endian data length from instruction entry. Hopper's entrypoint
-    /// parsers establish that baseline before returning a view; manual test or
-    /// harness allocations must populate it themselves.
+    /// `(*raw).data_len` bytes of account data. The four-byte `resize_delta`
+    /// ABI slot must be zero, as the loader writes it, unless the length has
+    /// already changed since instruction entry, in which case it must hold
+    /// the entry-time length plus one. A test or harness allocation that
+    /// builds a record at its entry-time length sets the slot to zero.
     #[inline(always)]
     pub const unsafe fn new_unchecked(raw: *mut RuntimeAccount) -> Self {
         Self {
@@ -118,37 +118,68 @@ impl<'info> AccountView<'info> {
         unsafe { (*self.raw).data_len as usize }
     }
 
-    /// Original data length captured by the entrypoint for this invocation.
+    /// Data length the account had when this invocation started.
     ///
-    /// Solana reserves the four bytes at header offset 4 for this value. It
-    /// must remain unchanged across local resizes and CPI so every resize is
-    /// checked against one invocation-wide baseline.
+    /// It is recorded the first time the length can change: before this
+    /// program resizes or closes the account, and before the account is
+    /// handed to a CPI. Until then the current length is the original one,
+    /// so an instruction that never does either pays nothing for it. The
+    /// record lives in the four padding bytes at header offset 4, as the
+    /// length plus one, so the zero the loader writes there reads as "not
+    /// recorded".
     #[inline(always)]
     pub fn original_data_len(&self) -> usize {
-        // SAFETY: `raw` is valid. The entrypoint initializes this ABI padding
-        // slot from `data_len` before making the account view available.
-        u32::from_le(unsafe { (*self.raw).resize_delta }) as usize
+        // SAFETY: `raw` points at a live `RuntimeAccount` for `'info`, the
+        // contract of `new_unchecked`. The field is copied out.
+        let recorded = u32::from_le(unsafe { (*self.raw).resize_delta });
+        if recorded == 0 {
+            self.data_len()
+        } else {
+            (recorded - 1) as usize
+        }
+    }
+
+    /// Record the current length as the invocation's original length,
+    /// unless one is recorded already. Called before anything that can
+    /// change the length, so the record is always the entry-time length:
+    /// this crate's resize and close paths, and every conversion of a view
+    /// into a CPI account record, here and in `hopper-runtime`.
+    #[doc(hidden)]
+    #[inline(always)]
+    pub fn record_original_data_len(&self) {
+        // SAFETY: `raw` points at a live `RuntimeAccount`; the padding slot
+        // is this crate's own and nothing else reads or writes it. An
+        // account's data is at most 10 MiB, so the length plus one fits.
+        unsafe {
+            if (*self.raw).resize_delta == 0 {
+                (*self.raw).resize_delta = ((*self.raw).data_len as u32 + 1).to_le();
+            }
+        }
+    }
+
+    /// Record zero as the invocation's original length, for an account a
+    /// System create is about to make: the create succeeds only for an
+    /// account that holds no data, so when it returns the length before it
+    /// was zero, and nothing has to be read to write that down.
+    ///
+    /// Overwrites a length recorded earlier. That can only be a longer
+    /// one, from an account this instruction emptied before creating it
+    /// again, and the smaller baseline makes `resize` permit less growth,
+    /// never more.
+    #[doc(hidden)]
+    #[inline(always)]
+    pub fn record_created(&self) {
+        // SAFETY: `raw` points at a live `RuntimeAccount`; the padding slot
+        // is this crate's own and nothing else reads or writes it.
+        unsafe {
+            (*self.raw).resize_delta = 1u32.to_le();
+        }
     }
 
     /// Difference between the current and original data length.
     #[inline(always)]
     pub fn resize_delta(&self) -> i32 {
         (self.data_len() as i64 - self.original_data_len() as i64) as i32
-    }
-
-    /// Capture the invocation-wide resize baseline in the ABI padding slot.
-    ///
-    /// # Safety
-    ///
-    /// This must run exactly while materializing a canonical account from the
-    /// loader input, before that account can be resized locally or through CPI.
-    #[inline(always)]
-    pub(crate) unsafe fn initialize_original_data_len(&self) {
-        // SAFETY: the caller guarantees `raw` is a canonical loader account
-        // header and initialization happens before the view escapes.
-        unsafe {
-            (*self.raw).resize_delta = ((*self.raw).data_len as u32).to_le();
-        }
     }
 
     /// Current lamport balance.
@@ -569,12 +600,13 @@ impl<'info> AccountView<'info> {
     /// permitted increase from the original allocation.
     ///
     /// When the account grows, the bytes in `[old_len, new_len)` are
-    /// zero-filled. The Solana loader zeroes the realloc reserve once at
-    /// the start of an instruction, but a shrink-then-grow within a
-    /// single instruction can re-expose previously written bytes; zeroing
-    /// on growth makes that impossible. Use [`resize_raw`](Self::resize_raw)
-    /// for the hot path when the caller will overwrite the grown region
-    /// in full and has measured the saved `memset`.
+    /// zero-filled. When it shrinks, the bytes in `[new_len, old_len)` are
+    /// zero-filled before the length drops: what a shrink cuts off is
+    /// gone, as it is when the runtime applies a shrink made in a CPI, and
+    /// no later growth in the same instruction can bring it back. Use
+    /// [`resize_raw`](Self::resize_raw) for the hot path when the caller
+    /// will overwrite the grown region in full and has measured the saved
+    /// `memset`.
     #[inline(always)]
     pub fn resize(&self, new_len: usize) -> Result<(), ProgramError> {
         let old_len = self.data_len();
@@ -585,11 +617,16 @@ impl<'info> AccountView<'info> {
         self.check_resize(new_len)?;
         // SAFETY: `data_ptr_unchecked()` is the account data base; the loader
         // guarantees `[old_len, new_len)` is within the realloc-reserve
-        // capacity once the `InvalidRealloc` bound above has passed.
+        // capacity once the `InvalidRealloc` bound above has passed, and
+        // `[new_len, old_len)` is inside the data the account has now.
+        // `check_resize` showed the account is writable and unborrowed.
         unsafe {
             if new_len > old_len {
                 crate::mem::memset(self.data_ptr_unchecked().add(old_len), 0, new_len - old_len);
+            } else {
+                crate::mem::memset(self.data_ptr_unchecked().add(new_len), 0, old_len - new_len);
             }
+            self.record_original_data_len();
             (*self.raw).data_len = new_len as u64;
         }
         Ok(())
@@ -598,19 +635,27 @@ impl<'info> AccountView<'info> {
     /// Resize without zero-filling the newly exposed region.
     ///
     /// Same bounds check as [`resize`](Self::resize) but skips the
-    /// zero-fill on growth. Prefer `resize` unless the caller immediately
-    /// overwrites the entire grown region; otherwise stale bytes from an
-    /// earlier shrink within the same instruction can leak into the new
-    /// region.
+    /// zero-fill on growth. A shrink still zero-fills what it cuts off,
+    /// here as in `resize`, so the region a growth exposes holds zeros
+    /// unless [`resize_unchecked`](Self::resize_unchecked) cut it: either
+    /// the loader's zeroed reserve, or bytes an earlier shrink cleared.
     #[inline(always)]
     pub fn resize_raw(&self, new_len: usize) -> Result<(), ProgramError> {
-        if new_len == self.data_len() {
+        let old_len = self.data_len();
+        if new_len == old_len {
             return Ok(());
         }
 
         self.check_resize(new_len)?;
-        // SAFETY: bounds validated above; only header fields are written.
+        // SAFETY: bounds validated above. A shrink clears `[new_len,
+        // old_len)`, which is inside the data the account has now, and
+        // `check_resize` showed it is writable and unborrowed; otherwise
+        // only header fields are written.
         unsafe {
+            if new_len < old_len {
+                crate::mem::memset(self.data_ptr_unchecked().add(new_len), 0, old_len - new_len);
+            }
+            self.record_original_data_len();
             (*self.raw).data_len = new_len as u64;
         }
         Ok(())
@@ -633,6 +678,7 @@ impl<'info> AccountView<'info> {
         // The length's bound and the absence of live borrows are the caller's
         // contract.
         unsafe {
+            self.record_original_data_len();
             (*self.raw).data_len = new_len as u64;
         }
     }
@@ -681,6 +727,7 @@ impl<'info> AccountView<'info> {
                 // Use the SVM's JIT-compiled memset for optimal CU cost.
                 crate::mem::memset(self.data_ptr_unchecked(), 0, len);
             }
+            self.record_original_data_len();
             (*self.raw).data_len = 0;
             (*self.raw).owner = Self::SYSTEM_PROGRAM_ID;
         }
@@ -700,6 +747,7 @@ impl<'info> AccountView<'info> {
         // The absence of live borrows is the caller's contract.
         unsafe {
             (*self.raw).lamports = 0;
+            self.record_original_data_len();
             (*self.raw).data_len = 0;
             (*self.raw).owner = Self::SYSTEM_PROGRAM_ID;
         }

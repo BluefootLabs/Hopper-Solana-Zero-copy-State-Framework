@@ -1,24 +1,26 @@
-//! `#[account(init)]` without `space = ...` must be rejected.
-//! Hopper needs the byte count for the CreateAccount CPI.
+//! `#[account(init)]` without `space = ...` allocates the layout's one fixed
+//! size. A layout that ends in a tail has no such size, so leaving `space`
+//! off must be rejected.
 
 use hopper::prelude::*;
 use hopper::{context, state};
 
-#[state(disc = 1, version = 1)]
+#[state(disc = 1, version = 1, raw_tail = true)]
 #[derive(Copy, Clone)]
 #[repr(C)]
-pub struct Vault {
-    pub balance: WireU64,
+pub struct Notes {
+    pub count: WireU64,
 }
 
 #[context]
-pub struct InitVault {
-    pub payer: AccountView,
+pub struct InitNotes<'info> {
+    #[signer]
+    pub payer: AccountView<'info>,
 
     #[account(init, payer = payer)]
-    pub vault: Vault,
+    pub notes: Notes,
 
-    pub system_program: AccountView,
+    pub system_program: AccountView<'info>,
 }
 
 fn main() {}

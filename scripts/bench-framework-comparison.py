@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""Build and measure the framework-comparison fixtures the way pina does.
+"""Build and measure Hopper's hello and counter programs.
 
-pina (https://github.com/pina-rs/pina) publishes a like-for-like table of
-hello-world and PDA-counter programs written in Pina, Pinocchio, Quasar and
-Anchor v2, each built with one release recipe and measured once in Mollusk.
-This driver reproduces that recipe for the Hopper fixtures under
-`bench/framework-comparison/programs/` so a Hopper row can sit next to the
-published numbers on equal terms:
+The programs under `bench/framework-comparison/programs/` are Hopper's own:
+a hello and a PDA counter, each written once on the raw tier and once with
+the framework. Hello and counter are also the two workloads pina
+(https://github.com/pina-rs/pina) measures for Pina, Pinocchio, Quasar and
+Anchor, so this driver uses pina's build recipe and check contract and the
+Hopper rows can be read next to that published table:
 
 * release profile injected through the same environment variables pina's
   `scripts/benchmark-frameworks.ts` sets (`lto = "fat"`, `codegen-units = 1`,
   `opt-level = 3`, `overflow-checks = false`), plus `cargo build-sbf --lto`;
-* the same fixed program ids, instruction bytes, and account layouts handed
-  to the same verifier contract (`bench/framework-comparison/verifier`);
+* the same fixed program ids and instruction bytes, with each program's
+  account layout handed to the verifier
+  (`bench/framework-comparison/verifier`), which checks the resulting state;
+* the same observable work: hello logs one line, and each counter
+  instruction logs one line, as every program in pina's table does;
 * size is the whole `.so` in bytes, compute units are one Mollusk run per
   instruction, no warmup, no averaging.
 
@@ -72,6 +75,10 @@ BUMP_THEN_COUNT = {"size": 10, "discriminator": "01", "bump_offset": 1, "count_o
 # Hopper's headered account: 16-byte universal header (discriminator at byte
 # 0) then the same `[bump][count]` body.
 HOPPER_HEADERED = {"size": 25, "discriminator": "01", "bump_offset": 16, "count_offset": 17}
+# The headered account of a layout that declares its seeds: header, count,
+# then the stored seeds (the authority the address derives from) and the
+# bump. Its first byte is the discriminator reserved for such layouts.
+HOPPER_SEEDED = {"size": 57, "discriminator": "5d", "bump_offset": 56, "count_offset": 16}
 
 HELLO_LOG = "Hello, Solana!"
 
@@ -140,13 +147,72 @@ HOPPER_FIXTURES: dict[str, list[dict[str, object]]] = {
             initialize_takes_bump=True,
             counter_account=HOPPER_HEADERED,
         ),
+        # The same program with `account-walk`, which turns the account table
+        # off: the entrypoint walks the account records, as it has to on a
+        # runtime that does not serialize the table.
+        fixture(
+            "hopper",
+            "Hopper (macro, sBPFv3, account walk)",
+            "counter_hopper",
+            arch="v3",
+            features="hopper/account-walk",
+            data={"initialize": "00", "increment": "01"},
+            initialize_takes_bump=True,
+            counter_account=HOPPER_HEADERED,
+        ),
+        # The counter with its seeds declared on the account. `initialize`
+        # stores the authority it signs the creation with, and `increment`
+        # compares the signer with it after the owner and layout checks, so
+        # the update hashes nothing. Same instructions, same accounts, same
+        # logs; the account is 32 bytes larger. Creation requires the
+        # canonical bump, which is this row's `initialize`: the verifier's
+        # authority has a canonical bump of 250, so five higher bumps are
+        # each hashed and tested against the curve.
+        fixture(
+            "hopper-seeded",
+            "Hopper (macro, stored seeds, sBPFv3)",
+            "counter_hopper_seeded",
+            arch="v3",
+            data={"initialize": "00", "increment": "01"},
+            initialize_takes_bump=True,
+            counter_account=HOPPER_SEEDED,
+        ),
+        # The same program with `any_bump` on the layout: creation takes whichever valid
+        # bump it is given, as the Pinocchio and Pina programs do.
+        fixture(
+            "hopper-seeded-any",
+            "Hopper (macro, stored seeds, any bump, sBPFv3)",
+            "counter_hopper_seeded_any",
+            arch="v3",
+            data={"initialize": "00", "increment": "01"},
+            initialize_takes_bump=True,
+            counter_account=HOPPER_SEEDED,
+        ),
+        # That program told the balance to create the account with, where
+        # every other row reads the Rent sysvar: `initialize` takes eight more
+        # bytes of instruction data. The runtime refuses a transaction that
+        # leaves a new account below rent exemption, and the verifier makes
+        # that test for every row.
+        fixture(
+            "hopper-quoted",
+            "Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3)",
+            "counter_hopper_quoted",
+            arch="v3",
+            data={"initialize": "00", "increment": "01"},
+            initialize_takes_bump=True,
+            initialize_quotes_rent=True,
+            counter_account=HOPPER_SEEDED,
+        ),
     ],
 }
 
 
 def artifact_dir(artifacts: Path, row: dict[str, object]) -> Path:
-    """Where a row's `.so` lives: `sbf/` for v0 rows, `sbf/<arch>/` otherwise."""
+    """Where a row's `.so` lives: `sbf/` for v0 rows, `sbf/<arch>/` otherwise,
+    and `sbf/<arch>-walk/` for a row built with extra features."""
     arch = row.get("arch")
+    if row.get("features"):
+        return artifacts / f"{arch or 'v0'}-walk"
     return artifacts / str(arch) if arch else artifacts
 
 # pina's pinocchio reference fixtures, when a `--reference-dir` is supplied.
@@ -164,26 +230,32 @@ REFERENCE_FIXTURES: dict[str, dict[str, object]] = {
     ),
 }
 
-# pina's published table, generated at pina commit 625d03476052 (PR #411,
-# 2026-09-14) with cargo-build-sbf from Agave 4.2.2 and platform-tools v1.54,
-# copied from docs/src/framework-comparison.md at commit
-# aa81c8d1d5816bb932832adce1c5550cd74b6782. Reproduced here so the rendered
-# table is complete; every number in this block is pina's, not ours.
+# pina's published table, copied from docs/src/framework-comparison.md at
+# pina commit d09c6f379fbf34345515f05ffdc819444ea8ab21 (the page last changed
+# in 7e87b9a2ca4f). Reproduced here so the rendered table is complete; every
+# number in this block is pina's, not ours. pina builds these rows as sBPF v3
+# with platform-tools v1.58 (`cargo build-sbf --tools-version v1.58 --arch v3
+# --lto`), so they are read next to the sBPF v3 rows measured here.
+PINA_PUBLISHED_COMMIT = "d09c6f379fbf34345515f05ffdc819444ea8ab21"
 PINA_PUBLISHED = {
     "hello": [
-        {"label": "Pina", "bytes": 4680, "hello": 145},
-        {"label": "Pinocchio (hand-written)", "bytes": 3160, "hello": 111},
-        {"label": "Quasar", "bytes": 2520, "hello": 115},
-        {"label": "Anchor v2 (lang-v2, rc.1)", "bytes": 1880, "hello": 127},
+        {"label": "Pina 0.25.1", "bytes": 1560, "hello": 130},
+        {"label": "Pina 0.25.1 (unchecked hello)", "bytes": 1352, "hello": 112},
+        {"label": "Pinocchio 0.12.0 (hand-written)", "bytes": 3160, "hello": 111},
+        {"label": "Quasar (rev 5d6adbb)", "bytes": 1880, "hello": 119},
+        {"label": "Anchor v1 1.2.2", "bytes": 67832, "hello": 362},
+        {"label": "Anchor v2 (lang-v2, 2.0.0-rc.4)", "bytes": 3136, "hello": 158},
     ],
     "counter": [
-        {"label": "Pina", "bytes": 13024, "initialize": 3301, "increment": 1753},
-        {"label": "Pinocchio (hand-written)", "bytes": 6512, "initialize": 1490, "increment": 1721},
-        {"label": "Quasar", "bytes": 7808, "initialize": 3488, "increment": 330},
-        {"label": "Anchor v2 (lang-v2, rc.1)", "bytes": 8696, "initialize": 3458, "increment": 2117},
+        {"label": "Pina 0.25.1", "bytes": 5384, "initialize": 1496, "increment": 346},
+        {"label": "Pina 0.25.1 (SIMD-0312)", "bytes": 5056, "initialize": 1505, "increment": 346},
+        {"label": "Pinocchio 0.12.0 (hand-written)", "bytes": 6504, "initialize": 1489, "increment": 1719},
+        {"label": "Quasar (rev 5d6adbb)", "bytes": 12040, "initialize": 3471, "increment": 338},
+        {"label": "Anchor v1 1.2.2", "bytes": 148880, "initialize": 12601, "increment": 2814},
+        {"label": "Anchor v2 (lang-v2, 2.0.0-rc.4)", "bytes": 9408, "initialize": 3557, "increment": 640},
     ],
 }
-PINA_PINOCCHIO_BYTES = {"hello": 3160, "counter": 6512}
+PINA_PINOCCHIO_BYTES = {"hello": 3160, "counter": 6504}
 
 
 # `cargo-build-sbf` prints this, keeps the artifact, and exits 0. A frame past
@@ -229,7 +301,9 @@ def tool_versions() -> dict[str, str]:
     return versions
 
 
-def build_fixture(manifest: Path, out_dir: Path, arch: str | None = None) -> None:
+def build_fixture(
+    manifest: Path, out_dir: Path, arch: str | None = None, features: str | None = None
+) -> None:
     env = dict(os.environ)
     env.update(RELEASE_PROFILE)
     # The arch is always explicit. pina's published rows are sBPF v0, the
@@ -238,13 +312,24 @@ def build_fixture(manifest: Path, out_dir: Path, arch: str | None = None) -> Non
     # meaning with the toolchain.
     cmd = ["cargo", "build-sbf", "--lto", "--arch", arch or "v0"]
     cmd += ["--manifest-path", str(manifest), "--sbf-out-dir", str(out_dir)]
+    if features:
+        cmd += ["--", "--features", features]
     run(cmd, env=env)
+
+
+def target_dir() -> Path:
+    """Where cargo puts host artifacts: `CARGO_TARGET_DIR` when set, else `target/`."""
+    override = os.environ.get("CARGO_TARGET_DIR")
+    if not override:
+        return REPO / "target"
+    path = Path(override)
+    return path if path.is_absolute() else REPO / path
 
 
 def build_verifier() -> Path:
     run(["cargo", "build", "--release", "-p", VERIFIER_PACKAGE], cwd=REPO)
     exe = ".exe" if platform.system() == "Windows" else ""
-    path = REPO / "target" / "release" / f"{VERIFIER_BIN}{exe}"
+    path = target_dir() / "release" / f"{VERIFIER_BIN}{exe}"
     if not path.exists():
         raise SystemExit(f"verifier binary missing after build: {path}")
     return path
@@ -273,6 +358,8 @@ def measure(verifier: Path, case: str, so: Path, row: dict[str, object]) -> dict
         ]
         if row.get("initialize_takes_bump"):
             cmd.append("--initialize-takes-bump")
+        if row.get("initialize_quotes_rent"):
+            cmd.append("--initialize-quotes-rent")
     report = json.loads(run(cmd))
     result = {"label": row["label"], "bytes": report["bytes"], "so": so.name,
               "elf_sha256": hashlib.sha256(so.read_bytes()).hexdigest()}
@@ -294,13 +381,14 @@ def pct(bytes_: int, base: int) -> str:
 def render_markdown(results: dict[str, object]) -> str:
     versions = results["toolchain"]  # type: ignore[index]
     lines = [
-        "# Framework comparison: Hopper rows against pina's fixtures",
+        "# Hello and counter: Hopper next to other frameworks",
         "",
         f"Generated {results['generated']} by `scripts/bench-framework-comparison.py`.",
         "",
-        "Same fixtures, same verifier contract, same release recipe as pina's",
-        "`benchmarks/framework-comparison` (pinned at pina commit",
-        "`aa81c8d1d5816bb932832adce1c5550cd74b6782`). Size is the whole `.so`;",
+        "The Hopper programs are Hopper's own, written once on the raw tier and",
+        "once with the framework. They are built with the release recipe and",
+        "checked under the contract of pina's `benchmarks/framework-comparison`,",
+        "so the rows can be read next to pina's table. Size is the whole `.so`;",
         "compute units are one Mollusk run per instruction.",
         "",
         "Rows marked `measured here` were built and run on this machine:",
@@ -312,12 +400,14 @@ def render_markdown(results: dict[str, object]) -> str:
         f"- Artifact build mode: `{results['build_mode']}`; ELF and lockfile SHA-256 hashes in `results.json`",
         "",
         "Rows marked `pina published` are copied from pina's",
-        "`docs/src/framework-comparison.md` (generated at pina commit",
-        "`625d03476052`, cargo-build-sbf from Agave 4.2.2, platform-tools v1.54,",
-        "Mollusk 0.14). The rebuilt pinocchio reference row, when present, is the",
-        "cross-check: it is pina's own fixture source built and measured here, so",
-        "the gap between it and the published pinocchio row is the toolchain",
-        "delta to keep in mind when reading the Hopper rows.",
+        "`docs/src/framework-comparison.md` at pina commit",
+        f"`{PINA_PUBLISHED_COMMIT[:12]}`, with the versions pina names. They were built",
+        "with pina's toolchain, not this one. The rebuilt Pinocchio reference row,",
+        "when present, is the cross-check: it is pina's hand-written Pinocchio",
+        "program (vendored unmodified at pina commit `aa81c8d1d581`, see",
+        "`reference/NOTICE.md`) built and measured here, so the gap between it and",
+        "the published Pinocchio row is the toolchain delta to keep in mind when",
+        "reading the Hopper rows.",
         "",
     ]
 
@@ -355,23 +445,58 @@ def render_markdown(results: dict[str, object]) -> str:
         "",
         "- The `sBPFv3` rows are the same two programs built with",
         "  `cargo build-sbf --arch v3`, used for new testnet deployments after the restriction",
-        "  on v0 through v2 reported in the November 26 Solana changelog;",
-        "  the other rows are built with `--arch v0`, the format pina's table",
-        "  measures (explicit, since cargo-build-sbf 4.4.0 defaults to v3). The",
-        "  verifier runs both under the same Mollusk.",
-        "- `Hopper (substrate)` is the raw `program_entrypoint!` path with a",
-        "  `#[hopper::state(compact, disc = 1)]` account: the same 10-byte",
-        "  `[disc][bump][count]` layout, the same plain `CreateAccount` CPI, and",
-        "  the same `create_program_address` re-derivation on `increment` as the",
-        "  pinocchio and Pina fixtures. It is the like-for-like row.",
+        "  on v0 through v2 reported in the November 26 Solana changelog.",
+        "  pina's published rows are sBPF v3 as well, so read them next to",
+        "  these. The other rows are built with `--arch v0`. The verifier runs",
+        "  both under the same Mollusk.",
+        "- Every Hopper framework row takes its account slice from the pointer",
+        "  table the loader writes after the program id (`simd-0449`, a default",
+        "  feature) and walks no account record, so its entry cost does not",
+        "  grow with the number of accounts. The table is serialized on",
+        "  mainnet-beta, devnet and testnet. The `account walk` row is the same",
+        "  program with `account-walk`, for a runtime that does not serialize",
+        "  it. A program whose instructions take at most one account, like the",
+        "  hello program, walks in every build: its one record sits at a fixed",
+        "  offset, which costs less than finding the table.",
+        "- `Hopper (substrate)` is the raw tier: `fast_entrypoint!`, which takes",
+        "  the accounts from the same table and walks no record, with a",
+        "  10-byte `#[hopper::state(compact, disc = 1)]` account,",
+        "  `[disc][bump][count]`. It creates the account with",
+        "  `CreateAccountAllowPrefund`, which lamports sent to the address",
+        "  beforehand cannot block, and `increment` checks the address with one",
+        "  SHA-256 under the stored bump after the owner and layout checks.",
         "- `Hopper (macro)` is `#[derive(Accounts)]` plus `#[program]`: `init`,",
         "  `payer`, `seeds`, `bump = <arg>` on `initialize`, `bump = stored` on",
         "  `increment`. The account carries Hopper's 16-byte universal header, so",
         "  it is 25 bytes; Anchor's row has the same caveat at 24 bytes. The",
         "  verifier is told the offsets and checks the same post-state.",
-        "- Quasar and the Hopper macro row verify the PDA with SHA-256 without",
-        "  a curve check after account validation. The Hopper substrate,",
-        "  Pinocchio, and Pina rows use the full PDA derivation syscall.",
+        "- Both Hopper rows, like Quasar's, check the PDA with SHA-256 and no",
+        "  curve check once the account is known to be one the program created.",
+        "  The hand-written Pinocchio row runs the full derivation syscall on",
+        "  every `increment`, which is most of its cost there.",
+        "- The `stored seeds` rows are the same counter with its seeds declared",
+        "  on the account (`seeds = [SEED, authority: Address]`). `initialize`",
+        "  signs the creation with them and stores the authority and the bump",
+        "  in a block after the fields that no mutable borrow of the layout",
+        "  covers, and `increment` compares the signer with the stored",
+        "  authority after the owner and layout checks, where the other rows",
+        "  hash. The account is 57 bytes: header, count, authority, bump.",
+        "  The bump is the last byte and is never zero, so an account that was",
+        "  cut short and grew back is refused. Instructions, accounts and logs",
+        "  are the same.",
+        "- The first of them requires the canonical bump at creation, as Quasar",
+        "  and Anchor do by searching for it. Checking a supplied bump costs",
+        "  nothing when it is 255 and one hash and one curve test for each",
+        "  higher bump otherwise. The verifier's authority has a canonical bump",
+        "  of 250, so this row pays for five. The `any bump` rows accept",
+        "  whichever valid bump they are given, as Pinocchio and Pina do.",
+        "- The `quoted rent` row is told the balance to create the account with",
+        "  in eight more bytes of instruction data, where every other row reads",
+        "  the Rent sysvar. The runtime refuses a transaction that leaves a new",
+        "  account below rent exemption; the verifier makes that test for every",
+        "  row. Read its `initialize` next to the row above it, not next to a",
+        "  program that reads the sysvar.",
+        "- Every program logs one line per counter instruction.",
         "- The pinned Anchor fixture disables default features and enables",
         "  `alloc`; its row does not include the default `guardrails` feature.",
         "- Pinocchio and Pina take the bump from instruction data; Quasar and",
@@ -385,8 +510,37 @@ def render_markdown(results: dict[str, object]) -> str:
 RESULTS_JSON = "bench/framework-comparison/results/results.json"
 
 
+# The sBPF v3 counter table the guides quote: the label each row is shown
+# under, and the results.json row it reads.
+V3_COUNTER_ROWS = (
+    ("Hopper, seeds on the account, any bump, balance quoted", "Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3)"),
+    ("Hopper, seeds on the account, any bump", "Hopper (macro, stored seeds, any bump, sBPFv3)"),
+    ("Hopper, seeds on the account, canonical bump", "Hopper (macro, stored seeds, sBPFv3)"),
+    ("Hopper, address hashed", "Hopper (macro, sBPFv3)"),
+    ("Hopper raw", "Hopper (substrate, sBPFv3)"),
+    ("Pina 0.25.1, published", "Pina 0.25.1"),
+    ("Pina 0.25.1 with SIMD-0312, published", "Pina 0.25.1 (SIMD-0312)"),
+    ("Quasar, published", "Quasar (rev 5d6adbb)"),
+    ("Anchor v2 rc.4, published", "Anchor v2 (lang-v2, 2.0.0-rc.4)"),
+    ("Pinocchio 0.12.0 by hand, published", "Pinocchio 0.12.0 (hand-written)"),
+)
+
+
+def v3_counter_table(results: dict[str, object]) -> str:
+    rows = {row["label"]: row for row in results["counter"]}
+    missing = [label for _, label in V3_COUNTER_ROWS if label not in rows]
+    if missing:
+        raise SystemExit("the v3 counter table needs rows " + ", ".join(missing))
+    table = ["| PDA counter, sBPF v3 | Program size | Create | Update |", "|---|---:|---:|---:|"]
+    for name, label in V3_COUNTER_ROWS:
+        row = rows[label]
+        table.append(f"| {name} | {row['bytes']:,} B | {row['initialize']:,} CU | {row['increment']:,} CU |")
+    return "\n".join(table)
+
+
 def check_doc_tables(out: Path) -> int:
-    """Check the current sBPF v0 table wherever the developer guides quote it."""
+    """Check the tables the developer guides quote against results.json: the
+    sBPF v0 three-column table and the sBPF v3 counter table."""
     results = json.loads((out / "results.json").read_text(encoding="utf-8"))
     labels = (REFERENCE_FIXTURES["hello"]["label"], "Hopper (substrate)", "Hopper (macro)")
     table = [
@@ -405,14 +559,25 @@ def check_doc_tables(out: Path) -> int:
         cells = [title, *(template.format_map(rows[label]) for label in labels)]
         table.append("| " + " | ".join(cells) + " |")
 
-    expected = "\n".join(table)
-    guides = ("README.md", "BENCHMARKS.md", "docs/FROM_PINOCCHIO.md", "docs/WHY_HOPPER.md")
-    stale = [guide for guide in guides if expected not in (REPO / guide).read_text(encoding="utf-8")]
+    v0 = "\n".join(table)
+    v3 = v3_counter_table(results)
+    expectations = (
+        ("BENCHMARKS.md", (v0, v3)),
+        ("docs/FROM_PINOCCHIO.md", (v0,)),
+        ("docs/WHY_HOPPER.md", (v0, v3)),
+        ("README.md", (v3,)),
+    )
+    stale = [
+        guide
+        for guide, tables in expectations
+        if any(table not in (REPO / guide).read_text(encoding="utf-8") for table in tables)
+    ]
     if stale:
         print("Stale benchmark tables in " + ", ".join(stale), file=sys.stderr)
-        print(expected, file=sys.stderr)
+        print(v0, file=sys.stderr)
+        print(v3, file=sys.stderr)
         return 1
-    print(f"All {len(guides)} developer tables match {out / 'results.json'}")
+    print(f"All {len(expectations)} developer guides' tables match {out / 'results.json'}")
     return 0
 
 
@@ -482,15 +647,16 @@ def main() -> int:
     artifacts.mkdir(parents=True, exist_ok=True)
 
     if not args.skip_build:
-        built: set[tuple[Path, str | None]] = set()
+        built: set[tuple[Path, str | None, str | None]] = set()
         for case, rows in HOPPER_FIXTURES.items():
             for row in rows:
                 manifest = FIXTURES / case / str(row["directory"]) / "Cargo.toml"
                 arch = row.get("arch")
-                if (manifest, arch) in built:
+                features = row.get("features")
+                if (manifest, arch, features) in built:
                     continue
-                built.add((manifest, arch))
-                build_fixture(manifest, artifact_dir(artifacts, row), arch)
+                built.add((manifest, arch, features))
+                build_fixture(manifest, artifact_dir(artifacts, row), arch, features)
         if args.reference_dir:
             for case, row in REFERENCE_FIXTURES.items():
                 manifest = Path(args.reference_dir) / str(row["directory"]) / "Cargo.toml"

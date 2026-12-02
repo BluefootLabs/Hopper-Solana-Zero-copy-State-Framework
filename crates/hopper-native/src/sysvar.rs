@@ -185,15 +185,16 @@ impl Rent {
     /// integer_part = (ACCOUNT_STORAGE_OVERHEAD + data_len) * rate
     /// threshold 1.0 => integer_part
     /// threshold 2.0 => integer_part * 2
-    /// otherwise     => integer_part * ceil(threshold)   (never below Solana's
+    /// below 2.0     => integer_part * 2 (never below Solana's
     ///                  `(integer_part as f64 * threshold) as u64`)
+    /// otherwise     => u64::MAX, a balance no account meets
     /// ```
     ///
     /// SIMD-0194 made `1.0` the live wire marker and moved the full price into
     /// the rate field; `2.0` is the launch-era value. Both are matched by bit
     /// pattern (see [`scale_by_exemption_threshold`]), so a program that reads
     /// the sysvar links no soft-float code. A threshold no cluster has ever
-    /// used rounds up to whole years, which can only overfund.
+    /// used can only overfund or refuse; it never underfunds.
     ///
     /// The integer product uses saturating ops purely as an overflow guard;
     /// for every loader-permitted `data_len` (`<= 10_485_760`) and realistic
@@ -232,69 +233,30 @@ const THRESHOLD_TWO_BITS: u64 = 0x4000_0000_0000_0000;
 /// framework-comparison counter: 2,528 bytes of `.text` for a path no
 /// cluster has ever taken). The two thresholds that have existed are
 /// matched by bit pattern and are exact: `1.0`, the SIMD-0194 wire marker
-/// every public cluster stores today, and the launch-era `2.0`. Any other
-/// finite positive threshold is rounded **up** to a whole number of years
-/// with integer arithmetic, which can only overfund, never underfund, so a
-/// rent-exemption decision made through it stays safe. Saturates at
-/// `u64::MAX` (an infinite threshold saturates too); a zero, negative, or
-/// NaN threshold yields `0`, the same as the cast.
+/// every public cluster stores today, and the launch-era `2.0`.
 ///
-/// The two real thresholds are tested inline; the rounding path for any
-/// other value is out of line and cold.
+/// No cluster has stored anything else, and SIMD-0194 fixes the marker at
+/// `1.0`, so the rest is three instructions and never underfunds. The bit
+/// patterns of non-negative doubles order as the numbers do, so one
+/// unsigned compare splits them: a threshold below `2.0`, zero included,
+/// is charged as `2.0`, which is at or above the float product; anything
+/// above `2.0`, and every negative or NaN pattern, which compare higher
+/// still, asks for `u64::MAX`, a balance no account holds, so a creation
+/// or a rent check made under it is refused. A program on a private cluster
+/// with such a threshold quotes the balance with `rent = <expr>`.
+///
+/// Rounding such a threshold to a power of two cost 304 bytes in every
+/// program that creates an account, and 208 bytes out of line (both
+/// measured 2026-12-02), for a value no cluster holds.
 #[inline(always)]
 pub fn scale_by_exemption_threshold(integer_part: u64, threshold_bits: u64) -> u64 {
     if threshold_bits == THRESHOLD_ONE_BITS {
         return integer_part;
     }
-    if threshold_bits == THRESHOLD_TWO_BITS {
+    if threshold_bits <= THRESHOLD_TWO_BITS {
         return integer_part.saturating_mul(2);
     }
-    scale_by_unusual_threshold(integer_part, threshold_bits)
-}
-
-#[cold]
-#[inline(never)]
-fn scale_by_unusual_threshold(integer_part: u64, threshold_bits: u64) -> u64 {
-    saturating_mul_u64(integer_part, ceil_years(threshold_bits))
-}
-
-/// Ceiling of a double (given as bits) as a `u64`, saturating: the whole
-/// number of years a non-standard threshold rounds up to. Zero, negative,
-/// and NaN give `0`; anything in `(0, 1]` gives `1`; infinity saturates.
-#[inline]
-fn ceil_years(bits: u64) -> u64 {
-    if bits >> 63 == 1 {
-        return 0;
-    }
-    let exponent = ((bits >> 52) & 0x7FF) as i32;
-    let mantissa = bits & ((1u64 << 52) - 1);
-    if exponent == 0x7FF {
-        return if mantissa == 0 { u64::MAX } else { 0 };
-    }
-    if exponent == 0 {
-        // Zero, or a subnormal that still rounds up to one year.
-        return if mantissa == 0 { 0 } else { 1 };
-    }
-    // value = 1.mantissa * 2^(exponent - 1023)
-    let e = exponent - 1023;
-    if e < 0 {
-        return 1;
-    }
-    if e >= 64 {
-        return u64::MAX;
-    }
-    let significand = (1u64 << 52) | mantissa;
-    if e >= 52 {
-        return significand << (e - 52);
-    }
-    let shift = (52 - e) as u32;
-    let whole = significand >> shift;
-    let fraction = significand & ((1u64 << shift) - 1);
-    if fraction == 0 {
-        whole
-    } else {
-        whole + 1
-    }
+    u64::MAX
 }
 
 // ── Epoch Schedule ───────────────────────────────────────────────────
@@ -1043,9 +1005,10 @@ mod rent_tests {
     }
 
     /// The sysvar path must byte-match Solana's runtime formula across a
-    /// range of data sizes, repriced per-byte costs, and fractional
-    /// thresholds, including a `lamports_per_byte_year` past f64's 53-bit
-    /// exact-integer range, where the old all-f64 form could drift.
+    /// range of data sizes, repriced per-byte costs, and the two thresholds
+    /// any cluster has stored, including a `lamports_per_byte_year`
+    /// past f64's 53-bit exact-integer range, where the old all-f64 form
+    /// could drift.
     #[test]
     fn sysvar_minimum_balance_byte_matches_solana_reference() {
         let cases: &[(usize, u64, f64)] = &[
@@ -1055,7 +1018,6 @@ mod rent_tests {
             (165, 3_480, 2.0),
             (10_240, 3_480, 2.0),
             (1_000_000, 6_960, 2.0),  // hypothetical 2x reprice
-            (500_000, 3_480, 3.0),    // whole-year non-default threshold
             (10_485_760, 3_480, 2.0), // max size
             // `lpby` just past f64's 2^53 exact-integer range, the case
             // that motivates the integer product + single f64 step (an
@@ -1076,10 +1038,8 @@ mod rent_tests {
         }
     }
 
-    /// The float-free threshold scaling: exact for the two thresholds any
-    /// cluster has stored, and for every other finite positive threshold a
-    /// whole-year round-up that is never below the float cast the runtime
-    /// historically used.
+    /// The saturating multiply agrees with the library operator on both
+    /// sides of the overflow boundary.
     #[test]
     fn saturating_mul_u64_matches_the_library_operator() {
         let samples = [
@@ -1109,6 +1069,10 @@ mod rent_tests {
         }
     }
 
+    /// The float-free threshold scaling is exact for the two thresholds any
+    /// cluster has stored. A threshold below `2.0` is charged as `2.0`,
+    /// which is never below the float cast the runtime historically used,
+    /// and one above `2.0` asks for a balance no account meets.
     #[test]
     fn threshold_scaling_is_float_free_and_never_underfunds() {
         fn reference(integer_part: u64, threshold: f64) -> u64 {
@@ -1124,63 +1088,52 @@ mod rent_tests {
             1 << 40,
             1 << 52,
         ];
-        let whole_thresholds: [f64; 4] = [1.0, 2.0, 3.0, 4.0];
-        let fractional: [(f64, u64); 10] = [
-            (0.5, 1),
-            (1.5, 2),
-            (2.5, 3),
-            (0.25, 1),
-            (0.75, 1),
-            (1.1, 2),
-            (1.7, 2),
-            (0.3, 1),
-            (2.9, 3),
-            (3.33, 4),
-        ];
         for &amount in &amounts {
-            for &threshold in &whole_thresholds {
+            for threshold in [1.0f64, 2.0] {
                 assert_eq!(
                     scale_by_exemption_threshold(amount, threshold.to_bits()),
                     reference(amount, threshold),
                     "amount {amount} threshold {threshold}"
                 );
             }
-            for &(threshold, years) in &fractional {
+            // Below 2.0, zero and subnormals included: charged as 2.0.
+            for threshold in [
+                0.0f64,
+                f64::MIN_POSITIVE / 2.0,
+                0.25,
+                0.5,
+                0.75,
+                1.1,
+                1.5,
+                1.7,
+            ] {
                 let ours = scale_by_exemption_threshold(amount, threshold.to_bits());
-                assert_eq!(ours, amount.saturating_mul(years), "threshold {threshold}");
+                assert_eq!(ours, amount.saturating_mul(2), "threshold {threshold}");
                 assert!(
                     ours >= reference(amount, threshold),
                     "amount {amount} threshold {threshold}: {ours} underfunds"
                 );
             }
-            // Degenerate thresholds: zero, negative, and NaN yield 0 like the
-            // cast; a subnormal rounds up to one year; infinity saturates.
-            assert_eq!(scale_by_exemption_threshold(amount, 0.0f64.to_bits()), 0);
-            assert_eq!(scale_by_exemption_threshold(amount, (-1.0f64).to_bits()), 0);
-            assert_eq!(scale_by_exemption_threshold(amount, f64::NAN.to_bits()), 0);
-            assert_eq!(
-                scale_by_exemption_threshold(amount, f64::MIN_POSITIVE.to_bits() >> 1),
-                amount
-            );
-            let saturated = if amount == 0 { 0 } else { u64::MAX };
-            assert_eq!(
-                scale_by_exemption_threshold(amount, f64::INFINITY.to_bits()),
-                saturated
-            );
+            // Above 2.0, and the patterns that are not a size at all: a
+            // balance nothing meets.
+            for threshold in [
+                2.5f64,
+                3.0,
+                4.0,
+                8.0,
+                1e300,
+                f64::INFINITY,
+                f64::NAN,
+                -1.0,
+                -0.0,
+            ] {
+                assert_eq!(
+                    scale_by_exemption_threshold(amount, threshold.to_bits()),
+                    u64::MAX,
+                    "threshold {threshold}"
+                );
+            }
         }
-        // Huge thresholds saturate.
-        let huge: f64 = (1u64 << 63) as f64;
-        assert_eq!(scale_by_exemption_threshold(2, huge.to_bits()), u64::MAX);
-        let astronomical: f64 = 1e300;
-        assert_eq!(
-            scale_by_exemption_threshold(1, astronomical.to_bits()),
-            u64::MAX
-        );
-        let exactly_2_pow_60: f64 = (1u64 << 60) as f64;
-        assert_eq!(
-            scale_by_exemption_threshold(1, exactly_2_pow_60.to_bits()),
-            1 << 60
-        );
         assert_eq!(
             scale_by_exemption_threshold(u64::MAX, 1.0f64.to_bits()),
             u64::MAX

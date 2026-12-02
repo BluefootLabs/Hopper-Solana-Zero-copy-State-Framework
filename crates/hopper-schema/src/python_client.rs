@@ -659,6 +659,7 @@ mod tests {
             encoding: crate::ArgEncoding::Fixed,
         }];
         static IX: [InstructionDescriptor; 1] = [InstructionDescriptor {
+            returns: None,
             name: "deposit",
             tag: 3,
             discriminator: &[3],
@@ -689,6 +690,7 @@ mod tests {
         }];
 
         ProgramManifest {
+            errors: &[],
             name: "vault_program",
             version: "0.1.0",
             description: "",
@@ -751,6 +753,7 @@ mod tests {
             fields: &FIELDS,
         }];
         ProgramManifest {
+            errors: &[],
             name: "compact_program",
             version: "0.1.0",
             description: "",
@@ -772,6 +775,7 @@ mod tests {
             ..fixed.layouts[0]
         };
         ProgramManifest {
+            errors: &[],
             layouts: alloc::boxed::Box::leak(alloc::boxed::Box::new([dynamic_layout])),
             ..fixed
         }

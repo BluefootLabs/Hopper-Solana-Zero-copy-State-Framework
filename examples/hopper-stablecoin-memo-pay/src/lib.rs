@@ -70,7 +70,6 @@ mod stablecoin_memo_pay_program {
 
     #[instruction(0)]
     pub fn init_merchant(ctx: Ctx<InitMerchant>, stable_mint: Address) -> ProgramResult {
-        ctx.init_ledger()?;
         ctx.accounts.init(stable_mint)
     }
 

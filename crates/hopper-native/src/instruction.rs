@@ -138,6 +138,9 @@ const _: () = {
 impl<'a> From<&'a AccountView<'a>> for CpiAccount<'a> {
     #[inline(always)]
     fn from(view: &'a AccountView<'a>) -> Self {
+        // The called program may resize the account, so its entry-time
+        // length is recorded before it goes out.
+        view.record_original_data_len();
         let raw = view.account_ptr();
         let mut out = core::mem::MaybeUninit::<Self>::uninit();
         let slot = out.as_mut_ptr();
@@ -312,6 +315,17 @@ pub struct Signer<'a, 'b> {
     pub(crate) seeds: *const Seed<'a>,
     pub(crate) len: u64,
     _seeds: PhantomData<&'b [Seed<'a>]>,
+}
+
+impl<'a, 'b> Signer<'a, 'b> {
+    /// The seeds this signer derives its address from, in order, with the
+    /// bump last.
+    #[inline(always)]
+    pub fn seeds(&self) -> &'b [Seed<'a>] {
+        // SAFETY: `seeds` and `len` were taken from one `&'b [Seed<'a>]` in
+        // the constructor, and the `PhantomData` ties `self` to that borrow.
+        unsafe { core::slice::from_raw_parts(self.seeds, self.len as usize) }
+    }
 }
 
 impl<'a, 'b> From<&'b [Seed<'a>]> for Signer<'a, 'b> {

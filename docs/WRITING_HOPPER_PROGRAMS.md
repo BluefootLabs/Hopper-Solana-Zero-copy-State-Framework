@@ -15,30 +15,26 @@ surface and become explicit only when the program opts into systems mode.
 ```rust
 use hopper::prelude::*;
 
-#[derive(Clone, Copy)]
-#[repr(C)]
-#[account(discriminator = 1, version = 1)]
+#[account(discriminator = 1)]
 pub struct Counter {
     pub authority: Address,
-    pub value: WireU64,
+    pub value: u64,
 }
 
 #[derive(Accounts)]
 pub struct Increment<'info> {
-    #[account(mut, has_one = authority)]
-    pub counter: Account<'info, Counter>,
+    #[account(has_one = authority)]
+    pub counter: StateMut<'info, Counter>,
     pub authority: Signer<'info>,
 }
 
-#[program]
+#[program(profile = "tiny")]
 mod counter_program {
     use super::*;
 
     #[instruction(0)]
     pub fn increment(ctx: Ctx<Increment>) -> ProgramResult {
-        let mut counter = ctx.accounts.counter.get_mut()?;
-        counter.value.checked_add_assign(1)?;
-        Ok(())
+        ctx.accounts.counter.value.checked_add_assign(1)
     }
 }
 ```
@@ -55,9 +51,78 @@ The compiled code still uses Hopper's zero-copy runtime. The author does not
 need to name headers, fingerprints, segment maps, or manifests to write a normal
 program.
 
+`Counter` is a plain struct. The state macro gives it what an account read in
+place needs: `#[repr(C)]`, `Clone` and `Copy`, and an alignment-1 wire type
+for each native integer and `bool`. `value: u64` is stored as `WireU64`,
+which you read with `get()`, write with `set()` and change with
+`checked_add_assign`, `checked_sub_assign` and `checked_mul_assign`. A struct
+that writes its own `#[repr(C)]` is taken as written, and both spellings have
+the same fingerprint.
+
+A `no_std` program crate starts with two lines:
+
+```rust
+#![cfg_attr(target_os = "solana", no_std)]
+hopper::nostd_runtime!();
+```
+
+The second is the allocator that refuses allocations and the panic handler,
+compiled for the chain target only. A program that allocates writes
+`hopper::default_allocator!()` and `hopper::nostd_panic_handler!()` instead.
+
 ## Account Access
 
-Prefer wrapper-backed `ctx.accounts.*` access:
+Prefer wrapper-backed `ctx.accounts.*` access. A field declared
+`State<'info, T>` or `StateMut<'info, T>` is validated once and held until the
+handler returns, so its fields are read and written in place:
+
+```rust
+ctx.accounts.counter.value.checked_add_assign(1)?;
+```
+
+While an account is held nothing else can borrow, close, or resize it. A held
+account can still be named in a CPI, and closed.
+
+The usual CPI names it read-only: a PDA that signs. Write the seeds once,
+on the field, and `sign_as_<field>` builds the signer from them:
+
+```rust
+#[account(seeds = [b"vault", owner.address().as_array()], bump = stored)]
+pub vault: StateMut<'info, Vault>,
+```
+
+```rust
+ctx.sign_as_vault(|vault, state, signers| {
+    TransferChecked { from, mint, to, authority: vault, amount: state.owed.get(), decimals }
+        .invoke_signed(signers)
+})?;
+```
+
+The closure gets the account to put in the CPI, the state to read from, and
+the signer array. The account stays held: for the length of the closure a CPI
+may name it read-only and nothing else can borrow it.
+`ctx.accounts.vault.lend(|vault, state| ..)` is the same loan without the
+signer. A PDA field that is not held gets `ctx.sign_as_<field>(|signers| ..)`.
+
+A CPI that names it writable, such as the System Program crediting it:
+
+```rust
+ctx.accounts.vault.lend_mut(|vault| {
+    hopper::system::Transfer { from: payer, to: vault, lamports }.invoke()
+})?;
+```
+
+`lend_mut` releases the account for the call, then holds it again and checks
+that it is still the same layout under the same owner. If it is not, or if a
+borrow of it outlived the closure, the transaction is aborted on the spot.
+
+Closing: `#[account(close = recipient)]` on a `StateMut` field closes the
+account and pays its lamports to the recipient after the handler returns
+`Ok`. There is nothing to call from the handler.
+
+An account the instruction resizes or migrates is declared `Account<'info, T>`
+and borrowed per use; each borrow validates the current layout and ends when
+the guard is dropped:
 
 ```rust
 let mut counter = ctx.accounts.counter.get_mut()?;
@@ -67,6 +132,8 @@ counter.value.checked_add_assign(1)?;
 For wrapper-shaped contexts, the framework surface also exposes:
 
 ```rust
+State<'info, T>
+StateMut<'info, T>
 Account<'info, T>
 InitAccount<'info, T>
 Signer<'info>
@@ -83,6 +150,265 @@ passes one account for both with `ERR_ALIASED_MUTABLE_ACCOUNTS`
 check runs. When one account legitimately plays two roles, declare it with
 `dup = other_field` on the second field; that pair is then required to
 alias and is left out of the check. Optional slots never take part.
+
+## Seeds On The Account
+
+A context field with `seeds = [..]` on a layout that marks a `#[bump]` field
+checks a program-derived address by hashing the seeds with the stored bump.
+That is one SHA-256 per instruction, 147 compute units for two seeds and a
+bump before the code that sets the call up.
+
+A layout can declare its seeds instead, and then an account of it carries
+the proof with it:
+
+```rust
+pub const SEED: &[u8] = b"counter";
+
+#[account(seeds = [SEED, authority: Address])]
+pub struct Counter {
+    pub count: u64,
+}
+```
+
+`name: Type` in the list is a seed each account stores. Anything else is a
+constant: a byte string or a `const` of type `&[u8]` or `&[u8; N]`. The list
+holds up to 15 seeds and stores at least one. A stored seed is an
+alignment-1 type of at most 32 bytes, such as `Address`, `[u8; N]` or a
+native integer, which is stored as its wire type.
+
+The stored seeds and the bump are not fields of the struct. The macro
+generates `CounterSeeds { authority, bump }` and the account holds it right
+after the layout's fields: header, `count`, `authority`, `bump`, 57 bytes.
+Leave `discriminator` out. Every layout that declares seeds takes the same
+reserved discriminator, `0x5D`, and they are told apart by their
+fingerprints.
+
+Create the account with `init` and the seed list:
+
+```rust
+#[derive(Accounts)]
+#[instruction(bump: u8)]
+pub struct Initialize<'info> {
+    #[account(mut)]
+    pub authority: Signer<'info>,
+
+    #[account(init, payer = authority, seeds = [SEED, authority], bump = bump)]
+    pub counter: InitAccount<'info, Counter>,
+
+    pub system_program: Program<'info, System>,
+}
+```
+
+A seed that is just the name of an account in the context is that
+account's address. `authority` here is short for
+`authority.address().as_array()`, and it works in any seed list.
+
+The context creates the account when it binds, so the handler has nothing
+left to do for it:
+
+```rust
+#[program(profile = "tiny")]
+mod counter_program {
+    use super::*;
+
+    #[instruction(0)]
+    pub fn initialize(_ctx: Ctx<Initialize>, _bump: u8) -> ProgramResult {
+        Ok(())
+    }
+}
+```
+
+The context declared `bump` with `#[instruction(bump: u8)]`, so it gets
+the handler's first argument, and that is how `bump = bump` on the field
+sees it. The arguments a context declares are the handler's leading ones,
+with the same names. The underscore only says the handler body does not
+read it: the argument is `bump` in the manifest and in your clients.
+Creation checks that `bump` is the canonical bump, signs with the seeds,
+and writes the authority and the bump into the account together with the
+header. Your handler never sets them. An account that already holds data
+is refused before the handler runs, with `AccountAlreadyInitialized`.
+
+Every later instruction lists the same seeds and no `bump`:
+
+```rust
+#[derive(Accounts)]
+pub struct Increment<'info> {
+    pub authority: Signer<'info>,
+
+    #[account(seeds = [SEED, authority])]
+    pub counter: StateMut<'info, Counter>,
+}
+```
+
+`seeds = [..]` with no `bump` checks the address with what the layout keeps.
+This one stores its seeds, so they are compared. On a layout that marks a
+`#[bump]` field instead, the seeds are hashed once with that byte.
+`seeds::stored` and `bump = stored` say the same thing out loud and still
+compile.
+
+The field is checked in this order: the program owns the account, the first
+16 bytes are `Counter`'s header, and the authority given equals the
+authority stored. No hash runs. `ctx.sign_as_counter(..)` signs with the
+stored bump.
+
+Read the stored values with `seeds()`:
+
+```rust
+let created_for = ctx.accounts.counter.seeds()?.authority;
+let bump = ctx.accounts.counter.seeds()?.bump;
+```
+
+On `State` and `StateMut` it returns a reference. On `Account` it returns a
+guard, like `get()`. The error is `InvalidSeeds`, for an account whose seed
+block was wiped. The next section says how that is caught.
+
+#### Why a handler cannot change them
+
+A mutable borrow of `Counter` covers `Counter`'s own fields. The seed block
+starts where they end, so nothing you do with `&mut Counter` reaches it:
+not a field assignment, not `*a = *b`, not a swap of two accounts' state.
+`seeds()` hands out a shared reference and there is no mutable one. The
+generated `new`, `set_fields` and `CounterFields` do not mention the seeds
+either. A migration carries the block across itself. Your transform reads
+the old fields and writes the new ones.
+
+Cutting the account short does not reach them either. The bump is the
+last byte of the layout, and it is never zero: `init` refuses to create an
+account at bump 0. A shrink zeroes the bytes it cuts off, with `resize` and
+with `resize_raw`, so an account shrunk below its layout and grown back has
+a zero where the bump was, whatever happened to the seeds in between.
+The address check and `seeds()` both return `InvalidSeeds` for a zero bump.
+An account that lost its seeds stops working. It never gets read as an
+account whose seeds are zeros.
+
+Writing raw bytes into the account through a mutable borrow of its data
+can still write anything, as it can in any account. That is the only way
+in.
+
+#### One account per set of seeds
+
+About half of the 256 bumps derive a valid address for a given set of
+seeds. A creation that accepts any of them lets one authority create
+several accounts that all store the same seeds.
+
+So `init` with `bump = <expr>` on this layout checks the bump is the
+canonical one: no higher bump derives an address. That costs nothing when
+the bump is 255, which it is for half of all seed sets, and one hash and
+one curve test for each higher bump otherwise, about 335 compute units
+each. Bare `bump` searches for the canonical bump and needs no check.
+
+If a layout does not need one account per set of seeds, say so on the
+layout: `seeds = [..], any_bump`. Creation then takes whichever valid bump
+it is given, which is what a hand-written Pinocchio program does. The
+choice is part of the layout's fingerprint, so a layout either has one
+account per set of seeds or does not, whichever context creates it. Bump 0
+stays refused. You cannot migrate an `any_bump` layout into one without
+it: the accounts it would carry over were never checked.
+
+#### Nothing else passes for one
+
+The owner check and the header are all that say an account is a `Counter`.
+Two layouts with headers cannot be confused: the 8-byte fingerprint
+differs. A compact account is a different matter. It is one discriminator
+byte and then whatever its handlers write, so with the right first byte it
+could spell out a header and a set of seeds.
+
+That first byte is why the discriminator is reserved. `0x5D` on a compact
+layout or a `hopper_layout!` layout is a compile error, and the compact
+initializers and loaders refuse it at run time for a hand-written layout.
+
+If you deployed a compact account with `0x5D` before this, you cannot give
+it another first byte. Build with the `legacy-disc-5d` feature. It hands
+the byte back and turns off `seeds = [..]` on layouts for that program,
+because the two cannot both be safe in one program.
+
+Tools that tell account types apart by discriminator use more for these.
+The upgrade gate pairs registry rows that carry `0x5D` by name and
+fingerprint. The Anchor IDL names each of these layouts by its first twelve
+header bytes, which end in the fingerprint, and `hopper schema validate`
+and `hopper manager accounts list` match on the same bytes.
+
+#### What is checked when the program compiles
+
+- The field lists as many seeds as the layout declares.
+- A seed that names an account or an instruction argument sits where the
+  layout stores one.
+- A constant written as a literal, such as `b"counter"`, has the bytes of
+  the layout's constant at that position. A named constant such as `SEED`
+  is checked the same way when the field writes `seeds::stored`. Without
+  it the name could be any expression, so it is compared when the
+  instruction runs, by a test of two constants that the compiler removes
+  when they match and that refuses every call when they do not.
+- `init` on a field of this layout lists the seeds. Without them the
+  account would not be created at its address, and the build fails.
+- A `zero` field cannot adopt the layout, and the layout has no
+  `write_init_header` to call by hand. The low-level header writer that
+  works for any layout refuses this one at run time.
+- With `owner`, `owner_any`, `seeds::program` or on an optional account,
+  `seeds = [..]` hashes with the stored bump instead of comparing. Each of
+  those takes away the check that your program created the account, and
+  `seeds::stored` written out there is refused, as it is on an untyped
+  account.
+- A `migrate(from = Old, ..)` into the layout needs `Old` to declare the
+  same seeds, and to require the canonical bump if the new layout does.
+- No field of the layout is named `bump`, `seeds` or `canonical_bump`. The
+  seed block uses those names.
+
+`init_if_needed` on an existing account still hashes, with the bump it is
+given. Compact layouts cannot declare seeds: without the fingerprint there
+is nothing to show where an account came from.
+
+The counter in
+[`bench/framework-comparison`](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/programs/counter/hopper-seeded/src/lib.rs)
+updates in 185 compute units this way and in 353 by hashing. The account is
+57 bytes where the hashed one is 25.
+[The compiled tests](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs)
+run the refusals: another signer, every byte of the stored authority, another
+owner, another layout's header, a key that signs in place of the derived
+address, a bump below the canonical one, a second creation, creation at
+bump 0, and an account cut off at each point inside its seeds.
+
+### Creating with a quoted balance
+
+`init` reads the Rent sysvar to know how many lamports the new account
+needs. `rent = <expr>` takes the figure from your caller:
+
+```rust
+#[derive(Accounts)]
+#[instruction(bump: u8, rent: u64)]
+pub struct Initialize<'info> {
+    #[account(mut)]
+    pub authority: Signer<'info>,
+
+    #[account(init, payer = authority, seeds = [SEED, authority], bump = bump, rent = rent)]
+    pub counter: InitAccount<'info, Counter>,
+
+    pub system_program: Program<'info, System>,
+}
+```
+
+The account is created holding `rent` lamports and no sysvar is read. On
+the counter that saves 125 compute units.
+
+The program does not compare the figure with the rent-exempt minimum. The
+runtime does, when the transaction ends: a new account that holds some
+lamports but fewer than the minimum fails the whole transaction. A figure
+that is too high moves that many lamports from the payer, who signed the
+instruction that says so. Zero is the one figure the runtime lets through,
+because an account with no lamports is dropped instead of refused, after
+your instruction has already succeeded. The generated helper returns
+`AccountNotRentExempt` for zero.
+
+A client reads the figure from `getMinimumBalanceForRentExemption` for the
+account's size. The price of a byte changes with cluster governance, so
+read it when you build the transaction and do not bake it in. Local test
+runtimes that execute one instruction do not run the end-of-transaction
+check. Assert the balance in your tests, as
+[the benchmark verifier](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/verifier/src/main.rs)
+does for every program it measures.
+
+`rent = <expr>` goes on `init` only. `init_if_needed`, `realloc` and token
+accounts read the sysvar.
 
 ## Enums And Optional Values In Layouts
 
@@ -184,6 +510,52 @@ error: this seed is 33 bytes and a seed takes at most 32; every derivation
        hash it and pass the 32-byte digest.
 ```
 
+## Return Values And Errors
+
+A handler that returns `Result<T, ProgramError>` publishes its `Ok` value as
+return data. `T` is a native integer, `bool`, an address, or any wire type.
+`ProgramResult` publishes nothing.
+
+```rust
+#[instruction(1)]
+pub fn deposit(ctx: Ctx<Deposit>, amount: u64) -> Result<u64, ProgramError> {
+    ctx.accounts.vault.balance.checked_add_assign(amount)?;
+    Ok(ctx.accounts.vault.balance.get())
+}
+```
+
+The manifest row for `deposit` carries
+`"returns": { "type": "u64", "size": 8, "encoding": "fixed" }`, the Anchor
+IDL projection carries `"returns": "u64"`, and the TypeScript client gets
+`decodeDepositReturn(data)`. A client reads the value from the return data of
+a simulation. Another program gets it from the call itself: see
+[calling another program](#calling-another-program).
+
+Declare errors as an enum and list it in the manifest:
+
+```rust
+#[hopper::error_code]
+#[repr(u32)]
+pub enum VaultError {
+    #[msg("Only the vault authority may do this")]
+    Unauthorized = 6000,
+    /// The vault holds less than the request.
+    InsufficientBalance = 6001,
+}
+
+hopper::program_manifest! {
+    program = vault_program,
+    layouts = [Vault],
+    errors = [VaultError],
+}
+```
+
+Each variant reaches the manifest, the Anchor IDL projection, and the
+generated `ProgramErrors` table with its name, its code, and its message. The
+message is the `#[msg("..")]` text when there is one and the doc comment
+otherwise. `describeError(6001)` in the TypeScript client turns a failed
+transaction's custom code back into the name the program author wrote.
+
 ## Token And CPI Work
 
 Everyday program modules are available without entering systems mode:
@@ -192,9 +564,152 @@ Everyday program modules are available without entering systems mode:
 use hopper::{associated_token, cpi, system, token, token_2022};
 ```
 
-Token-2022 programs should lean on Hopper's typed extension readers and CPI
-builders from `hopper::token_2022` and the unified token helpers from
-`hopper::token`.
+Token-2022 programs use the extension readers and CPI builders in
+`hopper::token_2022` and the shared token helpers in `hopper::token`.
+
+### Token accounts, mints and associated token accounts
+
+A token constraint describes an account. Without `init` it checks an account
+that exists. With `init` it is what the context creates the account with,
+when it binds:
+
+```rust
+#[derive(Accounts)]
+pub struct OpenVault<'info> {
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    pub mint: UncheckedAccount<'info>,
+    pub holder: UncheckedAccount<'info>,
+    #[account(init, payer = payer, token::mint = mint, token::authority = holder)]
+    pub vault: Signer<'info>,
+    pub token_program: Program<'info, TokenId>,
+    pub system_program: Program<'info, System>,
+}
+```
+
+| The field declares | `init` creates |
+|---|---|
+| `token::mint = <field>`, `token::authority = <address>` | a token account |
+| `mint::decimals = <u8>`, `mint::authority = <address>`, optionally `mint::freeze_authority` | a mint |
+| `associated_token::mint = <field>`, `associated_token::authority = <field>` | a wallet's associated token account |
+
+The right-hand side of a token constraint is a sibling field's name or an
+address expression. When the account is created, `token::mint` and both
+associated-token constraints have to name a field, because creation hands
+that account to the token program.
+
+The rules:
+
+- The new address signs. Declare it `Signer<'info>`, or give it
+  `seeds = [..], bump` and the program signs for it. An associated token
+  account needs neither. With `init_if_needed` at an address a key signs
+  for, declare the field `UncheckedAccount<'info>`. The key has to sign only
+  the transaction that creates the account.
+- The token program is SPL Token unless the constraint names one.
+  `token::token_program = token_program` follows the field, and the field's
+  address has to be SPL Token or Token-2022 or the instruction fails before
+  anything is called. The field types are `Program<'info, TokenId>`,
+  `Program<'info, Token2022Id>` and `Interface<'info, TokenPrograms>`. The
+  mint has to belong to the same program.
+- A token account is 165 bytes and a mint is 82 under SPL Token. Under
+  Token-2022 the token program is asked, so an account for a non-transferable
+  mint or a mint with a transfer fee is allocated with the extensions that
+  mint requires. `extensions::immutable_owner` adds the ImmutableOwner
+  extension under Token-2022. Under SPL Token the instruction is accepted
+  and stores nothing, so the holder can still be changed.
+- A Token-2022 mint is created with `extensions::non_transferable`,
+  `extensions::mint_close_authority::authority`,
+  `extensions::permanent_delegate::delegate`, `extensions::transfer_hook::*`,
+  `extensions::metadata_pointer::*` and
+  `extensions::default_account_state::state` when the field declares them and
+  `mint::token_program` names Token-2022. An extension whose constraint does
+  not state its whole configuration is a compile error that points you at
+  `MintPlan`.
+- The programs are accounts of the instruction: a `system_program` field, a
+  `token_program` field (or the field the constraint names), and for an
+  associated token account an `associated_token_program` field. Leave one
+  out and it does not compile.
+
+`init_if_needed` creates the account when it holds no data. Otherwise it
+compares the account with what creation would have left, and how much has to
+match depends on who could have written the account before:
+
+| The address is | An existing account must have |
+|---|---|
+| an associated token address | this address, the declared mint, the declared holder |
+| any other token account address, derived from this program's `seeds` or signed for by a key | the declared mint and holder, no delegate, no close authority, and under Token-2022 none of the MemoTransfer, CpiGuard or ConfidentialTransferAccount extensions |
+| a mint, derived from `seeds` | the declared decimals and authorities, no freeze authority unless one is declared, and the declared extensions |
+
+`init_if_needed` on a mint at an address a key signs for does not compile.
+Someone else could have created that mint, minted to themselves and handed
+over the mint authority. The generated check compares decimals and
+authorities and does not read the supply, so it would accept that mint.
+
+### Calling another program
+
+Vendor the other program's manifest and declare it:
+
+```rust
+hopper::declare_program!(
+    desk,
+    "interfaces/desk.json",
+    id = "FPixV9CAxXGFiHH6udUhyTPUzposTYEf1uxmQxYc8xha"
+);
+```
+
+`desk::cpi` has one struct per instruction. Its fields are the instruction's
+accounts, then its arguments, and `invoke` makes the call:
+
+```rust
+#[instruction(0)]
+pub fn price(ctx: Ctx<Ask>, amount: u64) -> Result<u64, ProgramError> {
+    desk::cpi::Quote {
+        book: ctx.accounts.book.as_account(),
+        amount,
+    }
+    .invoke()
+}
+```
+
+- `invoke()` and `invoke_signed(signers)` call the address given as `id`.
+  `invoke_on(address, signers)` calls the address you pass. Without `id` and
+  without a `program_id` in the manifest, it is the only method generated.
+- The call returns what the manifest says the instruction returns: a native
+  integer, a `bool`, an address, a byte array, or `()`. For a struct the
+  manifest only names, the call reads into the type you bind the result to,
+  and a type of another size does not compile:
+  `let terms: Terms = desk::cpi::Terms { book, lot }.invoke()?;`
+- The value is accepted when the called program set the return data and the
+  length is exact. Nothing returned is `InvalidAccountData`, a value set by a
+  program the callee called is `IncorrectProgramId`, a short value is
+  `AccountDataTooSmall`, and a long one is `InvalidAccountData`.
+- `desk::Id` is the program as an account type:
+  `pub desk_program: Program<'info, desk::Id>`.
+- To leave an optional role out, pass the called program's own account in
+  its place.
+- An account this program holds goes through `lend` or `lend_mut`:
+  `ctx.accounts.ledger.lend(|ledger, _| desk::cpi::Quote { book: ledger, amount }.invoke())?`
+
+### Compute limits and version 1 transactions
+
+Say what an instruction was measured to cost:
+
+```rust
+#[instruction(0, cu = 400)]
+pub fn quote(ctx: Ctx<Read>, amount: u64) -> Result<u64, ProgramError> {
+```
+
+The manifest carries the number, and the generated TypeScript and Rust
+clients export `QUOTE_CU_LIMIT`, the measured cost plus a tenth. A legacy or
+version 0 transaction sends that limit as a `ComputeBudget` instruction,
+which `createQuoteInstructionWithBudget` prepends. A version 1 transaction
+ignores that instruction and reads its limits from the message header, where
+a limit you leave out is zero. `v1Limits(cuLimits, accountDataLengths)`
+returns the two header values: the sum of the compute limits, and the
+loaded-data limit, which is the data length of every account the transaction
+loads plus 64 bytes each. The lengths come from the RPC node. The program
+itself runs the same under either transaction version.
+[Network compatibility](SOLANA_NETWORK.md#version-1-transactions)
 
 ## Bounded Dynamic Fields
 

@@ -49,6 +49,16 @@
 // keeping one source of truth instead of feature-splitting every call site.
 #![cfg_attr(feature = "copy", allow(clippy::clone_on_copy))]
 
+// On-chain code is selected with `target_os = "solana"`, which the Solana
+// platform-tools targets set. The upstream `bpfel-unknown-none` target has no
+// OS, so a build for it would take the host arms, where a syscall is a stub
+// and a CPI does nothing. That must not link into a deployable program.
+#[cfg(all(target_arch = "bpf", not(target_os = "solana")))]
+compile_error!(
+    "Hopper selects its on-chain code with `target_os = \"solana\"`. Build with `cargo build-sbf`; \
+     the upstream `bpfel-unknown-none` target is not supported."
+);
+
 // ── Core modules (always available) ──────────────────────────────────
 
 pub mod account_view;

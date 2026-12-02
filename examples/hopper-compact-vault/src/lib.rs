@@ -232,6 +232,7 @@ mod tests {
     }];
 
     static INIT_IX: InstructionDescriptor = InstructionDescriptor {
+        returns: None,
         name: "initialize",
         tag: IX_INIT,
         discriminator: &[IX_INIT],
@@ -250,6 +251,7 @@ mod tests {
     };
 
     static DEPOSIT_IX: InstructionDescriptor = InstructionDescriptor {
+        returns: None,
         name: "deposit",
         tag: IX_DEPOSIT,
         discriminator: &[IX_DEPOSIT],
@@ -271,6 +273,7 @@ mod tests {
 
     fn manifest() -> ProgramManifest {
         ProgramManifest {
+            errors: &[],
             name: "hopper_compact_vault",
             version: env!("CARGO_PKG_VERSION"),
             description: "Devnet-ready proof for a 1-byte compact Hopper account.",

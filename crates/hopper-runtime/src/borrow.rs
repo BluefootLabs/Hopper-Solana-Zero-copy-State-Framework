@@ -393,6 +393,112 @@ impl<T: ?Sized> RefMut<'_, T> {
     }
 }
 
+/// The borrow byte of an exclusive borrow that is lent out for reading.
+///
+/// It is the largest shared count. A shared check passes on it, so a CPI may
+/// name the account read-only. One more shared borrow would wrap into the
+/// not-borrowed value and is refused, and a mutable borrow, a close and a
+/// resize are refused as they are for any shared borrow. Nothing can release
+/// it either: the lender held the account exclusively, so no shared guard
+/// exists to count down from it.
+pub(crate) const LENT: u8 = hopper_native::NOT_BORROWED - 1;
+
+impl<T: ?Sized> RefMut<'_, T> {
+    #[cfg(target_os = "solana")]
+    #[inline(always)]
+    fn borrow_byte(&self) -> *mut u8 {
+        self.state
+    }
+
+    #[cfg(not(target_os = "solana"))]
+    #[inline(always)]
+    fn borrow_byte(&self) -> *mut u8 {
+        self.guard.0
+    }
+
+    /// Run `f` with this exclusive borrow parked as a full shared count,
+    /// then take it back. Taking it back cannot fail: see [`LENT`].
+    #[inline(always)]
+    pub(crate) fn lend_shared<R>(&mut self, f: impl FnOnce() -> R) -> R {
+        struct Restore<'g, 'a, T: ?Sized>(&'g mut RefMut<'a, T>);
+
+        impl<T: ?Sized> Drop for Restore<'_, '_, T> {
+            #[inline(always)]
+            fn drop(&mut self) {
+                // SAFETY: the pointer is this guard's own borrow byte, which
+                // lives in the account header for the whole invocation.
+                unsafe {
+                    *self.0.borrow_byte() = 0;
+                }
+                #[cfg(not(target_os = "solana"))]
+                self.0.token.unlend();
+            }
+        }
+
+        // SAFETY: the pointer is this guard's own borrow byte, which lives
+        // in the account header for the whole invocation. The guard holds
+        // the exclusive borrow, so no shared guard exists that could count
+        // this value down.
+        unsafe {
+            *self.borrow_byte() = LENT;
+        }
+        #[cfg(not(target_os = "solana"))]
+        self.token.lend();
+        let _restore = Restore(self);
+        f()
+    }
+
+    /// Give the exclusive borrow up without dropping the guard. The guard
+    /// must not be dereferenced until [`resume`](Self::resume) succeeds.
+    #[inline(always)]
+    pub(crate) fn suspend(&mut self) {
+        // SAFETY: the pointer is this guard's own borrow byte, which lives
+        // in the account header for the whole invocation.
+        unsafe {
+            *self.borrow_byte() = hopper_native::NOT_BORROWED;
+        }
+        #[cfg(not(target_os = "solana"))]
+        self.token.suspend();
+    }
+
+    /// Take the exclusive borrow back after [`suspend`](Self::suspend).
+    /// Refused when anything else borrowed the account in between and still
+    /// holds it.
+    #[inline(always)]
+    pub(crate) fn resume(&mut self) -> Result<(), ProgramError> {
+        let byte = self.borrow_byte();
+        // SAFETY: the pointer is this guard's own borrow byte, which lives
+        // in the account header for the whole invocation.
+        if unsafe { *byte } != hopper_native::NOT_BORROWED {
+            return Err(ProgramError::AccountBorrowFailed);
+        }
+        #[cfg(not(target_os = "solana"))]
+        self.token.resume()?;
+        // SAFETY: as above, and the byte was just read as not borrowed, so
+        // writing the exclusive value stomps on no live borrow.
+        unsafe {
+            *byte = 0;
+        }
+        Ok(())
+    }
+
+    /// Make dropping this guard a no-op. For a guard that was suspended and
+    /// could not be resumed: the borrow byte now belongs to whoever took the
+    /// account in between.
+    #[inline(always)]
+    pub(crate) fn detach(&mut self) {
+        #[cfg(target_os = "solana")]
+        {
+            self.state = core::ptr::null_mut();
+        }
+        #[cfg(not(target_os = "solana"))]
+        {
+            self.guard.0 = core::ptr::null_mut();
+            self.token.detach();
+        }
+    }
+}
+
 impl<T: ?Sized> core::ops::Deref for RefMut<'_, T> {
     type Target = T;
 

@@ -15,7 +15,7 @@ fn backing() -> Backing {
             is_signer: 0,
             is_writable: 1,
             executable: 0,
-            resize_delta: 16,
+            resize_delta: 0,
             address: Address::new_from_array([1; 32]),
             owner: Address::new_from_array([2; 32]),
             lamports: 100,

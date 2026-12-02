@@ -14,7 +14,7 @@ hopper test
 hopper build
 ```
 
-Open `src/lib.rs`. The `Initialize` account struct declares the authority as a writable signer and the payer for `config`. The handler calls `ctx.init_config()?` before writing the authority and bump. Look for `config_constants_are_stable` in the test output and `target/deploy/my_config.so` after the SBF build.
+Open `src/lib.rs`. The `Initialize` account struct declares the authority as a writable signer and the payer for `config`. The context creates `config` when it binds, so the handler only writes the authority and bump. Look for `config_constants_are_stable` in the test output and `target/deploy/my_config.so` after the SBF build.
 
 The examples below show how to extend that pattern to an existing counter and a funded vault.
 
@@ -33,8 +33,8 @@ pub struct Counter {
 
 #[derive(Accounts)]
 pub struct Increment<'info> {
-    #[account(mut, has_one = authority)]
-    pub counter: Account<'info, Counter>,
+    #[account(has_one = authority)]
+    pub counter: StateMut<'info, Counter>,
     pub authority: Signer<'info>,
 }
 
@@ -44,14 +44,12 @@ mod counter_program {
 
     #[instruction(0)]
     pub fn increment(ctx: Ctx<Increment>) -> ProgramResult {
-        let mut counter = ctx.accounts.counter.get_mut()?;
-        counter.value.checked_add_assign(1)?;
-        Ok(())
+        ctx.accounts.counter.value.checked_add_assign(1)
     }
 }
 ```
 
-This is the default mental model: validated accounts enter through `#[derive(Accounts)]`, then the handler mutates typed zero-copy state through `ctx.accounts`.
+This is the default mental model: validated accounts enter through `#[derive(Accounts)]`, then the handler mutates typed zero-copy state through `ctx.accounts`. `StateMut<'info, Counter>` has the derive check the writable flag, the owner, the layout, and `has_one`, then hold the account for the handler, so `counter.value` is the account's own bytes. `State<'info, T>` is the read-only form. A held account can still sign or receive a CPI through `lend` and `lend_mut`, and `close = recipient` closes it after the handler returns; [writing programs](WRITING_HOPPER_PROGRAMS.md#account-access) shows each.
 
 The counter excerpt assumes an already initialized account. It does not create
 one or accept a zero-filled account as valid state. The vault below includes

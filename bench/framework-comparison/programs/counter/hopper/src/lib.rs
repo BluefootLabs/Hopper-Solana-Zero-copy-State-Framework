@@ -1,41 +1,41 @@
-//! Hopper macro half of the pina counter comparison.
+//! A PDA counter with the Hopper framework.
 //!
-//! Same instruction contract as pina's counter fixture: PDA seeded by
-//! `b"counter" + authority`, `initialize` takes the bump as its one
-//! argument (`initializeTakesBump: true`), `increment` adds one with a
-//! checked add. This is the day-to-day Hopper shape: `#[derive(Accounts)]`
-//! with `init`/`seeds`/`bump`, a `#[program]` module, no hand-written
-//! checks.
+//! One counter per authority at `["counter", authority]`. The two contexts
+//! declare everything that has to hold, and the handlers contain only the
+//! work: `increment` adds one, and `initialize` only logs, because `init`
+//! creates the account when the context binds.
 //!
-//! The account is a headered Hopper account, so it is 25 bytes, not 10:
-//! the 16-byte universal header (discriminator at byte 0, version, flags,
-//! 8-byte layout fingerprint) then `[bump][count u64 LE]`. Pina's verifier
-//! is told `--account-size 25 --bump-offset 16 --count-offset 17`; the
-//! same caveat the table already carries for Anchor's 24-byte account.
-//! `increment` verifies the PDA hash from the stored bump (`bump = stored`)
-//! after owner/header/layout validation. Like Quasar's validated-account
-//! path, it omits the curve check; the substrate, Pinocchio, and Pina rows
-//! retain full PDA derivation. This fixture does not enable `strict_writes`.
+//! What the declarations buy:
+//!
+//! - `init` creates the account in one System Program call that also works
+//!   when the address already holds lamports, signs it with the seeds, and
+//!   stores the bump in the `#[bump]` field. The seeds are proven by that
+//!   signature, so `initialize` pays for no separate derivation.
+//! - `bump = stored` on `increment` checks the address with one SHA-256
+//!   under the stored bump, after the owner and layout checks have shown the
+//!   account is one this program created.
+//! - `StateMut` holds the counter from bind until the handler returns, so
+//!   `increment` adds to the field in place and the layout is checked once.
+//! - The account carries Hopper's 16-byte header (discriminator, version,
+//!   layout fingerprint), so it is 25 bytes: header, bump, count.
+//!
+//! Instruction data: `[0, bump]` initializes, `[1]` increments. Both
+//! handlers log one line, the same observable work the reference programs
+//! do. This fixture does not enable `strict_writes`.
 #![cfg_attr(target_os = "solana", no_std)]
-#![allow(dead_code)]
 
 use hopper::prelude::*;
+use hopper::substrate::log::log;
 
-#[cfg(target_os = "solana")]
-mod __hopper_sbf {
-    hopper::no_allocator!();
-    hopper::nostd_panic_handler!();
-}
+hopper::nostd_runtime!();
 
-pub const SEED_COUNTER: &[u8] = b"counter";
+pub const SEED: &[u8] = b"counter";
 
-#[derive(Clone, Copy)]
-#[repr(C)]
-#[account(discriminator = 1, version = 1)]
+#[account(discriminator = 1)]
 pub struct Counter {
     #[bump]
     pub bump: u8,
-    pub count: WireU64,
+    pub count: u64,
 }
 
 #[derive(Accounts)]
@@ -44,13 +44,7 @@ pub struct Initialize<'info> {
     #[account(mut)]
     pub authority: Signer<'info>,
 
-    #[account(
-        init,
-        payer = authority,
-        space = Counter::INIT_SPACE,
-        seeds = [SEED_COUNTER, authority.address().as_array()],
-        bump = bump,
-    )]
+    #[account(init, payer = authority, seeds = [SEED, authority], bump = bump)]
     pub counter: InitAccount<'info, Counter>,
 
     pub system_program: Program<'info, System>,
@@ -60,35 +54,27 @@ pub struct Initialize<'info> {
 pub struct Increment<'info> {
     pub authority: Signer<'info>,
 
-    #[account(
-        mut,
-        seeds = [SEED_COUNTER, authority.address().as_array()],
-        bump = stored,
-    )]
-    pub counter: Account<'info, Counter>,
+    #[account(seeds = [SEED, authority], bump = stored)]
+    pub counter: StateMut<'info, Counter>,
 }
 
-// `initialize` is the widest instruction at three accounts; the bound is
-// declared like the substrate fixture's `program_entrypoint!(_, 3)`.
-#[program(profile = "tiny", max_accounts = 3)]
+#[program(profile = "tiny")]
 mod counter_program {
     use super::*;
 
-    /// `ctx_args = 1` hands `bump` to the context binder, where
-    /// `bump = bump` proves the PDA before the account is created.
-    #[instruction(0, ctx_args = 1)]
-    pub fn initialize(ctx: Ctx<Initialize>, bump: u8) -> ProgramResult {
-        // One `CreateAccount` CPI signed with the PDA seeds, then the
-        // header stamp and the proven bump into the `#[bump]` field, all
-        // owned by the generated lifecycle helper. The runtime zero-fills
-        // the allocation, so `count` starts at zero without a write.
-        ctx.init_counter(bump)
+    /// The counter exists by the time this runs. The context reads `bump`
+    /// from the first argument, and the System Program zero-fills the
+    /// allocation, so the count starts at zero without a write.
+    #[instruction(0)]
+    pub fn initialize(_ctx: Ctx<Initialize>, _bump: u8) -> ProgramResult {
+        log("Counter initialized");
+        Ok(())
     }
 
     #[instruction(1)]
     pub fn increment(ctx: Ctx<Increment>) -> ProgramResult {
-        let mut counter = ctx.accounts.counter.get_mut()?;
-        counter.count.checked_add_assign(1)?;
+        ctx.accounts.counter.count.checked_add_assign(1)?;
+        log("Counter incremented");
         Ok(())
     }
 }

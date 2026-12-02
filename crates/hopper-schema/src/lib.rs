@@ -598,6 +598,54 @@ pub struct LayoutManifest {
     pub fields: &'static [FieldDescriptor],
 }
 
+/// The discriminator every layout that declares seeds carries. The same
+/// byte as `hopper_runtime::layout::SEEDED_DISC`, which this crate does not
+/// depend on. The byte does not name such a layout: the fingerprint at
+/// bytes 4 to 12 of its accounts does.
+pub const SEEDED_DISC: u8 = 0x5D;
+
+impl LayoutManifest {
+    /// Whether accounts of this layout start with the 16-byte header.
+    ///
+    /// A macro-generated compact layout starts its first field at offset 1,
+    /// and an empty compact layout is shorter than the header.
+    pub fn is_headered(&self) -> bool {
+        let mut first: Option<u16> = None;
+        let mut i = 0;
+        while i < self.fields.len() {
+            let offset = self.fields[i].offset;
+            first = match first {
+                Some(lowest) if lowest <= offset => Some(lowest),
+                _ => Some(offset),
+            };
+            i += 1;
+        }
+        !(first == Some(1) || self.total_size < 16)
+    }
+
+    /// Whether the discriminator alone does not name this layout: it has
+    /// the header and carries [`SEEDED_DISC`]. Tools match its accounts on
+    /// [`header_prefix`](Self::header_prefix).
+    pub fn named_by_fingerprint(&self) -> bool {
+        self.disc == SEEDED_DISC && self.is_headered()
+    }
+
+    /// The first twelve bytes of every account of a headered layout: the
+    /// discriminator, the version, the two flag bytes, which the framework
+    /// writes as zero and leaves alone, and the fingerprint.
+    pub fn header_prefix(&self) -> [u8; 12] {
+        let mut prefix = [0u8; 12];
+        prefix[0] = self.disc;
+        prefix[1] = self.version;
+        let mut i = 0;
+        while i < 8 {
+            prefix[4 + i] = self.layout_id[i];
+            i += 1;
+        }
+        prefix
+    }
+}
+
 // -- Layout Fingerprint v2 --
 
 /// Extended layout fingerprint combining wire-level and semantic identity.
@@ -2670,6 +2718,17 @@ pub struct ErrorDescriptor {
     pub doc: &'static str,
 }
 
+impl ErrorDescriptor {
+    /// A row with no name and code zero, for filling a table before the
+    /// real rows are copied in.
+    pub const EMPTY: Self = Self {
+        name: "",
+        code: 0,
+        invariant: "",
+        doc: "",
+    };
+}
+
 /// Public-facing program constant.
 ///
 /// Mirrors Anchor's `#[constant]` IDL surface. Carries the source-level
@@ -2696,9 +2755,8 @@ pub struct ConstantDescriptor {
 
 /// A convenience wrapper holding an enum's full error table.
 ///
-/// Programs expose their error tables to the schema via the `SchemaExport`
-/// path; the manifest gains an `errors[]` field that aggregates across all
-/// such registries declared in the crate.
+/// [`ProgramManifest::errors`] carries the same rows for every error type
+/// the program lists.
 #[derive(Clone, Copy, Debug)]
 pub struct ErrorRegistry {
     /// Enum ident, e.g. `"VaultError"`.
@@ -2859,10 +2917,25 @@ pub struct InstructionDescriptor {
     /// [`cu_budget_with_margin`](InstructionDescriptor::cu_budget_with_margin)
     /// for the padded value generated clients request.
     pub cu_estimate: u32,
+    /// The value a successful call publishes as return data, or `None` for
+    /// a handler that returns `()`.
+    ///
+    /// The program macro fills this from the handler's signature: a handler
+    /// declared `-> Result<u64, ProgramError>` publishes its `Ok` value
+    /// through `sol_set_return_data`, little-endian, and this descriptor
+    /// names the type, its byte size and its encoding the way an argument
+    /// descriptor does. `name` is empty. A caller reads the value from the
+    /// return data of the CPI or the simulation, after checking that this
+    /// program is the one that set it.
+    pub returns: Option<ArgDescriptor>,
 }
 
 /// Maximum compute-unit limit a transaction may request (Solana runtime cap).
 pub const MAX_COMPUTE_UNIT_LIMIT: u32 = 1_400_000;
+
+/// Compute units the runtime charges for one ComputeBudget instruction, out
+/// of the transaction's own limit.
+pub const COMPUTE_BUDGET_INSTRUCTION_UNITS: u32 = 150;
 
 /// Agave cost-model constants, the prices a leader charges a transaction
 /// against the block and per-account limits.
@@ -3358,6 +3431,26 @@ impl InstructionDescriptor {
             padded
         })
     }
+
+    /// The limit a legacy or version 0 transaction requests when it carries
+    /// this instruction behind one `SetComputeUnitLimit` instruction:
+    /// [`cu_budget_with_margin`](Self::cu_budget_with_margin) plus the
+    /// [`COMPUTE_BUDGET_INSTRUCTION_UNITS`] that instruction itself is
+    /// charged out of the same limit. Without them a small instruction
+    /// would be left with less than it was measured to need.
+    pub const fn cu_budget_with_request(&self) -> Option<u32> {
+        match self.cu_budget_with_margin() {
+            Some(budget) => {
+                let total = budget.saturating_add(COMPUTE_BUDGET_INSTRUCTION_UNITS);
+                Some(if total > MAX_COMPUTE_UNIT_LIMIT {
+                    MAX_COMPUTE_UNIT_LIMIT
+                } else {
+                    total
+                })
+            }
+            None => None,
+        }
+    }
 }
 
 /// An event descriptor in a program manifest.
@@ -3472,6 +3565,13 @@ pub struct ProgramManifest {
     pub tooling_hints: &'static [&'static str],
     /// Context (instruction account struct) descriptors.
     pub contexts: &'static [crate::accounts::ContextDescriptor],
+    /// Every error the program declares, across all listed error types:
+    /// name, numeric code, the invariant it reports and its doc line.
+    ///
+    /// `hopper::program_manifest!` fills this from `errors = [..]`. A client
+    /// that sees `Custom(6001)` looks the name up here, and the Anchor IDL
+    /// projection publishes the same rows under `errors`.
+    pub errors: &'static [ErrorDescriptor],
 }
 
 // ---------------------------------------------------------------------------
@@ -3783,6 +3883,7 @@ impl ProgramManifest {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            errors: &[],
         }
     }
 
@@ -3826,6 +3927,23 @@ impl ProgramManifest {
         // Try layout_id match first (strongest)
         if let Some(m) = self.find_layout_by_id(&header.layout_id) {
             return Some(m);
+        }
+        // Layouts that declare seeds all carry one discriminator, so the
+        // byte names one only when a single layout here has it. Their
+        // fingerprints named them in the match above.
+        if header.disc == SEEDED_DISC {
+            let mut only: Option<&LayoutManifest> = None;
+            let mut i = 0;
+            while i < self.layouts.len() {
+                if self.layouts[i].disc == SEEDED_DISC {
+                    if only.is_some() {
+                        return None;
+                    }
+                    only = Some(&self.layouts[i]);
+                }
+                i += 1;
+            }
+            return only;
         }
         // Fall back to disc match
         self.find_layout_by_disc(header.disc)
@@ -5450,6 +5568,7 @@ mod tests {
 
     static PM_INSTRUCTIONS: &[InstructionDescriptor] = &[
         InstructionDescriptor {
+            returns: None,
             name: "deposit",
             tag: 1,
             discriminator: &[1],
@@ -5467,6 +5586,7 @@ mod tests {
             cu_estimate: 0,
         },
         InstructionDescriptor {
+            returns: None,
             name: "withdraw",
             tag: 2,
             discriminator: &[2],
@@ -5496,6 +5616,7 @@ mod tests {
     #[test]
     fn program_manifest_find_layout_by_disc() {
         let prog = ProgramManifest {
+            errors: &[],
             name: "test",
             version: "0.1.0",
             description: "",
@@ -5518,6 +5639,7 @@ mod tests {
     #[test]
     fn program_manifest_find_layout_by_id() {
         let prog = ProgramManifest {
+            errors: &[],
             name: "test",
             version: "0.1.0",
             description: "",
@@ -5549,6 +5671,7 @@ mod tests {
             fields: &[],
         }];
         let prog = ProgramManifest {
+            errors: &[],
             name: "test",
             version: "0.1.0",
             description: "",
@@ -5574,6 +5697,7 @@ mod tests {
     #[test]
     fn program_manifest_find_instruction() {
         let prog = ProgramManifest {
+            errors: &[],
             name: "test",
             version: "0.1.0",
             description: "",
@@ -5654,6 +5778,7 @@ mod tests {
         assert_eq!(CONTEXTS[0].effect_count(), 3);
 
         let prog = ProgramManifest {
+            errors: &[],
             name: "test",
             version: "0.1.0",
             description: "",
@@ -5676,6 +5801,7 @@ mod tests {
     #[test]
     fn program_manifest_find_policy() {
         let prog = ProgramManifest {
+            errors: &[],
             name: "test",
             version: "0.1.0",
             description: "",
@@ -5842,6 +5968,7 @@ mod tests {
     #[test]
     fn program_manifest_display() {
         let prog = ProgramManifest {
+            errors: &[],
             name: "test_program",
             version: "0.1.0",
             description: "A test",
@@ -6724,6 +6851,7 @@ mod tests {
 
     fn contention_descriptor(mutation_complete: bool) -> InstructionDescriptor {
         InstructionDescriptor {
+            returns: None,
             name: "collect_fees",
             tag: 7,
             discriminator: &[7],

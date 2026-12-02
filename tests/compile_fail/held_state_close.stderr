@@ -1,0 +1,5 @@
+error: `State<..>` field `counter` is held for reading, and `close` empties the account. Declare the field `StateMut<'info, T>`: it is closed after the handler returns `Ok`.
+  --> tests/compile_fail/held_state_close.rs:20:18
+   |
+20 |     pub counter: State<'info, Counter>,
+   |                  ^^^^^^^^^^^^^^^^^^^^^

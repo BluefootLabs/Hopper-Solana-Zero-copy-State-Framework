@@ -184,6 +184,15 @@ fn check_package(manifest: &Path, build_sbf: bool) -> PackageReport {
             .warnings
             .push("source does not advertise cfg_attr(target_os = \"solana\", no_std)".to_string());
     }
+    // `hopper::nostd_runtime!()` is the allocator and the panic handler in
+    // one call.
+    let runtime_macro = sbf_macro_state(&source, "nostd_runtime");
+    if runtime_macro.has_unqualified {
+        report.failures.push(
+            "call the SBF runtime macro as hopper::nostd_runtime!(); unqualified calls can resolve to the wrong macro in generated or nested modules"
+                .to_string(),
+        );
+    }
     let allocator_macro = sbf_macro_state(&source, "no_allocator");
     if allocator_macro.has_unqualified {
         report.failures.push(
@@ -191,7 +200,7 @@ fn check_package(manifest: &Path, build_sbf: bool) -> PackageReport {
                 .to_string(),
         );
     }
-    if !allocator_macro.has_path_qualified {
+    if !allocator_macro.has_path_qualified && !runtime_macro.has_path_qualified {
         report
             .warnings
             .push("source does not call hopper::no_allocator!(); verify the SBF allocator path is intentional".to_string());
@@ -203,7 +212,7 @@ fn check_package(manifest: &Path, build_sbf: bool) -> PackageReport {
                 .to_string(),
         );
     }
-    if !panic_macro.has_path_qualified {
+    if !panic_macro.has_path_qualified && !runtime_macro.has_path_qualified {
         report
             .warnings
             .push("source does not call hopper::nostd_panic_handler!(); verify panic handling is intentional".to_string());
@@ -547,7 +556,7 @@ crate-type = ["cdylib", "lib"]
         for source in [
             "hopper :: program_entrypoint ! (process);",
             "mod nested { hopper::fast_entrypoint!(process, 1); }",
-            "hopper::hopper_exact_entrypoint! { (0, 1, dispatch) }",
+            "hopper::hopper_exact_entrypoint! { (0, 1, 1, dispatch) }",
             "#[hopper::program(profile = \"tiny\")] mod counter {}",
         ] {
             assert!(source_has_hopper_entrypoint(source), "{source}");
@@ -643,6 +652,29 @@ hopper = { workspace = true, features = ["solana-program-backend", "proc-macros"
         let unqualified = sbf_macro_state("no_allocator!();", "no_allocator");
         assert!(!unqualified.has_path_qualified);
         assert!(unqualified.has_unqualified);
+    }
+
+    /// The one-line preamble stands for both markers.
+    #[test]
+    fn the_runtime_preamble_counts_as_allocator_and_panic_handler() {
+        let root = unique_temp_dir();
+        write_package(
+            &root,
+            "[package]\nname = \"short\"\nversion = \"0.0.0\"\n\n[lib]\ncrate-type = [\"cdylib\"]\n",
+            "#![cfg_attr(target_os = \"solana\", no_std)]\nhopper::nostd_runtime!();\n#[hopper::program]\nmod short {}\n",
+        );
+        let report = check_package(&root.join("Cargo.toml"), false);
+        assert!(
+            !report
+                .warnings
+                .iter()
+                .any(|warning| warning.contains("no_allocator")
+                    || warning.contains("nostd_panic_handler")),
+            "{:?}",
+            report.warnings
+        );
+        assert!(report.failures.is_empty(), "{:?}", report.failures);
+        let _ = fs::remove_dir_all(root);
     }
 
     fn unique_temp_dir() -> PathBuf {

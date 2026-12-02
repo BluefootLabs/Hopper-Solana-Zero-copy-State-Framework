@@ -633,6 +633,7 @@ mod tests {
         seeds: &[],
     }];
     static INSTRUCTIONS: &[InstructionDescriptor] = &[InstructionDescriptor {
+        returns: None,
         name: "deposit",
         tag: 3,
         discriminator: &[3, 4],
@@ -657,6 +658,7 @@ mod tests {
         receipt_profile: "balance-change",
     }];
     static MANIFEST: ProgramManifest = ProgramManifest {
+        errors: &[],
         name: "binding-test",
         version: "1.2.3",
         description: "not executable",
@@ -707,6 +709,7 @@ mod tests {
         assert_ne!(original, interface_commitment(&renamed));
 
         static OTHER_INSTRUCTIONS: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             discriminator: &[3, 5],
             ..INSTRUCTIONS[0]
         }];
@@ -719,6 +722,7 @@ mod tests {
             ..ACCOUNTS[0]
         }];
         static OTHER_META_INSTRUCTIONS: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             accounts: OTHER_ACCOUNTS,
             ..INSTRUCTIONS[0]
         }];
@@ -731,6 +735,7 @@ mod tests {
             ..ACCOUNTS[0]
         }];
         static SEEDED_INSTRUCTIONS: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             accounts: SEEDED_ACCOUNTS,
             ..INSTRUCTIONS[0]
         }];
@@ -762,6 +767,7 @@ mod tests {
         let mut changed = MANIFEST;
         changed.description = "edited release copy";
         static OTHER_INSTRUCTIONS: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             cu_estimate: 99_999,
             ..INSTRUCTIONS[0]
         }];

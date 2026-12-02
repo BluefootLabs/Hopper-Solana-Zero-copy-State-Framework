@@ -1853,6 +1853,7 @@ mod tests {
         1, 24, 8, 8, 4, 0, "cell", "cells",
     )];
     static INSTRUCTIONS: &[InstructionDescriptor] = &[InstructionDescriptor {
+        returns: None,
         name: "increment",
         tag: 1,
         discriminator: &[1],
@@ -1999,6 +2000,7 @@ mod tests {
 
     fn manifest() -> ProgramManifest {
         ProgramManifest {
+            errors: &[],
             name: "fuzz-fixture",
             version: "0.3.0",
             description: "fixture",

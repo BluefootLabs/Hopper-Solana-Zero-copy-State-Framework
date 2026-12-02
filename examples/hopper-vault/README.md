@@ -10,14 +10,21 @@ layout and runtime validation.
 - typed contexts via `#[derive(Accounts)]`
 - Hopper-owned errors via `hopper_error!`
 - Hopper entrypoint and `#[program]` dispatch
-- account creation through `InitAccount` and generated `ctx.init_vault()`
-- business logic on `ctx.accounts.*`
+- account creation through `InitAccount`, done by the context when it binds
+- a vault held for the handler as `StateMut<'info, Vault>`, so
+  `ctx.accounts.vault.balance` is the account's own bytes
+- `lend_mut`, which releases the held vault for the System Program transfer
+  that credits it and holds it again afterwards
+- a typed return: `deposit` and `close` return a `u64` that the dispatcher
+  publishes as return data
+- `close = authority` on the held vault, which runs after the handler returns
 
 ## Instruction Map
 
 - `0` = `InitVault`
-- `1` = `Deposit`
+- `1` = `Deposit`, returns the new balance
 - `2` = `Withdraw`
+- `3` = `Close`, returns the balance the vault held
 
 ## Verify
 
@@ -53,6 +60,10 @@ bridge through `hopper-svm` and cover:
 - deposit CU
 - withdraw CU
 - unsigned withdraw rejection
+- close, with every lamport returned to the authority
+- close refused for a signer that is not the vault's authority
+- the manifest rows for `deposit` and `close`, which name the `u64` each
+  returns, and the TypeScript decoders generated from them
 
 Run them directly:
 

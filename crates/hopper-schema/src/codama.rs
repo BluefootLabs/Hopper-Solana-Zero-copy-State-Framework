@@ -735,6 +735,28 @@ fn write_manifest(
     write_event_array(f, p.events)?;
     writeln!(f, ",")?;
 
+    // Errors. Present only when the program lists an error type, so a
+    // manifest without one is byte-identical to what it was before the key
+    // existed.
+    if !p.errors.is_empty() {
+        writeln!(f, "  \"errors\": [")?;
+        for (i, error) in p.errors.iter().enumerate() {
+            write!(f, "    {{ \"name\": ")?;
+            write_json_str(f, error.name)?;
+            write!(f, ", \"code\": {}", error.code)?;
+            if !error.invariant.is_empty() {
+                write!(f, ", \"invariant\": ")?;
+                write_json_str(f, error.invariant)?;
+            }
+            if !error.doc.is_empty() {
+                write!(f, ", \"msg\": ")?;
+                write_json_str(f, error.doc)?;
+            }
+            writeln!(f, " }}{}", if i + 1 < p.errors.len() { "," } else { "" })?;
+        }
+        writeln!(f, "  ],")?;
+    }
+
     // Policies
     write!(f, "  \"policies\": ")?;
     write_policy_array(f, p.policies)?;
@@ -918,6 +940,18 @@ fn write_instruction_array(
         write!(f, "\"args\": ")?;
         write_args_json(f, ix.args, 3)?;
         writeln!(f, ",")?;
+        // Present only for a handler that returns a value: an absent key
+        // means the instruction sets no return data.
+        if let Some(returned) = ix.returns {
+            write_indent(f, 3)?;
+            write!(f, "\"returns\": {{ \"type\": ")?;
+            write_json_str(f, returned.canonical_type)?;
+            writeln!(
+                f,
+                ", \"size\": {}, \"encoding\": \"fixed\" }},",
+                returned.size
+            )?;
+        }
         write_indent(f, 3)?;
         write!(f, "\"accounts\": ")?;
         write_account_entry_array(f, ix.accounts, 3)?;
@@ -1659,6 +1693,19 @@ impl<'a> fmt::Display for CodamaJsonFromManifest<'a> {
                 writeln!(f, ",")?;
                 write_indent(f, 3)?;
                 writeln!(f, "\"discriminator\": {},", l.disc)?;
+                if l.named_by_fingerprint() {
+                    // Layouts that declare seeds share the byte above. The
+                    // first twelve header bytes name the type.
+                    write_indent(f, 3)?;
+                    write!(f, "\"discriminatorPrefix\": [")?;
+                    for (index, byte) in l.header_prefix().iter().enumerate() {
+                        if index != 0 {
+                            write!(f, ", ")?;
+                        }
+                        write!(f, "{}", byte)?;
+                    }
+                    writeln!(f, "],")?;
+                }
                 write_indent(f, 3)?;
                 writeln!(f, "\"size\": {},", l.total_size)?;
                 write_indent(f, 3)?;
@@ -1930,6 +1977,7 @@ mod tests {
             receipt_profile: "full",
         }];
         let m = ProgramManifest {
+            errors: &[],
             name: "test",
             version: "0.1.0",
             description: "A test program",
@@ -2004,6 +2052,7 @@ mod tests {
             seeds: &[],
         }];
         static IX: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             name: "deposit",
             tag: 1,
             discriminator: &[1],
@@ -2021,6 +2070,7 @@ mod tests {
             cu_estimate: 0,
         }];
         let m = ProgramManifest {
+            errors: &[],
             name: "vault_prog",
             version: "1.0.0",
             description: "A vault",
@@ -2065,6 +2115,7 @@ mod tests {
             seeds: &[],
         }];
         static IX: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             name: "deposit",
             tag: 1,
             discriminator: &[1],
@@ -2099,6 +2150,7 @@ mod tests {
             fields: FIELDS,
         }];
         let m = ProgramManifest {
+            errors: &[],
             name: "vault_prog",
             version: "1.0.0",
             description: "A vault",
@@ -2255,6 +2307,7 @@ mod tests {
         crate::WriteRange::new(1, 24, 8),
     ];
     static WR_STRICT_IX: &[InstructionDescriptor] = &[InstructionDescriptor {
+        returns: None,
         name: "deposit",
         tag: 1,
         discriminator: &[1],
@@ -2272,6 +2325,7 @@ mod tests {
         cu_estimate: 0,
     }];
     static WR_LOOSE_IX: &[InstructionDescriptor] = &[InstructionDescriptor {
+        returns: None,
         name: "deposit",
         tag: 1,
         discriminator: &[1],
@@ -2293,6 +2347,7 @@ mod tests {
     // debit target (e.g. a fee payer); config (2) is declared writable
     // but appears in neither dimension, so it is provably untouched.
     static WR_COMPLETE_IX: &[InstructionDescriptor] = &[InstructionDescriptor {
+        returns: None,
         name: "deposit",
         tag: 1,
         discriminator: &[1],
@@ -2312,6 +2367,7 @@ mod tests {
 
     fn wr_manifest(instructions: &'static [InstructionDescriptor]) -> ProgramManifest {
         ProgramManifest {
+            errors: &[],
             name: "vault_prog",
             version: "1.0.0",
             description: "A vault",
@@ -2356,6 +2412,7 @@ mod tests {
     fn manifest_emits_cu_estimate_when_published() {
         // An author-supplied measured bound is emitted verbatim as cuEstimate.
         static CU_IX: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             name: "deposit",
             tag: 1,
             discriminator: &[1],
@@ -2392,6 +2449,7 @@ mod tests {
         assert_eq!(WR_LOOSE_IX[0].cu_budget_with_margin(), None);
         // A published estimate gains a 10% margin (never shrinks)...
         let ix = InstructionDescriptor {
+            returns: None,
             mutation_complete: false,
             lamport_accounts: &[],
             cu_estimate: 10_000,
@@ -2400,6 +2458,7 @@ mod tests {
         assert_eq!(ix.cu_budget_with_margin(), Some(11_000));
         // ...and clamps to the runtime's 1.4M CU transaction cap.
         let big = InstructionDescriptor {
+            returns: None,
             mutation_complete: false,
             lamport_accounts: &[],
             cu_estimate: 1_399_999,
@@ -2459,6 +2518,7 @@ mod tests {
         // undeclared, so demoting would be unsound. Every declared-writable
         // account must survive unchanged.
         static UNPOP_IX: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             name: "deposit",
             tag: 1,
             discriminator: &[1],

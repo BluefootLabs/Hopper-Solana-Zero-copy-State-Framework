@@ -23,7 +23,7 @@ These fail `cargo build`. No tool to install, no step to remember.
 | Seed lists | A literal seed longer than 32 bytes, or a `seeds = [..]` list with no room left for the bump. Both fail every derivation at run time. |
 | Value rules | A `#[check(..)]` rule no value can satisfy, such as `value >= 10 && value < 10`. |
 | Error codes | A user error code inside the ranges Hopper reserves for its own refusals (`0xB000..=0xEFFF`). |
-| Creation constraints | `init` without `payer` or `space`, `seeds` without `bump`, `realloc` without a payer or a zero policy, `bump = stored` on an account that is being created. |
+| Creation constraints | `init` without `payer`, `init` without `space` on a layout that has no fixed size, `seeds` without `bump`, `realloc` without a payer or a zero policy, `bump = stored` on an account that is being created. |
 | Event size | A CPI event larger than the emit buffer. |
 | Stack frames | `hopper build` fails when the SBF builder reports a frame over 4,096 bytes. `cargo build-sbf` prints that line and exits 0. |
 
@@ -34,8 +34,9 @@ These run inside your program before the handler does.
 - **One account in two mutable roles.** Passing the same account as `from`
   and `to` is refused with `ERR_ALIASED_MUTABLE_ACCOUNTS` unless the
   context declares the alias with `dup`.
-- **Surplus accounts.** The count-exact entrypoint refuses a transaction
-  that passes more accounts than the instruction declares.
+- **Account count.** The count-exact entrypoint refuses a transaction that
+  passes more accounts than the instruction declares, or fewer than it
+  needs, before it walks any of them.
 - **Stored values.** A layout with `#[check(..)]` rules has its stored
   values checked for every existing account the context binds. A layout
   without rules costs nothing.
@@ -136,6 +137,26 @@ hopper lint                  # account relationship graph and diagnostics
 hopper lint zc               # zero-copy footguns in typed contexts
 hopper lint --deny-escapes   # raw and unchecked escapes as errors
 ```
+
+`hopper lint` reads every `#[derive(Accounts)]` and `#[hopper::context]`
+struct, inline modules included, and reports two things about signers that
+no compiler error covers:
+
+- **Nobody signs.** The instruction can write an account and declares no
+  signer, so anyone can run it. A crank is meant to work that way. Its
+  context says so with a `/// PERMISSIONLESS: <reason>` line and the warning
+  goes away.
+- **A signature compared with nothing.** A signer is declared, but no
+  `has_one`, seed, token authority or `constraint` names it, and it pays for
+  nothing. Requiring a signature proves only that somebody signed. If the
+  handler makes the comparison in its own code, a `/// CHECK: <reason>` line
+  on the field records that.
+
+Both read declarations and not handler code, so they are warnings.
+`--fail-on-warn` turns them into a failed CI step. A writable signer is
+taken to be paying for something and is not reported, and a context with a
+`#[composite]` field is skipped because its signer may live in the embedded
+context.
 
 ## Auditing Hopper itself
 

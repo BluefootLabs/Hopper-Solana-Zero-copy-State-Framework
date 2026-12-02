@@ -52,7 +52,42 @@ struct StateOptions {
     /// `fn set_total(&mut self, u64)`) for the wire scalar fields. Opt-in
     /// because the methods take the fields' names.
     accessors: bool,
+    /// `seeds = [..]`: the seeds every account of this layout derives its
+    /// address from, without the bump. `name: Type` is a seed each account
+    /// stores; anything else is a constant.
+    seeds: Option<Vec<SeedDecl>>,
+    /// `any_bump`, with `seeds`: creation takes whichever valid bump it is
+    /// given, so one set of seeds can have accounts at several addresses.
+    /// Without it creation requires the canonical bump.
+    any_bump: bool,
 }
+
+/// One element of a layout's `seeds = [..]`.
+#[derive(Clone)]
+enum SeedDecl {
+    /// The same bytes for every account: a byte string or a constant.
+    Fixed(syn::Expr),
+    /// `name: Type`, a value each account stores in its seed block.
+    Stored { name: syn::Ident, ty: Type },
+}
+
+impl syn::parse::Parse for SeedDecl {
+    fn parse(input: syn::parse::ParseStream<'_>) -> Result<Self> {
+        if input.peek(syn::Ident) && input.peek2(syn::Token![:]) && !input.peek2(syn::Token![::]) {
+            let name: syn::Ident = input.parse()?;
+            input.parse::<syn::Token![:]>()?;
+            let ty: Type = input.parse()?;
+            Ok(SeedDecl::Stored { name, ty })
+        } else {
+            Ok(SeedDecl::Fixed(input.parse()?))
+        }
+    }
+}
+
+/// The discriminator of every layout that declares its seeds. Mirrors
+/// `hopper_runtime::layout::SEEDED_DISC`; the expansion asserts the two
+/// agree.
+const SEEDED_DISC: u8 = 0x5D;
 
 impl Default for StateOptions {
     fn default() -> Self {
@@ -67,6 +102,8 @@ impl Default for StateOptions {
             compact: false,
             dynamic: false,
             accessors: false,
+            seeds: None,
+            any_bump: false,
         }
     }
 }
@@ -106,6 +143,7 @@ struct FieldMeta {
 
 pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     let options = parse_state_options(attr)?;
+    let item = authored_layout(item)?;
     if options.raw_tail && options.dynamic_tail.is_some() {
         return Err(syn::Error::new(
             proc_macro2::Span::call_site(),
@@ -122,6 +160,21 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         return Err(syn::Error::new(
             proc_macro2::Span::call_site(),
             "`dynamic` is a compact-only option; use `compact, dynamic` (or a headered `dynamic_tail = T` / `raw_tail`)",
+        ));
+    }
+    if options.any_bump && options.seeds.is_none() {
+        return Err(syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "`any_bump` goes with `seeds = [..]`: it says creation of this layout may take a \
+             bump that is not the canonical one",
+        ));
+    }
+    if options.compact && options.seeds.is_some() {
+        return Err(syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "`seeds = [..]` needs the 16-byte header: the layout fingerprint is what shows an \
+             account was created by this program's `init`, which is what lets a stored seed \
+             stand in for the hash. Drop `compact` or drop `seeds`",
         ));
     }
     if options.compact {
@@ -177,6 +230,8 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     let mut running_offset = quote! { 0u32 };
     // Offset tokens of the single `#[bump]`-marked field, when present.
     let mut canonical_bump_offset: Option<TokenStream> = None;
+    // The `#[bump]` field's name, for the layouts that may not have one.
+    let mut bump_field: Option<syn::Ident> = None;
 
     let struct_name_upper = to_screaming_snake(&name.to_string());
 
@@ -231,11 +286,12 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
                 ));
             }
             canonical_bump_offset = Some(current_offset.clone());
+            bump_field = Some(field_name.clone());
         }
 
         field_name_literals.push(syn::LitStr::new(&field_name_str, field_name.span()));
         field_type_literals.push(syn::LitStr::new(
-            &field_ty.to_token_stream().to_string().replace(' ', ""),
+            &manifest_type_name(field_ty),
             field_name.span(),
         ));
         field_types.push(field_ty.clone());
@@ -351,6 +407,20 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         });
     }
 
+    // Declared seeds: the layout says what its address derives from. The
+    // values each account stores, and the bump, go in a block after the
+    // fields, which no `&mut` to the layout covers.
+    let field_names: Vec<syn::Ident> = fields
+        .iter()
+        .map(|field| field.ident.clone().expect("named fields only"))
+        .collect();
+    let seeds = declared_seeds(&name, &vis, &options, &field_names, bump_field.as_ref())?;
+    if let Some(seeds) = &seeds {
+        module_items.push(seeds.items.clone());
+        inherent_items.push(seeds.inherent.clone());
+    }
+    let seeded_layout = seeds.is_some();
+
     let body_size = running_offset.clone();
     let version = options.version;
     let schema_epoch = options.schema_epoch;
@@ -365,6 +435,18 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         });
     let mut layout_id =
         layout_id_bytes(&name, version, fields, dynamic_tail_fingerprint.as_deref());
+    if let Some(seeds) = &seeds {
+        // The seeds are part of what an account of this layout is: one that
+        // was created under other seeds, or under none, must not load as
+        // this one. This step folds in which seeds are stored fields; the
+        // bytes of the constant ones are folded in at compile time, where
+        // their values are known (`layout_id_with_seeds` below). A layout
+        // without seeds keeps the fingerprint it has always had.
+        let mut input = Vec::with_capacity(8 + seeds.fingerprint.len());
+        input.extend_from_slice(&layout_id);
+        input.extend_from_slice(seeds.fingerprint.as_bytes());
+        layout_id.copy_from_slice(&Sha256::digest(&input)[..8]);
+    }
     if let Some(index) = &options.index {
         inherent_items.push(index.generate(&name, fields, false, &mut layout_id)?);
     }
@@ -374,21 +456,105 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     // "disc != 0" fence never fires spuriously. The user never needs
     // to set `disc = ...` explicitly unless they want a specific wire
     // value.
-    let disc = options.disc.unwrap_or_else(|| {
-        for byte in layout_id.iter() {
-            if *byte != 0 {
-                return *byte;
-            }
+    let disc = if seeded_layout {
+        if options.disc.is_some_and(|given| given != SEEDED_DISC) {
+            return Err(syn::Error::new(
+                name.span(),
+                format!(
+                    "a layout that declares `seeds = [..]` takes the reserved \
+                     discriminator {SEEDED_DISC:#04x}, which no compact account can carry. \
+                     Leave `discriminator` out; layouts that declare seeds are told apart \
+                     by their fingerprints"
+                ),
+            ));
         }
-        // All-zero SHA-256 first 8 bytes is astronomically improbable;
-        // if we ever hit it the 1-byte fallback is still non-zero.
-        1u8
-    });
-    let layout_id_tokens = byte_array_literal(&layout_id);
+        SEEDED_DISC
+    } else {
+        options.disc.unwrap_or_else(|| {
+            for byte in layout_id.iter() {
+                if *byte != 0 {
+                    return *byte;
+                }
+            }
+            // All-zero SHA-256 first 8 bytes is astronomically improbable;
+            // if we ever hit it the 1-byte fallback is still non-zero.
+            1u8
+        })
+    };
+    let layout_id_literal = byte_array_literal(&layout_id);
+    let layout_id_tokens = if seeded_layout {
+        quote! {
+            ::hopper::__runtime::layout::layout_id_with_seeds(
+                #layout_id_literal,
+                <Self as ::hopper::__runtime::layout::StoredSeeds>::PARTS,
+            )
+        }
+    } else {
+        layout_id_literal
+    };
+    // A layout that declares its seeds gets its header from `init` and
+    // nowhere else, so it has no public header writer to call by hand.
+    let header_writer = if seeded_layout {
+        quote! {
+            #[doc(hidden)]
+            #[inline(always)]
+            pub fn __hopper_write_seeded_header
+        }
+    } else {
+        quote! {
+            #[inline(always)]
+            pub fn write_init_header
+        }
+    };
+    let seeds_any_bump = options.any_bump;
+    let seed_parts_const = if seeded_layout {
+        quote! {
+            const SEED_PARTS: &'static [::hopper::__runtime::layout::SeedPart] =
+                <#name as ::hopper::__runtime::layout::StoredSeeds>::PARTS;
+            const SEED_BLOCK: (usize, usize) = (#name::SEEDS_OFFSET, #name::SEEDS_LEN);
+            const SEEDS_ANY_BUMP: bool = #seeds_any_bump;
+        }
+    } else {
+        quote! {}
+    };
+    // The account is the header, the fields, and for a layout that declares
+    // seeds the block that stores them.
+    let len_tokens = if seeded_layout {
+        quote! {
+            ::hopper::hopper_core::account::HEADER_LEN + Self::BODY_SIZE + Self::SEEDS_LEN
+        }
+    } else {
+        quote! { ::hopper::hopper_core::account::HEADER_LEN + Self::BODY_SIZE }
+    };
     let field_count = field_name_literals.len();
+    // What clients are told the account holds: the fields, then the stored
+    // seeds and the bump, which follow them on the wire.
+    let mut manifest_names = field_name_literals.clone();
+    let mut manifest_types = field_type_literals.clone();
+    let mut manifest_size_types = field_types.clone();
+    let mut manifest_intents = field_intent_tokens.clone();
+    if let Some(seeds) = &seeds {
+        manifest_names.extend(seeds.manifest_names.iter().cloned());
+        manifest_types.extend(seeds.manifest_types.iter().cloned());
+        manifest_size_types.extend(seeds.manifest_size_types.iter().cloned());
+        manifest_intents.extend(seeds.manifest_intents.iter().cloned());
+    }
+    let manifest_count = manifest_names.len();
 
     // A headered layout with a variable tail flips the descriptor's
     // dynamic-tail flag; the `min_size` stays the fixed prefix length.
+    // A layout with no tail is one size for every account, so `init` can
+    // allocate it without being told. One that ends in a tail has no such
+    // size and leaves `FixedSpace` unimplemented.
+    let fixed_space_impl = if options.dynamic_tail.is_some() || options.raw_tail {
+        quote! {}
+    } else {
+        quote! {
+            impl ::hopper::hopper_runtime::layout::FixedSpace for #name {
+                const SPACE: usize = #name::LEN;
+            }
+        }
+    };
     let dynamic_tail_descriptor = if options.dynamic_tail.is_some() || options.raw_tail {
         quote! { .with_dynamic_tail() }
     } else {
@@ -595,7 +761,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             #(#inherent_items)*
 
             pub const BODY_SIZE: usize = core::mem::size_of::<Self>();
-            pub const LEN: usize = ::hopper::hopper_core::account::HEADER_LEN + Self::BODY_SIZE;
+            pub const LEN: usize = #len_tokens;
             pub const DISC: u8 = #disc;
             pub const VERSION: u8 = #version;
             pub const LAYOUT_ID: [u8; 8] = #layout_id_tokens;
@@ -609,8 +775,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             /// into the System Program allocate CPI at the call site.
             pub const INIT_SPACE: usize = Self::LEN;
 
-            #[inline(always)]
-            pub fn write_init_header(
+            #header_writer(
                 data: &mut [u8],
             ) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
                 ::hopper::hopper_core::account::write_header(
@@ -699,10 +864,10 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             /// const, so the published schema cannot drift from the
             /// compiled layout.
             pub const LAYOUT_MANIFEST: ::hopper::hopper_schema::LayoutManifest = {
-                const FIELD_COUNT: usize = #field_count;
-                const NAMES: [&str; FIELD_COUNT] = [#(#field_name_literals),*];
-                const TYPES: [&str; FIELD_COUNT] = [#(#field_type_literals),*];
-                const SIZES: [u16; FIELD_COUNT] = [#(core::mem::size_of::<#field_types>() as u16),*];
+                const FIELD_COUNT: usize = #manifest_count;
+                const NAMES: [&str; FIELD_COUNT] = [#(#manifest_names),*];
+                const TYPES: [&str; FIELD_COUNT] = [#(#manifest_types),*];
+                const SIZES: [u16; FIELD_COUNT] = [#(core::mem::size_of::<#manifest_size_types>() as u16),*];
                 // Per-field declared intents, parsed from `#[role = "..."]`
                 // field attributes at proc-macro expansion time. Fields
                 // without a role attribute default to `Custom`. their
@@ -710,7 +875,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
                 // `FIELD_COUNT`-sized so downstream code never needs a
                 // branch on presence.
                 const INTENTS: [::hopper::hopper_schema::FieldIntent; FIELD_COUNT] = [
-                    #(#field_intent_tokens),*
+                    #(#manifest_intents),*
                 ];
                 const FIELDS: [::hopper::hopper_schema::FieldDescriptor; FIELD_COUNT] = {
                     let mut result = [::hopper::hopper_schema::FieldDescriptor {
@@ -885,7 +1050,10 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             const LAYOUT_ID: [u8; 8] = #name::LAYOUT_ID;
             const SIZE: usize = #name::LEN;
             const SCHEMA_EPOCH: u32 = #schema_epoch;
+            #seed_parts_const
         }
+
+        #fixed_space_impl
 
         impl ::hopper::hopper_core::check::modifier::HopperLayout for #name {
             const DISC: u8 = #name::DISC;
@@ -916,7 +1084,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
                     stringify!(#name),
                     #name::DISC,
                     #name::VERSION as u16,
-                    #name::BODY_SIZE as u32,
+                    (#name::LEN - ::hopper::hopper_core::account::HEADER_LEN) as u32,
                     #name::LAYOUT_ID,
                 )#dynamic_tail_descriptor;
         }
@@ -1031,7 +1199,7 @@ fn expand_compact(options: StateOptions, item: TokenStream) -> Result<TokenStrea
 
         field_name_literals.push(LitStr::new(&field_name_str, field_name.span()));
         field_type_literals.push(LitStr::new(
-            &field_ty.to_token_stream().to_string().replace(' ', ""),
+            &manifest_type_name(field_ty),
             field_name.span(),
         ));
         field_types.push(field_ty.clone());
@@ -1149,6 +1317,24 @@ fn expand_compact(options: StateOptions, item: TokenStream) -> Result<TokenStrea
         }
         1u8
     });
+    if disc == SEEDED_DISC {
+        // Refused by the build, not by this macro, so that a program whose
+        // accounts already carry the byte can turn the reservation off.
+        let message = format!(
+            "discriminator {SEEDED_DISC:#04x} is reserved for layouts that declare \
+             `seeds = [..]`. A compact account is its discriminator and then whatever a \
+             handler writes, so with this one it could pass for an account created at seeds \
+             it never had. Give this layout another one with `disc = N`. If accounts of it \
+             are already deployed, build with the `legacy-disc-5d` feature, which gives the \
+             byte back and turns off layouts that declare seeds"
+        );
+        module_items.push(quote! {
+            const _: () = ::core::assert!(
+                !::hopper::__runtime::layout::SEEDED_DISC_RESERVED,
+                #message
+            );
+        });
+    }
     let layout_id_tokens = byte_array_literal(&layout_id);
 
     let layout_id_hex = layout_id
@@ -1414,6 +1600,10 @@ fn expand_compact(options: StateOptions, item: TokenStream) -> Result<TokenStrea
         quote! {
             impl ::hopper::account::CompactLayout for #name {
                 const DISC: u8 = #name::DISC;
+            }
+
+            impl ::hopper::hopper_runtime::layout::FixedSpace for #name {
+                const SPACE: usize = #name::COMPACT_LEN;
             }
         }
     };
@@ -1773,6 +1963,268 @@ fn parse_field_meta(field: &Field) -> Result<FieldMeta> {
         }
     }
     Ok(meta)
+}
+
+/// What a layout's `seeds = [..]` expands to.
+struct DeclaredSeeds {
+    /// The seed block type and the trait impls, at module level.
+    items: TokenStream,
+    /// Constants for the layout's inherent impl.
+    inherent: TokenStream,
+    /// The part of the fingerprint the macro can see: which seeds are
+    /// stored, under what names and types.
+    fingerprint: String,
+    /// The stored seeds and the bump as clients see them, after the fields.
+    manifest_names: Vec<LitStr>,
+    manifest_types: Vec<LitStr>,
+    manifest_size_types: Vec<Type>,
+    manifest_intents: Vec<TokenStream>,
+}
+
+/// `seeds = [..]` on the layout.
+///
+/// `name: Type` is a seed each account stores. The stored seeds and the bump
+/// become `<Layout>Seeds`, a block that follows the layout's fields in the
+/// account. The layout struct does not contain it, so no mutable borrow of
+/// the layout reaches it. Anything else in the list is a constant, the same
+/// for every account.
+fn declared_seeds(
+    name: &syn::Ident,
+    vis: &syn::Visibility,
+    options: &StateOptions,
+    field_names: &[syn::Ident],
+    bump_field: Option<&syn::Ident>,
+) -> Result<Option<DeclaredSeeds>> {
+    let Some(seeds) = &options.seeds else {
+        return Ok(None);
+    };
+    if let Some(field) = bump_field {
+        return Err(syn::Error::new(
+            field.span(),
+            "a layout that declares `seeds = [..]` keeps its bump with the stored seeds, \
+             where a handler cannot overwrite it. Remove this `#[bump]` field; read the bump \
+             with `seeds()?.bump`",
+        ));
+    }
+    if seeds.len() > 15 {
+        return Err(syn::Error::new(
+            name.span(),
+            "a program address takes at most 16 seeds, and the bump is one of them",
+        ));
+    }
+    // Names the seed block and its constants take.
+    for field in field_names {
+        if field == "bump" {
+            return Err(syn::Error::new(
+                field.span(),
+                "a layout that declares `seeds = [..]` stores its bump with the seeds, so a \
+                 field named `bump` would be a second one. Remove the field; read the bump \
+                 with `seeds()?.bump`",
+            ));
+        }
+        if field == "seeds" || field == "canonical_bump" {
+            return Err(syn::Error::new(
+                field.span(),
+                format!(
+                    "a layout that declares `seeds = [..]` generates constants under the name \
+                     `{field}`. Rename the field"
+                ),
+            ));
+        }
+    }
+
+    let seeds_name = format_ident!("{}Seeds", name);
+    let mut parts = Vec::with_capacity(seeds.len());
+    let mut fingerprint = String::from("|seeds");
+    let mut stored_names: Vec<&syn::Ident> = Vec::new();
+    let mut stored_types: Vec<Type> = Vec::new();
+    for seed in seeds {
+        match seed {
+            SeedDecl::Stored {
+                name: seed_name,
+                ty: declared_ty,
+            } => {
+                let lowered = native_wire_type(declared_ty);
+                let ty: &Type = lowered.as_ref().unwrap_or(declared_ty);
+                if seed_name == "bump" {
+                    return Err(syn::Error::new(
+                        seed_name.span(),
+                        "the bump is always stored with the seeds and is not listed among them",
+                    ));
+                }
+                if stored_names.contains(&seed_name) {
+                    return Err(syn::Error::new(
+                        seed_name.span(),
+                        format!("`{seed_name}` appears twice in `seeds`"),
+                    ));
+                }
+                if field_names.contains(seed_name) {
+                    return Err(syn::Error::new(
+                        seed_name.span(),
+                        format!(
+                            "`{seed_name}` is declared as a seed, so the account stores it \
+                             with its seeds and not as a field. Remove the field `{seed_name}` \
+                             from the struct; read it with `seeds()?.{seed_name}`"
+                        ),
+                    ));
+                }
+                // Where this seed sits in the block: after the ones before it.
+                let before = stored_types.clone();
+                fingerprint.push_str(&format!(":stored={seed_name}:{}", canonical_wire_stem(ty)));
+                parts.push(quote! {
+                    ::hopper::__runtime::layout::SeedPart::Stored {
+                        offset: #name::SEEDS_OFFSET
+                            #( + ::core::mem::size_of::<#before>() )*,
+                        len: ::core::mem::size_of::<#ty>(),
+                    }
+                });
+                stored_names.push(seed_name);
+                stored_types.push(ty.clone());
+            }
+            SeedDecl::Fixed(expr) => {
+                // Which bytes is decided at compile time, from the value.
+                fingerprint.push_str(":const");
+                parts.push(quote! {
+                    ::hopper::__runtime::layout::SeedPart::Fixed(#expr)
+                });
+            }
+        }
+    }
+    if stored_names.is_empty() {
+        return Err(syn::Error::new(
+            name.span(),
+            "`seeds = [..]` stores no seed, so every account of this layout would have the \
+             same address and there is nothing to compare. Write a stored seed as \
+             `name: Type`, or use `bump = stored` in the context, or `const_pda!` for a \
+             single known address",
+        ));
+    }
+
+    // Whether one set of seeds has one account is part of what the layout
+    // is, so it is part of the fingerprint.
+    let canonical_bump = !options.any_bump;
+    if options.any_bump {
+        fingerprint.push_str("|anybump");
+    }
+    let bump_doc = if canonical_bump {
+        "The bump the creation was signed with: the canonical one, so these seeds have no \
+         other account."
+    } else {
+        "The bump the creation was signed with. The layout says `any_bump`, so it may not be \
+         the canonical one and these seeds may have accounts at other bumps."
+    };
+    let count = parts.len();
+    let seeds_doc = format!(
+        "The seeds an account of [`{name}`] was created at, and the bump. They follow the \
+         layout's fields in the account. `init` writes them and nothing hands out a mutable \
+         reference to them: read them with `seeds()` on the account."
+    );
+    let items = quote! {
+        #[doc = #seeds_doc]
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        #vis struct #seeds_name {
+            #( pub #stored_names: #stored_types, )*
+            #[doc = #bump_doc]
+            pub bump: u8,
+        }
+
+        const _: () = {
+            ::core::assert!(
+                ::core::mem::align_of::<#seeds_name>() == 1,
+                "a stored seed must be an alignment-1 type such as Address, WireU64 or [u8; N]"
+            );
+            ::core::assert!(
+                ::core::mem::size_of::<#seeds_name>()
+                    == 1 #( + ::core::mem::size_of::<#stored_types>() )*,
+                "stored seeds must have no padding"
+            );
+            #(
+                ::core::assert!(
+                    ::core::mem::size_of::<#stored_types>() <= 32,
+                    "a program address seed is at most 32 bytes"
+                );
+            )*
+            ::core::assert!(
+                #name::DISC == ::hopper::__runtime::layout::SEEDED_DISC,
+                "layouts that declare seeds share the reserved discriminator"
+            );
+            ::core::assert!(
+                ::hopper::__runtime::layout::SEEDED_DISC_RESERVED,
+                "this build has the `legacy-disc-5d` feature on, which lets compact accounts carry the discriminator of layouts that declare seeds. What such a layout stores could then be forged, so `seeds = [..]` on a layout is not available with it"
+            );
+            struct __SeedPodProof<T: ::hopper::__runtime::Pod>(::core::marker::PhantomData<T>);
+            #(
+                #[allow(dead_code)]
+                const _: __SeedPodProof<#stored_types> =
+                    __SeedPodProof(::core::marker::PhantomData);
+            )*
+        };
+
+        // SAFETY: the struct is `#[repr(C)]`, the assertions above show it
+        // has alignment 1 and no padding, and every field is `Pod` (proved
+        // per field above) or `u8`, so every bit pattern is a valid value.
+        unsafe impl ::hopper::__runtime::Zeroable for #seeds_name {}
+        // SAFETY: as above.
+        unsafe impl ::hopper::hopper_core::account::Pod for #seeds_name {}
+        // SAFETY: as above; the seal has the contract of `Pod`.
+        unsafe impl ::hopper::__runtime::__sealed::HopperZeroCopySealed for #seeds_name {}
+
+        // SAFETY: the block type has alignment 1 and no padding (asserted
+        // above) and ends in `bump: u8`; it starts where the layout's
+        // fields end, which is where the typed projection stops, and `LEN`
+        // is that offset plus its size; every stored part is one of its
+        // fields before the bump, at the offset the fields before it add
+        // up to.
+        unsafe impl ::hopper::__runtime::layout::StoredSeeds for #name {
+            type Seeds = #seeds_name;
+            const PARTS: &'static [::hopper::__runtime::layout::SeedPart] = &[#(#parts),*];
+            const SEEDS_OFFSET: usize = #name::SEEDS_OFFSET;
+            const CANONICAL_BUMP: bool = #canonical_bump;
+        }
+    };
+    let inherent = quote! {
+        /// How many seeds this layout's address derives from, without the
+        /// bump.
+        #vis const SEED_COUNT: usize = #count;
+        /// Account-absolute offset of the stored seeds, which follow the
+        /// fields.
+        #vis const SEEDS_OFFSET: usize =
+            ::hopper::hopper_core::account::HEADER_LEN + Self::BODY_SIZE;
+        /// Bytes the stored seeds and the bump take.
+        #vis const SEEDS_LEN: usize = ::core::mem::size_of::<#seeds_name>();
+        /// Account-absolute offset of the stored bump, the last byte of the
+        /// seed block and of the layout. `init` writes the bump it signed
+        /// the creation with there. It is never zero: a block that reads
+        /// zero there was cut off or wiped, and its seeds are refused.
+        #vis const CANONICAL_BUMP_ABS_OFFSET: u32 =
+            (Self::SEEDS_OFFSET + Self::SEEDS_LEN - 1) as u32;
+    };
+
+    let mut manifest_names = Vec::new();
+    let mut manifest_types = Vec::new();
+    let mut manifest_size_types = Vec::new();
+    let mut manifest_intents = Vec::new();
+    for (seed_name, ty) in stored_names.iter().zip(stored_types.iter()) {
+        manifest_names.push(LitStr::new(&seed_name.to_string(), seed_name.span()));
+        manifest_types.push(LitStr::new(&manifest_type_name(ty), seed_name.span()));
+        manifest_size_types.push((*ty).clone());
+        manifest_intents.push(quote! { ::hopper::hopper_schema::FieldIntent::PDASeed });
+    }
+    manifest_names.push(LitStr::new("bump", name.span()));
+    manifest_types.push(LitStr::new("u8", name.span()));
+    manifest_size_types.push(syn::parse_quote!(u8));
+    manifest_intents.push(quote! { ::hopper::hopper_schema::FieldIntent::Bump });
+
+    Ok(Some(DeclaredSeeds {
+        items,
+        inherent,
+        fingerprint,
+        manifest_names,
+        manifest_types,
+        manifest_size_types,
+        manifest_intents,
+    }))
 }
 
 /// Remove hopper-internal attributes from a field before the struct is
@@ -2369,16 +2821,135 @@ fn parse_state_options(attr: TokenStream) -> Result<StateOptions> {
             };
             return Ok(());
         }
+        if meta.path.is_ident("any_bump") {
+            options.any_bump = match meta.value() {
+                Ok(value) => value.parse::<syn::LitBool>()?.value,
+                Err(_) => true,
+            };
+            return Ok(());
+        }
+        if meta.path.is_ident("seeds") {
+            if options.seeds.is_some() {
+                return Err(meta.error("duplicate seeds declaration"));
+            }
+            let malformed = |error: syn::Error| {
+                syn::Error::new(
+                    error.span(),
+                    "`seeds = [..]` lists the seeds this account's address derives from: a \
+                     constant, or `name: Type` for a value each account stores, e.g. \
+                     `seeds = [b\"counter\", authority: Address]`",
+                )
+            };
+            let value = meta.value()?;
+            let content;
+            syn::bracketed!(content in value);
+            let decls = content
+                .parse_terminated(<SeedDecl as syn::parse::Parse>::parse, syn::Token![,])
+                .map_err(malformed)?;
+            if decls.is_empty() {
+                return Err(meta.error("`seeds = [..]` needs at least one seed"));
+            }
+            options.seeds = Some(decls.into_iter().collect());
+            return Ok(());
+        }
         if meta.path.is_ident("dynamic_tail_schema") || meta.path.is_ident("tail_schema") {
             let value: LitStr = meta.value()?.parse()?;
             options.dynamic_tail_schema = Some(value.value());
             return Ok(());
         }
-        Err(meta.error("unsupported hopper_state option; expected `disc = N`, `discriminator = N`, `version = N`, `schema_epoch = N`, `compact`, `dynamic`, `accessors`, `dynamic_tail = T`, `raw_tail = true`, or `dynamic_tail_schema = \"...\"`"))
+        Err(meta.error("unsupported hopper_state option; expected `disc = N`, `discriminator = N`, `version = N`, `schema_epoch = N`, `compact`, `dynamic`, `accessors`, `seeds = [..]`, `any_bump`, `dynamic_tail = T`, `raw_tail = true`, or `dynamic_tail_schema = \"...\"`"))
     });
 
     parser.parse2(attr)?;
     Ok(options)
+}
+
+/// A layout written as a plain struct: no `#[repr(..)]`, native integers
+/// and `bool`, no derives. The macro writes what a zero-copy layout needs:
+/// `#[repr(C)]`, `Clone` and `Copy`, and the alignment-1 wire type of every
+/// native scalar field (`u64` is stored as `WireU64`, `bool` as
+/// `WireBool`), whose constructors and named fields still take the native
+/// value. A struct that writes its own `#[repr(..)]` is taken as written.
+///
+/// A derive placed above the attribute is applied by the compiler on its
+/// own and is not visible here, so `Clone` and `Copy` are added unless a
+/// derive below the attribute names them. Write both derives and
+/// `#[repr(C)]` yourself, or neither.
+fn authored_layout(item: TokenStream) -> Result<TokenStream> {
+    let Ok(mut input) = parse2::<ItemStruct>(item.clone()) else {
+        return Ok(item);
+    };
+    if input.attrs.iter().any(|attr| attr.path().is_ident("repr"))
+        || !input.generics.params.is_empty()
+    {
+        return Ok(item);
+    }
+    let Fields::Named(named) = &mut input.fields else {
+        return Ok(item);
+    };
+    for field in named.named.iter_mut() {
+        if let Some(wire) = native_wire_type(&field.ty) {
+            field.ty = wire;
+        }
+    }
+    let mut derived = Vec::new();
+    for attr in &input.attrs {
+        if attr.path().is_ident("derive") {
+            let _ = attr.parse_nested_meta(|meta| {
+                if let Some(ident) = meta.path.get_ident() {
+                    derived.push(ident.to_string());
+                }
+                Ok(())
+            });
+        }
+    }
+    let missing: Vec<syn::Ident> = ["Clone", "Copy"]
+        .iter()
+        .filter(|name| !derived.iter().any(|have| have == *name))
+        .map(|name| syn::Ident::new(name, proc_macro2::Span::call_site()))
+        .collect();
+    input.attrs.push(syn::parse_quote!(#[repr(C)]));
+    if !missing.is_empty() {
+        input
+            .attrs
+            .push(syn::parse_quote!(#[derive(#(#missing),*)]));
+    }
+    Ok(quote! { #input })
+}
+
+/// A field's type as manifests and clients name it. A native scalar the
+/// macro lowered reads as the wire type written by hand would, `WireU64`
+/// and not its full path, so both spellings publish the same manifest.
+fn manifest_type_name(ty: &syn::Type) -> String {
+    let text = ty.to_token_stream().to_string().replace(' ', "");
+    match text.strip_prefix("::hopper::prelude::") {
+        Some(rest) => rest.to_owned(),
+        None => text,
+    }
+}
+
+/// The alignment-1 wire type of a native scalar, written as the path
+/// `::hopper::prelude::Wire*`, or `None` for any other type.
+fn native_wire_type(ty: &syn::Type) -> Option<syn::Type> {
+    let syn::Type::Path(type_path) = ty else {
+        return None;
+    };
+    if type_path.qself.is_some() || type_path.path.segments.len() != 1 {
+        return None;
+    }
+    let wire = match type_path.path.segments[0].ident.to_string().as_str() {
+        "bool" => quote! { ::hopper::prelude::WireBool },
+        "u16" => quote! { ::hopper::prelude::WireU16 },
+        "u32" => quote! { ::hopper::prelude::WireU32 },
+        "u64" => quote! { ::hopper::prelude::WireU64 },
+        "u128" => quote! { ::hopper::prelude::WireU128 },
+        "i16" => quote! { ::hopper::prelude::WireI16 },
+        "i32" => quote! { ::hopper::prelude::WireI32 },
+        "i64" => quote! { ::hopper::prelude::WireI64 },
+        "i128" => quote! { ::hopper::prelude::WireI128 },
+        _ => return None,
+    };
+    syn::parse2(wire).ok()
 }
 
 fn has_repr_c(attrs: &[Attribute]) -> bool {
@@ -3097,6 +3668,514 @@ mod layout_manifest_tests {
         assert!(
             !out.contains("HEADER_LENasu16"),
             "compact manifests must not assume the 16-byte header: {out}",
+        );
+    }
+}
+
+#[cfg(test)]
+mod declared_seeds_tests {
+    use super::*;
+
+    fn expanded(attr: TokenStream, item: TokenStream) -> String {
+        expand(attr, item).expect("expands").to_string()
+    }
+
+    fn refused(attr: TokenStream, item: TokenStream) -> String {
+        expand(attr, item)
+            .expect_err("the macro refuses this layout")
+            .to_string()
+    }
+
+    fn counter() -> TokenStream {
+        quote! {
+            #[derive(Clone, Copy)]
+            #[repr(C)]
+            pub struct Counter {
+                pub count: WireU64,
+            }
+        }
+    }
+
+    /// The stored seeds and the bump are a block of their own, after the
+    /// layout's fields. The layout struct does not contain them, so a
+    /// mutable borrow of it cannot reach them.
+    #[test]
+    fn stored_seeds_are_a_block_the_layout_struct_does_not_contain() {
+        let s = expanded(
+            quote! { version = 1, seeds = [SEED, authority: Address] },
+            counter(),
+        );
+        assert!(
+            s.contains("pub struct Counter { pub count : WireU64 , }"),
+            "the layout is its own fields"
+        );
+        assert!(
+            s.contains("pub struct CounterSeeds { pub authority : Address ,")
+                && s.contains("pub bump : u8 , }"),
+            "the seeds and the bump are the block"
+        );
+        assert!(
+            s.contains("unsafe impl :: hopper :: __runtime :: layout :: StoredSeeds for Counter")
+        );
+        // The bump is written with the seeds, by the creation that stores
+        // them, and not through the `#[bump]` field's writer.
+        assert!(!s.contains("layout :: StoredBump for Counter"), "{s}");
+        assert!(s.contains("type Seeds = CounterSeeds ;"));
+        assert!(s.contains(":: hopper :: __runtime :: layout :: SeedPart :: Fixed (SEED)"));
+        assert!(
+            s.contains("SeedPart :: Stored { offset : Counter :: SEEDS_OFFSET , len : :: core :: mem :: size_of :: < Address > () , }")
+        );
+        // The block follows the fields, and the account is all three parts.
+        assert!(s.contains(
+            "pub const SEEDS_OFFSET : usize = :: hopper :: hopper_core :: account :: HEADER_LEN + Self :: BODY_SIZE ;"
+        ));
+        assert!(s.contains(
+            "pub const LEN : usize = :: hopper :: hopper_core :: account :: HEADER_LEN + Self :: BODY_SIZE + Self :: SEEDS_LEN ;"
+        ));
+        assert!(s.contains(
+            "pub const CANONICAL_BUMP_ABS_OFFSET : u32 = (Self :: SEEDS_OFFSET + Self :: SEEDS_LEN - 1) as u32 ;"
+        ));
+        assert!(s.contains("pub const SEED_COUNT : usize = 2usize"));
+    }
+
+    /// Two stored seeds sit one after the other in the block, in the order
+    /// the address derives from them.
+    #[test]
+    fn a_second_stored_seed_follows_the_first() {
+        let s = expanded(
+            quote! { version = 1, seeds = [b"order", owner: Address, id: WireU64] },
+            quote! {
+                #[derive(Clone, Copy)]
+                #[repr(C)]
+                pub struct Order {
+                    pub amount: WireU64,
+                }
+            },
+        );
+        assert!(s.contains("pub struct OrderSeeds { pub owner : Address , pub id : WireU64 ,"));
+        assert!(s.contains(
+            "SeedPart :: Stored { offset : Order :: SEEDS_OFFSET + :: core :: mem :: size_of :: < Address > () , len : :: core :: mem :: size_of :: < WireU64 > () , }"
+        ));
+    }
+
+    /// Clients decode the stored seeds and the bump as the account's last
+    /// fields, which is where they are on the wire.
+    #[test]
+    fn clients_see_the_seeds_after_the_fields() {
+        let s = expanded(
+            quote! { version = 1, seeds = [SEED, authority: Address] },
+            counter(),
+        );
+        assert!(s.contains("const FIELD_COUNT : usize = 3usize ;"));
+        assert!(s.contains("[\"count\" , \"authority\" , \"bump\"]"));
+        assert!(s.contains("[\"WireU64\" , \"Address\" , \"u8\"]"));
+        assert!(s.contains(":: hopper :: hopper_schema :: FieldIntent :: PDASeed"));
+        assert!(s.contains(":: hopper :: hopper_schema :: FieldIntent :: Bump"));
+    }
+
+    /// Every layout that declares seeds carries one reserved discriminator,
+    /// which no compact layout may use. Layouts that declare seeds are told
+    /// apart by their fingerprints.
+    #[test]
+    fn seeded_layouts_share_a_discriminator_compact_layouts_cannot_take() {
+        let s = expanded(
+            quote! { version = 1, seeds = [SEED, authority: Address] },
+            counter(),
+        );
+        assert!(s.contains("pub const DISC : u8 = 93u8 ;"), "0x5D");
+
+        let chosen = refused(
+            quote! { discriminator = 1, version = 1, seeds = [SEED, authority: Address] },
+            counter(),
+        );
+        assert!(
+            chosen.contains("takes the reserved discriminator 0x5d"),
+            "{chosen}"
+        );
+
+        // A compact layout that asks for it compiles only in a build that
+        // has given the byte back, which is one where no layout may declare
+        // seeds. The refusal is a constant of the build.
+        let compact = expanded(quote! { compact, disc = 93 }, counter());
+        assert!(
+            compact
+                .contains("assert ! (! :: hopper :: __runtime :: layout :: SEEDED_DISC_RESERVED ,"),
+            "{compact}"
+        );
+        assert!(
+            compact.contains("discriminator 0x5d is reserved for layouts that declare"),
+            "{compact}"
+        );
+        assert!(compact.contains("legacy-disc-5d"), "{compact}");
+        // Any other discriminator is the compact layout's to choose.
+        let other = expanded(quote! { compact, disc = 92 }, counter());
+        assert!(!other.contains("SEEDED_DISC_RESERVED"), "{other}");
+        // And a layout that declares seeds needs the reservation.
+        assert!(
+            s.contains("assert ! (:: hopper :: __runtime :: layout :: SEEDED_DISC_RESERVED ,"),
+            "{s}"
+        );
+
+        // A layout with a header that declares no seeds may carry the byte,
+        // chosen or derived: its fingerprint is what tells it apart, and no
+        // typed view of it reaches past its own fields.
+        let unseeded = expanded(quote! { discriminator = 93, version = 1 }, counter());
+        assert!(
+            unseeded.contains("pub const DISC : u8 = 93u8 ;"),
+            "{unseeded}"
+        );
+        assert!(!unseeded.contains("SEEDED_DISC_RESERVED"), "{unseeded}");
+    }
+
+    /// Whether one set of seeds has one account is the layout's to say, and
+    /// part of its identity.
+    #[test]
+    fn any_bump_is_part_of_the_layout() {
+        let canonical = expanded(
+            quote! { version = 1, seeds = [SEED, authority: Address] },
+            counter(),
+        );
+        let any = expanded(
+            quote! { version = 1, seeds = [SEED, authority: Address], any_bump },
+            counter(),
+        );
+        assert!(canonical.contains("const CANONICAL_BUMP : bool = true ;"));
+        assert!(any.contains("const CANONICAL_BUMP : bool = false ;"));
+        // A migration reads it from the layout contract.
+        assert!(canonical.contains("const SEEDS_ANY_BUMP : bool = false ;"));
+        assert!(any.contains("const SEEDS_ANY_BUMP : bool = true ;"));
+        let anchor = |s: &str| {
+            let start = s.find("__HOPPER_LAYOUT_ID_ANCHOR_").expect("anchor");
+            s[start..start + 60].to_owned()
+        };
+        assert_ne!(anchor(&canonical), anchor(&any));
+
+        let alone = refused(quote! { version = 1, any_bump }, counter());
+        assert!(
+            alone.contains("`any_bump` goes with `seeds = [..]`"),
+            "{alone}"
+        );
+    }
+
+    /// The seeds are part of the layout's identity. Which seeds are stored,
+    /// under what names and types, is folded in here; the bytes of the
+    /// constants are folded in at compile time, where their values are
+    /// known, so the same bytes under another spelling are the same layout.
+    #[test]
+    fn the_seeds_are_part_of_the_fingerprint() {
+        let s = expanded(
+            quote! { version = 1, seeds = [SEED, authority: Address] },
+            counter(),
+        );
+        assert!(
+            s.contains("pub const LAYOUT_ID : [u8 ; 8] = :: hopper :: __runtime :: layout :: layout_id_with_seeds (")
+                && s.contains("< Self as :: hopper :: __runtime :: layout :: StoredSeeds > :: PARTS"),
+            "the id is finished from the evaluated seeds"
+        );
+        let anchor = |s: &str| {
+            let start = s.find("__HOPPER_LAYOUT_ID_ANCHOR_").expect("anchor");
+            s[start..start + 60].to_owned()
+        };
+        let respelled = expanded(
+            quote! { version = 1, seeds = [crate::SEED, authority: Address] },
+            counter(),
+        );
+        assert_eq!(anchor(&s), anchor(&respelled));
+        let renamed = expanded(
+            quote! { version = 1, seeds = [SEED, owner: Address] },
+            counter(),
+        );
+        assert_ne!(anchor(&s), anchor(&renamed));
+        let reordered = expanded(
+            quote! { version = 1, seeds = [authority: Address, SEED] },
+            counter(),
+        );
+        assert_ne!(anchor(&s), anchor(&reordered));
+    }
+
+    /// A layout that declares its seeds is given its header by `init` and by
+    /// nothing a handler can call, and tells generic code that it has seeds.
+    #[test]
+    fn a_seeded_layout_has_no_header_writer_to_call() {
+        let s = expanded(
+            quote! { version = 1, seeds = [SEED, authority: Address] },
+            counter(),
+        );
+        assert!(!s.contains("fn write_init_header"));
+        assert!(s.contains("pub fn __hopper_write_seeded_header"));
+        assert!(s.contains(
+            "const SEED_PARTS : & 'static [:: hopper :: __runtime :: layout :: SeedPart] ="
+        ));
+        assert!(s.contains(
+            "const SEED_BLOCK : (usize , usize) = (Counter :: SEEDS_OFFSET , Counter :: SEEDS_LEN) ;"
+        ));
+    }
+
+    #[test]
+    fn a_layout_without_seeds_keeps_the_fingerprint_it_had() {
+        // The framework counter's layout id, as its deployed accounts carry
+        // it. Declaring no seeds must leave it where it was.
+        let s = expanded(
+            quote! { discriminator = 1, version = 1 },
+            quote! {
+                #[derive(Clone, Copy)]
+                #[repr(C)]
+                pub struct Counter {
+                    #[bump]
+                    pub bump: u8,
+                    pub count: WireU64,
+                }
+            },
+        );
+        assert!(!s.contains("StoredSeeds"));
+        assert!(s.contains("__HOPPER_LAYOUT_ID_ANCHOR_COUNTER_93689A3DB15ED055"));
+        assert!(s.contains("pub fn write_init_header"));
+        assert!(s.contains(
+            "pub const LEN : usize = :: hopper :: hopper_core :: account :: HEADER_LEN + Self :: BODY_SIZE ;"
+        ));
+    }
+
+    #[test]
+    fn a_stored_seed_is_declared_once_and_is_not_also_a_field() {
+        let as_field = refused(
+            quote! { version = 1, seeds = [SEED, authority: Address] },
+            quote! {
+                #[derive(Clone, Copy)]
+                #[repr(C)]
+                pub struct Counter {
+                    pub authority: Address,
+                    pub count: WireU64,
+                }
+            },
+        );
+        assert!(
+            as_field.contains("Remove the field `authority`"),
+            "{as_field}"
+        );
+
+        let twice = refused(
+            quote! { version = 1, seeds = [authority: Address, authority: Address] },
+            counter(),
+        );
+        assert!(twice.contains("appears twice"), "{twice}");
+
+        let named_bump = refused(quote! { version = 1, seeds = [SEED, bump: u8] }, counter());
+        assert!(
+            named_bump.contains("is always stored with the seeds"),
+            "{named_bump}"
+        );
+    }
+
+    /// The seed block and its constants take three names. A field under one
+    /// of them is refused where it is written, not in the expansion.
+    #[test]
+    fn a_field_cannot_take_a_name_the_seed_block_uses() {
+        let with_field = |field: TokenStream| {
+            refused(
+                quote! { version = 1, seeds = [SEED, authority: Address] },
+                quote! {
+                    #[derive(Clone, Copy)]
+                    #[repr(C)]
+                    pub struct Counter {
+                        pub count: WireU64,
+                        #field
+                    }
+                },
+            )
+        };
+        let bump = with_field(quote! { pub bump: u8, });
+        assert!(
+            bump.contains("a field named `bump` would be a second one"),
+            "{bump}"
+        );
+        let seeds = with_field(quote! { pub seeds: WireU64, });
+        assert!(
+            seeds.contains("generates constants under the name `seeds`"),
+            "{seeds}"
+        );
+        let canonical = with_field(quote! { pub canonical_bump: u8, });
+        assert!(
+            canonical.contains("generates constants under the name `canonical_bump`"),
+            "{canonical}"
+        );
+        // A layout that declares no seeds keeps all three names.
+        let _ = expanded(
+            quote! { discriminator = 1, version = 1 },
+            quote! {
+                #[derive(Clone, Copy)]
+                #[repr(C)]
+                pub struct Plain {
+                    pub bump: u8,
+                    pub seeds: WireU64,
+                    pub canonical_bump: u8,
+                }
+            },
+        );
+    }
+
+    #[test]
+    fn declared_seeds_keep_the_bump_need_a_header_and_store_something() {
+        // The bump is in the block, where a handler cannot overwrite it.
+        let own_bump = refused(
+            quote! { version = 1, seeds = [SEED, authority: Address] },
+            quote! {
+                #[derive(Clone, Copy)]
+                #[repr(C)]
+                pub struct Counter {
+                    #[bump]
+                    pub bump: u8,
+                    pub count: WireU64,
+                }
+            },
+        );
+        assert!(
+            own_bump.contains("Remove this `#[bump]` field"),
+            "{own_bump}"
+        );
+
+        let compact = refused(
+            quote! { compact, disc = 1, seeds = [SEED, authority: Address] },
+            counter(),
+        );
+        assert!(compact.contains("needs the 16-byte header"), "{compact}");
+
+        let constant_only = refused(quote! { version = 1, seeds = [SEED] }, counter());
+        assert!(constant_only.contains("stores no seed"), "{constant_only}");
+
+        let malformed = expand(quote! { version = 1, seeds = SEED }, counter())
+            .expect_err("not a list")
+            .to_string();
+        assert!(!malformed.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod authored_layout_tests {
+    use super::*;
+
+    fn layout_id(expanded: &str) -> &str {
+        let start = expanded
+            .find("pub const LAYOUT_ID : [u8 ; 8] =")
+            .expect("a layout id");
+        let end = expanded[start..].find(';').expect("the id ends") + start;
+        &expanded[start..end]
+    }
+
+    /// A layout written as a plain struct gets what a zero-copy layout
+    /// needs, and it is the layout written out by hand: the same
+    /// fingerprint and the same manifest types.
+    #[test]
+    fn a_plain_struct_is_the_layout_written_out() {
+        let bare = expand(
+            quote! { discriminator = 3 },
+            quote! {
+                pub struct Tally {
+                    pub owner: Address,
+                    pub count: u64,
+                    pub open: bool,
+                    pub delta: i32,
+                    #[bump]
+                    pub bump: u8,
+                }
+            },
+        )
+        .expect("expands")
+        .to_string();
+        let written = expand(
+            quote! { discriminator = 3 },
+            quote! {
+                #[derive(Clone, Copy)]
+                #[repr(C)]
+                pub struct Tally {
+                    pub owner: Address,
+                    pub count: WireU64,
+                    pub open: WireBool,
+                    pub delta: WireI32,
+                    #[bump]
+                    pub bump: u8,
+                }
+            },
+        )
+        .expect("expands")
+        .to_string();
+        assert!(bare.contains("# [repr (C)]"), "{bare}");
+        assert!(bare.contains("# [derive (Clone , Copy)]"), "{bare}");
+        assert!(
+            bare.contains("pub count : :: hopper :: prelude :: WireU64"),
+            "{bare}"
+        );
+        assert!(
+            bare.contains("pub open : :: hopper :: prelude :: WireBool"),
+            "{bare}"
+        );
+        assert!(
+            bare.contains("pub delta : :: hopper :: prelude :: WireI32"),
+            "{bare}"
+        );
+        assert!(
+            bare.contains("pub bump : u8"),
+            "the bump byte stays a u8: {bare}"
+        );
+        assert_eq!(layout_id(&bare), layout_id(&written));
+        for name in ["\"WireU64\"", "\"WireBool\"", "\"WireI32\"", "\"Address\""] {
+            assert!(bare.contains(name), "manifest type {name}: {bare}");
+        }
+        assert!(!bare.contains("\"::hopper::prelude::WireU64\""), "{bare}");
+    }
+
+    /// A derive already written below the attribute is not repeated, and a
+    /// struct that writes its own `#[repr(..)]` is taken as written.
+    #[test]
+    fn what_the_author_wrote_is_kept() {
+        let partial = expand(
+            quote! { discriminator = 3 },
+            quote! {
+                #[derive(Clone)]
+                pub struct Tally {
+                    pub count: u64,
+                }
+            },
+        )
+        .expect("expands")
+        .to_string();
+        assert!(partial.contains("# [derive (Copy)]"), "{partial}");
+        assert!(!partial.contains("# [derive (Clone , Copy)]"), "{partial}");
+
+        let written = expand(
+            quote! { discriminator = 3 },
+            quote! {
+                #[derive(Clone, Copy)]
+                #[repr(C)]
+                pub struct Tally {
+                    pub count: WireU64,
+                }
+            },
+        )
+        .expect("expands")
+        .to_string();
+        assert!(
+            !written.contains(":: hopper :: prelude :: WireU64"),
+            "{written}"
+        );
+    }
+
+    /// A stored seed written as a native integer is stored as its wire
+    /// type.
+    #[test]
+    fn a_native_stored_seed_is_lowered() {
+        let s = expand(
+            quote! { seeds = [b"order", id: u64] },
+            quote! {
+                pub struct Order {
+                    pub total: u64,
+                }
+            },
+        )
+        .expect("expands")
+        .to_string();
+        assert!(
+            s.contains("pub id : :: hopper :: prelude :: WireU64"),
+            "{s}"
         );
     }
 }

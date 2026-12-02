@@ -34,7 +34,7 @@ fn backing(len: usize) -> Backing {
             is_signer: 1,
             is_writable: 1,
             executable: 0,
-            resize_delta: len as u32,
+            resize_delta: 0,
             address: Address::new_from_array([7; 32]),
             owner: Address::new_from_array([0xA1; 32]),
             lamports: 1_000,

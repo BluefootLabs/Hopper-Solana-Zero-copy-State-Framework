@@ -12,6 +12,10 @@
 //! - An `INVARIANT_TABLE: &[(&str, &str)]` slice that links each variant to
 //!   the named invariant that produces it, allowing clients to display the
 //!   declared check name alongside the numeric code.
+//! - An `ERROR_DESCRIPTORS: &[ErrorDescriptor]` slice, one manifest row per
+//!   variant: name, code, invariant and message. The message is the
+//!   variant's `#[msg("...")]` when it has one, its doc comment otherwise.
+//!   `hopper::program_manifest! { errors = [VaultError] }` publishes it.
 //!
 //! ## Design notes
 //!
@@ -60,6 +64,7 @@ pub fn expand(_attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream>
     let mut variant_codes = Vec::with_capacity(input.variants.len());
     let mut variant_code_values = Vec::with_capacity(input.variants.len());
     let mut variant_invariants = Vec::with_capacity(input.variants.len());
+    let mut variant_messages = Vec::with_capacity(input.variants.len());
 
     for v in &input.variants {
         let vname = v.ident.clone();
@@ -114,6 +119,7 @@ pub fn expand(_attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream>
         variant_codes.push(LitInt::new(&code.to_string(), input.ident.span()));
         variant_code_values.push(code);
         variant_invariants.push(LitStr::new(&invariant_name, input.ident.span()));
+        variant_messages.push(LitStr::new(&variant_message(v)?, input.ident.span()));
     }
 
     // Build a cleaned enum that strips #[invariant] attrs (those are
@@ -223,6 +229,19 @@ pub fn expand(_attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream>
             pub const INVARIANT_TABLE: &'static [(&'static str, &'static str)] = &[
                 #( (#variant_names, #variant_invariants) ),*
             ];
+
+            /// One manifest row per variant: name, code, the invariant it
+            /// reports and its message. List the enum under `errors = [..]`
+            /// in `hopper::program_manifest!` and the rows reach the
+            /// manifest, the Anchor IDL projection and generated clients.
+            pub const ERROR_DESCRIPTORS: &'static [::hopper::hopper_schema::ErrorDescriptor] = &[
+                #( ::hopper::hopper_schema::ErrorDescriptor {
+                    name: #variant_names,
+                    code: #variant_codes,
+                    invariant: #variant_invariants,
+                    doc: #variant_messages,
+                } ),*
+            ];
         }
 
         impl ::core::convert::From<#enum_name> for u32 {
@@ -251,9 +270,40 @@ pub fn expand(_attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream>
 
 fn strip_invariant_attrs(mut e: ItemEnum) -> ItemEnum {
     for v in &mut e.variants {
-        v.attrs.retain(|a| !a.path().is_ident("invariant"));
+        v.attrs
+            .retain(|a| !a.path().is_ident("invariant") && !a.path().is_ident("msg"));
     }
     e
+}
+
+/// The message a client shows for a variant: `#[msg("...")]` when present,
+/// the doc comment joined into one line otherwise, empty when neither.
+fn variant_message(v: &syn::Variant) -> syn::Result<String> {
+    for a in &v.attrs {
+        if a.path().is_ident("msg") {
+            return Ok(a.parse_args::<LitStr>()?.value());
+        }
+    }
+    let mut lines = Vec::new();
+    for a in &v.attrs {
+        if !a.path().is_ident("doc") {
+            continue;
+        }
+        if let Ok(nv) = a.meta.require_name_value() {
+            if let syn::Expr::Lit(syn::ExprLit {
+                lit: syn::Lit::Str(text),
+                ..
+            }) = &nv.value
+            {
+                let line = text.value();
+                let line = line.trim();
+                if !line.is_empty() {
+                    lines.push(line.to_owned());
+                }
+            }
+        }
+    }
+    Ok(lines.join(" "))
 }
 
 /// Whether a code lands in a page the framework's own refusals use
@@ -302,6 +352,45 @@ mod reserved_code_tests {
                 "{code:#x}"
             );
         }
+    }
+
+    #[test]
+    fn each_variant_gets_a_manifest_row_with_its_message() {
+        let item = quote! {
+            pub enum VaultError {
+                /// The vault holds
+                /// less than the request.
+                #[invariant = "balance_covers_withdrawal"]
+                InsufficientBalance = 6000,
+                #[msg("Only the vault authority may do this")]
+                Unauthorized = 6001,
+                Paused = 6002,
+            }
+        };
+        let out = expand(proc_macro2::TokenStream::new(), item)
+            .expect("expands")
+            .to_string();
+        assert!(out.contains("ERROR_DESCRIPTORS"), "{out}");
+        assert!(
+            out.contains(
+                "name : \"InsufficientBalance\" , code : 6000 , invariant : \
+                 \"balance_covers_withdrawal\" , doc : \"The vault holds less than the request.\""
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "name : \"Unauthorized\" , code : 6001 , invariant : \"\" , doc : \
+                 \"Only the vault authority may do this\""
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("name : \"Paused\" , code : 6002 , invariant : \"\" , doc : \"\""),
+            "{out}"
+        );
+        // `#[msg]` is Hopper's to read; rustc never sees it.
+        assert!(!out.contains("# [msg"), "{out}");
     }
 
     #[test]

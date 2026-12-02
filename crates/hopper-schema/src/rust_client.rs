@@ -146,6 +146,81 @@ impl<'a> fmt::Display for RsClientGen<'a> {
             writeln!(f, "    }}")?;
             writeln!(f, "}}")?;
             writeln!(f)?;
+            writeln!(
+                f,
+                "/// The limits a version 1 transaction states in its message header."
+            )?;
+            writeln!(f, "#[derive(Clone, Copy, Debug, PartialEq, Eq)]")?;
+            writeln!(f, "pub struct V1Limits {{")?;
+            writeln!(f, "    pub compute_unit_limit: u32,")?;
+            writeln!(f, "    pub loaded_accounts_data_size_limit: u32,")?;
+            writeln!(f, "}}")?;
+            writeln!(f)?;
+            writeln!(f, "/// Header limits for a version 1 transaction.")?;
+            writeln!(f, "///")?;
+            writeln!(
+                f,
+                "/// A version 1 message carries its limits in the header. A limit that is"
+            )?;
+            writeln!(
+                f,
+                "/// left out is zero, not a default, and a ComputeBudget instruction does"
+            )?;
+            writeln!(
+                f,
+                "/// not change it, so a transaction without both limits fails."
+            )?;
+            writeln!(f, "///")?;
+            writeln!(
+                f,
+                "/// `cu_limits` has one entry per instruction: the `*_CU_LIMIT` constants"
+            )?;
+            writeln!(
+                f,
+                "/// below, plus what any other instruction in the transaction needs."
+            )?;
+            writeln!(
+                f,
+                "/// `account_data_lengths` has the data length of every account the"
+            )?;
+            writeln!(
+                f,
+                "/// transaction loads: each account key once, programs included, and the"
+            )?;
+            writeln!(
+                f,
+                "/// program data account of each upgradeable program. The runtime counts"
+            )?;
+            writeln!(
+                f,
+                "/// 64 bytes on top of each. Ask the RPC node for the lengths; they are"
+            )?;
+            writeln!(f, "/// not in the program's manifest.")?;
+            writeln!(
+                f,
+                "pub fn v1_limits(cu_limits: &[u32], account_data_lengths: &[usize]) -> V1Limits {{"
+            )?;
+            writeln!(
+                f,
+                "    let units: u64 = cu_limits.iter().map(|limit| u64::from(*limit)).sum();"
+            )?;
+            writeln!(f, "    let loaded: u64 = account_data_lengths")?;
+            writeln!(f, "        .iter()")?;
+            writeln!(f, "        .map(|length| *length as u64 + 64)")?;
+            writeln!(f, "        .sum();")?;
+            writeln!(f, "    V1Limits {{")?;
+            writeln!(
+                f,
+                "        compute_unit_limit: units.min({}) as u32,",
+                crate::MAX_COMPUTE_UNIT_LIMIT
+            )?;
+            writeln!(
+                f,
+                "        loaded_accounts_data_size_limit: loaded.min(64 * 1024 * 1024) as u32,"
+            )?;
+            writeln!(f, "    }}")?;
+            writeln!(f, "}}")?;
+            writeln!(f)?;
         }
         writeln!(f, "/// Shared error type for every decoder in this module.")?;
         writeln!(f, "#[derive(Clone, Copy, Debug, PartialEq, Eq)]")?;
@@ -807,7 +882,8 @@ fn write_instruction_builder(
     // instructions keep the exact output used without compute-budget metadata. The requested limit is
     // the published bound + 10% margin (clamped at the 1.4M runtime cap);
     // the margin only raises the limit, so an honest estimate stays safe.
-    if let Some(budget) = ix.cu_budget_with_margin() {
+    if let (Some(budget), Some(request)) = (ix.cu_budget_with_margin(), ix.cu_budget_with_request())
+    {
         writeln!(
             f,
             "/// Measured CU upper bound for `{}` (author-published, conservative).",
@@ -821,14 +897,43 @@ fn write_instruction_builder(
         writeln!(f)?;
         writeln!(
             f,
-            "/// Like [`{}_ix`], but prepended with a `SetComputeUnitLimit({})`",
-            snake, budget
+            "/// Compute units to request for `{}`: the measured bound plus a 10%",
+            snake
         )?;
         writeln!(
             f,
-            "/// (estimate + 10% margin) so the transaction requests only the CU"
+            "/// margin. A version 1 transaction states this in its header (see"
         )?;
-        writeln!(f, "/// the instruction was measured to need.")?;
+        writeln!(f, "/// [`v1_limits`]).")?;
+        writeln!(f, "pub const {}_CU_LIMIT: u32 = {};", upper, budget)?;
+        writeln!(f)?;
+        writeln!(
+            f,
+            "/// Like [`{}_ix`], but prepended with a `SetComputeUnitLimit({})`",
+            snake, request
+        )?;
+        writeln!(
+            f,
+            "/// (estimate + 10% margin + the 150 units that instruction itself"
+        )?;
+        writeln!(
+            f,
+            "/// costs) so the transaction requests only the CU it needs."
+        )?;
+        writeln!(f, "///")?;
+        writeln!(
+            f,
+            "/// For legacy and version 0 transactions. A version 1 transaction"
+        )?;
+        writeln!(
+            f,
+            "/// ignores this instruction and runs with the limits in its header,"
+        )?;
+        writeln!(
+            f,
+            "/// so use [`{}_CU_LIMIT`] with [`v1_limits`] there.",
+            upper
+        )?;
         writeln!(f, "pub fn {}_ix_with_budget(", snake)?;
         writeln!(f, "    program_id: &Pubkey,")?;
         writeln!(f, "    accounts: &{}Accounts,", pascal)?;
@@ -845,7 +950,7 @@ fn write_instruction_builder(
             }
         )?;
         writeln!(f, "    {}[", if dynamic { "Ok(" } else { "" })?;
-        writeln!(f, "        set_compute_unit_limit_ix({}),", budget)?;
+        writeln!(f, "        set_compute_unit_limit_ix({}),", request)?;
         if ix.args.is_empty() {
             writeln!(f, "        {}_ix(program_id, accounts),", snake)?;
         } else {
@@ -1322,6 +1427,7 @@ mod tests {
             },
         ];
         static DEPOSIT: InstructionDescriptor = InstructionDescriptor {
+            returns: None,
             name: "deposit",
             tag: 0,
             discriminator: &[0],
@@ -1355,6 +1461,7 @@ mod tests {
         static POLICIES: &[PolicyDescriptor] = &[];
 
         ProgramManifest {
+            errors: &[],
             name: "vault_program",
             version: "0.1.0",
             description: "test",
@@ -1388,6 +1495,7 @@ mod tests {
             fields: FIELDS,
         }];
         ProgramManifest {
+            errors: &[],
             name: "compact_program",
             version: "0.1.0",
             description: "test",
@@ -1409,6 +1517,7 @@ mod tests {
             ..fixed.layouts[0]
         };
         ProgramManifest {
+            errors: &[],
             layouts: alloc::boxed::Box::leak(alloc::boxed::Box::new([dynamic_layout])),
             ..fixed
         }
@@ -1605,6 +1714,7 @@ mod tests {
 
     fn wr_manifest(strict: bool) -> ProgramManifest {
         static STRICT_IX: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             name: "deposit",
             tag: 0,
             discriminator: &[0],
@@ -1622,6 +1732,7 @@ mod tests {
             cu_estimate: 0,
         }];
         static LOOSE_IX: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             name: "deposit",
             tag: 0,
             discriminator: &[0],
@@ -1639,6 +1750,7 @@ mod tests {
             cu_estimate: 0,
         }];
         ProgramManifest {
+            errors: &[],
             name: "vault_program",
             version: "0.1.0",
             description: "test",
@@ -1674,6 +1786,7 @@ mod tests {
 
     fn cu_manifest(with_estimate: bool) -> ProgramManifest {
         static CU_IX_SET: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             name: "deposit",
             tag: 0,
             discriminator: &[0],
@@ -1691,6 +1804,7 @@ mod tests {
             cu_estimate: 10_000,
         }];
         ProgramManifest {
+            errors: &[],
             name: "vault_program",
             version: "0.1.0",
             description: "test",
@@ -1720,8 +1834,26 @@ mod tests {
         assert!(out.contains("pub const DEPOSIT_CU_ESTIMATE: u32 = 10000;"));
         // ...and the companion prepends SetComputeUnitLimit(estimate + 10%).
         assert!(out.contains("pub fn deposit_ix_with_budget("));
-        assert!(out.contains("set_compute_unit_limit_ix(11000),"));
+        assert!(out.contains("set_compute_unit_limit_ix(11150),"));
         assert!(out.contains("deposit_ix(program_id, accounts),"));
+    }
+
+    /// The same two facts for a Rust caller building a version 1 message.
+    #[test]
+    fn rs_cu_estimate_also_states_what_a_v1_header_needs() {
+        let out = RsClientGen(&cu_manifest(true)).to_string();
+        assert!(out.contains("pub const DEPOSIT_CU_LIMIT: u32 = 11000;"));
+        assert!(out.contains("pub struct V1Limits {"));
+        assert!(out.contains(
+            "pub fn v1_limits(cu_limits: &[u32], account_data_lengths: &[usize]) -> V1Limits {"
+        ));
+        assert!(out.contains("compute_unit_limit: units.min(1400000) as u32,"));
+        assert!(out.contains(".map(|length| *length as u64 + 64)"));
+        assert!(out.contains("so use [`DEPOSIT_CU_LIMIT`] with [`v1_limits`] there."));
+
+        let unmeasured = RsClientGen(&wr_manifest(false)).to_string();
+        assert!(!unmeasured.contains("CU_LIMIT"));
+        assert!(!unmeasured.contains("v1_limits"));
     }
 
     #[test]

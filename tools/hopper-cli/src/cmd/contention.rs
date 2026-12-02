@@ -355,6 +355,7 @@ mod tests {
 
     fn descriptor(name: &'static str, mutation_complete: bool) -> InstructionDescriptor {
         InstructionDescriptor {
+            returns: None,
             name,
             tag: 1,
             discriminator: &[1],
@@ -379,6 +380,7 @@ mod tests {
 
     fn manifest(instructions: &'static [InstructionDescriptor]) -> ProgramManifest {
         ProgramManifest {
+            errors: &[],
             name: "p",
             version: "1.0.0",
             description: "",

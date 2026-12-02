@@ -13,6 +13,14 @@ use hopper_runtime::{AccountView, ProgramResult};
 
 pub use hopper_solana::constants::ATA_PROGRAM_ID;
 
+/// The associated token account program, for
+/// `Program<'info, AssociatedTokenId>`.
+pub struct AssociatedTokenId;
+
+impl hopper_runtime::ProgramId for AssociatedTokenId {
+    const ID: hopper_runtime::Address = ATA_PROGRAM_ID;
+}
+
 pub use hopper_solana::ata::{
     derive_ata, derive_ata_2022, derive_ata_for_program, verify_ata, verify_ata_2022,
     verify_ata_any,

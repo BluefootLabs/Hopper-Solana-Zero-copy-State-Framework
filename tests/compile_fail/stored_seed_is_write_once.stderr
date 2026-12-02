@@ -1,0 +1,11 @@
+error[E0594]: cannot assign to data in a `&` reference
+  --> tests/compile_fail/stored_seed_is_write_once.rs:34:9
+   |
+34 |         ctx.accounts.counter.seeds()?.authority = *ctx.accounts.next.address();
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign
+
+error[E0594]: cannot assign to data in a `&` reference
+  --> tests/compile_fail/stored_seed_is_write_once.rs:35:9
+   |
+35 |         ctx.accounts.counter.seeds()?.bump = 0;
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign
