@@ -184,6 +184,50 @@ pub fn read_return_exact<T: Pod>(expected_program: &Address) -> Result<T, Progra
     Ok(value)
 }
 
+/// An integer a program hands back as its little-endian bytes.
+///
+/// The native integers wider than a byte are not [`Pod`]: a value read in
+/// place would need their alignment. A returned value is copied out of the
+/// return channel, so it is read as bytes and rebuilt. This is the reading
+/// side of a handler that returns `Result<u64, ProgramError>`.
+pub trait LeReturn: Sized + Copy {
+    #[doc(hidden)]
+    type Bytes: Pod;
+    #[doc(hidden)]
+    fn from_le(bytes: Self::Bytes) -> Self;
+}
+
+macro_rules! le_return {
+    ($($ty:ty),* $(,)?) => {$(
+        impl LeReturn for $ty {
+            type Bytes = [u8; core::mem::size_of::<$ty>()];
+            #[inline(always)]
+            fn from_le(bytes: Self::Bytes) -> Self {
+                <$ty>::from_le_bytes(bytes)
+            }
+        }
+    )*};
+}
+le_return!(u16, u32, u64, u128, i16, i32, i64, i128);
+
+/// [`read_return_exact`] for a native integer: the expected program must
+/// have set exactly `size_of::<T>()` bytes.
+#[inline]
+pub fn read_return_le<T: LeReturn>(expected_program: &Address) -> Result<T, ProgramError> {
+    read_return_exact::<T::Bytes>(expected_program).map(T::from_le)
+}
+
+/// [`read_return_exact`] for a `bool`: the expected program must have set
+/// one byte, and the byte must be 0 or 1.
+#[inline]
+pub fn read_return_bool(expected_program: &Address) -> Result<bool, ProgramError> {
+    match read_return_exact::<[u8; 1]>(expected_program)? {
+        [0] => Ok(false),
+        [1] => Ok(true),
+        _ => Err(ProgramError::InvalidAccountData),
+    }
+}
+
 /// Read return data from the most recent CPI.
 ///
 /// The 1 KiB snapshot buffer is *not* zero-filled before the syscall, the

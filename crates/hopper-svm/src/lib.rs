@@ -162,10 +162,9 @@ impl BackingAccount {
                 is_signer: account.is_signer as u8,
                 is_writable: account.is_writable as u8,
                 executable: account.executable as u8,
-                // The slot holds the entry-time data length that bounds
-                // realloc growth, as Hopper's entrypoint parsers set it. A
-                // zero here would cap every account at 10 KiB total.
-                resize_delta: (account.data.len() as u32).to_le(),
+                // Zero, as the loader writes it: the entry-time length is
+                // recorded the first time the length can change.
+                resize_delta: 0,
                 address: to_native_address(&account.address),
                 owner: to_native_address(&account.owner),
                 lamports: account.lamports,

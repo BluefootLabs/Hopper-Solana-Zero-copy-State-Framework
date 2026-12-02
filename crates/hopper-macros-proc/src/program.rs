@@ -27,7 +27,7 @@ use quote::{format_ident, quote, ToTokens};
 use syn::{
     parse2, punctuated::Punctuated, spanned::Spanned, Attribute, Expr, ExprLit, FnArg,
     GenericArgument, Ident, Item, ItemFn, ItemMod, Lit, Meta, Pat, Path, PathArguments, Result,
-    Token, Type, TypePath,
+    ReturnType, Token, Type, TypePath,
 };
 
 /// A discovered instruction handler.
@@ -57,6 +57,10 @@ struct Handler {
     /// Maximum ordered account suffix accepted by this handler.
     remaining_accounts_max: Option<Expr>,
     instruction_policy: InstructionPolicyArgs,
+    /// `T` for a handler declared `-> Result<T, ..>` with a `T` other than
+    /// `()`. The dispatcher publishes the `Ok` value as return data and the
+    /// manifest row names the type.
+    returns: Option<Type>,
 }
 
 #[derive(Default)]
@@ -210,12 +214,39 @@ impl HandlerModifiers {
 ///   the decoder would be asked for more than exist.
 /// - `ctx_args` defaults to `0`, preserving the legacy behavior where
 ///   dispatch calls `bind(ctx)?` on argument-free context specs.
+///
+/// `cu = N` publishes the compute units the author measured for the
+/// instruction. It becomes the manifest row's `cu_estimate`, from which
+/// generated clients take the limit a transaction requests. Nothing is
+/// published without it.
 #[derive(Default, Clone, Copy, Debug)]
 struct InstructionPolicyArgs {
     unsafe_memory: bool,
     skip_token_checks: bool,
     allow_arbitrary_cpi: bool,
     ctx_args: u8,
+    /// Whether `ctx_args` was written. Left out, the context takes the
+    /// leading arguments it declared: see [`Handler::infers_ctx_args`].
+    ctx_args_given: bool,
+    cu: u32,
+}
+
+impl Handler {
+    /// Whether the context works out for itself how many of this handler's
+    /// arguments it takes: a typed context, a handler with values, and no
+    /// `ctx_args` written. The handler then hands the context references to
+    /// all of them and the context's binder keeps the leading ones it
+    /// declared with `#[instruction(..)]`. The binder is implemented for up
+    /// to twelve values; a longer handler keeps the stated count, which is
+    /// zero when nothing is written.
+    fn infers_ctx_args(&self) -> bool {
+        const MAX_INFERRED_ARGS: usize = 12;
+        matches!(self.binding, ContextBinding::Typed { .. })
+            && !self.arg_types.is_empty()
+            && self.arg_types.len() <= MAX_INFERRED_ARGS
+            && !self.instruction_policy.ctx_args_given
+            && self.instruction_policy.ctx_args == 0
+    }
 }
 
 pub(crate) enum SourceReport {
@@ -283,7 +314,7 @@ pub(crate) fn expand_program(
                     let position = handler
                         .arg_names
                         .iter()
-                        .position(|n| form.name == n)
+                        .position(|n| wire_arg_name(&form.name) == *n)
                         .ok_or_else(|| {
                             syn::Error::new(
                                 form.name.span(),
@@ -499,20 +530,43 @@ pub(crate) fn expand_program(
             Ok::<_, syn::Error>((h.discriminator.clone(), helper, item))
         })
         .collect::<Result<_>>()?;
+    // A program with one instruction has no second frame to keep apart, so
+    // its helper folds into the entrypoint and the call, the return and the
+    // argument moves between them go away. With more instructions each
+    // helper stays its own frame: inlining them all would merge every
+    // handler's stack into the entrypoint's.
+    let exact_inline = if handlers.len() == 1 {
+        quote! { #[inline(always)] }
+    } else {
+        quote! { #[inline(never)] }
+    };
     let exact_helpers: Vec<Item> = if tiny {
         handlers
             .iter()
             .map(|h| {
                 let helper = format_ident!("__hopper_dispatch_{}", h.fn_name);
                 let exact = format_ident!("__hopper_exact_{}", h.fn_name);
+                let floor = exact_account_floor(h);
                 syn::parse2(quote! {
+                    #exact_inline
+                    /// # Safety
+                    ///
+                    /// `accounts` holds at least this instruction's
+                    /// required accounts and `data` is not empty. The
+                    /// count-exact entrypoint dispatches on `data[0]` and
+                    /// tests the loader's count before it calls here.
                     #[doc(hidden)]
-                    #[inline(never)]
-                    pub(crate) fn #exact(
-                        ctx: &mut ::hopper::prelude::Context<'_>,
-                        data: &[u8],
+                    pub(crate) unsafe fn #exact<'a>(
+                        program_id: &'a ::hopper::__runtime::Address,
+                        accounts: &'a [::hopper::__runtime::AccountView<'a>],
+                        data: &'a [u8],
                     ) -> u64 {
-                        match #helper(ctx, data) {
+                        // SAFETY: the caller's contract, restated for the
+                        // optimizer so the binder's count test and the
+                        // argument decoder's length test fold away.
+                        unsafe { ::hopper::__runtime::assume_entry_checked(accounts, #floor, data) };
+                        let mut ctx = ::hopper::prelude::Context::new(program_id, accounts, data);
+                        match #helper(&mut ctx, data) {
                             ::core::result::Result::Ok(()) => ::hopper::__runtime::__hopper_native::SUCCESS,
                             ::core::result::Result::Err(error) => ::hopper::__runtime::entry_refusal(error),
                         }
@@ -704,7 +758,15 @@ pub(crate) fn expand_program(
         let unsafe_memory = handler.instruction_policy.unsafe_memory;
         let skip_token_checks = handler.instruction_policy.skip_token_checks;
         let allow_arbitrary_cpi = handler.instruction_policy.allow_arbitrary_cpi;
-        let ctx_args = handler.instruction_policy.ctx_args;
+        let ctx_args = match &handler.binding {
+            ContextBinding::Typed { spec } if handler.infers_ctx_args() => {
+                quote! { <#spec>::CONTEXT_ARGS.len() as u8 }
+            }
+            _ => {
+                let stated = handler.instruction_policy.ctx_args;
+                quote! { #stated }
+            }
+        };
         items.push(syn::parse_quote! {
             #[allow(non_upper_case_globals, dead_code)]
             pub const #const_name: ::hopper::__runtime::HopperInstructionPolicy =
@@ -770,8 +832,8 @@ pub(crate) fn expand_program(
     //
     // Columns the macro cannot know are never fabricated: `args` sizes
     // come from a fixed wire-size table (`0` = unknown), `capabilities`
-    // / `policy_pack` stay empty, and `cu_estimate` stays `0` (see the
-    // field's contract in hopper-schema).
+    // / `policy_pack` stay empty, and `cu_estimate` is the handler's
+    // `cu = N` when it states one and `0` otherwise.
     let mut instruction_rows: Vec<TokenStream> = Vec::new();
     let mut address_visitors = Vec::new();
     for handler in &handlers {
@@ -845,15 +907,27 @@ pub(crate) fn expand_program(
         // at const-eval so reordering `(b, a)` in a handler cannot make the
         // runtime authorize one cell while an independent verifier resolves
         // another.
+        // A handler that states `ctx_args` hands the context exactly that
+        // many. One that leaves it out hands over all of its arguments, and
+        // the context's are the leading ones.
+        let inferred = handler.infers_ctx_args();
         let ctx_args = handler.instruction_policy.ctx_args as usize;
-        let bound_arg_names = &handler.arg_names[..ctx_args];
+        let bound_arg_names = if inferred {
+            &handler.arg_names[..]
+        } else {
+            &handler.arg_names[..ctx_args]
+        };
         items.push(syn::parse_quote! {
             const _: () = {
                 let __context_args = #spec::CONTEXT_ARGS;
                 let __handler_args: &[&str] = &[#(#bound_arg_names),*];
                 assert!(
-                    __context_args.len() == __handler_args.len(),
-                    "ctx_args must equal the typed context's declared instruction-argument count",
+                    if #inferred {
+                        __context_args.len() <= __handler_args.len()
+                    } else {
+                        __context_args.len() == __handler_args.len()
+                    },
+                    "the context declares instruction arguments with `#[instruction(..)]` that the handler does not hand it: they have to be the handler's first arguments, and a stated `ctx_args = K` has to be how many the context declares",
                 );
                 let mut __i = 0usize;
                 while __i < __context_args.len() {
@@ -909,9 +983,43 @@ pub(crate) fn expand_program(
         // context with a mutable account), while a receipt is actually
         // emitted iff the author put `#[receipt]` on this handler.
         let receipt_flag = handler.receipt;
+        let cu_estimate = proc_macro2::Literal::u32_unsuffixed(handler.instruction_policy.cu);
+
+        // The returned type's byte size is its in-memory size: a native
+        // integer goes out little-endian and every other returnable type is
+        // a padding-free wire value. The size is evaluated in the program
+        // crate, so an alias or a user struct publishes its real size.
+        let returns_row = match &handler.returns {
+            Some(ty) => {
+                let canonical = ty.to_token_stream().to_string().replace(' ', "");
+                let canonical = if canonical == "::hopper::prelude::Address" {
+                    "Pubkey"
+                } else {
+                    canonical.as_str()
+                };
+                quote! {
+                    ::core::option::Option::Some(::hopper::hopper_schema::ArgDescriptor {
+                        name: "",
+                        canonical_type: #canonical,
+                        size: {
+                            let size = ::core::mem::size_of::<#ty>();
+                            assert!(
+                                size != 0 && size <= 1024,
+                                "a handler's return value must be between 1 and 1,024 bytes, \
+                                 the limits of Solana's return data"
+                            );
+                            size as u16
+                        },
+                        encoding: ::hopper::hopper_schema::ArgEncoding::Fixed,
+                    })
+                }
+            }
+            None => quote! { ::core::option::Option::None },
+        };
 
         instruction_rows.push(quote! {
             ::hopper::hopper_schema::InstructionDescriptor {
+                returns: #returns_row,
                 name: #fn_name_str,
                 tag: #tag_byte,
                 discriminator: &[#(#discriminator),*],
@@ -926,7 +1034,7 @@ pub(crate) fn expand_program(
                 parametric_write_ranges: #spec::PARAMETRIC_WRITE_RANGES,
                 mutation_complete: #spec::MUTATION_COMPLETE,
                 lamport_accounts: #spec::LAMPORT_ACCOUNTS,
-                cu_estimate: 0,
+                cu_estimate: #cu_estimate,
             }
         });
     }
@@ -954,7 +1062,8 @@ pub(crate) fn expand_program(
         /// `&mut Context<'_>` handlers publish no row (their shape is
         /// opaque); multi-byte discriminators publish byte 0 as legacy `tag`
         /// and the complete prefix as `discriminator`;
-        /// `cu_estimate` stays 0 (never fabricated).
+        /// `cu_estimate` is the handler's `cu = N`, or 0 when it states
+        /// none (never fabricated).
         #[doc(hidden)]
         #[allow(dead_code)]
         pub static __HOPPER_INSTRUCTION_DESCRIPTORS:
@@ -1044,14 +1153,22 @@ pub(crate) fn expand_program(
                 /// The event sink's count-exact entry helper: the entry
                 /// code, as the per-instruction `__hopper_exact_*` helpers
                 /// return it.
+                ///
+                /// # Safety
+                ///
+                /// None beyond a valid `ctx`: the sink has no account
+                /// floor. It is `unsafe` so the entrypoint calls every
+                /// helper the same way.
                 #[doc(hidden)]
                 #[inline(never)]
                 #[allow(dead_code)]
-                pub(crate) fn __hopper_exact_event_sink(
-                    ctx: &mut ::hopper::prelude::Context<'_>,
-                    data: &[u8],
+                pub(crate) unsafe fn __hopper_exact_event_sink<'a>(
+                    program_id: &'a ::hopper::__runtime::Address,
+                    accounts: &'a [::hopper::__runtime::AccountView<'a>],
+                    data: &'a [u8],
                 ) -> u64 {
-                    match __hopper_dispatch_event_sink(ctx, data) {
+                    let mut ctx = ::hopper::prelude::Context::new(program_id, accounts, data);
+                    match __hopper_dispatch_event_sink(&mut ctx, data) {
                         ::core::result::Result::Ok(()) => ::hopper::__runtime::__hopper_native::SUCCESS,
                         ::core::result::Result::Err(error) => ::hopper::__runtime::entry_refusal(error),
                     }
@@ -1152,7 +1269,8 @@ pub(crate) fn expand_program(
                     (ContextBinding::Typed { spec }, None) => quote! { <#spec>::ACCOUNT_COUNT },
                     (ContextBinding::Raw, _) => raw_bound.clone(),
                 };
-                quote! { (#disc, #bound, #program_mod::#helper) }
+                let floor = exact_account_floor(h);
+                quote! { (#disc, #floor, #bound, #program_mod::#helper) }
             })
             .collect();
         if event_sink_live {
@@ -1161,7 +1279,7 @@ pub(crate) fn expand_program(
             // the unknown-discriminator refusal, exactly what the collapsed
             // sink would have returned, without a compare on every entry.
             arms.push(quote! {
-                (0xE0u8 if #program_mod::__HOPPER_EVENT_CPI_ENABLED, #raw_bound, #program_mod::__hopper_exact_event_sink)
+                (0xE0u8 if #program_mod::__HOPPER_EVENT_CPI_ENABLED, 0usize, #raw_bound, #program_mod::__hopper_exact_event_sink)
             });
         }
         Some(quote! { ::hopper::hopper_exact_entrypoint! { #(#arms),* } })
@@ -1193,6 +1311,7 @@ pub(crate) fn expand_program(
             #entrypoint_macro
 
             #[doc(hidden)]
+            #[cfg_attr(not(target_os = "solana"), allow(dead_code))]
             #bridge_inline
             fn #bridge_fn(
                 program_id: &::hopper::__runtime::Address,
@@ -1207,12 +1326,41 @@ pub(crate) fn expand_program(
         quote! {}
     };
 
+    // Off-chain the entrypoint is not compiled, so nothing calls into a
+    // private program module and every handler would be reported as unused.
+    // On the chain target the lint still sees the module as written.
+    input
+        .attrs
+        .push(syn::parse_quote!(#[cfg_attr(not(target_os = "solana"), allow(dead_code))]));
     let expanded = quote! {
         #input
         #entrypoint_bridge
     };
 
     Ok(expanded)
+}
+
+/// The name an instruction argument goes by in the manifest, in clients
+/// and when it is matched with a context's `#[instruction(..)]`. A leading
+/// underscore is Rust's mark for a value the body does not read, so
+/// `_id: u64` in a handler whose context consumes `id` is the argument
+/// `id`.
+fn wire_arg_name(ident: &Ident) -> String {
+    let name = ident.to_string();
+    match name.strip_prefix('_') {
+        Some(rest) if !rest.is_empty() => rest.to_owned(),
+        _ => name,
+    }
+}
+
+/// The fewest accounts a handler can run with on the count-exact entry: its
+/// context's required accounts, or none for a raw `&mut Context` handler,
+/// which reads whatever it was given.
+fn exact_account_floor(handler: &Handler) -> TokenStream {
+    match &handler.binding {
+        ContextBinding::Typed { spec } => quote! { <#spec>::REQUIRED_ACCOUNT_COUNT },
+        ContextBinding::Raw => quote! { 0usize },
+    }
 }
 
 /// Parse `#[hopper::program(...)]` attribute args.
@@ -1585,7 +1733,7 @@ fn prepare_handler(function: &mut ItemFn, tiny_profile: bool) -> Result<Option<H
         match input {
             FnArg::Typed(pat_type) => {
                 arg_names.push(match pat_type.pat.as_ref() {
-                    Pat::Ident(pat_ident) => pat_ident.ident.to_string(),
+                    Pat::Ident(pat_ident) => wire_arg_name(&pat_ident.ident),
                     _ => format!("arg{index}"),
                 });
                 arg_types.push((*pat_type.ty).clone());
@@ -1668,6 +1816,15 @@ fn prepare_handler(function: &mut ItemFn, tiny_profile: bool) -> Result<Option<H
         let ctx = context_ident(function)?;
         crate::outcomes::transition(function, &ctx, rule)?;
     }
+    let returns = handler_return_type(&function.sig.output);
+    if returns.is_some() && (!outcomes.is_empty() || !transitions.is_empty()) {
+        return Err(syn::Error::new_spanned(
+            &function.sig.output,
+            "a handler with #[outcome] or #[transition] returns `ProgramResult`: its result is \
+             the state change the attribute describes, so it has no value to publish as return \
+             data",
+        ));
+    }
     apply_handler_modifiers(function, &binding, &modifiers)?;
     if !outcomes.is_empty() {
         if matches!(binding, ContextBinding::Raw) {
@@ -1689,7 +1846,36 @@ fn prepare_handler(function: &mut ItemFn, tiny_profile: bool) -> Result<Option<H
         receipt: modifiers.receipt,
         remaining_accounts_max: modifiers.remaining_accounts_max,
         instruction_policy,
+        returns,
     }))
+}
+
+/// `T` when a handler is declared `-> Result<T, ..>` and `T` is not `()`.
+///
+/// `ProgramResult`, `Result<(), E>` and any other spelling return nothing:
+/// the handler's value is the instruction's success or failure and no
+/// return data is set.
+fn handler_return_type(output: &ReturnType) -> Option<Type> {
+    let ReturnType::Type(_, ty) = output else {
+        return None;
+    };
+    let Type::Path(TypePath { path, .. }) = ty.as_ref() else {
+        return None;
+    };
+    let last = path.segments.last()?;
+    if last.ident != "Result" {
+        return None;
+    }
+    let PathArguments::AngleBracketed(arguments) = &last.arguments else {
+        return None;
+    };
+    let GenericArgument::Type(value) = arguments.args.first()? else {
+        return None;
+    };
+    if matches!(value, Type::Tuple(tuple) if tuple.elems.is_empty()) {
+        return None;
+    }
+    Some(value.clone())
 }
 
 #[cfg(test)]
@@ -1705,6 +1891,25 @@ fn handler_invocation_form(
     let fn_name = form.map_or(&handler.fn_name, |(name, _)| name);
     let ctx_args = handler.instruction_policy.ctx_args as usize;
 
+    // A handler declared `-> Result<T, ..>` hands its `Ok` value to the
+    // dispatcher, which publishes it as return data after everything else
+    // on the Ok path has run. `returning` is the binding that receives the
+    // value and `finish` the tail expression that publishes it; both are
+    // the old shape, a bare call and `Ok(())`, for a handler that returns
+    // nothing.
+    let returning = handler
+        .returns
+        .as_ref()
+        .map(|_| quote! { let __hopper_returned = });
+    let finish = match &handler.returns {
+        Some(_) => quote! {{
+            #[allow(unused_imports)]
+            use ::hopper::__macro_support::{PublishNative as _, PublishWire as _};
+            (&::hopper::__macro_support::Returned(&__hopper_returned)).publish()
+        }},
+        None => quote! { ::core::result::Result::Ok(()) },
+    };
+
     // Fast path: no instruction args at all.
     if handler.arg_types.is_empty() {
         return match &handler.binding {
@@ -1712,16 +1917,20 @@ fn handler_invocation_form(
             // to name, so there is no `EMIT_TOUCH_MAP` const to consult
             // and this form never emits a touch map (documented). Keep
             // the prior codegen shape byte-for-byte.
-            ContextBinding::Raw => quote! { #fn_name(ctx) },
+            ContextBinding::Raw if handler.returns.is_none() => quote! { #fn_name(ctx) },
+            ContextBinding::Raw => quote! {{
+                #returning #fn_name(ctx)?;
+                #finish
+            }},
             // Typed context, args-less: bind, run the handler, and on the
             // Ok path only, const-guard the self-describing touch-map
             // emit (touch-map). See `ok_path_touch_map_emit` for the rationale.
             ContextBinding::Typed { spec } => {
                 let emit = ok_path_touch_map_emit(spec);
                 quote! {{
-                    #fn_name(#spec::bind(ctx)?)?;
+                    #returning #fn_name(#spec::bind(ctx)?)?;
                     #emit
-                    ::core::result::Result::Ok(())
+                    #finish
                 }}
             }
         };
@@ -1759,6 +1968,13 @@ fn handler_invocation_form(
     // it is empty for raw contexts, which have no typed spec to name.
     let (ctx_expr, emit) = match (&handler.binding, ctx_args) {
         (ContextBinding::Raw, _) => (quote! { ctx }, TokenStream::new()),
+        // No `ctx_args` written: the context's binder is handed every
+        // value and keeps the ones it declared. The references are to
+        // locals, and the copies it makes fold into the moves below.
+        (ContextBinding::Typed { spec }, _) if handler.infers_ctx_args() => (
+            quote! { #spec::__hopper_bind_from(ctx, ( #( &#arg_idents, )* ))? },
+            ok_path_touch_map_emit(spec),
+        ),
         (ContextBinding::Typed { spec }, 0) => {
             (quote! { #spec::bind(ctx)? }, ok_path_touch_map_emit(spec))
         }
@@ -1776,11 +1992,17 @@ fn handler_invocation_form(
     // Ok path only. `emit` is empty for the raw case, so its branch is
     // still `handler(...)` with no epilogue.
     let call = match &handler.binding {
-        ContextBinding::Raw => quote! { #fn_name(#ctx_expr, #(#arg_idents),*) },
+        ContextBinding::Raw if handler.returns.is_none() => {
+            quote! { #fn_name(#ctx_expr, #(#arg_idents),*) }
+        }
+        ContextBinding::Raw => quote! {
+            #returning #fn_name(#ctx_expr, #(#arg_idents),*)?;
+            #finish
+        },
         ContextBinding::Typed { .. } => quote! {
-            #fn_name(#ctx_expr, #(#arg_idents),*)?;
+            #returning #fn_name(#ctx_expr, #(#arg_idents),*)?;
             #emit
-            ::core::result::Result::Ok(())
+            #finish
         },
     };
 
@@ -1838,8 +2060,16 @@ fn handler_invocation_form(
 /// every scope exit, including error returns. `ctx` is borrowable here
 /// because the bound context (which reborrowed `&mut ctx`) was moved into
 /// the handler and dropped when it returned, so the reborrow has ended.
+///
+/// The same Ok-path slot closes the context's held accounts first: a
+/// `StateMut<..>` field declared `close = target` is still borrowed while
+/// the handler runs, and is free again here. `<Spec>::CLOSES_HELD` is a
+/// `const bool` too, so a context with nothing to close compiles to nothing.
 fn ok_path_touch_map_emit(spec: &Path) -> TokenStream {
     quote! {
+        if #spec::CLOSES_HELD {
+            #spec::close_held(ctx)?;
+        }
         if #spec::EMIT_TOUCH_MAP {
             ctx.finish_with_touch_map();
         }
@@ -2031,6 +2261,13 @@ fn apply_handler_modifiers(
     let receipt_begin = if modifiers.receipt {
         match binding {
             ContextBinding::Typed { spec } => quote! {
+                const _: () = ::core::assert!(
+                    !#spec::__HOPPER_HOLDS_EXCLUSIVE,
+                    "#[receipt] snapshots each mutable account before and after the handler, \
+                     and a `StateMut<..>` field keeps its account exclusively borrowed for the \
+                     whole handler. Declare that field `Account<'info, T>` in a context used \
+                     with #[receipt]."
+                );
                 let __hopper_receipt_scope = #spec::begin_receipt_scope::<256>(&#raw_ctx)?;
             },
             ContextBinding::Raw => TokenStream::new(),
@@ -2433,7 +2670,7 @@ fn extract_instruction_attribute(
                             return Err(syn::Error::new(
                                 path.span(),
                                 format!(
-                                    "unknown instruction policy flag `{other}`; expected `unsafe_memory`, `skip_token_checks`, `allow_arbitrary_cpi`, or `ctx_args = K`",
+                                    "unknown instruction policy flag `{other}`; expected `unsafe_memory`, `skip_token_checks`, `allow_arbitrary_cpi`, `ctx_args = K`, or `cu = N`",
                                 ),
                             ));
                         }
@@ -2460,12 +2697,37 @@ fn extract_instruction_attribute(
                             "ctx_args" => {
                                 let count = expect_u8_lit(&nv.value)?;
                                 policy.ctx_args = count;
+                                policy.ctx_args_given = true;
+                            }
+                            // `cu = N`: the measured compute units, for
+                            // the manifest and the clients generated
+                            // from it.
+                            "cu" => {
+                                let Expr::Lit(ExprLit {
+                                    lit: Lit::Int(units),
+                                    ..
+                                }) = &nv.value
+                                else {
+                                    return Err(syn::Error::new(
+                                        nv.value.span(),
+                                        "expected an integer literal for `cu`",
+                                    ));
+                                };
+                                policy.cu = units.base10_parse::<u32>().map_err(|_| {
+                                    syn::Error::new(nv.value.span(), "`cu` must fit in a u32")
+                                })?;
+                                if policy.cu == 0 || policy.cu > 1_400_000 {
+                                    return Err(syn::Error::new(
+                                        nv.value.span(),
+                                        "`cu` is the measured compute units of one instruction: 1 to 1,400,000",
+                                    ));
+                                }
                             }
                             other => {
                                 return Err(syn::Error::new(
                                     nv.path.span(),
                                     format!(
-                                        "unknown instruction policy lever `{other}`; expected `unsafe_memory`, `skip_token_checks`, `allow_arbitrary_cpi`, or `ctx_args`",
+                                        "unknown instruction policy lever `{other}`; expected `unsafe_memory`, `skip_token_checks`, `allow_arbitrary_cpi`, `ctx_args`, or `cu`",
                                     ),
                                 ));
                             }
@@ -2666,6 +2928,7 @@ mod ctx_args_tests {
     #[test]
     fn handler_invocation_threads_ctx_args_to_bind_with_args() {
         let h = Handler {
+            returns: None,
             discriminator: vec![0u8],
             fn_name: format_ident!("swap"),
             binding: ContextBinding::Typed {
@@ -2684,6 +2947,8 @@ mod ctx_args_tests {
                 skip_token_checks: false,
                 allow_arbitrary_cpi: false,
                 ctx_args: 2,
+                ctx_args_given: true,
+                cu: 0,
             },
         };
         let raw = handler_invocation(&h).to_string();
@@ -2726,6 +2991,7 @@ mod ctx_args_tests {
     #[test]
     fn handler_invocation_without_ctx_args_preserves_legacy_bind() {
         let h = Handler {
+            returns: None,
             discriminator: vec![0u8],
             fn_name: format_ident!("deposit"),
             binding: ContextBinding::Typed {
@@ -2750,19 +3016,34 @@ mod ctx_args_tests {
             .replace(" ::", "::")
             .replace(":: ", "::");
 
+        // Nothing says how many arguments the context takes, so it is
+        // handed all of them and keeps the ones it declared.
         assert!(
-            out.contains("Deposit::bind(ctx)?"),
-            "legacy bind should still be used when ctx_args = 0: {out}",
+            out.contains("Deposit::__hopper_bind_from(ctx,(& __hopper_arg_0,))?"),
+            "the context works the count out: {out}",
         );
         assert!(
-            !out.contains("bind_with_args"),
-            "bind_with_args must not appear when ctx_args = 0: {out}",
+            !out.contains("bind_with_args") && !out.contains("Deposit::bind(ctx)"),
+            "{out}",
         );
+
+        // `ctx_args = 0` written out is the handler saying none of them.
+        let stated = Handler {
+            instruction_policy: InstructionPolicyArgs {
+                ctx_args_given: true,
+                ..InstructionPolicyArgs::default()
+            },
+            ..h
+        };
+        let out = handler_invocation(&stated).to_string();
+        assert!(out.contains("Deposit :: bind (ctx) ?"), "{out}");
+        assert!(!out.contains("__hopper_bind_from"), "{out}");
     }
 
     #[test]
     fn handler_invocation_raw_ctx_never_calls_bind() {
         let h = Handler {
+            returns: None,
             discriminator: vec![0u8],
             fn_name: format_ident!("raw"),
             binding: ContextBinding::Raw,
@@ -2802,6 +3083,7 @@ mod ctx_args_tests {
     #[test]
     fn handler_invocation_argless_typed_emits_ok_only_touch_map() {
         let h = Handler {
+            returns: None,
             discriminator: vec![0u8],
             fn_name: format_ident!("report"),
             binding: ContextBinding::Typed {
@@ -2819,7 +3101,8 @@ mod ctx_args_tests {
         // precedes the final `Ok(())`.
         assert!(
             out.contains(
-                "? ; if Report :: EMIT_TOUCH_MAP { ctx . finish_with_touch_map () ; } \
+                "? ; if Report :: CLOSES_HELD { Report :: close_held (ctx) ? ; } \
+                 if Report :: EMIT_TOUCH_MAP { ctx . finish_with_touch_map () ; } \
                  :: core :: result :: Result :: Ok (())"
             ),
             "args-less typed handler must emit the Ok-only, const-guarded touch map: {out}",
@@ -2832,6 +3115,7 @@ mod ctx_args_tests {
     #[test]
     fn handler_invocation_with_args_emits_ok_only_touch_map() {
         let h = Handler {
+            returns: None,
             discriminator: vec![0u8],
             fn_name: format_ident!("swap"),
             binding: ContextBinding::Typed {
@@ -2846,12 +3130,15 @@ mod ctx_args_tests {
                 skip_token_checks: false,
                 allow_arbitrary_cpi: false,
                 ctx_args: 2,
+                ctx_args_given: true,
+                cu: 0,
             },
         };
         let out = tokens(handler_invocation(&h));
         assert!(
             out.contains(
-                ") ? ; if Swap :: EMIT_TOUCH_MAP { ctx . finish_with_touch_map () ; } \
+                ") ? ; if Swap :: CLOSES_HELD { Swap :: close_held (ctx) ? ; } \
+                 if Swap :: EMIT_TOUCH_MAP { ctx . finish_with_touch_map () ; } \
                  :: core :: result :: Result :: Ok (())"
             ),
             "with-args typed handler must emit the Ok-only, const-guarded touch map: {out}",
@@ -2865,6 +3152,7 @@ mod ctx_args_tests {
     #[test]
     fn handler_invocation_raw_never_emits_touch_map() {
         let argless = Handler {
+            returns: None,
             discriminator: vec![0u8],
             fn_name: format_ident!("raw0"),
             binding: ContextBinding::Raw,
@@ -2875,6 +3163,7 @@ mod ctx_args_tests {
             instruction_policy: InstructionPolicyArgs::default(),
         };
         let with_args = Handler {
+            returns: None,
             discriminator: vec![0u8],
             fn_name: format_ident!("raw1"),
             binding: ContextBinding::Raw,
@@ -2967,15 +3256,17 @@ mod dispatch_table_tests {
             "tiny profile must use the count-exact entrypoint: {out}"
         );
         assert!(
-            out.contains("(0u8,<Deposit>::ACCOUNT_COUNT,vault::__hopper_exact_typed)"),
+            out.contains("(0u8,<Deposit>::REQUIRED_ACCOUNT_COUNT,<Deposit>::ACCOUNT_COUNT,vault::__hopper_exact_typed)"),
             "typed arm carries the context bound: {out}"
         );
         assert!(
-            out.contains("(1u8,::hopper::__runtime::MAX_TX_ACCOUNTS,vault::__hopper_exact_raw)"),
+            out.contains(
+                "(1u8,0usize,::hopper::__runtime::MAX_TX_ACCOUNTS,vault::__hopper_exact_raw)"
+            ),
             "raw arm keeps the transaction maximum: {out}"
         );
         assert!(
-            out.contains("(2u8,<Sweep>::ACCOUNT_COUNT+(4),vault::__hopper_exact_extras)"),
+            out.contains("(2u8,<Sweep>::REQUIRED_ACCOUNT_COUNT,<Sweep>::ACCOUNT_COUNT+(4),vault::__hopper_exact_extras)"),
             "declared remaining accounts widen the bound: {out}"
         );
         assert!(
@@ -2994,7 +3285,7 @@ mod dispatch_table_tests {
             },
         ));
         assert!(
-            out.contains("(0u8,7usize,vault::__hopper_exact_raw)"),
+            out.contains("(0u8,0usize,7usize,vault::__hopper_exact_raw)"),
             "raw arm takes max_accounts: {out}"
         );
 
@@ -3824,5 +4115,22 @@ mod manifest_statics_tests {
             let parsed: Type = syn::parse2(ty.clone()).unwrap();
             assert_eq!(arg_wire_size(&parsed), 0, "`{ty}` must publish size 0");
         }
+    }
+}
+
+#[cfg(test)]
+mod wire_arg_name_tests {
+    use super::*;
+
+    /// An argument the handler does not read is written `_id`, and the
+    /// instruction still calls it `id`.
+    #[test]
+    fn an_unused_marker_is_not_part_of_the_name() {
+        let name =
+            |text: &str| wire_arg_name(&syn::Ident::new(text, proc_macro2::Span::call_site()));
+        assert_eq!(name("_id"), "id");
+        assert_eq!(name("amount"), "amount");
+        assert_eq!(name("_"), "_");
+        assert_eq!(name("__seed"), "_seed");
     }
 }

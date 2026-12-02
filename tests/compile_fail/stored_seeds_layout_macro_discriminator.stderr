@@ -1,0 +1,11 @@
+error[E0080]: evaluation panicked: discriminator 0x5D is reserved for layouts that declare seeds. Pick another, or build with the `legacy-disc-5d` feature if accounts of this layout are already deployed
+  --> tests/compile_fail/stored_seeds_layout_macro_discriminator.rs:8:1
+   |
+ 8 | / hopper::hopper_layout! {
+ 9 | |     pub struct Ledger, disc = 0x5D, version = 1 {
+10 | |         balance: WireU64 = 8,
+11 | |     }
+12 | | }
+   | |_^ evaluation of `_` failed here
+   |
+   = note: this error originates in the macro `$crate::panic::panic_2021` which comes from the expansion of the macro `hopper::hopper_layout` (in Nightly builds, run with -Z macro-backtrace for more info)

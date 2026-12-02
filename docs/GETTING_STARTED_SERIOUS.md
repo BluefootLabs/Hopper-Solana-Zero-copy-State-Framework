@@ -113,7 +113,7 @@ pub struct Initialize<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
 
-    #[account(init, payer = payer, space = Vault::INIT_SPACE)]
+    #[account(init, payer = payer)]
     pub vault: InitAccount<'info, Vault>,
 
     pub system_program: Program<'info, System>,
@@ -139,6 +139,9 @@ pub struct Withdraw<'info> {
     pub vault: Account<'info, Vault>,
 }
 ```
+
+`init` allocates the layout's own length. Add `space = <bytes>` to ask for
+more, and always for a layout that ends in a tail, which has no single size.
 
 For raw accounts, use `UncheckedAccount<'info>`. For accounts owned by the
 System Program, use `SystemAccount<'info>`.

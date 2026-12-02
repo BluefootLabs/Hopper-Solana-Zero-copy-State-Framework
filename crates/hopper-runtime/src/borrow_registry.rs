@@ -77,6 +77,10 @@ mod imp {
     pub(crate) struct BorrowToken {
         address: Address,
         access: BorrowAccess,
+        /// Set when the borrow this token stood for is gone and something
+        /// else may own the entry now, so dropping the token must not
+        /// touch it.
+        detached: bool,
     }
 
     impl BorrowToken {
@@ -86,6 +90,7 @@ mod imp {
             Ok(Self {
                 address: *address,
                 access: BorrowAccess::Shared,
+                detached: false,
             })
         }
 
@@ -95,12 +100,42 @@ mod imp {
             Ok(Self {
                 address: *address,
                 access: BorrowAccess::Mutable,
+                detached: false,
             })
+        }
+
+        /// Turn this exclusive entry into a full shared count: a shared
+        /// check passes, and no borrow of either kind can be added.
+        pub(crate) fn lend(&self) {
+            with_registry_mut(|registry| registry.set_lent(self.address, true));
+        }
+
+        /// Undo [`lend`](Self::lend).
+        pub(crate) fn unlend(&self) {
+            with_registry_mut(|registry| registry.set_lent(self.address, false));
+        }
+
+        /// Give the exclusive entry up while keeping the token.
+        pub(crate) fn suspend(&self) {
+            with_registry_mut(|registry| registry.release(self.address, self.access));
+        }
+
+        /// Take the exclusive entry back after [`suspend`](Self::suspend).
+        pub(crate) fn resume(&self) -> Result<(), ProgramError> {
+            with_registry_mut(|registry| registry.register(self.address, self.access))
+        }
+
+        /// Make dropping this token a no-op.
+        pub(crate) fn detach(&mut self) {
+            self.detached = true;
         }
     }
 
     impl Drop for BorrowToken {
         fn drop(&mut self) {
+            if self.detached {
+                return;
+            }
             with_registry_mut(|registry| registry.release(self.address, self.access));
         }
     }
@@ -192,6 +227,21 @@ mod imp {
 
             if state.is_empty() {
                 *state = BorrowState::EMPTY;
+            }
+        }
+
+        /// Park an exclusive entry as a full shared count, or restore it.
+        fn set_lent(&mut self, address: Address, lent: bool) {
+            let Some(index) = self.find(address) else {
+                return;
+            };
+            let state = &mut self.entries[index];
+            if lent {
+                state.mutable = false;
+                state.shared_count = u16::MAX;
+            } else {
+                state.shared_count = 0;
+                state.mutable = true;
             }
         }
 

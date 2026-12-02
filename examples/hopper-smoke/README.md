@@ -21,7 +21,7 @@ historical devnet run from an earlier build.
 | `strict_writes` static write policy from `mut(balance)` | `Withdraw` |
 | Self-describing tx: Ok-only `emit_touch_map` opt-in | `Withdraw` |
 
-Tags 0–3 initialize, deposit, withdraw, and close. Tag 4 emits a receipt, tag 5 increments the counter, and tags 6–7 create and migrate a note. Tags 8–9 check a caller-specified counter increment or deposit credit.
+Tags 0 to 3 initialize, deposit, withdraw, and close. Tag 4 emits a receipt, tag 5 increments the counter, and tags 6 to 7 create and migrate a note. Tags 8 to 9 check a caller-specified counter increment or deposit credit.
 
 ## Caller-specified field outcomes
 

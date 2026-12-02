@@ -72,7 +72,6 @@ pub mod byte_allowance {
         delegate3: Address,
         limit: u64,
     ) -> ProgramResult {
-        ctx.init_book()?;
         let mut book = ctx.accounts.book.get_mut_after_init()?;
         book.authority = *ctx.accounts.authority.key();
         book.delegates = [delegate0, delegate1, delegate2, delegate3];

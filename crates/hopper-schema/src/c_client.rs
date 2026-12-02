@@ -625,6 +625,7 @@ mod tests {
             },
         ];
         static IXS: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             name: "deposit",
             tag: 3,
             discriminator: &[3],
@@ -654,6 +655,7 @@ mod tests {
             fields: EVENT_FIELDS,
         }];
         ProgramManifest {
+            errors: &[],
             name: "vault_program",
             version: "0.1.0",
             description: "",
@@ -687,6 +689,7 @@ mod tests {
             fields: FIELDS,
         }];
         ProgramManifest {
+            errors: &[],
             name: "compact_program",
             version: "0.1.0",
             description: "",
@@ -708,6 +711,7 @@ mod tests {
             ..fixed.layouts[0]
         };
         ProgramManifest {
+            errors: &[],
             layouts: alloc::boxed::Box::leak(alloc::boxed::Box::new([dynamic_layout])),
             ..fixed
         }

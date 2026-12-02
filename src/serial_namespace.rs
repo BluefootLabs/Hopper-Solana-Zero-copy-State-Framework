@@ -79,7 +79,6 @@ macro_rules! serial_namespace {
             #[instruction(0)]
             pub fn open(ctx: Ctx<Open>, cap: u64) -> ProgramResult {
                 hopper::hopper_require!(cap > 0, EmptyRange);
-                ctx.init_root()?;
                 let mut root = ctx.accounts.root.get_mut_after_init()?;
                 root.namespace = *ctx.accounts.root.key();
                 root.authority = *ctx.accounts.authority.key();
@@ -103,7 +102,6 @@ macro_rules! serial_namespace {
                     hopper::hopper_require!(start >= parent.next.get(), InsufficientTickets);
                     (parent.namespace, start)
                 };
-                ctx.init_child()?;
                 *ctx.parent_end_mut()? = WireU64::new(start);
                 let mut child = ctx.accounts.child.get_mut_after_init()?;
                 child.namespace = namespace;

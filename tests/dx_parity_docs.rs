@@ -10,6 +10,38 @@ fn legacy_surface_terms() -> Vec<String> {
     ]
 }
 
+/// The text outside fenced blocks whose info string names `anchor`. Those
+/// quote another framework's program for comparison, in that framework's
+/// own spelling, and are not Hopper's surface.
+fn without_quoted_anchor(contents: &str) -> String {
+    let mut out = String::with_capacity(contents.len());
+    let mut quoting = false;
+    for line in contents.lines() {
+        let fence = line.trim_start().starts_with("```");
+        if quoting {
+            quoting = !fence;
+            continue;
+        }
+        if fence && line.contains("anchor") {
+            quoting = true;
+            continue;
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    out
+}
+
+#[test]
+fn quoted_anchor_blocks_are_the_only_exemption() {
+    let doc =
+        "intro ctx: Context<A>\n```rust anchor\nctx: Context<B>\n```\nafter\n```rust\nkept\n```\n";
+    let kept = without_quoted_anchor(doc);
+    assert!(kept.contains("ctx: Context<A>"));
+    assert!(!kept.contains("Context<B>"));
+    assert!(kept.contains("after") && kept.contains("kept"));
+}
+
 #[test]
 fn public_docs_and_templates_stay_on_first_touch_surface() {
     let files = [
@@ -65,6 +97,7 @@ fn public_docs_and_templates_stay_on_first_touch_surface() {
     let mut violations = Vec::new();
 
     for (path, contents) in files {
+        let contents = without_quoted_anchor(contents);
         for term in &terms {
             if contents.contains(term) {
                 violations.push(format!("{path} contains {term:?}"));

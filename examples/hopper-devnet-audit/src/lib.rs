@@ -78,7 +78,6 @@ mod hopper_devnet_audit {
 
     #[instruction(0)]
     pub fn initialize(ctx: Ctx<Initialize>, bump: u8) -> ProgramResult {
-        ctx.init_state()?;
         let authority = *ctx.accounts.payer.key();
 
         {

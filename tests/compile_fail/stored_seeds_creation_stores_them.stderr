@@ -1,0 +1,11 @@
+error[E0080]: evaluation panicked: this layout declares the seeds its address derives from, so it is created at them: give this `init` field `seeds = [..]` and a `bump`
+  --> tests/compile_fail/stored_seeds_creation_stores_them.rs:15:10
+   |
+15 | #[derive(Accounts)]
+   |          ^^^^^^^^ evaluation of `InitializeWithoutSeedsCtx::<'ctx, 'a, __HOPPER_BASE>::__hopper_init_counter::_` failed here
+
+error[E0080]: evaluation panicked: this layout declares the seeds its address derives from, so it cannot be adopted with `zero`: create it with `init` and `seeds = [..]`
+  --> tests/compile_fail/stored_seeds_creation_stores_them.rs:24:10
+   |
+24 | #[derive(Accounts)]
+   |          ^^^^^^^^ evaluation of `Adopt::<'info>::validate_counter::_` failed here

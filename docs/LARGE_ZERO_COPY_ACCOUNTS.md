@@ -1,6 +1,6 @@
 # Large Zero-Copy Accounts
 
-Large accounts are a first-class Hopper pattern. The rule is the same as the rest of the framework:
+Hopper handles large accounts the way it handles small ones:
 
 - Hopper-owned large accounts use Hopper layout contracts, headers, segment guards, and borrow-scoped access.
 - Known foreign large accounts use `ExternalAccount<T>` adapters with guard-owned views and bounds-checked accessors.

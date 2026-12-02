@@ -186,6 +186,7 @@ const fn manifest_instruction(
     args: &'static [ArgDescriptor],
 ) -> InstructionDescriptor {
     InstructionDescriptor {
+        returns: None,
         name,
         tag,
         discriminator: match tag {
@@ -216,6 +217,7 @@ const fn manifest_instruction(
 /// those contracts are not enforced by a typed Hopper context in this example.
 /// Account order and privilege bits are the exact raw ABI consumed below.
 pub static PROGRAM_MANIFEST: ProgramManifest = ProgramManifest {
+    errors: &[],
     name: env!("CARGO_PKG_NAME"),
     version: env!("CARGO_PKG_VERSION"),
     description: env!("CARGO_PKG_DESCRIPTION"),

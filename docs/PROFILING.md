@@ -85,8 +85,8 @@ every arm. Two consequences to design around:
   bound: `max_accounts` if set, else the transaction maximum);
 - the `r2` gate (`5xXZc66h4UdB6Yq7FzdBxBiRAFMMScMLwHxk2QZDaNZL`) must be
   active on the target cluster. It is active on mainnet-beta, devnet, and
-  testnet; a runtime that leaves `r2` zero gets `InvalidArgument` back, and
-  `hopper feature-gate` reports the gate.
+  testnet; on a runtime that leaves `r2` zero the program faults on its
+  first read, and `hopper feature-gate` reports the gate.
 
 On the other profiles `#[program(max_accounts = N)]` bounds the scanning
 entrypoint's scratch (254 slots by default) and, at 64 or fewer, inlines the

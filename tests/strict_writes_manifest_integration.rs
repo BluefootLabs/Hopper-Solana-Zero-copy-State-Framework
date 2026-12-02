@@ -199,6 +199,7 @@ fn manifest_json_publishes_the_context_write_set() {
         },
     ];
     static CREDIT_IX: InstructionDescriptor = InstructionDescriptor {
+        returns: None,
         name: "credit",
         tag: 0,
         discriminator: &[0],
@@ -218,6 +219,7 @@ fn manifest_json_publishes_the_context_write_set() {
     static INSTRUCTIONS: [InstructionDescriptor; 1] = [CREDIT_IX];
     static CONTEXTS: [ContextDescriptor; 1] = [Credit::SCHEMA_METADATA];
     let manifest = ProgramManifest {
+        errors: &[],
         name: "strict_writes_it",
         version: "0.0.1",
         description: "declared-vs-published consistency fixture",
@@ -280,6 +282,7 @@ static PAYOUT_ACCOUNTS: [AccountEntry; 4] = [
 ];
 
 static PAYOUT_IX: InstructionDescriptor = InstructionDescriptor {
+    returns: None,
     name: "payout",
     tag: 1,
     discriminator: &[1],
@@ -326,6 +329,7 @@ fn manifest_json_publishes_mutation_complete_for_lamports_context() {
     static INSTRUCTIONS: [InstructionDescriptor; 1] = [PAYOUT_IX];
     static CONTEXTS: [ContextDescriptor; 1] = [Payout::SCHEMA_METADATA];
     let manifest = ProgramManifest {
+        errors: &[],
         name: "mutation_complete_it",
         version: "0.0.1",
         description: "mutation-complete publication fixture",
@@ -358,6 +362,7 @@ fn effective_writable_demotes_exactly_the_untouched_account() {
     // The same account list under the INCOMPLETE Credit-style contract
     // must pass through unchanged: no demotion without both dimensions.
     static INCOMPLETE_IX: InstructionDescriptor = InstructionDescriptor {
+        returns: None,
         mutation_complete: false,
         lamport_accounts: &[],
         ..PAYOUT_IX

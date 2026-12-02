@@ -19,7 +19,7 @@ The restock handler declares one exact change. Its typed account context require
 pub fn restock(ctx: Ctx<Adjust>, id: u64, quantity: u64) -> ProgramResult {}
 ```
 
-A new page needs one initialization. The separate `open` handler uses `indexed_page(merchant, id)` and `ctx.init_page(id)`. For handwritten logic, the same layout exposes `read_indexed` and `update_indexed`. [Complete program](src/lib.rs)
+A new page needs one initialization. The separate `open` instruction's context creates it at `indexed_page(merchant, id)` when it binds. For handwritten logic, the same layout exposes `read_indexed` and `update_indexed`. [Complete program](src/lib.rs)
 
 ## Build and route a transaction
 
@@ -75,7 +75,7 @@ On Windows, use the `.exe` extension for the topology binary.
 
 ### Earlier handwritten implementation
 
-The earlier program at `Ert1AS51rCmuXNsCSdTDnWCwSTrW7JP36deNmCHUiWHB` opened three pages, applied six restocks including a repeated ID, and refused a different page and a different signing merchant. Both refusals returned `InvalidSeeds`. The verifier compared every byte of the three pages at finalized slot 527151181 and matched the deployed program to its local ELF before and after the run. Successful restocks used 584–930 CU. The test submitted transactions sequentially. [Inventory receipts, routes and page contents](../../audit/indexed-state-2026-11-28/inventory-devnet.json)
+The earlier program at `Ert1AS51rCmuXNsCSdTDnWCwSTrW7JP36deNmCHUiWHB` opened three pages, applied six restocks including a repeated ID, and refused a different page and a different signing merchant. Both refusals returned `InvalidSeeds`. The verifier compared every byte of the three pages at finalized slot 527151181 and matched the deployed program to its local ELF before and after the run. Successful restocks used 584 to 930 CU. The test submitted transactions sequentially. [Inventory receipts, routes and page contents](../../audit/indexed-state-2026-11-28/inventory-devnet.json)
 
 ```sh
 cargo build-sbf --arch v3 --manifest-path examples/hopper-indexed-inventory/Cargo.toml --sbf-out-dir target/indexed -- --locked

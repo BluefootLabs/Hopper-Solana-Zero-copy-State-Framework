@@ -250,13 +250,12 @@ impl CreateAccountAllowPrefund<'_, '_> {
                     InstructionAccount::writable_signer(self.to.address()),
                     InstructionAccount::writable_signer(from.address()),
                 ];
-                let views = [self.to, from];
                 let instruction = InstructionView {
                     program_id: &SYSTEM_PROGRAM_ID,
                     data: &data,
                     accounts: &accounts,
                 };
-                crate::cpi::invoke_signed_builder(&instruction, &views, signers)
+                crate::cpi::invoke_signed_funded_create(&instruction, self.to, from, signers)
             }
             None => {
                 let accounts = [InstructionAccount::writable_signer(self.to.address())];

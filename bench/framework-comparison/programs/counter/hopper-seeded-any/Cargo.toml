@@ -1,0 +1,16 @@
+[package]
+name = "counter-hopper-seeded-any"
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "pina framework-comparison counter fixture on the Hopper macro path, with the seeds declared on the account and any valid bump accepted at creation."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+hopper = { workspace = true, features = ["proc-macros"] }
+
+[lints]
+workspace = true

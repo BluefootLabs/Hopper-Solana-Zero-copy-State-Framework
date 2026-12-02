@@ -1,14 +1,13 @@
 //! `init_if_needed`'s both-arms behavior, end to end.
 //!
-//! Anchor-parity `init_if_needed` conditionally creates an account: an
-//! EMPTY slot (`data_len() == 0`) is allowed straight through binding, and
-//! the field's `init_{field}()` lifecycle helper then runs the full
+//! Anchor-parity `init_if_needed` conditionally creates an account, when
+//! the context binds: an EMPTY slot (`data_len() == 0`) gets the full
 //! `CreateAccount` CPI lifecycle (fund, allocate, assign, zero-init, write
 //! the Hopper layout header) exactly like a plain `init` would. A
 //! NONEMPTY slot instead runs the same owner-check + `load::<T>()`
 //! layout-header validation an ordinary already-existing field runs, and
-//! the lifecycle helper becomes a no-op, so no second `CreateAccount` CPI
-//! ever fires against an account that already exists.
+//! no second `CreateAccount` CPI ever fires against an account that
+//! already exists.
 //!
 //! These tests drive both arms through the hopper-svm host harness:
 //!
@@ -113,11 +112,9 @@ fn upsert_handler<'info>(
     instruction_data: &'info [u8],
 ) -> ProgramResult {
     let mut ctx = Context::new(program_id, accounts, instruction_data);
+    // Empty slot → bind runs the full `CreateAccount` CPI lifecycle.
+    // Nonempty slot → bind proves owner + layout and creates nothing.
     let bound = Upsert::bind(&mut ctx)?;
-    // Empty slot → runs the full `CreateAccount` CPI lifecycle. Nonempty
-    // slot → no-op: the bind-time validator above already proved owner +
-    // layout are correct, so there is nothing left for this to do.
-    bound.init_ledger()?;
     bound
         .accounts
         .ledger
@@ -141,8 +138,7 @@ fn outer_upsert_handler<'info>(
     instruction_data: &'info [u8],
 ) -> ProgramResult {
     let mut ctx = Context::new(program_id, accounts, instruction_data);
-    let bound = OuterUpsert::bind(&mut ctx)?;
-    bound.init_ledger()?;
+    let _bound = OuterUpsert::bind(&mut ctx)?;
     Ok(())
 }
 
@@ -604,4 +600,58 @@ fn published_surface_names_init_if_needed_and_its_bind_time_contract() {
     assert!(UpsertRequired::VALIDATION_CHECKS
         .iter()
         .all(|c| !c.contains("may be empty for init_if_needed")));
+}
+
+// ── `hopper_init!` called directly ─────────────────────────────────
+
+fn direct_init_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    _instruction_data: &'info [u8],
+) -> ProgramResult {
+    let [payer, ledger, _system_program] = accounts else {
+        return Err(ProgramError::NotEnoughAccountKeys);
+    };
+    // The macro names the System program for the reader; the CPI finds it
+    // by address.
+    hopper::hopper_init!(payer, ledger, _system_program, program_id, Ledger)
+}
+
+/// The macro as a raw-tier program calls it: one CPI, then the header
+/// written into the data the CPI just allocated.
+#[test]
+fn hopper_init_creates_the_account_and_writes_its_header() {
+    let accounts = [
+        payer_fixture(0x71, 10_000_000_000),
+        empty_fixture(0x72),
+        system_program_fixture(),
+    ];
+    let result =
+        HopperSvm::new().process_instruction(PROGRAM_ID, &[], &accounts, direct_init_handler);
+    assert!(result.program_result.is_ok(), "{:?}", result.program_result);
+    let ledger = &result.resulting_accounts[1];
+    assert_eq!(ledger.owner, PROGRAM_ID);
+    assert_eq!(ledger.data.len(), Ledger::LEN);
+    assert_eq!(ledger.data[0], Ledger::DISC);
+    assert_eq!(ledger.data[1], Ledger::VERSION);
+    assert_eq!(&ledger.data[4..12], &Ledger::LAYOUT_ID);
+    assert_eq!(ledger_total(ledger), 0);
+}
+
+/// The macro does not test that the account is empty: the System program
+/// refuses to create over an account that holds data, and the refusal is
+/// the instruction's. Nothing of the existing account is touched.
+#[test]
+fn hopper_init_leaves_an_account_that_holds_data_to_the_system_program() {
+    let existing = ledger_fixture(0x74, 9);
+    let accounts = [
+        payer_fixture(0x73, 10_000_000_000),
+        existing.clone(),
+        system_program_fixture(),
+    ];
+    let result =
+        HopperSvm::new().process_instruction(PROGRAM_ID, &[], &accounts, direct_init_handler);
+    assert!(result.program_result.is_err());
+    assert_eq!(result.resulting_accounts[1].data, existing.data);
+    assert_eq!(result.resulting_accounts[1].lamports, existing.lamports);
 }

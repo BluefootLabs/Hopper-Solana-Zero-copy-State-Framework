@@ -2924,6 +2924,7 @@ pub fn hopper_core::manifest::ProgramManifestView::account_count(&self) -> usize
 pub fn hopper_core::manifest::ProgramManifestView::compute_registry_hash(&self) -> [u8; 32]
 pub fn hopper_core::manifest::ProgramManifestView::entries(&self) -> impl core::iter::traits::iterator::Iterator<Item = &'a hopper_core::manifest::AccountLayoutEntry> + '_
 pub fn hopper_core::manifest::ProgramManifestView::entry(&self, i: usize) -> core::option::Option<&'a hopper_core::manifest::AccountLayoutEntry>
+pub fn hopper_core::manifest::ProgramManifestView::find_account_type(&self, disc: u8, name_hash: &[u8; 8]) -> core::option::Option<&'a hopper_core::manifest::AccountLayoutEntry>
 pub fn hopper_core::manifest::ProgramManifestView::find_by_disc(&self, disc: u8) -> core::option::Option<&'a hopper_core::manifest::AccountLayoutEntry>
 pub fn hopper_core::manifest::ProgramManifestView::header(&self) -> &hopper_core::manifest::ProgramManifestHeader
 pub fn hopper_core::manifest::ProgramManifestView::parse(data: &'a [u8]) -> core::result::Result<Self, hopper_runtime::error::ProgramError>

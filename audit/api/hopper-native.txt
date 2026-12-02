@@ -1267,7 +1267,7 @@ pub const hopper_native::introspect::ED25519_PROGRAM_ID: hopper_native::Address 
 pub const hopper_native::introspect::SECP256K1_PROGRAM_ID: hopper_native::Address = _
 pub const hopper_native::introspect::SECP256R1_PROGRAM_ID: hopper_native::Address = _
 pub const hopper_native::raw_input::MAX_SAFE_ACCOUNT_SLOTS: usize = 256usize
-pub const hopper_native::raw_input::SIMD_0449_TABLE_ENABLED: bool = false
+pub const hopper_native::raw_input::SIMD_0449_TABLE_ENABLED: bool = true
 pub const hopper_native::return_data::MAX_RETURN_DATA: usize = 1_024usize
 pub const hopper_native::slot_hashes::ENTRY_LEN: usize = 40usize
 pub const hopper_native::slot_hashes::MAX_ENTRIES: usize = 512usize
@@ -1416,6 +1416,7 @@ pub fn hopper_native::ReturnData::data(&self) -> &[u8]
 pub fn hopper_native::ReturnData::is_empty(&self) -> bool
 pub fn hopper_native::ReturnData::len(&self) -> usize
 pub fn hopper_native::ReturnData::program_id(&self) -> &hopper_native::Address
+pub fn hopper_native::Signer::seeds(&self) -> &'b [hopper_native::Seed<'a>]
 pub fn hopper_native::SignerView::as_view(&self) -> &hopper_native::AccountView<'info>
 pub fn hopper_native::SignerView::into_view(self) -> hopper_native::AccountView<'info>
 pub fn hopper_native::SignerView::validate(view: hopper_native::AccountView<'info>) -> core::result::Result<Self, hopper_native::ProgramError>
@@ -1524,6 +1525,7 @@ pub fn hopper_native::pda::create_program_address(seeds: &[&[u8]], program_id: &
 pub fn hopper_native::pda::find_bump_for_address(seeds: &[&[u8]], program_id: &hopper_native::Address, expected: &hopper_native::Address) -> core::result::Result<u8, hopper_native::ProgramError>
 pub fn hopper_native::pda::find_program_address(seeds: &[&[u8]], program_id: &hopper_native::Address) -> (hopper_native::Address, u8)
 pub fn hopper_native::pda::read_bump_from_account(account: &hopper_native::AccountView<'_>, bump_offset: usize) -> core::result::Result<u8, hopper_native::ProgramError>
+pub fn hopper_native::pda::require_canonical_bump(seeds: &[&[u8]], bump: u8, program_id: &hopper_native::Address) -> core::result::Result<(), hopper_native::ProgramError>
 pub fn hopper_native::pda::verify_pda(account: &hopper_native::AccountView<'_>, seeds: &[&[u8]], program_id: &hopper_native::Address) -> core::result::Result<(), hopper_native::ProgramError>
 pub fn hopper_native::pda::verify_pda_from_stored_bump(account: &hopper_native::AccountView<'_>, seeds: &[&[u8]], bump_offset: usize, program_id: &hopper_native::Address) -> core::result::Result<(), hopper_native::ProgramError>
 pub fn hopper_native::pda::verify_pda_strict(expected: &hopper_native::Address, seeds: &[&[u8]], program_id: &hopper_native::Address) -> core::result::Result<(), hopper_native::ProgramError>
@@ -1969,6 +1971,8 @@ pub unsafe fn hopper_native::raw::memcmp(a: *const u8, b: *const u8, n: usize) -
 pub unsafe fn hopper_native::raw::memcpy(dst: *mut u8, src: *const u8, n: usize)
 pub unsafe fn hopper_native::raw::memmove(dst: *mut u8, src: *const u8, n: usize)
 pub unsafe fn hopper_native::raw::memset(dst: *mut u8, byte: u8, n: usize)
+pub unsafe fn hopper_native::raw_input::account_table<'info>(instruction_data: &'info [u8]) -> *const hopper_native::AccountView<'info>
+pub unsafe fn hopper_native::raw_input::account_table_len<const MAX: usize>(input: *const u8) -> usize
 pub unsafe fn hopper_native::raw_input::deserialize_accounts<'info, const MAX: usize>(input: *mut u8, accounts: &mut [core::mem::maybe_uninit::MaybeUninit<hopper_native::AccountView<'info>>; MAX]) -> (&'info hopper_native::Address, usize, &'info [u8])
 pub unsafe fn hopper_native::raw_input::deserialize_accounts_0449<'info>(input: *mut u8, instruction_data: &'info [u8]) -> &'info [hopper_native::AccountView<'info>]
 pub unsafe fn hopper_native::raw_input::deserialize_accounts_0449_checked<'info, const MAX: usize>(input: *mut u8, input_len: usize, accounts: &mut [core::mem::maybe_uninit::MaybeUninit<hopper_native::AccountView<'info>>; MAX], instruction_data: &'info [u8]) -> core::result::Result<(hopper_native::Address, usize, &'info [u8]), hopper_native::raw_input::DirectMappingError>

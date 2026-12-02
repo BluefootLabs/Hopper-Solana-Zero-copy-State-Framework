@@ -24,9 +24,11 @@ Flags:
 - `--no-git` - skip `git init` and the initial commit
 - `--force` - overwrite an existing directory
 
-### `hopper build [--host | --sbf] [cargo args...] [--watch]`
+### `hopper build [--host | --sbf] [--no-lint] [cargo args...] [--watch]`
 
 Compile the program. `--sbf` (default) targets the Solana runtime. `--host` builds for the host triple, useful for unit tests. For example, `hopper build -p hopper-tail-lab --arch v3` selects the workspace package and passes the architecture to `cargo build-sbf`. Host builds use `cargo build`. `--watch` re-runs the build whenever `src/`, `tests/`, or `Cargo.toml` changes.
+
+A successful SBF build ends with the warnings and errors of `hopper lint`, among them an instruction nobody signs and a signer that nothing is compared with ([self-audit](SELF_AUDIT.md#source-lints)). They are printed and do not fail the build. `--no-lint` skips the pass.
 
 An SBF build fails when `cargo-build-sbf` reports `overflows the maximum allowed frame space`. The builder prints that line, keeps the artifact, and exits 0 on its own; a function frame past 4,096 bytes is undefined behavior on chain, so `hopper build` refuses it and prints the offending lines. Split the handler, box the large locals, or lower the inlining, then rebuild.
 

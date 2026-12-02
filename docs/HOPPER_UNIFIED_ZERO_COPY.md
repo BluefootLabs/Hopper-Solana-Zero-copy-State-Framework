@@ -154,31 +154,31 @@ Hopper does not provision the registry or intercept a native loader upgrade;
 the application's governed upgrade instruction or release workflow must call
 the comparison and abort on a rejected result.
 
-## Why this matters now (2026 landscape)
+## What the runtime does with this
 
-The unification is grounded in where Solana zero-copy is actually heading
-(full analysis in
-[`ARCHITECTURE.md`](ARCHITECTURE.md)):
+The runtime changes below are why one descriptor per layout pays off
+([`ARCHITECTURE.md`](ARCHITECTURE.md) has the longer version):
 
 - Descriptor coherence means one declaration supplies loader checks, optional
   registry data, client metadata, and upgrade-analysis inputs. Registry
   authentication and upgrade enforcement remain application work.
 
-- **Direct account mapping is active on testnet/devnet and pending Mainnet.**
-  As reverified 2026-09-06, read-only account data on those clusters can be
-  mapped without the up-front host data copy; a first write may copy the
-  account's full current data, and growth can add realloc work. This rewards
-  compact hot layouts, but a dynamic account's current length; not descriptor
-  `min_size`: controls its copy class. Loaded-data limits remain an explicit
-  transaction-builder decision.
+- Direct account mapping is active on mainnet-beta (slot 473,904,000), devnet
+  and testnet, read on 2026-12-01. A program's borrow of account data is the
+  validator's own buffer, with no copy into the program's input first. A
+  read past the account's current length faults, and a write past it grows
+  the account. That favors compact hot layouts. For a dynamic account it is
+  the current length that matters, and descriptor `min_size` is only the
+  floor. The loaded-data limit is still something the transaction builder
+  sets. [Network compatibility](SOLANA_NETWORK.md)
 
-- **SIMD-0219 / 0268 / 0339** continue to tighten the cost model around loaded
-  data size and account access. A single descriptor that knows each layout's
-  exact `min_size` and shape flags is the right place to compute those limits
-  once and feed both the on-chain validator and the off-chain client.
+- SIMD-0219, 0268 and 0339 price loaded data and account access more
+  precisely. A descriptor that knows each layout's exact `min_size` and shape
+  flags lets those limits be computed once, for the on-chain validator and
+  the off-chain client both.
 
-- **Fingerprint-aware client decode.** A provisioned and verified registry's
-  `schema_hash` / `registry_hash` can pin off-chain artifacts. Current generated
+- A provisioned and verified registry's `schema_hash` / `registry_hash` can
+  pin off-chain artifacts. Current generated
   clients are transport-neutral: headered readers compare the stored
   `layout_id`; compact readers check the discriminator plus exact size for a
   fixed layout or minimum prefix size for a compact-dynamic layout. Both expose
@@ -258,14 +258,14 @@ authenticate it and explicitly enforce the resulting policy decision.
 
 ### CoW / account-data-cost layout lint
 
-This is forward-looking/test-cluster advice while direct mapping remains
-pending Mainnet as of 2026-09-06. `AccountDescriptor::cost_profile(current_len)`
+Direct mapping is active on mainnet-beta, devnet and testnet (read
+2026-12-01), so this applies everywhere. `AccountDescriptor::cost_profile(current_len)`
 uses the observed full account-data length, clamped to `min_size`, and reports
 that potential first-write `cow_copy_bytes`, a `SizeClass`
 (Small/Medium/Large/VeryLarge), and whether the layout is `growable`.
 `cost_lint(current_len)` returns `LargeFixedCopy` for a large fixed account and
-`ExpensiveGrowth` for a currently large growable account. Supplying the live
-length is essential: a small dynamic prefix can back a very large account.
+`ExpensiveGrowth` for a currently large growable account. Pass the live
+length: a small dynamic prefix can back a very large account.
 Neither helper is a Mainnet CU quote.
 
 ### IDL / Codama projection building block

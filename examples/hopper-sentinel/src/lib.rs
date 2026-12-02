@@ -286,7 +286,6 @@ pub mod sentinel_program {
     /// Create the config account and stamp initial governance state.
     #[instruction(0)]
     pub fn initialize_config(ctx: Ctx<InitializeConfig>, fee_bps: u16) -> ProgramResult {
-        ctx.init_config()?;
         ctx.accounts.set_initial_state(fee_bps)
     }
 
@@ -359,8 +358,7 @@ pub mod sentinel_program {
 
     /// Create the columnar ledger account (zero-initialized).
     #[instruction(4)]
-    pub fn initialize_ledger(ctx: Ctx<InitializeLedger>) -> ProgramResult {
-        ctx.init_ledger()?;
+    pub fn initialize_ledger(_ctx: Ctx<InitializeLedger>) -> ProgramResult {
         Ok(())
     }
 

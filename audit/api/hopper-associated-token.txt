@@ -1,6 +1,14 @@
 # Public API of hopper-associated-token, rendered from rustdoc JSON by
 # scripts/api-lock.py with default features. Do not edit by hand: run the
 # script. A line that changes or disappears is a breaking change.
+impl core::marker::Freeze for hopper_associated_token::AssociatedTokenId [auto]
+impl core::marker::Send for hopper_associated_token::AssociatedTokenId [auto]
+impl core::marker::Sync for hopper_associated_token::AssociatedTokenId [auto]
+impl core::marker::Unpin for hopper_associated_token::AssociatedTokenId [auto]
+impl core::marker::UnsafeUnpin for hopper_associated_token::AssociatedTokenId [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_associated_token::AssociatedTokenId [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_associated_token::AssociatedTokenId [auto]
+impl hopper_runtime::account_wrappers::ProgramId for hopper_associated_token::AssociatedTokenId
 impl<'a> !core::marker::Send for hopper_associated_token::Create<'a> [auto]
 impl<'a> !core::marker::Send for hopper_associated_token::CreateIdempotent<'a> [auto]
 impl<'a> !core::marker::Send for hopper_associated_token::RecoverNested<'a> [auto]
@@ -55,6 +63,7 @@ pub hopper_associated_token::RecoverNested::token_program: &'a hopper_runtime::a
 pub hopper_associated_token::RecoverNested::wallet: &'a hopper_runtime::account::AccountView<'a>
 pub mod hopper_associated_token::instructions
 pub mod hopper_associated_token::layout
+pub struct hopper_associated_token::AssociatedTokenId;
 pub struct hopper_associated_token::Create<'a> {}
 pub struct hopper_associated_token::CreateIdempotent<'a> {}
 pub struct hopper_associated_token::RecoverNested<'a> {}

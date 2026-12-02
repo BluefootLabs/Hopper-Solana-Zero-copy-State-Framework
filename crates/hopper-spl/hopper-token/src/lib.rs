@@ -9,6 +9,7 @@
 
 pub mod layout;
 
+pub use hopper_runtime::token_account::TokenAccountPlan;
 pub use hopper_runtime::token_mint::{InitializeMint2, MintConfig, MintPlan, MintProgram};
 
 pub use hopper_runtime::token::{

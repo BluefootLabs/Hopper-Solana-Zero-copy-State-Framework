@@ -256,3 +256,81 @@ fn test_withdraw_rejects_unsigned_user() {
         "unsigned withdraw mutated the vault account"
     );
 }
+
+#[test]
+fn test_close_returns_everything_to_the_authority() {
+    let program_id = address(29);
+    let user = address(21);
+    let vault = address(22);
+
+    let user_before = seeded_user_account(user, 10_000_000_000, true);
+    let vault_before = seeded_vault_account(vault, program_id, user, 1_500_000_000, 500_000_000);
+
+    let result = process_instruction(
+        program_id,
+        &[3],
+        &[user_before.clone(), vault_before.clone()],
+    );
+
+    assert!(
+        result.program_result.is_ok(),
+        "close failed: {:?}",
+        result.program_result
+    );
+    assert_eq!(result.resulting_accounts[1].lamports, 0);
+    assert_eq!(
+        result.resulting_accounts[0].lamports,
+        user_before.lamports + vault_before.lamports
+    );
+    // Nothing of the layout is left to load.
+    let data = &result.resulting_accounts[1].data;
+    assert!(data.len() < crate::Vault::LEN || data[0] != crate::Vault::DISC);
+}
+
+#[test]
+fn test_close_rejects_another_signer() {
+    let program_id = address(39);
+    let user = address(31);
+    let stranger = address(33);
+    let vault = address(32);
+
+    let stranger_before = seeded_user_account(stranger, 10_000_000_000, true);
+    let vault_before = seeded_vault_account(vault, program_id, user, 1_500_000_000, 500_000_000);
+
+    let result = process_instruction(
+        program_id,
+        &[3],
+        &[stranger_before.clone(), vault_before.clone()],
+    );
+
+    assert!(result.program_result.is_err());
+    assert_eq!(result.resulting_accounts[1].lamports, vault_before.lamports);
+    assert_eq!(result.resulting_accounts[1].data, vault_before.data);
+    assert_eq!(
+        result.resulting_accounts[0].lamports,
+        stranger_before.lamports
+    );
+}
+
+#[test]
+fn test_manifest_names_what_deposit_and_close_return() {
+    use hopper::hopper_schema::clientgen::TsInstructions;
+    use std::format;
+
+    let rows = crate::PROGRAM_MANIFEST.instructions;
+    let returned = |name: &str| {
+        rows.iter()
+            .find(|row| row.name == name)
+            .expect("the instruction is in the manifest")
+            .returns
+    };
+    let deposit = returned("deposit").expect("deposit returns the new balance");
+    assert_eq!((deposit.canonical_type, deposit.size), ("u64", 8));
+    assert!(returned("close").is_some());
+    assert!(returned("withdraw").is_none());
+
+    let client = format!("{}", TsInstructions(&crate::PROGRAM_MANIFEST));
+    assert!(client.contains("export function decodeDepositReturn(data: Uint8Array): bigint {"));
+    assert!(client.contains("export function decodeCloseReturn(data: Uint8Array): bigint {"));
+    assert!(!client.contains("decodeWithdrawReturn"));
+}

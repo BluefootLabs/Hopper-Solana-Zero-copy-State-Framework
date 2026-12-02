@@ -152,22 +152,21 @@ pub unsafe fn invoke_unchecked(
         // Prevent LLVM from moving stack descriptor/meta initialization below
         // the opaque runtime call.
         core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+        // The syscall returns only when the callee succeeded, and then it
+        // returns zero: a failed callee ends the whole transaction inside
+        // the loader, so there is no error code to read here.
         // SAFETY: the caller upholds the unchecked CPI contract and
         // `c_instruction` is the exact repr(C) syscall descriptor.
-        let result = unsafe {
+        unsafe {
             crate::syscalls::sol_invoke_signed_c(
                 &c_instruction as *const _ as *const u8,
                 accounts.as_ptr() as *const u8,
                 accounts.len() as u64,
                 core::ptr::null(),
                 0,
-            )
-        };
-        if result == 0 {
-            Ok(())
-        } else {
-            Err(ProgramError::from(result))
+            );
         }
+        Ok(())
     }
     #[cfg(not(target_os = "solana"))]
     {
@@ -198,22 +197,19 @@ pub unsafe fn invoke_signed_unchecked(
         // Keep every stack-backed descriptor, meta, account and signer seed
         // fully materialized before the opaque syscall boundary.
         core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+        // As in `invoke_unchecked`, a return from the syscall is success.
         // SAFETY: the caller upholds the unchecked CPI contract and
         // `c_instruction` is the exact repr(C) syscall descriptor.
-        let result = unsafe {
+        unsafe {
             crate::syscalls::sol_invoke_signed_c(
                 &c_instruction as *const _ as *const u8,
                 accounts.as_ptr() as *const u8,
                 accounts.len() as u64,
                 signers_seeds.as_ptr() as *const u8,
                 signers_seeds.len() as u64,
-            )
-        };
-        if result == 0 {
-            Ok(())
-        } else {
-            Err(ProgramError::from(result))
+            );
         }
+        Ok(())
     }
     #[cfg(not(target_os = "solana"))]
     {
@@ -430,7 +426,7 @@ mod abi_tests {
                 is_signer: 0,
                 is_writable: 1,
                 executable: 0,
-                resize_delta: 8,
+                resize_delta: 0,
                 address: Address::new_from_array([tag; 32]),
                 owner: Address::new_from_array([0xA5; 32]),
                 lamports: 5,

@@ -14,6 +14,15 @@ Release a mutable guard before invoking and load the result afterward. Raw and
 unsafe paths have separate caller obligations. Validation does not replace
 Solana's ownership, signer, writable-account, or PDA rules.
 
+In the 0.6 workspace, `State<'info, T>` and `StateMut<'info, T>` hold a
+validated account's borrow for as long as the value lives and dereference to
+`T`. While a `StateMut` is alive every other borrow of the account is refused.
+`lend` parks the hold for a CPI that names the account read-only: the borrow
+byte reads as a full shared count, so the CPI check passes, no borrow can be
+added, and the hold resumes without a second check. `lend_mut` releases the
+account for a CPI that names it writable, then takes it back and re-checks the
+owner and the layout, aborting the transaction if either changed.
+
 For sequential access to a fixed-width field, `with_field_bytes` and `with_field_bytes_mut` lend only the requested bytes to a closure. The mutable form takes an exclusive account borrow, checks the write grant for that exact range, and releases the borrow on return. It needs no segment registry. Both forms record the range when `touch-map` is enabled. Validate the account's identity and wire layout first; a byte offset alone establishes neither. Keep using segment guards when a handler needs several live ranges at once. [Measured vault example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-parity-vault/README.md#four-handlers-versus-two)
 
 The unreleased framework facade can accept `&MyArgs` from a `#[hopper::args]`
@@ -41,6 +50,30 @@ deployment. EpochSchedule also disagreed with Clock and RPC; its decoded
 account bytes were correct. Consult the dated
 [network baseline](https://hopperzero.dev/docs/network-baseline) before relying
 on a cluster-dependent call. Host stubs and compilation do not prove execution.
+
+## Token account and mint creation (0.6)
+
+`TokenAccountPlan { program, mint, authority, immutable_owner }` describes a
+token account to create or to check. `create(payer, account, signers)`
+allocates it under SPL Token or Token-2022 and has that program initialize
+it. When the mint or the plan calls for extensions, the size comes from the
+token program. `check(account)` returns `Ok` when the account is owned by
+that program, is initialized, and has that mint and authority.
+`check_untouched(account)` also requires no delegate and no close authority,
+and under Token-2022 none of the MemoTransfer, CpiGuard or
+ConfidentialTransferAccount extensions. Use it for an address whose earlier
+holders you do not know. `MintConfig::check(program, mint)`
+does the same for a mint's decimals and authorities. `#[derive(Accounts)]`
+builds these from `token::`, `mint::` and `associated_token::` constraints.
+
+## Reading a returned value (0.6)
+
+`read_return_exact::<T>(program)` reads a wire type from the return data of
+the CPI you just made. It refuses data set by another program and data of
+another length. `read_return_le::<u64>(program)` does the same for the native
+integers, which a handler publishes little-endian, and
+`read_return_bool(program)` for a `bool`. `declare_program!` calls these for
+the instructions a manifest says return a value.
 
 ## Composable value validation (0.6)
 

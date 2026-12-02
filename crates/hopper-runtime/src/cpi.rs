@@ -29,8 +29,9 @@ pub const MAX_STATIC_CPI_ACCOUNTS: usize = 64;
 /// Hard ceiling on the number of account-infos in any single CPI.
 ///
 /// Raised from 128 to 255 for **SIMD-0339** (`increase_cpi_account_info_limit`,
-/// agave gate `H6iVbVaDZgDphcPbcZwc5LoznMPWQfnJ1AM7L1xzqvt5`, live on testnet
-/// epoch 883), which lifts the runtime CPI account-info limit from 64 to 255.
+/// agave gate `H6iVbVaDZgDphcPbcZwc5LoznMPWQfnJ1AM7L1xzqvt5`, active on
+/// mainnet-beta since slot 403,056,000 and on devnet and testnet), which
+/// lifts the runtime CPI account-info limit from 64 to 255.
 /// This is a *ceiling* constant only; it does not size any stack array, so
 /// widening it costs nothing for programs that stay small. The actual scratch
 /// allocation is governed by a per-call const-generic `MAX_ACCOUNTS`.
@@ -99,38 +100,28 @@ pub unsafe fn invoke_signed_unchecked(
             data_len: instruction.data.len() as u64,
         };
 
+        // The syscall returns only when the callee succeeded, and then it
+        // returns zero: a failed callee ends the whole transaction inside
+        // the loader, so there is no error code to read here.
         // SAFETY: `c_instruction` and the three slices are live for the
         // synchronous call and have the C layouts the syscall reads; aliasing
         // and privilege are this function's contract.
-        let result = unsafe {
+        unsafe {
             hopper_native::syscalls::sol_invoke_signed_c(
                 &c_instruction as *const _ as *const u8,
                 accounts.as_ptr() as *const u8,
                 accounts.len() as u64,
                 signers_seeds.as_ptr() as *const u8,
                 signers_seeds.len() as u64,
-            )
-        };
-        if result == 0 {
-            Ok(())
-        } else {
-            Err(cpi_error(result))
+            );
         }
+        Ok(())
     }
     #[cfg(not(target_os = "solana"))]
     {
         let _ = (instruction, accounts, signers_seeds);
         Ok(())
     }
-}
-
-/// Map a failed invoke's return code. Out of line and cold, so the success
-/// path after the syscall is one compare.
-#[cfg(target_os = "solana")]
-#[cold]
-#[inline(never)]
-fn cpi_error(code: u64) -> ProgramError {
-    ProgramError::from(code)
 }
 
 // ---------------------------------------------------------------------
@@ -401,11 +392,9 @@ fn emulate_host_system_create_account(
     let to = account_views[1];
 
     // The System Program refuses to create over an account that already
-    // carries lamports or data. `hopper_init!` only issues this CPI once
-    // it has already checked `to.data_len() == 0` itself, but the guard
-    // is repeated here so a `CreateAccount` CPI built directly (bypassing
-    // `hopper_init!`) gets the same off-chain refusal it would get
-    // on-chain.
+    // carries lamports or data, and callers leave that test to it, so the
+    // emulation makes it: a creation gets the same refusal off chain that
+    // it would get on chain.
     if to.lamports() != 0 || to.data_len() != 0 {
         return Err(ProgramError::AccountAlreadyInitialized);
     }
@@ -763,8 +752,9 @@ pub fn invoke_signed<const ACCOUNTS: usize>(
 ///
 /// Fusing preserves observable behavior exactly: `check_meta` is invoked in
 /// ascending meta order, so the first failing meta returns the same error at
-/// the same point as the prior split; building a `CpiAccount` has no side
-/// effects and `CpiAccount` is `Copy`, so a `?` early-return from
+/// the same point as the prior split; building a `CpiAccount` only records
+/// the account's entry-time length, which is the same value whenever it is
+/// recorded, and `CpiAccount` is `Copy`, so a `?` early-return from
 /// `check_meta` or `post_check` discards the never-read `MaybeUninit` scratch
 /// with no drop and no observable difference.
 ///
@@ -905,6 +895,43 @@ pub(crate) fn invoke_signed_builder_distinct<const ACCOUNTS: usize>(
 ) -> ProgramResult {
     validate_no_duplicate_writable(instruction, &account_views[..])?;
     invoke_signed_builder(instruction, account_views, signers_seeds)
+}
+
+/// [`invoke_signed_builder`] for a System create of `to` funded by `from`.
+///
+/// The System program only debits the funding account, so its record goes
+/// out without the entry-time length being written down first, and it
+/// creates only an account that holds no data, so the created account's
+/// entry-time length is written down as zero without a read. The two
+/// accounts arrive as two references, not as an array built to be read
+/// back. Every other check of the builder tier runs unchanged.
+#[inline(always)]
+pub(crate) fn invoke_signed_funded_create(
+    instruction: &InstructionView<'_, '_, '_, '_>,
+    to: &AccountView<'_>,
+    from: &AccountView<'_>,
+    signers_seeds: &[Signer<'_, '_>],
+) -> ProgramResult {
+    #[cfg(not(target_os = "solana"))]
+    if let Some(result) = emulate_host_system(instruction, &[to, from], signers_seeds) {
+        return result;
+    }
+
+    to.check_borrow_mut()?;
+    from.check_borrow_mut()?;
+    if crate::write_policy::lamport_gate_active() {
+        check_builder_delegation(instruction.accounts, &[to, from])?;
+    }
+    let accounts = [
+        // SAFETY: the instruction is a System create of `to`.
+        unsafe { CpiAccount::created(to) },
+        // SAFETY: the instruction is a System create, which transfers
+        // lamports out of its funding account and does nothing else to it.
+        unsafe { CpiAccount::lamports_only(from) },
+    ];
+    // SAFETY: both accounts passed the exclusive-borrow test above, the
+    // invariant `invoke_signed_unchecked` requires.
+    unsafe { invoke_signed_unchecked(instruction, accounts.as_slice(), signers_seeds) }
 }
 
 /// The lamport-delegation sweep of [`invoke_signed_builder`], run only when

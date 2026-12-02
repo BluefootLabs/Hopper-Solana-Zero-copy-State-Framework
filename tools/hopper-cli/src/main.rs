@@ -881,10 +881,15 @@ fn cmd_schema_validate(args: &[String]) {
     println!();
 
     let mut errors = 0u32;
-    // Check layouts have unique discriminators
+    // Check layouts have unique discriminators. Layouts that declare
+    // seeds all carry one and are told apart by the version and the
+    // fingerprint in their header.
     for (i, l1) in manifest.layouts.iter().enumerate() {
         for l2 in manifest.layouts[i + 1..].iter() {
-            if l1.disc == l2.disc {
+            let told_apart_by_header = l1.named_by_fingerprint()
+                && l2.named_by_fingerprint()
+                && (l1.version != l2.version || l1.layout_id != l2.layout_id);
+            if l1.disc == l2.disc && !told_apart_by_header {
                 println!(
                     "  ERROR: Duplicate discriminator {} for {} and {}",
                     l1.disc, l1.name, l2.name
@@ -3872,6 +3877,15 @@ struct OwnedProgramManifest {
     compatibility_pairs: Vec<OwnedCompatibilityPair>,
     tooling_hints: Vec<String>,
     contexts: Vec<OwnedContext>,
+    errors: Vec<OwnedError>,
+}
+
+/// One declared program error, parsed from a manifest `errors` entry.
+struct OwnedError {
+    name: String,
+    code: u32,
+    invariant: String,
+    msg: String,
 }
 
 struct OwnedInstruction {
@@ -3879,6 +3893,8 @@ struct OwnedInstruction {
     tag: u8,
     discriminator: Vec<u8>,
     args: Vec<OwnedArg>,
+    /// The handler's return value, when the manifest publishes one.
+    returns: Option<OwnedArg>,
     accounts: Vec<OwnedAccount>,
     remaining_accounts_max: Option<u16>,
     capabilities: Vec<String>,
@@ -4293,6 +4309,22 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
                 )?,
             });
         }
+        let returns = value_for(instruction, &["returns"])
+            .map(|value| {
+                let returned = object(value, "instruction return value")?;
+                Ok::<_, String>(OwnedArg {
+                    name: String::new(),
+                    canonical_type: required_string(
+                        returned,
+                        &["type", "canonicalType", "canonical_type"],
+                    )?,
+                    size: as_u16(number(returned, &["size"], 0)?, "return value size")?,
+                    encoding: arg_encoding(&string(returned, &["encoding"], "fixed")?)?,
+                    max_len: 0,
+                    element_size: 0,
+                })
+            })
+            .transpose()?;
         let mut accounts = Vec::new();
         for value in array(instruction, &["accounts"])? {
             let account = object(value, "instruction account")?;
@@ -4333,6 +4365,7 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
             tag,
             discriminator,
             args,
+            returns,
             accounts,
             remaining_accounts_max,
             capabilities: strings(instruction, &["capabilities"])?,
@@ -4358,6 +4391,17 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
                 number(instruction, &["cuEstimate", "cu_estimate"], 0)?,
                 "cuEstimate",
             )?,
+        });
+    }
+
+    let mut errors = Vec::new();
+    for value in array(root, &["errors"])? {
+        let error = object(value, "error")?;
+        errors.push(OwnedError {
+            name: required_string(error, &["name"])?,
+            code: as_u32(number(error, &["code"], 0)?, "error code")?,
+            invariant: string(error, &["invariant"], "")?,
+            msg: string(error, &["msg", "doc"], "")?,
         });
     }
 
@@ -4499,6 +4543,7 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
         compatibility_pairs,
         tooling_hints: strings(root, &["toolingHints", "tooling_hints"])?,
         contexts,
+        errors,
     })
 }
 
@@ -4595,6 +4640,12 @@ fn to_program_manifest(m: &OwnedProgramManifest) -> ProgramManifest {
                 })
                 .collect();
             InstructionDescriptor {
+                returns: ix.returns.as_ref().map(|returned| ArgDescriptor {
+                    name: "",
+                    canonical_type: leak_str(&returned.canonical_type),
+                    size: returned.size,
+                    encoding: hopper_schema::ArgEncoding::Fixed,
+                }),
                 name: leak_str(&ix.name),
                 tag: ix.tag,
                 discriminator: Box::leak(ix.discriminator.clone().into_boxed_slice()),
@@ -4790,7 +4841,19 @@ fn to_program_manifest(m: &OwnedProgramManifest) -> ProgramManifest {
     let tooling_hints: Vec<&'static str> =
         m.tooling_hints.iter().map(|hint| leak_str(hint)).collect();
 
+    let errors: Vec<hopper_schema::ErrorDescriptor> = m
+        .errors
+        .iter()
+        .map(|error| hopper_schema::ErrorDescriptor {
+            name: leak_str(&error.name),
+            code: error.code,
+            invariant: leak_str(&error.invariant),
+            doc: leak_str(&error.msg),
+        })
+        .collect();
+
     ProgramManifest {
+        errors: Box::leak(errors.into_boxed_slice()),
         name: leak_str(&m.name),
         version: leak_str(&m.version),
         description: leak_str(&m.description),
@@ -6281,6 +6344,51 @@ mod loader_write_set_tests {
     //! defaults (no regression for older manifests).
     use super::*;
 
+    /// What the manifest says a handler returns, and the errors the program
+    /// declares, survive the trip through JSON: the loaded manifest renders
+    /// the same two keys it was read from.
+    #[test]
+    fn a_loaded_manifest_keeps_returns_and_errors() {
+        let json = r#"{
+          "name": "desk",
+          "version": "0.1.0",
+          "instructions": [
+            {
+              "name": "quote",
+              "tag": 0,
+              "args": [{ "name": "amount", "type": "u64", "size": 8 }],
+              "returns": { "type": "u64", "size": 8, "encoding": "fixed" },
+              "accounts": []
+            },
+            { "name": "touch", "tag": 1, "args": [], "accounts": [] }
+          ],
+          "errors": [
+            { "name": "RateUnset", "code": 6000, "msg": "The desk has no rate yet." },
+            { "name": "AmountTooLarge", "code": 6001, "invariant": "amount_within_limit" }
+          ]
+        }"#;
+        let manifest = load_program_manifest_from_json(json);
+
+        let returned = manifest.instructions[0].returns.expect("quote returns");
+        assert_eq!((returned.canonical_type, returned.size), ("u64", 8));
+        assert!(manifest.instructions[1].returns.is_none());
+        assert_eq!(manifest.errors.len(), 2);
+        assert_eq!(manifest.errors[0].name, "RateUnset");
+        assert_eq!(manifest.errors[0].code, 6000);
+        assert_eq!(manifest.errors[0].doc, "The desk has no rate yet.");
+        assert_eq!(manifest.errors[1].invariant, "amount_within_limit");
+
+        let rendered = format!(
+            "{}",
+            hopper_schema::codama::ManifestJsonWithIndexes(&manifest, &[], &[])
+        );
+        let again: serde_json::Value = serde_json::from_str(&rendered).expect("valid JSON");
+        assert_eq!(again["instructions"][0]["returns"]["type"], "u64");
+        assert!(again["instructions"][1].get("returns").is_none());
+        assert_eq!(again["errors"][1]["code"], 6001);
+        assert_eq!(again["errors"][1]["invariant"], "amount_within_limit");
+    }
+
     /// A codama-shaped manifest carrying every write-set field: strictWrites,
     /// writeRanges (with the derived `account` name codama also emits and the
     /// loader ignores), cuEstimate, mutationComplete, lamportAccounts, plus a
@@ -6382,6 +6490,7 @@ mod loader_write_set_tests {
             },
         ];
         static INSTRUCTIONS: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
             name: "initialize",
             tag: 1,
             discriminator: &[1],
@@ -6510,6 +6619,7 @@ mod loader_write_set_tests {
             fields: &[],
         }];
         let source = ProgramManifest {
+            errors: &[],
             name: "roundtrip",
             version: "1.0.0",
             description: "rich manifest",

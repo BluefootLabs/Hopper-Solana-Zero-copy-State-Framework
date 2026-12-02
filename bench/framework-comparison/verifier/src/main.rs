@@ -6,8 +6,10 @@
 //! `aa81c8d1d5816bb932832adce1c5550cd74b6782`): same command line, same
 //! account states, same assertions, same single-run Mollusk measurement, so
 //! a number produced here sits next to pina's published table on equal
-//! terms. The only deltas are the Mollusk release (0.15, the workspace pin)
-//! and the log-collector accessor that release exposes.
+//! terms. The deltas are the Mollusk release (0.15, the workspace pin), the
+//! log-collector accessor that release exposes, one more assertion (the
+//! account `initialize` leaves has to be rent exempt, for every program),
+//! and `--initialize-quotes-rent` for a program that is told the balance.
 //!
 //! Usage:
 //!
@@ -15,7 +17,7 @@
 //! framework-verifier --so <PATH> --program-id <BASE58> --case <hello|counter>
 //!                    [--hello-data <HEX>] [--hello-accounts <1..=64>] [--expect-log <TEXT>]
 //!                    [--initialize-data <HEX>] [--increment-data <HEX>]
-//!                    [--initialize-takes-bump]
+//!                    [--initialize-takes-bump] [--initialize-quotes-rent]
 //!                    [--account-size <N>] [--account-discriminator <HEX>]
 //!                    [--bump-offset <N>] [--count-offset <N>]
 //! ```
@@ -106,6 +108,13 @@ fn main() {
             if arguments.initialize_takes_bump {
                 initialize_data.push(bump);
             }
+            // A program that funds the account with the caller's figure is
+            // handed the rent-exempt minimum for the declared size, which is
+            // what a client reads from `getMinimumBalanceForRentExemption`.
+            let rent_exempt_minimum = mollusk.sysvars.rent.minimum_balance(arguments.account_size);
+            if arguments.initialize_quotes_rent {
+                initialize_data.extend_from_slice(&rent_exempt_minimum.to_le_bytes());
+            }
 
             let initialize_result = process(
                 &mollusk,
@@ -151,6 +160,16 @@ fn main() {
             let counter_account = stored(&counter);
             let authority_account = stored(&authority);
             verify_counter_state(&counter_account, &arguments, bump);
+            // The runtime refuses a transaction that leaves a new account
+            // below rent exemption. That test runs when the transaction
+            // ends, and one Mollusk instruction is not a transaction, so it
+            // is made here, for every program.
+            if counter_account.lamports < rent_exempt_minimum {
+                fail(&format!(
+                    "counter account holds {} lamports, below the rent-exempt minimum {rent_exempt_minimum}",
+                    counter_account.lamports
+                ));
+            }
 
             // `increment` re-derives the PDA from the stored bump, so it runs
             // against a fresh VM holding the post-initialize accounts.
@@ -200,6 +219,7 @@ struct Arguments {
     initialize_data: Vec<u8>,
     increment_data: Vec<u8>,
     initialize_takes_bump: bool,
+    initialize_quotes_rent: bool,
     expect_log: String,
     account_size: usize,
     account_discriminator: Vec<u8>,
@@ -218,6 +238,7 @@ impl Arguments {
             initialize_data: Vec::new(),
             increment_data: Vec::new(),
             initialize_takes_bump: false,
+            initialize_quotes_rent: false,
             expect_log: String::new(),
             account_size: 0,
             account_discriminator: Vec::new(),
@@ -246,6 +267,7 @@ impl Arguments {
                 "--initialize-data" => arguments.initialize_data = decode_hex(&value()),
                 "--increment-data" => arguments.increment_data = decode_hex(&value()),
                 "--initialize-takes-bump" => arguments.initialize_takes_bump = true,
+                "--initialize-quotes-rent" => arguments.initialize_quotes_rent = true,
                 "--expect-log" => arguments.expect_log = value(),
                 "--account-size" => arguments.account_size = parse_usize(&value(), flag.as_str()),
                 "--account-discriminator" => arguments.account_discriminator = decode_hex(&value()),

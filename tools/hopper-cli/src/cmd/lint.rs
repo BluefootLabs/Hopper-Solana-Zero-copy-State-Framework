@@ -1,11 +1,19 @@
 //! `hopper lint` - account-relationship checker for Hopper programs.
 //!
 //! Walks every `.rs` file under the project `src/` tree, parses
-//! `#[hopper::context]` / `#[accounts]` structs with `syn`, extracts
-//! account constraints, and emits a cross-context relationship graph
-//! in one of four formats (ASCII, Mermaid, DOT, JSON) alongside a
-//! diagnostic list that calls out:
+//! `#[derive(Accounts)]`, `#[hopper::context]` and `#[accounts]` structs
+//! with `syn` (inline modules included), extracts account constraints, and
+//! emits a cross-context relationship graph in one of four formats (ASCII,
+//! Mermaid, DOT, JSON) alongside a diagnostic list that calls out:
 //!
+//! - An instruction nobody signs while it holds a writable account. Anyone
+//!   can run it, which is right for a crank and wrong for most other
+//!   things, so the context has to say so with a `/// PERMISSIONLESS:` line.
+//! - A signer whose signature is required and then compared with nothing:
+//!   no `has_one`, seed, `constraint` or token authority names it, and it
+//!   pays for nothing. Any keypair satisfies such a check. A `/// CHECK:`
+//!   line on the field records a reason the handler makes the comparison
+//!   itself.
 //! - Accounts declared writable (`mut`) without an `#[invariant(...)]`
 //!   tag on the containing context. Writable accounts should carry at
 //!   least one named invariant so the receipt chain can surface
@@ -13,9 +21,9 @@
 //! - `has_one` references that do not resolve to a sibling field in
 //!   the same context.
 //! - `dup` references that do not resolve.
-//! - Fields with `init` but no `payer` or `space` (Anchor-parity fatal
-//!   check, restated here because the context macro error is deep in
-//!   proc-macro land and not all IDEs surface it promptly).
+//! - Fields with `init` but no `payer` (restated here because the context
+//!   macro error is deep in proc-macro land and not all IDEs surface it
+//!   promptly).
 //! - `seeds = [...]` without `bump`.
 //! - Token-2022 `extensions::*` constraints without a matching
 //!   `token::token_program` or `mint::token_program` override pinning
@@ -267,6 +275,21 @@ const ESCAPE_PATTERNS: &[(&str, &str)] = &[
         ".raw_mut",
         "raw mutable typed overlay with no borrow or policy mediation",
     ),
+    // The loads `#[derive(Accounts)]` binds `State` / `StateMut` fields
+    // with. They keep the borrow byte, the write gate and the touch log,
+    // and trust the caller for the layout check.
+    (
+        ".load_prevalidated",
+        "typed load that trusts an earlier layout check instead of making one",
+    ),
+    (
+        ".load_mut_prevalidated",
+        "typed mutable load that trusts an earlier layout check instead of making one",
+    ),
+    (
+        "::hold_validated(",
+        "holds an account as `State` / `StateMut` on the strength of an earlier layout check",
+    ),
     (
         ".resize_unchecked(",
         "resizes without the borrow-liveness or rent checks safe_realloc performs",
@@ -369,6 +392,21 @@ pub fn run_lint_diagnostics(project_root: &Path) -> Result<LintSummary, String> 
     })
 }
 
+/// The warnings and errors `hopper build` prints after a successful SBF
+/// build. Notes are left to `hopper lint`, and a tree this pass cannot read
+/// yields nothing: the build has already said what it thinks of it.
+pub fn build_findings(project_root: &Path) -> Vec<String> {
+    match lint_project(project_root) {
+        Ok(report) => report
+            .diagnostics
+            .iter()
+            .filter(|d| d.level != Level::Info)
+            .map(Diagnostic::format)
+            .collect(),
+        Err(_) => Vec::new(),
+    }
+}
+
 enum OutputFormat {
     Ascii,
     Mermaid,
@@ -393,6 +431,12 @@ struct ContextInfo {
     source_file: PathBuf,
     has_validate_hook: bool,
     has_invariant_attr: bool,
+    /// The context carries a `/// PERMISSIONLESS:` line: its author states
+    /// that anyone may run the instruction.
+    permissionless: bool,
+    /// A `#[composite]` field embeds another context, whose signers this
+    /// pass cannot see, so the signer checks are skipped.
+    has_composite: bool,
 }
 
 struct FieldInfo {
@@ -401,8 +445,15 @@ struct FieldInfo {
     constraints: Vec<String>,
     is_mut: bool,
     is_signer: bool,
+    /// `Option<..>`: the account may be absent, so a signer of this shape
+    /// is not guaranteed.
+    is_optional: bool,
+    /// The field carries a `/// CHECK:` line.
+    acknowledged: bool,
+    /// Identifiers on the value side of this field's `#[account(..)]`
+    /// entries: the sibling accounts its constraints name.
+    refs: Vec<String>,
     is_init: bool,
-    has_space: bool,
     has_payer: bool,
     has_seeds: bool,
     has_bump: bool,
@@ -426,7 +477,6 @@ struct Diagnostic {
 enum Level {
     Error,
     Warn,
-    #[allow(dead_code)]
     Info,
 }
 
@@ -477,9 +527,13 @@ fn lint_project(root: &Path) -> Result<Report, String> {
         let text = fs::read_to_string(file_path)
             .map_err(|e| format!("read {}: {e}", file_path.display()))?;
         has_program_entrypoint |= looks_like_program_entrypoint(&text);
-        has_no_allocator |= text.contains("no_allocator!()") || text.contains("no_allocator ! ()");
-        has_panic_handler |=
-            text.contains("nostd_panic_handler!()") || text.contains("nostd_panic_handler ! ()");
+        // `nostd_runtime!()` is both markers in one call.
+        let runtime = text.contains("nostd_runtime!()") || text.contains("nostd_runtime ! ()");
+        has_no_allocator |=
+            runtime || text.contains("no_allocator!()") || text.contains("no_allocator ! ()");
+        has_panic_handler |= runtime
+            || text.contains("nostd_panic_handler!()")
+            || text.contains("nostd_panic_handler ! ()");
         let parsed: File = match syn::parse_file(&text) {
             Ok(f) => f,
             Err(e) => {
@@ -493,20 +547,7 @@ fn lint_project(root: &Path) -> Result<Report, String> {
                 continue;
             }
         };
-        for item in parsed.items {
-            if let Item::Struct(s) = item {
-                match classify(&s) {
-                    Classify::Context => {
-                        let ctx = extract_context(&s, file_path);
-                        contexts.push(ctx);
-                    }
-                    Classify::State => {
-                        states.push(s.ident.to_string());
-                    }
-                    Classify::Neither => {}
-                }
-            }
-        }
+        collect_items(&parsed.items, file_path, &mut contexts, &mut states);
     }
 
     for ctx in &contexts {
@@ -578,12 +619,56 @@ enum Classify {
     Neither,
 }
 
+/// Sort the structs of one file into contexts and states. Programs often
+/// declare contexts inside a module, so inline modules are walked too.
+fn collect_items(
+    items: &[Item],
+    source_file: &Path,
+    contexts: &mut Vec<ContextInfo>,
+    states: &mut Vec<String>,
+) {
+    for item in items {
+        match item {
+            Item::Struct(s) => match classify(s) {
+                Classify::Context => contexts.push(extract_context(s, source_file)),
+                Classify::State => states.push(s.ident.to_string()),
+                Classify::Neither => {}
+            },
+            Item::Mod(module) => {
+                if let Some((_, nested)) = &module.content {
+                    collect_items(nested, source_file, contexts, states);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 fn classify(s: &ItemStruct) -> Classify {
     for attr in &s.attrs {
         let path = attr.path();
         let Some(last) = path.segments.last() else {
             continue;
         };
+        if last.ident == "derive" {
+            // `#[derive(Accounts)]`, the form most programs use.
+            let mut derives_accounts = false;
+            let _ = attr.parse_nested_meta(|meta| {
+                if meta
+                    .path
+                    .segments
+                    .last()
+                    .is_some_and(|segment| segment.ident == "Accounts")
+                {
+                    derives_accounts = true;
+                }
+                Ok(())
+            });
+            if derives_accounts {
+                return Classify::Context;
+            }
+            continue;
+        }
         match last.ident.to_string().as_str() {
             "context" | "accounts" | "hopper_context" => return Classify::Context,
             "state" | "account" | "hopper_state" => return Classify::State,
@@ -593,24 +678,106 @@ fn classify(s: &ItemStruct) -> Classify {
     Classify::Neither
 }
 
+/// Whether any doc line on an item starts with `marker` (`CHECK:` on a
+/// field, `PERMISSIONLESS:` on a context).
+fn has_doc_marker(attrs: &[Attribute], marker: &str) -> bool {
+    attrs.iter().any(|attr| {
+        if !attr.path().is_ident("doc") {
+            return false;
+        }
+        match &attr.meta {
+            syn::Meta::NameValue(pair) => match &pair.value {
+                syn::Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(text),
+                    ..
+                }) => text.value().trim_start().starts_with(marker),
+                _ => false,
+            },
+            _ => false,
+        }
+    })
+}
+
+/// The outermost wrapper of a field type and whether it sits in an
+/// `Option`: `Option<Signer<'info>>` gives `("Signer", true)`.
+fn outer_wrapper(ty: &Type) -> (String, bool) {
+    let Type::Path(path) = ty else {
+        return (String::new(), false);
+    };
+    let Some(last) = path.path.segments.last() else {
+        return (String::new(), false);
+    };
+    if last.ident == "Option" {
+        if let syn::PathArguments::AngleBracketed(args) = &last.arguments {
+            for arg in &args.args {
+                if let syn::GenericArgument::Type(inner) = arg {
+                    return (outer_wrapper(inner).0, true);
+                }
+            }
+        }
+    }
+    (last.ident.to_string(), false)
+}
+
+/// Identifiers on the value side of each entry of an `#[account(..)]` list.
+///
+/// `has_one = authority`, `seeds = [b"v", authority.address().as_array()]`
+/// and `token::authority = authority` all yield `authority`. Keys are not
+/// collected, so a field that happens to be called `payer` is not mistaken
+/// for a reference in every `payer = other` entry.
+fn value_idents(attr: &Attribute, out: &mut Vec<String>) {
+    fn walk(tree: &proc_macro2::TokenTree, out: &mut Vec<String>) {
+        match tree {
+            proc_macro2::TokenTree::Ident(ident) => out.push(ident.to_string()),
+            proc_macro2::TokenTree::Group(group) => {
+                for inner in group.stream() {
+                    walk(&inner, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let syn::Meta::List(list) = &attr.meta else {
+        return;
+    };
+    let mut in_value = false;
+    for tree in list.tokens.clone() {
+        match &tree {
+            proc_macro2::TokenTree::Punct(punct) if punct.as_char() == ',' => in_value = false,
+            proc_macro2::TokenTree::Punct(punct) if punct.as_char() == '=' && !in_value => {
+                in_value = true
+            }
+            _ if in_value => walk(&tree, out),
+            _ => {}
+        }
+    }
+}
+
 fn extract_context(s: &ItemStruct, source_file: &Path) -> ContextInfo {
     let name = s.ident.to_string();
     let has_validate_hook = s.attrs.iter().any(|a| a.path().is_ident("validate"));
     let has_invariant_attr = s.attrs.iter().any(|a| a.path().is_ident("invariant"));
+    let permissionless = has_doc_marker(&s.attrs, "PERMISSIONLESS:");
+    let mut has_composite = false;
 
     let mut fields: Vec<FieldInfo> = Vec::new();
     if let syn::Fields::Named(named) = &s.fields {
         for f in &named.named {
             let Some(ident) = &f.ident else { continue };
             let type_name = type_to_string(&f.ty);
+            let (wrapper, is_optional) = outer_wrapper(&f.ty);
+            has_composite |= f.attrs.iter().any(|a| a.path().is_ident("composite"));
             let mut info = FieldInfo {
                 name: ident.to_string(),
                 type_name,
                 constraints: Vec::new(),
-                is_mut: false,
-                is_signer: false,
+                // `StateMut<'info, T>` implies `mut`, as the derive reads it.
+                is_mut: wrapper == "StateMut",
+                is_signer: matches!(wrapper.as_str(), "Signer" | "HopperSigner"),
+                is_optional,
+                acknowledged: has_doc_marker(&f.attrs, "CHECK:"),
+                refs: Vec::new(),
                 is_init: false,
-                has_space: false,
                 has_payer: false,
                 has_seeds: false,
                 has_bump: false,
@@ -627,6 +794,7 @@ fn extract_context(s: &ItemStruct, source_file: &Path) -> ContextInfo {
                     info.constraints.push("signer".into());
                 } else if attr.path().is_ident("account") {
                     scrape_account_attr(attr, &mut info);
+                    value_idents(attr, &mut info.refs);
                 }
             }
             fields.push(info);
@@ -639,6 +807,8 @@ fn extract_context(s: &ItemStruct, source_file: &Path) -> ContextInfo {
         source_file: source_file.to_path_buf(),
         has_validate_hook,
         has_invariant_attr,
+        permissionless,
+        has_composite,
     }
 }
 
@@ -696,21 +866,38 @@ fn scrape_account_attr(attr: &Attribute, info: &mut FieldInfo) {
         let Some(name) = ident else {
             return Ok(());
         };
+        // `mut(a, b)`, `read(a)` and `tail(a)` name layout segments in a
+        // parenthesized list. Left unread, the list stops the scrape and
+        // every later entry of the attribute is lost.
+        let skip_list = |meta: &syn::meta::ParseNestedMeta| {
+            if meta.input.peek(syn::token::Paren) {
+                let content;
+                syn::parenthesized!(content in meta.input);
+                let _ = content.parse::<proc_macro2::TokenStream>();
+            }
+            Ok::<(), syn::Error>(())
+        };
         match name.as_str() {
             "mut" => {
                 info.is_mut = true;
                 info.constraints.push("mut".into());
+                skip_list(&meta)?;
+            }
+            "tail" => {
+                info.is_mut = true;
+                info.constraints.push("tail".into());
+                skip_list(&meta)?;
             }
             "signer" => {
                 info.is_signer = true;
                 info.constraints.push("signer".into());
             }
-            "init" => {
+            "init" | "init_if_needed" => {
                 info.is_init = true;
-                info.constraints.push("init".into());
+                info.is_mut = true;
+                info.constraints.push(name);
             }
             "space" => {
-                info.has_space = true;
                 info.constraints.push("space".into());
                 let _ = meta.value().and_then(|v| v.parse::<syn::Expr>());
             }
@@ -755,6 +942,10 @@ fn scrape_account_attr(attr: &Attribute, info: &mut FieldInfo) {
                 }
             }
             "owner" | "address" | "close" | "realloc" | "zero" | "sweep" => {
+                // Closing and resizing both write the account.
+                if matches!(name.as_str(), "close" | "realloc") {
+                    info.is_mut = true;
+                }
                 info.constraints.push(name);
                 if meta.input.peek(syn::Token![=]) {
                     let _ = meta.value().and_then(|v| v.parse::<syn::Expr>());
@@ -766,6 +957,7 @@ fn scrape_account_attr(attr: &Attribute, info: &mut FieldInfo) {
             }
             other => {
                 info.constraints.push(other.to_string());
+                skip_list(&meta)?;
                 if meta.input.peek(syn::Token![=]) {
                     let _ = meta.value().and_then(|v| v.parse::<syn::Expr>());
                 }
@@ -793,22 +985,14 @@ fn run_diagnostics(ctx: &ContextInfo, out: &mut Vec<Diagnostic>) {
     let sibling_names: std::collections::BTreeSet<String> =
         ctx.fields.iter().map(|f| f.name.clone()).collect();
     for f in &ctx.fields {
-        // init without payer or space.
+        // init without payer. `space` is optional: a layout of one fixed
+        // size supplies it, and the compiler refuses the others.
         if f.is_init && !f.has_payer {
             out.push(Diagnostic {
                 level: Level::Error,
                 context: ctx.name.clone(),
                 field: Some(f.name.clone()),
                 message: "`init` requires `payer = <field>`".into(),
-                source_file: ctx.source_file.clone(),
-            });
-        }
-        if f.is_init && !f.has_space {
-            out.push(Diagnostic {
-                level: Level::Error,
-                context: ctx.name.clone(),
-                field: Some(f.name.clone()),
-                message: "`init` requires `space = <expr>`".into(),
                 source_file: ctx.source_file.clone(),
             });
         }
@@ -950,16 +1134,103 @@ fn run_diagnostics(ctx: &ContextInfo, out: &mut Vec<Diagnostic>) {
                 source_file: ctx.source_file.clone(),
             });
         }
-        // Writable without context-level invariant or validate hook.
+        // Writable without context-level invariant or validate hook. A
+        // note, not a warning: it describes what a receipt will say, not a
+        // fault, and it applies to most writable fields.
         if f.is_mut && !ctx.has_invariant_attr && !ctx.has_validate_hook {
             out.push(Diagnostic {
-                level: Level::Warn,
+                level: Level::Info,
                 context: ctx.name.clone(),
                 field: Some(f.name.clone()),
                 message: "writable field declared with no `#[validate]` hook and no `#[invariant]` on the containing context; receipt-chain attribution will be empty on failure".into(),
                 source_file: ctx.source_file.clone(),
             });
         }
+    }
+    signer_diagnostics(ctx, out);
+}
+
+/// The two signer checks: an instruction nobody signs, and a signature that
+/// is required and then compared with nothing.
+///
+/// Both read declarations only. A handler that makes the comparison in its
+/// own code is invisible here, which is what the `/// CHECK:` line is for:
+/// it turns an unstated assumption into a sentence a reviewer can read.
+fn signer_diagnostics(ctx: &ContextInfo, out: &mut Vec<Diagnostic>) {
+    // An embedded context may hold the signer this one lacks.
+    if ctx.has_composite {
+        return;
+    }
+    let writable: Vec<&str> = ctx
+        .fields
+        .iter()
+        .filter(|f| f.is_mut && !f.is_signer)
+        .map(|f| f.name.as_str())
+        .collect();
+    if writable.is_empty() {
+        return;
+    }
+
+    let guaranteed_signers: Vec<&FieldInfo> = ctx
+        .fields
+        .iter()
+        .filter(|f| f.is_signer && !f.is_optional)
+        .collect();
+    if guaranteed_signers.is_empty() {
+        if !ctx.permissionless {
+            out.push(Diagnostic {
+                level: Level::Warn,
+                context: ctx.name.clone(),
+                field: None,
+                message: format!(
+                    "no account signs this instruction and it can write {}, so anyone can run it. If that is the design, say why in a `/// PERMISSIONLESS: ...` line on the context",
+                    name_list(&writable)
+                ),
+                source_file: ctx.source_file.clone(),
+            });
+        }
+        return;
+    }
+
+    // A `#[validate]` hook is the author's own comparison code.
+    if ctx.has_validate_hook {
+        return;
+    }
+    for signer in guaranteed_signers {
+        // A writable signer is taken to be paying for something, and its
+        // signature is what lets its own lamports move.
+        if signer.is_mut || signer.acknowledged {
+            continue;
+        }
+        // An address pin or a `constraint` on the signer itself compares it.
+        let pinned = signer.constraints.iter().any(|c| c != "signer");
+        let named = ctx
+            .fields
+            .iter()
+            .any(|other| other.name != signer.name && other.refs.iter().any(|r| r == &signer.name));
+        if pinned || named {
+            continue;
+        }
+        out.push(Diagnostic {
+            level: Level::Warn,
+            context: ctx.name.clone(),
+            field: Some(signer.name.clone()),
+            message: format!(
+                "this signature is required but compared with nothing, so any keypair passes while the instruction can write {}. Tie it to the account it authorizes with `has_one`, a seed, a token authority or a `constraint`, or record why the handler does that itself in a `/// CHECK: ...` line",
+                name_list(&writable)
+            ),
+            source_file: ctx.source_file.clone(),
+        });
+    }
+}
+
+/// `a`, `a and b`, `a, b and c`, each in backticks.
+fn name_list(names: &[&str]) -> String {
+    let quoted: Vec<String> = names.iter().map(|name| format!("`{name}`")).collect();
+    match quoted.as_slice() {
+        [] => String::new(),
+        [only] => only.clone(),
+        [init @ .., last] => format!("{} and {}", init.join(", "), last),
     }
 }
 
@@ -1215,6 +1486,9 @@ fn systems_mode(view: &AccountView) {
     let m = unsafe { view.segment_mut_unchecked::<u64>(8) };
     let r = unsafe { view.raw_ref::<State>() };
     let w = unsafe { view.raw_mut::<State>() };
+    let l = unsafe { view.load_prevalidated::<State>() };
+    let m = unsafe { view.load_mut_prevalidated::<State>() };
+    let h = unsafe { StateMut::<State>::hold_validated(view) };
     unsafe { view.resize_unchecked(64) };
     unsafe { view.close_unchecked() };
     unsafe { view.close_to_unchecked(&dest) };
@@ -1265,8 +1539,10 @@ fn governed(ctx: &mut Context) -> ProgramResult {
             constraints: Vec::new(),
             is_mut: false,
             is_signer: false,
+            is_optional: false,
+            acknowledged: false,
+            refs: Vec::new(),
             is_init: false,
-            has_space: false,
             has_payer: false,
             has_seeds: false,
             has_bump: false,
@@ -1286,7 +1562,249 @@ fn governed(ctx: &mut Context) -> ProgramResult {
             source_file: PathBuf::from("src/lib.rs"),
             has_validate_hook: true,
             has_invariant_attr: false,
+            permissionless: false,
+            has_composite: false,
         }
+    }
+
+    /// Parse one context struct and return the signer findings for it.
+    fn signer_findings(source: &str) -> Vec<String> {
+        let item: ItemStruct = syn::parse_str(source).unwrap();
+        assert!(matches!(classify(&item), Classify::Context), "{source}");
+        let ctx = extract_context(&item, Path::new("src/lib.rs"));
+        let mut diagnostics = Vec::new();
+        signer_diagnostics(&ctx, &mut diagnostics);
+        diagnostics.iter().map(|d| d.format()).collect()
+    }
+
+    #[test]
+    fn derive_accounts_contexts_are_linted_inside_modules_too() {
+        let file: File = syn::parse_str(
+            r#"
+            #[derive(Clone, Copy)]
+            #[repr(C)]
+            #[account(discriminator = 1)]
+            pub struct Vault { pub authority: Address }
+
+            mod instructions {
+                #[derive(Accounts)]
+                pub struct Withdraw<'info> {
+                    pub authority: Signer<'info>,
+                    #[account(mut, has_one = authority)]
+                    pub vault: Account<'info, Vault>,
+                }
+            }
+            "#,
+        )
+        .unwrap();
+        let mut contexts = Vec::new();
+        let mut states = Vec::new();
+        collect_items(
+            &file.items,
+            Path::new("src/lib.rs"),
+            &mut contexts,
+            &mut states,
+        );
+        assert_eq!(states, ["Vault"]);
+        assert_eq!(contexts.len(), 1);
+        let withdraw = &contexts[0];
+        assert_eq!(withdraw.name, "Withdraw");
+        assert!(withdraw.fields[0].is_signer, "a `Signer` field signs");
+        assert!(withdraw.fields[1].is_mut);
+        assert_eq!(withdraw.fields[1].refs, ["authority"]);
+    }
+
+    #[test]
+    fn a_state_mut_field_is_mutable_without_the_attribute() {
+        let file: File = syn::parse_str(
+            r#"
+            #[derive(Accounts)]
+            pub struct Increment<'info> {
+                pub authority: Signer<'info>,
+                pub limits: State<'info, Limits>,
+                #[account(has_one = authority)]
+                pub counter: StateMut<'info, Counter>,
+                pub spare: Option<StateMut<'info, Counter>>,
+            }
+            "#,
+        )
+        .unwrap();
+        let mut contexts = Vec::new();
+        let mut states = Vec::new();
+        collect_items(
+            &file.items,
+            Path::new("src/lib.rs"),
+            &mut contexts,
+            &mut states,
+        );
+        let fields = &contexts[0].fields;
+        assert!(!fields[1].is_mut, "`State` is held for reading");
+        assert!(fields[2].is_mut, "`StateMut` implies `mut`");
+        assert!(fields[3].is_mut, "and does so inside `Option`");
+        assert!(fields[3].is_optional);
+    }
+
+    #[test]
+    fn an_instruction_nobody_signs_is_reported_until_it_says_so() {
+        let open = signer_findings(
+            r#"
+            #[derive(Accounts)]
+            pub struct Settle<'info> {
+                #[account(mut)]
+                pub market: Account<'info, Market>,
+                #[account(mut)]
+                pub fees: Account<'info, Fees>,
+            }
+            "#,
+        );
+        assert_eq!(open.len(), 1, "{open:?}");
+        assert!(open[0].contains("no account signs this instruction"));
+        assert!(open[0].contains("`market` and `fees`"), "{open:?}");
+
+        let declared = signer_findings(
+            r#"
+            /// PERMISSIONLESS: anyone may settle an expired market.
+            #[derive(Accounts)]
+            pub struct Settle<'info> {
+                #[account(mut)]
+                pub market: Account<'info, Market>,
+            }
+            "#,
+        );
+        assert!(declared.is_empty(), "{declared:?}");
+
+        // Reading accounts needs no signer.
+        let read_only = signer_findings(
+            r#"
+            #[derive(Accounts)]
+            pub struct Quote<'info> {
+                pub market: Account<'info, Market>,
+            }
+            "#,
+        );
+        assert!(read_only.is_empty(), "{read_only:?}");
+
+        // An optional signer may be absent, so it does not count.
+        let optional = signer_findings(
+            r#"
+            #[derive(Accounts)]
+            pub struct Settle<'info> {
+                pub keeper: Option<Signer<'info>>,
+                #[account(mut)]
+                pub market: Account<'info, Market>,
+            }
+            "#,
+        );
+        assert_eq!(optional.len(), 1, "{optional:?}");
+    }
+
+    #[test]
+    fn a_signature_compared_with_nothing_is_reported() {
+        let unbound = signer_findings(
+            r#"
+            #[derive(Accounts)]
+            pub struct Withdraw<'info> {
+                pub authority: Signer<'info>,
+                #[account(mut)]
+                pub vault: Account<'info, Vault>,
+            }
+            "#,
+        );
+        assert_eq!(unbound.len(), 1, "{unbound:?}");
+        assert!(unbound[0].contains("Withdraw.authority"));
+        assert!(unbound[0].contains("compared with nothing"));
+
+        for bound in [
+            // The stored authority is compared with the signer.
+            "#[account(mut, has_one = authority)] pub vault: Account<'info, Vault>,",
+            // The signer is a seed of the account's address.
+            "#[account(mut, seeds = [b\"vault\", authority.address().as_array()], bump = stored)] pub vault: Account<'info, Vault>,",
+            // The signer owns the token account.
+            "#[account(mut, token::authority = authority)] pub vault: AccountView<'info>,",
+            // A written comparison.
+            "#[account(mut, constraint = vault.owner == *authority.address())] pub vault: Account<'info, Vault>,",
+            // Segment lists do not hide the entries after them.
+            "#[account(mut(balance), has_one = authority)] pub vault: Account<'info, Vault>,",
+        ] {
+            let source = format!(
+                "#[derive(Accounts)] pub struct Withdraw<'info> {{ pub authority: Signer<'info>, {bound} }}"
+            );
+            let findings = signer_findings(&source);
+            assert!(findings.is_empty(), "{bound}: {findings:?}");
+        }
+    }
+
+    #[test]
+    fn signer_findings_respect_what_the_author_declared() {
+        // A recorded reason.
+        let acknowledged = signer_findings(
+            r#"
+            #[derive(Accounts)]
+            pub struct Deposit<'info> {
+                /// CHECK: the token program checks this owner in the transfer.
+                pub owner: Signer<'info>,
+                #[account(mut)]
+                pub pool: Account<'info, Pool>,
+            }
+            "#,
+        );
+        assert!(acknowledged.is_empty(), "{acknowledged:?}");
+
+        // A writable signer is paying for something.
+        let payer = signer_findings(
+            r#"
+            #[derive(Accounts)]
+            pub struct Deposit<'info> {
+                #[account(mut)]
+                pub depositor: Signer<'info>,
+                #[account(mut)]
+                pub pool: Account<'info, Pool>,
+            }
+            "#,
+        );
+        assert!(payer.is_empty(), "{payer:?}");
+
+        // A pinned signer is compared with a constant.
+        let pinned = signer_findings(
+            r#"
+            #[derive(Accounts)]
+            pub struct Pause<'info> {
+                #[account(address = ADMIN)]
+                pub admin: Signer<'info>,
+                #[account(mut)]
+                pub config: Account<'info, Config>,
+            }
+            "#,
+        );
+        assert!(pinned.is_empty(), "{pinned:?}");
+
+        // The signer may live in the embedded context.
+        let composite = signer_findings(
+            r#"
+            #[derive(Accounts)]
+            pub struct Outer<'info> {
+                #[composite]
+                pub inner: Inner<'info>,
+                #[account(mut)]
+                pub vault: Account<'info, Vault>,
+            }
+            "#,
+        );
+        assert!(composite.is_empty(), "{composite:?}");
+
+        // `#[account(signer)]` on a raw view is a signer as well.
+        let raw_signer = signer_findings(
+            r#"
+            #[hopper::context]
+            pub struct Withdraw<'info> {
+                #[account(signer)]
+                pub authority: AccountView<'info>,
+                #[account(mut)]
+                pub vault: AccountView<'info>,
+            }
+            "#,
+        );
+        assert_eq!(raw_signer.len(), 1, "{raw_signer:?}");
     }
 
     #[test]

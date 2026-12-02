@@ -231,6 +231,10 @@ fn read_processed_with<'a>(
 
 /// Convenience reader for up to 1,232 data bytes and 64 account metas.
 ///
+/// 1,232 bytes is a whole legacy or version 0 transaction, so every
+/// instruction in one fits. An instruction in a version 1 transaction can
+/// carry more, and one that does is reported here as `None`.
+///
 /// Returns `None` for absence or insufficient capacity. Prefer
 /// [`get_processed_instruction_into`] to select your own scratch budget, inspect
 /// account metadata, and distinguish missing siblings from capacity errors.

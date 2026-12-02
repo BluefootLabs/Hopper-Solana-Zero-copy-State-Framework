@@ -62,6 +62,10 @@ pub const ALT_BN128_G1_COMPRESS_LE: u64 = ALT_BN128_G1_COMPRESS_BE | ALT_BN128_L
 pub const ALT_BN128_G1_DECOMPRESS_LE: u64 = ALT_BN128_G1_DECOMPRESS_BE | ALT_BN128_LE_FLAG;
 pub const ALT_BN128_G2_COMPRESS_LE: u64 = ALT_BN128_G2_COMPRESS_BE | ALT_BN128_LE_FLAG;
 pub const ALT_BN128_G2_DECOMPRESS_LE: u64 = ALT_BN128_G2_DECOMPRESS_BE | ALT_BN128_LE_FLAG;
+/// The instruction data the convenience readers below copy onto the stack:
+/// a whole legacy or version 0 transaction. An instruction in a version 1
+/// transaction can carry more; the readers refuse it, and the `_data::<N>`
+/// forms take a buffer size of the caller's choosing.
 pub const MAX_INSTRUCTION_DATA_LEN: usize = 1232;
 pub const MAX_INSTRUCTION_ACCOUNTS_BYTES: usize = 2176;
 

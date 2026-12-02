@@ -5,6 +5,22 @@
 //! Pass the target program address to a generated builder. Pass its returned
 //! instruction view to your CPI call.
 //!
+//! The `cpi` module holds one call per instruction: a struct of the accounts
+//! and arguments whose `invoke` makes the CPI. For an instruction the manifest
+//! says returns a value, `invoke` reads the return data, checks that the
+//! called program is the one that set it and that the length is exact, and
+//! returns the value.
+//!
+//! ```ignore
+//! hopper::declare_program!(desk, "interfaces/desk.json", id = "Desk...");
+//!
+//! let price: u64 = desk::cpi::Quote { book, amount }.invoke()?;
+//! ```
+//!
+//! `id` is the importing program saying which deployment it calls. Without
+//! it, and without a `program_id` in the manifest, each call has `invoke_on`,
+//! which takes the address.
+//!
 //! An optional `facts` selection also generates on-chain verifiers for earlier
 //! top-level instructions in the same transaction. With portable body layouts,
 //! fields are available by name in a borrowed typed view.
@@ -24,10 +40,13 @@ use sha2::{Digest, Sha256};
 use syn::{parse2, Ident, LitStr, Token};
 mod facts;
 
-/// Input of the `declare_program!` macro: `<ident>, "path/to/manifest.json"`.
+/// Input of the `declare_program!` macro: `<ident>, "path/to/manifest.json"`,
+/// then optionally `id = "<address>"` and `facts { .. }`, in either order.
 struct Input {
     module_name: Ident,
     manifest_path: LitStr,
+    /// The address the importing crate says the program is deployed at.
+    id: Option<LitStr>,
     facts: Vec<facts::Binding>,
 }
 
@@ -36,16 +55,23 @@ impl syn::parse::Parse for Input {
         let module_name: Ident = input.parse()?;
         let _: Token![,] = input.parse()?;
         let manifest_path: LitStr = input.parse()?;
+        let mut id: Option<LitStr> = None;
         let mut facts = Vec::new();
-        if !input.is_empty() {
+        while !input.is_empty() {
             input.parse::<Token![,]>()?;
-            if !input.is_empty() {
-                let keyword: Ident = input.parse()?;
-                if keyword != "facts" {
-                    return Err(syn::Error::new(
-                        keyword.span(),
-                        "expected facts { NAME: [Body, ...] }",
-                    ));
+            if input.is_empty() {
+                break;
+            }
+            let keyword: Ident = input.parse()?;
+            if keyword == "id" {
+                if id.is_some() {
+                    return Err(syn::Error::new(keyword.span(), "`id` is given twice"));
+                }
+                input.parse::<Token![=]>()?;
+                id = Some(input.parse()?);
+            } else if keyword == "facts" {
+                if !facts.is_empty() {
+                    return Err(syn::Error::new(keyword.span(), "`facts` is given twice"));
                 }
                 let content;
                 syn::braced!(content in input);
@@ -59,14 +85,17 @@ impl syn::parse::Parse for Input {
                         "select at least one account fact",
                     ));
                 }
-                if !input.is_empty() {
-                    input.parse::<Token![,]>()?;
-                }
+            } else {
+                return Err(syn::Error::new(
+                    keyword.span(),
+                    "expected `id = \"<address>\"` or `facts { NAME: [Body, ...] }`",
+                ));
             }
         }
         Ok(Self {
             module_name,
             manifest_path,
+            id,
             facts,
         })
     }
@@ -76,6 +105,7 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
     let Input {
         module_name,
         manifest_path,
+        id,
         facts,
     } = parse2(input)?;
 
@@ -141,12 +171,76 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
             )
         })?;
 
+    // The program's address. `id = "..."` is the importing crate saying
+    // which deployment it calls, and it has to be an address. A
+    // `program_id` in the manifest is used when the macro call gives none
+    // and the string decodes.
+    let decode = |text: &str| -> Option<Vec<u8>> {
+        bs58::decode(text)
+            .into_vec()
+            .ok()
+            .filter(|bytes| bytes.len() == 32)
+    };
+    let program_id_bytes: Option<Vec<u8>> = match &id {
+        Some(literal) => Some(decode(&literal.value()).ok_or_else(|| {
+            syn::Error::new_spanned(
+                literal,
+                "declare_program!: `id` must be a base58 address of 32 bytes",
+            )
+        })?),
+        None => decode(program_id_str),
+    };
+    let id_item = match &program_id_bytes {
+        Some(bytes) => quote! {
+            /// The address this program is called at: the `id` given to
+            /// `declare_program!`, or the manifest's `program_id`.
+            /// `cpi::*::invoke` calls this program and accepts return data
+            /// only from it.
+            pub const ID: ::hopper::__runtime::Address =
+                ::hopper::__runtime::Address::new_from_array([#( #bytes ),*]);
+
+            /// The program as an account type: a context field declared
+            /// `Program<'info, Id>` accepts this program's account and no
+            /// other.
+            pub struct Id;
+
+            impl ::hopper::__runtime::ProgramId for Id {
+                const ID: ::hopper::__runtime::Address = ID;
+            }
+        },
+        None => TokenStream::new(),
+    };
+
     let mut instruction_items: Vec<TokenStream> = Vec::new();
     let mut role_modules = Vec::new();
+    let mut calls = Vec::new();
+    // Two instruction names can spell one call name (`step_1`, `step1`).
+    let mut call_names: std::collections::BTreeMap<String, String> =
+        std::collections::BTreeMap::new();
     for ix in instructions {
-        let (builder, roles) = build_instruction(ix, &manifest_path)?;
+        if let Some(name) = ix.get("name").and_then(|v| v.as_str()) {
+            if let Some(other) = call_names.insert(snake_to_pascal(name), name.to_string()) {
+                if other != name {
+                    return Err(syn::Error::new_spanned(
+                        &manifest_path,
+                        format!(
+                            "declare_program!: instructions `{other}` and `{name}` would both \
+                             be the call `cpi::{}`",
+                            snake_to_pascal(name)
+                        ),
+                    ));
+                }
+            }
+        }
+        let (builder, roles, call) = build_instruction(
+            ix,
+            &manifest_json,
+            &manifest_path,
+            program_id_bytes.is_some(),
+        )?;
         instruction_items.push(builder);
         role_modules.push(roles);
+        calls.push(call);
     }
 
     let expanded = quote! {
@@ -171,6 +265,24 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
             /// when the manifest did not embed one; callers should
             /// supply their own in that case.
             pub const PROGRAM_ID_STR: &str = #program_id_str;
+
+            #id_item
+
+            /// One call per instruction: accounts, arguments, the CPI, and
+            /// the value the instruction returns.
+            ///
+            /// `invoke` and `invoke_signed` exist when the manifest names
+            /// the program's address; `invoke_on` takes the address. An
+            /// account this program holds for the instruction (`State`,
+            /// `StateMut`) is passed from inside `lend` or `lend_mut`.
+            ///
+            /// An instruction with a bounded string, a bounded vector or a
+            /// trailing byte slice among its arguments has no call here:
+            /// its data has a length the caller chooses, which these
+            /// fixed-size calls do not encode.
+            pub mod cpi {
+                #( #calls )*
+            }
 
             /// Built instruction parts returned by generated CPI builders.
             ///
@@ -240,10 +352,35 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
     Ok(expanded)
 }
 
+/// Whether the context an exported manifest lists for `instruction` marks
+/// `account` optional. An instruction's own account rows carry the name and
+/// the privileges; the context rows carry the rest.
+fn context_marks_optional(manifest: &serde_json::Value, instruction: &str, account: &str) -> bool {
+    let Some(contexts) = manifest.get("contexts").and_then(|v| v.as_array()) else {
+        return false;
+    };
+    contexts
+        .iter()
+        .filter(|context| {
+            context
+                .get("instructions")
+                .and_then(|v| v.as_array())
+                .is_some_and(|names| names.iter().any(|n| n.as_str() == Some(instruction)))
+        })
+        .filter_map(|context| context.get("accounts").and_then(|v| v.as_array()))
+        .flatten()
+        .any(|row| {
+            row.get("name").and_then(|v| v.as_str()) == Some(account)
+                && row.get("optional").and_then(|v| v.as_bool()) == Some(true)
+        })
+}
+
 fn build_instruction(
     ix: &serde_json::Value,
+    manifest: &serde_json::Value,
     manifest_span: &LitStr,
-) -> syn::Result<(TokenStream, TokenStream)> {
+    has_program_id: bool,
+) -> syn::Result<(TokenStream, TokenStream, TokenStream)> {
     let name = ix
         .get("name")
         .and_then(|v| v.as_str())
@@ -298,6 +435,9 @@ fn build_instruction(
 
     let mut args_fields: Vec<TokenStream> = Vec::new();
     let mut args_serialize: Vec<TokenStream> = Vec::new();
+    let mut arg_rows: Vec<(String, usize, Option<String>)> = Vec::new();
+    // Whether `cpi` gets a call for this instruction.
+    let mut callable = true;
     for a in &args {
         let aname = a
             .get("name")
@@ -308,16 +448,45 @@ fn build_instruction(
             .get("canonical_type")
             .or_else(|| a.get("type"))
             .and_then(|v| v.as_str());
+        // A type this macro knows the width of has to come with that width:
+        // the buffer is sized from `size` and written from the type, so a
+        // row that disagrees with itself would write out of bounds or shift
+        // every later argument.
+        if let Some(width) = known_width(canonical_type.unwrap_or("").trim()) {
+            if size != width {
+                return Err(syn::Error::new_spanned(
+                    manifest_span,
+                    format!(
+                        "instruction `{name}`: argument `{aname}` is `{}` ({width} bytes) and \
+                         the manifest gives its size as {size}",
+                        canonical_type.unwrap_or("").trim()
+                    ),
+                ));
+            }
+        }
+        // The call writes fixed-width arguments. A bounded string or vector,
+        // or a trailing byte slice, has a length the caller chooses, which
+        // the fixed buffer cannot carry.
+        let encoding = a
+            .get("encoding")
+            .and_then(|v| v.as_str())
+            .unwrap_or("fixed");
+        if size == 0 || !encoding.eq_ignore_ascii_case("fixed") {
+            callable = false;
+        }
         let field = format_ident!("{}", aname);
-        let (ty, serialize_stmt) = arg_type_for_descriptor(size, canonical_type, &field);
+        let (ty, serialize_stmt) =
+            arg_type_for_descriptor(size, canonical_type, &quote! { __args.#field });
         args_fields.push(quote! { pub #field: #ty, });
         args_serialize.push(serialize_stmt);
+        arg_rows.push((aname.to_string(), size, canonical_type.map(str::to_string)));
     }
 
     let mut account_fields: Vec<TokenStream> = Vec::new();
     let mut account_metas: Vec<TokenStream> = Vec::new();
     let mut account_specs: Vec<TokenStream> = Vec::new();
     let mut role_indices = Vec::new();
+    let mut account_rows: Vec<(String, bool, bool, bool)> = Vec::new();
     for (index, acct) in accounts.iter().enumerate() {
         let aname = acct
             .get("name")
@@ -340,7 +509,7 @@ fn build_instruction(
         });
 
         let resolver = account_resolver(acct);
-        let layout_ref = json_str(acct, "layout_ref");
+        let layout_ref = json_str(acct, "layout_ref").or_else_empty(json_str(acct, "layoutRef"));
         let lifecycle = account_lifecycle(acct);
         let payer = json_str(acct, "payer");
         let expected_address =
@@ -350,7 +519,9 @@ fn build_instruction(
         let optional = acct
             .get("optional")
             .and_then(|v| v.as_bool())
-            .unwrap_or(false);
+            .unwrap_or(false)
+            || context_marks_optional(manifest, name, aname);
+        account_rows.push((aname.to_string(), writable, signer, optional));
         let seeds = json_string_array(acct, "seeds");
         let seed_lits = seeds.iter().map(String::as_str);
         account_specs.push(quote! {
@@ -371,6 +542,19 @@ fn build_instruction(
     }
 
     let effect_specs = instruction_effect_specs(ix, &accounts);
+    let call = if callable {
+        build_call(
+            ix,
+            manifest_span,
+            name,
+            &discriminator,
+            &account_rows,
+            &arg_rows,
+            has_program_id,
+        )?
+    } else {
+        TokenStream::new()
+    };
 
     let tag_byte: u8 = tag;
 
@@ -440,7 +624,292 @@ fn build_instruction(
             }
         },
         quote! { pub mod #name_ident { #(#role_indices)* } },
+        call,
     ))
+}
+
+/// What an instruction returns, as the call reads it.
+enum Returns {
+    Nothing,
+    /// A native integer, read little-endian.
+    Integer(TokenStream),
+    Bool,
+    /// A type whose bytes are the value: `u8`, `i8`, a byte array, an address.
+    Wire(TokenStream),
+    /// A type the manifest names and this crate does not define. The caller
+    /// supplies it, and its size is checked against the manifest's.
+    Named(usize),
+}
+
+fn returns_of(ix: &serde_json::Value, manifest_span: &LitStr, name: &str) -> syn::Result<Returns> {
+    let Some(returned) = ix.get("returns").filter(|value| !value.is_null()) else {
+        return Ok(Returns::Nothing);
+    };
+    let refuse = |message: String| Err(syn::Error::new_spanned(manifest_span, message));
+    let Some(size) = returned
+        .get("size")
+        .and_then(|v| v.as_u64())
+        .map(|n| n as usize)
+    else {
+        return refuse(format!("instruction `{name}`: `returns` requires a `size`"));
+    };
+    if size == 0 || size > 1024 {
+        return refuse(format!(
+            "instruction `{name}`: a returned value is 1 to 1,024 bytes, and the manifest says {size}"
+        ));
+    }
+    let spelled = returned
+        .get("type")
+        .or_else(|| returned.get("canonical_type"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim();
+    let integer = |ty: TokenStream, width: usize| {
+        if size == width {
+            Ok(Returns::Integer(ty))
+        } else {
+            refuse(format!(
+                "instruction `{name}`: the manifest says it returns `{spelled}` in {size} bytes"
+            ))
+        }
+    };
+    match spelled {
+        "bool" | "WireBool" | "LeBool" if size == 1 => Ok(Returns::Bool),
+        "u8" if size == 1 => Ok(Returns::Wire(quote!(u8))),
+        "i8" if size == 1 => Ok(Returns::Wire(quote!(i8))),
+        "u16" | "WireU16" | "LeU16" => integer(quote!(u16), 2),
+        "i16" | "WireI16" | "LeI16" => integer(quote!(i16), 2),
+        "u32" | "WireU32" | "LeU32" => integer(quote!(u32), 4),
+        "i32" | "WireI32" | "LeI32" => integer(quote!(i32), 4),
+        "u64" | "WireU64" | "LeU64" => integer(quote!(u64), 8),
+        "i64" | "WireI64" | "LeI64" => integer(quote!(i64), 8),
+        "u128" | "WireU128" | "LeU128" => integer(quote!(u128), 16),
+        "i128" | "WireI128" | "LeI128" => integer(quote!(i128), 16),
+        "Address" | "Pubkey" | "PublicKey" | "UntypedAddress" if size == 32 => {
+            Ok(Returns::Wire(quote!(::hopper::__runtime::Address)))
+        }
+        other if other.starts_with("[u8;") => Ok(Returns::Wire(quote!([u8; #size]))),
+        _ => Ok(Returns::Named(size)),
+    }
+}
+
+/// The byte width of an argument type this macro encodes by name.
+fn known_width(canonical: &str) -> Option<usize> {
+    Some(match canonical {
+        "bool" | "WireBool" | "LeBool" | "u8" | "i8" => 1,
+        "u16" | "WireU16" | "LeU16" | "i16" | "WireI16" | "LeI16" => 2,
+        "u32" | "WireU32" | "LeU32" | "i32" | "WireI32" | "LeI32" => 4,
+        "u64" | "WireU64" | "LeU64" | "i64" | "WireI64" | "LeI64" => 8,
+        "u128" | "WireU128" | "LeU128" | "i128" | "WireI128" | "LeI128" => 16,
+        "Address" | "Pubkey" | "PublicKey" | "UntypedAddress" => 32,
+        _ => return None,
+    })
+}
+
+/// One instruction as a call: the accounts it takes as views, its arguments,
+/// the CPI, and the value it returns.
+#[allow(clippy::too_many_arguments)]
+fn build_call(
+    ix: &serde_json::Value,
+    manifest_span: &LitStr,
+    name: &str,
+    discriminator: &[u8],
+    accounts: &[(String, bool, bool, bool)],
+    args: &[(String, usize, Option<String>)],
+    has_program_id: bool,
+) -> syn::Result<TokenStream> {
+    let call_ident = format_ident!("{}", snake_to_pascal(name));
+    let prefix_len = discriminator.len();
+    let account_count = accounts.len();
+    let data_size = prefix_len + args.iter().map(|(_, size, _)| size).sum::<usize>();
+
+    let mut fields: Vec<TokenStream> = Vec::new();
+    let mut metas: Vec<TokenStream> = Vec::new();
+    let mut views: Vec<TokenStream> = Vec::new();
+    for (account, writable, signer, optional) in accounts {
+        let field = format_ident!("{}", account);
+        let role = match (writable, signer) {
+            (true, true) => "writable, signer",
+            (true, false) => "writable",
+            (false, true) => "signer",
+            (false, false) => "read-only",
+        };
+        let doc = if *optional {
+            format!(
+                "Account `{account}` ({role}). Optional: pass the called program's own account to leave it out."
+            )
+        } else {
+            format!("Account `{account}` ({role}).")
+        };
+        fields.push(quote! {
+            #[doc = #doc]
+            pub #field: &'a ::hopper::__runtime::AccountView<'a>,
+        });
+        if *optional && (*writable || *signer) {
+            metas.push(quote! {
+                {
+                    let __present = self.#field.address() != __program;
+                    ::hopper::__runtime::InstructionAccount::new(
+                        self.#field.address(),
+                        #writable && __present,
+                        #signer && __present,
+                    )
+                }
+            });
+        } else {
+            metas.push(quote! {
+                ::hopper::__runtime::InstructionAccount::new(
+                    self.#field.address(),
+                    #writable,
+                    #signer,
+                )
+            });
+        }
+        views.push(quote! { self.#field });
+    }
+    let mut serialize: Vec<TokenStream> = Vec::new();
+    for (arg, size, canonical) in args {
+        // An argument that shares its name with an account is spelled
+        // `<name>_arg`, so both fit in one struct.
+        let field = if accounts.iter().any(|(account, ..)| account == arg) {
+            format_ident!("{}_arg", arg)
+        } else {
+            format_ident!("{}", arg)
+        };
+        let (ty, statement) =
+            arg_type_for_descriptor(*size, canonical.as_deref(), &quote! { self.#field });
+        let doc = format!("Argument `{arg}`.");
+        fields.push(quote! {
+            #[doc = #doc]
+            pub #field: #ty,
+        });
+        serialize.push(statement);
+    }
+
+    let (generics, bound, returned, read) = match returns_of(ix, manifest_span, name)? {
+        Returns::Nothing => (
+            TokenStream::new(),
+            TokenStream::new(),
+            quote!(()),
+            quote! { ::core::result::Result::Ok(()) },
+        ),
+        Returns::Integer(ty) => (
+            TokenStream::new(),
+            TokenStream::new(),
+            ty.clone(),
+            quote! { ::hopper::return_data::read_return_le::<#ty>(__program) },
+        ),
+        Returns::Bool => (
+            TokenStream::new(),
+            TokenStream::new(),
+            quote!(bool),
+            quote! { ::hopper::return_data::read_return_bool(__program) },
+        ),
+        Returns::Wire(ty) => (
+            TokenStream::new(),
+            TokenStream::new(),
+            ty.clone(),
+            quote! { ::hopper::return_data::read_return_exact::<#ty>(__program) },
+        ),
+        Returns::Named(size) => (
+            quote! { <__T: ::hopper::__runtime::Pod> },
+            quote! { ::<__T> },
+            quote!(__T),
+            quote! {
+                let () = ::hopper::__macro_support::ReturnSize::<__T, #size>::MATCHES;
+                ::hopper::return_data::read_return_exact::<__T>(__program)
+            },
+        ),
+    };
+
+    let pinned = if has_program_id {
+        quote! {
+            /// Call the program at the address the manifest names.
+            #[inline]
+            pub fn invoke #generics (&self)
+                -> ::core::result::Result<#returned, ::hopper::__runtime::ProgramError>
+            {
+                self.invoke_on #bound (&super::ID, &[])
+            }
+
+            /// Call the program at the address the manifest names, signing
+            /// for program-derived accounts with `signers`.
+            #[inline]
+            pub fn invoke_signed #generics (
+                &self,
+                signers: &[::hopper::__runtime::Signer<'_, '_>],
+            ) -> ::core::result::Result<#returned, ::hopper::__runtime::ProgramError>
+            {
+                self.invoke_on #bound (&super::ID, signers)
+            }
+        }
+    } else {
+        TokenStream::new()
+    };
+    let doc = format!(
+        "The `{name}` instruction as a call. Fill in the accounts and arguments, then invoke."
+    );
+    // A call with no accounts borrows nothing.
+    let lifetime = if accounts.is_empty() {
+        TokenStream::new()
+    } else {
+        quote! { <'a> }
+    };
+    Ok(quote! {
+        #[doc = #doc]
+        #[derive(Clone, Copy)]
+        pub struct #call_ident #lifetime {
+            #( #fields )*
+        }
+
+        impl #lifetime #call_ident #lifetime {
+            #pinned
+
+            /// Call the program deployed at `program`. A value the
+            /// instruction returns is accepted only when that same program
+            /// set it, with exactly the expected length.
+            pub fn invoke_on #generics (
+                &self,
+                __program: &::hopper::__runtime::Address,
+                signers: &[::hopper::__runtime::Signer<'_, '_>],
+            ) -> ::core::result::Result<#returned, ::hopper::__runtime::ProgramError>
+            {
+                let __accounts = [ #( #metas ),* ];
+                let mut data = [0u8; #data_size];
+                data[..#prefix_len].copy_from_slice(&[#(#discriminator),*]);
+                let mut __offset: usize = #prefix_len;
+                #( #serialize )*
+                let _ = __offset;
+                ::hopper::cpi::invoke_signed::<#account_count>(
+                    &::hopper::__runtime::InstructionView {
+                        program_id: __program,
+                        accounts: &__accounts,
+                        data: &data,
+                    },
+                    &[ #( #views ),* ],
+                    signers,
+                )?;
+                #read
+            }
+        }
+    })
+}
+
+/// `quote_price` and `QuotePrice` both become `QuotePrice`.
+fn snake_to_pascal(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut upper = true;
+    for c in s.chars() {
+        if c == '_' {
+            upper = true;
+        } else if upper {
+            out.extend(c.to_uppercase());
+            upper = false;
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// Translate a manifest-declared type/size into a Rust arg type and
@@ -454,14 +923,14 @@ fn build_instruction(
 fn arg_type_for_descriptor(
     size: usize,
     canonical_type: Option<&str>,
-    field: &Ident,
+    field: &TokenStream,
 ) -> (TokenStream, TokenStream) {
     let canonical = canonical_type.unwrap_or("").trim();
     if matches!(canonical, "bool" | "WireBool" | "LeBool") && size == 1 {
         return (
             quote!(bool),
             quote! {
-                data[__offset] = if __args.#field { 1 } else { 0 };
+                data[__offset] = if #field { 1 } else { 0 };
                 __offset += 1;
             },
         );
@@ -476,7 +945,7 @@ fn arg_type_for_descriptor(
             quote!(::hopper::__runtime::Address),
             quote! {
                 data[__offset..__offset + 32]
-                    .copy_from_slice(__args.#field.as_array());
+                    .copy_from_slice(#field.as_array());
                 __offset += 32;
             },
         );
@@ -490,7 +959,7 @@ fn arg_type_for_descriptor(
             quote!(i8),
             quote! {
                 data[__offset..__offset + 1]
-                    .copy_from_slice(&__args.#field.to_le_bytes());
+                    .copy_from_slice(&#field.to_le_bytes());
                 __offset += 1;
             },
         ),
@@ -506,34 +975,34 @@ fn arg_type_for_descriptor(
     }
 }
 
-fn int_arg_tokens(ty: TokenStream, size: usize, field: &Ident) -> (TokenStream, TokenStream) {
+fn int_arg_tokens(ty: TokenStream, size: usize, field: &TokenStream) -> (TokenStream, TokenStream) {
     (
         ty,
         quote! {
             data[__offset..__offset + #size]
-                .copy_from_slice(&__args.#field.to_le_bytes());
+                .copy_from_slice(&#field.to_le_bytes());
             __offset += #size;
         },
     )
 }
 
-fn byte_array_arg_tokens(size: usize, field: &Ident) -> (TokenStream, TokenStream) {
+fn byte_array_arg_tokens(size: usize, field: &TokenStream) -> (TokenStream, TokenStream) {
     (
         quote!([u8; #size]),
         quote! {
             data[__offset..__offset + #size]
-                .copy_from_slice(&__args.#field);
+                .copy_from_slice(&#field);
             __offset += #size;
         },
     )
 }
 
-fn arg_type_for_size(size: usize, field: &Ident) -> (TokenStream, TokenStream) {
+fn arg_type_for_size(size: usize, field: &TokenStream) -> (TokenStream, TokenStream) {
     match size {
         1 => (
             quote!(u8),
             quote! {
-                data[__offset] = __args.#field;
+                data[__offset] = #field;
                 __offset += 1;
             },
         ),
@@ -541,7 +1010,7 @@ fn arg_type_for_size(size: usize, field: &Ident) -> (TokenStream, TokenStream) {
             quote!(u16),
             quote! {
                 data[__offset..__offset + 2]
-                    .copy_from_slice(&__args.#field.to_le_bytes());
+                    .copy_from_slice(&#field.to_le_bytes());
                 __offset += 2;
             },
         ),
@@ -549,7 +1018,7 @@ fn arg_type_for_size(size: usize, field: &Ident) -> (TokenStream, TokenStream) {
             quote!(u32),
             quote! {
                 data[__offset..__offset + 4]
-                    .copy_from_slice(&__args.#field.to_le_bytes());
+                    .copy_from_slice(&#field.to_le_bytes());
                 __offset += 4;
             },
         ),
@@ -557,7 +1026,7 @@ fn arg_type_for_size(size: usize, field: &Ident) -> (TokenStream, TokenStream) {
             quote!(u64),
             quote! {
                 data[__offset..__offset + 8]
-                    .copy_from_slice(&__args.#field.to_le_bytes());
+                    .copy_from_slice(&#field.to_le_bytes());
                 __offset += 8;
             },
         ),
@@ -565,7 +1034,7 @@ fn arg_type_for_size(size: usize, field: &Ident) -> (TokenStream, TokenStream) {
             quote!(u128),
             quote! {
                 data[__offset..__offset + 16]
-                    .copy_from_slice(&__args.#field.to_le_bytes());
+                    .copy_from_slice(&#field.to_le_bytes());
                 __offset += 16;
             },
         ),

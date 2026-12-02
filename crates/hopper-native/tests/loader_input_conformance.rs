@@ -181,8 +181,8 @@ fn locate_0449_tail(frame: &mut Frame, ix: &[u8], program_id: [u8; 32]) -> (*mut
 // `hopper_fast_entrypoint!` gates its account resolution on the
 // SIMD_0449_TABLE_ENABLED const. Expanding it here proves BOTH branches
 // type-check whenever the 0321 feature (which the macro requires) is
-// on, run this suite with `--features simd-0321` and with
-// `--features simd-0449` to cover the const in both states.
+// on. The const is true in a default build, which has `simd-0449`; run
+// this suite with `--features account-walk` as well to cover it false.
 #[cfg(feature = "simd-0321")]
 mod fast_entrypoint_expands {
     use hopper_native::{Address, ProgramResult};
@@ -375,11 +375,16 @@ fn resize_uses_entry_baseline_after_cpi_and_duplicate_aliases_share_it() {
 
     assert_eq!(canonical.original_data_len(), 16);
     assert_eq!(duplicate.original_data_len(), 16);
+    // Nothing is written at entry: the loader's zero is still in the slot.
+    let raw = canonical.account_ptr() as *mut RuntimeAccount;
+    assert_eq!(unsafe { (*raw).resize_delta }, 0);
 
     // Model a successful CPI reallocating the shared backing account before
-    // Hopper's own resize call. The invocation baseline must not move with the
-    // live data_len header.
-    let raw = canonical.account_ptr() as *mut RuntimeAccount;
+    // Hopper's own resize call. Handing the account to a CPI records its
+    // entry-time length, so the baseline does not move with the live
+    // data_len header.
+    let _ = hopper_native::instruction::CpiAccount::from(duplicate);
+    assert_ne!(unsafe { (*raw).resize_delta }, 0);
     unsafe {
         (*raw).data_len = 128;
     }
@@ -408,7 +413,7 @@ fn resize_uses_entry_baseline_after_cpi_and_duplicate_aliases_share_it() {
 }
 
 #[test]
-fn direct_pointer_table_initializes_resize_baselines_before_views_escape() {
+fn direct_pointer_table_writes_nothing_and_the_baseline_is_recorded_on_first_use() {
     let ix = [0x51, 0x52];
     let pid = [0x63; 32];
     let mut frame = build_frame(
@@ -434,8 +439,13 @@ fn direct_pointer_table_initializes_resize_baselines_before_views_escape() {
     let views = unsafe { deserialize_accounts_0449(base, ix_in_frame) };
     assert_eq!(views[0].original_data_len(), 24);
     assert_eq!(views[1].original_data_len(), 24);
-
+    // Reading the table touched no record.
     let raw = views[0].account_ptr() as *mut RuntimeAccount;
+    assert_eq!(unsafe { (*raw).resize_delta }, 0);
+
+    // A CPI that grows the account: the account goes out through
+    // `CpiAccount`, which records the entry-time length first.
+    let _ = hopper_native::instruction::CpiAccount::from(&views[0]);
     unsafe {
         (*raw).data_len = 96;
     }
@@ -681,4 +691,227 @@ fn checked_table_and_stride_views_have_identical_mutation_semantics() {
         table_first.assign(&new_owner);
     }
     assert_eq!(walk_views[0].read_owner(), new_owner);
+}
+
+/// A program that resizes an account itself records the entry-time length
+/// at the first resize, and every later resize is measured from it.
+#[test]
+fn the_first_resize_records_the_length_the_account_arrived_with() {
+    let ix = [0x91];
+    let pid = [0x17; 32];
+    let mut frame = build_frame(
+        &[Slot::Fresh {
+            data_len: 40,
+            lamports: 1,
+        }],
+        &ix,
+        pid,
+        false,
+    );
+    let (views, _, _) = walk::<2>(&mut frame);
+    let account = &views[0];
+    let raw = account.account_ptr() as *mut RuntimeAccount;
+    assert_eq!(unsafe { (*raw).resize_delta }, 0);
+
+    account.resize_raw(8).unwrap();
+    assert_eq!(account.data_len(), 8);
+    assert_eq!(account.original_data_len(), 40);
+    assert_eq!(account.resize_delta(), -32);
+
+    // Growth is bounded from 40, the length at entry, and not from 8.
+    assert_eq!(
+        account.resize_raw(40 + MAX_PERMITTED_DATA_INCREASE + 1),
+        Err(ProgramError::InvalidRealloc)
+    );
+    account
+        .resize_raw(40 + MAX_PERMITTED_DATA_INCREASE)
+        .unwrap();
+    assert_eq!(account.original_data_len(), 40);
+}
+
+/// What a shrink cuts off is gone. Neither a zeroing growth nor a raw one
+/// brings the bytes back, whichever of the two did the shrinking, so an
+/// account cannot be cut short and regrown around bytes it kept.
+#[test]
+fn a_shrink_destroys_the_bytes_it_cuts_off() {
+    let ix = [0x92];
+    let pid = [0x18; 32];
+    for raw_shrink in [false, true] {
+        let mut frame = build_frame(
+            &[Slot::Fresh {
+                data_len: 40,
+                lamports: 1,
+            }],
+            &ix,
+            pid,
+            false,
+        );
+        let (views, _, _) = walk::<2>(&mut frame);
+        let account = &views[0];
+        account.try_borrow_mut().unwrap().fill(0xC7);
+
+        if raw_shrink {
+            account.resize_raw(8).unwrap();
+        } else {
+            account.resize(8).unwrap();
+        }
+        // Grown back in two steps, the second without a zero-fill.
+        account.resize(39).unwrap();
+        account.resize_raw(40).unwrap();
+        let data = account.try_borrow().unwrap();
+        assert_eq!(&data[..8], &[0xC7; 8], "raw shrink: {raw_shrink}");
+        assert!(
+            data[8..].iter().all(|byte| *byte == 0),
+            "raw shrink: {raw_shrink}: {:?}",
+            &data[8..]
+        );
+    }
+}
+
+/// An account a System create is about to make is written down as having
+/// entered with no data, without reading what was recorded. Growth is then
+/// bounded from zero. Recorded over a longer earlier length, the baseline
+/// only gets smaller, so `resize` permits less, never more.
+#[test]
+fn a_created_account_is_recorded_as_entering_empty() {
+    let ix = [0x93];
+    let pid = [0x19; 32];
+    let mut frame = build_frame(
+        &[
+            Slot::Fresh {
+                data_len: 0,
+                lamports: 1,
+            },
+            Slot::Fresh {
+                data_len: 40,
+                lamports: 1,
+            },
+        ],
+        &ix,
+        pid,
+        false,
+    );
+    let (views, _, _) = walk::<2>(&mut frame);
+
+    let created = &views[0];
+    created.record_created();
+    assert_eq!(created.original_data_len(), 0);
+    assert_eq!(
+        created.resize(MAX_PERMITTED_DATA_INCREASE + 1),
+        Err(ProgramError::InvalidRealloc)
+    );
+    created.resize(MAX_PERMITTED_DATA_INCREASE).unwrap();
+    assert_eq!(created.original_data_len(), 0);
+
+    let emptied = &views[1];
+    emptied.resize(0).unwrap();
+    assert_eq!(emptied.original_data_len(), 40);
+    emptied.record_created();
+    assert_eq!(emptied.original_data_len(), 0);
+    assert_eq!(
+        emptied.resize(MAX_PERMITTED_DATA_INCREASE + 1),
+        Err(ProgramError::InvalidRealloc)
+    );
+}
+
+/// The two-argument entrypoint reads the table where the loader wrote it:
+/// the start it computes is the slice the table reader returns, and the
+/// count it exposes is the loader's, clamped to the room it has.
+#[test]
+fn the_entrypoint_reads_the_pointer_table_in_place() {
+    use hopper_native::raw_input::{account_table, account_table_len};
+
+    let ix = [0x33, 0x34, 0x35];
+    let pid = [0x29; 32];
+    let mut frame = build_frame(
+        &[
+            Slot::Fresh {
+                data_len: 5,
+                lamports: 1,
+            },
+            Slot::Fresh {
+                data_len: 0,
+                lamports: 2,
+            },
+            Slot::Dup(0),
+        ],
+        &ix,
+        pid,
+        true,
+    );
+    let (base, ix_offset, _) = locate_0449_tail(&mut frame, &ix, pid);
+    let ix_in_frame = unsafe { core::slice::from_raw_parts(base.add(ix_offset), ix.len()) };
+    let views = unsafe { deserialize_accounts_0449(base, ix_in_frame) };
+
+    assert_eq!(unsafe { account_table(ix_in_frame) }, views.as_ptr());
+    assert_eq!(unsafe { account_table_len::<8>(base) }, 3);
+    assert_eq!(unsafe { account_table_len::<2>(base) }, 2);
+    // A duplicate shares its record with the slot it repeats.
+    assert_eq!(views[2].account_ptr(), views[0].account_ptr());
+}
+
+/// The copying adapter is no longer what the entrypoints use, and stays for
+/// callers that keep their own account array. It copies the same pointers
+/// the table holds, up to the room it is given.
+#[test]
+fn the_copying_table_adapter_matches_the_table() {
+    use core::mem::MaybeUninit;
+    use hopper_native::raw_input::deserialize_accounts_0449_into;
+    use hopper_native::{AccountView, Address};
+
+    let ix = [0x33, 0x34, 0x35];
+    let pid = [0x29; 32];
+    let mut frame = build_frame(
+        &[
+            Slot::Fresh {
+                data_len: 5,
+                lamports: 1,
+            },
+            Slot::Fresh {
+                data_len: 0,
+                lamports: 2,
+            },
+            Slot::Dup(0),
+        ],
+        &ix,
+        pid,
+        true,
+    );
+    let (base, ix_offset, _) = locate_0449_tail(&mut frame, &ix, pid);
+    // SAFETY: the instruction data sits in the frame at the offset
+    // `locate_0449_tail` returned, for `ix.len()` bytes.
+    let ix_in_frame = unsafe { core::slice::from_raw_parts(base.add(ix_offset), ix.len()) };
+    // SAFETY: `build_frame` wrote a loader input with the pointer table.
+    let table = unsafe { deserialize_accounts_0449(base, ix_in_frame) };
+    let program_id = Address::new_from_array(pid);
+
+    for room in [2usize, 8] {
+        let mut copied: [MaybeUninit<AccountView<'_>>; 8] = [const { MaybeUninit::uninit() }; 8];
+        let count = if room == 2 {
+            let mut short: [MaybeUninit<AccountView<'_>>; 2] = [const { MaybeUninit::uninit() }; 2];
+            // SAFETY: the same frame and instruction data as above.
+            let (_, count, data) = unsafe {
+                deserialize_accounts_0449_into::<2>(base, &mut short, ix_in_frame, &program_id)
+            };
+            assert_eq!(data, &ix);
+            for slot in 0..count {
+                // SAFETY: the adapter initialized the first `count` slots.
+                copied[slot] = MaybeUninit::new(unsafe { short[slot].assume_init_ref() }.clone());
+            }
+            count
+        } else {
+            // SAFETY: the same frame and instruction data as above.
+            let (id, count, _) = unsafe {
+                deserialize_accounts_0449_into::<8>(base, &mut copied, ix_in_frame, &program_id)
+            };
+            assert_eq!(id.as_array(), &pid);
+            count
+        };
+        assert_eq!(count, room.min(3));
+        for slot in 0..count {
+            // SAFETY: the first `count` slots are initialized.
+            let view = unsafe { copied[slot].assume_init_ref() };
+            assert_eq!(view.account_ptr(), table[slot].account_ptr(), "slot {slot}");
+        }
+    }
 }

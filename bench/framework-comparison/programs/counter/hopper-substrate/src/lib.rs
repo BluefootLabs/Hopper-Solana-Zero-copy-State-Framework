@@ -1,31 +1,37 @@
-//! Hopper substrate half of the pina counter comparison.
+//! A PDA counter on Hopper's raw tier.
 //!
-//! Byte-for-byte the contract of pina's hand-written pinocchio fixture
-//! (`benchmarks/framework-comparison/programs/counter/pinocchio`):
+//! One counter per authority at `["counter", authority]`. `open` creates it
+//! and `count` adds one. There is no context derive and no dispatch macro:
+//! the handlers take the loader's accounts as they arrive and use four
+//! pieces of the raw tier directly.
 //!
-//! - PDA seeded by `b"counter" + authority`, bump supplied in the
-//!   `initialize` instruction data (`initializeTakesBump: true`);
-//! - a 10-byte account `[disc = 1][bump][count u64 LE]`;
-//! - `initialize` = accounts `[authority(sw), counter(w), system]`, one
-//!   plain `CreateAccount` CPI signed with the PDA seeds, then the state
-//!   write;
-//! - `increment` = accounts `[authority(s), counter(w)]`, re-derives the
-//!   PDA from the stored bump (`create_program_address`, the ~1.4k CU
-//!   that Quasar skips) and adds one with a checked add.
+//! - **Typed compact state.** `#[hopper::state(compact, disc = 1)]` is a
+//!   one-byte discriminator followed by the body, ten bytes in all.
+//!   `init_compact_mut` and `load_compact_mut` check the length and the
+//!   discriminator and hand back the typed view.
+//! - **One flag test.** `expect_signer_writable` reads the signer and
+//!   writable bits in one masked compare.
+//! - **A create that cannot be blocked.** `CreateAccountAllowPrefund` tops
+//!   the balance up to the rent minimum, so lamports someone sent to the
+//!   address beforehand do not stop the account from being created. The
+//!   System Program accepts the signature only for the address the seeds
+//!   derive, which is the address check.
+//! - **One hash to bind the account.** An account this program owns that
+//!   holds a `Counter` can only have been created by `open`, signed with
+//!   its seeds. `count` therefore verifies the address with a single
+//!   SHA-256 under the stored bump and skips the curve check a full
+//!   derivation pays for.
 //!
-//! The account layout is a Hopper compact state: `#[hopper::state(compact,
-//! disc = 1)]` puts the body straight after a one-byte discriminator, no
-//! 16-byte header, which is exactly pina's `BUMP_THEN_COUNT` layout. The
-//! `#[bump]` marker publishes the bump offset for `bump = stored` contexts;
-//! this fixture reads it by hand to stay on the raw path.
+//! Instruction data: `[0, bump]` opens, `[1]` counts. Both handlers log one
+//! line, the same observable work the reference programs do.
 #![cfg_attr(target_os = "solana", no_std)]
 
-use hopper::pda::create_program_address;
-use hopper::prelude::WireU64;
-use hopper::prelude::{AccountView, Address, ProgramError, ProgramResult};
+use hopper::pda::verify_pda_address;
+use hopper::prelude::{AccountView, Address, ProgramError, ProgramResult, WireU64};
+use hopper::substrate::log::log;
 use hopper::substrate::sysvar::Rent;
 use hopper::substrate::{Seed, Signer};
-use hopper::system::CreateAccount;
+use hopper::system::CreateAccountAllowPrefund;
 
 #[cfg(target_os = "solana")]
 mod __hopper_sbf {
@@ -33,18 +39,16 @@ mod __hopper_sbf {
     hopper::nostd_panic_handler!();
 }
 
-// `initialize` is the widest instruction at three accounts.
+// `open` takes three accounts, the most either instruction is given. The
+// fast entrypoint takes them from the table the loader writes after the
+// program id, so no account record is walked; a runtime that passes no
+// instruction-data pointer gets the walk.
 #[cfg(target_os = "solana")]
-hopper::program_entrypoint!(process_instruction, 3);
+hopper::fast_entrypoint!(process, 3);
 
-/// `[disc:1][bump:1][count:8]`, the pina `BUMP_THEN_COUNT` layout.
-pub const COUNTER_SPACE: u64 = 10;
-pub const SEED_COUNTER: &[u8] = b"counter";
-pub const ACCOUNT_DISCRIMINATOR: u8 = 1;
-const SYSTEM_PROGRAM: Address = Address::new_from_array([0u8; 32]);
+pub const SEED: &[u8] = b"counter";
 
-/// Compact counter body. Byte 0 of the account is the discriminator the
-/// macro writes; `bump` lands at offset 1 and `count` at offset 2.
+/// `[disc = 1][bump][count u64 LE]`.
 #[derive(Clone, Copy, Debug, Default)]
 #[hopper::state(compact, disc = 1)]
 #[repr(C)]
@@ -54,88 +58,64 @@ pub struct Counter {
     pub count: WireU64,
 }
 
-pub fn process_instruction(
-    program_id: &Address,
-    accounts: &[AccountView],
-    data: &[u8],
-) -> ProgramResult {
-    let (&discriminator, rest) = data
-        .split_first()
-        .ok_or(ProgramError::InvalidInstructionData)?;
-    match discriminator {
-        0 => initialize(program_id, accounts, rest),
-        1 => increment(program_id, accounts),
+pub fn process(program_id: &Address, accounts: &[AccountView], data: &[u8]) -> ProgramResult {
+    match data {
+        [0, bump] => open(program_id, accounts, *bump),
+        [1] => count(program_id, accounts),
         _ => Err(ProgramError::InvalidInstructionData),
     }
 }
 
-fn initialize(program_id: &Address, accounts: &[AccountView], data: &[u8]) -> ProgramResult {
-    let [authority, counter, system_program] = accounts else {
+fn open(program_id: &Address, accounts: &[AccountView], bump: u8) -> ProgramResult {
+    let [authority, counter, _system_program] = accounts else {
         return Err(ProgramError::NotEnoughAccountKeys);
     };
-    let &bump = data.first().ok_or(ProgramError::InvalidInstructionData)?;
-
-    if !authority.is_signer() {
-        return Err(ProgramError::MissingRequiredSignature);
-    }
-    if !counter.is_data_empty() {
-        return Err(ProgramError::AccountAlreadyInitialized);
-    }
-    if system_program.address() != &SYSTEM_PROGRAM {
-        return Err(ProgramError::InvalidArgument);
-    }
+    // The authority pays for the account.
+    authority.expect_signer_writable(true, true)?;
 
     let bump_seed = [bump];
     let seeds = [
-        Seed::from(SEED_COUNTER),
+        Seed::from(SEED),
         Seed::from(authority.address().as_array()),
         Seed::from(&bump_seed[..]),
     ];
-    CreateAccount {
-        from: authority,
+    let rent = Rent::get()?.minimum_balance(Counter::INIT_SPACE);
+    CreateAccountAllowPrefund {
         to: counter,
-        lamports: Rent::get()?.minimum_balance(COUNTER_SPACE as usize),
-        space: COUNTER_SPACE,
+        funding: Some((authority, rent.saturating_sub(counter.lamports()))),
+        space: Counter::INIT_SPACE as u64,
         owner: program_id,
     }
     .invoke_signed(&[Signer::from(&seeds)])?;
 
-    // One borrow: `init_compact_mut` stamps the discriminator, zeroes the
-    // body, and hands back the typed view, which stores the bump the caller
-    // proved.
-    let mut state = counter.init_compact_mut::<Counter>()?;
-    state.bump = bump;
+    // The System Program zero-filled the allocation, so the count starts at
+    // zero. This stamps the discriminator and stores the bump that just
+    // signed.
+    counter.init_compact_mut::<Counter>()?.bump = bump;
 
-    hopper::substrate::log::log("Counter initialized");
+    log("Counter initialized");
     Ok(())
 }
 
-fn increment(program_id: &Address, accounts: &[AccountView]) -> ProgramResult {
+fn count(program_id: &Address, accounts: &[AccountView]) -> ProgramResult {
     let [authority, counter] = accounts else {
         return Err(ProgramError::NotEnoughAccountKeys);
     };
-    if !authority.is_signer() {
-        return Err(ProgramError::MissingRequiredSignature);
-    }
-    if !counter.owned_by(program_id) {
-        return Err(ProgramError::IncorrectProgramId);
-    }
+    authority.check_signer()?;
+    counter.check_owned_by(program_id)?;
 
-    // `load_compact_mut` validates the exact length and the discriminator
-    // byte, the same two checks the pinocchio fixture writes by hand.
     let mut state = counter.load_compact_mut::<Counter>()?;
-
-    let derived = create_program_address(
-        &[SEED_COUNTER, authority.address().as_array(), &[state.bump]],
+    verify_pda_address(
+        &[
+            SEED,
+            authority.address().as_array(),
+            core::slice::from_ref(&state.bump),
+        ],
         program_id,
-    )
-    .map_err(|_| ProgramError::InvalidSeeds)?;
-    if counter.address() != &derived {
-        return Err(ProgramError::InvalidSeeds);
-    }
-
+        counter.address(),
+    )?;
     state.count.checked_add_assign(1)?;
 
-    hopper::substrate::log::log("Counter incremented");
+    log("Counter incremented");
     Ok(())
 }

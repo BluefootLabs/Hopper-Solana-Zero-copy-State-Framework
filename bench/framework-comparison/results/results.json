@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-27 07:45 UTC",
+  "generated": "2026-12-02 15:35 UTC",
   "toolchain": {
     "cargo-build-sbf": "cargo-build-sbf 4.4.0 platform-tools v1.57",
     "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
@@ -15,44 +15,44 @@
     "hello": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
     "counter": "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS"
   },
-  "source_commit": "620c0c9d4c80c5bb48601f252df165de55504433",
+  "source_commit": "36ab1582015007ad02c1e60c0a25ab92526ce46e",
   "source_tree_clean": false,
   "build_mode": "rebuilt",
-  "lockfile_sha256": "a4bfae3e742684034e13c1ba6de466a82f0b9b97a5af6df192944387d0b233a3",
+  "lockfile_sha256": "fe785ec0e847ab47ec5278b223c60d5ab0e6613908ce043c25af5112b60e8944",
   "hello": [
     {
       "label": "Hopper (substrate)",
-      "bytes": 1456,
+      "bytes": 1232,
       "so": "hello_hopper_substrate.so",
-      "elf_sha256": "260011e2936e3f07913bc8482667ee4a4ea6e9df7208400f2db7b4cf400cb2b8",
-      "hello": 111,
+      "elf_sha256": "e174ef36436d0bca9ed4c714cff7eb60ddb954462015fc4a0c32adcabdda8f6c",
+      "hello": 105,
       "source": "measured here",
       "arch": "v0"
     },
     {
       "label": "Hopper (macro)",
-      "bytes": 1824,
+      "bytes": 1464,
       "so": "hello_hopper.so",
-      "elf_sha256": "763377dcc71faf78d97ebf0995d37915a45b52ce48a1a2507b0137668c1842a0",
-      "hello": 127,
+      "elf_sha256": "4bbecb15f2526aba8c0294705bde9096a904b0684f70264f8b18f919543c5e89",
+      "hello": 113,
       "source": "measured here",
       "arch": "v0"
     },
     {
       "label": "Hopper (substrate, sBPFv3)",
-      "bytes": 760,
+      "bytes": 592,
       "so": "hello_hopper_substrate.so",
-      "elf_sha256": "785200738eff2407b4e1ebc94b25a01e3e2cdd98d05c7f85eca1e20e3ff1187a",
-      "hello": 111,
+      "elf_sha256": "ca5eb7d1dfc81b79cbdb107e384a5219e25b79b9a13efa26bbefccdff950181a",
+      "hello": 105,
       "source": "measured here",
       "arch": "v3"
     },
     {
       "label": "Hopper (macro, sBPFv3)",
-      "bytes": 1128,
+      "bytes": 824,
       "so": "hello_hopper.so",
-      "elf_sha256": "1c3500e7354d26c7ea01793f6061b681e71d9179fe109305684b777fa7f9b0e2",
-      "hello": 127,
+      "elf_sha256": "fdfc550244e89c0bd5af1be829c65bf20976cfc5685e8403da66ebea6c07c5a5",
+      "hello": 113,
       "source": "measured here",
       "arch": "v3"
     },
@@ -65,72 +65,128 @@
       "source": "measured here (cross-check)"
     },
     {
-      "label": "Pina",
-      "bytes": 4680,
-      "hello": 145,
+      "label": "Pina 0.25.1",
+      "bytes": 1560,
+      "hello": 130,
       "source": "pina published"
     },
     {
-      "label": "Pinocchio (hand-written)",
+      "label": "Pina 0.25.1 (unchecked hello)",
+      "bytes": 1352,
+      "hello": 112,
+      "source": "pina published"
+    },
+    {
+      "label": "Pinocchio 0.12.0 (hand-written)",
       "bytes": 3160,
       "hello": 111,
       "source": "pina published"
     },
     {
-      "label": "Quasar",
-      "bytes": 2520,
-      "hello": 115,
+      "label": "Quasar (rev 5d6adbb)",
+      "bytes": 1880,
+      "hello": 119,
       "source": "pina published"
     },
     {
-      "label": "Anchor v2 (lang-v2, rc.1)",
-      "bytes": 1880,
-      "hello": 127,
+      "label": "Anchor v1 1.2.2",
+      "bytes": 67832,
+      "hello": 362,
+      "source": "pina published"
+    },
+    {
+      "label": "Anchor v2 (lang-v2, 2.0.0-rc.4)",
+      "bytes": 3136,
+      "hello": 158,
       "source": "pina published"
     }
   ],
   "counter": [
     {
       "label": "Hopper (substrate)",
-      "bytes": 6632,
+      "bytes": 5936,
       "so": "counter_hopper_substrate.so",
-      "elf_sha256": "da74b220643bfc0361de8eb393aa1fe8c985bfb9be018ea9463ab086fefd9060",
-      "initialize": 1517,
-      "increment": 1722,
+      "elf_sha256": "5adbf25850a35d5531aa8f8560e41c6b84d3e6cbd8c8fb3ac9e9f83a91e6b2c4",
+      "initialize": 1480,
+      "increment": 338,
       "account_size": 10,
       "source": "measured here",
       "arch": "v0"
     },
     {
       "label": "Hopper (macro)",
-      "bytes": 8608,
+      "bytes": 5848,
       "so": "counter_hopper.so",
-      "elf_sha256": "bf7ffd1b24c3c11a250222d4b30e2dd8b7a6fec02040eadb53876213977338df",
-      "initialize": 1469,
-      "increment": 324,
+      "elf_sha256": "5679e55ccd453190f7d61ee5b951aabbda134c1ca2faa49dedc62dd452eda295",
+      "initialize": 1479,
+      "increment": 353,
       "account_size": 25,
       "source": "measured here",
       "arch": "v0"
     },
     {
       "label": "Hopper (substrate, sBPFv3)",
-      "bytes": 5576,
+      "bytes": 4880,
       "so": "counter_hopper_substrate.so",
-      "elf_sha256": "3205962319c1c238af262bf96476e78cc1ccf9b9445068550d6f77c1bc6039bf",
-      "initialize": 1517,
-      "increment": 1722,
+      "elf_sha256": "e3702fe09ca9b1ed4c2a3c6e1d342615d72e6e5b6983321246b213dfce93e1f2",
+      "initialize": 1480,
+      "increment": 338,
       "account_size": 10,
       "source": "measured here",
       "arch": "v3"
     },
     {
       "label": "Hopper (macro, sBPFv3)",
-      "bytes": 7608,
+      "bytes": 4776,
       "so": "counter_hopper.so",
-      "elf_sha256": "1e32e1e767acf58dfba7ccadea3751e7b8491c33a1b0ee43883d5e076a40138c",
-      "initialize": 1469,
-      "increment": 324,
+      "elf_sha256": "8db3dd090c21bc3ac93a6c025423dfe8fe7797b833c7092a56a231b50c782361",
+      "initialize": 1479,
+      "increment": 353,
       "account_size": 25,
+      "source": "measured here",
+      "arch": "v3"
+    },
+    {
+      "label": "Hopper (macro, sBPFv3, account walk)",
+      "bytes": 5536,
+      "so": "counter_hopper.so",
+      "elf_sha256": "399502dd2a1febe10ba590019e9659ea63dcf604b125d561892b308b7000f17f",
+      "initialize": 1497,
+      "increment": 359,
+      "account_size": 25,
+      "source": "measured here",
+      "arch": "v3"
+    },
+    {
+      "label": "Hopper (macro, stored seeds, sBPFv3)",
+      "bytes": 5184,
+      "so": "counter_hopper_seeded.so",
+      "elf_sha256": "07a2e6038c81cf47c2b1cb3953ff94cba61d5323187bf4b5dee51a20fc84d736",
+      "initialize": 3161,
+      "increment": 185,
+      "account_size": 57,
+      "source": "measured here",
+      "arch": "v3"
+    },
+    {
+      "label": "Hopper (macro, stored seeds, any bump, sBPFv3)",
+      "bytes": 4648,
+      "so": "counter_hopper_seeded_any.so",
+      "elf_sha256": "6b39da795b37d78ec16eb5a1e0ec442e4644bdf51178f9c3515d2f7a8561146e",
+      "initialize": 1488,
+      "increment": 185,
+      "account_size": 57,
+      "source": "measured here",
+      "arch": "v3"
+    },
+    {
+      "label": "Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3)",
+      "bytes": 4432,
+      "so": "counter_hopper_quoted.so",
+      "elf_sha256": "826600eed9d952151dc8730cc130e5bad4ac8730173daafc0f72d11db83ecd12",
+      "initialize": 1363,
+      "increment": 185,
+      "account_size": 57,
       "source": "measured here",
       "arch": "v3"
     },
@@ -145,31 +201,45 @@
       "source": "measured here (cross-check)"
     },
     {
-      "label": "Pina",
-      "bytes": 13024,
-      "initialize": 3301,
-      "increment": 1753,
+      "label": "Pina 0.25.1",
+      "bytes": 5384,
+      "initialize": 1496,
+      "increment": 346,
       "source": "pina published"
     },
     {
-      "label": "Pinocchio (hand-written)",
-      "bytes": 6512,
-      "initialize": 1490,
-      "increment": 1721,
+      "label": "Pina 0.25.1 (SIMD-0312)",
+      "bytes": 5056,
+      "initialize": 1505,
+      "increment": 346,
       "source": "pina published"
     },
     {
-      "label": "Quasar",
-      "bytes": 7808,
-      "initialize": 3488,
-      "increment": 330,
+      "label": "Pinocchio 0.12.0 (hand-written)",
+      "bytes": 6504,
+      "initialize": 1489,
+      "increment": 1719,
       "source": "pina published"
     },
     {
-      "label": "Anchor v2 (lang-v2, rc.1)",
-      "bytes": 8696,
-      "initialize": 3458,
-      "increment": 2117,
+      "label": "Quasar (rev 5d6adbb)",
+      "bytes": 12040,
+      "initialize": 3471,
+      "increment": 338,
+      "source": "pina published"
+    },
+    {
+      "label": "Anchor v1 1.2.2",
+      "bytes": 148880,
+      "initialize": 12601,
+      "increment": 2814,
+      "source": "pina published"
+    },
+    {
+      "label": "Anchor v2 (lang-v2, 2.0.0-rc.4)",
+      "bytes": 9408,
+      "initialize": 3557,
+      "increment": 640,
       "source": "pina published"
     }
   ]

@@ -1,0 +1,49 @@
+{
+  "name": "desk",
+  "description": "A copy of the desk interface that no longer matches the program: each row claims a return value the deployed handler does not produce.",
+  "instructions": [
+    {
+      "name": "touch",
+      "tag": 4,
+      "discriminatorBytes": [4],
+      "args": [],
+      "returns": { "type": "u64", "size": 8, "encoding": "fixed" },
+      "accounts": [{ "name": "book", "writable": false, "signer": false }]
+    },
+    {
+      "name": "relay",
+      "tag": 6,
+      "discriminatorBytes": [6],
+      "args": [],
+      "returns": { "type": "u64", "size": 8, "encoding": "fixed" },
+      "accounts": [
+        { "name": "other", "writable": false, "signer": false },
+        { "name": "book", "writable": false, "signer": false }
+      ]
+    },
+    {
+      "name": "level",
+      "tag": 7,
+      "discriminatorBytes": [7],
+      "args": [],
+      "returns": { "type": "u64", "size": 8, "encoding": "fixed" },
+      "accounts": [{ "name": "book", "writable": false, "signer": false }]
+    },
+    {
+      "name": "flag",
+      "tag": 8,
+      "discriminatorBytes": [8],
+      "args": [],
+      "returns": { "type": "bool", "size": 1, "encoding": "fixed" },
+      "accounts": [{ "name": "book", "writable": false, "signer": false }]
+    },
+    {
+      "name": "quote",
+      "tag": 0,
+      "discriminatorBytes": [0],
+      "args": [{ "name": "amount", "type": "u64", "size": 8, "encoding": "fixed" }],
+      "returns": { "type": "u32", "size": 4, "encoding": "fixed" },
+      "accounts": [{ "name": "book", "writable": false, "signer": false }]
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+error: a layout that declares `seeds = [..]` takes the reserved discriminator 0x5d, which no compact account can carry. Leave `discriminator` out; layouts that declare seeds are told apart by their fingerprints
+  --> tests/compile_fail/stored_seeds_reserved_discriminator.rs:13:12
+   |
+13 | pub struct Counter {
+   |            ^^^^^^^
+
+error: a layout that declares `seeds = [..]` keeps its bump with the stored seeds, where a handler cannot overwrite it. Remove this `#[bump]` field; read the bump with `seeds()?.bump`
+  --> tests/compile_fail/stored_seeds_reserved_discriminator.rs:22:9
+   |
+22 |     pub bump: u8,
+   |         ^^^^
+
+error: a layout that declares `seeds = [..]` stores its bump with the seeds, so a field named `bump` would be a second one. Remove the field; read the bump with `seeds()?.bump`
+  --> tests/compile_fail/stored_seeds_reserved_discriminator.rs:30:9
+   |
+30 |     pub bump: u8,
+   |         ^^^^
+
+error: a layout that declares `seeds = [..]` generates constants under the name `seeds`. Rename the field
+  --> tests/compile_fail/stored_seeds_reserved_discriminator.rs:38:9
+   |
+38 |     pub seeds: WireU64,
+   |         ^^^^^
+
+error[E0206]: the trait `Copy` cannot be implemented for this type
+  --> tests/compile_fail/stored_seeds_reserved_discriminator.rs:13:12
+   |
+10 | #[derive(Clone, Copy)]
+   |                 ---- in this derive macro expansion
+...
+13 | pub struct Counter {
+   |            ^^^^^^^ type is not a structure or enumeration
+
+error[E0206]: the trait `Copy` cannot be implemented for this type
+  --> tests/compile_fail/stored_seeds_reserved_discriminator.rs:20:12
+   |
+17 | #[derive(Clone, Copy)]
+   |                 ---- in this derive macro expansion
+...
+20 | pub struct KeepsItsOwnBump {
+   |            ^^^^^^^^^^^^^^^ type is not a structure or enumeration
+
+error[E0206]: the trait `Copy` cannot be implemented for this type
+  --> tests/compile_fail/stored_seeds_reserved_discriminator.rs:29:12
+   |
+26 | #[derive(Clone, Copy)]
+   |                 ---- in this derive macro expansion
+...
+29 | pub struct NamesAFieldBump {
+   |            ^^^^^^^^^^^^^^^ type is not a structure or enumeration
+
+error[E0206]: the trait `Copy` cannot be implemented for this type
+  --> tests/compile_fail/stored_seeds_reserved_discriminator.rs:37:12
+   |
+34 | #[derive(Clone, Copy)]
+   |                 ---- in this derive macro expansion
+...
+37 | pub struct NamesAFieldSeeds {
+   |            ^^^^^^^^^^^^^^^^ type is not a structure or enumeration
