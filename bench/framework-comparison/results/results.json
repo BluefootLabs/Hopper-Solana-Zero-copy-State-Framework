@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-02 15:35 UTC",
+  "generated": "2026-12-02 19:34 UTC",
   "toolchain": {
     "cargo-build-sbf": "cargo-build-sbf 4.4.0 platform-tools v1.57",
     "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
@@ -15,8 +15,8 @@
     "hello": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
     "counter": "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS"
   },
-  "source_commit": "36ab1582015007ad02c1e60c0a25ab92526ce46e",
-  "source_tree_clean": false,
+  "source_commit": "5ae9dd7b8f60fbbc88c4f220f74fc593f0250eef",
+  "source_tree_clean": true,
   "build_mode": "rebuilt",
   "lockfile_sha256": "fe785ec0e847ab47ec5278b223c60d5ab0e6613908ce043c25af5112b60e8944",
   "hello": [
@@ -159,10 +159,10 @@
     },
     {
       "label": "Hopper (macro, stored seeds, sBPFv3)",
-      "bytes": 5184,
+      "bytes": 5168,
       "so": "counter_hopper_seeded.so",
-      "elf_sha256": "07a2e6038c81cf47c2b1cb3953ff94cba61d5323187bf4b5dee51a20fc84d736",
-      "initialize": 3161,
+      "elf_sha256": "0e683b2f4929937c514068ec9853cc8ae991ea6c2ae531f15ab6a308525f9e4c",
+      "initialize": 3160,
       "increment": 185,
       "account_size": 57,
       "source": "measured here",
