@@ -302,3 +302,126 @@ fn too_few_accounts_for_the_flattened_count_fails() {
         "fewer than ACCOUNT_COUNT accounts must fail require_accounts"
     );
 }
+
+std::thread_local! {
+    static SEED_EVALUATIONS: core::cell::Cell<u32> = const { core::cell::Cell::new(0) };
+    static BUMP_EVALUATIONS: core::cell::Cell<u32> = const { core::cell::Cell::new(0) };
+}
+
+fn counted_seeds() -> [&'static [u8]; 1] {
+    SEED_EVALUATIONS.with(|calls| calls.set(calls.get() + 1));
+    [b"composite-inferred"]
+}
+
+fn counted_explicit_bump() -> u8 {
+    let (_, bump) = hopper::pda::find_program_address(&[b"composite-explicit"], &PROGRAM_ID);
+    BUMP_EVALUATIONS.with(|calls| {
+        let previous = calls.get();
+        calls.set(previous + 1);
+        // A second evaluation would no longer be the value that was checked.
+        if previous == 0 {
+            bump
+        } else {
+            bump ^ 1
+        }
+    })
+}
+
+#[derive(hopper::Accounts)]
+pub struct PdaCheck<'info> {
+    pub authority: Signer<'info>,
+
+    #[account(seeds_fn = counted_seeds())]
+    pub inferred: UncheckedAccount<'info>,
+
+    #[account(seeds = [b"composite-explicit"], bump = counted_explicit_bump())]
+    pub explicit: Option<UncheckedAccount<'info>>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct NestedPdas<'info> {
+    pub payer: Signer<'info>,
+
+    #[composite]
+    pub check: PdaCheck<'info>,
+
+    pub tail: Signer<'info>,
+}
+
+fn nested_pdas_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    instruction_data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, instruction_data);
+    let mut bound = NestedPdas::bind(&mut ctx)?;
+    let expected_inferred = instruction_data[0];
+    let expected_explicit = instruction_data.get(1).copied();
+
+    assert_eq!(bound.bumps().check.inferred, expected_inferred);
+    assert_eq!(bound.bumps().check.explicit, expected_explicit);
+
+    // Rebuilding a nested typed view consumes the retained bump, not
+    // another evaluation of its seed or bump expressions.
+    for _ in 0..2 {
+        let check = bound.check()?;
+        assert_eq!(check.bumps().inferred, expected_inferred);
+        assert_eq!(check.bumps().explicit, expected_explicit);
+        assert_eq!(
+            check.accounts.explicit.is_some(),
+            expected_explicit.is_some()
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn composite_bind_preserves_the_validated_bump_without_reevaluation() {
+    let (inferred, inferred_bump) =
+        hopper::pda::find_program_address(&[b"composite-inferred"], &PROGRAM_ID);
+    let (explicit, explicit_bump) =
+        hopper::pda::find_program_address(&[b"composite-explicit"], &PROGRAM_ID);
+    let account = |address| AccountFixture::new(address, Address::new_from_array([0; 32]), 1, 0);
+    let run = |accounts: &[AccountFixture], data: &[u8]| {
+        SEED_EVALUATIONS.with(|calls| calls.set(0));
+        BUMP_EVALUATIONS.with(|calls| calls.set(0));
+        let result = HopperSvm::new()
+            .process_instruction(PROGRAM_ID, data, accounts, nested_pdas_handler)
+            .program_result;
+        let seed_calls = SEED_EVALUATIONS.with(core::cell::Cell::get);
+        let bump_calls = BUMP_EVALUATIONS.with(core::cell::Cell::get);
+        (result, seed_calls, bump_calls)
+    };
+    let mut accounts = [
+        signer_fixture(0x51),
+        signer_fixture(0x52),
+        account(inferred),
+        account(explicit),
+        signer_fixture(0x53),
+    ];
+    let expected = [inferred_bump, explicit_bump];
+    assert_eq!(run(&accounts, &expected), (Ok(()), 1, 1));
+
+    accounts[3] = account(PROGRAM_ID);
+    assert_eq!(run(&accounts, &expected[..1]), (Ok(()), 1, 0));
+
+    accounts[3] = account(Address::new_from_array([0x7e; 32]));
+    assert_eq!(
+        run(&accounts, &expected),
+        (Err(ProgramError::InvalidSeeds), 1, 1)
+    );
+
+    // The inner signer check precedes both PDA expressions, even at a
+    // nonzero flattened base. The trailing signer check also remains.
+    accounts[1] = non_signer_fixture(0x52);
+    let (result, seed_calls, bump_calls) = run(&accounts, &expected);
+    assert!(result.is_err());
+    assert_eq!((seed_calls, bump_calls), (0, 0));
+
+    accounts[1] = signer_fixture(0x52);
+    accounts[3] = account(explicit);
+    accounts[4] = non_signer_fixture(0x53);
+    let (result, seed_calls, bump_calls) = run(&accounts, &expected);
+    assert!(result.is_err());
+    assert_eq!((seed_calls, bump_calls), (1, 1));
+}

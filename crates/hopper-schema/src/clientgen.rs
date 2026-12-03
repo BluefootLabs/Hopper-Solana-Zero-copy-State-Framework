@@ -75,11 +75,7 @@ fn bounded_vec_element_type(canonical: &str) -> Option<&str> {
     None
 }
 
-fn write_ts_arg_type(
-    f: &mut fmt::Formatter<'_>,
-    arg: &ArgDescriptor,
-    kit: bool,
-) -> fmt::Result {
+fn write_ts_arg_type(f: &mut fmt::Formatter<'_>, arg: &ArgDescriptor, kit: bool) -> fmt::Result {
     let mapped = |canonical: &str| {
         if kit && canonical_wire_type(canonical) == "Pubkey" {
             "Address"
@@ -248,11 +244,7 @@ impl<'a> fmt::Display for TsAccounts<'a> {
     }
 }
 
-fn write_ts_accounts(
-    f: &mut fmt::Formatter<'_>,
-    prog: &ProgramManifest,
-    kit: bool,
-) -> fmt::Result {
+fn write_ts_accounts(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, kit: bool) -> fmt::Result {
     // Header/compact account constants
     writeln!(f, "/** Hopper account header size in bytes. */")?;
     writeln!(f, "export const HEADER_SIZE = {};", HOPPER_HEADER_SIZE)?;
@@ -367,7 +359,10 @@ fn write_ts_accounts(
         " * `layoutFingerprint(layout)` while the hot-path bytes prove disc + size policy."
     )?;
     writeln!(f, " */")?;
-    writeln!(f, "export function assertCompactLayout(data: Uint8Array, layout: LayoutIdentity): void {{")?;
+    writeln!(
+        f,
+        "export function assertCompactLayout(data: Uint8Array, layout: LayoutIdentity): void {{"
+    )?;
     writeln!(f, "  if (data.length < layout.size) {{")?;
     writeln!(f, "    throw new Error(`Hopper compact account too short for ${{layout.name}}: ${{data.length}} < ${{layout.size}}`);")?;
     writeln!(f, "  }}")?;
@@ -521,19 +516,28 @@ fn write_ts_accounts(
                 f,
                 "export function fetch{name}(rpc: Rpc<GetAccountInfoApi>, account: Address, programId: Address, config?: FetchAccountConfig) {{"
             )?;
-            writeln!(f, "  return fetchKitAccount(rpc, account, programId, decode{name}, config);")?;
+            writeln!(
+                f,
+                "  return fetchKitAccount(rpc, account, programId, decode{name}, config);"
+            )?;
             writeln!(f, "}}")?;
             writeln!(
                 f,
                 "export function fetchMaybe{name}(rpc: Rpc<GetAccountInfoApi>, account: Address, programId: Address, config?: FetchAccountConfig) {{"
             )?;
-            writeln!(f, "  return fetchMaybeKitAccount(rpc, account, programId, decode{name}, config);")?;
+            writeln!(
+                f,
+                "  return fetchMaybeKitAccount(rpc, account, programId, decode{name}, config);"
+            )?;
             writeln!(f, "}}")?;
             writeln!(
                 f,
                 "export function fetchAll{name}(rpc: Rpc<GetMultipleAccountsApi>, accounts: readonly Address[], programId: Address, config?: FetchAccountsConfig) {{"
             )?;
-            writeln!(f, "  return fetchKitAccounts(rpc, accounts, programId, decode{name}, config);")?;
+            writeln!(
+                f,
+                "  return fetchKitAccounts(rpc, accounts, programId, decode{name}, config);"
+            )?;
             writeln!(f, "}}")?;
             writeln!(f)?;
         }
@@ -1067,7 +1071,8 @@ impl fmt::Display for TsKitClient<'_> {
         for ix in prog.instructions {
             let ctx = prog.instruction_context(ix);
             let optional = |idx: usize| {
-                ctx.and_then(|c| c.accounts.get(idx)).is_some_and(|role| role.optional)
+                ctx.and_then(|c| c.accounts.get(idx))
+                    .is_some_and(|role| role.optional)
             };
             if !ix.args.is_empty() {
                 write!(f, "\nexport interface ")?;
@@ -1088,8 +1093,16 @@ impl fmt::Display for TsKitClient<'_> {
             for (idx, acc) in ix.accounts.iter().enumerate() {
                 write!(f, "  ")?;
                 write_camel(f, acc.name)?;
-                write!(f, "{}: {}", if optional(idx) { "?" } else { "" },
-                    if acc.signer { "Address | TransactionSigner" } else { "Address" })?;
+                write!(
+                    f,
+                    "{}: {}",
+                    if optional(idx) { "?" } else { "" },
+                    if acc.signer {
+                        "Address | TransactionSigner"
+                    } else {
+                        "Address"
+                    }
+                )?;
                 if optional(idx) {
                     write!(f, " | null")?;
                 }
@@ -1104,7 +1117,15 @@ impl fmt::Display for TsKitClient<'_> {
                 write_pascal(f, ix.name)?;
                 writeln!(f, "Args,")?;
             }
-            write!(f, "  {}: ", if ix.accounts.is_empty() { "_accounts" } else { "accounts" })?;
+            write!(
+                f,
+                "  {}: ",
+                if ix.accounts.is_empty() {
+                    "_accounts"
+                } else {
+                    "accounts"
+                }
+            )?;
             write_pascal(f, ix.name)?;
             writeln!(f, "Accounts,")?;
             writeln!(f, "  programId: Address,")?;
@@ -1120,14 +1141,22 @@ impl fmt::Display for TsKitClient<'_> {
             for (idx, acc) in ix.accounts.iter().enumerate() {
                 write!(f, "    kitAccountMeta(accounts.")?;
                 write_camel(f, acc.name)?;
-                writeln!(f, ", programId, {}, {}, {}),", acc.signer,
-                    ix.effective_writable(idx, acc.writable), optional(idx))?;
+                writeln!(
+                    f,
+                    ", programId, {}, {}, {}),",
+                    acc.signer,
+                    ix.effective_writable(idx, acc.writable),
+                    optional(idx)
+                )?;
             }
             writeln!(f, "  ];")?;
             if ix.remaining_accounts.is_some() {
                 writeln!(f, "  metas.push(...remainingAccounts);")?;
             }
-            writeln!(f, "  return {{ programAddress: address(programId), accounts: metas, data }};")?;
+            writeln!(
+                f,
+                "  return {{ programAddress: address(programId), accounts: metas, data }};"
+            )?;
             writeln!(f, "}}")?;
             if let Some(budget) = ix.cu_budget_with_margin() {
                 write!(f, "\nexport const ")?;
@@ -1139,10 +1168,17 @@ impl fmt::Display for TsKitClient<'_> {
                 let size = usize::from(returned.size);
                 write!(f, "\nexport function decode")?;
                 write_pascal(f, ix.name)?;
-                let ty = if canonical == "Pubkey" { "Address" } else { ts_type(canonical) };
+                let ty = if canonical == "Pubkey" {
+                    "Address"
+                } else {
+                    ts_type(canonical)
+                };
                 writeln!(f, "Return(data: Uint8Array): {ty} {{")?;
                 writeln!(f, "  if (data.length !== {size}) throw new RangeError(\"Incorrect return data length\");")?;
-                writeln!(f, "  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);")?;
+                writeln!(
+                    f,
+                    "  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);"
+                )?;
                 writeln!(f, "  void view;")?;
                 write!(f, "  return ")?;
                 if canonical == "Pubkey" {
@@ -1616,7 +1652,11 @@ fn write_ts_decode_expr(
             )
         }
         "bool" => write!(f, "data[{}] !== 0", offset),
-        "Pubkey" if kit => write!(f, "getAddressDecoder().decode(data.subarray({}, {}))", offset, end),
+        "Pubkey" if kit => write!(
+            f,
+            "getAddressDecoder().decode(data.subarray({}, {}))",
+            offset, end
+        ),
         "Pubkey" => write!(f, "new PublicKey(data.slice({}, {}))", offset, end),
         _ => write!(f, "data.slice({}, {})", offset, end),
     }
@@ -1672,8 +1712,7 @@ fn write_ts_instruction_data(
                 "  ",
             )?;
         }
-        if arg.encoding == ArgEncoding::Fixed && ts_type(arg.canonical_type) == "Uint8Array"
-        {
+        if arg.encoding == ArgEncoding::Fixed && ts_type(arg.canonical_type) == "Uint8Array" {
             write!(f, "  if (args.")?;
             write_camel(f, arg.name)?;
             writeln!(
@@ -1694,9 +1733,12 @@ fn write_ts_instruction_data(
                 } => {
                     write!(f, "  if (args.")?;
                     write_camel(f, arg.name)?;
-                    writeln!(f, ".length > {}) throw new Error(\"{} exceeds its bounded capacity of {}\");", max_len, arg.name, max_len)?;
-                    let element =
-                        bounded_vec_element_type(arg.canonical_type).unwrap_or("");
+                    writeln!(
+                        f,
+                        ".length > {}) throw new Error(\"{} exceeds its bounded capacity of {}\");",
+                        max_len, arg.name, max_len
+                    )?;
+                    let element = bounded_vec_element_type(arg.canonical_type).unwrap_or("");
                     if ts_type(element) == "Uint8Array" {
                         write!(f, "  for (const value of args.")?;
                         write_camel(f, arg.name)?;
@@ -1944,7 +1986,9 @@ fn write_encode_dynamic_expr(
                     )?;
                 }
                 "bool" => writeln!(f, "  data[offset] = {} ? 1 : 0;", arg_ref)?,
-                "Pubkey" if kit => writeln!(f, "  data.set(encodeKitAddress({}), offset);", arg_ref)?,
+                "Pubkey" if kit => {
+                    writeln!(f, "  data.set(encodeKitAddress({}), offset);", arg_ref)?
+                }
                 "Pubkey" => writeln!(f, "  data.set({}.toBytes(), offset);", arg_ref)?,
                 _ => writeln!(f, "  data.set({}, offset);", arg_ref)?,
             }

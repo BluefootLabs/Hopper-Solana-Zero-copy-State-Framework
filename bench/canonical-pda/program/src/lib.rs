@@ -15,13 +15,31 @@ pub struct Inferred<'info> {
     pub config: hopper::prelude::UncheckedAccount<'info>,
 }
 
+#[derive(hopper::Accounts)]
+pub struct FixedInferred<'info> {
+    #[account(seeds = [b"config", b"v1"], bump, seeds::program = const { ID })]
+    pub config: hopper::prelude::UncheckedAccount<'info>,
+}
+
 mod config;
 use config::Config;
+
+#[derive(hopper::Accounts)]
+pub struct TypedFixedInferred<'info> {
+    #[account(seeds = [b"config", b"v1"], bump, seeds::program = const { ID })]
+    pub config: hopper::prelude::Account<'info, Config>,
+}
 
 #[derive(hopper::Accounts)]
 pub struct TypedInferred<'info> {
     #[account(seeds = [b"config", b"v1"], bump)]
     pub config: hopper::prelude::Account<'info, Config>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct CompositeInferred<'info> {
+    #[composite]
+    pub inner: TypedInferred<'info>,
 }
 
 #[derive(hopper::Accounts)]
@@ -49,6 +67,36 @@ pub struct TypedSeeds<'info> {
     pub config: hopper::prelude::Account<'info, Config>,
 }
 
+#[hopper::state(seeds = [b"provenance", authority: Address])]
+pub struct Provenance {
+    pub count: u64,
+}
+
+#[derive(hopper::Accounts)]
+pub struct InitializeProvenance<'info> {
+    #[account(mut)]
+    pub authority: hopper::prelude::Signer<'info>,
+    #[account(init, payer = authority, seeds = [b"provenance", authority], bump)]
+    pub record: hopper::prelude::InitAccount<'info, Provenance>,
+    pub system_program: hopper::prelude::Program<'info, hopper::prelude::System>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct OptionalProvenance<'info> {
+    pub authority: hopper::prelude::Signer<'info>,
+    #[account(seeds = [b"provenance", authority], seeds::stored)]
+    pub record: Option<hopper::prelude::Account<'info, Provenance>>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct OptionalHashedProvenance<'info> {
+    pub authority: hopper::prelude::Signer<'info>,
+    // The explicit program is the executing program in this fixture.
+    // Supplying it forces the stored-bump hash path for comparison.
+    #[account(seeds = [b"provenance", authority], bump = stored, seeds::program = ID)]
+    pub record: Option<hopper::prelude::Account<'info, Provenance>>,
+}
+
 #[cfg(target_os = "solana")]
 mod sbf {
     hopper::no_allocator!();
@@ -56,6 +104,7 @@ mod sbf {
     hopper::program_entrypoint!(super::process_instruction, 3);
 }
 
+#[cfg(not(feature = "single-pda-size"))]
 pub fn process_instruction<'info>(
     program_id: &'info Address,
     accounts: &'info [AccountView<'info>],
@@ -78,6 +127,28 @@ pub fn process_instruction<'info>(
         // instruction-data byte or a second bump expression.
         bound.accounts.config.get_mut_after_init()?.value = validated_bump;
         return Ok(());
+    }
+    if mode == 13 {
+        let mut context = Context::new(program_id, accounts, data);
+        let bound = InitializeProvenance::bind(&mut context)?;
+        if supplied_bump != bound.bumps().record {
+            return Err(ProgramError::InvalidSeeds);
+        }
+        return Ok(());
+    }
+    if mode == 14 || mode == 15 {
+        let mut context = Context::new(program_id, accounts, data);
+        let validated_bump = if mode == 14 {
+            OptionalProvenance::bind(&mut context)?.bumps().record
+        } else {
+            OptionalHashedProvenance::bind(&mut context)?.bumps().record
+        };
+        // Seeded layouts forbid bump zero at creation, so zero in the
+        // fixture's instruction data represents an absent optional.
+        if validated_bump == (supplied_bump != 0).then_some(supplied_bump) {
+            return Ok(());
+        }
+        return Err(ProgramError::InvalidSeeds);
     }
     let account = accounts.first().ok_or(ProgramError::NotEnoughAccountKeys)?;
     let canonical_bump = match mode {
@@ -119,9 +190,56 @@ pub fn process_instruction<'info>(
             let mut context = Context::new(program_id, accounts, data);
             TypedStored::bind(&mut context)?.bumps().config
         }
+        9 => {
+            let mut context = Context::new(program_id, accounts, data);
+            FixedInferred::bind(&mut context)?.bumps().config
+        }
+        10 => {
+            let mut context = Context::new(program_id, accounts, data);
+            TypedFixedInferred::bind(&mut context)?.bumps().config
+        }
+        11 => {
+            let context = Context::new(program_id, accounts, data);
+            // The repeated-work side of the comparison with mode 12:
+            // validate the inner context, then derive the nested bump
+            // again. Neither path writes account data or changes the
+            // accepted address.
+            CompositeInferred::validate(&context)?;
+            TypedInferred::__hopper_gather_bumps_at::<0>(&context)?.config
+        }
+        12 => {
+            let mut context = Context::new(program_id, accounts, data);
+            CompositeInferred::bind(&mut context)?.bumps().inner.config
+        }
         _ => return Err(ProgramError::InvalidInstructionData),
     };
     if supplied_bump != canonical_bump {
+        return Err(ProgramError::InvalidSeeds);
+    }
+    Ok(())
+}
+
+// The two isolated builds differ only in the generated PDA binder. Keep
+// instruction decoding, account type, owner/layout validation and refusal
+// semantics identical so the ELF size includes the actual cost of each path.
+#[cfg(feature = "single-pda-size")]
+pub fn process_instruction<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    data: &'info [u8],
+) -> ProgramResult {
+    if *program_id != ID {
+        return Err(ProgramError::IncorrectProgramId);
+    }
+    let &[5, supplied_bump] = data else {
+        return Err(ProgramError::InvalidInstructionData);
+    };
+    let mut context = Context::new(program_id, accounts, data);
+    #[cfg(feature = "fixed-pda-size")]
+    let validated_bump = TypedFixedInferred::bind(&mut context)?.bumps().config;
+    #[cfg(not(feature = "fixed-pda-size"))]
+    let validated_bump = TypedInferred::bind(&mut context)?.bumps().config;
+    if supplied_bump != validated_bump {
         return Err(ProgramError::InvalidSeeds);
     }
     Ok(())

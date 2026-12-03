@@ -631,21 +631,429 @@ fn optional_slots_still_count_and_schema_publishes_optionality() {
         .all(|c| !c.contains("is optional")));
 }
 
-/// A stored bump belongs to a present account. An absent optional must not
-/// read its placeholder or attempt to gather a bump from a missing slot.
+const OPTIONAL_INFERRED_SEED: &[u8] = b"optional-inferred";
+const OPTIONAL_STORED_SEED: &[u8] = b"optional-stored";
+const OPTIONAL_EXPLICIT_SEED: &[u8] = b"optional-explicit";
+const OPTIONAL_TYPED_SEED: &[u8] = b"optional-typed";
+
 #[derive(Clone, Copy)]
 #[repr(C)]
 #[hopper::state(disc = 62, version = 1)]
-pub struct OptionalPdaState {
+pub struct OptionalBumped {
     #[bump]
     pub bump: u8,
 }
 
+fn optional_explicit_bump() -> u8 {
+    hopper::pda::find_program_address(&[OPTIONAL_EXPLICIT_SEED], &PROGRAM_ID).1
+}
+
+fn optional_typed_seeds() -> [&'static [u8]; 1] {
+    [OPTIONAL_TYPED_SEED]
+}
+
+#[derive(hopper::Accounts)]
+pub struct OptionalPdas<'info> {
+    pub authority: Signer<'info>,
+
+    #[account(seeds = [OPTIONAL_INFERRED_SEED], bump)]
+    pub inferred: Option<UncheckedAccount<'info>>,
+
+    #[account(seeds = [OPTIONAL_STORED_SEED], bump = stored)]
+    pub stored: Option<Account<'info, OptionalBumped>>,
+
+    #[account(seeds = [OPTIONAL_EXPLICIT_SEED], bump = optional_explicit_bump())]
+    pub explicit: Option<UncheckedAccount<'info>>,
+
+    #[account(seeds_fn = optional_typed_seeds())]
+    pub typed: Option<UncheckedAccount<'info>>,
+}
+
+fn optional_pdas_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    instruction_data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, instruction_data);
+    OptionalPdas::validate(&ctx)?;
+    let gathered = OptionalPdas::__hopper_gather_bumps_at::<0>(&ctx)?;
+    let bound = OptionalPdas::bind(&mut ctx)?;
+    let bumps = bound.bumps();
+    let expected = |index| instruction_data.get(index).copied();
+
+    assert_eq!(bumps.inferred, expected(0));
+    assert_eq!(bumps.stored, expected(1));
+    assert_eq!(bumps.explicit, expected(2));
+    assert_eq!(bumps.typed, expected(3));
+    assert_eq!(gathered.inferred, bumps.inferred);
+    assert_eq!(gathered.stored, bumps.stored);
+    assert_eq!(gathered.explicit, bumps.explicit);
+    assert_eq!(gathered.typed, bumps.typed);
+    assert_eq!(bound.accounts.inferred.is_some(), bumps.inferred.is_some());
+    assert_eq!(bound.accounts.stored.is_some(), bumps.stored.is_some());
+    assert_eq!(bound.accounts.explicit.is_some(), bumps.explicit.is_some());
+    assert_eq!(bound.accounts.typed.is_some(), bumps.typed.is_some());
+    Ok(())
+}
+
+#[test]
+fn optional_pdas_preserve_absence_and_verified_bumps() {
+    let run = |accounts: &[AccountFixture], data: &[u8]| {
+        HopperSvm::new()
+            .process_instruction(PROGRAM_ID, data, accounts, optional_pdas_handler)
+            .program_result
+    };
+
+    // Both supported absence encodings skip all four bump paths.
+    assert_eq!(run(&[signer_fixture(0x71)], &[]), Ok(()));
+    assert_eq!(
+        run(
+            &[
+                signer_fixture(0x71),
+                absent_fixture(),
+                absent_fixture(),
+                absent_fixture(),
+                absent_fixture(),
+            ],
+            &[],
+        ),
+        Ok(())
+    );
+
+    let (inferred, inferred_bump) =
+        hopper::pda::find_program_address(&[OPTIONAL_INFERRED_SEED], &PROGRAM_ID);
+    let (stored, stored_bump) =
+        hopper::pda::find_program_address(&[OPTIONAL_STORED_SEED], &PROGRAM_ID);
+    let (explicit, explicit_bump) =
+        hopper::pda::find_program_address(&[OPTIONAL_EXPLICIT_SEED], &PROGRAM_ID);
+    let (typed, typed_bump) =
+        hopper::pda::find_program_address(&[OPTIONAL_TYPED_SEED], &PROGRAM_ID);
+
+    let mut stored_data = vec![0u8; OptionalBumped::LEN];
+    write_header(
+        &mut stored_data,
+        OptionalBumped::DISC,
+        OptionalBumped::VERSION,
+        &OptionalBumped::LAYOUT_ID,
+    )
+    .unwrap();
+    stored_data[OptionalBumped::CANONICAL_BUMP_ABS_OFFSET as usize] = stored_bump;
+    let unchecked = |address| AccountFixture::new(address, Address::new_from_array([0; 32]), 1, 0);
+    let present = [
+        signer_fixture(0x71),
+        unchecked(inferred),
+        AccountFixture::with_data(stored, PROGRAM_ID, 1_000_000, stored_data),
+        unchecked(explicit),
+        unchecked(typed),
+    ];
+    let expected = [inferred_bump, stored_bump, explicit_bump, typed_bump];
+    assert_eq!(run(&present, &expected), Ok(()));
+    assert_eq!(run(&present[..3], &expected[..2]), Ok(()));
+
+    // Presence never bypasses address or layout validation.
+    for slot in 1..present.len() {
+        let mut wrong = present.clone();
+        wrong[slot] = unchecked(Address::new_from_array([0x42; 32]));
+        assert!(run(&wrong, &expected).is_err());
+    }
+    let mut wrong_bump = present.clone();
+    wrong_bump[2].data[OptionalBumped::CANONICAL_BUMP_ABS_OFFSET as usize] ^= 1;
+    assert!(run(&wrong_bump, &expected).is_err());
+}
+
+const FIXED_REGISTRY_PROGRAM: Address = Address::new_from_array([0x42; 32]);
+
+#[derive(hopper::Accounts)]
+pub struct FixedPdas<'info> {
+    #[account(seeds = [b"registry", b"v1"], bump, seeds::program = const { FIXED_REGISTRY_PROGRAM })]
+    pub registry: UncheckedAccount<'info>,
+
+    #[account(
+        seeds = [b"config"],
+        bump,
+        seeds::program = ::hopper::address!("11111111111111111111111111111111")
+    )]
+    pub config: Option<UncheckedAccount<'info>>,
+}
+
+fn fixed_pdas_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    instruction_data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, instruction_data);
+    FixedPdas::validate(&ctx)?;
+    let gathered = FixedPdas::__hopper_gather_bumps_at::<0>(&ctx)?;
+    let bound = FixedPdas::bind(&mut ctx)?;
+    assert_eq!(bound.bumps().registry, instruction_data[0]);
+    assert_eq!(bound.bumps().config, instruction_data.get(1).copied());
+    assert_eq!(bound.bumps().registry, gathered.registry);
+    assert_eq!(bound.bumps().config, gathered.config);
+    assert_eq!(bound.accounts.config.is_some(), gathered.config.is_some());
+    Ok(())
+}
+
+#[test]
+fn fixed_pdas_match_runtime_derivation_and_preserve_presence() {
+    let (registry, registry_bump) =
+        hopper::pda::find_program_address(&[b"registry", b"v1"], &FIXED_REGISTRY_PROGRAM);
+    let system = Address::new_from_array([0; 32]);
+    let (config, config_bump) = hopper::pda::find_program_address(&[b"config"], &system);
+    let account = |address| AccountFixture::new(address, system, 1, 0);
+    let run = |accounts: &[AccountFixture], data: &[u8]| {
+        HopperSvm::new()
+            .process_instruction(PROGRAM_ID, data, accounts, fixed_pdas_handler)
+            .program_result
+    };
+    let present = [account(registry), account(config)];
+    assert_eq!(run(&present, &[registry_bump, config_bump]), Ok(()));
+    assert_eq!(run(&present[..1], &[registry_bump]), Ok(()));
+    assert_eq!(
+        run(&[account(registry), absent_fixture()], &[registry_bump]),
+        Ok(())
+    );
+
+    // A PDA under the executing program is not interchangeable with one
+    // under the constant registry program.
+    let (wrong_program, _) = hopper::pda::find_program_address(&[b"registry", b"v1"], &PROGRAM_ID);
+    assert_eq!(
+        run(&[account(wrong_program)], &[registry_bump]),
+        Err(ProgramError::InvalidSeeds)
+    );
+    assert_eq!(
+        run(
+            &[
+                account(registry),
+                account(Address::new_from_array([0x7e; 32]))
+            ],
+            &[registry_bump, config_bump],
+        ),
+        Err(ProgramError::InvalidSeeds)
+    );
+
+    // Another valid off-curve address under the same program and seeds
+    // must not pass the canonical address comparison.
+    let alternate = (0..registry_bump)
+        .rev()
+        .find_map(|bump| {
+            hopper::pda::create_program_address(
+                &[b"registry", b"v1", &[bump]],
+                &FIXED_REGISTRY_PROGRAM,
+            )
+            .ok()
+        })
+        .expect("fixture has a noncanonical off-curve bump");
+    assert_eq!(
+        run(&[account(alternate)], &[registry_bump]),
+        Err(ProgramError::InvalidSeeds)
+    );
+}
+
+const OPTIONAL_PROVENANCE_SEED: &[u8] = b"optional-provenance";
+
+#[hopper::state(seeds = [OPTIONAL_PROVENANCE_SEED, authority: Address])]
+pub struct OptionalSeeded {
+    pub count: u64,
+}
+
+#[derive(hopper::Accounts)]
+pub struct InitializeOptionalSeeded<'info> {
+    #[account(mut)]
+    pub authority: Signer<'info>,
+
+    #[account(init, payer = authority, seeds = [OPTIONAL_PROVENANCE_SEED, authority], bump)]
+    pub record: InitAccount<'info, OptionalSeeded>,
+
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct OptionalSeededExplicit<'info> {
+    pub authority: Signer<'info>,
+
+    #[account(mut, seeds = [OPTIONAL_PROVENANCE_SEED, authority], seeds::stored)]
+    pub record: Option<Account<'info, OptionalSeeded>>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct OptionalSeededImplicit<'info> {
+    pub authority: Signer<'info>,
+
+    #[account(mut, seeds = [OPTIONAL_PROVENANCE_SEED, authority])]
+    pub record: Option<Account<'info, OptionalSeeded>>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct RequiredSeeded<'info> {
+    pub authority: Signer<'info>,
+
+    #[account(mut, seeds = [OPTIONAL_PROVENANCE_SEED, authority], seeds::stored)]
+    pub record: Account<'info, OptionalSeeded>,
+}
+
+fn initialize_optional_seeded<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    instruction_data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, instruction_data);
+    let _bound = InitializeOptionalSeeded::bind(&mut ctx)?;
+    Ok(())
+}
+
+fn optional_seeded_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    instruction_data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, instruction_data);
+    let expected = instruction_data.get(1).copied();
+    if instruction_data[0] == 0 {
+        let bound = OptionalSeededExplicit::bind(&mut ctx)?;
+        assert_eq!(bound.bumps().record, expected);
+        assert_eq!(bound.accounts.record.is_some(), expected.is_some());
+        if let Some(record) = &bound.accounts.record {
+            record.with_mut(|record| record.count.checked_add_assign(1))?;
+        }
+    } else {
+        let bound = OptionalSeededImplicit::bind(&mut ctx)?;
+        assert_eq!(bound.bumps().record, expected);
+        assert_eq!(bound.accounts.record.is_some(), expected.is_some());
+        if let Some(record) = &bound.accounts.record {
+            record.with_mut(|record| record.count.checked_add_assign(1))?;
+        }
+    }
+    Ok(())
+}
+
+fn required_seeded_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    instruction_data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, instruction_data);
+    let bound = RequiredSeeded::bind(&mut ctx)?;
+    assert_eq!(bound.bumps().record, instruction_data[1]);
+    bound
+        .accounts
+        .record
+        .with_mut(|record| record.count.checked_add_assign(1))
+}
+
+#[test]
+fn optional_seeded_accounts_preserve_creation_provenance_and_required_check_parity() {
+    let authority_address = Address::new_from_array([0x61; 32]);
+    let (record_address, bump) = hopper::pda::find_program_address(
+        &[OPTIONAL_PROVENANCE_SEED, authority_address.as_array()],
+        &PROGRAM_ID,
+    );
+    let system = Address::new_from_array([0; 32]);
+    let payer = AccountFixture::new(authority_address, system, 1_000_000_000, 0)
+        .signer()
+        .writable();
+    let init_accounts = [
+        payer,
+        AccountFixture::new(record_address, system, 0, 0).writable(),
+        AccountFixture::new(system, system, 1, 0).executable(),
+    ];
+    let initialized = HopperSvm::new().process_instruction(
+        PROGRAM_ID,
+        &[],
+        &init_accounts,
+        initialize_optional_seeded,
+    );
+    assert_eq!(initialized.program_result, Ok(()));
+    let record = initialized.resulting_accounts[1].clone();
+    assert_eq!(record.owner, PROGRAM_ID);
+    assert_eq!(record.data.len(), OptionalSeeded::LEN);
+    let bump_at = OptionalSeeded::CANONICAL_BUMP_ABS_OFFSET as usize;
+    assert_eq!(record.data[bump_at], bump);
+
+    let authority = signer_fixture(0x61);
+    for mode in [0u8, 1] {
+        let run = |accounts: &[AccountFixture], data: &[u8]| {
+            HopperSvm::new().process_instruction(
+                PROGRAM_ID,
+                data,
+                accounts,
+                optional_seeded_handler,
+            )
+        };
+        assert_eq!(
+            run(core::slice::from_ref(&authority), &[mode]).program_result,
+            Ok(())
+        );
+        assert_eq!(
+            run(&[authority.clone(), absent_fixture()], &[mode]).program_result,
+            Ok(())
+        );
+
+        let accounts = [authority.clone(), record.clone()];
+        let accepted = run(&accounts, &[mode, bump]);
+        assert_eq!(accepted.program_result, Ok(()));
+        let required = HopperSvm::new().process_instruction(
+            PROGRAM_ID,
+            &[mode, bump],
+            &accounts,
+            required_seeded_handler,
+        );
+        assert_eq!(required.program_result, Ok(()));
+        assert_eq!(
+            accepted.resulting_accounts[1].data,
+            required.resulting_accounts[1].data
+        );
+        assert_eq!(
+            &accepted.resulting_accounts[1].data[HEADER_LEN..HEADER_LEN + 8],
+            &1u64.to_le_bytes(),
+        );
+        assert_eq!(
+            &accepted.resulting_accounts[1].data[HEADER_LEN + 8..],
+            &record.data[HEADER_LEN + 8..],
+            "updating the body must not alter the seed block"
+        );
+
+        let mut wrong_owner = record.clone();
+        wrong_owner.owner = FOREIGN_OWNER;
+        let mut wrong_layout = record.clone();
+        wrong_layout.data[4] ^= 1;
+        let mut short = record.clone();
+        short.data.truncate(bump_at);
+        let mut wiped = record.clone();
+        wiped.data[bump_at] = 0;
+        let mut wrong_seed = record.clone();
+        wrong_seed.data[bump_at - 1] ^= 1;
+        let mut readonly = record.clone();
+        readonly.is_writable = false;
+        let mut unsigned = authority.clone();
+        unsigned.is_signer = false;
+
+        for bad in [
+            [authority.clone(), wrong_owner],
+            [authority.clone(), wrong_layout],
+            [authority.clone(), short],
+            [authority.clone(), wiped],
+            [authority.clone(), wrong_seed],
+            [authority.clone(), readonly],
+            [unsigned, record.clone()],
+            [signer_fixture(0x62), record.clone()],
+        ] {
+            let optional = run(&bad, &[mode, bump]).program_result;
+            let required = HopperSvm::new()
+                .process_instruction(PROGRAM_ID, &[mode, bump], &bad, required_seeded_handler)
+                .program_result;
+            assert!(optional.is_err());
+            assert_eq!(optional, required);
+        }
+    }
+}
+
+/// A stored bump belongs to a present account. An absent optional reads no
+/// placeholder, reports no bump and leaves every account as it was.
 #[derive(hopper::Accounts)]
 pub struct OptionalPda<'info> {
     pub authority: Signer<'info>,
     #[account(seeds = [b"optional"], bump = stored)]
-    pub referral: Option<Account<'info, OptionalPdaState>>,
+    pub referral: Option<Account<'info, OptionalBumped>>,
 }
 
 fn optional_pda_handler<'info>(
@@ -658,11 +1066,11 @@ fn optional_pda_handler<'info>(
     match instruction_data {
         [0] => {
             assert!(bound.accounts.referral.is_none());
-            assert_eq!(bound.bumps().referral, 0);
+            assert_eq!(bound.bumps().referral, None);
         }
         [1, bump] => {
             assert!(bound.accounts.referral.is_some());
-            assert_eq!(bound.bumps().referral, *bump);
+            assert_eq!(bound.bumps().referral, Some(*bump));
         }
         _ => return Err(ProgramError::InvalidInstructionData),
     }
@@ -682,12 +1090,12 @@ fn optional_stored_bump_is_gathered_only_for_a_present_pda() {
         assert_eq!(result.resulting_accounts, fixtures);
     }
     let (address, bump) = hopper::pda::find_program_address(&[b"optional"], &PROGRAM_ID);
-    let mut bytes = vec![0; OptionalPdaState::LEN];
+    let mut bytes = vec![0; OptionalBumped::LEN];
     write_header(
         &mut bytes,
-        OptionalPdaState::DISC,
-        OptionalPdaState::VERSION,
-        &OptionalPdaState::LAYOUT_ID,
+        OptionalBumped::DISC,
+        OptionalBumped::VERSION,
+        &OptionalBumped::LAYOUT_ID,
     )
     .unwrap();
     bytes[HEADER_LEN] = bump;
@@ -708,7 +1116,6 @@ fn optional_stored_bump_is_gathered_only_for_a_present_pda() {
     );
     assert!(result.program_result.is_err());
 }
-
 
 #[test]
 fn host_validation_reports_the_failing_generated_role() {

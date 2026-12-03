@@ -129,7 +129,9 @@ impl HopperSvm {
                 .iter()
                 .any(|prior| prior.address == account.address)
         }) || instructions.iter().any(|ix| {
-            ix.account_indices.iter().any(|&index| index >= accounts.len())
+            ix.account_indices
+                .iter()
+                .any(|&index| index >= accounts.len())
         }) {
             return HostTransactionResult {
                 program_result: Err(ProgramError::InvalidArgument),
@@ -486,13 +488,17 @@ mod tests {
         let account =
             AccountFixture::new(Address::new_from_array([1; 32]), program, 41, 8).writable();
         let svm = HopperSvm::new();
-        let rejected = svm.process_instruction(program, &[0], &[account.clone()], append);
+        let rejected =
+            svm.process_instruction(program, &[0], std::slice::from_ref(&account), append);
         assert!(rejected.program_result.is_err());
-        assert_eq!(rejected.resulting_accounts, [account.clone()]);
+        assert_eq!(rejected.resulting_accounts, std::slice::from_ref(&account));
 
         let allowed = svm.process_instruction(program, &[1], &[account], append);
         assert_eq!(allowed.program_result, Ok(()));
-        assert_eq!(allowed.resulting_accounts[0].data, [0, 0, 0, 0, 0, 0, 0, 0, 7, 7, 7, 7]);
+        assert_eq!(
+            allowed.resulting_accounts[0].data,
+            [0, 0, 0, 0, 0, 0, 0, 0, 7, 7, 7, 7]
+        );
     }
 
     #[test]
@@ -514,12 +520,9 @@ mod tests {
         let mut second = first.clone();
         second.data[0] = 1;
         let accounts = [first, second];
-        let result = HopperSvm::new().process_instruction(
-            program,
-            &[],
-            &accounts,
-            |_, _, _| panic!("conflicting fixtures must not reach dispatch"),
-        );
+        let result = HopperSvm::new().process_instruction(program, &[], &accounts, |_, _, _| {
+            panic!("conflicting fixtures must not reach dispatch")
+        });
         assert_eq!(result.program_result, Err(ProgramError::InvalidArgument));
         assert_eq!(result.resulting_accounts, accounts);
     }

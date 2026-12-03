@@ -7,7 +7,9 @@ use hopper_runtime::{
     write_policy::{LamportPolicy, WritePolicy},
     Address, ProgramError,
 };
-use hopper_schema::{accounts::AccountLifecycle, ArgEncoding, InstructionDescriptor, ProgramManifest};
+use hopper_schema::{
+    accounts::AccountLifecycle, ArgEncoding, InstructionDescriptor, ProgramManifest,
+};
 
 /// A known-good invocation. Instruction names select the complete
 /// discriminator, not just the first byte.
@@ -92,7 +94,10 @@ impl Probe {
                 accounts.get_mut(slot).ok_or(invalid)?.address = replacement;
             }
             Mutation::FlipLayoutByte { slot, offset } => {
-                *accounts.get_mut(slot).and_then(|a| a.data.get_mut(offset)).ok_or(invalid)? ^= 0x80;
+                *accounts
+                    .get_mut(slot)
+                    .and_then(|a| a.data.get_mut(offset))
+                    .ok_or(invalid)? ^= 0x80;
             }
             Mutation::TruncateLayout { slot, len } => {
                 let account = accounts.get_mut(slot).ok_or(invalid.clone())?;
@@ -102,9 +107,13 @@ impl Probe {
                 account.data.truncate(len);
             }
             Mutation::OmitOptional(slot) => {
-                let sentinel = accounts.iter().find(|a| a.address == case.program_id)
+                let sentinel = accounts
+                    .iter()
+                    .find(|a| a.address == case.program_id)
                     .cloned()
-                    .unwrap_or_else(|| AccountFixture::new(case.program_id, Address::default(), 1, 0).executable());
+                    .unwrap_or_else(|| {
+                        AccountFixture::new(case.program_id, Address::default(), 1, 0).executable()
+                    });
                 *accounts.get_mut(slot).ok_or(invalid)? = sentinel;
             }
             Mutation::Alias { slot, other } => {
@@ -138,7 +147,10 @@ impl Probe {
                 }
             }
         }
-        Ok(ProbeInput { accounts: normalized(&accounts)?, data })
+        Ok(ProbeInput {
+            accounts: normalized(&accounts)?,
+            data,
+        })
     }
 }
 
@@ -191,14 +203,15 @@ impl ContractReport {
     /// must reject. Panics, partial host writes, malformed fixtures and
     /// observed policy escapes never count as passing.
     pub fn passed(&self) -> bool {
-        self.baseline_effects.is_empty() && self.probes.iter().all(|result| {
-            let outcome_ok = match result.outcome {
-                ProbeOutcome::RejectedClean(_) => true,
-                ProbeOutcome::Accepted => result.probe.expectation == Expectation::Review,
-                _ => false,
-            };
-            outcome_ok && result.effects.as_ref().is_none_or(Vec::is_empty)
-        })
+        self.baseline_effects.is_empty()
+            && self.probes.iter().all(|result| {
+                let outcome_ok = match result.outcome {
+                    ProbeOutcome::RejectedClean(_) => true,
+                    ProbeOutcome::Accepted => result.probe.expectation == Expectation::Review,
+                    _ => false,
+                };
+                outcome_ok && result.effects.as_ref().is_none_or(Vec::is_empty)
+            })
     }
 }
 
@@ -209,11 +222,18 @@ fn normalized(input: &[AccountFixture]) -> Result<Vec<AccountFixture>, ContractE
     let mut output = input.to_vec();
     for account in &mut output {
         if account.data.len() > 10 * 1024 * 1024 {
-            return Err(ContractError::InvalidFixture("account exceeds maximum data size"));
+            return Err(ContractError::InvalidFixture(
+                "account exceeds maximum data size",
+            ));
         }
-        for alias in input.iter().filter(|alias| alias.address == account.address) {
-            if alias.owner != account.owner || alias.lamports != account.lamports
-                || alias.data != account.data || alias.executable != account.executable
+        for alias in input
+            .iter()
+            .filter(|alias| alias.address == account.address)
+        {
+            if alias.owner != account.owner
+                || alias.lamports != account.lamports
+                || alias.data != account.data
+                || alias.executable != account.executable
             {
                 return Err(ContractError::InvalidFixture("conflicting alias state"));
             }
@@ -229,7 +249,11 @@ fn fresh_address(program: Address, accounts: &[AccountFixture]) -> Result<Addres
         let mut bytes = [0xa5; 32];
         bytes[..8].copy_from_slice(&(nonce as u64).to_le_bytes());
         let candidate = Address::new_from_array(bytes);
-        if candidate != program && accounts.iter().all(|a| a.address != candidate && a.owner != candidate) {
+        if candidate != program
+            && accounts
+                .iter()
+                .all(|a| a.address != candidate && a.owner != candidate)
+        {
             return Ok(candidate);
         }
     }
@@ -238,11 +262,17 @@ fn fresh_address(program: Address, accounts: &[AccountFixture]) -> Result<Addres
         let mut bytes = [0xa5; 32];
         bytes[..8].copy_from_slice(&(nonce as u64).to_le_bytes());
         let candidate = Address::new_from_array(bytes);
-        if candidate != program && accounts.iter().all(|a| a.address != candidate && a.owner != candidate) {
+        if candidate != program
+            && accounts
+                .iter()
+                .all(|a| a.address != candidate && a.owner != candidate)
+        {
             return Ok(candidate);
         }
     }
-    Err(ContractError::InvalidFixture("no distinct synthetic address"))
+    Err(ContractError::InvalidFixture(
+        "no distinct synthetic address",
+    ))
 }
 
 /// Decode selectors from the actual instruction bytes. The selector index
@@ -254,14 +284,37 @@ fn selectors(ix: &InstructionDescriptor, data: &[u8]) -> Result<Vec<u32>, Contra
     for arg in ix.args {
         let size = match arg.encoding {
             ArgEncoding::Fixed => usize::from(arg.size),
-            ArgEncoding::BoundedVec { max_len, element_size } => {
-                let count = u16::from_le_bytes(rest.get(..2).ok_or(invalid.clone())?.try_into().map_err(|_| invalid.clone())?);
-                if count > max_len { return Err(invalid); }
-                2usize.checked_add(usize::from(count).checked_mul(usize::from(element_size)).ok_or(invalid.clone())?).ok_or(invalid.clone())?
+            ArgEncoding::BoundedVec {
+                max_len,
+                element_size,
+            } => {
+                let count = u16::from_le_bytes(
+                    rest.get(..2)
+                        .ok_or(invalid.clone())?
+                        .try_into()
+                        .map_err(|_| invalid.clone())?,
+                );
+                if count > max_len {
+                    return Err(invalid);
+                }
+                2usize
+                    .checked_add(
+                        usize::from(count)
+                            .checked_mul(usize::from(element_size))
+                            .ok_or(invalid.clone())?,
+                    )
+                    .ok_or(invalid.clone())?
             }
             ArgEncoding::BoundedString { max_len } => {
-                let len = u16::from_le_bytes(rest.get(..2).ok_or(invalid.clone())?.try_into().map_err(|_| invalid.clone())?);
-                if len > max_len { return Err(invalid); }
+                let len = u16::from_le_bytes(
+                    rest.get(..2)
+                        .ok_or(invalid.clone())?
+                        .try_into()
+                        .map_err(|_| invalid.clone())?,
+                );
+                if len > max_len {
+                    return Err(invalid);
+                }
                 2 + usize::from(len)
             }
         };
@@ -269,16 +322,27 @@ fn selectors(ix: &InstructionDescriptor, data: &[u8]) -> Result<Vec<u32>, Contra
         fields.push((arg, field));
         rest = tail;
     }
-    if !rest.is_empty() { return Err(invalid); }
+    if !rest.is_empty() {
+        return Err(invalid);
+    }
 
-    let count = ix.parametric_write_ranges.iter().map(|rule| usize::from(rule.argument_index) + 1).max().unwrap_or(0);
+    let count = ix
+        .parametric_write_ranges
+        .iter()
+        .map(|rule| usize::from(rule.argument_index) + 1)
+        .max()
+        .unwrap_or(0);
     if count > hopper_runtime::write_policy::AMBIENT_GATE_ARG_CAPACITY {
         return Err(ContractError::InvalidFixture("too many policy selectors"));
     }
     let mut values = vec![None; count];
     for rule in ix.parametric_write_ranges {
-        let (arg, bytes) = fields.iter().find(|(arg, _)| arg.name == rule.argument_name)
-            .ok_or(ContractError::InvalidFixture("missing policy selector argument"))?;
+        let (arg, bytes) = fields
+            .iter()
+            .find(|(arg, _)| arg.name == rule.argument_name)
+            .ok_or(ContractError::InvalidFixture(
+                "missing policy selector argument",
+            ))?;
         let value = match (arg.canonical_type, *bytes) {
             ("u8", [a]) => u32::from(*a),
             ("u16" | "WireU16", [a, b]) => u32::from(u16::from_le_bytes([*a, *b])),
@@ -291,7 +355,9 @@ fn selectors(ix: &InstructionDescriptor, data: &[u8]) -> Result<Vec<u32>, Contra
         }
         *entry = Some(value);
     }
-    values.into_iter().collect::<Option<Vec<_>>>()
+    values
+        .into_iter()
+        .collect::<Option<Vec<_>>>()
         .ok_or(ContractError::InvalidFixture("incomplete policy selectors"))
 }
 
@@ -300,8 +366,10 @@ fn selectors(ix: &InstructionDescriptor, data: &[u8]) -> Result<Vec<u32>, Contra
 /// transition permits zero-filled growth and removal of the truncated
 /// region; nonzero appended bytes must also be authorized.
 pub fn audit_effects(
-    ix: &InstructionDescriptor, args: &[u32],
-    before: &[AccountFixture], after: &[AccountFixture],
+    ix: &InstructionDescriptor,
+    args: &[u32],
+    before: &[AccountFixture],
+    after: &[AccountFixture],
 ) -> Vec<EffectViolation> {
     let mut violations = Vec::new();
     if before.len() != after.len() {
@@ -321,35 +389,59 @@ pub fn audit_effects(
             violations.push(EffectViolation::AddressChanged(slot));
             continue;
         }
-        let aliases: Vec<_> = before.iter().enumerate().filter(|(_, a)| a.address == old.address).collect();
+        let aliases: Vec<_> = before
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| a.address == old.address)
+            .collect();
         if aliases.iter().any(|(i, _)| after[*i] != *new) {
             violations.push(EffectViolation::SnapshotShape);
             continue;
         }
-        if aliases[0].0 != slot { continue; }
-        let changed = old.lamports != new.lamports || old.data != new.data
-            || old.owner != new.owner || old.executable != new.executable;
+        if aliases[0].0 != slot {
+            continue;
+        }
+        let changed = old.lamports != new.lamports
+            || old.data != new.data
+            || old.owner != new.owner
+            || old.executable != new.executable;
         if changed && !aliases.iter().any(|(_, a)| a.is_writable) {
             violations.push(EffectViolation::ReadOnlyChanged(slot));
         }
-        if !ix.strict_writes { continue; }
-        let indices: Vec<u8> = aliases.iter().filter_map(|(index, _)| {
-            (*index < ix.accounts.len()).then(|| u8::try_from(*index).ok()).flatten()
-        }).collect();
-        if ix.mutation_complete && old.lamports != new.lamports
+        if !ix.strict_writes {
+            continue;
+        }
+        let indices: Vec<u8> = aliases
+            .iter()
+            .filter_map(|(index, _)| {
+                (*index < ix.accounts.len())
+                    .then(|| u8::try_from(*index).ok())
+                    .flatten()
+            })
+            .collect();
+        if ix.mutation_complete
+            && old.lamports != new.lamports
             && !indices.iter().any(|&i| policy.allows_lamport_mutation(i))
         {
             violations.push(EffectViolation::LamportsOutsidePolicy(slot));
         }
-        if (old.data.len() != new.data.len() || old.owner != new.owner || old.executable != new.executable)
+        if (old.data.len() != new.data.len()
+            || old.owner != new.owner
+            || old.executable != new.executable)
             && !indices.iter().any(|&i| policy.allows_any_account_write(i))
         {
             violations.push(EffectViolation::TransitionOutsidePolicy(slot));
         }
         for (offset, byte) in new.data.iter().enumerate() {
-            if *byte == old.data.get(offset).copied().unwrap_or(0) { continue; }
+            if *byte == old.data.get(offset).copied().unwrap_or(0) {
+                continue;
+            }
             let authorized = u32::try_from(offset).ok().is_some_and(|offset| {
-                indices.iter().any(|&i| policy.first_unauthorized_byte_with_args(i, offset, 1, args).is_none())
+                indices.iter().any(|&i| {
+                    policy
+                        .first_unauthorized_byte_with_args(i, offset, 1, args)
+                        .is_none()
+                })
             });
             if !authorized {
                 violations.push(EffectViolation::ByteOutsidePolicy { slot, offset });
@@ -360,11 +452,17 @@ pub fn audit_effects(
     violations
 }
 
-fn plan(case: &ContractCase<'_>, ix: &InstructionDescriptor, accounts: &[AccountFixture])
-    -> Result<(Vec<Probe>, Vec<CoverageGap>), ContractError>
-{
-    let ctx = case.manifest.instruction_context(ix)
-        .ok_or(ContractError::InvalidFixture("no unambiguous context for instruction"))?;
+fn plan(
+    case: &ContractCase<'_>,
+    ix: &InstructionDescriptor,
+    accounts: &[AccountFixture],
+) -> Result<(Vec<Probe>, Vec<CoverageGap>), ContractError> {
+    let ctx = case
+        .manifest
+        .instruction_context(ix)
+        .ok_or(ContractError::InvalidFixture(
+            "no unambiguous context for instruction",
+        ))?;
     let mut probes = Vec::new();
     let mut gaps = Vec::new();
     if ctx.strict_writes != ix.strict_writes
@@ -373,21 +471,48 @@ fn plan(case: &ContractCase<'_>, ix: &InstructionDescriptor, accounts: &[Account
         || ctx.parametric_write_ranges != ix.parametric_write_ranges
         || ctx.lamport_accounts != ix.lamport_accounts
     {
-        return Err(ContractError::InvalidFixture("instruction and context policies disagree"));
+        return Err(ContractError::InvalidFixture(
+            "instruction and context policies disagree",
+        ));
     }
-    let mut push = |mutation, expectation| probes.push(Probe { mutation, expectation });
-    let required = ctx.accounts.iter().rposition(|role| !role.optional).map_or(0, |i| i + 1);
-    if accounts.len() < required { return Err(ContractError::InvalidFixture("missing required slots")); }
-    if required > 0 { push(Mutation::TruncateAccounts(required - 1), Expectation::Reject); }
+    let mut push = |mutation, expectation| {
+        probes.push(Probe {
+            mutation,
+            expectation,
+        })
+    };
+    let required = ctx
+        .accounts
+        .iter()
+        .rposition(|role| !role.optional)
+        .map_or(0, |i| i + 1);
+    if accounts.len() < required {
+        return Err(ContractError::InvalidFixture("missing required slots"));
+    }
+    if required > 0 {
+        push(
+            Mutation::TruncateAccounts(required - 1),
+            Expectation::Reject,
+        );
+    }
     if !case.data.is_empty() {
         let shorter = &case.data[..case.data.len() - 1];
-        if !case.manifest.instructions.iter().any(|other| other.name != ix.name && shorter.starts_with(other.discriminator)) {
+        if !case
+            .manifest
+            .instructions
+            .iter()
+            .any(|other| other.name != ix.name && shorter.starts_with(other.discriminator))
+        {
             push(Mutation::TruncateInstruction, Expectation::Reject);
         }
     }
-    if let Some(byte) = (0..=254u8).find(|byte| !case.manifest.instructions.iter()
-        .any(|other| other.discriminator.first() == Some(byte)))
-    {
+    if let Some(byte) = (0..=254u8).find(|byte| {
+        !case
+            .manifest
+            .instructions
+            .iter()
+            .any(|other| other.discriminator.first() == Some(byte))
+    }) {
         push(Mutation::UnknownDiscriminator(byte), Expectation::Reject);
     }
     if let Some(remaining) = ix.remaining_accounts {
@@ -395,27 +520,52 @@ fn plan(case: &ContractCase<'_>, ix: &InstructionDescriptor, accounts: &[Account
         if len <= hopper_native::MAX_TX_ACCOUNTS && len > accounts.len() {
             push(Mutation::RemainingOverflow(len), Expectation::Reject);
         } else {
-            gaps.push(CoverageGap { slot: None, reason: "remaining overflow cannot fit the loader limit" });
+            gaps.push(CoverageGap {
+                slot: None,
+                reason: "remaining overflow cannot fit the loader limit",
+            });
         }
     }
     for (slot, role) in ctx.accounts.iter().enumerate() {
-        let Some(account) = accounts.get(slot) else { continue; };
-        if role.optional && account.address == case.program_id { continue; }
-        if role.signer && account.is_signer && !ctx.accounts[..slot].iter().enumerate().any(|(i, prior)| {
-            prior.signer && accounts[i].address == account.address
-        }) {
+        let Some(account) = accounts.get(slot) else {
+            continue;
+        };
+        if role.optional && account.address == case.program_id {
+            continue;
+        }
+        if role.signer
+            && account.is_signer
+            && !ctx.accounts[..slot]
+                .iter()
+                .enumerate()
+                .any(|(i, prior)| prior.signer && accounts[i].address == account.address)
+        {
             push(Mutation::RemoveSigner(slot), Expectation::Reject);
         }
-        if role.writable && ix.effective_writable(slot, true) && account.is_writable
+        if role.writable
+            && ix.effective_writable(slot, true)
+            && account.is_writable
             && !ctx.accounts[..slot].iter().enumerate().any(|(i, prior)| {
-                prior.writable && ix.effective_writable(i, true) && accounts[i].address == account.address
+                prior.writable
+                    && ix.effective_writable(i, true)
+                    && accounts[i].address == account.address
             })
         {
             push(Mutation::RemoveWritable(slot), Expectation::Reject);
         }
-        if role.optional { push(Mutation::OmitOptional(slot), Expectation::Review); }
-        if accounts.iter().filter(|a| a.address == account.address).count() != 1 {
-            gaps.push(CoverageGap { slot: Some(slot), reason: "identity mutations on aliased accounts are not isolated" });
+        if role.optional {
+            push(Mutation::OmitOptional(slot), Expectation::Review);
+        }
+        if accounts
+            .iter()
+            .filter(|a| a.address == account.address)
+            .count()
+            != 1
+        {
+            gaps.push(CoverageGap {
+                slot: Some(slot),
+                reason: "identity mutations on aliased accounts are not isolated",
+            });
             continue;
         }
         if !role.expected_address.is_empty() || !role.seeds.is_empty() {
@@ -428,30 +578,54 @@ fn plan(case: &ContractCase<'_>, ix: &InstructionDescriptor, accounts: &[Account
         // initial layouts. Only probe an existing matching layout.
         if role.lifecycle == AccountLifecycle::Existing && !role.layout_ref.is_empty() {
             let mut layouts = case.manifest.layouts.iter().filter(|layout| {
-                layout.name == role.layout_ref && account.data.first() == Some(&layout.disc)
+                layout.name == role.layout_ref
+                    && account.data.first() == Some(&layout.disc)
                     && account.data.len() >= layout.total_size
-                    && (!layout.is_headered() || (account.data.get(1) == Some(&layout.version)
-                        && account.data.get(4..12) == Some(layout.layout_id.as_slice())))
+                    && (!layout.is_headered()
+                        || (account.data.get(1) == Some(&layout.version)
+                            && account.data.get(4..12) == Some(layout.layout_id.as_slice())))
             });
             if let Some(layout) = layouts.next().filter(|_| layouts.next().is_none()) {
                 // Alternate layout acceptance is not fully described by the
                 // manifest, so header corruptions remain review probes.
-                push(Mutation::FlipLayoutByte { slot, offset: 0 }, Expectation::Review);
+                push(
+                    Mutation::FlipLayoutByte { slot, offset: 0 },
+                    Expectation::Review,
+                );
                 if layout.is_headered() {
-                    push(Mutation::FlipLayoutByte { slot, offset: 1 }, Expectation::Review);
-                    push(Mutation::FlipLayoutByte { slot, offset: 4 }, Expectation::Review);
+                    push(
+                        Mutation::FlipLayoutByte { slot, offset: 1 },
+                        Expectation::Review,
+                    );
+                    push(
+                        Mutation::FlipLayoutByte { slot, offset: 4 },
+                        Expectation::Review,
+                    );
                 }
                 if layout.total_size > 0 {
-                    push(Mutation::TruncateLayout { slot, len: layout.total_size - 1 }, Expectation::Review);
+                    push(
+                        Mutation::TruncateLayout {
+                            slot,
+                            len: layout.total_size - 1,
+                        },
+                        Expectation::Review,
+                    );
                 }
             } else {
-                gaps.push(CoverageGap { slot: Some(slot), reason: "no unique matching existing layout" });
+                gaps.push(CoverageGap {
+                    slot: Some(slot),
+                    reason: "no unique matching existing layout",
+                });
             }
         }
         if role.writable {
-            if let Some(other) = ctx.accounts[..slot].iter().enumerate().find_map(|(i, prior)| {
-                (prior.writable && accounts[i].address != account.address).then_some(i)
-            }) {
+            if let Some(other) = ctx.accounts[..slot]
+                .iter()
+                .enumerate()
+                .find_map(|(i, prior)| {
+                    (prior.writable && accounts[i].address != account.address).then_some(i)
+                })
+            {
                 push(Mutation::Alias { slot, other }, Expectation::Review);
             }
         }
@@ -462,7 +636,8 @@ fn plan(case: &ContractCase<'_>, ix: &InstructionDescriptor, accounts: &[Account
 
 fn run(
     execute: &mut impl FnMut(&[u8], &[AccountFixture]) -> ProcessResult,
-    data: &[u8], accounts: &[AccountFixture],
+    data: &[u8],
+    accounts: &[AccountFixture],
 ) -> (Result<ProcessResult, ()>, Vec<ValidationFailure>) {
     diagnostics::capture(|| {
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| execute(data, accounts)))
@@ -472,7 +647,9 @@ fn run(
 
 /// Run the manifest's rejection probes using Hopper's direct host backend.
 pub fn verify_contract(
-    svm: &HopperSvm, case: &ContractCase<'_>, dispatch: ProcessInstruction,
+    svm: &HopperSvm,
+    case: &ContractCase<'_>,
+    dispatch: ProcessInstruction,
 ) -> Result<ContractReport, ContractError> {
     verify_contract_with(case, |data, accounts| {
         svm.process_instruction(case.program_id, data, accounts, dispatch)
@@ -486,13 +663,28 @@ pub fn verify_contract_with(
     case: &ContractCase<'_>,
     mut execute: impl FnMut(&[u8], &[AccountFixture]) -> ProcessResult,
 ) -> Result<ContractReport, ContractError> {
-    let mut matching = case.manifest.instructions.iter().filter(|ix| ix.name == case.instruction);
-    let ix = matching.next().filter(|_| matching.next().is_none())
-        .ok_or(ContractError::InvalidFixture("unknown or ambiguous instruction"))?;
-    if ix.discriminator.is_empty() || !case.data.starts_with(ix.discriminator)
-        || case.manifest.instructions.iter().any(|other| other.name != ix.name && case.data.starts_with(other.discriminator))
+    let mut matching = case
+        .manifest
+        .instructions
+        .iter()
+        .filter(|ix| ix.name == case.instruction);
+    let ix = matching
+        .next()
+        .filter(|_| matching.next().is_none())
+        .ok_or(ContractError::InvalidFixture(
+            "unknown or ambiguous instruction",
+        ))?;
+    if ix.discriminator.is_empty()
+        || !case.data.starts_with(ix.discriminator)
+        || case
+            .manifest
+            .instructions
+            .iter()
+            .any(|other| other.name != ix.name && case.data.starts_with(other.discriminator))
     {
-        return Err(ContractError::InvalidFixture("ambiguous instruction discriminator"));
+        return Err(ContractError::InvalidFixture(
+            "ambiguous instruction discriminator",
+        ));
     }
     let args = selectors(ix, case.data)?;
     let accounts = normalized(case.accounts)?;
@@ -500,7 +692,10 @@ pub fn verify_contract_with(
     let (baseline, baseline_failures) = run(&mut execute, case.data, &accounts);
     let baseline = baseline.map_err(|_| ContractError::BaselinePanicked)?;
     if let Err(error) = baseline.program_result {
-        return Err(ContractError::BaselineRejected { error, failures: baseline_failures });
+        return Err(ContractError::BaselineRejected {
+            error,
+            failures: baseline_failures,
+        });
     }
     let baseline_effects = audit_effects(ix, &args, &accounts, &baseline.resulting_accounts);
     let mut results = Vec::with_capacity(probes.len());
@@ -512,23 +707,34 @@ pub fn verify_contract_with(
                 let (execution, failures) = run(&mut execute, &input.data, &input.accounts);
                 validation_failures = failures;
                 match execution {
-                Err(()) => (ProbeOutcome::Panicked, None),
-                Ok(result) => match result.program_result {
-                    Err(error) if result.resulting_accounts == input.accounts =>
-                        (ProbeOutcome::RejectedClean(error), None),
-                    Err(error) => (ProbeOutcome::RejectedWithChanges(error), None),
-                    Ok(()) => {
-                        let effects = (input.data == case.data).then(|| audit_effects(
-                            ix, &args, &input.accounts, &result.resulting_accounts,
-                        ));
-                        (ProbeOutcome::Accepted, effects)
-                    }
-                },
+                    Err(()) => (ProbeOutcome::Panicked, None),
+                    Ok(result) => match result.program_result {
+                        Err(error) if result.resulting_accounts == input.accounts => {
+                            (ProbeOutcome::RejectedClean(error), None)
+                        }
+                        Err(error) => (ProbeOutcome::RejectedWithChanges(error), None),
+                        Ok(()) => {
+                            let effects = (input.data == case.data).then(|| {
+                                audit_effects(
+                                    ix,
+                                    &args,
+                                    &input.accounts,
+                                    &result.resulting_accounts,
+                                )
+                            });
+                            (ProbeOutcome::Accepted, effects)
+                        }
+                    },
                 }
             }
         };
         let panicked = outcome == ProbeOutcome::Panicked;
-        results.push(ProbeResult { probe, outcome, effects, validation_failures });
+        results.push(ProbeResult {
+            probe,
+            outcome,
+            effects,
+            validation_failures,
+        });
         if panicked {
             gaps.push(CoverageGap {
                 slot: None,
@@ -537,7 +743,12 @@ pub fn verify_contract_with(
             break;
         }
     }
-    Ok(ContractReport { baseline_effects, baseline_failures, probes: results, gaps })
+    Ok(ContractReport {
+        baseline_effects,
+        baseline_failures,
+        probes: results,
+        gaps,
+    })
 }
 
 #[cfg(test)]
@@ -549,32 +760,67 @@ mod tests {
     };
 
     static ACCOUNTS: &[AccountEntry] = &[AccountEntry {
-        name: "vault", writable: true, signer: true, layout_ref: "", seeds: &[],
+        name: "vault",
+        writable: true,
+        signer: true,
+        layout_ref: "",
+        seeds: &[],
     }];
     static ROLES: &[ContextAccountDescriptor] = &[ContextAccountDescriptor {
-        name: "vault", kind: "Signer", writable: true, signer: true,
-        layout_ref: "", policy_ref: "", seeds: &[], optional: false,
-        lifecycle: AccountLifecycle::Existing, payer: "", init_space: 0,
-        has_one: &[], expected_address: "", expected_owner: "",
+        name: "vault",
+        kind: "Signer",
+        writable: true,
+        signer: true,
+        layout_ref: "",
+        policy_ref: "",
+        seeds: &[],
+        optional: false,
+        lifecycle: AccountLifecycle::Existing,
+        payer: "",
+        init_space: 0,
+        has_one: &[],
+        expected_address: "",
+        expected_owner: "",
     }];
     static RANGES: &[WriteRange] = &[WriteRange::new(0, 0, 4)];
-    static SELECTORS: &[ParametricWriteRange] = &[ParametricWriteRange::new(
-        0, 0, 1, 1, 4, 0, "cell", "cells",
-    )];
+    static SELECTORS: &[ParametricWriteRange] =
+        &[ParametricWriteRange::new(0, 0, 1, 1, 4, 0, "cell", "cells")];
     static ARGS: &[ArgDescriptor] = &[ArgDescriptor {
-        name: "cell", canonical_type: "u8", size: 1, encoding: ArgEncoding::Fixed,
+        name: "cell",
+        canonical_type: "u8",
+        size: 1,
+        encoding: ArgEncoding::Fixed,
     }];
     static IX: InstructionDescriptor = InstructionDescriptor {
-        name: "update", tag: 5, discriminator: &[5], args: ARGS, accounts: ACCOUNTS,
-        remaining_accounts: None, capabilities: &[], policy_pack: "", receipt_expected: false,
-        strict_writes: true, write_ranges: RANGES, parametric_write_ranges: SELECTORS,
-        mutation_complete: true, lamport_accounts: &[], cu_estimate: 0, returns: None,
+        name: "update",
+        tag: 5,
+        discriminator: &[5],
+        args: ARGS,
+        accounts: ACCOUNTS,
+        remaining_accounts: None,
+        capabilities: &[],
+        policy_pack: "",
+        receipt_expected: false,
+        strict_writes: true,
+        write_ranges: RANGES,
+        parametric_write_ranges: SELECTORS,
+        mutation_complete: true,
+        lamport_accounts: &[],
+        cu_estimate: 0,
+        returns: None,
     };
     static CONTEXT: ContextDescriptor = ContextDescriptor {
-        name: "Update", instructions: &["update"], accounts: ROLES, policies: &[],
-        receipts_expected: false, mutation_classes: &[], strict_writes: true,
-        write_ranges: RANGES, parametric_write_ranges: SELECTORS,
-        mutation_complete: true, lamport_accounts: &[],
+        name: "Update",
+        instructions: &["update"],
+        accounts: ROLES,
+        policies: &[],
+        receipts_expected: false,
+        mutation_classes: &[],
+        strict_writes: true,
+        write_ranges: RANGES,
+        parametric_write_ranges: SELECTORS,
+        mutation_complete: true,
+        lamport_accounts: &[],
     };
 
     static INSTRUCTIONS: &[InstructionDescriptor] = &[IX];
@@ -582,7 +828,9 @@ mod tests {
 
     fn manifest() -> ProgramManifest {
         ProgramManifest {
-            name: "vault", instructions: INSTRUCTIONS, contexts: CONTEXTS,
+            name: "vault",
+            instructions: INSTRUCTIONS,
+            contexts: CONTEXTS,
             ..ProgramManifest::empty()
         }
     }
@@ -590,14 +838,23 @@ mod tests {
     #[test]
     fn probes_are_replayable_and_detect_a_missing_signer_check() {
         let program = Address::new_from_array([9; 32]);
-        let fixtures = [AccountFixture::new(Address::new_from_array([1; 32]), program, 41, 4)
-            .signer().writable()];
+        let fixtures = [
+            AccountFixture::new(Address::new_from_array([1; 32]), program, 41, 4)
+                .signer()
+                .writable(),
+        ];
         let manifest = manifest();
-        let case = ContractCase { manifest: &manifest, instruction: "update",
-            program_id: program, accounts: &fixtures, data: &[5, 2] };
+        let case = ContractCase {
+            manifest: &manifest,
+            instruction: "update",
+            program_id: program,
+            accounts: &fixtures,
+            data: &[5, 2],
+        };
         let report = verify_contract_with(&case, |data, accounts| {
             let mut result = ProcessResult {
-                program_result: Ok(()), resulting_accounts: accounts.to_vec(),
+                program_result: Ok(()),
+                resulting_accounts: accounts.to_vec(),
                 compute_units_consumed: 0,
             };
             if data != [5, 2] || accounts.is_empty() || !accounts[0].is_writable {
@@ -606,10 +863,15 @@ mod tests {
                 result.resulting_accounts[0].data[2] = 7;
             }
             result
-        }).unwrap();
+        })
+        .unwrap();
         assert!(report.baseline_effects.is_empty());
         assert!(!report.passed());
-        let survivor = report.probes.iter().find(|r| r.probe.mutation == Mutation::RemoveSigner(0)).unwrap();
+        let survivor = report
+            .probes
+            .iter()
+            .find(|r| r.probe.mutation == Mutation::RemoveSigner(0))
+            .unwrap();
         assert_eq!(survivor.outcome, ProbeOutcome::Accepted);
         let replay = survivor.probe.materialize(&case).unwrap();
         assert_eq!(replay.data, [5, 2]);
@@ -620,30 +882,46 @@ mod tests {
     #[test]
     fn effect_audit_enforces_selected_cells_and_lamports() {
         let program = Address::new_from_array([9; 32]);
-        let before = [AccountFixture::new(Address::new_from_array([1; 32]), program, 41, 4).writable()];
+        let before =
+            [AccountFixture::new(Address::new_from_array([1; 32]), program, 41, 4).writable()];
         let mut after = before.clone();
         after[0].data[2] = 7;
         assert!(audit_effects(&IX, &[2], &before, &after).is_empty());
         after[0].data[1] = 8;
         after[0].lamports += 1;
-        assert_eq!(audit_effects(&IX, &[2], &before, &after), [
-            EffectViolation::LamportsOutsidePolicy(0),
-            EffectViolation::ByteOutsidePolicy { slot: 0, offset: 1 },
-        ]);
+        assert_eq!(
+            audit_effects(&IX, &[2], &before, &after),
+            [
+                EffectViolation::LamportsOutsidePolicy(0),
+                EffectViolation::ByteOutsidePolicy { slot: 0, offset: 1 },
+            ]
+        );
         assert_eq!(selectors(&IX, &[5, 2]).unwrap(), [2]);
     }
 
     #[test]
     fn rejected_host_writes_are_not_hidden_by_the_report() {
         let program = Address::new_from_array([9; 32]);
-        let fixtures = [AccountFixture::new(Address::new_from_array([1; 32]), program, 41, 4)
-            .signer().writable()];
+        let fixtures = [
+            AccountFixture::new(Address::new_from_array([1; 32]), program, 41, 4)
+                .signer()
+                .writable(),
+        ];
         let manifest = manifest();
-        let case = ContractCase { manifest: &manifest, instruction: "update",
-            program_id: program, accounts: &fixtures, data: &[5, 2] };
+        let case = ContractCase {
+            manifest: &manifest,
+            instruction: "update",
+            program_id: program,
+            accounts: &fixtures,
+            data: &[5, 2],
+        };
         let report = verify_contract_with(&case, |data, accounts| {
             let mut resulting_accounts = accounts.to_vec();
-            let program_result = if data == [5, 2] && accounts.first().is_some_and(|a| a.is_writable && a.is_signer) {
+            let program_result = if data == [5, 2]
+                && accounts
+                    .first()
+                    .is_some_and(|a| a.is_writable && a.is_signer)
+            {
                 Ok(())
             } else {
                 if let Some(account) = resulting_accounts.first_mut() {
@@ -651,9 +929,17 @@ mod tests {
                 }
                 Err(ProgramError::InvalidArgument)
             };
-            ProcessResult { program_result, resulting_accounts, compute_units_consumed: 0 }
-        }).unwrap();
+            ProcessResult {
+                program_result,
+                resulting_accounts,
+                compute_units_consumed: 0,
+            }
+        })
+        .unwrap();
         assert!(!report.passed());
-        assert!(report.probes.iter().any(|r| matches!(r.outcome, ProbeOutcome::RejectedWithChanges(_))));
+        assert!(report
+            .probes
+            .iter()
+            .any(|r| matches!(r.outcome, ProbeOutcome::RejectedWithChanges(_))));
     }
 }

@@ -294,6 +294,7 @@ impl core::fmt::Display for hopper_schema::anchor_idl::AnchorIdlJson<'_>
 impl core::fmt::Display for hopper_schema::anchor_idl::AnchorIdlProjectionError
 impl core::fmt::Display for hopper_schema::anchor_idl::AnchorIdlWithConstants<'_>
 impl core::fmt::Display for hopper_schema::clientgen::TsIdentifier<'_>
+impl core::fmt::Display for hopper_schema::clientgen::TsKitClient<'_>
 impl core::fmt::Display for hopper_schema::codama::ManifestJsonWithIndexes<'_>
 impl core::marker::Copy for hopper_schema::AccountEntry
 impl core::marker::Copy for hopper_schema::AccountResolverDescriptor
@@ -899,6 +900,7 @@ impl<'a> core::marker::Freeze for hopper_schema::clientgen::TsEvents<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::clientgen::TsIdentifier<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::clientgen::TsIndex<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::clientgen::TsInstructions<'a> [auto]
+impl<'a> core::marker::Freeze for hopper_schema::clientgen::TsKitClient<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::clientgen::TsTypes<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::codama::CodamaJson<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::codama::CodamaJsonFromManifest<'a> [auto]
@@ -937,6 +939,7 @@ impl<'a> core::marker::Send for hopper_schema::clientgen::TsEvents<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::clientgen::TsIdentifier<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::clientgen::TsIndex<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::clientgen::TsInstructions<'a> [auto]
+impl<'a> core::marker::Send for hopper_schema::clientgen::TsKitClient<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::clientgen::TsTypes<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::codama::CodamaJson<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::codama::CodamaJsonFromManifest<'a> [auto]
@@ -976,6 +979,7 @@ impl<'a> core::marker::Sync for hopper_schema::clientgen::TsEvents<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::clientgen::TsIdentifier<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::clientgen::TsIndex<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::clientgen::TsInstructions<'a> [auto]
+impl<'a> core::marker::Sync for hopper_schema::clientgen::TsKitClient<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::clientgen::TsTypes<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::codama::CodamaJson<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::codama::CodamaJsonFromManifest<'a> [auto]
@@ -1014,6 +1018,7 @@ impl<'a> core::marker::Unpin for hopper_schema::clientgen::TsEvents<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::clientgen::TsIdentifier<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::clientgen::TsIndex<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::clientgen::TsInstructions<'a> [auto]
+impl<'a> core::marker::Unpin for hopper_schema::clientgen::TsKitClient<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::clientgen::TsTypes<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::codama::CodamaJson<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::codama::CodamaJsonFromManifest<'a> [auto]
@@ -1052,6 +1057,7 @@ impl<'a> core::marker::UnsafeUnpin for hopper_schema::clientgen::TsEvents<'a> [a
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::clientgen::TsIdentifier<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::clientgen::TsIndex<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::clientgen::TsInstructions<'a> [auto]
+impl<'a> core::marker::UnsafeUnpin for hopper_schema::clientgen::TsKitClient<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::clientgen::TsTypes<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::codama::CodamaJson<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::codama::CodamaJsonFromManifest<'a> [auto]
@@ -1090,6 +1096,7 @@ impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::clientgen::T
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::clientgen::TsIdentifier<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::clientgen::TsIndex<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::clientgen::TsInstructions<'a> [auto]
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::clientgen::TsKitClient<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::clientgen::TsTypes<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::codama::CodamaJson<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::codama::CodamaJsonFromManifest<'a> [auto]
@@ -1128,6 +1135,7 @@ impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::clientgen::TsEv
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::clientgen::TsIdentifier<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::clientgen::TsIndex<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::clientgen::TsInstructions<'a> [auto]
+impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::clientgen::TsKitClient<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::clientgen::TsTypes<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::codama::CodamaJson<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::codama::CodamaJsonFromManifest<'a> [auto]
@@ -1766,6 +1774,7 @@ pub struct hopper_schema::clientgen::TsClientGen<'a>(pub &'a hopper_schema::Prog
 pub struct hopper_schema::clientgen::TsEvents<'a>(pub &'a hopper_schema::ProgramManifest)
 pub struct hopper_schema::clientgen::TsIndex<'a>(pub &'a hopper_schema::ProgramManifest)
 pub struct hopper_schema::clientgen::TsInstructions<'a>(pub &'a hopper_schema::ProgramManifest)
+pub struct hopper_schema::clientgen::TsKitClient<'a>(pub &'a hopper_schema::ProgramManifest)
 pub struct hopper_schema::clientgen::TsTypes<'a>(pub &'a hopper_schema::ProgramManifest)
 pub struct hopper_schema::codama::CodamaJson<'a>(pub &'a hopper_schema::CodamaProjection)
 pub struct hopper_schema::codama::CodamaJsonFromManifest<'a>(pub &'a hopper_schema::ProgramManifest)

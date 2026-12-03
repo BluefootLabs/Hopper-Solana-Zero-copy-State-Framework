@@ -1,40 +1,221 @@
 # Public API of hopper-svm, rendered from rustdoc JSON by
 # scripts/api-lock.py with default features. Do not edit by hand: run the
 # script. A line that changes or disappears is a breaking change.
+hopper_svm::contract::ContractError::BaselinePanicked
+hopper_svm::contract::ContractError::BaselineRejected { error: hopper_runtime::error::ProgramError, failures: alloc::vec::Vec<hopper_runtime::diagnostics::ValidationFailure> }
+hopper_svm::contract::ContractError::InvalidFixture(&'static str)
+hopper_svm::contract::EffectViolation::AddressChanged(usize)
+hopper_svm::contract::EffectViolation::ByteOutsidePolicy { slot: usize, offset: usize }
+hopper_svm::contract::EffectViolation::LamportsOutsidePolicy(usize)
+hopper_svm::contract::EffectViolation::ReadOnlyChanged(usize)
+hopper_svm::contract::EffectViolation::SnapshotShape
+hopper_svm::contract::EffectViolation::TransitionOutsidePolicy(usize)
+hopper_svm::contract::Expectation::Reject
+hopper_svm::contract::Expectation::Review
+hopper_svm::contract::Mutation::Alias { slot: usize, other: usize }
+hopper_svm::contract::Mutation::FlipLayoutByte { slot: usize, offset: usize }
+hopper_svm::contract::Mutation::OmitOptional(usize)
+hopper_svm::contract::Mutation::RemainingOverflow(usize)
+hopper_svm::contract::Mutation::RemoveSigner(usize)
+hopper_svm::contract::Mutation::RemoveWritable(usize)
+hopper_svm::contract::Mutation::ReplaceAddress(usize)
+hopper_svm::contract::Mutation::ReplaceOwner(usize)
+hopper_svm::contract::Mutation::TruncateAccounts(usize)
+hopper_svm::contract::Mutation::TruncateInstruction
+hopper_svm::contract::Mutation::TruncateLayout { slot: usize, len: usize }
+hopper_svm::contract::Mutation::UnknownDiscriminator(u8)
+hopper_svm::contract::ProbeOutcome::Accepted
+hopper_svm::contract::ProbeOutcome::InvalidFixture
+hopper_svm::contract::ProbeOutcome::Panicked
+hopper_svm::contract::ProbeOutcome::RejectedClean(hopper_runtime::error::ProgramError)
+hopper_svm::contract::ProbeOutcome::RejectedWithChanges(hopper_runtime::error::ProgramError)
 impl core::clone::Clone for hopper_svm::AccountFixture
 impl core::clone::Clone for hopper_svm::HopperSvm
+impl core::clone::Clone for hopper_svm::HostTransactionResult
 impl core::clone::Clone for hopper_svm::ProcessResult
+impl core::clone::Clone for hopper_svm::contract::ContractError
+impl core::clone::Clone for hopper_svm::contract::ContractReport
+impl core::clone::Clone for hopper_svm::contract::CoverageGap
+impl core::clone::Clone for hopper_svm::contract::EffectViolation
+impl core::clone::Clone for hopper_svm::contract::Expectation
+impl core::clone::Clone for hopper_svm::contract::Mutation
+impl core::clone::Clone for hopper_svm::contract::Probe
+impl core::clone::Clone for hopper_svm::contract::ProbeInput
+impl core::clone::Clone for hopper_svm::contract::ProbeOutcome
+impl core::clone::Clone for hopper_svm::contract::ProbeResult
 impl core::cmp::Eq for hopper_svm::AccountFixture
+impl core::cmp::Eq for hopper_svm::HostTransactionResult
 impl core::cmp::Eq for hopper_svm::ProcessResult
+impl core::cmp::Eq for hopper_svm::contract::ContractError
+impl core::cmp::Eq for hopper_svm::contract::ContractReport
+impl core::cmp::Eq for hopper_svm::contract::CoverageGap
+impl core::cmp::Eq for hopper_svm::contract::EffectViolation
+impl core::cmp::Eq for hopper_svm::contract::Expectation
+impl core::cmp::Eq for hopper_svm::contract::Mutation
+impl core::cmp::Eq for hopper_svm::contract::Probe
+impl core::cmp::Eq for hopper_svm::contract::ProbeInput
+impl core::cmp::Eq for hopper_svm::contract::ProbeOutcome
+impl core::cmp::Eq for hopper_svm::contract::ProbeResult
 impl core::cmp::PartialEq for hopper_svm::AccountFixture
+impl core::cmp::PartialEq for hopper_svm::HostTransactionResult
 impl core::cmp::PartialEq for hopper_svm::ProcessResult
+impl core::cmp::PartialEq for hopper_svm::contract::ContractError
+impl core::cmp::PartialEq for hopper_svm::contract::ContractReport
+impl core::cmp::PartialEq for hopper_svm::contract::CoverageGap
+impl core::cmp::PartialEq for hopper_svm::contract::EffectViolation
+impl core::cmp::PartialEq for hopper_svm::contract::Expectation
+impl core::cmp::PartialEq for hopper_svm::contract::Mutation
+impl core::cmp::PartialEq for hopper_svm::contract::Probe
+impl core::cmp::PartialEq for hopper_svm::contract::ProbeInput
+impl core::cmp::PartialEq for hopper_svm::contract::ProbeOutcome
+impl core::cmp::PartialEq for hopper_svm::contract::ProbeResult
 impl core::default::Default for hopper_svm::HopperSvm
 impl core::fmt::Debug for hopper_svm::AccountFixture
 impl core::fmt::Debug for hopper_svm::HopperSvm
+impl core::fmt::Debug for hopper_svm::HostTransactionResult
 impl core::fmt::Debug for hopper_svm::ProcessResult
+impl core::fmt::Debug for hopper_svm::contract::ContractError
+impl core::fmt::Debug for hopper_svm::contract::ContractReport
+impl core::fmt::Debug for hopper_svm::contract::CoverageGap
+impl core::fmt::Debug for hopper_svm::contract::EffectViolation
+impl core::fmt::Debug for hopper_svm::contract::Expectation
+impl core::fmt::Debug for hopper_svm::contract::Mutation
+impl core::fmt::Debug for hopper_svm::contract::Probe
+impl core::fmt::Debug for hopper_svm::contract::ProbeInput
+impl core::fmt::Debug for hopper_svm::contract::ProbeOutcome
+impl core::fmt::Debug for hopper_svm::contract::ProbeResult
+impl core::marker::Copy for hopper_svm::contract::Expectation
+impl core::marker::Copy for hopper_svm::contract::Mutation
 impl core::marker::Freeze for hopper_svm::AccountFixture [auto]
 impl core::marker::Freeze for hopper_svm::HopperSvm [auto]
+impl core::marker::Freeze for hopper_svm::HostTransactionResult [auto]
 impl core::marker::Freeze for hopper_svm::ProcessResult [auto]
+impl core::marker::Freeze for hopper_svm::contract::ContractError [auto]
+impl core::marker::Freeze for hopper_svm::contract::ContractReport [auto]
+impl core::marker::Freeze for hopper_svm::contract::CoverageGap [auto]
+impl core::marker::Freeze for hopper_svm::contract::EffectViolation [auto]
+impl core::marker::Freeze for hopper_svm::contract::Expectation [auto]
+impl core::marker::Freeze for hopper_svm::contract::Mutation [auto]
+impl core::marker::Freeze for hopper_svm::contract::Probe [auto]
+impl core::marker::Freeze for hopper_svm::contract::ProbeInput [auto]
+impl core::marker::Freeze for hopper_svm::contract::ProbeOutcome [auto]
+impl core::marker::Freeze for hopper_svm::contract::ProbeResult [auto]
 impl core::marker::Send for hopper_svm::AccountFixture [auto]
 impl core::marker::Send for hopper_svm::HopperSvm [auto]
+impl core::marker::Send for hopper_svm::HostTransactionResult [auto]
 impl core::marker::Send for hopper_svm::ProcessResult [auto]
+impl core::marker::Send for hopper_svm::contract::ContractError [auto]
+impl core::marker::Send for hopper_svm::contract::ContractReport [auto]
+impl core::marker::Send for hopper_svm::contract::CoverageGap [auto]
+impl core::marker::Send for hopper_svm::contract::EffectViolation [auto]
+impl core::marker::Send for hopper_svm::contract::Expectation [auto]
+impl core::marker::Send for hopper_svm::contract::Mutation [auto]
+impl core::marker::Send for hopper_svm::contract::Probe [auto]
+impl core::marker::Send for hopper_svm::contract::ProbeInput [auto]
+impl core::marker::Send for hopper_svm::contract::ProbeOutcome [auto]
+impl core::marker::Send for hopper_svm::contract::ProbeResult [auto]
 impl core::marker::StructuralPartialEq for hopper_svm::AccountFixture
+impl core::marker::StructuralPartialEq for hopper_svm::HostTransactionResult
 impl core::marker::StructuralPartialEq for hopper_svm::ProcessResult
+impl core::marker::StructuralPartialEq for hopper_svm::contract::ContractError
+impl core::marker::StructuralPartialEq for hopper_svm::contract::ContractReport
+impl core::marker::StructuralPartialEq for hopper_svm::contract::CoverageGap
+impl core::marker::StructuralPartialEq for hopper_svm::contract::EffectViolation
+impl core::marker::StructuralPartialEq for hopper_svm::contract::Expectation
+impl core::marker::StructuralPartialEq for hopper_svm::contract::Mutation
+impl core::marker::StructuralPartialEq for hopper_svm::contract::Probe
+impl core::marker::StructuralPartialEq for hopper_svm::contract::ProbeInput
+impl core::marker::StructuralPartialEq for hopper_svm::contract::ProbeOutcome
+impl core::marker::StructuralPartialEq for hopper_svm::contract::ProbeResult
 impl core::marker::Sync for hopper_svm::AccountFixture [auto]
 impl core::marker::Sync for hopper_svm::HopperSvm [auto]
+impl core::marker::Sync for hopper_svm::HostTransactionResult [auto]
 impl core::marker::Sync for hopper_svm::ProcessResult [auto]
+impl core::marker::Sync for hopper_svm::contract::ContractError [auto]
+impl core::marker::Sync for hopper_svm::contract::ContractReport [auto]
+impl core::marker::Sync for hopper_svm::contract::CoverageGap [auto]
+impl core::marker::Sync for hopper_svm::contract::EffectViolation [auto]
+impl core::marker::Sync for hopper_svm::contract::Expectation [auto]
+impl core::marker::Sync for hopper_svm::contract::Mutation [auto]
+impl core::marker::Sync for hopper_svm::contract::Probe [auto]
+impl core::marker::Sync for hopper_svm::contract::ProbeInput [auto]
+impl core::marker::Sync for hopper_svm::contract::ProbeOutcome [auto]
+impl core::marker::Sync for hopper_svm::contract::ProbeResult [auto]
 impl core::marker::Unpin for hopper_svm::AccountFixture [auto]
 impl core::marker::Unpin for hopper_svm::HopperSvm [auto]
+impl core::marker::Unpin for hopper_svm::HostTransactionResult [auto]
 impl core::marker::Unpin for hopper_svm::ProcessResult [auto]
+impl core::marker::Unpin for hopper_svm::contract::ContractError [auto]
+impl core::marker::Unpin for hopper_svm::contract::ContractReport [auto]
+impl core::marker::Unpin for hopper_svm::contract::CoverageGap [auto]
+impl core::marker::Unpin for hopper_svm::contract::EffectViolation [auto]
+impl core::marker::Unpin for hopper_svm::contract::Expectation [auto]
+impl core::marker::Unpin for hopper_svm::contract::Mutation [auto]
+impl core::marker::Unpin for hopper_svm::contract::Probe [auto]
+impl core::marker::Unpin for hopper_svm::contract::ProbeInput [auto]
+impl core::marker::Unpin for hopper_svm::contract::ProbeOutcome [auto]
+impl core::marker::Unpin for hopper_svm::contract::ProbeResult [auto]
 impl core::marker::UnsafeUnpin for hopper_svm::AccountFixture [auto]
 impl core::marker::UnsafeUnpin for hopper_svm::HopperSvm [auto]
+impl core::marker::UnsafeUnpin for hopper_svm::HostTransactionResult [auto]
 impl core::marker::UnsafeUnpin for hopper_svm::ProcessResult [auto]
+impl core::marker::UnsafeUnpin for hopper_svm::contract::ContractError [auto]
+impl core::marker::UnsafeUnpin for hopper_svm::contract::ContractReport [auto]
+impl core::marker::UnsafeUnpin for hopper_svm::contract::CoverageGap [auto]
+impl core::marker::UnsafeUnpin for hopper_svm::contract::EffectViolation [auto]
+impl core::marker::UnsafeUnpin for hopper_svm::contract::Expectation [auto]
+impl core::marker::UnsafeUnpin for hopper_svm::contract::Mutation [auto]
+impl core::marker::UnsafeUnpin for hopper_svm::contract::Probe [auto]
+impl core::marker::UnsafeUnpin for hopper_svm::contract::ProbeInput [auto]
+impl core::marker::UnsafeUnpin for hopper_svm::contract::ProbeOutcome [auto]
+impl core::marker::UnsafeUnpin for hopper_svm::contract::ProbeResult [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_svm::AccountFixture [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_svm::HopperSvm [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_svm::HostTransactionResult [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_svm::ProcessResult [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_svm::contract::ContractError [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_svm::contract::ContractReport [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_svm::contract::CoverageGap [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_svm::contract::EffectViolation [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_svm::contract::Expectation [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_svm::contract::Mutation [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_svm::contract::Probe [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_svm::contract::ProbeInput [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_svm::contract::ProbeOutcome [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_svm::contract::ProbeResult [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_svm::AccountFixture [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_svm::HopperSvm [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_svm::HostTransactionResult [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_svm::ProcessResult [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_svm::contract::ContractError [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_svm::contract::ContractReport [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_svm::contract::CoverageGap [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_svm::contract::EffectViolation [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_svm::contract::Expectation [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_svm::contract::Mutation [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_svm::contract::Probe [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_svm::contract::ProbeInput [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_svm::contract::ProbeOutcome [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_svm::contract::ProbeResult [auto]
+impl<'a> core::marker::Freeze for hopper_svm::HostInstruction<'a> [auto]
+impl<'a> core::marker::Freeze for hopper_svm::contract::ContractCase<'a> [auto]
+impl<'a> core::marker::Send for hopper_svm::HostInstruction<'a> [auto]
+impl<'a> core::marker::Send for hopper_svm::contract::ContractCase<'a> [auto]
+impl<'a> core::marker::Sync for hopper_svm::HostInstruction<'a> [auto]
+impl<'a> core::marker::Sync for hopper_svm::contract::ContractCase<'a> [auto]
+impl<'a> core::marker::Unpin for hopper_svm::HostInstruction<'a> [auto]
+impl<'a> core::marker::Unpin for hopper_svm::contract::ContractCase<'a> [auto]
+impl<'a> core::marker::UnsafeUnpin for hopper_svm::HostInstruction<'a> [auto]
+impl<'a> core::marker::UnsafeUnpin for hopper_svm::contract::ContractCase<'a> [auto]
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_svm::HostInstruction<'a> [auto]
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_svm::contract::ContractCase<'a> [auto]
+impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_svm::HostInstruction<'a> [auto]
+impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_svm::contract::ContractCase<'a> [auto]
+pub enum hopper_svm::contract::ContractError
+pub enum hopper_svm::contract::EffectViolation
+pub enum hopper_svm::contract::Expectation
+pub enum hopper_svm::contract::Mutation
+pub enum hopper_svm::contract::ProbeOutcome
 pub fn hopper_svm::AccountFixture::executable(self) -> Self
 pub fn hopper_svm::AccountFixture::new(address: hopper_runtime::address::Address, owner: hopper_runtime::address::Address, lamports: u64, data_len: usize) -> Self
 pub fn hopper_svm::AccountFixture::signer(self) -> Self
@@ -42,6 +223,12 @@ pub fn hopper_svm::AccountFixture::with_data(address: hopper_runtime::address::A
 pub fn hopper_svm::AccountFixture::writable(self) -> Self
 pub fn hopper_svm::HopperSvm::new() -> Self
 pub fn hopper_svm::HopperSvm::process_instruction(&self, program_id: hopper_runtime::address::Address, instruction_data: &[u8], accounts: &[hopper_svm::AccountFixture], process: hopper_svm::ProcessInstruction) -> hopper_svm::ProcessResult
+pub fn hopper_svm::HopperSvm::process_transaction(&self, accounts: &[hopper_svm::AccountFixture], instructions: &[hopper_svm::HostInstruction<'_>]) -> hopper_svm::HostTransactionResult
+pub fn hopper_svm::contract::ContractReport::passed(&self) -> bool
+pub fn hopper_svm::contract::Probe::materialize(&self, case: &hopper_svm::contract::ContractCase<'_>) -> core::result::Result<hopper_svm::contract::ProbeInput, hopper_svm::contract::ContractError>
+pub fn hopper_svm::contract::audit_effects(ix: &hopper_schema::InstructionDescriptor, args: &[u32], before: &[hopper_svm::AccountFixture], after: &[hopper_svm::AccountFixture]) -> alloc::vec::Vec<hopper_svm::contract::EffectViolation>
+pub fn hopper_svm::contract::verify_contract(svm: &hopper_svm::HopperSvm, case: &hopper_svm::contract::ContractCase<'_>, dispatch: hopper_svm::ProcessInstruction) -> core::result::Result<hopper_svm::contract::ContractReport, hopper_svm::contract::ContractError>
+pub fn hopper_svm::contract::verify_contract_with(case: &hopper_svm::contract::ContractCase<'_>, execute: impl core::ops::function::FnMut(&[u8], &[hopper_svm::AccountFixture]) -> hopper_svm::ProcessResult) -> core::result::Result<hopper_svm::contract::ContractReport, hopper_svm::contract::ContractError>
 pub hopper_svm::AccountFixture::address: hopper_runtime::address::Address
 pub hopper_svm::AccountFixture::data: alloc::vec::Vec<u8>
 pub hopper_svm::AccountFixture::executable: bool
@@ -49,10 +236,45 @@ pub hopper_svm::AccountFixture::is_signer: bool
 pub hopper_svm::AccountFixture::is_writable: bool
 pub hopper_svm::AccountFixture::lamports: u64
 pub hopper_svm::AccountFixture::owner: hopper_runtime::address::Address
+pub hopper_svm::HostInstruction::account_indices: &'a [usize]
+pub hopper_svm::HostInstruction::data: &'a [u8]
+pub hopper_svm::HostInstruction::process: hopper_svm::ProcessInstruction
+pub hopper_svm::HostInstruction::program_id: hopper_runtime::address::Address
+pub hopper_svm::HostTransactionResult::failed_instruction: core::option::Option<usize>
+pub hopper_svm::HostTransactionResult::program_result: hopper_runtime::result::ProgramResult
+pub hopper_svm::HostTransactionResult::resulting_accounts: alloc::vec::Vec<hopper_svm::AccountFixture>
 pub hopper_svm::ProcessResult::compute_units_consumed: u64
 pub hopper_svm::ProcessResult::program_result: hopper_runtime::result::ProgramResult
 pub hopper_svm::ProcessResult::resulting_accounts: alloc::vec::Vec<hopper_svm::AccountFixture>
+pub hopper_svm::contract::ContractCase::accounts: &'a [hopper_svm::AccountFixture]
+pub hopper_svm::contract::ContractCase::data: &'a [u8]
+pub hopper_svm::contract::ContractCase::instruction: &'a str
+pub hopper_svm::contract::ContractCase::manifest: &'a hopper_schema::ProgramManifest
+pub hopper_svm::contract::ContractCase::program_id: hopper_runtime::address::Address
+pub hopper_svm::contract::ContractReport::baseline_effects: alloc::vec::Vec<hopper_svm::contract::EffectViolation>
+pub hopper_svm::contract::ContractReport::baseline_failures: alloc::vec::Vec<hopper_runtime::diagnostics::ValidationFailure>
+pub hopper_svm::contract::ContractReport::gaps: alloc::vec::Vec<hopper_svm::contract::CoverageGap>
+pub hopper_svm::contract::ContractReport::probes: alloc::vec::Vec<hopper_svm::contract::ProbeResult>
+pub hopper_svm::contract::CoverageGap::reason: &'static str
+pub hopper_svm::contract::CoverageGap::slot: core::option::Option<usize>
+pub hopper_svm::contract::Probe::expectation: hopper_svm::contract::Expectation
+pub hopper_svm::contract::Probe::mutation: hopper_svm::contract::Mutation
+pub hopper_svm::contract::ProbeInput::accounts: alloc::vec::Vec<hopper_svm::AccountFixture>
+pub hopper_svm::contract::ProbeInput::data: alloc::vec::Vec<u8>
+pub hopper_svm::contract::ProbeResult::effects: core::option::Option<alloc::vec::Vec<hopper_svm::contract::EffectViolation>>
+pub hopper_svm::contract::ProbeResult::outcome: hopper_svm::contract::ProbeOutcome
+pub hopper_svm::contract::ProbeResult::probe: hopper_svm::contract::Probe
+pub hopper_svm::contract::ProbeResult::validation_failures: alloc::vec::Vec<hopper_runtime::diagnostics::ValidationFailure>
+pub mod hopper_svm::contract
 pub struct hopper_svm::AccountFixture {}
 pub struct hopper_svm::HopperSvm;
+pub struct hopper_svm::HostInstruction<'a> {}
+pub struct hopper_svm::HostTransactionResult {}
 pub struct hopper_svm::ProcessResult {}
+pub struct hopper_svm::contract::ContractCase<'a> {}
+pub struct hopper_svm::contract::ContractReport {}
+pub struct hopper_svm::contract::CoverageGap {}
+pub struct hopper_svm::contract::Probe {}
+pub struct hopper_svm::contract::ProbeInput {}
+pub struct hopper_svm::contract::ProbeResult {}
 pub type hopper_svm::ProcessInstruction = for<'info> fn(&'info hopper_runtime::address::Address, &'info [hopper_runtime::account::AccountView<'info>], &'info [u8]) -> hopper_runtime::result::ProgramResult

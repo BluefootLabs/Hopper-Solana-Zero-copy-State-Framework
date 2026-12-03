@@ -11,7 +11,11 @@
 // silence `clone_on_copy` only in the lane where the type is actually `Copy`.
 #![cfg_attr(feature = "copy", allow(clippy::clone_on_copy))]
 
-#[cfg(any(test, feature = "thread-local-registry", all(not(target_os = "solana"), feature = "validation-diagnostics")))]
+#[cfg(any(
+    test,
+    feature = "thread-local-registry",
+    all(not(target_os = "solana"), feature = "validation-diagnostics")
+))]
 extern crate std;
 
 // As in `hopper-native`: the host arms of this crate (a CPI that only
@@ -40,10 +44,10 @@ pub mod cpi;
 pub mod cpi_event;
 pub mod crank;
 pub mod crypto;
-pub mod dyn_cpi;
-pub mod error;
 #[cfg(all(not(target_os = "solana"), feature = "validation-diagnostics"))]
 pub mod diagnostics;
+pub mod dyn_cpi;
+pub mod error;
 pub mod field_map;
 pub mod foreign;
 pub mod interop;
@@ -1258,7 +1262,6 @@ macro_rules! nostd_runtime {
         }
     };
 }
-
 
 /// Generated account validation boundary. The inactive expansion is the
 /// original body, so no diagnostic strings or branches enter SBF code.

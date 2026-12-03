@@ -30,8 +30,15 @@ pub enum Metric {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BudgetFailure {
     ExecutionRejected,
-    Missing { metric: Metric, limit: u64 },
-    Exceeded { metric: Metric, measured: u64, limit: u64 },
+    Missing {
+        metric: Metric,
+        limit: u64,
+    },
+    Exceeded {
+        metric: Metric,
+        measured: u64,
+        limit: u64,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -55,22 +62,41 @@ impl ExecutionBudget {
             failures.push(BudgetFailure::ExecutionRejected);
         }
         for (metric, limit, measured) in [
-            (Metric::ComputeUnits, self.max_compute_units, measurements.compute_units),
+            (
+                Metric::ComputeUnits,
+                self.max_compute_units,
+                measurements.compute_units,
+            ),
             (Metric::ElfBytes, self.max_elf_bytes, measurements.elf_bytes),
-            (Metric::StackFrameBytes, self.max_stack_frame_bytes, measurements.stack_frame_bytes),
-            (Metric::LoadedAccountDataBytes, self.max_loaded_account_data_bytes, measurements.loaded_account_data_bytes),
+            (
+                Metric::StackFrameBytes,
+                self.max_stack_frame_bytes,
+                measurements.stack_frame_bytes,
+            ),
+            (
+                Metric::LoadedAccountDataBytes,
+                self.max_loaded_account_data_bytes,
+                measurements.loaded_account_data_bytes,
+            ),
         ] {
             if let Some(limit) = limit {
                 match measured {
                     None => failures.push(BudgetFailure::Missing { metric, limit }),
                     Some(measured) if measured > limit => {
-                        failures.push(BudgetFailure::Exceeded { metric, measured, limit });
+                        failures.push(BudgetFailure::Exceeded {
+                            metric,
+                            measured,
+                            limit,
+                        });
                     }
                     Some(_) => {}
                 }
             }
         }
-        BudgetReport { measurements, failures }
+        BudgetReport {
+            measurements,
+            failures,
+        }
     }
 }
 
@@ -86,28 +112,48 @@ mod tests {
             max_stack_frame_bytes: Some(2048),
             max_loaded_account_data_bytes: None,
         };
-        let result = budget.check(true, Measurements {
-            compute_units: Some(850),
-            elf_bytes: Some(4097),
-            ..Measurements::default()
-        });
-        assert_eq!(result.failures, [
-            BudgetFailure::Exceeded { metric: Metric::ElfBytes, measured: 4097, limit: 4096 },
-            BudgetFailure::Missing { metric: Metric::StackFrameBytes, limit: 2048 },
-        ]);
+        let result = budget.check(
+            true,
+            Measurements {
+                compute_units: Some(850),
+                elf_bytes: Some(4097),
+                ..Measurements::default()
+            },
+        );
+        assert_eq!(
+            result.failures,
+            [
+                BudgetFailure::Exceeded {
+                    metric: Metric::ElfBytes,
+                    measured: 4097,
+                    limit: 4096
+                },
+                BudgetFailure::Missing {
+                    metric: Metric::StackFrameBytes,
+                    limit: 2048
+                },
+            ]
+        );
         assert!(!result.passed());
-        assert!(budget.check(true, Measurements {
-            compute_units: Some(850),
-            elf_bytes: Some(4096),
-            stack_frame_bytes: Some(2048),
-            loaded_account_data_bytes: None,
-        }).passed());
+        assert!(budget
+            .check(
+                true,
+                Measurements {
+                    compute_units: Some(850),
+                    elf_bytes: Some(4096),
+                    stack_frame_bytes: Some(2048),
+                    loaded_account_data_bytes: None,
+                }
+            )
+            .passed());
     }
 
     #[test]
     fn an_unsuccessful_execution_cannot_pass_a_budget() {
         assert_eq!(
-            ExecutionBudget::default().check(false, Measurements::default()).failures,
+            ExecutionBudget::default()
+                .check(false, Measurements::default())
+                .failures,
             [BudgetFailure::ExecutionRejected],
         );
     }

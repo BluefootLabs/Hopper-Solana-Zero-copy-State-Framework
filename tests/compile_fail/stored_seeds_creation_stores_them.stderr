@@ -8,4 +8,4 @@ error[E0080]: evaluation panicked: this layout declares the seeds its address de
   --> tests/compile_fail/stored_seeds_creation_stores_them.rs:24:10
    |
 24 | #[derive(Accounts)]
-   |          ^^^^^^^^ evaluation of `Adopt::<'info>::validate_counter::_` failed here
+   |          ^^^^^^^^ evaluation of `Adopt::<'info>::validate_counter::{closure#0}::_` failed here

@@ -398,19 +398,19 @@ mod tests {
         use serde_json::json;
         let owner = "11111111111111111111111111111111";
         let manifest = json!({"name":"vault","version":"1","layouts":[],
-            "instructions":[{"name":"deposit","tag":0,
-                "args":[{"name":"nonce","type":"u64","size":8,"encoding":"fixed"}],
-                "accounts":[
-                    {"name":"foreign_vault","writable":true},
-                    {"name":"vault","seeds":["b\"vault\"","authority.key().as_ref()"]},
-                    {"name":"authority","signer":true},
-                    {"name":"unknown","seeds":["unclassified()"]}
-                ]}],
-            "addressRecipes":{"schema":"hopper.address-recipes.v1","entries":[{
-                "instruction":"deposit","pda":{"role":"foreign_vault",
-                    "program":{"address":owner},
-                    "seeds":[{"account":"vault"},{"argument":0,"type":"u64","endian":"le"}]}
-            }]}});
+        "instructions":[{"name":"deposit","tag":0,
+            "args":[{"name":"nonce","type":"u64","size":8,"encoding":"fixed"}],
+            "accounts":[
+                {"name":"foreign_vault","writable":true},
+                {"name":"vault","seeds":["b\"vault\"","authority.key().as_ref()"]},
+                {"name":"authority","signer":true},
+                {"name":"unknown","seeds":["unclassified()"]}
+            ]}],
+        "addressRecipes":{"schema":"hopper.address-recipes.v1","entries":[{
+            "instruction":"deposit","pda":{"role":"foreign_vault",
+                "program":{"address":owner},
+                "seeds":[{"account":"vault"},{"argument":0,"type":"u64","endian":"le"}]}
+        }]}});
         let doc = ManifestDocument::parse(&manifest.to_string()).unwrap();
         let code = doc.kit_client();
         assert!(code.contains("export type DepositResolvableAccounts"));
@@ -423,7 +423,9 @@ mod tests {
         assert!(code.contains("\"account\":\"authority\""));
         assert!(!code.contains("@solana/web3.js"));
         assert_eq!(
-            ManifestDocument::parse(&doc.normalized()).unwrap().kit_client(),
+            ManifestDocument::parse(&doc.normalized())
+                .unwrap()
+                .kit_client(),
             code
         );
     }

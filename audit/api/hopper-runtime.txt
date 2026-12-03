@@ -2694,6 +2694,7 @@ pub fn hopper_runtime::AccountProof::check_owner(self, expected: &hopper_runtime
 pub fn hopper_runtime::AccountProof::check_signer(self) -> core::result::Result<hopper_runtime::AccountProof<'a, (P, hopper_runtime::SignerChecked)>, hopper_runtime::ProgramError>
 pub fn hopper_runtime::AccountProof::check_writable(self) -> core::result::Result<hopper_runtime::AccountProof<'a, (P, hopper_runtime::WritableChecked)>, hopper_runtime::ProgramError>
 pub fn hopper_runtime::AccountView::address(&self) -> &hopper_runtime::Address
+pub fn hopper_runtime::AccountView::append_data(&self, bytes: &[u8]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::AccountView::check_address(&self, expected: &hopper_runtime::Address) -> core::result::Result<&Self, hopper_runtime::ProgramError>
 pub fn hopper_runtime::AccountView::check_borrow(&self) -> core::result::Result<(), hopper_runtime::ProgramError>
 pub fn hopper_runtime::AccountView::check_borrow_mut(&self) -> core::result::Result<(), hopper_runtime::ProgramError>

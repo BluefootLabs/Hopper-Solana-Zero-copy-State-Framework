@@ -1301,6 +1301,7 @@ pub enum hopper_native::raw_input::DirectMappingError
 pub enum hopper_native::raw_input::FrameError
 pub enum hopper_native::slot_hashes::SlotHashStatus
 pub fn hopper_native::AccountView::address(&self) -> &hopper_native::Address
+pub fn hopper_native::AccountView::append_data(&self, bytes: &[u8]) -> hopper_native::ProgramResult
 pub fn hopper_native::AccountView::check_address(&self, expected: &hopper_native::Address) -> core::result::Result<&Self, hopper_native::ProgramError>
 pub fn hopper_native::AccountView::check_borrow(&self) -> core::result::Result<(), hopper_native::ProgramError>
 pub fn hopper_native::AccountView::check_borrow_mut(&self) -> core::result::Result<(), hopper_native::ProgramError>

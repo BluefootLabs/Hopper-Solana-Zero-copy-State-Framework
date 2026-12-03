@@ -80,11 +80,24 @@ mod tests {
     fn captures_are_nested_and_do_not_change_the_error() {
         let id = Address::new_from_array([3; 32]);
         let (result, outer) = capture(|| {
-            let (_, inner) = capture(|| field_result::<()>(&id, "Update", "authority", 0,
-                Err(ProgramError::MissingRequiredSignature)));
+            let (_, inner) = capture(|| {
+                field_result::<()>(
+                    &id,
+                    "Update",
+                    "authority",
+                    0,
+                    Err(ProgramError::MissingRequiredSignature),
+                )
+            });
             assert_eq!(inner.len(), 1);
             assert_eq!(inner[0].role, "authority");
-            field_result::<()>(&id, "Update", "vault", 1, Err(ProgramError::InvalidAccountData))
+            field_result::<()>(
+                &id,
+                "Update",
+                "vault",
+                1,
+                Err(ProgramError::InvalidAccountData),
+            )
         });
         assert_eq!(result, Err(ProgramError::InvalidAccountData));
         assert_eq!(outer.len(), 1);

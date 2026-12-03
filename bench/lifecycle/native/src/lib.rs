@@ -122,9 +122,7 @@ pub fn process_instruction(
             state.resize_raw(8)?;
             state.resize_raw(32)?;
             let bytes = state.try_borrow()?;
-            if bytes.len() != 32
-                || bytes[..8] != [5; 8]
-                || bytes[8..].iter().any(|byte| *byte != 0)
+            if bytes.len() != 32 || bytes[..8] != [5; 8] || bytes[8..].iter().any(|byte| *byte != 0)
             {
                 return Err(ProgramError::Custom(904));
             }

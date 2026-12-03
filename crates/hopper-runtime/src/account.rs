@@ -1848,7 +1848,8 @@ impl<'info> AccountView<'info> {
     pub fn append_data(&self, bytes: &[u8]) -> ProgramResult {
         crate::write_policy::check_account_transition(self.address())?;
         if !bytes.is_empty() {
-            let offset = u32::try_from(self.data_len()).map_err(|_| ProgramError::InvalidRealloc)?;
+            let offset =
+                u32::try_from(self.data_len()).map_err(|_| ProgramError::InvalidRealloc)?;
             let size = u32::try_from(bytes.len()).map_err(|_| ProgramError::InvalidRealloc)?;
             crate::write_policy::check_data_mutation(self.address(), offset, size)?;
             self.check_borrow_mut()?;
