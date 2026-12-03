@@ -1,0 +1,526 @@
+{
+  "schema": "hopper.byte-allowance-devnet.v1",
+  "sourceCommit": "553305dbcbec4ae36c25eb8ac664108fefa543ed",
+  "rpcEndpoint": "https://api.devnet.solana.com",
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "programId": "AHBw3nNbUuwB3XnnmLqcqu3z5jzyKtuEtcXg8aG5e9mW",
+  "commitment": "finalized",
+  "elfSha256": "7ec005f420977b44751fe6dcae5926ae7153dcfdb99c67f319f0ef56569d8ec6",
+  "expectedHeaderHex": "5c0100007a6ee6c48cc8cff401000000",
+  "deployedElfMatchesBeforeAndAfter": true,
+  "accounts": [
+    "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+    "8saRJ2N1hDmPVDpMXSHZnoWH2YPHyS7iMbnBqyZx9ps8",
+    "AjKkWTphAoRMRoztVa6uHFiQxS5TctHFVpALotd6epST",
+    "HHVbB1qRbpgc91xAPekoBVXDcnirVRnEvWXgWi28FtHp",
+    "11111111111111111111111111111111"
+  ],
+  "cellDelegates": [
+    "AjKkWTphAoRMRoztVa6uHFiQxS5TctHFVpALotd6epST",
+    "HHVbB1qRbpgc91xAPekoBVXDcnirVRnEvWXgWi28FtHp",
+    "AjKkWTphAoRMRoztVa6uHFiQxS5TctHFVpALotd6epST",
+    "HHVbB1qRbpgc91xAPekoBVXDcnirVRnEvWXgWi28FtHp"
+  ],
+  "transactions": [
+    {
+      "name": "fund-delegate0",
+      "signature": "VtpuqSjpzsAAjKGqyRUgpHeaj9rgNNa2AMuNFm49HoNUJzSGCUnPLvCqoVCZ5WGmKjbDXxUhJ28iNWnAbjaz5B4",
+      "slot": 528887300,
+      "error": null,
+      "computeUnits": 150,
+      "fee": 5000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "fund-delegate1",
+      "signature": "3UKSw3a87CfRxPDJtq8ASLpEhBVJuApLvjxqc35fB4pK1WzmfBkhd3nrWAwq2DpBX8NvWdgEUwRnUkY55sUxNQSE",
+      "slot": 528887340,
+      "error": null,
+      "computeUnits": 150,
+      "fee": 5000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "init-unsigned-authority",
+      "signature": "4F6GPajfXd7bZ7tnFdFBhD83tAj4ybczNqCNbts2cdfEB7fRSMtFtNDCU6AuTPsNpR2hzowVMxqZzyVR2DA8QLdL",
+      "slot": 528887348,
+      "error": {
+        "InstructionError": [
+          0,
+          "MissingRequiredSignature"
+        ]
+      },
+      "computeUnits": 128,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "init-unsigned-book",
+      "signature": "63EMgpjQZn7zZkd6d5vc7oPmo4E81QGodpYpMrZuHGofcsLXQHdc2eM3CK8VpB3scnthwaev4APtpQ8wwLCg1ff7",
+      "slot": 528887375,
+      "error": {
+        "InstructionError": [
+          0,
+          "PrivilegeEscalation"
+        ]
+      },
+      "computeUnits": 1281,
+      "fee": 5000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "init-readonly-book",
+      "signature": "4ig1x73t5EEiJMzKUhkWcBv7xof6JdDU3rQXRXLYYUrXziajJVCMekE97MbJtJuLzMFPgobLnZ7CT7SDVf4SS8KT",
+      "slot": 528887388,
+      "error": {
+        "InstructionError": [
+          0,
+          "Immutable"
+        ]
+      },
+      "computeUnits": 126,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "init-wrong-system",
+      "signature": "5tN4WNGerHJPMrbkEE1dwCyucpqMqj2PkxuxQT8DuFKkU7LWLGjaov7n1TrpKuswT2CXkuiVmwdwBJX8ZzpjxMQf",
+      "slot": 528887400,
+      "error": {
+        "InstructionError": [
+          0,
+          "IncorrectProgramId"
+        ]
+      },
+      "computeUnits": 132,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "init-payer-book-alias",
+      "signature": "3Emzn1JiXDAXXrdzpZ9te7zoHEQuc9hmu2Wt8gvWM5BHZE6dHSmBCNLK3gtsYrGmgGcsYiuCuQqshzCynJYwuuAF",
+      "slot": 528887412,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 45058
+          }
+        ]
+      },
+      "computeUnits": 119,
+      "fee": 5000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "init-truncated",
+      "signature": "5bQLwkgQYZjYktmRYNB4C4fxjR185FGurjBXaEkw3F48jHjkqfez2CXkH9ANqJTEa6pajdcVqAgXcWh9xB2qHVXo",
+      "slot": 528887435,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidInstructionData"
+        ]
+      },
+      "computeUnits": 98,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "init-trailing",
+      "signature": "4H2f4XYDoGzz3i1WqYm1B3XRFYkG5cHfxNq1Coz1szCfkXmZ1DAZiYe3RKe3oVnRS8HZXENxHLfeVDpWSfCYxWGn",
+      "slot": 528887448,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidInstructionData"
+        ]
+      },
+      "computeUnits": 99,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "initialize",
+      "signature": "4t36s7urfNED8tEoUnvigw6ufkhe3YN8F9DXhzFmA2usBqsCd3NSBsifjuhvKiNpYpcZenHL9uNFSUVdfwtdAcPQ",
+      "slot": 528887468,
+      "error": null,
+      "computeUnits": 1560,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "consume-0",
+      "signature": "5EfSQ9TxMK6DusM9ZS74LwdTFUyTfTU2MBw2dswzqJNEtGbUatsKnQWQQhoseEHmLXuWE1uWbMifsCrc7uyDQcb9",
+      "slot": 528887482,
+      "error": null,
+      "computeUnits": 803,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "limit-0",
+      "signature": "4PCCcnQCQXEdGXcdKY3M3sitjFtfkSEzHVyewXUEyXRit4b2bbUvT9nhvNdnmoVt8HF9Fa7mButpvHZ7p9p9wpWC",
+      "slot": 528887496,
+      "error": null,
+      "computeUnits": 777,
+      "fee": 5000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "exhaust-0",
+      "signature": "4avNScoXVdH62mZqFqCUbgdsLnCUZDRuFsTcVJd1d9T38dfcURAbwyNVuFL8AbLcZAAEmzxtkybu87KiuQEW5R2Q",
+      "slot": 528887505,
+      "error": null,
+      "computeUnits": 803,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "consume-1",
+      "signature": "32woRykEUL3rwhMCLaRUPKYyu2TbL99EMWjzmUz8sf2BFag2dZfttQhKDgtPnD1XpS4kjAMHtPXpqu7BkB93Xmqk",
+      "slot": 528887513,
+      "error": null,
+      "computeUnits": 803,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "limit-1",
+      "signature": "Fw2Up79w2zT4Lz6HgYunz13V197BGzVc26yv3cC6EeDb66u1YqwPEQscZiJYW6MTtLEyb9MidBkbNiUNb6VPA7R",
+      "slot": 528887520,
+      "error": null,
+      "computeUnits": 777,
+      "fee": 5000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "exhaust-1",
+      "signature": "2STCbj8u2S4QhqVpjjVEegFv5UPm37zgcHTeesYHC7w1W1eEoh2Jk6QamrLbQppDcm6YBQ7L3QEw3znRujwvwYMd",
+      "slot": 528887571,
+      "error": null,
+      "computeUnits": 803,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "consume-2",
+      "signature": "uf18dQxgcUuPN6N66HiusQbFp6Gdv1NsyaW49WajQWw51GjCvPn7FmbXTHgHkv63YCWrrWcpeBdpAFBDwGQkoxK",
+      "slot": 528887582,
+      "error": null,
+      "computeUnits": 803,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "limit-2",
+      "signature": "47bAfEqzJ63rRDDiXhgoXsKPaaA7eQzN65HD5q1zPhVTbBmFo8L6P7ZXuCaRdQVtVj2tDaB6Y4QvJ8wobmKi3yEG",
+      "slot": 528887596,
+      "error": null,
+      "computeUnits": 777,
+      "fee": 5000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "exhaust-2",
+      "signature": "LU2MXS32xa1GiveNrrjzjp5BfErHtJPaSfGvSgAyVhcE4XJL2BAb4LU3Uh9fqTy43PpY8nGnbaqpXeE2GhDP5Jr",
+      "slot": 528887622,
+      "error": null,
+      "computeUnits": 803,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "consume-3",
+      "signature": "2fz36fzgaaS8ShVu8xfsRynBnMr6byPX25b2ErMZTE3JN62zst8ZaGDnsHkS91XKAtCv7k9tmcvmihhRg3WhxXeu",
+      "slot": 528887642,
+      "error": null,
+      "computeUnits": 803,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "limit-3",
+      "signature": "38ohBFGob7dJfb9cSKNDuEPMexkK7pKAN1Fn159Lxyzm6buwBWGzHgE1rF9E6HYniU7k63PLzCzmYcscJgjqxfet",
+      "slot": 528887667,
+      "error": null,
+      "computeUnits": 777,
+      "fee": 5000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "exhaust-3",
+      "signature": "5neEBKhzi9QVALgfPtWDyRUjFcMeevxpCxqeTZd4WdBdPNZRAPBRtEnJoACCwUAPgKhtVhwHi7xmXdznRJfpvGWZ",
+      "slot": 528887676,
+      "error": null,
+      "computeUnits": 803,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "wrong-delegate",
+      "signature": "4eH33gAc2ZdFAU1W2PkecHtdJsJuB2kYxGNTHaKz6ZKfA554NcPTz7JdF2oJfERvYFgfHtYFVnvHTCsYCf9NmHad",
+      "slot": 528887703,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 7800
+          }
+        ]
+      },
+      "computeUnits": 361,
+      "fee": 5000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "neighbor-delegate-at-zero",
+      "signature": "5YGT9GHY4Q1xFyCjrsP1zkRmPsfdYvMRE8DRxQGr26WfpfwVY5h5WbvLSobHoPNKduDyqk5vihVC3na4x4myXrdF",
+      "slot": 528887732,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 7800
+          }
+        ]
+      },
+      "computeUnits": 361,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "neighbor-delegate-at-one",
+      "signature": "5pBVRHFQNQcFfM1ppgfGgWpn2ZqCk2tLMVG938cQNoErEDe76ZaofAkRvNHDFQwZZn43VrwV5qrwy5CddeTHDTqR",
+      "slot": 528887749,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 7800
+          }
+        ]
+      },
+      "computeUnits": 361,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "stale-revision",
+      "signature": "3vJcg1miJLLYiENDyKzaoB1r6UymsEmgekhUhADV8BR972mFCA3LjWZ2QkM6QEzJeWicd2JgQtw9JfeZoKKLhnxA",
+      "slot": 528887762,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 7801
+          }
+        ]
+      },
+      "computeUnits": 378,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "limit-exceeded",
+      "signature": "39m4FyH7z9tTcmQDASR8KfAZ8hByfXwL6gwLJDPWoGEUxgZwLa7gWuPKsknZUqeeE9vTsKrm8PYGwhmuHUXtwtfZ",
+      "slot": 528887781,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 7802
+          }
+        ]
+      },
+      "computeUnits": 402,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "zero-amount",
+      "signature": "2NXQw4Asp9BThPNZrDdrJ6wwu5K5j1bTXKzQf17gBJ7epdbwromgzYXcJkZ3aiYTqD4LZ1tG4S2vjt1d5dPVwk1J",
+      "slot": 528887804,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 7803
+          }
+        ]
+      },
+      "computeUnits": 327,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "out-of-bounds",
+      "signature": "5Hf7ffusL18isVUymAsHJiTLMNXBNrNxueigSJNSakpa51robTXod8esSvbDcxaGcAdJZAN2WCnaEEzCXM88Nbr9",
+      "slot": 528887821,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidInstructionData"
+        ]
+      },
+      "computeUnits": 328,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "max-selector",
+      "signature": "57SQbQXnEJ4mYDvPYk1fsftSMeeoDaML4TkqkZHRiEXx3Yfya4ngnKrqrSDGroezTqyVMuAUcAuxbh8b3SSd3hcE",
+      "slot": 528887846,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidInstructionData"
+        ]
+      },
+      "computeUnits": 328,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "wrong-admin",
+      "signature": "4VSpuKmaMrFh2JKn2Q3KRsHDxRukEHR2U6UeqUEvGPxrqgezWnfDxhmX7cMg7ybMCf4SvWoi3RotSivRoG47Pvcy",
+      "slot": 528887858,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidAccountData"
+        ]
+      },
+      "computeUnits": 108,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "stale-admin-revision",
+      "signature": "Uk8XPah82SD72MM4T7tXhwH82qrkF1Shis22aC21LpEKfBjpUGPeq2kXRZaqpWB3WxUpb5V9Pofimq7UyhYmZAo",
+      "slot": 528887872,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 7801
+          }
+        ]
+      },
+      "computeUnits": 395,
+      "fee": 5000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "limit-below-spent",
+      "signature": "5p3xAAoKYzW3S423zBdBYDTzEpv4Z2RgvK8hUHJVyVi7ne3ZZZQFWUdwxDxiZZiqCUkNtriwRTf2vmGktMHmqnun",
+      "slot": 528887884,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 7804
+          }
+        ]
+      },
+      "computeUnits": 399,
+      "fee": 5000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "consume-unsigned-delegate",
+      "signature": "5TjwKS4RbVkCJuv6hmZVeT8wQFuPvJg3yZGSUaQ4GGWVvhzYWgie9hJjpzw44jYQYqYLoFXuqViKCS5oD3uiu7iq",
+      "slot": 528887897,
+      "error": {
+        "InstructionError": [
+          0,
+          "MissingRequiredSignature"
+        ]
+      },
+      "computeUnits": 56,
+      "fee": 5000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "consume-readonly-book",
+      "signature": "iC2wsy2iZwqo315toRENXuTpER9vRUfbg7o5YVFMY91r4rfGD8Jy6jctvsoifBp5KDUQ8StMBWXJAydzn5cZeV8",
+      "slot": 528887910,
+      "error": {
+        "InstructionError": [
+          0,
+          "Immutable"
+        ]
+      },
+      "computeUnits": 60,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "consume-delegate-book-alias",
+      "signature": "He27pP8URk6BzTBsCwj5UeSTTqpegeDJAP6VpDVojT9ESfHgjf84bxqZ4NjmqbJuxtB3kkVSdedLW5eKqQY4u51",
+      "slot": 528887923,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 7800
+          }
+        ]
+      },
+      "computeUnits": 361,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "consume-truncated",
+      "signature": "5rZHu7CE9K7vTWZtW3Fa84Cf4ooSHm8f5TFZBWoKJhwMjKkrYSooEoDaetuXPcXjcJpMrNvYpdr1PLaQBTAMX94p",
+      "slot": 528887936,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidInstructionData"
+        ]
+      },
+      "computeUnits": 46,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "consume-trailing",
+      "signature": "4ZEHzZ7BTMCvRmRhGZjgjVvn2EKu3epg4KsQcSWmn8ke9yhzbRh7xdh7SRpWigyncWhj1XwdckJXjCX7W23ycRjt",
+      "slot": 528887949,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidInstructionData"
+        ]
+      },
+      "computeUnits": 47,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "set-limit-extra-account",
+      "signature": "3PSaEeKx3XGEmHzKQGqcD6N5XQMR4hftStuyX8drkfC7caCowvpECZXQGeKy9o1dbkxDiyC1QNBpkoTY4KAsUhBt",
+      "slot": 528887962,
+      "error": null,
+      "computeUnits": 830,
+      "fee": 5000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "reinitialize",
+      "signature": "44GCCMhytgPP1bsgJeHVYFXR5Ru6KVQ2ZeRRZmeAJJa8EwTP8j3Pv29TLB8gMh9K6r5N6E8QHNdw5HUgRPZcQNfu",
+      "slot": 528887972,
+      "error": {
+        "InstructionError": [
+          0,
+          "AccountAlreadyInitialized"
+        ]
+      },
+      "computeUnits": 128,
+      "fee": 10000,
+      "expectedStateVerified": true
+    }
+  ]
+}

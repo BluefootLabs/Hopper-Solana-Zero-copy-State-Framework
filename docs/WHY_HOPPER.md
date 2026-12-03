@@ -81,9 +81,9 @@ Creation is where the rows promise different things. Quasar and Anchor find
 the canonical bump on chain, and a Hopper layout that declares seeds
 requires it unless it says otherwise: 3,160 compute units here, against
 3,471 and 3,557. This benchmark's authority has a canonical bump of 250, so
-the five bumps above it are each hashed and tested against the curve, which
-is 1,672 of that. An authority whose canonical bump is 255, which is half
-of them, pays none of it.
+the five bumps above it are each hashed and tested against the curve. An
+authority whose canonical bump is 255, which is half of them, skips all of
+that: [on devnet](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/devnet-evidence-2026-12-03/framework-fixtures) one created this counter for 1,508.
 
 Pina and the hand-written Pinocchio program take whichever bump they are
 given, and create for 1,496 and 1,489. The three Hopper rows that

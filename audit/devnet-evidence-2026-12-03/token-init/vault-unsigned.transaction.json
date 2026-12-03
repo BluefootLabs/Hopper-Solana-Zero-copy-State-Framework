@@ -1,0 +1,93 @@
+{
+  "blockTime": 1796267612,
+  "meta": {
+    "computeUnitsConsumed": 67,
+    "costUnits": 1427,
+    "err": {
+      "InstructionError": [
+        0,
+        "MissingRequiredSignature"
+      ]
+    },
+    "fee": 5000,
+    "innerInstructions": [],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program 8VRdLcBWJx5P5Wq3UchfBfYmxS6qzkSmoVeLsL2ym2LW invoke [1]",
+      "Program 8VRdLcBWJx5P5Wq3UchfBfYmxS6qzkSmoVeLsL2ym2LW consumed 67 of 200000 compute units",
+      "Program 8VRdLcBWJx5P5Wq3UchfBfYmxS6qzkSmoVeLsL2ym2LW failed: missing required signature for instruction"
+    ],
+    "postBalances": [
+      884663191,
+      0,
+      1,
+      20518277857,
+      540750,
+      422300,
+      0
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      884668191,
+      0,
+      1,
+      20518277857,
+      540750,
+      422300,
+      0
+    ],
+    "preTokenBalances": [],
+    "rewards": [],
+    "status": {
+      "Err": {
+        "InstructionError": [
+          0,
+          "MissingRequiredSignature"
+        ]
+      }
+    }
+  },
+  "slot": 528885475,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "3FNoZqp3RbLwfrbgsrZrwvrZpwWoW6GWi24dfD8ngb12",
+        "11111111111111111111111111111111",
+        "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+        "5NHLcAAzNiLB5ymDwCw1o6QptXKwwJ85uaz3kQJWxqxY",
+        "8VRdLcBWJx5P5Wq3UchfBfYmxS6qzkSmoVeLsL2ym2LW",
+        "EL4D6r1AUCgehGM1QvZhS6Kb8NCtjGPWggN3mJxnikUj"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 5,
+        "numRequiredSignatures": 1
+      },
+      "instructions": [
+        {
+          "accounts": [
+            0,
+            4,
+            6,
+            1,
+            3,
+            2
+          ],
+          "data": "1",
+          "programIdIndex": 5,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "D4dHFU2neyiabsPGBEaMztjWe4Z4pVpNQ3cSUL4bhZuP"
+    },
+    "signatures": [
+      "4VpVAKvd95B8eaFdzsMnwQ7Rgrhg5CoWDAErqdahM77r452kpfM6sSLunAUS5NK9a1SZMqoxESD4kmTUanRCHV61"
+    ]
+  },
+  "transactionIndex": 13,
+  "version": "legacy"
+}

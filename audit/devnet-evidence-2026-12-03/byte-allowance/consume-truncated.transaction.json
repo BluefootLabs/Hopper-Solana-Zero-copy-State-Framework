@@ -1,0 +1,81 @@
+{
+  "blockTime": 1796268203,
+  "meta": {
+    "computeUnitsConsumed": 46,
+    "costUnits": 2098,
+    "err": {
+      "InstructionError": [
+        0,
+        "InvalidInstructionData"
+      ]
+    },
+    "fee": 10000,
+    "innerInstructions": [],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program AHBw3nNbUuwB3XnnmLqcqu3z5jzyKtuEtcXg8aG5e9mW invoke [1]",
+      "Program AHBw3nNbUuwB3XnnmLqcqu3z5jzyKtuEtcXg8aG5e9mW consumed 46 of 200000 compute units",
+      "Program AHBw3nNbUuwB3XnnmLqcqu3z5jzyKtuEtcXg8aG5e9mW failed: invalid instruction data"
+    ],
+    "postBalances": [
+      709779391,
+      1000000,
+      1030000,
+      422300
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      709789391,
+      1000000,
+      1030000,
+      422300
+    ],
+    "preTokenBalances": [],
+    "rewards": [],
+    "status": {
+      "Err": {
+        "InstructionError": [
+          0,
+          "InvalidInstructionData"
+        ]
+      }
+    }
+  },
+  "slot": 528887936,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "AjKkWTphAoRMRoztVa6uHFiQxS5TctHFVpALotd6epST",
+        "8saRJ2N1hDmPVDpMXSHZnoWH2YPHyS7iMbnBqyZx9ps8",
+        "AHBw3nNbUuwB3XnnmLqcqu3z5jzyKtuEtcXg8aG5e9mW"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 1,
+        "numReadonlyUnsignedAccounts": 1,
+        "numRequiredSignatures": 2
+      },
+      "instructions": [
+        {
+          "accounts": [
+            1,
+            2
+          ],
+          "data": "3QXfdqQUf8c27UajpzGwrCUo",
+          "programIdIndex": 3,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "DUMq8RfdtAAwnzK8C82DKk5CjxVbYTTiR4JGLskgu8ey"
+    },
+    "signatures": [
+      "5rZHu7CE9K7vTWZtW3Fa84Cf4ooSHm8f5TFZBWoKJhwMjKkrYSooEoDaetuXPcXjcJpMrNvYpdr1PLaQBTAMX94p",
+      "3MjR4uBRJaSkLqBD7TjvuNDREazbAf6eRQ9eshFFhxueEbNKaD3C18nW2Jo8Gd89vZkbhWYcKs6q8hjetptdxGcE"
+    ]
+  },
+  "transactionIndex": 1,
+  "version": "legacy"
+}

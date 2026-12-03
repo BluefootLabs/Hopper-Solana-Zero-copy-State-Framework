@@ -1,0 +1,86 @@
+{
+  "blockTime": 1796267917,
+  "meta": {
+    "computeUnitsConsumed": 89,
+    "costUnits": 3157,
+    "err": {
+      "InstructionError": [
+        0,
+        "AccountAlreadyInitialized"
+      ]
+    },
+    "fee": 15000,
+    "innerInstructions": [],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program Fp5BvmyKBDSMm44MLKAbx7cRK8CFepwmgvv5p4YFNW4i invoke [1]",
+      "Program Fp5BvmyKBDSMm44MLKAbx7cRK8CFepwmgvv5p4YFNW4i consumed 89 of 200000 compute units",
+      "Program Fp5BvmyKBDSMm44MLKAbx7cRK8CFepwmgvv5p4YFNW4i failed: instruction requires an uninitialized account"
+    ],
+    "postBalances": [
+      829981816,
+      9523625,
+      476375,
+      1,
+      422300
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      829996816,
+      9523625,
+      476375,
+      1,
+      422300
+    ],
+    "preTokenBalances": [],
+    "rewards": [],
+    "status": {
+      "Err": {
+        "InstructionError": [
+          0,
+          "AccountAlreadyInitialized"
+        ]
+      }
+    }
+  },
+  "slot": 528886740,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "92pNZE4h3C4DmEcsp9CNZyMBmPVNf8CPSvrVDP1a6V96",
+        "9iALWDvQtXpBQnKmWxgeuVrn7CCNxWvQuJEwCZUfjdKV",
+        "11111111111111111111111111111111",
+        "Fp5BvmyKBDSMm44MLKAbx7cRK8CFepwmgvv5p4YFNW4i"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 2,
+        "numRequiredSignatures": 3
+      },
+      "instructions": [
+        {
+          "accounts": [
+            1,
+            2,
+            3
+          ],
+          "data": "1",
+          "programIdIndex": 4,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "GWReCg7xC4qU7iAjPrA3AnEtJuxk91L3E5P6g5mRu89r"
+    },
+    "signatures": [
+      "2FgbDnTGfZDxxmYuCg9dB5ZAkSrJy3dn6nqCW8tVKJAXx8Verk1GkNATgMKpYR5dJXjM49mDAkxmhoMfPXh3fhX6",
+      "4RcSPKC1Zs8qj53e1dAhtqJKLfZuSLcgsdPTDE6WSuXewNobhQ6CmiYSRoYuuwC38MkVUxJnKitwLSaU3gtzo6Ja",
+      "3KahHYPtKxboHazadmjEDp9xzEhCRH7ebGrdMyHEDrMPKu7Vu68TbhYfM84aaYeeMzPWvurkFwxkk2bWuFToUoHJ"
+    ]
+  },
+  "transactionIndex": 17,
+  "version": "legacy"
+}

@@ -1,0 +1,18 @@
+-- hopper tx send --
+rpc       : https://api.devnet.solana.com
+program   : EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE
+data      : 1 bytes (0x00)
+accounts  : 1 slots
+  [0] 7UwdR4AWqNFYsobnFmZ92MChoJabW6wxzRWxCxc2m7wL --
+signers   : payer 4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn
+envelope  : legacy
+preflight : skipped (--allow-failure; an on-chain refusal will land)
+wire      : 203/1232 bytes (legacy)
+
+signature : 3BEuS7HDRiM7APXDy7MypFXb2RQ5uqKEXTbdPVKBAdEsiWegtx52YAftZcmTKL5vUepdKSeg6wKg5HScWwevSX38
+confirmed : yes
+program   : REFUSED: {"InstructionError":[0,"InvalidInstructionData"]}
+compute   : 37 CU
+fee       : 5000 lamports
+
+explain it: hopper tx explain 3BEuS7HDRiM7APXDy7MypFXb2RQ5uqKEXTbdPVKBAdEsiWegtx52YAftZcmTKL5vUepdKSeg6wKg5HScWwevSX38 --rpc https://api.devnet.solana.com

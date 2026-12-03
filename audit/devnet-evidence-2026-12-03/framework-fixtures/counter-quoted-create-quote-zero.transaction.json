@@ -1,0 +1,81 @@
+{
+  "blockTime": 1796267392,
+  "meta": {
+    "computeUnitsConsumed": 78,
+    "costUnits": 1408,
+    "err": {
+      "InstructionError": [
+        0,
+        "AccountNotRentExempt"
+      ]
+    },
+    "fee": 5000,
+    "innerInstructions": [],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program FSdbeqxzVUU5gNQBhL1A7zpiDJ72YVCVzzZvmLi16aYc invoke [1]",
+      "Program FSdbeqxzVUU5gNQBhL1A7zpiDJ72YVCVzzZvmLi16aYc consumed 78 of 200000 compute units",
+      "Program FSdbeqxzVUU5gNQBhL1A7zpiDJ72YVCVzzZvmLi16aYc failed: An account does not have enough lamports to be rent-exempt"
+    ],
+    "postBalances": [
+      1087550366,
+      0,
+      1,
+      422300
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      1087555366,
+      0,
+      1,
+      422300
+    ],
+    "preTokenBalances": [],
+    "rewards": [],
+    "status": {
+      "Err": {
+        "InstructionError": [
+          0,
+          "AccountNotRentExempt"
+        ]
+      }
+    }
+  },
+  "slot": 528884552,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "Hu3EHGSu1kSNyvaYxXh2DzKxejxY23N377DK5p4TfDFX",
+        "11111111111111111111111111111111",
+        "FSdbeqxzVUU5gNQBhL1A7zpiDJ72YVCVzzZvmLi16aYc"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 2,
+        "numRequiredSignatures": 1
+      },
+      "instructions": [
+        {
+          "accounts": [
+            0,
+            1,
+            2
+          ],
+          "data": "14DnHjSR8DKtwh",
+          "programIdIndex": 3,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "1co5pcy5YDMUeqJ9x1cszKe8j35GoKctZsP24SxaRdp"
+    },
+    "signatures": [
+      "22cJh9JRZbeL7g2LSN74XCK87yYSXqM6kLnfnQian8W1LT9zf7p3UmKZyHHFGShobcDgbJfWch2MeEq9TkMBvyP9"
+    ]
+  },
+  "transactionIndex": 10,
+  "version": "legacy"
+}

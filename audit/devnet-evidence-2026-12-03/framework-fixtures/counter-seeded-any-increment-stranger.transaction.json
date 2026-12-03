@@ -1,0 +1,81 @@
+{
+  "blockTime": 1796267381,
+  "meta": {
+    "computeUnitsConsumed": 68,
+    "costUnits": 2116,
+    "err": {
+      "InstructionError": [
+        0,
+        "InvalidSeeds"
+      ]
+    },
+    "fee": 10000,
+    "innerInstructions": [],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program GbvnQstvfgJBnvNtv55DeS4rQAWSQ8AUnWHgMZbnTjWh invoke [1]",
+      "Program GbvnQstvfgJBnvNtv55DeS4rQAWSQ8AUnWHgMZbnTjWh consumed 68 of 200000 compute units",
+      "Program GbvnQstvfgJBnvNtv55DeS4rQAWSQ8AUnWHgMZbnTjWh failed: Provided seeds do not result in a valid address"
+    ],
+    "postBalances": [
+      1088046741,
+      0,
+      476375,
+      422300
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      1088056741,
+      0,
+      476375,
+      422300
+    ],
+    "preTokenBalances": [],
+    "rewards": [],
+    "status": {
+      "Err": {
+        "InstructionError": [
+          0,
+          "InvalidSeeds"
+        ]
+      }
+    }
+  },
+  "slot": 528884504,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "CFJLwsiba7U8RWsYLyyDh4CnaoRUpnTtQHayBiftrWhn",
+        "3rrwg5EMJ3x2d8YGcBwFg3YFe1fF3NRh8gfhhqd4BEkT",
+        "GbvnQstvfgJBnvNtv55DeS4rQAWSQ8AUnWHgMZbnTjWh"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 1,
+        "numReadonlyUnsignedAccounts": 1,
+        "numRequiredSignatures": 2
+      },
+      "instructions": [
+        {
+          "accounts": [
+            1,
+            2
+          ],
+          "data": "2",
+          "programIdIndex": 3,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "7jx51pRc6m8WjotDFRKMBmbgP9Xw9SyWfkSUtoL474j4"
+    },
+    "signatures": [
+      "5WkbS7S4TrLfi83t6Fn9SaBbtY7F8UbYpeWroFwRctZDXJ3QZrGFngg71eeNLBDxhh1f5LRDZfXKvkTZqbCSP6cB",
+      "4gpd4mL6wcUi1wSncAFMVuWNeTyLhH6DXWsKuKqjADNGUnjQfPKTd5eGu5a9UPxcNXLqHbUr2eeAZXMDsNXeMA6o"
+    ]
+  },
+  "transactionIndex": 16,
+  "version": "legacy"
+}

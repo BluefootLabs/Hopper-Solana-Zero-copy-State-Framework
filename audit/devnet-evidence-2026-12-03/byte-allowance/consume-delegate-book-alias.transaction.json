@@ -1,0 +1,82 @@
+{
+  "blockTime": 1796268200,
+  "meta": {
+    "computeUnitsConsumed": 361,
+    "costUnits": 2413,
+    "err": {
+      "InstructionError": [
+        0,
+        {
+          "Custom": 7800
+        }
+      ]
+    },
+    "fee": 10000,
+    "innerInstructions": [],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program AHBw3nNbUuwB3XnnmLqcqu3z5jzyKtuEtcXg8aG5e9mW invoke [1]",
+      "Program AHBw3nNbUuwB3XnnmLqcqu3z5jzyKtuEtcXg8aG5e9mW consumed 361 of 200000 compute units",
+      "Program AHBw3nNbUuwB3XnnmLqcqu3z5jzyKtuEtcXg8aG5e9mW failed: custom program error: 0x1e78"
+    ],
+    "postBalances": [
+      709789391,
+      1030000,
+      422300
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      709799391,
+      1030000,
+      422300
+    ],
+    "preTokenBalances": [],
+    "rewards": [],
+    "status": {
+      "Err": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 7800
+          }
+        ]
+      }
+    }
+  },
+  "slot": 528887923,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "8saRJ2N1hDmPVDpMXSHZnoWH2YPHyS7iMbnBqyZx9ps8",
+        "AHBw3nNbUuwB3XnnmLqcqu3z5jzyKtuEtcXg8aG5e9mW"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 1,
+        "numRequiredSignatures": 2
+      },
+      "instructions": [
+        {
+          "accounts": [
+            1,
+            1
+          ],
+          "data": "BcrMXaed5JZZuajv2ooP69fg3",
+          "programIdIndex": 2,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "BykZQUVpJEc2WE9bAKYepMUhYHUKcYVGnZYooRtnYoT8"
+    },
+    "signatures": [
+      "He27pP8URk6BzTBsCwj5UeSTTqpegeDJAP6VpDVojT9ESfHgjf84bxqZ4NjmqbJuxtB3kkVSdedLW5eKqQY4u51",
+      "3FUd6eiZm9G8K5jdHwXsz2TnHAH3cEU4YHjsF2SNagBzmcf4pzdr326z7MhMq2yNR1sp7exhey43re1vPquj42Uj"
+    ]
+  },
+  "transactionIndex": 4,
+  "version": "legacy"
+}

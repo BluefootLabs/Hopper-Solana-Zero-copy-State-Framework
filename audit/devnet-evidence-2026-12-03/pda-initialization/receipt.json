@@ -1,0 +1,111 @@
+{
+  "schema": "hopper.pda-initialization-devnet.v1",
+  "sourceCommit": "553305dbcbec4ae36c25eb8ac664108fefa543ed",
+  "rpcEndpoint": "https://api.devnet.solana.com",
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "commitment": "finalized",
+  "programId": "EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE",
+  "config": "7UwdR4AWqNFYsobnFmZ92MChoJabW6wxzRWxCxc2m7wL",
+  "canonicalBump": 255,
+  "elfSha256": "bb7c4f720c090764caaf3e3252ba111221362697ea0e9acc00d32853cd33f3b2",
+  "deployedElfMatchesBeforeAndAfter": true,
+  "transactions": [
+    {
+      "name": "wrong-init-bump",
+      "signature": "xefZh768AxKhrYeZTCEePD4fbhCRHvVTztcsdY2dhEvg6i9J7B6XhhePP3X3RNEdd9MReJdKYg4jWuoZPy7VhAe",
+      "slot": 528888131,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidSeeds"
+        ]
+      },
+      "computeUnits": 1815,
+      "expectedFullSnapshotsVerified": true
+    },
+    {
+      "name": "initialize",
+      "signature": "4bKA15no4BoHC969GpXR6ynU4PMPe9qAngwMufj6xjKqNypS17UVVCwhiE2pECcgbSTYiW11vufMDv4YCeAXuT5V",
+      "slot": 528888144,
+      "error": null,
+      "computeUnits": 1839,
+      "expectedFullSnapshotsVerified": true
+    },
+    {
+      "name": "reinitialize",
+      "signature": "2Bw69s5MY34XtYnZRkcPsZcpGrrphWZGgZjjMCff2BGXK5ALKFSFieyXKJ3bmnw39PR8CPBynkaacRahHg2qcEFt",
+      "slot": 528888154,
+      "error": {
+        "InstructionError": [
+          0,
+          "AccountAlreadyInitialized"
+        ]
+      },
+      "computeUnits": 85,
+      "expectedFullSnapshotsVerified": true
+    },
+    {
+      "name": "typed-5",
+      "signature": "262ccaA9Cf23vhekQsh5RF6sNsX3pESpxbtiU24tQ4gBb5eXwMpKo3QF28ek5DBb9chtXwTLXxav3mwswJQNnqB6",
+      "slot": 528888168,
+      "error": null,
+      "computeUnits": 464,
+      "expectedFullSnapshotsVerified": true
+    },
+    {
+      "name": "typed-5-wrong-argument",
+      "signature": "3LKJzyk4JHDqBpkn6SUULkj1b9wM8CwxrDWYyJCjUcSjaYpKjmgLqCSg9bxAJC6P82CS7gFTmeT5QPvWCX56XqDL",
+      "slot": 528888178,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidSeeds"
+        ]
+      },
+      "computeUnits": 467,
+      "expectedFullSnapshotsVerified": true
+    },
+    {
+      "name": "typed-6",
+      "signature": "31LK4BP59fB9VUzUPewn6YEbr27VPsFe6iMnLSFKXNA933ktp4SQemkiyH5kkNFrE5F99ggH1nGNXnpPt1oJp2w6",
+      "slot": 528888191,
+      "error": null,
+      "computeUnits": 463,
+      "expectedFullSnapshotsVerified": true
+    },
+    {
+      "name": "typed-6-wrong-argument",
+      "signature": "58CSiEFmCqTQTVLmhEg8Gzp4h79GH3ETofoznPS1AmeTgv3SAeqhCegWVETVts5f8sSygDBRoySFCUNZkxtW64bh",
+      "slot": 528888200,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidSeeds"
+        ]
+      },
+      "computeUnits": 466,
+      "expectedFullSnapshotsVerified": true
+    },
+    {
+      "name": "typed-7",
+      "signature": "5tUM6eU93zWnPkCjhXajPNHzihmWjD2g5kiSRqeqXeMtmDUYCUa7qCATKAuMdLe7HHQ54sMD5CoPAXm3sUmzs45F",
+      "slot": 528888212,
+      "error": null,
+      "computeUnits": 286,
+      "expectedFullSnapshotsVerified": true
+    },
+    {
+      "name": "typed-7-wrong-argument",
+      "signature": "5YHegvZXYbWj2eGBwKoEyFqktFEepy8361jfVc7hbsfmGcRmU1i5B3jAHp7N6xnUKdXjURcragtBWUot1nsuEpf6",
+      "slot": 528888223,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidSeeds"
+        ]
+      },
+      "computeUnits": 289,
+      "expectedFullSnapshotsVerified": true
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "blockTime": 1796268027,
+  "meta": {
+    "computeUnitsConsumed": 1608,
+    "costUnits": 3657,
+    "err": {
+      "InstructionError": [
+        0,
+        {
+          "Custom": 6702
+        }
+      ]
+    },
+    "fee": 10000,
+    "innerInstructions": [
+      {
+        "index": 0,
+        "instructions": [
+          {
+            "accounts": [
+              1,
+              0
+            ],
+            "data": "47zJyovpq1gV3b3yRiwi8wEgasp4D3Skg6HVAx7PDikPgeHSkpowpdjmWmDsUCdxk7FsTpu",
+            "programIdIndex": 2,
+            "stackHeight": 2
+          }
+        ]
+      }
+    ],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program 8B5nGZZ573hyg2wrpEhMWDRjPSDZGaBQerp1HCWJ5v1o invoke [1]",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program 8B5nGZZ573hyg2wrpEhMWDRjPSDZGaBQerp1HCWJ5v1o consumed 1608 of 200000 compute units",
+      "Program 8B5nGZZ573hyg2wrpEhMWDRjPSDZGaBQerp1HCWJ5v1o failed: custom program error: 0x1a2e"
+    ],
+    "postBalances": [
+      772605566,
+      0,
+      1,
+      422300
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      772615566,
+      0,
+      1,
+      422300
+    ],
+    "preTokenBalances": [],
+    "rewards": [],
+    "status": {
+      "Err": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 6702
+          }
+        ]
+      }
+    }
+  },
+  "slot": 528887200,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "7ZadMPN2Q77cYcR1jRfW9tTwpNs67VGR83CTpriYduFp",
+        "11111111111111111111111111111111",
+        "8B5nGZZ573hyg2wrpEhMWDRjPSDZGaBQerp1HCWJ5v1o"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 2,
+        "numRequiredSignatures": 2
+      },
+      "instructions": [
+        {
+          "accounts": [
+            0,
+            1,
+            2
+          ],
+          "data": "Rk7MGk",
+          "programIdIndex": 3,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "5FpAYqJ3EJjjx9eJHf8qZWqEwki2SPfbVoU2qmYLxBbC"
+    },
+    "signatures": [
+      "3UsTbdZU7SYKhwdDWmGGmXRsgRefW1AW9jMrjgptYVNsTZ19gZoR4HVjcR4kyWkZYg7zt7FjccX4t4e3dssL9XRw",
+      "5xLahVMpsjasuZ39xqefHpfFuf8jUhaLYAsSNBiFA8EekopKRYgXWwUthZfbQHvYxwC8FdV5DwwsMdGV81Xa557r"
+    ]
+  },
+  "transactionIndex": 0,
+  "version": "legacy"
+}
