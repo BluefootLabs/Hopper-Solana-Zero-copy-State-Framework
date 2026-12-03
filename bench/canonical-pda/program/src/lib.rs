@@ -15,8 +15,20 @@ pub struct Inferred<'info> {
     pub config: hopper::prelude::UncheckedAccount<'info>,
 }
 
+#[derive(hopper::Accounts)]
+pub struct FixedInferred<'info> {
+    #[account(seeds = [b"config", b"v1"], bump, seeds::program = const { ID })]
+    pub config: hopper::prelude::UncheckedAccount<'info>,
+}
+
 mod config;
 use config::Config;
+
+#[derive(hopper::Accounts)]
+pub struct TypedFixedInferred<'info> {
+    #[account(seeds = [b"config", b"v1"], bump, seeds::program = const { ID })]
+    pub config: hopper::prelude::Account<'info, Config>,
+}
 
 #[derive(hopper::Accounts)]
 pub struct TypedInferred<'info> {
@@ -118,6 +130,14 @@ pub fn process_instruction<'info>(
         7 => {
             let mut context = Context::new(program_id, accounts, data);
             TypedStored::bind(&mut context)?.bumps().config
+        }
+        9 => {
+            let mut context = Context::new(program_id, accounts, data);
+            FixedInferred::bind(&mut context)?.bumps().config
+        }
+        10 => {
+            let mut context = Context::new(program_id, accounts, data);
+            TypedFixedInferred::bind(&mut context)?.bumps().config
         }
         _ => return Err(ProgramError::InvalidInstructionData),
     };
