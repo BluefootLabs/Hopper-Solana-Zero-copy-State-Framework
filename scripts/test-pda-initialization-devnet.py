@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 H = runpy.run_path(str(ROOT / "scripts/test-runtime-gate-devnet.py"))
 run, rpc, finalize = (H[k] for k in ("run", "rpc", "finalize"))
 RPC, GENESIS, SYSTEM = (H[k] for k in ("RPC", "GENESIS", "SYSTEM"))
-PROGRAM = "8RJxAyfAMnpb5ghwA4comPDJw6KqbDmZ28LDZHcccaVH"
+PROGRAM = "EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE"
 
 
 def main() -> None:

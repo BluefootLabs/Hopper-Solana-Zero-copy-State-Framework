@@ -14,7 +14,7 @@ use std::str::FromStr;
 #[ignore = "requires HOPPER_CANONICAL_PDA_SBF pointing to the compiled fixture"]
 fn canonical_constant_matches_runtime_search_and_rejections() {
     let elf = std::fs::read(std::env::var("HOPPER_CANONICAL_PDA_SBF").unwrap()).unwrap();
-    let program_id = Pubkey::from_str("8RJxAyfAMnpb5ghwA4comPDJw6KqbDmZ28LDZHcccaVH").unwrap();
+    let program_id = Pubkey::from_str("EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE").unwrap();
     let (canonical, bump) = Pubkey::find_program_address(&[b"config", b"v1"], &program_id);
     let mut svm = Mollusk::default();
     svm.add_program_with_loader_and_elf(&program_id, &LOADER_V3, &elf);
@@ -74,7 +74,7 @@ fn canonical_constant_matches_runtime_search_and_rejections() {
 #[ignore = "requires HOPPER_CANONICAL_PDA_SBF pointing to the compiled fixture"]
 fn stored_bump_binds_the_same_account_byte_without_claiming_canonicality() {
     let elf = std::fs::read(std::env::var("HOPPER_CANONICAL_PDA_SBF").unwrap()).unwrap();
-    let program_id = Pubkey::from_str("8RJxAyfAMnpb5ghwA4comPDJw6KqbDmZ28LDZHcccaVH").unwrap();
+    let program_id = Pubkey::from_str("EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE").unwrap();
     let (canonical, canonical_bump) =
         Pubkey::find_program_address(&[b"config", b"v1"], &program_id);
     let mut svm = Mollusk::default();
@@ -133,7 +133,7 @@ fn stored_bump_binds_the_same_account_byte_without_claiming_canonicality() {
 #[ignore = "requires HOPPER_CANONICAL_PDA_SBF pointing to the compiled fixture"]
 fn canonical_initialization_persists_the_validated_bump_and_rejects_reinitialization() {
     let elf = std::fs::read(std::env::var("HOPPER_CANONICAL_PDA_SBF").unwrap()).unwrap();
-    let program_id = Pubkey::from_str("8RJxAyfAMnpb5ghwA4comPDJw6KqbDmZ28LDZHcccaVH").unwrap();
+    let program_id = Pubkey::from_str("EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE").unwrap();
     let (config, bump) = Pubkey::find_program_address(&[b"config", b"v1"], &program_id);
     let payer = Pubkey::new_unique();
     let mut svm = Mollusk::default();

@@ -653,7 +653,7 @@ Vendor the other program's manifest and declare it:
 hopper::declare_program!(
     desk,
     "interfaces/desk.json",
-    id = "FPixV9CAxXGFiHH6udUhyTPUzposTYEf1uxmQxYc8xha"
+    id = "AiBfWkJ5frntMhX8GqH8Ca1WdvtzobbfNBvuDtDac5Z3"
 );
 ```
 
