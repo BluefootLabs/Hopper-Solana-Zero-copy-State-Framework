@@ -1474,21 +1474,13 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     // so the account is upgraded in place before any validator sees it.
     let mut migration_stmts: Vec<TokenStream> = Vec::new();
 
-    // Bumps captured during the PDA-derivation pass. Each entry is
-    // `(field_ident, derive_expr)` where `derive_expr` evaluates to a
-    // `::core::result::Result<u8, ProgramError>` inside `bind(...)`.
-    // Direct, required inferred fields retain the validator's bump for
-    // bind; optional and composite gather hooks derive it separately.
-    // Stored bumps read the user-supplied byte. Fields without PDA seeds
-    // never appear here and never show up on the `Bumps` struct,
-    // matching Anchor's shape exactly. That asymmetry is deliberate:
-    // a `Bumps` struct with a `u8` slot for every account would invite
-    // readers to assume every slot had a meaning, and writing `0` for
-    // non-PDAs is worse than omitting them.
+    // Direct bind retains the bump returned by validation. Composite
+    // gather hooks run separately at their flattened offsets.
+    // Only PDA fields have bump entries; optional PDAs carry Option<u8>
+    // because every u8, including zero, can be a valid bump.
     let mut bump_entries: Vec<(Ident, TokenStream)> = Vec::new();
-    // Required inferred PDAs return the bump from their validator. Optional
-    // and composite gather hooks keep their separate, established paths.
     let mut fused_bump_fields: Vec<Ident> = Vec::new();
+    let mut optional_bump_fields: Vec<Ident> = Vec::new();
     // Composite (nested) fields, collected in declaration order. Each is
     // lowered into: (1) an inner-context validation delegation at its
     // flattened offset (pushed into `validation_stmts` / `bind_validation_stmts`
@@ -1607,12 +1599,20 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         // Retain the exact value checked by validation. Besides avoiding a
         // second search/read, this prevents an explicit bump expression from
         // being evaluated again with a different result during bind.
-        let fuse_bump = !is_optional
-            && (cf.attr.seeds_fn.is_some() || (cf.attr.seeds.is_some() && cf.attr.bump.is_some()));
+        let fuse_bump =
+            cf.attr.seeds_fn.is_some() || (cf.attr.seeds.is_some() && cf.attr.bump.is_some());
+        let bump_ty = if is_optional {
+            quote! { ::core::option::Option<u8> }
+        } else {
+            quote! { u8 }
+        };
         let fused_validate_fn = format_ident!("__hopper_validate_{}_and_bump", field_name);
         let bound_bump = format_ident!("__hopper_validated_bump_{}", field_name);
         if fuse_bump {
             fused_bump_fields.push(field_name.clone());
+            if is_optional {
+                optional_bump_fields.push(field_name.clone());
+            }
         }
         let effective_ty: &Type = option_inner.unwrap_or(&cf.ty);
         let wrapper = classify_wrapper(effective_ty);
@@ -2336,7 +2336,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // off-curve bump, even for an owned or newly initialized account.
             let find_bump_fn = quote! { ::hopper::pda::find_canonical_bump_checked };
             let verify_call = match bump {
-                BumpSpec::Inferred if fuse_bump => quote! {
+                BumpSpec::Inferred => quote! {
                     let __hopper_validated_bump: u8 = {
                         #seed_binds
                         #find_bump_fn(
@@ -2345,16 +2345,6 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                             ctx.account(#slot)?.address(),
                         )?
                     };
-                },
-                BumpSpec::Inferred => quote! {
-                    {
-                        #seed_binds
-                        let _bump: u8 = #find_bump_fn(
-                            &[ #( AsRef::<[u8]>::as_ref(&(#seed_exprs)) ),* ],
-                            #pda_program_expr,
-                            ctx.account(#slot)?.address(),
-                        )?;
-                    }
                 },
                 BumpSpec::Stored(bump_expr) if cpi_proven => {
                     // What the creation CPI cannot prove. `init_if_needed`
@@ -2597,10 +2587,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             ));
 
             // Build the derive expression used by the generated Bumps
-            // struct gatherer. Stored bumps read the user-supplied byte
-            // straight from scope. Direct, required fields replace this
-            // expression with the retained validator result at bind.
-            // Optional fields and composite hooks still use this derivation.
+            // struct gatherer. Direct fields retain the validator's result
+            // at bind. Composite hooks use this expression after validation.
             let bump_gather_expr: TokenStream = match bump {
                 BumpSpec::Stored(bump_expr) => {
                     let gather_binds = sibling_binds(&[quote! { #bump_expr }], &ctx_ref);
@@ -2635,6 +2623,26 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 }
             };
             bump_entries.push((field_name.clone(), bump_gather_expr));
+        }
+
+        // The composite gather hook must honor the same presence rule as
+        // validation, including an omitted trailing slot. Do not evaluate
+        // seed expressions or touch the account bytes on the absent path.
+        if is_optional && fuse_bump {
+            let (_, gather) = bump_entries
+                .last_mut()
+                .expect("PDA validation produces a bump entry");
+            let present = gather.clone();
+            *gather = quote! {
+                match ctx.account(#slot) {
+                    ::core::result::Result::Ok(__hopper_optional)
+                        if __hopper_optional.address() != ctx.program_id() =>
+                    {
+                        ::core::option::Option::Some(#present)
+                    }
+                    _ => ::core::option::Option::None,
+                }
+            };
         }
 
         // -- Stage 5: init / realloc / close preconditions ----------------
@@ -3549,27 +3557,38 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         // runs the exact token-for-token checks the required form
         // emits. One address compare is the entire cost of absence.
         //
-        // Bind-time bookkeeping deliberately stays OUTSIDE the gate:
-        // the slot still counts toward ACCOUNT_COUNT, a declared `mut`
-        // still publishes its (static) strict_writes WriteRange and
-        // lamport-set entry, and `seeds = ...` bump gathering still
-        // derives from the seed exprs (a pure computation that never
-        // touches the account).
+        // Static write and lamport policy entries stay outside the gate.
+        // An optional PDA returns its verified bump only when present.
         if is_optional && !field_checks.is_empty() {
             let gated = ::core::mem::take(&mut field_checks);
             // A slot that is not passed at all (a trailing optional an
             // older client omitted) is absent too: the count check above
             // only demanded the required prefix.
-            field_checks.push(quote! {
-                match ctx.account(#slot) {
-                    ::core::result::Result::Ok(__hopper_optional)
-                        if __hopper_optional.address() != ctx.program_id() =>
-                    {
-                        #(#gated)*
-                    }
-                    _ => {}
+            let gate = if fuse_bump {
+                quote! {
+                    let __hopper_validated_bump = match ctx.account(#slot) {
+                        ::core::result::Result::Ok(__hopper_optional)
+                            if __hopper_optional.address() != ctx.program_id() =>
+                        {
+                            #(#gated)*
+                            ::core::option::Option::Some(__hopper_validated_bump)
+                        }
+                        _ => ::core::option::Option::None,
+                    };
                 }
-            });
+            } else {
+                quote! {
+                    match ctx.account(#slot) {
+                        ::core::result::Result::Ok(__hopper_optional)
+                            if __hopper_optional.address() != ctx.program_id() =>
+                        {
+                            #(#gated)*
+                        }
+                        _ => {}
+                    }
+                }
+            };
+            field_checks.push(gate);
             check_descriptions.insert(
                 desc_start,
                 format!(
@@ -3626,7 +3645,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     fn #fused_validate_fn<const __HOPPER_BASE: usize>(
                         ctx: &::hopper::prelude::Context<'_>
                         #arg_param_fragment
-                    ) -> ::core::result::Result<u8, ::hopper::__runtime::ProgramError> {
+                    ) -> ::core::result::Result<#bump_ty, ::hopper::__runtime::ProgramError> {
                         #arg_use_stmt
                         #(#field_checks)*
                         Ok(__hopper_validated_bump)
@@ -3679,7 +3698,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 });
             } else if fuse_bump {
                 bind_validation_stmts.push(quote! {
-                    let #bound_bump: u8 = Self::#fused_validate_fn::<#hopper_base>(ctx #arg_name_fragment)?;
+                    let #bound_bump: #bump_ty = Self::#fused_validate_fn::<#hopper_base>(ctx #arg_name_fragment)?;
                 });
             } else {
                 bind_validation_stmts.push(quote! {
@@ -5623,8 +5642,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
 
     // ── bind()'s validation entry ──────────────────────────────────────
     //
-    // Contexts with event authority or direct required inferred PDAs retain
-    // the bump returned by validation. Bind runs the same field checks in
+    // Contexts with event authority or direct PDAs retain the bump
+    // returned by validation. Bind runs the same field checks in
     // the same order and gathers those locals without another derivation.
     // Standalone validation still performs every check and discards the bump.
     let has_event_authority = ctx_fields
@@ -5666,8 +5685,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
 
     // ── Bumps struct (Anchor-parity ergonomic) ─────────────────────
     //
-    // For every field with a `seeds = ...` constraint, emit a `u8`
-    // slot on `<Name>Bumps` and populate it during `bind()`. The
+    // Emit a u8 for required PDAs and Option<u8> for optional PDAs
+    // on `<Name>Bumps`, populated during `bind()`. The
     // resulting struct is reachable as `ctx.bumps()` on the bound
     // context, which is exactly what a CPI signer-seeds block wants:
     //
@@ -5683,7 +5702,13 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     let bumps_name = format_ident!("{}Bumps", name);
     let mut bumps_field_defs: Vec<TokenStream> = bump_entries
         .iter()
-        .map(|(ident, _)| quote! { pub #ident: u8, })
+        .map(|(ident, _)| {
+            if optional_bump_fields.contains(ident) {
+                quote! { pub #ident: ::core::option::Option<u8>, }
+            } else {
+                quote! { pub #ident: u8, }
+            }
+        })
         .collect();
     let bumps_gather_stmts_hook: Vec<TokenStream> = bump_entries
         .iter()
@@ -7284,9 +7309,10 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         #lamport_accounts_const_item
 
         /// Captured PDA bumps for every `seeds = ...` field in this
-        /// context. One `u8` slot per PDA, named after the field. Read
-        /// from the bound context as `ctx.bumps().<field>` and hand
-        /// straight to a CPI signer-seeds block.
+        /// context. Required PDAs expose a `u8`; optional PDAs expose
+        /// an `Option<u8>`, with `None` when the account is absent.
+        /// Read the verified bump from `ctx.bumps().<field>` before
+        /// building CPI signer seeds.
         ///
         /// Anchor's `ctx.bumps.<field>` pattern, spelled out: the field
         /// set is derived at macro-expansion time from the fields that
@@ -12281,7 +12307,7 @@ mod instruction_arg_tests {
             "match ctx . account (__HOPPER_BASE + 1usize) { :: core :: result :: Result :: ",
             "Ok (__hopper_optional) if __hopper_optional . address () != ctx . program_id () =>"
         );
-        let w = fn_window(&s, "validate_referral");
+        let w = fn_window(&s, "__hopper_validate_referral_and_bump");
         let gate_at = w
             .find(gate)
             .unwrap_or_else(|| panic!("optional validator missing the presence gate: {w}"));
@@ -12326,12 +12352,23 @@ mod instruction_arg_tests {
             );
         }
 
-        // The PDA bump is still gathered for the Bumps struct (a pure
-        // seed-derivation that never touches the account, so it stays
-        // outside the gate), and the docs const names the skip contract.
         assert!(
-            s.contains("__hopper_bumps . referral ="),
-            "optional PDA fields still gather their bump: {s}"
+            w.contains("Option :: Some (__hopper_validated_bump)")
+                && w.contains("Option :: None"),
+            "the validator must return a bump only for a present account: {w}"
+        );
+        assert!(
+            s.contains("pub referral : :: core :: option :: Option < u8 >"),
+            "an absent PDA must not expose a synthetic bump: {s}"
+        );
+        assert!(
+            s.contains("__hopper_bumps . referral = __hopper_validated_bump_referral"),
+            "direct bind must reuse the verified bump: {s}"
+        );
+        let hook = fn_window(&s, "__hopper_gather_bumps_at");
+        assert!(
+            hook.contains(gate) && hook.contains("Option :: None"),
+            "composite bump gathering must also skip absent accounts: {hook}"
         );
         assert!(
             s.contains("is optional: when the slot carries"),
