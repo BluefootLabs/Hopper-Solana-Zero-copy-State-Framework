@@ -717,7 +717,7 @@ fn host_validation_reports_the_failing_generated_role() {
         jar_fixture(0x52),
         jar_fixture_owned_by(0x53, FOREIGN_OWNER),
     ];
-    let (result, failures) = hopper::__runtime::diagnostics::capture(|| {
+    let (result, failures) = hopper::hopper_runtime::diagnostics::capture(|| {
         HopperSvm::new().process_instruction(PROGRAM_ID, &[1, 0], &accounts, tip_handler)
     });
     assert!(result.program_result.is_err());

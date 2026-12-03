@@ -1207,6 +1207,7 @@ pub use hopper_macros_proc::__hopper_source_calls_json;
 // Private re-export for generated code to reference runtime types
 #[doc(hidden)]
 pub mod __runtime {
+    pub use hopper_runtime::__hopper_field_validation;
     pub use hopper_runtime::layout;
     pub use hopper_runtime::layout::AccountFields;
     pub use hopper_runtime::rent;

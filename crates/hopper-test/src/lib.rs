@@ -37,6 +37,7 @@ use solana_instruction::Instruction;
 use solana_pubkey::Pubkey;
 use solana_svm_log_collector::LogCollector;
 
+pub mod budget;
 pub mod fixtures;
 pub mod frames;
 pub mod trace;
@@ -47,6 +48,7 @@ pub use trace::{AccountDelta, Trace};
 pub struct LiteSvmHarness {
     program_id: Pubkey,
     mollusk: Mollusk,
+    elf_bytes: u64,
     /// Present after [`Self::capture_logs`]: the collector Mollusk feeds
     /// with the execution's log stream (the same `Program ... invoke` /
     /// `Program log:` / `Program data:` lines an RPC `getTransaction`
@@ -62,14 +64,46 @@ impl LiteSvmHarness {
     /// SBF artifact has not been built yet.
     pub fn load(program_id: &Pubkey, elf_path_stem: &str) -> Option<Self> {
         let so = format!("{elf_path_stem}.so");
-        if !Path::new(&so).exists() {
-            return None;
-        }
+        let elf = std::fs::read(&so).ok()?;
+        let elf_bytes = u64::try_from(elf.len()).ok()?;
+        let mut mollusk = Mollusk::default();
+        mollusk.add_program_with_loader_and_elf(
+            program_id,
+            &mollusk_svm::program::loader_keys::LOADER_V3,
+            &elf,
+        );
         Some(Self {
             program_id: *program_id,
-            mollusk: Mollusk::new(program_id, elf_path_stem),
+            mollusk,
+            elf_bytes,
             logs: None,
         })
+    }
+
+    /// Exact length of the ELF bytes supplied to the primary program loader.
+    pub fn elf_bytes(&self) -> u64 {
+        self.elf_bytes
+    }
+
+    /// Execute against the compiled program and evaluate measured budgets.
+    /// Stack and loaded-data measurements are not provided by this harness.
+    /// Requested limits for either remain missing measurements, not passes.
+    pub fn process_with_budget(
+        &self,
+        instruction: &Instruction,
+        accounts: &[(Pubkey, Account)],
+        budget: &budget::ExecutionBudget,
+    ) -> (HarnessResult, budget::BudgetReport) {
+        let result = self.process(instruction, accounts);
+        let report = budget.check(
+            result.succeeded(),
+            budget::Measurements {
+                compute_units: Some(result.compute_units()),
+                elf_bytes: Some(self.elf_bytes),
+                ..budget::Measurements::default()
+            },
+        );
+        (result, report)
     }
 
     /// The program id this harness was loaded under.
