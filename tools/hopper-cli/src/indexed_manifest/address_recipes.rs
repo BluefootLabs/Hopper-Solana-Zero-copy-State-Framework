@@ -125,7 +125,11 @@ impl Operand {
             }
             Self::Address { address } => json!({"address": address}),
             Self::Bytes { bytes } => json!({"bytes": bytes}),
-            Self::Integer { argument, endian, kind } => json!({
+            Self::Integer {
+                argument,
+                endian,
+                kind,
+            } => json!({
                 "argument": TsIdentifier::Member(ix.args[*argument].name).to_string(),
                 "bits": kind[1..].parse::<u32>().expect("validated integer seed"),
                 "signed": kind.starts_with('i'),
@@ -375,7 +379,6 @@ fn local_seeds(account: &AccountEntry) -> Option<Vec<Operand>> {
         .collect()
 }
 
-
 /// Generate optional, asynchronous account resolution wrappers around the
 /// synchronous Kit builders. Both local literal/account seeds and validated
 /// address-recipe extensions use the same resolver.
@@ -444,7 +447,11 @@ pub(super) fn kit_typescript(
         } else {
             format!("args: {id}Args, ")
         };
-        let arg_map = if ix.args.is_empty() { "{}" } else { "{...args}" };
+        let arg_map = if ix.args.is_empty() {
+            "{}"
+        } else {
+            "{...args}"
+        };
         writeln!(
             out,
             "export async function resolve{id}Accounts({arg_decl}accounts: {id}ResolvableAccounts, programId: Address): Promise<{id}Accounts> {{"
@@ -456,14 +463,22 @@ pub(super) fn kit_typescript(
         writeln!(out, "  return resolved as unknown as {id}Accounts;\n}}").unwrap();
 
         let remaining = ix.remaining_accounts.is_some();
-        let extra_decl = if remaining { ", remainingAccounts: readonly AccountMeta[] = []" } else { "" };
+        let extra_decl = if remaining {
+            ", remainingAccounts: readonly AccountMeta[] = []"
+        } else {
+            ""
+        };
         let extra_arg = if remaining { ", remainingSnapshot" } else { "" };
         writeln!(
             out,
             "export async function create{id}InstructionResolved({arg_decl}accounts: {id}ResolvableAccounts, programId: Address{extra_decl}): Promise<Instruction> {{"
         ).unwrap();
         if remaining {
-            writeln!(out, "  const remainingSnapshot = remainingAccounts.map(meta => ({{...meta}}));").unwrap();
+            writeln!(
+                out,
+                "  const remainingSnapshot = remainingAccounts.map(meta => ({{...meta}}));"
+            )
+            .unwrap();
         }
         let args = if ix.args.is_empty() {
             ""
@@ -473,8 +488,16 @@ pub(super) fn kit_typescript(
             writeln!(out, "  const snapshot = structuredClone(args);").unwrap();
             "snapshot, "
         };
-        writeln!(out, "  const resolved = await resolve{id}Accounts({args}accounts, programId);").unwrap();
-        writeln!(out, "  return create{id}Instruction({args}resolved, programId{extra_arg});\n}}").unwrap();
+        writeln!(
+            out,
+            "  const resolved = await resolve{id}Accounts({args}accounts, programId);"
+        )
+        .unwrap();
+        writeln!(
+            out,
+            "  return create{id}Instruction({args}resolved, programId{extra_arg});\n}}"
+        )
+        .unwrap();
     }
     out
 }

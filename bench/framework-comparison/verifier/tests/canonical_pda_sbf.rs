@@ -50,7 +50,7 @@ fn canonical_constant_matches_runtime_search_and_rejections() {
         assert_eq!(result.resulting_accounts, snapshot);
         result.compute_units_consumed
     };
-    for mode in 0..=6 {
+    for mode in (0..=6).chain([9, 10, 11, 12]) {
         let cu = exercise(mode, canonical, bump, true);
         println!(
             "canonical PDA mode={mode}, CU={cu}, bump={bump}, address={canonical}, ELF bytes={}",
@@ -68,6 +68,22 @@ fn canonical_constant_matches_runtime_search_and_rejections() {
             }
         }
     }
+    // Match generated bind paths with identical account and layout checks.
+    for (runtime_mode, fixed_mode) in [(2, 9), (5, 10)] {
+        let runtime_cu = exercise(runtime_mode, canonical, bump, true);
+        let fixed_cu = exercise(fixed_mode, canonical, bump, true);
+        assert!(
+            fixed_cu < runtime_cu,
+            "fixed bind mode {fixed_mode}: {fixed_cu} CU, runtime mode {runtime_mode}: {runtime_cu} CU"
+        );
+    }
+    let repeated = exercise(11, canonical, bump, true);
+    let fused = exercise(12, canonical, bump, true);
+    println!("composite repeated: {repeated} CU; fused: {fused} CU");
+    assert!(
+        fused < repeated,
+        "composite binding must cost less than a second canonical derivation"
+    );
 }
 
 #[test]
@@ -182,4 +198,112 @@ fn canonical_initialization_persists_the_validated_bump_and_rejects_reinitializa
             checked.compute_units_consumed
         );
     }
+}
+
+#[test]
+#[ignore = "requires HOPPER_CANONICAL_PDA_SBF pointing to the compiled fixture"]
+fn optional_provenance_avoids_hashing_after_creation() {
+    let elf = std::fs::read(std::env::var("HOPPER_CANONICAL_PDA_SBF").unwrap()).unwrap();
+    let program_id = Pubkey::from_str("EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE").unwrap();
+    let authority = Pubkey::new_from_array([0x61; 32]);
+    let stranger = Pubkey::new_from_array([0x62; 32]);
+    let (record, bump) =
+        Pubkey::find_program_address(&[b"provenance", authority.as_ref()], &program_id);
+    assert_ne!(bump, 0);
+    let mut svm = Mollusk::default();
+    svm.add_program_with_loader_and_elf(&program_id, &LOADER_V3, &elf);
+    let wallet = || Account::new(1_000_000_000, 0, &Pubkey::default());
+    let init = Instruction::new_with_bytes(
+        program_id,
+        &[13, bump],
+        vec![
+            AccountMeta::new(authority, true),
+            AccountMeta::new(record, false),
+            AccountMeta::new_readonly(Pubkey::default(), false),
+        ],
+    );
+    let created = svm.process_instruction(
+        &init,
+        &[
+            (authority, wallet()),
+            (record, Account::default()),
+            mollusk_svm::program::keyed_account_for_system_program(),
+        ],
+    );
+    assert_eq!(created.raw_result, Ok(()));
+    let state = created.get_account(&record).unwrap().clone();
+    assert_eq!(state.owner, program_id);
+    assert_eq!(state.data.len(), 16 + 8 + 32 + 1);
+    assert_eq!(&state.data[24..56], authority.as_ref());
+    assert_eq!(state.data[56], bump);
+
+    let exercise = |mode, signer, supplied_bump, state: Account| {
+        let accounts = [(signer, wallet()), (record, state)];
+        let ix = Instruction::new_with_bytes(
+            program_id,
+            &[mode, supplied_bump],
+            vec![
+                AccountMeta::new_readonly(signer, true),
+                AccountMeta::new_readonly(record, false),
+            ],
+        );
+        let result = svm.process_instruction(&ix, &accounts);
+        assert_eq!(result.resulting_accounts, accounts);
+        result
+    };
+    let verified = exercise(14, authority, bump, state.clone());
+    let hashed = exercise(15, authority, bump, state.clone());
+    assert_eq!(verified.raw_result, Ok(()));
+    assert_eq!(hashed.raw_result, Ok(()));
+    println!(
+        "optional PDA: stored provenance {} CU; hash {} CU",
+        verified.compute_units_consumed, hashed.compute_units_consumed
+    );
+    assert!(
+        verified.compute_units_consumed < hashed.compute_units_consumed,
+        "stored provenance must cost less than the stored-bump hash path"
+    );
+
+    for mode in [14, 15] {
+        // An omitted optional never needs the account or its seed block.
+        let ix = Instruction::new_with_bytes(
+            program_id,
+            &[mode, 0],
+            vec![AccountMeta::new_readonly(authority, true)],
+        );
+        assert_eq!(
+            svm.process_instruction(&ix, &[(authority, wallet())])
+                .raw_result,
+            Ok(())
+        );
+        assert_eq!(
+            exercise(mode, stranger, bump, state.clone()).raw_result,
+            Err(InstructionError::InvalidSeeds)
+        );
+        assert_eq!(
+            exercise(mode, authority, bump ^ 1, state.clone()).raw_result,
+            Err(InstructionError::InvalidSeeds)
+        );
+        let mut foreign = state.clone();
+        foreign.owner = Pubkey::default();
+        assert!(exercise(mode, authority, bump, foreign).raw_result.is_err());
+        let mut invalid = state.clone();
+        invalid.data[4] ^= 1;
+        assert!(exercise(mode, authority, bump, invalid).raw_result.is_err());
+    }
+
+    // These malformed stored blocks violate the creation invariant. The
+    // provenance path must refuse them rather than grant access to state.
+    let mut wiped = state.clone();
+    wiped.data[56] = 0;
+    assert_eq!(
+        exercise(14, authority, bump, wiped).raw_result,
+        Err(InstructionError::InvalidSeeds)
+    );
+    let mut corrupted = state;
+    corrupted.data[24] ^= 1;
+    assert_eq!(
+        exercise(14, authority, bump, corrupted).raw_result,
+        Err(InstructionError::InvalidSeeds)
+    );
 }

@@ -206,6 +206,27 @@ with its `#[bump]` byte otherwise. `seeds::stored` and `bump = stored` say
 the same thing and still work. A layout that keeps neither is a compile
 error that says what to add.
 
+An optional `Option<Account<'info, T>>` follows the same rule when present.
+For a layout that declares its seeds, owner and layout validation precede
+the stored-seed comparison. When absent, the binder returns no bump and
+reads no seed bytes. The `#[bump]` fallback still hashes for layouts that
+do not declare their seeds. `seeds::stored` still requires this program's
+own typed layout and cannot be combined with a foreign owner or seed program.
+
+The bump of an optional PDA is an `Option<u8>` now. `ctx.bumps().referral`
+is `Some(bump)` when the account was passed and `None` when it was not. It
+used to be a `u8` derived from the seeds whether or not the account was
+there. Code that signs with it unwraps it where it already checks that the
+account is present:
+
+```rust
+if let (Some(referral), Some(bump)) = (&ctx.accounts.referral, ctx.bumps().referral) {
+    // seeds for a CPI signed by `referral` end with `&[bump]`
+}
+```
+
+Required PDAs are unchanged and stay a `u8`.
+
 `hopper::nostd_runtime!()` is the no-allocator and panic-handler pair in
 one line, compiled for the chain target only. `#[program]` no longer leaves
 dead-code warnings in a host build, so `#![allow(dead_code)]` can go.

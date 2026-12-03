@@ -419,7 +419,8 @@ mod tests {
             {"name":"Legacy","disc":4,"len":40},
             {"name":"Ambiguous","disc":5,"body_size":24}
         ]}"#,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(layouts[0].byte_size, Some(56));
         assert_eq!(layouts[1].byte_size, None);
         assert_eq!(layouts[2].byte_size, Some(9));

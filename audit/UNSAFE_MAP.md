@@ -171,7 +171,7 @@ with its code.
 | Site | Line | Kind | Justification | Tests |
 |---|---:|---|---|---|
 | `crates/hopper-builtins/src/lib.rs::bcmp#1` | 338 | pub unsafe fn | specific | VM only |
-| `crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1` | 7189 | pub unsafe fn | specific | through `expand` |
+| `crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1` | 7265 | pub unsafe fn | specific | through `expand` |
 | `crates/hopper-macros-proc/src/program.rs::?#1` | 559 | pub unsafe fn | specific | none |
 | `crates/hopper-macros-proc/src/program.rs::__hopper_exact_event_sink#1` | 1165 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-native/src/cpi.rs::invoke_unchecked#1` | 145 | pub unsafe fn | specific | through `invoke_signed` |
@@ -183,10 +183,10 @@ with its code.
 | `crates/hopper-runtime/src/cpi.rs::invoke_unchecked#1` | 70 | pub unsafe fn | specific | through `invoke_signed` |
 | `crates/hopper-runtime/src/cpi.rs::invoke_signed_unchecked#1` | 88 | pub unsafe fn | specific | through `invoke_signed` |
 | `crates/hopper-runtime/src/layout.rs::StoredSeeds#1` | 193 | pub unsafe trait | specific | none |
-| `crates/hopper-runtime/src/lib.rs::entrypoint#1` | 687 | pub unsafe fn | specific | through `expand_program` |
-| `crates/hopper-runtime/src/lib.rs::entrypoint#5` | 767 | pub unsafe fn | specific | through `expand_program` |
-| `crates/hopper-runtime/src/lib.rs::entrypoint#15` | 926 | pub unsafe fn | specific | through `expand_program` |
-| `crates/hopper-runtime/src/native_boundary.rs::entrypoint#1` | 227 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-runtime/src/lib.rs::entrypoint#1` | 693 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-runtime/src/lib.rs::entrypoint#5` | 773 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-runtime/src/lib.rs::entrypoint#15` | 932 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-runtime/src/native_boundary.rs::entrypoint#1` | 232 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-runtime/src/syscalls.rs::sol_log_data#1` | 69 | pub unsafe fn | specific | through `emit_event` |
 | `crates/hopper-runtime/src/syscalls.rs::sol_secp256k1_recover#1` | 158 | pub unsafe fn | specific | through `secp256k1_recover` |
 | `crates/hopper-runtime/src/syscalls.rs::sol_curve_validate_point#1` | 192 | pub unsafe fn | specific | through `based_try_find_program_address` |
@@ -219,9 +219,9 @@ with its code.
 | `crates/hopper-native/src/account_view.rs::owner#1` | 79 | pub unsafe fn | specific | none |
 | `crates/hopper-native/src/account_view.rs::segment_ref_unchecked#1` | 476 | pub unsafe fn | specific | 1 |
 | `crates/hopper-native/src/account_view.rs::segment_mut_unchecked#1` | 541 | pub unsafe fn | specific | 1 |
-| `crates/hopper-native/src/account_view.rs::resize_unchecked#1` | 674 | pub unsafe fn | specific | 1 |
-| `crates/hopper-native/src/account_view.rs::close_unchecked#1` | 743 | pub unsafe fn | specific | 1 |
-| `crates/hopper-native/src/account_view.rs::disc_unchecked#1` | 859 | pub unsafe fn | specific | through `project_mut` |
+| `crates/hopper-native/src/account_view.rs::resize_unchecked#1` | 694 | pub unsafe fn | specific | 1 |
+| `crates/hopper-native/src/account_view.rs::close_unchecked#1` | 763 | pub unsafe fn | specific | 1 |
+| `crates/hopper-native/src/account_view.rs::disc_unchecked#1` | 879 | pub unsafe fn | specific | through `project_mut` |
 | `crates/hopper-native/src/entrypoint.rs::process_entrypoint#1` | 39 | pub unsafe fn | specific | 1 |
 | `crates/hopper-native/src/entrypoint.rs::entrypoint#13` | 333 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-native/src/heap.rs::release_to#1` | 68 | pub unsafe fn | specific | 1 |

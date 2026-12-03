@@ -4,6 +4,11 @@ Hopper's devnet release lane is a transaction test and an artifact identity
 check. An executable program account alone is not enough evidence because it
 may contain an older build.
 
+Commit ids recorded on or before December 3, 2026 resolve under the tag
+`history-2026-12-03`. Seven commit messages on `main` were corrected that
+day, which gave the commits after them new ids. No tree changed, so a
+checkout of an old id and of its counterpart on `main` hold the same files.
+
 The lane uses only `https://api.devnet.solana.com` and requires the canonical
 devnet genesis hash. The example release-capture lanes require:
 
