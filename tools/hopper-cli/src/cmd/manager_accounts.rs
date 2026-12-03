@@ -226,14 +226,27 @@ fn parse_layouts(manifest_json: &str) -> Result<Vec<LayoutEntry>, String> {
         let disc = layout
             .get("disc")
             .and_then(|v| v.as_u64())
-            .ok_or_else(|| format!("layout `{name}` missing `disc`"))? as u8;
-        // Byte size may be reported as `body_size` plus a 16-byte
-        // header, or as a direct `len` field, depending on the
-        // schema version. Both branches cover the real shape.
-        let byte_size = layout.get("len").and_then(|v| v.as_u64()).or_else(|| {
-            let body = layout.get("body_size").and_then(|v| v.as_u64())?;
-            Some(body + 16)
-        });
+            .and_then(|value| u8::try_from(value).ok())
+            .ok_or_else(|| format!("layout `{name}` needs a u8 discriminator"))?;
+        // Current manifests distinguish the minimum fixed prefix from the
+        // variable tail. Filtering a dynamic account by totalSize would
+        // silently exclude grown accounts. Legacy len is an exact length.
+        let dynamic = layout
+            .get("hasDynamicTail")
+            .or_else(|| layout.get("has_dynamic_tail"))
+            .and_then(|v| v.as_bool());
+        let byte_size = if dynamic == Some(true) {
+            None
+        } else if dynamic == Some(false) {
+            layout
+                .get("totalSize")
+                .or_else(|| layout.get("total_size"))
+                .and_then(|v| v.as_u64())
+                .or_else(|| layout.get("len").and_then(|v| v.as_u64()))
+        } else {
+            // Do not treat an ambiguous body size as an exact account size.
+            layout.get("len").and_then(|v| v.as_u64())
+        };
         out.push(LayoutEntry {
             name,
             disc,
@@ -390,4 +403,28 @@ fn render_json(results: &BTreeMap<String, LayoutResult>) {
         serde_json::to_string_pretty(&serde_json::Value::Object(out))
             .unwrap_or_else(|_| "{}".into())
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn account_listing_filters_fixed_layouts_but_not_dynamic_tails() {
+        let layouts = parse_layouts(
+            r#"{"layouts":[
+            {"name":"Fixed","disc":1,"totalSize":56,"hasDynamicTail":false},
+            {"name":"Dynamic","disc":2,"totalSize":16,"hasDynamicTail":true},
+            {"name":"Compact","disc":3,"total_size":9,"has_dynamic_tail":false},
+            {"name":"Legacy","disc":4,"len":40},
+            {"name":"Ambiguous","disc":5,"body_size":24}
+        ]}"#,
+        ).unwrap();
+        assert_eq!(layouts[0].byte_size, Some(56));
+        assert_eq!(layouts[1].byte_size, None);
+        assert_eq!(layouts[2].byte_size, Some(9));
+        assert_eq!(layouts[3].byte_size, Some(40));
+        assert_eq!(layouts[4].byte_size, None);
+        assert!(parse_layouts(r#"{"layouts":[{"name":"Invalid","disc":257}]}"#).is_err());
+    }
 }

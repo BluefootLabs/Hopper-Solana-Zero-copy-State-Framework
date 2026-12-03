@@ -31,10 +31,18 @@ before dispatch.
 It does not meter compute: `compute_units_consumed` is always `0`,
 so use an SBF runtime for CU measurements.
 
-This is a direct host call, not a transactional Solana VM. Returned fixtures
-include writes made before an error; the harness does not roll those writes
-back or reproduce every CPI account-presence and runtime ownership rule. Use
-compiled SBF tests and devnet for transaction rollback and custody validation.
+The direct `process_instruction` path returns writes made before an error.
+For ordered host transaction tests, use `process_transaction` with a unique
+account table and `HostInstruction` values selecting indices into that table.
+Each call sees earlier successful changes. A returned error rolls back every
+snapshot and identifies the failing instruction. Repeated indices share an
+account. Invalid indices or duplicate table addresses are rejected before
+dispatch.
+
+This models host state transitions, not a full transactional Solana VM.
+It does not execute arbitrary SBF or validate transaction fees, signatures,
+custody, sibling introspection or all CPI rules. Use compiled SBF tests and
+devnet for runtime verification.
 
 Docs: <https://docs.rs/crate/hopper-svm>
 

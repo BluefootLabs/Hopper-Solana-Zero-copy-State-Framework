@@ -77,6 +77,24 @@ pub struct ProcessResult {
     pub compute_units_consumed: u64,
 }
 
+/// A host instruction selects ordered slots from a transaction account table.
+/// The table carries transaction-wide signer and writable privileges.
+pub struct HostInstruction<'a> {
+    pub program_id: Address,
+    pub account_indices: &'a [usize],
+    pub data: &'a [u8],
+    pub process: ProcessInstruction,
+}
+
+/// Result of an ordered host transaction. On a returned program error,
+/// resulting_accounts contains the original snapshots.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HostTransactionResult {
+    pub program_result: ProgramResult,
+    pub failed_instruction: Option<usize>,
+    pub resulting_accounts: Vec<AccountFixture>,
+}
+
 /// Minimal Hopper-owned execution harness.
 ///
 /// Duplicate account addresses share one backing record and effective
@@ -90,6 +108,60 @@ pub struct HopperSvm;
 impl HopperSvm {
     pub fn new() -> Self {
         Self
+    }
+
+    /// Run ordered direct host calls against a shared account table.
+    ///
+    /// This opt-in path commits snapshots only when every call returns Ok.
+    /// It models ordered state transitions and rollback on returned errors,
+    /// not transaction fees, signatures, custody, complete CPI execution,
+    /// sibling introspection or SBF compute. Panics still fail the test.
+    pub fn process_transaction(
+        &self,
+        accounts: &[AccountFixture],
+        instructions: &[HostInstruction<'_>],
+    ) -> HostTransactionResult {
+        // Reject ambiguous fixture state and invalid indices before dispatch.
+        if accounts.iter().enumerate().any(|(index, account)| {
+            accounts[..index]
+                .iter()
+                .any(|prior| prior.address == account.address)
+        }) || instructions.iter().any(|ix| {
+            ix.account_indices.iter().any(|&index| index >= accounts.len())
+        }) {
+            return HostTransactionResult {
+                program_result: Err(ProgramError::InvalidArgument),
+                failed_instruction: None,
+                resulting_accounts: accounts.to_vec(),
+            };
+        }
+
+        let mut working = accounts.to_vec();
+        for (index, ix) in instructions.iter().enumerate() {
+            let inputs: Vec<_> = ix
+                .account_indices
+                .iter()
+                .map(|&slot| working[slot].clone())
+                .collect();
+            let result = self.process_instruction(ix.program_id, ix.data, &inputs, ix.process);
+            if result.program_result.is_err() {
+                return HostTransactionResult {
+                    program_result: result.program_result,
+                    failed_instruction: Some(index),
+                    resulting_accounts: accounts.to_vec(),
+                };
+            }
+            // Repeated slots have equal canonical snapshots. Later calls
+            // see the state left by earlier calls at the same table index.
+            for (&slot, snapshot) in ix.account_indices.iter().zip(result.resulting_accounts) {
+                working[slot] = snapshot;
+            }
+        }
+        HostTransactionResult {
+            program_result: Ok(()),
+            failed_instruction: None,
+            resulting_accounts: working,
+        }
     }
 
     pub fn process_instruction(
@@ -333,6 +405,73 @@ mod tests {
         assert_eq!(result.resulting_accounts[0], result.resulting_accounts[2]);
         assert_eq!(result.resulting_accounts[0].data[0], 42);
         assert_eq!(result.resulting_accounts[1], distinct);
+    }
+
+    #[test]
+    fn host_transactions_commit_ordered_changes_or_roll_back_every_account() {
+        fn fail_after_write<'info>(
+            _program: &'info Address,
+            accounts: &'info [AccountView<'info>],
+            _data: &'info [u8],
+        ) -> ProgramResult {
+            accounts[0].set_lamports(99)?;
+            Err(ProgramError::InvalidArgument)
+        }
+        let program = Address::new_from_array([9; 32]);
+        let account =
+            AccountFixture::new(Address::new_from_array([1; 32]), program, 41, 8).writable();
+        let accounts = [account];
+        let steps = [
+            HostInstruction {
+                program_id: program,
+                account_indices: &[0],
+                data: &[],
+                process: ok_process,
+            },
+            HostInstruction {
+                program_id: program,
+                account_indices: &[0],
+                data: &[],
+                process: ok_process,
+            },
+            HostInstruction {
+                program_id: program,
+                account_indices: &[0],
+                data: &[],
+                process: fail_after_write,
+            },
+        ];
+        let svm = HopperSvm::new();
+        let committed = svm.process_transaction(&accounts, &steps[..2]);
+        assert_eq!(committed.program_result, Ok(()));
+        assert_eq!(committed.resulting_accounts[0].lamports, 43);
+        assert_eq!(committed.failed_instruction, None);
+        let rejected = svm.process_transaction(&accounts, &steps);
+        assert_eq!(rejected.program_result, Err(ProgramError::InvalidArgument));
+        assert_eq!(rejected.failed_instruction, Some(2));
+        assert_eq!(rejected.resulting_accounts, accounts);
+        let invalid = HostInstruction {
+            program_id: program,
+            account_indices: &[1],
+            data: &[],
+            process: |_, _, _| panic!("invalid fixture must not dispatch"),
+        };
+        let rejected = svm.process_transaction(&accounts, &[invalid]);
+        assert_eq!(rejected.program_result, Err(ProgramError::InvalidArgument));
+        assert_eq!(rejected.failed_instruction, None);
+        assert_eq!(rejected.resulting_accounts, accounts);
+    }
+
+    #[test]
+    fn host_transactions_reject_duplicate_table_keys() {
+        let program = Address::new_from_array([9; 32]);
+        let account =
+            AccountFixture::new(Address::new_from_array([1; 32]), program, 41, 8).writable();
+        let accounts = [account.clone(), account];
+        let result = HopperSvm::new().process_transaction(&accounts, &[]);
+        assert_eq!(result.program_result, Err(ProgramError::InvalidArgument));
+        assert_eq!(result.failed_instruction, None);
+        assert_eq!(result.resulting_accounts, accounts);
     }
 
     #[test]

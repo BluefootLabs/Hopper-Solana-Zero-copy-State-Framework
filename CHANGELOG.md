@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## 0.6.0 (unreleased): checked wire contracts
 
+- Native and runtime account views can append initialized data with one memory write, avoiding zero-fill followed by copy. Growth checks enforce the invocation reserve and the maximum account size. HopperSvm can run ordered host instructions with snapshot rollback on returned errors. Account listing reads fixed sizes from current manifests without excluding accounts with variable-length tails.
+
 - `hopper compile --emit kit` generates standalone Solana Kit 8 instruction builders from the same argument encoder as the legacy TypeScript SDK. It accepts native addresses and signers, keeps optional roles and remaining accounts, and builds, sizes and compares version 1 transaction plans with explicit resource limits. The legacy TypeScript output remains separate.
 
 - Safe `resize_raw` initializes growth under direct account mapping instead of updating only the serialized length. Optional PDA contexts retain the validated bump and skip bump collection for absent accounts. HopperSvm shares backing account data and borrow state across repeated addresses, combining signer and writable privileges and rejecting conflicting fixture state. The feature-gate reporter tracks upcoming deeper CPI nesting, modular exponentiation, secp256r1 and optimized associated token account gates.
