@@ -50,7 +50,7 @@ fn canonical_constant_matches_runtime_search_and_rejections() {
         assert_eq!(result.resulting_accounts, snapshot);
         result.compute_units_consumed
     };
-    for mode in (0..=6).chain([9, 10]) {
+    for mode in (0..=6).chain([9, 10, 11, 12]) {
         let cu = exercise(mode, canonical, bump, true);
         println!(
             "canonical PDA mode={mode}, CU={cu}, bump={bump}, address={canonical}, ELF bytes={}",
@@ -77,6 +77,13 @@ fn canonical_constant_matches_runtime_search_and_rejections() {
             "fixed bind mode {fixed_mode}: {fixed_cu} CU, runtime mode {runtime_mode}: {runtime_cu} CU"
         );
     }
+    let repeated = exercise(11, canonical, bump, true);
+    let fused = exercise(12, canonical, bump, true);
+    println!("composite repeated: {repeated} CU; fused: {fused} CU");
+    assert!(
+        fused < repeated,
+        "composite binding must cost less than a second canonical derivation"
+    );
 }
 
 #[test]
