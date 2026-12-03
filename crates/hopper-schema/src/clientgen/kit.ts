@@ -234,6 +234,7 @@ export function createV1Message(
   config: V1ResourceConfig,
 ) {
   if (!instructions.length) throw new Error("Supply at least one instruction");
+  if (instructions.length > 64) throw new RangeError("Version 1 supports at most 64 top-level instructions");
   for (const ix of instructions) {
     if (ix.programAddress === "ComputeBudget111111111111111111111111111111")
       throw new Error("Use the v1 resource config instead of ComputeBudget instructions");
@@ -263,6 +264,9 @@ export function prepareV1Transaction(
   const wire = getBase64EncodedWireTransaction(transaction);
   const compiled = getCompiledTransactionMessageDecoder().decode(transaction.messageBytes);
   if (compiled.version !== 1) throw new Error("Expected a compiled version 1 message");
+  // SIMD-0596 is still a proposal. Do not construct messages exceeding
+  // the current public-cluster address limit.
+  if (compiled.staticAccounts.length > 64) throw new RangeError("Version 1 supports at most 64 account addresses");
   const {numSignerAccounts: signers, numReadonlySignerAccounts: signedReads,
     numReadonlyNonSignerAccounts: unsignedReads} = compiled.header;
   const grants = compiled.staticAccounts.map((key, index) => ({
@@ -276,8 +280,9 @@ export function prepareV1Transaction(
 export interface V1EstimateOptions {
   priorityFeeLamports?: bigint;
   heapSize?: number;
-  /** Margin in basis points; 1,000 means 10 percent. */
+  /** Margin in basis points; 1,000 means 10 percent (default). */
   computeMarginBps?: number;
+  /** Extra loaded-data margin before rounding to 32 KiB pages (default 0). */
   loadedDataMarginBps?: number;
   commitment?: "processed" | "confirmed" | "finalized";
   minContextSlot?: bigint;
@@ -301,12 +306,14 @@ function checkedMargin(bps: number) {
 /** Size nonzero resource limits from measured usage and report clipped margins. */
 export function sizeV1ResourceLimits(
   unitsConsumed: number | bigint, loadedAccountsDataSize: number | bigint,
-  computeMarginBps = 1_000, loadedDataMarginBps = 1_000,
+  computeMarginBps = 1_000, loadedDataMarginBps = 0,
 ) {
   const units = measuredResource(unitsConsumed, 1_400_000, "compute units");
   const loaded = measuredResource(loadedAccountsDataSize, 64 * 1024 * 1024, "loaded account bytes");
   const paddedUnits = Math.max(1, Math.ceil(units * (10_000 + checkedMargin(computeMarginBps)) / 10_000));
-  const paddedLoaded = Math.max(1, Math.ceil(loaded * (10_000 + checkedMargin(loadedDataMarginBps)) / 10_000));
+  // The block cost model charges loaded account data in 32 KiB pages.
+  const page = 32 * 1024;
+  const paddedLoaded = page * Math.max(1, Math.ceil(loaded * (10_000 + checkedMargin(loadedDataMarginBps)) / (10_000 * page)));
   return {
     computeUnitLimit: Math.min(paddedUnits, 1_400_000),
     loadedAccountsDataSizeLimit: Math.min(paddedLoaded, 64 * 1024 * 1024),
@@ -331,7 +338,7 @@ export async function prepareEstimatedV1Transaction(
   const block = {...lifetime};
   const {priorityFeeLamports, heapSize, commitment = "confirmed", minContextSlot} = options;
   const computeMarginBps = checkedMargin(options.computeMarginBps ?? 1_000);
-  const loadedDataMarginBps = checkedMargin(options.loadedDataMarginBps ?? 1_000);
+  const loadedDataMarginBps = checkedMargin(options.loadedDataMarginBps ?? 0);
   const feeAndHeap = {
     ...(priorityFeeLamports === undefined ? {} : {priorityFeeLamports}),
     ...(heapSize === undefined ? {} : {heapSize}),

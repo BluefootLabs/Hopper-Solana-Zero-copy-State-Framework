@@ -301,6 +301,10 @@ send. Simulated outcomes are slot-specific.
 Use `prepareEstimatedV1Transaction(rpc, payer, lifetime, instructions)` to
 measure compute and loaded account data with the maximum resource limits,
 apply configurable margins, then simulate the exact resource-limited message.
+The compute margin defaults to 10 percent. Loaded data rounds up to 32 KiB
+pages, the block cost model's unit of accounting, with an optional additional
+margin. The builder enforces the current 64-address and 64-instruction v1
+limits; SIMD-0596's proposed 96-address limit is not active.
 The returned `wire` is unsigned, and the returned `config`, measured usage
 and verification slot describe that message. It does not send or sign. A
 rejection or missing resource measurement stops preparation. Priority fees

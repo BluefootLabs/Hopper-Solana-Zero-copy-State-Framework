@@ -30,10 +30,14 @@ await assert.rejects(resolveKitAccounts(program,{}, {}, [
 ],[]), /Cyclic PDA/);
 
 assert.deepEqual(sizeV1ResourceLimits(100n,1024), {
-  computeUnitLimit:110,loadedAccountsDataSizeLimit:1127,
+  computeUnitLimit:110,loadedAccountsDataSizeLimit:32768,
   computeMarginClamped:false,loadedDataMarginClamped:false,
 });
 assert.equal(sizeV1ResourceLimits(1_400_000,64*1024*1024).computeMarginClamped,true);
+assert.equal(sizeV1ResourceLimits(100,32768).loadedAccountsDataSizeLimit,32768);
+assert.equal(sizeV1ResourceLimits(100,32769).loadedAccountsDataSizeLimit,65536);
+assert.equal(sizeV1ResourceLimits(100,32768,0,1000).loadedAccountsDataSizeLimit,65536);
+assert.equal(sizeV1ResourceLimits(100,64*1024*1024,0,1000).loadedDataMarginClamped,true);
 assert.throws(()=>sizeV1ResourceLimits(-1,0),/Invalid simulation/);
 
 const simulationCalls = [];
