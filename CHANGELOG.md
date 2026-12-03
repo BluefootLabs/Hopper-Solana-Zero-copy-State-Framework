@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## 0.6.0 (unreleased): checked wire contracts
 
+- The Kit target includes shared account decoders and layout assertions. Both TypeScript targets recognize named Hopper wire integers, booleans and addresses as their underlying primitive types; headered account assertions verify the discriminator and version as well as the fingerprint.
+
 - Native and runtime account views can append initialized data with one memory write, avoiding zero-fill followed by copy. Growth checks enforce the invocation reserve and the maximum account size. HopperSvm can run ordered host instructions with snapshot rollback on returned errors. Account listing reads fixed sizes from current manifests without excluding accounts with variable-length tails.
 
 - `hopper compile --emit kit` generates standalone Solana Kit 8 instruction builders from the same argument encoder as the legacy TypeScript SDK. It accepts native addresses and signers, keeps optional roles and remaining accounts, and builds, sizes and compares version 1 transaction plans with explicit resource limits. The legacy TypeScript output remains separate.
