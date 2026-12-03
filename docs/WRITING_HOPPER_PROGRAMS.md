@@ -143,13 +143,29 @@ UncheckedAccount
 
 Keep handlers boring: validate authority, load typed state, mutate, return.
 
-Two mutable roles in one context (`from` and `to`, an offer and its vault)
-are two different accounts by contract: `bind` refuses a transaction that
-passes one account for both with `ERR_ALIASED_MUTABLE_ACCOUNTS`
-(`Custom(0xB002)`), one record-pointer compare per pair, before any other
-check runs. When one account legitimately plays two roles, declare it with
-`dup = other_field` on the second field; that pair is then required to
-alias and is left out of the check. Optional slots never take part.
+Two direct mutable roles in one context (`from` and `to`, an offer and
+its vault) are two different accounts by contract. The binder checks
+their loader-record identity before running the field validators. An
+undeclared alias is refused with `ERR_ALIASED_MUTABLE_ACCOUNTS`
+(`Custom(0xB002)`). Optional mutable roles participate when present.
+Omitted trailing slots and program-id fillers do not count as aliases;
+the presence check for a pair runs only if the identity check fails.
+When one account legitimately plays two roles, declare it with
+`dup = other_field` on the second field. That pair is left out of the
+distinctness check and must alias when the declared duplicate is present.
+
+Two roles pinned to different compile-time addresses need no independent
+alias comparison. This applies to absolute `::hopper::address!("..")`
+literals and canonical PDAs with literal seeds and a constant seed program.
+The compiler compares the derived address values, not the seed spelling.
+The individual field validators still check their addresses, so a
+duplicate passed to statically disjoint roles fails an address constraint
+instead of the alias guard. Equal fixed addresses retain the alias guard.
+Other expressions keep the runtime check.
+
+These checks are local to each context; a composite's leaves are checked
+inside that composite. Declare separate cross-context constraints if
+your instruction requires distinct accounts across composite boundaries.
 
 ## Seeds On The Account
 
