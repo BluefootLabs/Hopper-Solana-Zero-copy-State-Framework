@@ -68,6 +68,7 @@ mod sbf {
     hopper::program_entrypoint!(super::process_instruction, 3);
 }
 
+#[cfg(not(feature = "single-pda-size"))]
 pub fn process_instruction<'info>(
     program_id: &'info Address,
     accounts: &'info [AccountView<'info>],
@@ -142,6 +143,32 @@ pub fn process_instruction<'info>(
         _ => return Err(ProgramError::InvalidInstructionData),
     };
     if supplied_bump != canonical_bump {
+        return Err(ProgramError::InvalidSeeds);
+    }
+    Ok(())
+}
+
+// The two isolated builds differ only in the generated PDA binder. Keep
+// instruction decoding, account type, owner/layout validation and refusal
+// semantics identical so the ELF size includes the actual cost of each path.
+#[cfg(feature = "single-pda-size")]
+pub fn process_instruction<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    data: &'info [u8],
+) -> ProgramResult {
+    if *program_id != ID {
+        return Err(ProgramError::IncorrectProgramId);
+    }
+    let &[5, supplied_bump] = data else {
+        return Err(ProgramError::InvalidInstructionData);
+    };
+    let mut context = Context::new(program_id, accounts, data);
+    #[cfg(feature = "fixed-pda-size")]
+    let validated_bump = TypedFixedInferred::bind(&mut context)?.bumps().config;
+    #[cfg(not(feature = "fixed-pda-size"))]
+    let validated_bump = TypedInferred::bind(&mut context)?.bumps().config;
+    if supplied_bump != validated_bump {
         return Err(ProgramError::InvalidSeeds);
     }
     Ok(())
