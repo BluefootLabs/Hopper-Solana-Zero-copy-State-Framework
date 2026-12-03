@@ -463,6 +463,37 @@ mod tests {
     }
 
     #[test]
+    fn initialized_append_requires_authority_over_new_bytes() {
+        use hopper_runtime::write_policy::{
+            try_install_ambient_gate_with_args, WritePolicy, WriteRange,
+        };
+
+        fn append<'info>(
+            _program: &'info Address,
+            accounts: &'info [AccountView<'info>],
+            data: &'info [u8],
+        ) -> ProgramResult {
+            static FIXED: WritePolicy = WritePolicy::new(&[WriteRange::new(0, 0, 8)]);
+            static TAIL: WritePolicy = WritePolicy::new(&[WriteRange::tail_from(0, 8)]);
+            let policy = if data == [0] { &FIXED } else { &TAIL };
+            let _gate = try_install_ambient_gate_with_args(accounts, policy, &[])?;
+            accounts[0].append_data(&[7; 4])
+        }
+
+        let program = Address::new_from_array([9; 32]);
+        let account =
+            AccountFixture::new(Address::new_from_array([1; 32]), program, 41, 8).writable();
+        let svm = HopperSvm::new();
+        let rejected = svm.process_instruction(program, &[0], &[account.clone()], append);
+        assert!(rejected.program_result.is_err());
+        assert_eq!(rejected.resulting_accounts, [account.clone()]);
+
+        let allowed = svm.process_instruction(program, &[1], &[account], append);
+        assert_eq!(allowed.program_result, Ok(()));
+        assert_eq!(allowed.resulting_accounts[0].data, [0, 0, 0, 0, 0, 0, 0, 0, 7, 7, 7, 7]);
+    }
+
+    #[test]
     fn host_transactions_reject_duplicate_table_keys() {
         let program = Address::new_from_array([9; 32]);
         let account =
