@@ -3,9 +3,9 @@
 
 use hopper::prelude::{AccountView, Address, Context, ProgramError, ProgramResult};
 
-hopper::declare_id!("8RJxAyfAMnpb5ghwA4comPDJw6KqbDmZ28LDZHcccaVH");
+hopper::declare_id!("EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE");
 pub const CONFIG: (Address, u8) = hopper::canonical_pda!(
-    "8RJxAyfAMnpb5ghwA4comPDJw6KqbDmZ28LDZHcccaVH",
+    "EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE",
     [b"config", b"v1"]
 );
 

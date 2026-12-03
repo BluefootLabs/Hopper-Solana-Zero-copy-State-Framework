@@ -9,8 +9,9 @@ use solana_pubkey::Pubkey;
 #[path = "../../../typed-calls/client/src/state.rs"]
 mod state;
 
-/// The address the client's `declare_program!` names for the desk.
-const DESK: Pubkey = Pubkey::new_from_array([0xd5; 32]);
+/// The address the client's `declare_program!` names for the desk. The desk
+/// is deployed there on devnet, so the same client binary runs on both.
+const DESK: Pubkey = Pubkey::from_str_const("AiBfWkJ5frntMhX8GqH8Ca1WdvtzobbfNBvuDtDac5Z3");
 
 struct Harness {
     svm: Mollusk,
@@ -179,6 +180,59 @@ fn a_held_account_is_lent_to_the_call() {
         "two calls over a held account: {} CU",
         result.compute_units_consumed
     );
+}
+
+/// The ledger the program creates for itself is the account `held` lends:
+/// what a deployment on a live cluster does, where nothing can hand the
+/// program an account that is already its own.
+#[test]
+#[ignore = "requires compiled typed-calls fixtures"]
+fn the_program_opens_the_ledger_it_then_lends() {
+    let h = Harness::new();
+    let payer = Pubkey::new_unique();
+    let ledger_key = Pubkey::new_unique();
+    let (system, system_account) = mollusk_svm::program::keyed_account_for_system_program();
+    let opened = h.svm.process_instruction(
+        &Instruction::new_with_bytes(
+            h.client,
+            &[13],
+            vec![
+                AccountMeta::new(payer, true),
+                AccountMeta::new(ledger_key, true),
+                AccountMeta::new_readonly(system, false),
+            ],
+        ),
+        &[
+            (payer, Account::new(10_000_000, 0, &system)),
+            (ledger_key, Account::default()),
+            (system, system_account),
+        ],
+    );
+    assert_eq!(opened.raw_result, Ok(()));
+    let ledger = opened.get_account(&ledger_key).unwrap().clone();
+    assert_eq!(ledger.owner, h.client);
+    assert_eq!(ledger.data.len(), state::Ledger::LEN);
+    let mut expected = vec![0u8; state::Ledger::LEN];
+    state::Ledger::write_init_header(&mut expected).unwrap();
+    assert_eq!(ledger.data, expected);
+
+    let mut data = vec![6];
+    data.extend_from_slice(&10u64.to_le_bytes());
+    let result = h.svm.process_instruction(
+        &Instruction::new_with_bytes(
+            h.client,
+            &data,
+            vec![
+                AccountMeta::new(ledger_key, false),
+                AccountMeta::new_readonly(DESK, false),
+            ],
+        ),
+        &[(ledger_key, ledger.clone()), (DESK, h.program.clone())],
+    );
+    assert_eq!(result.raw_result, Ok(()));
+    assert_eq!(result.return_data, (30u64 + ledger.lamports).to_le_bytes());
+    let after = result.get_account(&ledger_key).unwrap();
+    assert_eq!(after.data[state::Ledger::LEN - 8..], 30u64.to_le_bytes());
 }
 
 #[test]
