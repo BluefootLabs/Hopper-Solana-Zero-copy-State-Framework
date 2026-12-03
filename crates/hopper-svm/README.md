@@ -22,7 +22,13 @@ assert!(result.program_result.is_ok());
 ```
 
 `ProcessResult` returns the program result and the post-execution account
-fixtures. It does not meter compute: `compute_units_consumed` is always `0`,
+fixtures. Repeated addresses share a single backing account, borrow state,
+and the union of signer and writable privileges. Results preserve input slot
+order, with identical snapshots for aliases. Conflicting initial owner, data,
+lamports or executable state for one address returns `InvalidArgument`
+before dispatch.
+
+It does not meter compute: `compute_units_consumed` is always `0`,
 so use an SBF runtime for CU measurements.
 
 This is a direct host call, not a transactional Solana VM. Returned fixtures

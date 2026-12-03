@@ -13,13 +13,20 @@ pub const SIMD_0449_GATE: &str = "ptr9umikaeAS7ZBBp2fsfRhie16F1V2jCKA2y6gXNAK";
 const FEATURE_PROGRAM: &str = "Feature111111111111111111111111111111111111";
 
 /// Keys checked against Agave c17c5962 on 2026-09-23, and SIMD-0312 against
-/// Agave 0acf5a6d on 2026-11-30. A source entry or proposal status alone does
-/// not establish activation on a cluster.
+/// Agave 0acf5a6d on 2026-11-30. SIMD-0268 is listed in Solana's CPI nesting
+/// upgrade guide; SIMD-0529, SIMD-0565 and SIMD-0567 are listed in Anza's
+/// 2026-12-02 feature-gate schedule. A source entry or proposal status alone
+/// does not establish activation on a cluster.
 pub const KNOWN_GATES: &[(&str, &str, &str)] = &[
     (
         "SIMD-0312",
         "6sPDzwyARRExKH52LECxcGoqziH8G7SZofwuxi8Ja331",
         "CreateAccountAllowPrefund, the System instruction `init` uses",
+    ),
+    (
+        "SIMD-0268",
+        "6TkHkRmP7JZy1fdM6fg5uXn76wChQBWGokHBJzrLB3mj",
+        "raise maximum CPI nesting depth from four to eight",
     ),
     ("SIMD-0321", SIMD_0321_GATE, "r2 instruction-data pointer"),
     ("SIMD-0339", SIMD_0339_GATE, "CPI account-info limit of 255"),
@@ -53,6 +60,21 @@ pub const KNOWN_GATES: &[(&str, &str, &str)] = &[
         "SIMD-0512",
         "s512oDwgx8hjMnaQjXfqqrZroVj4HvC6TkN3iSSWXCh",
         "SHA-512 syscall",
+    ),
+    (
+        "SIMD-0529",
+        "expHkkpN92z71GU7EwB7AXCy8Mz4kzDJFpGY1dZV9A7",
+        "big integer modular exponentiation syscall",
+    ),
+    (
+        "SIMD-0565",
+        "SeRjtX7Abiq5hQYbzdCny266oveDseHZh9tnrs2cdVC",
+        "secp256r1 syscalls",
+    ),
+    (
+        "SIMD-0567",
+        "pata6uFabFDejC1U7rpmFj9s1FhmiPyWk6D51U1ksx3",
+        "compute-optimized associated token account program",
     ),
     (
         "SIMD-0049",
