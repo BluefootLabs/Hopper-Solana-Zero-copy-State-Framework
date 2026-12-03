@@ -1607,8 +1607,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         // Retain the exact value checked by validation. Besides avoiding a
         // second search/read, this prevents an explicit bump expression from
         // being evaluated again with a different result during bind.
-        let fuse_bump = !is_optional
-            && (cf.attr.seeds_fn.is_some() || (cf.attr.seeds.is_some() && cf.attr.bump.is_some()));
+        let fuse_bump =
+            cf.attr.seeds_fn.is_some() || (cf.attr.seeds.is_some() && cf.attr.bump.is_some());
+        let bump_entry_start = bump_entries.len();
         let fused_validate_fn = format_ident!("__hopper_validate_{}_and_bump", field_name);
         let bound_bump = format_ident!("__hopper_validated_bump_{}", field_name);
         if fuse_bump {
@@ -2598,9 +2599,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
 
             // Build the derive expression used by the generated Bumps
             // struct gatherer. Stored bumps read the user-supplied byte
-            // straight from scope. Direct, required fields replace this
-            // expression with the retained validator result at bind.
-            // Optional fields and composite hooks still use this derivation.
+            // straight from scope. Direct fields use the retained validator
+            // result at bind. Composite hooks still use this derivation,
+            // with the presence gate applied below for optional fields.
             let bump_gather_expr: TokenStream = match bump {
                 BumpSpec::Stored(bump_expr) => {
                     let gather_binds = sibling_binds(&[quote! { #bump_expr }], &ctx_ref);
@@ -3549,27 +3550,52 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         // runs the exact token-for-token checks the required form
         // emits. One address compare is the entire cost of absence.
         //
-        // Bind-time bookkeeping deliberately stays OUTSIDE the gate:
-        // the slot still counts toward ACCOUNT_COUNT, a declared `mut`
-        // still publishes its (static) strict_writes WriteRange and
-        // lamport-set entry, and `seeds = ...` bump gathering still
-        // derives from the seed exprs (a pure computation that never
-        // touches the account).
+        // Static slot and write-policy bookkeeping stays outside the gate.
+        // A bump is not static: gathering it may read the account or run
+        // a derivation. Direct bind retains the validated value; composite
+        // gather hooks apply the same presence test before gathering.
         if is_optional && !field_checks.is_empty() {
             let gated = ::core::mem::take(&mut field_checks);
             // A slot that is not passed at all (a trailing optional an
             // older client omitted) is absent too: the count check above
             // only demanded the required prefix.
-            field_checks.push(quote! {
-                match ctx.account(#slot) {
-                    ::core::result::Result::Ok(__hopper_optional)
-                        if __hopper_optional.address() != ctx.program_id() =>
-                    {
-                        #(#gated)*
+            if fuse_bump {
+                field_checks.push(quote! {
+                    let __hopper_validated_bump: u8 = match ctx.account(#slot) {
+                        ::core::result::Result::Ok(__hopper_optional)
+                            if __hopper_optional.address() != ctx.program_id() =>
+                        {
+                            #(#gated)*
+                            __hopper_validated_bump
+                        }
+                        _ => 0u8,
+                    };
+                });
+            } else {
+                field_checks.push(quote! {
+                    match ctx.account(#slot) {
+                        ::core::result::Result::Ok(__hopper_optional)
+                            if __hopper_optional.address() != ctx.program_id() =>
+                        {
+                            #(#gated)*
+                        }
+                        _ => {}
                     }
-                    _ => {}
-                }
-            });
+                });
+            }
+            for (_, expr) in &mut bump_entries[bump_entry_start..] {
+                let present = expr.clone();
+                *expr = quote! {
+                    match ctx.account(#slot) {
+                        ::core::result::Result::Ok(__hopper_optional)
+                            if __hopper_optional.address() != ctx.program_id() =>
+                        {
+                            #present
+                        }
+                        _ => 0u8,
+                    }
+                };
+            }
             check_descriptions.insert(
                 desc_start,
                 format!(
@@ -5623,8 +5649,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
 
     // ── bind()'s validation entry ──────────────────────────────────────
     //
-    // Contexts with event authority or direct required inferred PDAs retain
-    // the bump returned by validation. Bind runs the same field checks in
+    // Contexts with event authority or direct PDA fields retain the bump
+    // returned by validation (zero for absence). Bind runs the same checks in
     // the same order and gathers those locals without another derivation.
     // Standalone validation still performs every check and discards the bump.
     let has_event_authority = ctx_fields
@@ -12281,7 +12307,7 @@ mod instruction_arg_tests {
             "match ctx . account (__HOPPER_BASE + 1usize) { :: core :: result :: Result :: ",
             "Ok (__hopper_optional) if __hopper_optional . address () != ctx . program_id () =>"
         );
-        let w = fn_window(&s, "validate_referral");
+        let w = fn_window(&s, "__hopper_validate_referral_and_bump");
         let gate_at = w
             .find(gate)
             .unwrap_or_else(|| panic!("optional validator missing the presence gate: {w}"));
@@ -12326,12 +12352,16 @@ mod instruction_arg_tests {
             );
         }
 
-        // The PDA bump is still gathered for the Bumps struct (a pure
-        // seed-derivation that never touches the account, so it stays
-        // outside the gate), and the docs const names the skip contract.
+        // Direct binding consumes the bump returned by the validator.
+        // Composite binding must gate its separate gather as well.
         assert!(
-            s.contains("__hopper_bumps . referral ="),
-            "optional PDA fields still gather their bump: {s}"
+            s.contains("__hopper_bumps . referral = __hopper_validated_bump_referral"),
+            "optional PDA fields must retain the validated bump: {s}"
+        );
+        let gather = fn_window(&s, "__hopper_gather_bumps_at");
+        assert!(
+            gather.contains(gate) && gather.contains("_ => 0u8"),
+            "composite bump gathering must skip an absent PDA: {gather}"
         );
         assert!(
             s.contains("is optional: when the slot carries"),

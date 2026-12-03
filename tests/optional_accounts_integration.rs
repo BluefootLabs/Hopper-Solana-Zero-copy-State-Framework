@@ -630,3 +630,81 @@ fn optional_slots_still_count_and_schema_publishes_optionality() {
         .iter()
         .all(|c| !c.contains("is optional")));
 }
+
+/// A stored bump belongs to a present account. An absent optional must not
+/// read its placeholder or attempt to gather a bump from a missing slot.
+#[derive(Clone, Copy)]
+#[repr(C)]
+#[hopper::state(disc = 62, version = 1)]
+pub struct OptionalPdaState {
+    #[bump]
+    pub bump: u8,
+}
+
+#[derive(hopper::Accounts)]
+pub struct OptionalPda<'info> {
+    pub authority: Signer<'info>,
+    #[account(seeds = [b"optional"], bump = stored)]
+    pub referral: Option<Account<'info, OptionalPdaState>>,
+}
+
+fn optional_pda_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    instruction_data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, instruction_data);
+    let bound = OptionalPda::bind(&mut ctx)?;
+    match instruction_data {
+        [0] => {
+            assert!(bound.accounts.referral.is_none());
+            assert_eq!(bound.bumps().referral, 0);
+        }
+        [1, bump] => {
+            assert!(bound.accounts.referral.is_some());
+            assert_eq!(bound.bumps().referral, *bump);
+        }
+        _ => return Err(ProgramError::InvalidInstructionData),
+    }
+    Ok(())
+}
+
+#[test]
+fn optional_stored_bump_is_gathered_only_for_a_present_pda() {
+    let svm = HopperSvm::new();
+    let authority = signer_fixture(0x71);
+    for fixtures in [
+        vec![authority.clone()],
+        vec![authority.clone(), absent_fixture()],
+    ] {
+        let result = svm.process_instruction(PROGRAM_ID, &[0], &fixtures, optional_pda_handler);
+        assert_eq!(result.program_result, Ok(()));
+        assert_eq!(result.resulting_accounts, fixtures);
+    }
+    let (address, bump) = hopper::pda::find_program_address(&[b"optional"], &PROGRAM_ID);
+    let mut bytes = vec![0; OptionalPdaState::LEN];
+    write_header(
+        &mut bytes,
+        OptionalPdaState::DISC,
+        OptionalPdaState::VERSION,
+        &OptionalPdaState::LAYOUT_ID,
+    )
+    .unwrap();
+    bytes[HEADER_LEN] = bump;
+    let mut pda = AccountFixture::with_data(address, PROGRAM_ID, 1_000_000, bytes);
+    let result = svm.process_instruction(
+        PROGRAM_ID,
+        &[1, bump],
+        &[authority.clone(), pda.clone()],
+        optional_pda_handler,
+    );
+    assert_eq!(result.program_result, Ok(()));
+    pda.address = Address::new_from_array([0x72; 32]);
+    let result = svm.process_instruction(
+        PROGRAM_ID,
+        &[1, bump],
+        &[authority, pda],
+        optional_pda_handler,
+    );
+    assert!(result.program_result.is_err());
+}

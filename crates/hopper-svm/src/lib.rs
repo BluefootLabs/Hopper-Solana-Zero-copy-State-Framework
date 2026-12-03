@@ -7,7 +7,7 @@
 //! external validator harness.
 
 use hopper_native::{raw_account::RuntimeAccount, AccountView as NativeAccountView};
-use hopper_runtime::{AccountView, Address, ProgramResult};
+use hopper_runtime::{AccountView, Address, ProgramError, ProgramResult};
 use std::sync::Mutex;
 
 static PROCESS_LOCK: Mutex<()> = Mutex::new(());
@@ -79,6 +79,8 @@ pub struct ProcessResult {
 
 /// Minimal Hopper-owned execution harness.
 ///
+/// Duplicate account addresses share one backing record and effective
+/// privileges. Conflicting initial state for the same address is rejected.
 /// Direct host invocation, without transaction rollback or complete Solana
 /// runtime/CPI validation. Returned fixtures include writes preceding an error.
 /// Use a compiled SBF runtime to test custody, rollback, and compute costs.
@@ -100,16 +102,53 @@ impl HopperSvm {
         let _guard = PROCESS_LOCK
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let mut backing: Vec<BackingAccount> = accounts.iter().map(BackingAccount::new).collect();
+        let mut canonical: Vec<CanonicalAccount<'_>> = Vec::new();
+        let mut slots = Vec::with_capacity(accounts.len());
+        for fixture in accounts {
+            if let Some(index) = canonical
+                .iter()
+                .position(|account| account.fixture.address == fixture.address)
+            {
+                let existing = &mut canonical[index];
+                if existing.fixture.owner != fixture.owner
+                    || existing.fixture.lamports != fixture.lamports
+                    || existing.fixture.data != fixture.data
+                    || existing.fixture.executable != fixture.executable
+                {
+                    return ProcessResult {
+                        program_result: Err(ProgramError::InvalidArgument),
+                        resulting_accounts: accounts.to_vec(),
+                        compute_units_consumed: 0,
+                    };
+                }
+                existing.is_signer |= fixture.is_signer;
+                existing.is_writable |= fixture.is_writable;
+                slots.push(index);
+            } else {
+                slots.push(canonical.len());
+                canonical.push(CanonicalAccount {
+                    fixture,
+                    is_signer: fixture.is_signer,
+                    is_writable: fixture.is_writable,
+                });
+            }
+        }
+        let mut backing: Vec<BackingAccount> = canonical
+            .iter()
+            .map(|account| {
+                BackingAccount::new(account.fixture, account.is_signer, account.is_writable)
+            })
+            .collect();
         let program_result = {
-            let native_views: Vec<NativeAccountView<'_>> = backing
-                .iter_mut()
-                .map(|account| {
-                    // SAFETY: Each `BackingAccount` begins with an initialized,
-                    // u64-aligned `RuntimeAccount` followed by its data and
-                    // realloc headroom. The distinct mutable iteration keeps
-                    // the views disjoint, and `backing` outlives every view.
-                    unsafe { NativeAccountView::new_unchecked(account.raw_mut()) }
+            let pointers: Vec<_> = backing.iter_mut().map(BackingAccount::raw_mut).collect();
+            let native_views: Vec<NativeAccountView<'_>> = slots
+                .iter()
+                .map(|&index| {
+                    // SAFETY: Each pointer names an initialized, aligned record
+                    // followed by data and realloc headroom. Backing buffers
+                    // outlive the views. Duplicate slots intentionally use
+                    // the same record, including its shared borrow byte.
+                    unsafe { NativeAccountView::new_unchecked(pointers[index]) }
                 })
                 .collect();
             // SAFETY: Hopper's runtime `AccountView` is layout-checked as
@@ -122,10 +161,19 @@ impl HopperSvm {
 
         ProcessResult {
             program_result,
-            resulting_accounts: backing.iter().map(BackingAccount::to_fixture).collect(),
+            resulting_accounts: slots
+                .iter()
+                .map(|&index| backing[index].to_fixture())
+                .collect(),
             compute_units_consumed: 0,
         }
     }
+}
+
+struct CanonicalAccount<'a> {
+    fixture: &'a AccountFixture,
+    is_signer: bool,
+    is_writable: bool,
 }
 
 struct BackingAccount {
@@ -133,7 +181,7 @@ struct BackingAccount {
 }
 
 impl BackingAccount {
-    fn new(account: &AccountFixture) -> Self {
+    fn new(account: &AccountFixture, is_signer: bool, is_writable: bool) -> Self {
         // Reserve `MAX_PERMITTED_DATA_INCREASE` bytes of realloc headroom
         // after the account's initial data, mirroring the real BPF loader's
         // input buffer layout (see `hopper_native::lazy::non_dup_stride`,
@@ -159,8 +207,8 @@ impl BackingAccount {
             let raw = backing.raw_mut();
             raw.write(RuntimeAccount {
                 borrow_state: hopper_native::NOT_BORROWED,
-                is_signer: account.is_signer as u8,
-                is_writable: account.is_writable as u8,
+                is_signer: is_signer as u8,
+                is_writable: is_writable as u8,
                 executable: account.executable as u8,
                 // Zero, as the loader writes it: the entry-time length is
                 // recorded the first time the length can change.
@@ -241,5 +289,66 @@ mod tests {
         let result = HopperSvm::new().process_instruction(program_id, &[], &[account], ok_process);
         assert!(result.program_result.is_ok());
         assert_eq!(result.resulting_accounts[0].lamports, 42);
+    }
+
+    #[test]
+    fn duplicate_slots_share_state_privileges_and_borrows() {
+        fn process<'info>(
+            _program: &'info Address,
+            accounts: &'info [AccountView<'info>],
+            _data: &'info [u8],
+        ) -> ProgramResult {
+            assert!(accounts[0].is_signer() && accounts[2].is_signer());
+            assert!(accounts[0].is_writable() && accounts[2].is_writable());
+            let mut bytes = accounts[0].try_borrow_mut()?;
+            bytes[0] = 42;
+            assert!(matches!(
+                accounts[2].try_borrow(),
+                Err(ProgramError::AccountBorrowFailed)
+            ));
+            assert_eq!(
+                accounts[2].resize(16),
+                Err(ProgramError::AccountBorrowFailed)
+            );
+            drop(bytes);
+            assert_eq!(accounts[2].data_byte(0)?, 42);
+            accounts[2].resize_raw(16)?;
+            assert_eq!(accounts[0].data_len(), 16);
+            assert_eq!(accounts[1].data_len(), 8);
+            assert_eq!(&accounts[0].try_borrow()?[8..], &[0; 8]);
+            Ok(())
+        }
+
+        let program = Address::new_from_array([9; 32]);
+        let first = AccountFixture::new(Address::new_from_array([1; 32]), program, 41, 8);
+        let distinct = AccountFixture::new(Address::new_from_array([2; 32]), program, 42, 8);
+        let alias = first.clone().signer().writable();
+        let result = HopperSvm::new().process_instruction(
+            program,
+            &[],
+            &[first, distinct.clone(), alias],
+            process,
+        );
+        assert_eq!(result.program_result, Ok(()));
+        assert_eq!(result.resulting_accounts[0], result.resulting_accounts[2]);
+        assert_eq!(result.resulting_accounts[0].data[0], 42);
+        assert_eq!(result.resulting_accounts[1], distinct);
+    }
+
+    #[test]
+    fn conflicting_duplicate_fixtures_are_rejected_before_dispatch() {
+        let program = Address::new_from_array([9; 32]);
+        let first = AccountFixture::new(Address::new_from_array([1; 32]), program, 41, 8);
+        let mut second = first.clone();
+        second.data[0] = 1;
+        let accounts = [first, second];
+        let result = HopperSvm::new().process_instruction(
+            program,
+            &[],
+            &accounts,
+            |_, _, _| panic!("conflicting fixtures must not reach dispatch"),
+        );
+        assert_eq!(result.program_result, Err(ProgramError::InvalidArgument));
+        assert_eq!(result.resulting_accounts, accounts);
     }
 }

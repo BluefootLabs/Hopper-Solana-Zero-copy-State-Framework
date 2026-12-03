@@ -1827,9 +1827,8 @@ impl<'info> AccountView<'info> {
 
     /// Resize the account data, zeroing any newly exposed region on growth.
     ///
-    /// See [`hopper_native::AccountView::resize`] for why zero-on-growth
-    /// is the safe default. Use [`resize_raw`](Self::resize_raw) for the
-    /// hot path when the caller overwrites the grown region in full.
+    /// See [`hopper_native::AccountView::resize`] for the initialization
+    /// requirement under direct account mapping.
     #[inline]
     pub fn resize(&self, new_len: usize) -> ProgramResult {
         // Ambient gate: a data-length transition on a gated instruction is
@@ -1842,7 +1841,8 @@ impl<'info> AccountView<'info> {
         native_boundary::resize(self.backend(), new_len)
     }
 
-    /// Resize the account data without zero-filling the grown region.
+    /// Resize with initialized growth, like [`resize`](Self::resize).
+    /// The legacy raw spelling retains the same transition and borrow checks.
     #[inline]
     pub fn resize_raw(&self, new_len: usize) -> ProgramResult {
         // Same transition gate as [`resize`](Self::resize).
@@ -2030,7 +2030,9 @@ impl<'info> AccountView<'info> {
     ///
     /// # Safety
     ///
-    /// The caller must guarantee the new length is within the permitted increase.
+    /// The account must be writable, unborrowed, and the new length within
+    /// the permitted increase. Newly exposed bytes must be written before
+    /// any read, borrow or CPI exposes them, including under direct mapping.
     #[inline(always)]
     pub unsafe fn resize_unchecked(&self, new_len: usize) {
         // SAFETY: This function's `# Safety` contract is the callee's,

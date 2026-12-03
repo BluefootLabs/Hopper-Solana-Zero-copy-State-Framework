@@ -603,10 +603,10 @@ impl<'info> AccountView<'info> {
     /// zero-filled. When it shrinks, the bytes in `[new_len, old_len)` are
     /// zero-filled before the length drops: what a shrink cuts off is
     /// gone, as it is when the runtime applies a shrink made in a CPI, and
-    /// no later growth in the same instruction can bring it back. Use
-    /// [`resize_raw`](Self::resize_raw) for the hot path when the caller
-    /// will overwrite the grown region in full and has measured the saved
-    /// `memset`.
+    /// no later growth in the same instruction can bring it back.
+    /// Growth must write the new bytes before they can be read under direct
+    /// account mapping. Updating the serialized length alone does not extend
+    /// the runtime's readable memory region.
     #[inline(always)]
     pub fn resize(&self, new_len: usize) -> Result<(), ProgramError> {
         let old_len = self.data_len();
@@ -632,33 +632,14 @@ impl<'info> AccountView<'info> {
         Ok(())
     }
 
-    /// Resize without zero-filling the newly exposed region.
+    /// Resize with the same checked, initialized semantics as [`resize`](Self::resize).
     ///
-    /// Same bounds check as [`resize`](Self::resize) but skips the
-    /// zero-fill on growth. A shrink still zero-fills what it cuts off,
-    /// here as in `resize`, so the region a growth exposes holds zeros
-    /// unless [`resize_unchecked`](Self::resize_unchecked) cut it: either
-    /// the loader's zeroed reserve, or bytes an earlier shrink cleared.
+    /// Retained for callers using the former raw resize API. A length-only
+    /// growth is not a valid safe operation on direct-mapped account memory:
+    /// the first read can fault before a write extends the runtime region.
     #[inline(always)]
     pub fn resize_raw(&self, new_len: usize) -> Result<(), ProgramError> {
-        let old_len = self.data_len();
-        if new_len == old_len {
-            return Ok(());
-        }
-
-        self.check_resize(new_len)?;
-        // SAFETY: bounds validated above. A shrink clears `[new_len,
-        // old_len)`, which is inside the data the account has now, and
-        // `check_resize` showed it is writable and unborrowed; otherwise
-        // only header fields are written.
-        unsafe {
-            if new_len < old_len {
-                crate::mem::memset(self.data_ptr_unchecked().add(new_len), 0, old_len - new_len);
-            }
-            self.record_original_data_len();
-            (*self.raw).data_len = new_len as u64;
-        }
-        Ok(())
+        self.resize(new_len)
     }
 
     /// Resize without bounds checking or zero-filling.
@@ -668,8 +649,11 @@ impl<'info> AccountView<'info> {
     /// The caller must guarantee that the account is writable, no data borrow
     /// is live, and
     /// `new_len.saturating_sub(original_data_len) <= MAX_PERMITTED_DATA_INCREASE`.
-    /// The caller is also responsible for any zero-fill of the grown region
-    /// (see [`resize`](Self::resize) for why that matters).
+    /// Before any read, borrow or CPI exposes newly grown data, the caller
+    /// must write the entire grown region, using accesses confined to that
+    /// account. A length update alone does not materialize direct-mapped
+    /// memory. Prefer [`resize`](Self::resize) unless initialization is
+    /// explicitly controlled by the caller.
     #[inline(always)]
     pub unsafe fn resize_unchecked(&self, new_len: usize) {
         // SAFETY: `raw` points at a live `RuntimeAccount` for `'info`. One

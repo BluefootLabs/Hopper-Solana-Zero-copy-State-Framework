@@ -109,6 +109,27 @@ pub fn process_instruction(
             }
             return Ok(());
         }
+        [10] => {
+            // A length-only growth faults on the first read under direct
+            // mapping. Also check shrink followed by immediate regrowth.
+            state.resize_raw(32)?;
+            {
+                let bytes = state.try_borrow()?;
+                if bytes.len() != 32 || bytes[16..].iter().any(|byte| *byte != 0) {
+                    return Err(ProgramError::Custom(903));
+                }
+            }
+            state.resize_raw(8)?;
+            state.resize_raw(32)?;
+            let bytes = state.try_borrow()?;
+            if bytes.len() != 32
+                || bytes[..8] != [5; 8]
+                || bytes[8..].iter().any(|byte| *byte != 0)
+            {
+                return Err(ProgramError::Custom(904));
+            }
+            return Ok(());
+        }
         _ => return Err(ProgramError::InvalidInstructionData),
     }
     if before
