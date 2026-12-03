@@ -1136,3 +1136,132 @@ fn host_validation_reports_the_failing_generated_role() {
     assert_eq!(failure.slot, 2);
     assert_eq!(Err(failure.error.clone()), result.program_result);
 }
+
+#[derive(hopper::Accounts)]
+pub struct OptionalMutablePair<'info> {
+    pub authority: Signer<'info>,
+
+    #[account(mut)]
+    pub first: Option<Account<'info, TipJar>>,
+
+    #[account(mut)]
+    pub second: Option<Account<'info, TipJar>>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct DeclaredOptionalAlias<'info> {
+    pub authority: Signer<'info>,
+
+    #[account(mut)]
+    pub first: Account<'info, TipJar>,
+
+    #[account(mut, dup = first)]
+    pub second: Option<Account<'info, TipJar>>,
+}
+
+fn optional_mutable_pair_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, data);
+    let bound = OptionalMutablePair::bind(&mut ctx)?;
+    if let Some(first) = &bound.accounts.first {
+        first.with_mut(|jar| jar.total.checked_add_assign(1))?;
+    }
+    if let Some(second) = &bound.accounts.second {
+        second.with_mut(|jar| jar.total.checked_add_assign(2))?;
+    }
+    Ok(())
+}
+
+fn declared_optional_alias_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, data);
+    let bound = DeclaredOptionalAlias::bind(&mut ctx)?;
+    bound.accounts.first.with_mut(|jar| jar.total.checked_add_assign(1))?;
+    if let Some(second) = &bound.accounts.second {
+        second.with_mut(|jar| jar.total.checked_add_assign(2))?;
+    }
+    Ok(())
+}
+
+#[test]
+fn present_optional_cannot_alias_required_mutable_role() {
+    let jar = jar_fixture(0x72);
+    let accounts = [signer_fixture(0x71), jar.clone(), jar];
+    let result = HopperSvm::new().process_instruction(PROGRAM_ID, &[1, 0], &accounts, tip_handler);
+    assert_eq!(
+        result.program_result,
+        Err(hopper::hopper_runtime::ERR_ALIASED_MUTABLE_ACCOUNTS)
+    );
+    assert_eq!(result.resulting_accounts.as_slice(), &accounts);
+}
+
+#[test]
+fn optional_mutable_aliases_are_refused_but_absence_is_not_an_alias() {
+    let authority = signer_fixture(0x71);
+    let first = jar_fixture(0x72);
+    let second = jar_fixture(0x73);
+    let absent = absent_fixture();
+    let run = |accounts: &[AccountFixture]| {
+        HopperSvm::new().process_instruction(
+            PROGRAM_ID,
+            &[],
+            accounts,
+            optional_mutable_pair_handler,
+        )
+    };
+
+    assert_eq!(run(std::slice::from_ref(&authority)).program_result, Ok(()));
+    assert_eq!(
+        run(&[authority.clone(), absent.clone(), absent.clone()]).program_result,
+        Ok(())
+    );
+    let first_only = run(&[authority.clone(), first.clone()]);
+    assert_eq!(first_only.program_result, Ok(()));
+    assert_eq!(jar_total(&first_only.resulting_accounts[1]), 1);
+    let second_only = run(&[authority.clone(), absent, second.clone()]);
+    assert_eq!(second_only.program_result, Ok(()));
+    assert_eq!(jar_total(&second_only.resulting_accounts[2]), 2);
+
+    let distinct = run(&[authority.clone(), first.clone(), second]);
+    assert_eq!(distinct.program_result, Ok(()));
+    assert_eq!(jar_total(&distinct.resulting_accounts[1]), 1);
+    assert_eq!(jar_total(&distinct.resulting_accounts[2]), 2);
+
+    let aliased = [authority, first.clone(), first];
+    let rejected = run(&aliased);
+    assert_eq!(
+        rejected.program_result,
+        Err(hopper::hopper_runtime::ERR_ALIASED_MUTABLE_ACCOUNTS)
+    );
+    assert_eq!(rejected.resulting_accounts.as_slice(), &aliased);
+}
+
+#[test]
+fn explicit_optional_dup_preserves_intended_aliasing() {
+    let authority = signer_fixture(0x71);
+    let first = jar_fixture(0x72);
+    let run = |accounts: &[AccountFixture]| {
+        HopperSvm::new().process_instruction(
+            PROGRAM_ID,
+            &[],
+            accounts,
+            declared_optional_alias_handler,
+        )
+    };
+    let aliased = run(&[authority.clone(), first.clone(), first.clone()]);
+    assert_eq!(aliased.program_result, Ok(()));
+    assert_eq!(jar_total(&aliased.resulting_accounts[1]), 3);
+    assert_eq!(jar_total(&aliased.resulting_accounts[2]), 3);
+
+    let missing = run(&[authority.clone(), first.clone()]);
+    assert_eq!(missing.program_result, Ok(()));
+    assert_eq!(jar_total(&missing.resulting_accounts[1]), 1);
+
+    assert!(run(&[authority, first, jar_fixture(0x73)]).program_result.is_err());
+}
