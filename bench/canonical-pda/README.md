@@ -57,3 +57,23 @@ duplicates, wrong keys, foreign owners and invalid layout fingerprints,
 and leave account snapshots unchanged. The fixed binary must use fewer
 compute units and be smaller. A duplicate of statically distinct roles
 fails its address constraint instead of the independent alias guard.
+
+## Cross-composite disjointness
+
+The composite variants bind two independently declared typed contexts.
+The general variant retains a cross-group alias pair. The fixed variant
+proves their addresses unequal while evaluating the group plan, so its
+residual pair table is empty. The same field-level checks remain.
+
+```powershell
+cargo build-sbf --manifest-path bench/canonical-pda/program/Cargo.toml --tools-version v1.54 --arch v3 --sbf-out-dir target/hopper/composite-alias/general -- --locked --features composite-alias-checks
+cargo build-sbf --manifest-path bench/canonical-pda/program/Cargo.toml --tools-version v1.54 --arch v3 --sbf-out-dir target/hopper/composite-alias/fixed -- --locked --features fixed-composite-alias-checks
+$env:HOPPER_COMPOSITE_ALIAS_GENERAL_SBF = 'target/hopper/composite-alias/general/hopper_canonical_pda_fixture.so'
+$env:HOPPER_COMPOSITE_ALIAS_FIXED_SBF = 'target/hopper/composite-alias/fixed/hopper_canonical_pda_fixture.so'
+cargo test -p hopper-framework-verifier --test composite_alias_size_sbf --locked -- --ignored --nocapture
+```
+
+The compiled test requires the fixed variant to use fewer compute units
+and fewer ELF bytes. Both variants refuse duplicate, missing, read-only,
+wrong-key, wrong-owner and wrong-layout accounts without changing their
+snapshots.
