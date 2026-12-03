@@ -1,18 +1,30 @@
 #!/usr/bin/env python3
 """Run the framework-comparison fixtures on public devnet.
 
-Deploys the four Hopper programs `scripts/bench-framework-comparison.py`
-measures (hello world and the PDA counter, each on the raw layer and with
-`#[program]`) as fresh programs, checks that each deployed program equals
-the local ELF, and runs them: hello once, the counter's create once and its
-increment twice, with every byte of the counter account checked after each
-step. Records the compute units the cluster charged, and checks the deployed
-programs again after the last transaction.
+Deploys the seven Hopper programs `scripts/bench-framework-comparison.py`
+measures as sBPF v3 (hello world on the raw layer and with `#[program]`,
+and the PDA counter raw, with a hashed address, with its seeds stored at a
+canonical bump, at any bump, and with a quoted balance) as fresh programs.
+Each local ELF has to be the one `results.json` recorded, and each deployed
+program has to equal it before and after the run.
+
+Every counter is created and incremented twice with every byte of its
+account checked. The refusals the compiled tests make are made again on
+the cluster, each with the account compared before and after, and so are
+the checks only a cluster can make: a quoted balance below rent exemption
+is refused by the runtime when the transaction ends, an address that was
+sent lamports first is still created, and a version 1 transaction runs the
+same instruction for the same compute units.
+
+Compute units are recorded next to the Mollusk figure for the same ELF.
+The hello and increment instructions have to match it. Creation is
+recorded with its difference: it reads the cluster's Rent sysvar and, for
+the canonical row, depends on the payer's canonical bump.
 
 Build the ELFs first with `scripts/bench-framework-comparison.py` (they land
-in `bench/framework-comparison/results/sbf`). Keypairs and output stay under
-ignored target/. Only the explicit public devnet endpoint is used. This
-spends devnet SOL on deployments and fees.
+in `bench/framework-comparison/results/sbf/v3`). Keypairs and output stay
+under ignored target/. Only the explicit public devnet endpoint is used.
+This spends devnet SOL on deployments and fees.
 """
 from __future__ import annotations
 
@@ -30,15 +42,65 @@ run, rpc, finalize = (H[k] for k in ("run", "rpc", "finalize"))
 RPC, GENESIS, SYSTEM = (H[k] for k in ("RPC", "GENESIS", "SYSTEM"))
 
 HELLO_LOG = "Program log: Hello, Solana!"
-# name, ELF stem, kind, and for the counters the account layout the
-# benchmark verifier checks: total size, discriminator at byte 0, the bump
-# and the little-endian count at their offsets.
+SEED = b"counter"
+# The discriminator every layout that declares its seeds carries.
+SEEDED_DISC = 0x5D
+
+# name, ELF stem, the results.json row it is, kind, and for the counters
+# the account the benchmark verifier checks: total size, discriminator, the
+# offsets of the bump and the little-endian count, and where a stored
+# authority sits.
 FIXTURES = [
-    ("hello-raw", "hello_hopper_substrate", "hello", None),
-    ("hello-framework", "hello_hopper", "hello", None),
-    ("counter-raw", "counter_hopper_substrate", "counter", {"size": 10, "bump": 1, "count": 2}),
-    ("counter-framework", "counter_hopper", "counter", {"size": 25, "bump": 16, "count": 17}),
+    ("hello-raw", "hello_hopper_substrate", "Hopper (substrate, sBPFv3)", "hello", None),
+    ("hello-framework", "hello_hopper", "Hopper (macro, sBPFv3)", "hello", None),
+    ("counter-raw", "counter_hopper_substrate", "Hopper (substrate, sBPFv3)", "counter",
+     {"size": 10, "disc": 1, "bump": 1, "count": 2}),
+    ("counter-hashed", "counter_hopper", "Hopper (macro, sBPFv3)", "counter",
+     {"size": 25, "disc": 1, "bump": 16, "count": 17}),
+    ("counter-seeded", "counter_hopper_seeded", "Hopper (macro, stored seeds, sBPFv3)", "counter",
+     {"size": 57, "disc": SEEDED_DISC, "bump": 56, "count": 16, "authority": 24, "canonical": True}),
+    ("counter-seeded-any", "counter_hopper_seeded_any", "Hopper (macro, stored seeds, any bump, sBPFv3)", "counter",
+     {"size": 57, "disc": SEEDED_DISC, "bump": 56, "count": 16, "authority": 24, "any_bump": True}),
+    ("counter-quoted", "counter_hopper_quoted",
+     "Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3)", "counter",
+     {"size": 57, "disc": SEEDED_DISC, "bump": 56, "count": 16, "authority": 24, "quoted": True}),
 ]
+
+B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+P = 2**255 - 19
+D = (-121665 * pow(121666, P - 2, P)) % P
+
+
+def b58decode(text: str) -> bytes:
+    value = 0
+    for char in text:
+        value = value * 58 + B58.index(char)
+    body = value.to_bytes((value.bit_length() + 7) // 8, "big")
+    return b"\x00" * (len(text) - len(text.lstrip("1"))) + body
+
+
+def b58encode(data: bytes) -> str:
+    value = int.from_bytes(data, "big")
+    out = ""
+    while value:
+        value, digit = divmod(value, 58)
+        out = B58[digit] + out
+    return "1" * (len(data) - len(data.lstrip(b"\x00"))) + out
+
+
+def on_curve(point: bytes) -> bool:
+    """Whether 32 bytes decompress to an ed25519 point, as the runtime tests."""
+    y = int.from_bytes(point, "little") & ((1 << 255) - 1)
+    u = (y * y - 1) % P
+    v = (D * y * y + 1) % P
+    x2 = u * pow(v, P - 2, P) % P
+    return x2 == 0 or pow(x2, (P - 1) // 2, P) == 1
+
+
+def derive(seeds: list[bytes], bump: int, program: bytes) -> bytes | None:
+    """The address `seeds` and `bump` derive under `program`, if it is one."""
+    digest = hashlib.sha256(b"".join(seeds) + bytes([bump]) + program + b"ProgramDerivedAddress").digest()
+    return None if on_curve(digest) else digest
 
 
 def sha256(data: bytes) -> str:
@@ -49,7 +111,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--payer", type=Path, required=True)
     parser.add_argument("--hopper", type=Path, required=True)
-    parser.add_argument("--sbf-dir", type=Path, default=ROOT / "bench/framework-comparison/results/sbf")
+    parser.add_argument("--sbf-dir", type=Path, default=ROOT / "bench/framework-comparison/results/sbf/v3")
+    parser.add_argument("--results", type=Path,
+                        default=ROOT / "bench/framework-comparison/results/results.json")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     out = args.out.resolve()
@@ -60,21 +124,57 @@ def main() -> None:
     if run(["git", "status", "--porcelain"]).strip():
         raise RuntimeError("commit source before capturing live evidence")
     source = run(["git", "rev-parse", "HEAD"]).strip()
+
+    # The local ELFs have to be the ones the benchmark measured.
+    results = json.loads(args.results.read_text(encoding="utf-8"))
+    measured: dict[str, dict] = {}
+    for name, stem, label, kind, _ in FIXTURES:
+        rows = [row for row in results[kind] if row["label"] == label]
+        if len(rows) != 1:
+            raise RuntimeError(f"{name}: results.json has no single row `{label}`")
+        row = rows[0]
+        elf = (args.sbf_dir / f"{stem}.so").read_bytes()
+        if row.get("so") != f"{stem}.so" or row.get("elf_sha256") != sha256(elf):
+            raise RuntimeError(f"{name}: the local ELF is not the one results.json measured; rebuild first")
+        measured[name] = row
+
     out.mkdir(parents=True, exist_ok=False)
     keys = out / "keys"
     keys.mkdir()
     payer = run(["solana-keygen", "pubkey", str(args.payer)]).strip()
+    payer_bytes = b58decode(payer)
     transactions: list[dict] = []
     checks: list[str] = []
+    mismatches: list[str] = []
 
     def write(name: str, value: object) -> None:
         (out / name).write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
 
-    def send(name: str, program: str, accounts: list[str], data: bytes) -> dict:
+    def keypair(name: str) -> tuple[Path, str]:
+        path = keys / f"{name}.json"
+        run(["solana-keygen", "new", "--no-bip39-passphrase", "--silent", "--outfile", str(path)])
+        return path, run(["solana-keygen", "pubkey", str(path)]).strip()
+
+    def account(address: str, slot: int) -> dict | None:
+        return rpc("getMultipleAccounts", [[address], {"encoding": "base64", "commitment": "finalized",
+                                                       "minContextSlot": slot}])["value"][0]
+
+    last_slot = 0
+
+    def send(name: str, program: str, accounts: list[str], data: bytes, *, signers: list[Path] = (),
+             refused: object = None, extra: list[str] = ()) -> dict:
+        """Send one instruction. `refused` is the error the cluster has to
+        report; such a transaction is landed without preflight so the refusal
+        is on the record."""
+        nonlocal last_slot
         command = [str(args.hopper), "tx", "send", "--program", program,
-                   "--keypair", str(args.payer), "--rpc", RPC, "--data", data.hex()]
-        for account in accounts:
-            command += ["--account", account]
+                   "--keypair", str(args.payer), "--rpc", RPC, "--data", data.hex(), *extra]
+        for spec in accounts:
+            command += ["--account", spec]
+        for signer in signers:
+            command += ["--signer", str(signer)]
+        if refused is not None:
+            command += ["--allow-failure"]
         output = run(command)
         (out / f"{name}.log").write_text(output, encoding="utf-8")
         match = re.search(r"^signature\s*:\s*(\w+)", output, re.MULTILINE)
@@ -85,41 +185,64 @@ def main() -> None:
         record = {"name": name, "signature": match[1], "slot": tx["slot"],
                   "error": tx["meta"]["err"], "computeUnits": tx["meta"].get("computeUnitsConsumed")}
         transactions.append(record)
-        if record["error"] is not None:
-            raise RuntimeError(f"{name} failed: {record['error']}")
-        print(f"{name}: finalized, {record['computeUnits']} CU", flush=True)
+        last_slot = max(last_slot, tx["slot"])
+        if record["error"] != refused:
+            raise RuntimeError(f"{name}: expected {refused}, the cluster reported {record['error']}")
+        outcome = "finalized" if refused is None else f"refused with {json.dumps(refused)}"
+        print(f"{name}: {outcome}, {record['computeUnits']} CU", flush=True)
         return tx
+
+    def refusal(name: str, program: str, accounts: list[str], data: bytes, watched: str, error: object,
+                signers: list[Path] = ()) -> None:
+        """A refused instruction leaves the watched account as it was."""
+        before = account(watched, last_slot)
+        tx = send(name, program, accounts, data, signers=signers, refused=error)
+        after = account(watched, tx["slot"])
+        if before != after:
+            raise RuntimeError(f"{name}: a refused instruction changed {watched}")
+        checks.append(f"{name}: refused with {json.dumps(error)}, account unchanged")
+
+    def compare(name: str, step: str, column: str, units: int, exact: bool) -> None:
+        local = measured[name][column]
+        transactions[-1]["molluskComputeUnits"] = local
+        if units != local:
+            line = f"{name} {step}: {units} CU on devnet, {local} in Mollusk"
+            if exact:
+                mismatches.append(line)
+            else:
+                checks.append(line + " (creation reads the cluster's rent and bump)")
+        else:
+            checks.append(f"{name} {step}: {units} CU, the Mollusk figure")
 
     # Deploy every fixture fresh and check the bytes on chain.
     programs: dict[str, dict] = {}
-    for name, stem, _, _ in FIXTURES:
+    for name, stem, label, _, _ in FIXTURES:
         elf_path = args.sbf_dir / f"{stem}.so"
         elf = elf_path.read_bytes()
-        keypair = keys / f"{name}.json"
-        run(["solana-keygen", "new", "--no-bip39-passphrase", "--silent", "--outfile", str(keypair)])
-        program_id = run(["solana-keygen", "pubkey", str(keypair)]).strip()
-        deploy = json.loads(run(["solana", "program", "deploy", str(elf_path), "--program-id", str(keypair),
+        key_path, program_id = keypair(name)
+        deploy = json.loads(run(["solana", "program", "deploy", str(elf_path), "--program-id", str(key_path),
                                  "--url", RPC, "--keypair", str(args.payer), "--commitment", "finalized",
                                  "--output", "json"]))
         write(f"deploy-{name}.json", deploy)
         programs[name] = {"id": program_id, "elf": stem + ".so", "bytes": len(elf), "elfSha256": sha256(elf),
-                          "deploySignature": deploy.get("signature")}
+                          "resultsRow": label, "deploySignature": deploy.get("signature")}
         print(f"deployed {name}: {program_id}", flush=True)
 
     def verify_deployments(phase: str) -> None:
-        for name, stem, _, _ in FIXTURES:
-            program_id = programs[name]["id"]
+        for name, stem, _, _, _ in FIXTURES:
             dump = out / f"{phase}-{name}-onchain.so"
-            run(["solana", "program", "dump", program_id, str(dump), "--url", RPC,
+            run(["solana", "program", "dump", programs[name]["id"], str(dump), "--url", RPC,
                  "--keypair", str(args.payer), "--commitment", "finalized"])
             if dump.read_bytes() != (args.sbf_dir / f"{stem}.so").read_bytes():
                 raise RuntimeError(f"{name}: the deployed program does not equal the local ELF")
-        checks.append(f"{phase} the run: every deployed program equals its local ELF byte for byte")
+        checks.append(f"{phase} the run: every deployed program equals the ELF results.json measured")
 
     verify_deployments("before")
+    stranger_path, stranger = keypair("stranger")
 
-    for name, _, kind, layout in FIXTURES:
+    for name, _, _, kind, layout in FIXTURES:
         program_id = programs[name]["id"]
+        program_bytes = b58decode(program_id)
         if kind == "hello":
             # One readonly signer, as the benchmark verifier passes. The raw
             # program ignores its data; the framework program dispatches on
@@ -128,46 +251,137 @@ def main() -> None:
             if HELLO_LOG not in tx["meta"]["logMessages"]:
                 raise RuntimeError(f"{name}: no hello log line")
             checks.append(f"{name}: logged `Hello, Solana!`")
+            compare(name, "hello", "hello", tx["meta"]["computeUnitsConsumed"], exact=True)
             continue
 
-        pda = json.loads(run(["solana", "find-program-derived-address", program_id, "string:counter",
-                              f"pubkey:{payer}", "--url", RPC, "--output", "json"]))
-        counter, bump = pda["address"], pda["bumpSeed"]
-        programs[name]["counter"] = counter
+        # The canonical bump and the next lower bump that derives an address.
+        valid = [(bump, derive([SEED, payer_bytes], bump, program_bytes)) for bump in range(255, 0, -1)]
+        valid = [(bump, address) for bump, address in valid if address is not None]
+        (bump, counter_bytes), (lower_bump, lower_bytes) = valid[0], valid[1]
+        counter, lower = b58encode(counter_bytes), b58encode(lower_bytes)
+        programs[name].update({"counter": counter, "bump": bump})
+        size = layout["size"]
+        minimum = rpc("getMinimumBalanceForRentExemption", [size])
+        quoted = layout.get("quoted", False)
+        framework = name != "counter-raw"
 
-        def state(slot: int) -> bytes:
-            value = rpc("getMultipleAccounts", [[counter], {"encoding": "base64", "commitment": "finalized",
-                                                           "minContextSlot": slot}])["value"][0]
+        def create_data(with_bump: int, rent: int | None = None) -> bytes:
+            data = bytes([0, with_bump])
+            return data + rent.to_bytes(8, "little") if quoted else data
+
+        def expect(address: str, with_bump: int, slot: int, count: int, step: str, lamports: int | None) -> None:
+            value = account(address, slot)
             if value is None or value["owner"] != program_id:
-                raise RuntimeError(f"{name}: the counter is missing or not owned by the program")
-            return base64.b64decode(value["data"][0])
-
-        def expect(data: bytes, count: int, step: str) -> None:
-            if len(data) != layout["size"] or data[0] != 1:
+                raise RuntimeError(f"{name} {step}: the counter is missing or not owned by the program")
+            data = base64.b64decode(value["data"][0])
+            if len(data) != size or data[0] != layout["disc"]:
                 raise RuntimeError(f"{name} {step}: wrong size or discriminator")
-            if data[layout["bump"]] != bump:
+            if data[layout["bump"]] != with_bump:
                 raise RuntimeError(f"{name} {step}: wrong bump")
             if int.from_bytes(data[layout["count"]:layout["count"] + 8], "little") != count:
                 raise RuntimeError(f"{name} {step}: wrong count")
-            checks.append(f"{name} {step}: {layout['size']} bytes, discriminator 1, bump {bump}, count {count}")
+            detail = f"{size} bytes, discriminator {layout['disc']:#04x}, bump {with_bump}, count {count}"
+            if "authority" in layout:
+                if data[layout["authority"]:layout["authority"] + 32] != payer_bytes:
+                    raise RuntimeError(f"{name} {step}: the stored authority is not the payer")
+                detail += ", stored authority is the payer"
+            if lamports is not None:
+                if value["lamports"] != lamports:
+                    raise RuntimeError(f"{name} {step}: holds {value['lamports']} lamports, expected {lamports}")
+                detail += f", {lamports} lamports"
+            checks.append(f"{name} {step}: {detail}")
 
-        tx = send(f"{name}-create", program_id, ["payer:sw", f"{counter}:w", SYSTEM], bytes([0, bump]))
-        expect(state(tx["slot"]), 0, "create")
+        create_accounts = ["payer:sw", f"{counter}:w", SYSTEM]
+
+        if layout.get("canonical"):
+            # A lower bump derives a valid address too. A layout that
+            # requires the canonical bump creates nothing there.
+            refusal(f"{name}-create-below-canonical", program_id, ["payer:sw", f"{lower}:w", SYSTEM],
+                    create_data(lower_bump), lower, {"InstructionError": [0, "InvalidSeeds"]})
+            # Lamports sent to the address first do not block the creation.
+            prefund = rpc("getMinimumBalanceForRentExemption", [0])
+            if prefund >= minimum:
+                raise RuntimeError("the prefund has to be below the counter's minimum")
+            sent = run(["solana", "transfer", counter, f"{prefund / 1e9:.9f}", "--allow-unfunded-recipient",
+                        "--url", RPC, "--keypair", str(args.payer), "--commitment", "finalized"])
+            signature = re.search(r"Signature:\s*(\w+)", sent)
+            if signature is None:
+                raise RuntimeError(f"{name}: the prefund transfer returned no signature")
+            tx = finalize(signature[1])
+            write(f"{name}-prefund.transaction.json", tx)
+            transactions.append({"name": f"{name}-prefund", "signature": signature[1], "slot": tx["slot"],
+                                 "error": tx["meta"]["err"],
+                                 "computeUnits": tx["meta"].get("computeUnitsConsumed")})
+            last_slot = max(last_slot, tx["slot"])
+            checks.append(f"{name}: {prefund} lamports sent to the counter's address before it exists, "
+                          f"{minimum - prefund} left for the payer to add")
+
+        if quoted:
+            # Zero is refused by the program. One lamport short is accepted by
+            # the program and refused by the runtime when the transaction ends.
+            refusal(f"{name}-create-quote-zero", program_id, create_accounts, create_data(bump, 0), counter,
+                    {"InstructionError": [0, "AccountNotRentExempt"]})
+            before = account(counter, last_slot)
+            tx = send(f"{name}-create-quote-short", program_id, create_accounts, create_data(bump, minimum - 1),
+                      refused={"InsufficientFundsForRent": {"account_index": 1}})
+            if account(counter, tx["slot"]) != before:
+                raise RuntimeError(f"{name}: an underfunded creation left an account")
+            checks.append(f"{name}: a quote one lamport below the minimum is refused by the runtime, "
+                          "nothing is created")
+            tx = send(f"{name}-create", program_id, create_accounts, create_data(bump, minimum))
+        else:
+            tx = send(f"{name}-create", program_id, create_accounts, create_data(bump))
+        expect(counter, bump, tx["slot"], 0, "create", minimum)
+        compare(name, "create", "initialize", tx["meta"]["computeUnitsConsumed"], exact=False)
+
         for n in (1, 2):
             tx = send(f"{name}-increment-{n}", program_id, ["payer:s", f"{counter}:w"], b"\x01")
-            expect(state(tx["slot"]), n, f"increment {n}")
+            expect(counter, bump, tx["slot"], n, f"increment {n}", minimum)
+            compare(name, f"increment {n}", "increment", tx["meta"]["computeUnitsConsumed"], exact=True)
+
+        # Another signer does not reach this counter.
+        refusal(f"{name}-increment-stranger", program_id, [f"{stranger}:s", f"{counter}:w"], b"\x01", counter,
+                {"InstructionError": [0, "InvalidSeeds"]}, signers=[stranger_path])
+        if framework:
+            # A second creation is refused before the System program is asked.
+            refusal(f"{name}-create-again", program_id, create_accounts,
+                    create_data(bump, minimum) if quoted else create_data(bump), counter,
+                    {"InstructionError": [0, "AccountAlreadyInitialized"]})
+
+        if layout.get("any_bump"):
+            # `any_bump` takes the caller's bump: a second counter for the
+            # same authority at the next lower bump that derives an address.
+            tx = send(f"{name}-create-lower-bump", program_id, ["payer:sw", f"{lower}:w", SYSTEM],
+                      create_data(lower_bump))
+            expect(lower, lower_bump, tx["slot"], 0, "create at a lower bump", minimum)
+            # A version 1 transaction runs the same instruction.
+            tx = send(f"{name}-increment-v1", program_id, ["payer:s", f"{counter}:w"], b"\x01",
+                      extra=["--v1", "--compute-limit", "1000"])
+            if str(tx.get("version")) != "1":
+                raise RuntimeError(f"{name}: the transaction was not version 1, got {tx.get('version')}")
+            expect(counter, bump, tx["slot"], 3, "increment in a version 1 transaction", minimum)
+            compare(name, "increment in a version 1 transaction", "increment",
+                    tx["meta"]["computeUnitsConsumed"], exact=True)
 
     verify_deployments("after")
+    if run(["git", "rev-parse", "HEAD"]).strip() != source or run(["git", "status", "--porcelain"]).strip():
+        raise RuntimeError("source changed during capture")
     write("receipt.json", {
-        "schema": "hopper.framework-fixtures-devnet.v1",
+        "schema": "hopper.framework-fixtures-devnet.v2",
         "rpc": RPC,
+        "genesisHash": GENESIS,
         "sourceCommit": source,
+        "resultsSourceCommit": results.get("source_commit"),
+        "resultsGenerated": results.get("generated"),
         "payer": payer,
         "programs": programs,
         "transactions": transactions,
         "checks": checks,
+        "computeUnitMismatches": mismatches,
     })
-    print(f"{len(transactions)} transactions, every check passed", flush=True)
+    print(f"{len(transactions)} transactions, {len(checks)} checks", flush=True)
+    if mismatches:
+        raise SystemExit("compute units differ from Mollusk:\n" + "\n".join(mismatches))
 
 
 if __name__ == "__main__":

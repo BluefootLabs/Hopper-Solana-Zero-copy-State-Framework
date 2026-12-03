@@ -20,7 +20,7 @@ pub use state::Ledger;
 hopper::declare_program!(
     desk,
     "interfaces/desk.json",
-    id = "FPixV9CAxXGFiHH6udUhyTPUzposTYEf1uxmQxYc8xha"
+    id = "AiBfWkJ5frntMhX8GqH8Ca1WdvtzobbfNBvuDtDac5Z3"
 );
 
 // A copy of the interface that has drifted from the program. It carries no
@@ -73,6 +73,17 @@ pub struct AskWithTip<'info> {
     #[account(mut)]
     pub jar: UncheckedAccount<'info>,
     pub desk_program: Program<'info, desk::Id>,
+}
+
+/// The client's own account, created at an address that signs. On a live
+/// cluster this is the only way the program comes to hold one.
+#[derive(Accounts)]
+pub struct OpenLedger<'info> {
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    #[account(init, payer = payer)]
+    pub ledger: InitAccount<'info, Ledger>,
+    pub system_program: Program<'info, System>,
 }
 
 #[program]
@@ -222,6 +233,12 @@ mod client {
             amount,
         }
         .invoke_on(&desk::ID, &[])
+    }
+
+    /// Create the ledger `held` works on. The context does it when it binds.
+    #[instruction(13)]
+    pub fn open_ledger(_ctx: Ctx<OpenLedger>) -> ProgramResult {
+        Ok(())
     }
 }
 
