@@ -1423,18 +1423,18 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     // pointer compare per mutable pair, emitted as the first validation
     // statement. A pair the author declared with `dup = other` is the
     // intended alias and is left out (its own check requires the alias);
-    // optional slots are left out because two absent optionals both hold
-    // the program-id filler.
-    let distinct_pairs: Vec<TokenStream> = {
+    // Optional pairs use the same record comparison. Only a failed
+    // comparison needs to distinguish a real alias from absent slots.
+    let (distinct_pairs, optional_distinct_pairs) = {
         let mutable: Vec<&ContextField> = ctx_fields
             .iter()
             .filter(|cf| {
                 !cf.attr.composite
                     && (cf.attr.is_mut || !cf.attr.mut_segments.is_empty())
-                    && !matches!(classify_wrapper(&cf.ty), Some(WrapperKind::Optional { .. }))
             })
             .collect();
         let mut pairs = Vec::new();
+        let mut optional_pairs = Vec::new();
         for (i, left) in mutable.iter().enumerate() {
             for right in mutable.iter().skip(i + 1) {
                 let declared = left.attr.dup.as_ref() == Some(&right.name)
@@ -1444,10 +1444,24 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 }
                 let a = slot_abs(left.index);
                 let b = slot_abs(right.index);
-                pairs.push(quote! { (#a, #b) });
+                // If both slots are optional, probe the later one on
+                // failure: an omitted earlier slot implies that it too is
+                // omitted. A required slot is covered by the count check.
+                let optional_slot = if option_inner_type(&right.ty).is_some() {
+                    Some(b.clone())
+                } else if option_inner_type(&left.ty).is_some() {
+                    Some(a.clone())
+                } else {
+                    None
+                };
+                if let Some(optional_slot) = optional_slot {
+                    optional_pairs.push((a, b, optional_slot));
+                } else {
+                    pairs.push(quote! { (#a, #b) });
+                }
             }
         }
-        pairs
+        (pairs, optional_pairs)
     };
     if !distinct_pairs.is_empty() {
         // One pair (the common `from`/`to` shape) is a direct compare; a
@@ -1465,6 +1479,37 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         check_descriptions.push(
             "mutable accounts are distinct: one account cannot fill two mutable roles \
              unless a `dup` declaration names the alias"
+                .to_string(),
+        );
+    }
+    if !optional_distinct_pairs.is_empty() {
+        // A successful pair comparison already proves distinctness. Do
+        // not read either 32-byte address on that path. On failure the
+        // optional slot may be omitted or contain the program-id filler.
+        // Two present aliases have the same key, so one presence check
+        // suffices even if both roles are optional.
+        let checks = optional_distinct_pairs.iter().map(|(a, b, optional_slot)| {
+            quote! {
+                if let ::core::result::Result::Err(__hopper_alias_error) =
+                    ctx.require_distinct_pair(#a, #b)
+                {
+                    match ctx.account(#optional_slot) {
+                        ::core::result::Result::Ok(__hopper_optional)
+                            if __hopper_optional.address() != ctx.program_id() =>
+                        {
+                            return ::core::result::Result::Err(__hopper_alias_error);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        });
+        let distinct_stmt = quote! { #(#checks)* };
+        validation_stmts.push(distinct_stmt.clone());
+        bind_validation_stmts.push(distinct_stmt);
+        check_descriptions.push(
+            "present optional mutable accounts are distinct from other mutable roles unless \
+             a `dup` declaration names the alias; omitted slots and program-id fillers are absent"
                 .to_string(),
         );
     }
