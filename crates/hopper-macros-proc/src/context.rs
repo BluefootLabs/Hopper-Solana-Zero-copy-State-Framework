@@ -1425,7 +1425,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     // intended alias and is left out (its own check requires the alias);
     // Optional pairs use the same record comparison. Only a failed
     // comparison needs to distinguish a real alias from absent slots.
-    let (distinct_pairs, optional_distinct_pairs) = {
+    // Two statically pinned, unequal addresses cannot alias after their
+    // own address checks pass, so their pair is a compile-time condition.
+    let (distinct_pairs, specialized_distinct_pairs) = {
         let mutable: Vec<&ContextField> = ctx_fields
             .iter()
             .filter(|cf| {
@@ -1434,7 +1436,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             })
             .collect();
         let mut pairs = Vec::new();
-        let mut optional_pairs = Vec::new();
+        let mut specialized_pairs = Vec::new();
         for (i, left) in mutable.iter().enumerate() {
             for right in mutable.iter().skip(i + 1) {
                 let declared = left.attr.dup.as_ref() == Some(&right.name)
@@ -1454,14 +1456,18 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 } else {
                     None
                 };
-                if let Some(optional_slot) = optional_slot {
-                    optional_pairs.push((a, b, optional_slot));
+                let equality = match (fixed_role_address(left), fixed_role_address(right)) {
+                    (Some(left), Some(right)) => Some(const_address_equality(&left, &right)),
+                    _ => None,
+                };
+                if optional_slot.is_some() || equality.is_some() {
+                    specialized_pairs.push((a, b, optional_slot, equality));
                 } else {
                     pairs.push(quote! { (#a, #b) });
                 }
             }
         }
-        (pairs, optional_pairs)
+        (pairs, specialized_pairs)
     };
     if !distinct_pairs.is_empty() {
         // One pair (the common `from`/`to` shape) is a direct compare; a
@@ -1482,34 +1488,44 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 .to_string(),
         );
     }
-    if !optional_distinct_pairs.is_empty() {
-        // A successful pair comparison already proves distinctness. Do
-        // not read either 32-byte address on that path. On failure the
-        // optional slot may be omitted or contain the program-id filler.
-        // Two present aliases have the same key, so one presence check
-        // suffices even if both roles are optional.
-        let checks = optional_distinct_pairs.iter().map(|(a, b, optional_slot)| {
-            quote! {
-                if let ::core::result::Result::Err(__hopper_alias_error) =
-                    ctx.require_distinct_pair(#a, #b)
-                {
-                    match ctx.account(#optional_slot) {
-                        ::core::result::Result::Ok(__hopper_optional)
-                            if __hopper_optional.address() != ctx.program_id() =>
-                        {
-                            return ::core::result::Result::Err(__hopper_alias_error);
+    if !specialized_distinct_pairs.is_empty() {
+        let checks = specialized_distinct_pairs.iter().map(|(a, b, optional_slot, equality)| {
+            let compare = if let Some(optional_slot) = optional_slot {
+                // A successful record comparison already proves
+                // distinctness. On failure, a single presence check
+                // distinguishes a real alias from absent optionals.
+                quote! {
+                    if let ::core::result::Result::Err(__hopper_alias_error) =
+                        ctx.require_distinct_pair(#a, #b)
+                    {
+                        match ctx.account(#optional_slot) {
+                            ::core::result::Result::Ok(__hopper_optional)
+                                if __hopper_optional.address() != ctx.program_id() =>
+                            {
+                                return ::core::result::Result::Err(__hopper_alias_error);
+                            }
+                            _ => {}
                         }
-                        _ => {}
                     }
                 }
+            } else {
+                quote! { ctx.require_distinct_pair(#a, #b)?; }
+            };
+            if let Some(equality) = equality {
+                // Unequal pinned addresses prove the accepted accounts
+                // are distinct. Equal addresses retain the ordinary guard.
+                quote! { if #equality { #compare } }
+            } else {
+                compare
             }
         });
         let distinct_stmt = quote! { #(#checks)* };
         validation_stmts.push(distinct_stmt.clone());
         bind_validation_stmts.push(distinct_stmt);
         check_descriptions.push(
-            "present optional mutable accounts are distinct from other mutable roles unless \
-             a `dup` declaration names the alias; omitted slots and program-id fillers are absent"
+            "mutable roles with specialized address or presence checks must be distinct unless \
+             a `dup` declaration names the alias; unequal fixed addresses prove distinctness, \
+             and omitted optionals and program-id fillers are absent"
                 .to_string(),
         );
     }
@@ -8701,14 +8717,9 @@ const MAX_SEED_LEN: usize = 32;
 /// (`MAX_SEEDS`).
 const MAX_SEEDS: usize = 16;
 
-/// Specialize only expressions that explicitly select a constant program and
-/// literal byte seeds. An omitted program still means the executing program,
-/// including when the same context is used by a host harness with another ID.
-/// Keep arbitrary seed and program expressions on the runtime path.
-fn static_pda_expression(seeds: &[Expr], program: Option<&Expr>) -> Option<TokenStream> {
-    let program = program?;
-    let constant_program = match program {
-        Expr::Const(_) => true,
+/// Only the absolute Hopper address macro is a recognized address literal.
+fn hopper_address_literal(expr: &Expr) -> bool {
+    match expr {
         Expr::Macro(m) => {
             let path = &m.mac.path;
             path.leading_colon.is_some()
@@ -8718,7 +8729,59 @@ fn static_pda_expression(seeds: &[Expr], program: Option<&Expr>) -> Option<Token
                 && m.mac.parse_body::<syn::LitStr>().is_ok()
         }
         _ => false,
-    };
+    }
+}
+
+/// An address established by a field validator, independent of instruction
+/// data and account state. Do not infer the value of arbitrary Rust paths or
+/// user functions. A fixed canonical PDA uses the very same expression its
+/// validator emits.
+fn fixed_role_address(field: &ContextField) -> Option<TokenStream> {
+    if let Some(address) = &field.attr.address {
+        if hopper_address_literal(address) {
+            return Some(quote! { #address });
+        }
+    }
+    if !matches!(field.attr.bump, Some(BumpSpec::Inferred)) {
+        return None;
+    }
+    let pda = static_pda_expression(
+        field.attr.seeds.as_ref()?,
+        field.attr.seeds_program.as_ref(),
+    )?;
+    Some(quote! { (#pda).0 })
+}
+
+/// Evaluate the actual address values in Rust's const evaluator, not the
+/// spelling of their seed lists. Distinct seed lists need not hash to
+/// distinct addresses. When the addresses differ, no alias check is emitted
+/// in the executable; each field still has to pass its address validator.
+fn const_address_equality(left: &TokenStream, right: &TokenStream) -> TokenStream {
+    quote! {
+        const {
+            let left = (#left).to_bytes();
+            let right = (#right).to_bytes();
+            let mut equal = true;
+            let mut i = 0;
+            while i < 32 {
+                if left[i] != right[i] {
+                    equal = false;
+                    break;
+                }
+                i += 1;
+            }
+            equal
+        }
+    }
+}
+
+/// Specialize only expressions that explicitly select a constant program and
+/// literal byte seeds. An omitted program still means the executing program,
+/// including when the same context is used by a host harness with another ID.
+/// Keep arbitrary seed and program expressions on the runtime path.
+fn static_pda_expression(seeds: &[Expr], program: Option<&Expr>) -> Option<TokenStream> {
+    let program = program?;
+    let constant_program = matches!(program, Expr::Const(_)) || hopper_address_literal(program);
     if !constant_program
         || !seeds
             .iter()
