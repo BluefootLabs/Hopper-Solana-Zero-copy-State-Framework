@@ -1,0 +1,65 @@
+{
+  "hello-raw": {
+    "programId": "BLXKwQuyShYiEdfGKno1tvmJ1WpSMDX1hKDnfTnfacZW",
+    "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+    "programdataAddress": "6Pcm9w3F8jTuvzJS9dBqMt3i577UpXH5gxUxULQKCG2M",
+    "authority": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+    "lastDeploySlot": 528883739,
+    "dataLen": 592,
+    "lamports": 1969875
+  },
+  "hello-framework": {
+    "programId": "81gaDYPAq9reD5R9X23EcbmvkpWsmVZdgE2Uz9AT87e3",
+    "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+    "programdataAddress": "EYxvzCdV4L7EuUgQAEYLo8DYeinUk3QVpKe9srNc7ZJv",
+    "authority": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+    "lastDeploySlot": 528883798,
+    "dataLen": 824,
+    "lamports": 2567275
+  },
+  "counter-raw": {
+    "programId": "5myM7GFCy2bpmWPmamRYDsv8rphhyqiGjZoiYv8jHqQG",
+    "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+    "programdataAddress": "EAbXMLNpFehdJRk8TbS95i3Ec2A2zU9G4jPwZVgrS5vE",
+    "authority": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+    "lastDeploySlot": 528883866,
+    "dataLen": 4880,
+    "lamports": 13011475
+  },
+  "counter-hashed": {
+    "programId": "HHFg5YkEcygjwzSWe43njMpAzG9ixxipFfLXLSURvQTF",
+    "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+    "programdataAddress": "49kuPrjm35XDRsuZnCo5zDAhatbehJusuxePqSZJ9wKA",
+    "authority": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+    "lastDeploySlot": 528883925,
+    "dataLen": 4776,
+    "lamports": 12743675
+  },
+  "counter-seeded": {
+    "programId": "EnnWmiE7AVDb78byFYMLTz4rb4xi2c928BSoiwmAgRjx",
+    "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+    "programdataAddress": "9ChJcB6DDP78aFmFVBBnDfbjoReH78YLrXGmTCdTNy2Q",
+    "authority": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+    "lastDeploySlot": 528883992,
+    "dataLen": 5168,
+    "lamports": 13753075
+  },
+  "counter-seeded-any": {
+    "programId": "GbvnQstvfgJBnvNtv55DeS4rQAWSQ8AUnWHgMZbnTjWh",
+    "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+    "programdataAddress": "3ifjPJea3GUcvNLierQ3tjddhDpJjkTES6mWbfTCtWwi",
+    "authority": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+    "lastDeploySlot": 528884057,
+    "dataLen": 4648,
+    "lamports": 12414075
+  },
+  "counter-quoted": {
+    "programId": "FSdbeqxzVUU5gNQBhL1A7zpiDJ72YVCVzzZvmLi16aYc",
+    "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+    "programdataAddress": "BcP37BW3UswXrWonfbuzD292qGxriWApLXzb259rBDRg",
+    "authority": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+    "lastDeploySlot": 528884123,
+    "dataLen": 4432,
+    "lamports": 11857875
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "blockTime": 1796267942,
+  "meta": {
+    "computeUnitsConsumed": 87,
+    "costUnits": 1717,
+    "err": {
+      "InstructionError": [
+        0,
+        "MissingRequiredSignature"
+      ]
+    },
+    "fee": 5000,
+    "innerInstructions": [],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program Fp5BvmyKBDSMm44MLKAbx7cRK8CFepwmgvv5p4YFNW4i invoke [1]",
+      "Program Fp5BvmyKBDSMm44MLKAbx7cRK8CFepwmgvv5p4YFNW4i consumed 87 of 200000 compute units",
+      "Program Fp5BvmyKBDSMm44MLKAbx7cRK8CFepwmgvv5p4YFNW4i failed: missing required signature for instruction"
+    ],
+    "postBalances": [
+      829921816,
+      9522625,
+      477375,
+      422300
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      829926816,
+      9522625,
+      477375,
+      422300
+    ],
+    "preTokenBalances": [],
+    "rewards": [],
+    "status": {
+      "Err": {
+        "InstructionError": [
+          0,
+          "MissingRequiredSignature"
+        ]
+      }
+    }
+  },
+  "slot": 528886848,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "92pNZE4h3C4DmEcsp9CNZyMBmPVNf8CPSvrVDP1a6V96",
+        "9iALWDvQtXpBQnKmWxgeuVrn7CCNxWvQuJEwCZUfjdKV",
+        "Fp5BvmyKBDSMm44MLKAbx7cRK8CFepwmgvv5p4YFNW4i"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 1,
+        "numRequiredSignatures": 1
+      },
+      "instructions": [
+        {
+          "accounts": [
+            1,
+            2
+          ],
+          "data": "2Uok59752wFM",
+          "programIdIndex": 3,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "DXE3SgMRfncLRprwj77TWC68ah11ZNbmPgTZmeA6rB6b"
+    },
+    "signatures": [
+      "461TqB9TBVompphUkTXd32svBTEebNqzSjTj9eKhcAcJNJmcUBT8Jhzn7Tp6vAtBmxK67xot8Dkzp6btM4uPWZsH"
+    ]
+  },
+  "transactionIndex": 20,
+  "version": "legacy"
+}

@@ -1,0 +1,211 @@
+{
+  "schema": "hopper.typed-calls-devnet.v1",
+  "rpc": "https://api.devnet.solana.com",
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "sourceCommit": "553305dbcbec4ae36c25eb8ac664108fefa543ed",
+  "payer": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+  "programs": {
+    "desk": {
+      "id": "AiBfWkJ5frntMhX8GqH8Ca1WdvtzobbfNBvuDtDac5Z3",
+      "deploySignature": "4VtXGiGGMbW8mWJL4gFJWB7NBQMdFWV4vc9gvFSLMB8938YEDwdiYXJoZ7jGDTt8Ls7Ziyeaht1kWDFpHwjipdKu",
+      "bytes": 4456,
+      "elfSha256": "6bd9b4aba2778a1585aec04861c4bf9f5921a646e3c5b65aaef77afa55e61854"
+    },
+    "other-desk": {
+      "id": "GHmw6iaHqaJJTYu2Px9MTSF4oTpTnwagByEuXTBVeGeF",
+      "deploySignature": "23xrSRnPS6gPA44gaLYgqoow1jWtrDygnjVD8GCM7zUAWrbzWoEdAhexG6m5wW6qepeK7zxAqna8g28niHUd2ou6",
+      "bytes": 4456,
+      "elfSha256": "6bd9b4aba2778a1585aec04861c4bf9f5921a646e3c5b65aaef77afa55e61854"
+    },
+    "client": {
+      "id": "L1MNn9RTqLm8Q8Erov7bMgXPXZPKBdfJtjXHfPSGPSx",
+      "deploySignature": "U9wg5QQmxb2TvPvBgo35Si1xGDSXtBcXJn81yEtkWmNSsLrXStVJJn23Hse1S9NQ5k4MMieGNUvehbJDNEfHVNW",
+      "bytes": 22208,
+      "elfSha256": "80696a4e7e629e2392106c8471bdf2d39f5fcd886824ca948c9e7838fd2bbfef"
+    }
+  },
+  "ledger": "ES4feXP4jtqrX5t2yzRvfHJviJSeQw3AQVGBTWrv9ZDn",
+  "transactions": [
+    {
+      "name": "price",
+      "signature": "41nbdn6iUUJ6QN2uo8q5mhYfcSV5vHdBUaYRYrnePiqGvyo3KpRcSuZAMTzuw6Dj43uwRSKdLZLwfjmE8h2x1S9g",
+      "slot": 528884900,
+      "error": null,
+      "computeUnits": 1609,
+      "returnDataHex": "2a00000000000000"
+    },
+    {
+      "name": "open-funded",
+      "signature": "4VtvSJzvYnJDpGM951KG8uk5KA6RtGGQjckTfiAVGBXBg6EeCfsBoYESjU411kHpyyFxmgdYmGpomwLt2FzXiXSz",
+      "slot": 528884948,
+      "error": null,
+      "computeUnits": 1541,
+      "returnDataHex": "01"
+    },
+    {
+      "name": "open-empty",
+      "signature": "3B2oMrpNU1Ks8Ahzha3cr9fXnL5Q7V3j6ekuafnQSNcXaQoYbyZJUZRT1MR5P91aDzWkxQA1Md7X7nBW5nsMAq1Z",
+      "slot": 528884956,
+      "error": null,
+      "computeUnits": 1542,
+      "returnDataHex": "00"
+    },
+    {
+      "name": "keeper",
+      "signature": "3H2J1BfGW8Tt8y9NJEhEsMTKqs7BRwRz1xNneDkPuhCbnWtVqhpvHVYXYgg9QTWyivCbMHjh2io5eUZcUavDRiq1",
+      "slot": 528884964,
+      "error": null,
+      "computeUnits": 1557,
+      "returnDataHex": "3988bfd757b77bc3e10f15f95c2e0449046c253ed3956e963cab698cf5062f61"
+    },
+    {
+      "name": "terms",
+      "signature": "UrhYP4PqFC5Lyf2UscCKMX7TLipbw96ADMuCogCuVDdsP9zquvKyuRKBuUMBEj2R6ifxthUkvkM49CBh2vF8odA",
+      "slot": 528884970,
+      "error": null,
+      "computeUnits": 1582,
+      "returnDataHex": "2a00000000000000"
+    },
+    {
+      "name": "touch",
+      "signature": "3WPmPeJH5rHKXeCgsGZEm53obtf18gygdigPe3sZm9nYsKYZ3kLnHcH3zkSEoZ8AxLkM4LUXKm7QDBNrwFy3ZZbt",
+      "slot": 528884978,
+      "error": null,
+      "computeUnits": 1191,
+      "returnDataHex": ""
+    },
+    {
+      "name": "pinned-other-deployment",
+      "signature": "2i1AaKBaeA6rHn8dcVkQ43cR3VrbiL2pSJm7CbA1dmEaJessvBaiKCimafnrVYEkC6tv7UurU1aYaiXoZQxas8AA",
+      "slot": 528885026,
+      "error": {
+        "InstructionError": [
+          0,
+          "IncorrectProgramId"
+        ]
+      },
+      "computeUnits": 62
+    },
+    {
+      "name": "price-at",
+      "signature": "wgcmgJZAWFtPui8bWgDjkqXHzdqUp2SjYXrJe4gvBDQKQbpNc3ncbDN66H1ca3yMZi7qPks7j5hV3uYzSJjSjrb",
+      "slot": 528885040,
+      "error": null,
+      "computeUnits": 1597,
+      "returnDataHex": "2a00000000000000"
+    },
+    {
+      "name": "open-ledger",
+      "signature": "4nnsnZhG2KtRKL3mhTcjWGxsSyp312aG3PESwe9ybmxZZPnsVif5Udbb7FjW9PncW3kXt6vaeSWM8fcunrWpFvCG",
+      "slot": 528885048,
+      "error": null,
+      "computeUnits": 1392
+    },
+    {
+      "name": "held",
+      "signature": "3soFKrs5tKvMZai2yG2mAMXkGL41ADQTVooxsWzzALiWeL7Qxs5hQjx3vndGs7ys485susEn7dzqoyubSqoWPHZA",
+      "slot": 528885062,
+      "error": null,
+      "computeUnits": 3067,
+      "returnDataHex": "06f9050000000000"
+    },
+    {
+      "name": "tip-with-jar",
+      "signature": "5cYWSkPQpM24hjj653kPhBF4B2CJcnAitvbPpzCBzBePkgZmGJJ5swpkkBLiNQsGA7XZ5mLtRMQQox4FayWXemjF",
+      "slot": 528885070,
+      "error": null,
+      "computeUnits": 1659,
+      "returnDataHex": "0100000000000000"
+    },
+    {
+      "name": "tip-without-jar",
+      "signature": "3WXEYqvUzdYGDWbR8PvcHwZAYpohfbwFVQokAiYcCM3JMzBjK2Ef2DGnX5vcFJnKDv9ttm9LCi4vYCC2BqSSRoCT",
+      "slot": 528885122,
+      "error": null,
+      "computeUnits": 1668,
+      "returnDataHex": "0000000000000000"
+    },
+    {
+      "name": "drifted-touch",
+      "signature": "4Rhnbv5mqT1ePJ9PdqcJttmwSRH84mkGApSMgn6PGAkC45hBE4mS26XnuTJ32fSdjHJHnrPnhAwwXvCLMBR2UyQc",
+      "slot": 528885131,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidAccountData"
+        ]
+      },
+      "computeUnits": 1306
+    },
+    {
+      "name": "drifted-relay",
+      "signature": "3LsT73jAToRusLqSKtV5M87u7CcuErpnVA4CBF3Xu5ayQZWWZaRmiunpAfh3ahaZaUvEfEQy374KCWAgZNZeEVZy",
+      "slot": 528885142,
+      "error": {
+        "InstructionError": [
+          0,
+          "IncorrectProgramId"
+        ]
+      },
+      "computeUnits": 2599
+    },
+    {
+      "name": "drifted-level",
+      "signature": "HzTgajSXjQKdo7ocExHgzMTQgwCsdYEwDFCt61bWQCw2zKDEoyVezs1YGra23ivba8vpyHmE3hpFxdQsm545grT",
+      "slot": 528885153,
+      "error": {
+        "InstructionError": [
+          0,
+          "AccountDataTooSmall"
+        ]
+      },
+      "computeUnits": 1432
+    },
+    {
+      "name": "drifted-flag",
+      "signature": "29VsmuCNFJZ3vB9aYzsQkwXSJEgAPXsJM5uzAMwJeRCWyQEQaX5VVKsyT6xqxhWh4vJAF2jqffh9xnyeunDYLT45",
+      "slot": 528885169,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidAccountData"
+        ]
+      },
+      "computeUnits": 1435
+    },
+    {
+      "name": "drifted-quote",
+      "signature": "5mBjZxpkowJfmecJLXCvo6zEQNZnMUca4K4cLgWG7vTrwCv8vJycPNvBdAv6MKfW5izBqQVMvqE6xvAfWnq89z3U",
+      "slot": 528885180,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidAccountData"
+        ]
+      },
+      "computeUnits": 1499
+    }
+  ],
+  "checks": [
+    "before the run: the desk, its second deployment and the client equal their local ELFs",
+    "price: a u64 through a generated call: 3 x 14",
+    "open-funded: a bool: the book holds lamports",
+    "open-empty: a bool: the book holds none",
+    "keeper: an address: the book's own",
+    "terms: a struct read into the client's own type: lot 6 at price 42",
+    "touch: a call that returns nothing",
+    "pinned-other-deployment: `Program<'info, desk::Id>` given another deployment of the same code, refused with {\"InstructionError\": [0, \"IncorrectProgramId\"]}",
+    "price-at: `invoke_on` calls the address it is given",
+    "open-ledger: 24 bytes owned by the client, discriminator 7, empty, rent exact",
+    "held: a held account lent to two calls: the quote plus the lamports the desk weighed",
+    "held: the client wrote the quote into the ledger once it held it again",
+    "tip-with-jar: an optional role filled in",
+    "tip-without-jar: an optional role left out",
+    "drifted-touch: the interface says a value comes back and the desk sets none, refused with {\"InstructionError\": [0, \"InvalidAccountData\"]}",
+    "drifted-relay: the value was set by a program the desk called, refused with {\"InstructionError\": [0, \"IncorrectProgramId\"]}",
+    "drifted-level: four bytes where eight are declared, refused with {\"InstructionError\": [0, \"AccountDataTooSmall\"]}",
+    "drifted-flag: a byte that is not a bool, refused with {\"InstructionError\": [0, \"InvalidAccountData\"]}",
+    "drifted-quote: eight bytes where four are declared, refused with {\"InstructionError\": [0, \"InvalidAccountData\"]}",
+    "after the run: the desk, its second deployment and the client equal their local ELFs"
+  ]
+}

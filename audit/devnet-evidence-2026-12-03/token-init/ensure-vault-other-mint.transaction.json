@@ -1,0 +1,119 @@
+{
+  "blockTime": 1796267629,
+  "meta": {
+    "computeUnitsConsumed": 132,
+    "costUnits": 1492,
+    "err": {
+      "InstructionError": [
+        0,
+        "InvalidAccountData"
+      ]
+    },
+    "fee": 5000,
+    "innerInstructions": [],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program 8VRdLcBWJx5P5Wq3UchfBfYmxS6qzkSmoVeLsL2ym2LW invoke [1]",
+      "Program 8VRdLcBWJx5P5Wq3UchfBfYmxS6qzkSmoVeLsL2ym2LW consumed 132 of 200000 compute units",
+      "Program 8VRdLcBWJx5P5Wq3UchfBfYmxS6qzkSmoVeLsL2ym2LW failed: invalid account data for instruction"
+    ],
+    "postBalances": [
+      883858716,
+      754475,
+      1,
+      20518277857,
+      422300,
+      540750,
+      0
+    ],
+    "postTokenBalances": [
+      {
+        "accountIndex": 1,
+        "mint": "5NHLcAAzNiLB5ymDwCw1o6QptXKwwJ85uaz3kQJWxqxY",
+        "owner": "EL4D6r1AUCgehGM1QvZhS6Kb8NCtjGPWggN3mJxnikUj",
+        "programId": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+        "uiTokenAmount": {
+          "amount": "0",
+          "decimals": 6,
+          "uiAmount": null,
+          "uiAmountString": "0"
+        }
+      }
+    ],
+    "preBalances": [
+      883863716,
+      754475,
+      1,
+      20518277857,
+      422300,
+      540750,
+      0
+    ],
+    "preTokenBalances": [
+      {
+        "accountIndex": 1,
+        "mint": "5NHLcAAzNiLB5ymDwCw1o6QptXKwwJ85uaz3kQJWxqxY",
+        "owner": "EL4D6r1AUCgehGM1QvZhS6Kb8NCtjGPWggN3mJxnikUj",
+        "programId": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+        "uiTokenAmount": {
+          "amount": "0",
+          "decimals": 6,
+          "uiAmount": null,
+          "uiAmountString": "0"
+        }
+      }
+    ],
+    "rewards": [],
+    "status": {
+      "Err": {
+        "InstructionError": [
+          0,
+          "InvalidAccountData"
+        ]
+      }
+    }
+  },
+  "slot": 528885548,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "uyFicLUbvdTXdDxE9Muv9FkvtP465YJJd9gysRG6hGK",
+        "11111111111111111111111111111111",
+        "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+        "8VRdLcBWJx5P5Wq3UchfBfYmxS6qzkSmoVeLsL2ym2LW",
+        "DeZM1hpqn8EWYKLUqjqcuqq2sxgMajt5UoMgDQFQDMaw",
+        "EL4D6r1AUCgehGM1QvZhS6Kb8NCtjGPWggN3mJxnikUj"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 5,
+        "numRequiredSignatures": 1
+      },
+      "instructions": [
+        {
+          "accounts": [
+            0,
+            5,
+            6,
+            1,
+            3,
+            2
+          ],
+          "data": "2",
+          "programIdIndex": 4,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "77NSbWg2HHLtyxwd8ri7JTFcjrsdYJaYH7vhroJx4x7B"
+    },
+    "signatures": [
+      "5nC3sqnyiZ1pLEEu9df6ZwuUBCcw7i9FJszCVSqgHakhxJKnNBPBtgPtUKDatjRgTwaBFvwJvSRo17Wy959Npjsj"
+    ]
+  },
+  "transactionIndex": 11,
+  "version": "legacy"
+}

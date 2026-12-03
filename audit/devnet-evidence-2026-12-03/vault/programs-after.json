@@ -1,0 +1,11 @@
+{
+  "program": {
+    "programId": "Fp5BvmyKBDSMm44MLKAbx7cRK8CFepwmgvv5p4YFNW4i",
+    "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+    "programdataAddress": "DCtLvGzpx2Vgx7RSsN34pQq1KbBfKnUWMq6r1p2zuH9u",
+    "authority": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+    "lastDeploySlot": 528886584,
+    "dataLen": 11624,
+    "lamports": 30377275
+  }
+}

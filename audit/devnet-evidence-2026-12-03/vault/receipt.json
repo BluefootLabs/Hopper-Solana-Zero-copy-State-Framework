@@ -1,0 +1,259 @@
+{
+  "schema": "hopper.named-vault-devnet.v1",
+  "sourceCommit": "553305dbcbec4ae36c25eb8ac664108fefa543ed",
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "programId": "Fp5BvmyKBDSMm44MLKAbx7cRK8CFepwmgvv5p4YFNW4i",
+  "elfSha256": "fcdef2bdbc87af3feabfca0853ab5aada82287d2e71e11617494522685f9aa54",
+  "deployedElfMatchesBeforeAndAfter": true,
+  "sourceUnchangedAndClean": true,
+  "addresses": [
+    "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+    "92pNZE4h3C4DmEcsp9CNZyMBmPVNf8CPSvrVDP1a6V96",
+    "9iALWDvQtXpBQnKmWxgeuVrn7CCNxWvQuJEwCZUfjdKV",
+    "7zdBvJ9DfgDfojARg9EC4fRFBFp2x4NT6WCpiAN2j1pm",
+    "575SU4MacLTzAoMbjBap7mB4egfZyJRxcToaQQBNtNAp",
+    "11111111111111111111111111111111"
+  ],
+  "transactions": [
+    {
+      "name": "fund-authority",
+      "signature": "AMExQhzj8McpHbCL33XikJiDuQjTFSTSeW4DCSE1A3a5jdKUXiRdoa3fXTjcJgFVjHTxmMZUcEAKXiB6Bdg4Lc3",
+      "slot": 528886612,
+      "error": null,
+      "computeUnits": 150,
+      "fee": 5000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "fund-outsider",
+      "signature": "3aQr6v61c5MpB9SYa8fSRhiQtDDxfzVZo32NGC7hEKBQEaSPMUF1w6ApzKYwUsbL1RNjhrzaxCMmrdsP4NzEJ9cd",
+      "slot": 528886621,
+      "error": null,
+      "computeUnits": 150,
+      "fee": 5000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "prefund-vault",
+      "signature": "4dMixdPPxBNuzDq6EMYyBV4ATCnYiXqr19j7fmjcp3JFzR2TxwnE9AsMGUj7EY8P9Ag5aT4f3VAWzGbWiRQFQcbP",
+      "slot": 528886632,
+      "error": null,
+      "computeUnits": 150,
+      "fee": 5000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "initialize",
+      "signature": "4TiSttZmYT2Bk6JkuFk331iyA8NiBioC42XCVL1mixpE1C3bkS4KaaJwWnY8QECtkiNECxfC6bi3C8pdtf3ufhcJ",
+      "slot": 528886723,
+      "error": null,
+      "computeUnits": 1453,
+      "fee": 15000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "initialize-prefunded",
+      "signature": "2JJv3hRZVPFosBbq95SciJr9VCNVHj5R6LyLzHVLENw3b5s5gti3SPMEvkyqRSbTK5EPe6Lr83QrP1pDh5PXr6EP",
+      "slot": 528886732,
+      "error": null,
+      "computeUnits": 1463,
+      "fee": 15000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "reinitialize",
+      "signature": "2FgbDnTGfZDxxmYuCg9dB5ZAkSrJy3dn6nqCW8tVKJAXx8Verk1GkNATgMKpYR5dJXjM49mDAkxmhoMfPXh3fhX6",
+      "slot": 528886740,
+      "error": {
+        "InstructionError": [
+          0,
+          "AccountAlreadyInitialized"
+        ]
+      },
+      "computeUnits": 89,
+      "fee": 15000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "deposit-zero",
+      "signature": "4mdWEVZy9NaxTq2eDZkkqavsPf69XqAfLsEC24shnXp6qRjjiW6C3db1gXv4tvRKMFQezbhngbgMVTXSVxfQ3oi1",
+      "slot": 528886753,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 6002
+          }
+        ]
+      },
+      "computeUnits": 171,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "deposit-unsigned",
+      "signature": "zQiqjrN4ADU2nG1iQGMdeNc6a1maxZQxDE2Nqyv8XcbRm8mjHfJozf1zSk2FfiXhjArewiUbANqmA35QeTtqoDk",
+      "slot": 528886766,
+      "error": {
+        "InstructionError": [
+          0,
+          "MissingRequiredSignature"
+        ]
+      },
+      "computeUnits": 98,
+      "fee": 5000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "deposit-readonly",
+      "signature": "2w5Z5yKDXfsf4198jxtSk4g2fTsqrfSvAvrhM66tW7Pa2SZ4msqQjvrJha4w2zGTa35g6GTg8cdcC9rauY5qLR7R",
+      "slot": 528886779,
+      "error": {
+        "InstructionError": [
+          0,
+          "Immutable"
+        ]
+      },
+      "computeUnits": 99,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "deposit-wrong-authority",
+      "signature": "4J9pG9girkZQonFRtB433K92EkbX7jfMiVRN4hsWKEWP7m3w4dik7otQoNLRV11dvNDaVXnj9pPEwLSmTiuJZB98",
+      "slot": 528886791,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidAccountData"
+        ]
+      },
+      "computeUnits": 138,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "deposit",
+      "signature": "4YjLrm86KghRzngPcu2v9xVyenUxeoYdqWiKzzMoWEstTsLvk8aKokL4MbC2Nvi6FwB9sfa2ZDmaX1JB4k9acWmx",
+      "slot": 528886804,
+      "error": null,
+      "computeUnits": 1505,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "withdraw-zero",
+      "signature": "29xfbbCvM42cNehMRQwNWhU3z33wjJZqD4sUZT4bFp5dJh52CowN25e91Cp82qWEQ5bT1iq1TBkohnBwbpQbJs5q",
+      "slot": 528886836,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 6002
+          }
+        ]
+      },
+      "computeUnits": 146,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "withdraw-unsigned",
+      "signature": "461TqB9TBVompphUkTXd32svBTEebNqzSjTj9eKhcAcJNJmcUBT8Jhzn7Tp6vAtBmxK67xot8Dkzp6btM4uPWZsH",
+      "slot": 528886848,
+      "error": {
+        "InstructionError": [
+          0,
+          "MissingRequiredSignature"
+        ]
+      },
+      "computeUnits": 87,
+      "fee": 5000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "withdraw-readonly",
+      "signature": "3avnM2UKPtWuNJBLgb5r19VvLFdsndzkMfR8cYpbMRtw7dsEYewSNitzhaBLrtDm1d7xEmTA6YVpvP3XMhTR7r2s",
+      "slot": 528886861,
+      "error": {
+        "InstructionError": [
+          0,
+          "Immutable"
+        ]
+      },
+      "computeUnits": 87,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "withdraw-wrong-authority",
+      "signature": "4Ay2akF9pBRHqdnntstcq3HmCVAXL2dLs77bf1ZKea5JucBUrKkM4sgdCdeQmCRL6dzGSeKREFugWv1jwunSPrcV",
+      "slot": 528886880,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidAccountData"
+        ]
+      },
+      "computeUnits": 128,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "withdraw-over-balance",
+      "signature": "3SwKS3ALtF92P7qiQva5wRPLWdHVuvERCAHyrKgj76xKC3KXSTafbRy8KGvp6GDm1NnsUYpGyhV8wBfZ7h63DSnt",
+      "slot": 528886897,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 6001
+          }
+        ]
+      },
+      "computeUnits": 148,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "withdraw",
+      "signature": "2tM1k16fu6dgAeupt3NEUJJtaLBKHNYbL8mjMz23GpPuHftwohxqKAgAKLKXjbW79Ed5wTkgpm5fCwktpgoe4YXS",
+      "slot": 528886911,
+      "error": null,
+      "computeUnits": 198,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "deposit-insufficient-funds",
+      "signature": "2cLDDbtkaJCGBjuLPsiZknDZL33BpCbSkF7gFVi73dUf1foNxtCGrDyVjTNYu1nrT39nd5wtjiAV2sErRzosuzpV",
+      "slot": 528886918,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 1
+          }
+        ]
+      },
+      "computeUnits": 1350,
+      "fee": 10000,
+      "expectedStateVerified": true
+    },
+    {
+      "name": "deposit-missing-system",
+      "signature": "3pw2EAXZ5JdAcETd6MUJ4vyzvyUg754yGfe2DJD88WpEWokoJkfqVcY4CMNo8vYNspuA1oNAVrW7R36fKGkM7d64",
+      "slot": 528886962,
+      "error": {
+        "InstructionError": [
+          0,
+          "NotEnoughAccountKeys"
+        ]
+      },
+      "computeUnits": 74,
+      "fee": 10000,
+      "expectedStateVerified": true
+    }
+  ],
+  "allPassed": true
+}

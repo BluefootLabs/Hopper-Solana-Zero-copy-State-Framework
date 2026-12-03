@@ -103,9 +103,9 @@ Creation is where the rows promise different things. Quasar and Anchor find
 the canonical bump on chain, and a Hopper layout that declares seeds
 requires it unless it says otherwise: 3,160 compute units here, against
 3,471 and 3,557. This benchmark's authority has a canonical bump of 250, so
-the five bumps above it are each hashed and tested against the curve, which
-is 1,672 of that. An authority whose canonical bump is 255, which is half
-of them, pays none of it.
+the five bumps above it are each hashed and tested against the curve. An
+authority whose canonical bump is 255, which is half of them, skips all of
+that: [on devnet](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/devnet-evidence-2026-12-03/framework-fixtures) one created this counter for 1,508.
 
 Pina and the hand-written Pinocchio program take whichever bump they are
 given, and create for 1,496 and 1,489. The three Hopper rows that
@@ -125,6 +125,37 @@ layout puts its bump and count, and that the account `initialize` leaves
 holds at least its rent-exempt minimum. Twelve compiled
 [tests](bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs) run
 the stored-seed refusals.
+
+### The same binaries on devnet, December 3, 2026
+
+The seven Hopper programs in the sBPF v3 table were deployed to devnet and
+run there. The runner refuses to deploy an ELF whose SHA-256 is not the one
+`results.json` recorded, and dumps each program from the cluster before the
+first transaction and after the last.
+
+| PDA counter on devnet | Create | Update |
+|---|---:|---:|
+| Hopper, seeds on the account, any bump, balance quoted | 1,363 CU | 185 CU |
+| Hopper, seeds on the account, any bump | 1,488 CU | 185 CU |
+| Hopper, seeds on the account, canonical bump | 1,508 CU | 185 CU |
+| Hopper, address hashed | 1,479 CU | 353 CU |
+| Hopper raw | 1,480 CU | 338 CU |
+
+Hello world cost 105 compute units from the raw layer and 113 through
+`#[program]`. Every figure is the one Mollusk measured, except the canonical
+row's creation, which follows the authority: the devnet payer's canonical
+bump under that program is 255, so there was nothing to search. A version 1
+transaction ran the increment for the same 185.
+
+The run also lands the refusals with real signatures. A stranger's
+increment, a second creation and a bump below the canonical one are refused
+by the program. A quoted balance of zero is refused by the program, and one
+that is a single lamport short is accepted by the program and then refused
+by the runtime, which is the guarantee the quoted row leans on. 32
+transactions, 12 of them refusals
+([evidence](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/devnet-evidence-2026-12-03/framework-fixtures)).
+The rest of that day's round, 220 transactions across 15 programs, is in
+the [round's index](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/devnet-evidence-2026-12-03).
 
 ## Hello world and PDA counter, November 27, 2026
 

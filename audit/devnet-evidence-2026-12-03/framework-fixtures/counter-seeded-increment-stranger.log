@@ -1,0 +1,19 @@
+-- hopper tx send --
+rpc       : https://api.devnet.solana.com
+program   : EnnWmiE7AVDb78byFYMLTz4rb4xi2c928BSoiwmAgRjx
+data      : 1 bytes (0x01)
+accounts  : 2 slots
+  [0] CFJLwsiba7U8RWsYLyyDh4CnaoRUpnTtQHayBiftrWhn s-
+  [1] AZ7DaP75Rmb2yvrUNbvgytwEM3XLKmBw9jpbycZHaZwZ -w
+signers   : payer 4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn, CFJLwsiba7U8RWsYLyyDh4CnaoRUpnTtQHayBiftrWhn
+envelope  : legacy
+preflight : skipped (--allow-failure; an on-chain refusal will land)
+wire      : 300/1232 bytes (legacy)
+
+signature : 2TwTqDLyu2B8arMEenWgqBkKTyStVAgF4iFa1Vu4GHSzWb6YAnxjDzSwNt95nDYpAVk4kgWgE9hwVpPULqFWxJcA
+confirmed : yes
+program   : REFUSED: {"InstructionError":[0,"InvalidSeeds"]}
+compute   : 68 CU
+fee       : 10000 lamports
+
+explain it: hopper tx explain 2TwTqDLyu2B8arMEenWgqBkKTyStVAgF4iFa1Vu4GHSzWb6YAnxjDzSwNt95nDYpAVk4kgWgE9hwVpPULqFWxJcA --rpc https://api.devnet.solana.com

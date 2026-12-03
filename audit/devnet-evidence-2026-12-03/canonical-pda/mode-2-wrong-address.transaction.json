@@ -1,0 +1,76 @@
+{
+  "blockTime": 1796268315,
+  "meta": {
+    "computeUnitsConsumed": 430,
+    "costUnits": 1458,
+    "err": {
+      "InstructionError": [
+        0,
+        "InvalidSeeds"
+      ]
+    },
+    "fee": 5000,
+    "innerInstructions": [],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE invoke [1]",
+      "Program EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE consumed 430 of 200000 compute units",
+      "Program EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE failed: Provided seeds do not result in a valid address"
+    ],
+    "postBalances": [
+      681115641,
+      422300,
+      0
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      681120641,
+      422300,
+      0
+    ],
+    "preTokenBalances": [],
+    "rewards": [],
+    "status": {
+      "Err": {
+        "InstructionError": [
+          0,
+          "InvalidSeeds"
+        ]
+      }
+    }
+  },
+  "slot": 528888405,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE",
+        "GBmwoCxf7nGtsBNbNEPpAPorgKzXD5sADcdEL7WTKMjy"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 2,
+        "numRequiredSignatures": 1
+      },
+      "instructions": [
+        {
+          "accounts": [
+            2
+          ],
+          "data": "EE",
+          "programIdIndex": 1,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "m2CrupcMCbKXmXJQqKGpcAbo9CL9ffw83ahZbTiSu5r"
+    },
+    "signatures": [
+      "3XX6sdLLxhQ8NzZp4Lbm19Z9Ca1WBDX4V4FEJhfi8Q7L11M9X8DqxgPFECPmAmMbu1TdTQkybdStSo62DN5bEYk3"
+    ]
+  },
+  "transactionIndex": 3,
+  "version": "legacy"
+}

@@ -1,0 +1,71 @@
+{
+  "blockTime": 1796268321,
+  "meta": {
+    "computeUnitsConsumed": 37,
+    "costUnits": 1065,
+    "err": {
+      "InstructionError": [
+        0,
+        "NotEnoughAccountKeys"
+      ]
+    },
+    "fee": 5000,
+    "innerInstructions": [],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE invoke [1]",
+      "Program EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE consumed 37 of 200000 compute units",
+      "Program EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE failed: insufficient account keys for instruction"
+    ],
+    "postBalances": [
+      681105641,
+      422300
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      681110641,
+      422300
+    ],
+    "preTokenBalances": [],
+    "rewards": [],
+    "status": {
+      "Err": {
+        "InstructionError": [
+          0,
+          "NotEnoughAccountKeys"
+        ]
+      }
+    }
+  },
+  "slot": 528888429,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 1,
+        "numRequiredSignatures": 1
+      },
+      "instructions": [
+        {
+          "accounts": [],
+          "data": "EE",
+          "programIdIndex": 1,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "C6Rep46mBk97ytE7UbLZsn1GGjing5HJa7Pnq3ucZafC"
+    },
+    "signatures": [
+      "4WXXMKpcwL435ySJ3fU2F2PKpsQTCCEvgFkm76wZfRF6jXJv9X6cUtmzqSAKtrB2rDXJbaToVM7vq3hENRpbfeJF"
+    ]
+  },
+  "transactionIndex": 20,
+  "version": "legacy"
+}
