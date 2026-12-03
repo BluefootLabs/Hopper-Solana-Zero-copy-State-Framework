@@ -1,11 +1,12 @@
 import {
   AccountRole, address, appendTransactionMessageInstructions, compileTransaction,
-  createTransactionMessage, getAddressDecoder, getAddressEncoder,
+  createTransactionMessage, fetchEncodedAccount, fetchEncodedAccounts, getAddressDecoder, getAddressEncoder,
   getBase64EncodedWireTransaction, getCompiledTransactionMessageDecoder, getProgramDerivedAddress,
   getTransactionEncoder, setTransactionMessageConfig, setTransactionMessageFeePayer,
   setTransactionMessageFeePayerSigner, setTransactionMessageLifetimeUsingBlockhash,
-  type AccountMeta, type Address, type Blockhash, type Instruction, type Rpc,
-  type SolanaRpcApi, type TransactionSigner,
+  type AccountMeta, type Address, type Blockhash, type FetchAccountConfig,
+  type FetchAccountsConfig, type GetAccountInfoApi, type GetMultipleAccountsApi,
+  type Instruction, type MaybeEncodedAccount, type Rpc, type SolanaRpcApi, type TransactionSigner,
 } from "@solana/kit";
 
 export type { Address, Instruction, TransactionSigner } from "@solana/kit";
@@ -33,6 +34,53 @@ export function kitAccountMeta(
   if (!signer) throw new Error("A non-signer account cannot carry a transaction signer");
   const meta = { address: key, role, signer: input };
   return meta;
+}
+
+/** Decode an existing account only after checking its owner and executable flag.
+ * Missing accounts are distinct from accounts whose owner or layout is wrong.
+ */
+function decodeOwnedKitAccount<T>(
+  account: MaybeEncodedAccount, expectedOwner: Address, decode: (data: Uint8Array) => T,
+) {
+  if (!account.exists) return null;
+  if (account.executable || account.programAddress !== expectedOwner)
+    throw new Error("Unexpected account owner or executable account: " + account.address);
+  // Use a view of the fetched bytes rather than another allocation.
+  const data = new Uint8Array(account.data.buffer, account.data.byteOffset, account.data.byteLength);
+  return {...account, data: decode(data)};
+}
+
+export async function fetchMaybeKitAccount<T>(
+  rpc: Rpc<GetAccountInfoApi>, account: Address, expectedOwner: Address,
+  decode: (data: Uint8Array) => T, config?: FetchAccountConfig,
+) {
+  const key = address(account), owner = address(expectedOwner);
+  return decodeOwnedKitAccount(await fetchEncodedAccount(rpc, key, config), owner, decode);
+}
+
+export async function fetchKitAccount<T>(
+  rpc: Rpc<GetAccountInfoApi>, account: Address, expectedOwner: Address,
+  decode: (data: Uint8Array) => T, config?: FetchAccountConfig,
+) {
+  const result = await fetchMaybeKitAccount(rpc, account, expectedOwner, decode, config);
+  if (result === null) throw new Error("Account does not exist: " + account);
+  return result;
+}
+
+/** Fetch one RPC batch, preserving address order and missing entries. */
+export async function fetchKitAccounts<T>(
+  rpc: Rpc<GetMultipleAccountsApi>, accounts: readonly Address[], expectedOwner: Address,
+  decode: (data: Uint8Array) => T, config?: FetchAccountsConfig,
+) {
+  if (accounts.length > 100) throw new RangeError("At most 100 accounts per RPC request");
+  const keys = accounts.map(key => address(key)), owner = address(expectedOwner);
+  if (keys.length === 0) return [];
+  const fetched = await fetchEncodedAccounts(rpc, keys, config);
+  if (fetched.length !== keys.length) throw new Error("Incomplete account response");
+  return fetched.map((account, index) => {
+    if (account.address !== keys[index]) throw new Error("Unexpected account response order");
+    return decodeOwnedKitAccount(account, owner, decode);
+  });
 }
 
 type KitAccountInput = Address | TransactionSigner | null | undefined;
@@ -223,6 +271,102 @@ export function prepareV1Transaction(
       : index < compiled.staticAccounts.length - unsignedReads,
   }));
   return { message, transaction, wire, bytes, grants };
+}
+
+export interface V1EstimateOptions {
+  priorityFeeLamports?: bigint;
+  heapSize?: number;
+  /** Margin in basis points; 1,000 means 10 percent. */
+  computeMarginBps?: number;
+  loadedDataMarginBps?: number;
+  commitment?: "processed" | "confirmed" | "finalized";
+  minContextSlot?: bigint;
+}
+
+function measuredResource(value: unknown, cap: number, label: string): number {
+  if (typeof value !== "bigint" && typeof value !== "number")
+    throw new Error("Simulation did not report " + label);
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n < 0 || n > cap)
+    throw new RangeError("Invalid simulation " + label);
+  return n;
+}
+
+function checkedMargin(bps: number) {
+  if (!Number.isSafeInteger(bps) || bps < 0 || bps > 10_000)
+    throw new RangeError("Resource margin must be 0 to 10,000 basis points");
+  return bps;
+}
+
+/** Size nonzero resource limits from measured usage and report clipped margins. */
+export function sizeV1ResourceLimits(
+  unitsConsumed: number | bigint, loadedAccountsDataSize: number | bigint,
+  computeMarginBps = 1_000, loadedDataMarginBps = 1_000,
+) {
+  const units = measuredResource(unitsConsumed, 1_400_000, "compute units");
+  const loaded = measuredResource(loadedAccountsDataSize, 64 * 1024 * 1024, "loaded account bytes");
+  const paddedUnits = Math.max(1, Math.ceil(units * (10_000 + checkedMargin(computeMarginBps)) / 10_000));
+  const paddedLoaded = Math.max(1, Math.ceil(loaded * (10_000 + checkedMargin(loadedDataMarginBps)) / 10_000));
+  return {
+    computeUnitLimit: Math.min(paddedUnits, 1_400_000),
+    loadedAccountsDataSizeLimit: Math.min(paddedLoaded, 64 * 1024 * 1024),
+    computeMarginClamped: paddedUnits > 1_400_000,
+    loadedDataMarginClamped: paddedLoaded > 64 * 1024 * 1024,
+  };
+}
+
+/** Measure both v1 limits and simulate the exact final unsigned message.
+ * Heap and priority fee remain explicit caller choices.
+ */
+export async function prepareEstimatedV1Transaction(
+  rpc: Pick<Rpc<SolanaRpcApi>, "simulateTransaction">,
+  payer: Address | TransactionSigner, lifetime: V1Lifetime,
+  instructions: readonly Instruction[], options: V1EstimateOptions = {},
+) {
+  const snapshot = instructions.map(ix => ({
+    ...ix,
+    ...(ix.accounts === undefined ? {} : {accounts: ix.accounts.map(meta => ({...meta}))}),
+    ...(ix.data === undefined ? {} : {data: Uint8Array.from(ix.data)}),
+  }));
+  const block = {...lifetime};
+  const {priorityFeeLamports, heapSize, commitment = "confirmed", minContextSlot} = options;
+  const computeMarginBps = checkedMargin(options.computeMarginBps ?? 1_000);
+  const loadedDataMarginBps = checkedMargin(options.loadedDataMarginBps ?? 1_000);
+  const feeAndHeap = {
+    ...(priorityFeeLamports === undefined ? {} : {priorityFeeLamports}),
+    ...(heapSize === undefined ? {} : {heapSize}),
+  };
+  const provisional = prepareV1Transaction(payer, block, snapshot, {
+    computeUnitLimit: 1_400_000, loadedAccountsDataSizeLimit: 64 * 1024 * 1024, ...feeAndHeap,
+  });
+  const measured = await rpc.simulateTransaction(provisional.wire, {
+    encoding: "base64", sigVerify: false, replaceRecentBlockhash: false, commitment,
+    ...(minContextSlot === undefined ? {} : {minContextSlot}),
+  }).send();
+  if (measured.value.err !== null)
+    throw new Error("Resource estimation simulation rejected", {cause: measured.value});
+  const observedUnits = measuredResource(measured.value.unitsConsumed, 1_400_000, "compute units");
+  const observedLoaded = measuredResource(measured.value.loadedAccountsDataSize, 64 * 1024 * 1024, "loaded account bytes");
+  const limits = sizeV1ResourceLimits(observedUnits, observedLoaded, computeMarginBps, loadedDataMarginBps);
+  const config = {
+    computeUnitLimit: limits.computeUnitLimit,
+    loadedAccountsDataSizeLimit: limits.loadedAccountsDataSizeLimit,
+    ...feeAndHeap,
+  };
+  const prepared = prepareV1Transaction(payer, block, snapshot, config);
+  const verification = await rpc.simulateTransaction(prepared.wire, {
+    encoding: "base64", sigVerify: false, replaceRecentBlockhash: false, commitment,
+    minContextSlot: minContextSlot === undefined || measured.context.slot > minContextSlot
+      ? measured.context.slot : minContextSlot,
+  }).send();
+  if (verification.value.err !== null)
+    throw new Error("Final resource-limited transaction rejected", {cause: verification.value});
+  return {
+    ...prepared, config, limits,
+    measured: {slot: measured.context.slot, unitsConsumed: observedUnits, loadedAccountsDataSize: observedLoaded},
+    verified: {slot: verification.context.slot, unitsConsumed: verification.value.unitsConsumed,
+      loadedAccountsDataSize: verification.value.loadedAccountsDataSize},
+  };
 }
 
 export interface V1PlanRequest {

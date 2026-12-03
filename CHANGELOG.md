@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## 0.6.0 (unreleased): checked wire contracts
 
+- Generated Kit account fetchers verify ownership and layout identity, preserve missing accounts in batch reads, and decode through a view of the RPC bytes. Version 1 resource estimation measures both limits and simulates the final unsigned message after applying configurable margins.
+
 - Native host hash wrappers compute real Keccak-256 and feature-enabled SHA-512 digests using streaming, dependency-free reference code. Known-answer tests cover segmented inputs and padding boundaries. On-chain builds still call the runtime syscalls; BLAKE3 remains a host stub.
 
 - The Kit CLI target resolves canonical PDAs from local seeds and validated address recipes. Async builders handle forward dependencies, foreign programs and integer seeds, retain explicit addresses and signer objects, and snapshot arguments before derivation.

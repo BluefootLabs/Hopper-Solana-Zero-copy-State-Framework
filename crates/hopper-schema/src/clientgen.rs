@@ -515,6 +515,28 @@ fn write_ts_accounts(
         writeln!(f, "  }};")?;
         writeln!(f, "}}")?;
         writeln!(f)?;
+        if kit {
+            let name = TsIdentifier::Type(layout.name);
+            writeln!(
+                f,
+                "export function fetch{name}(rpc: Rpc<GetAccountInfoApi>, account: Address, programId: Address, config?: FetchAccountConfig) {{"
+            )?;
+            writeln!(f, "  return fetchKitAccount(rpc, account, programId, decode{name}, config);")?;
+            writeln!(f, "}}")?;
+            writeln!(
+                f,
+                "export function fetchMaybe{name}(rpc: Rpc<GetAccountInfoApi>, account: Address, programId: Address, config?: FetchAccountConfig) {{"
+            )?;
+            writeln!(f, "  return fetchMaybeKitAccount(rpc, account, programId, decode{name}, config);")?;
+            writeln!(f, "}}")?;
+            writeln!(
+                f,
+                "export function fetchAll{name}(rpc: Rpc<GetMultipleAccountsApi>, accounts: readonly Address[], programId: Address, config?: FetchAccountsConfig) {{"
+            )?;
+            writeln!(f, "  return fetchKitAccounts(rpc, accounts, programId, decode{name}, config);")?;
+            writeln!(f, "}}")?;
+            writeln!(f)?;
+        }
     }
     Ok(())
 }
@@ -3083,6 +3105,10 @@ mod tests {
         assert!(output.contains("authority: getAddressDecoder().decode(data.subarray(16, 48))"));
         assert!(output.contains("amount: view.getBigUint64(48, true)"));
         assert!(output.contains("Hopper discriminator or version mismatch"));
+        assert!(output.contains("export function fetchVault("));
+        assert!(output.contains("export function fetchMaybeVault("));
+        assert!(output.contains("export function fetchAllVault("));
+        assert!(output.contains("prepareEstimatedV1Transaction"));
     }
 
     #[test]

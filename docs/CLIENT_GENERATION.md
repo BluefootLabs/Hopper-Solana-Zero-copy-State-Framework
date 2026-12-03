@@ -248,7 +248,7 @@ Use the independent Kit target to generate a single importable TypeScript module
 
 ```sh
 hopper compile --emit kit hopper.manifest.json --out client/kit.ts
-npm install @solana/kit@^8
+npm install @solana/kit@^8.3
 ```
 
 It shares the legacy generator's instruction encoding, argument bounds, account
@@ -297,6 +297,20 @@ each alternative with the same blockhash and resource configuration, simulates
 the exact unsigned bytes, and returns the passing plans with minimal account
 grants. It requires caller-supplied on-chain outcome checks and does not sign or
 send. Simulated outcomes are slot-specific.
+
+Use `prepareEstimatedV1Transaction(rpc, payer, lifetime, instructions)` to
+measure compute and loaded account data with the maximum resource limits,
+apply configurable margins, then simulate the exact resource-limited message.
+The returned `wire` is unsigned, and the returned `config`, measured usage
+and verification slot describe that message. It does not send or sign. A
+rejection or missing resource measurement stops preparation. Priority fees
+and heap size remain caller choices.
+
+For each layout, `fetch<Name>` requires an existing account,
+`fetchMaybe<Name>` returns null for a missing account, and `fetchAll<Name>`
+fetches up to 100 addresses in one request, preserving order and missing
+entries. All reject the wrong program owner, executable accounts and invalid
+layouts. Supply the expected owner program and optional RPC fetch config.
 
 ## Kotlin Generation
 
