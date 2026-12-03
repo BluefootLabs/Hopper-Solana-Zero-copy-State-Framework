@@ -58,7 +58,8 @@ export async function compareTransactionPlans(
   rpc: Pick<Connection, "getLatestBlockhashAndContext" | "getAddressLookupTable" | "simulateTransaction">,
   request: TransactionPlanRequest,
 ) {
-  if (!request.after.length) throw new Error("Supply at least one on-chain outcome check");
+  const after = request.after;
+  if (!after?.length) throw new Error("Supply at least one on-chain outcome check");
   if (!request.alternatives.length) throw new Error("Supply at least one transaction alternative");
   const names = request.alternatives.map(plan => plan.name);
   if (names.some(name => !name.trim()) || new Set(names).size !== names.length)
@@ -72,7 +73,7 @@ export async function compareTransactionPlans(
   const drafts = request.alternatives.map(plan => {
     const name = plan.name;
     try {
-      const instructions = [...(request.before ?? []), ...plan.instructions, ...request.after];
+      const instructions = [...(request.before ?? []), ...plan.instructions, ...after];
       const builder = new TransactionMessage({payerKey: request.payer, recentBlockhash: PublicKey.default.toBase58(), instructions});
       const message = tables ? builder.compileToV0Message(tables) : builder.compileToLegacyMessage();
       const keys = message.version === 0

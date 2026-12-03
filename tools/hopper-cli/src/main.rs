@@ -10,7 +10,7 @@
 //! hopper schema validate <manifest-json>            Validate a manifest
 //! hopper schema diff <old> <new>                    Field-level diff
 //!
-//! hopper compile --emit <rust|ts|kt|py|go|c|rust-client|idl|codama|schema|manifest> [<manifest>|--package <name>|--program-id ...]
+//! hopper compile --emit <rust|ts|kit|kt|py|go|c|rust-client|idl|codama|schema|manifest> [<manifest>|--package <name>|--program-id ...]
 //!                                                     Emit lowered Rust, client SDKs, IDL JSON, Codama, or manifest
 //!
 //! hopper verify [<manifest>] [<.so>]                  Verify manifest integrity and ELF interface binding
@@ -469,6 +469,7 @@ fn cmd_compile(args: &[String]) {
         eprintln!("Supported targets:");
         eprintln!("  rust          Lowered Rust preview (what the macros expand to)");
         eprintln!("  ts            TypeScript client SDK");
+        eprintln!("  kit           Standalone Solana Kit 8 client");
         eprintln!("  kt            Kotlin client SDK");
         eprintln!("  py            Python client SDK");
         eprintln!("  go            Go client SDK");
@@ -563,6 +564,10 @@ fn emit_compile_bundle(
             }
         },
         "ts" => (document.typescript(), "TypeScript client SDK"),
+        "kit" => (
+            hopper_schema::clientgen::TsKitClient(&prog).to_string(),
+            "Solana Kit client",
+        ),
         "kt" => (format!("{}", KtClientGen(&prog)), "Kotlin client SDK"),
         "py" => (format!("{}", PyClientGen(&prog)), "Python client SDK"),
         "go" => (format!("{}", GoClientGen(&prog)), "Go client SDK"),
@@ -583,7 +588,7 @@ fn emit_compile_bundle(
         other => {
             eprintln!("Unsupported emit target: {}", other);
             eprintln!(
-                "Supported: rust | ts | kt | py | go | c | rust-client | idl | codama | schema | manifest"
+                "Supported: rust | ts | kit | kt | py | go | c | rust-client | idl | codama | schema | manifest"
             );
             process::exit(1);
         }
@@ -2502,7 +2507,7 @@ fn print_usage() {
     println!("COMMAND FAMILIES:");
     println!();
     println!("  Compile:");
-    println!("    hopper compile --emit <rust|ts|kt|py|go|c|rust-client|idl|codama|schema|manifest> [<manifest>|--package <name>|--program-id ...]");
+    println!("    hopper compile --emit <rust|ts|kit|kt|py|go|c|rust-client|idl|codama|schema|manifest> [<manifest>|--package <name>|--program-id ...]");
     println!("                                           Emit lowered Rust, client SDKs, IDL JSON, Codama, or manifest");
     println!();
     println!("  Verify (manifest and release-interface integrity):");
