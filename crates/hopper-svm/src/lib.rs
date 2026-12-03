@@ -10,6 +10,8 @@ use hopper_native::{raw_account::RuntimeAccount, AccountView as NativeAccountVie
 use hopper_runtime::{AccountView, Address, ProgramError, ProgramResult};
 use std::sync::Mutex;
 
+pub mod contract;
+
 static PROCESS_LOCK: Mutex<()> = Mutex::new(());
 
 /// Host-callable Hopper program dispatcher.
