@@ -847,3 +847,192 @@ fn fixed_pdas_match_runtime_derivation_and_preserve_presence() {
         Err(ProgramError::InvalidSeeds)
     );
 }
+
+const OPTIONAL_PROVENANCE_SEED: &[u8] = b"optional-provenance";
+
+#[hopper::state(seeds = [OPTIONAL_PROVENANCE_SEED, authority: Address])]
+pub struct OptionalSeeded {
+    pub count: u64,
+}
+
+#[derive(hopper::Accounts)]
+pub struct InitializeOptionalSeeded<'info> {
+    #[account(mut)]
+    pub authority: Signer<'info>,
+
+    #[account(init, payer = authority, seeds = [OPTIONAL_PROVENANCE_SEED, authority], bump)]
+    pub record: InitAccount<'info, OptionalSeeded>,
+
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct OptionalSeededExplicit<'info> {
+    pub authority: Signer<'info>,
+
+    #[account(mut, seeds = [OPTIONAL_PROVENANCE_SEED, authority], seeds::stored)]
+    pub record: Option<Account<'info, OptionalSeeded>>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct OptionalSeededImplicit<'info> {
+    pub authority: Signer<'info>,
+
+    #[account(mut, seeds = [OPTIONAL_PROVENANCE_SEED, authority])]
+    pub record: Option<Account<'info, OptionalSeeded>>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct RequiredSeeded<'info> {
+    pub authority: Signer<'info>,
+
+    #[account(mut, seeds = [OPTIONAL_PROVENANCE_SEED, authority], seeds::stored)]
+    pub record: Account<'info, OptionalSeeded>,
+}
+
+fn initialize_optional_seeded<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    instruction_data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, instruction_data);
+    let _bound = InitializeOptionalSeeded::bind(&mut ctx)?;
+    Ok(())
+}
+
+fn optional_seeded_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    instruction_data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, instruction_data);
+    let expected = instruction_data.get(1).copied();
+    if instruction_data[0] == 0 {
+        let bound = OptionalSeededExplicit::bind(&mut ctx)?;
+        assert_eq!(bound.bumps().record, expected);
+        assert_eq!(bound.accounts.record.is_some(), expected.is_some());
+        if let Some(record) = &bound.accounts.record {
+            record.with_mut(|record| record.count.checked_add_assign(1))?;
+        }
+    } else {
+        let bound = OptionalSeededImplicit::bind(&mut ctx)?;
+        assert_eq!(bound.bumps().record, expected);
+        assert_eq!(bound.accounts.record.is_some(), expected.is_some());
+        if let Some(record) = &bound.accounts.record {
+            record.with_mut(|record| record.count.checked_add_assign(1))?;
+        }
+    }
+    Ok(())
+}
+
+fn required_seeded_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    instruction_data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, instruction_data);
+    let bound = RequiredSeeded::bind(&mut ctx)?;
+    assert_eq!(bound.bumps().record, instruction_data[1]);
+    bound.accounts.record.with_mut(|record| record.count.checked_add_assign(1))
+}
+
+#[test]
+fn optional_seeded_accounts_preserve_creation_provenance_and_required_check_parity() {
+    let authority_address = Address::new_from_array([0x61; 32]);
+    let (record_address, bump) = hopper::pda::find_program_address(
+        &[OPTIONAL_PROVENANCE_SEED, authority_address.as_array()],
+        &PROGRAM_ID,
+    );
+    let system = Address::new_from_array([0; 32]);
+    let payer = AccountFixture::new(authority_address, system, 1_000_000_000, 0)
+        .signer()
+        .writable();
+    let init_accounts = [
+        payer,
+        AccountFixture::new(record_address, system, 0, 0).writable(),
+        AccountFixture::new(system, system, 1, 0).executable(),
+    ];
+    let initialized = HopperSvm::new().process_instruction(
+        PROGRAM_ID,
+        &[],
+        &init_accounts,
+        initialize_optional_seeded,
+    );
+    assert_eq!(initialized.program_result, Ok(()));
+    let record = initialized.resulting_accounts[1].clone();
+    assert_eq!(record.owner, PROGRAM_ID);
+    assert_eq!(record.data.len(), OptionalSeeded::LEN);
+    let bump_at = OptionalSeeded::CANONICAL_BUMP_ABS_OFFSET as usize;
+    assert_eq!(record.data[bump_at], bump);
+
+    let authority = signer_fixture(0x61);
+    for mode in [0u8, 1] {
+        let run = |accounts: &[AccountFixture], data: &[u8]| {
+            HopperSvm::new().process_instruction(
+                PROGRAM_ID,
+                data,
+                accounts,
+                optional_seeded_handler,
+            )
+        };
+        assert_eq!(run(&[authority.clone()], &[mode]).program_result, Ok(()));
+        assert_eq!(
+            run(&[authority.clone(), absent_fixture()], &[mode]).program_result,
+            Ok(())
+        );
+
+        let accounts = [authority.clone(), record.clone()];
+        let accepted = run(&accounts, &[mode, bump]);
+        assert_eq!(accepted.program_result, Ok(()));
+        let required = HopperSvm::new().process_instruction(
+            PROGRAM_ID,
+            &[mode, bump],
+            &accounts,
+            required_seeded_handler,
+        );
+        assert_eq!(required.program_result, Ok(()));
+        assert_eq!(accepted.resulting_accounts[1].data, required.resulting_accounts[1].data);
+        assert_eq!(
+            &accepted.resulting_accounts[1].data[HEADER_LEN..HEADER_LEN + 8],
+            &1u64.to_le_bytes(),
+        );
+        assert_eq!(
+            &accepted.resulting_accounts[1].data[HEADER_LEN + 8..],
+            &record.data[HEADER_LEN + 8..],
+            "updating the body must not alter the seed block"
+        );
+
+        let mut wrong_owner = record.clone();
+        wrong_owner.owner = FOREIGN_OWNER;
+        let mut wrong_layout = record.clone();
+        wrong_layout.data[4] ^= 1;
+        let mut short = record.clone();
+        short.data.truncate(bump_at);
+        let mut wiped = record.clone();
+        wiped.data[bump_at] = 0;
+        let mut wrong_seed = record.clone();
+        wrong_seed.data[bump_at - 1] ^= 1;
+        let mut readonly = record.clone();
+        readonly.is_writable = false;
+        let mut unsigned = authority.clone();
+        unsigned.is_signer = false;
+
+        for bad in [
+            [authority.clone(), wrong_owner],
+            [authority.clone(), wrong_layout],
+            [authority.clone(), short],
+            [authority.clone(), wiped],
+            [authority.clone(), wrong_seed],
+            [authority.clone(), readonly],
+            [unsigned, record.clone()],
+            [signer_fixture(0x62), record.clone()],
+        ] {
+            let optional = run(&bad, &[mode, bump]).program_result;
+            let required = HopperSvm::new()
+                .process_instruction(PROGRAM_ID, &[mode, bump], &bad, required_seeded_handler)
+                .program_result;
+            assert!(optional.is_err());
+            assert_eq!(optional, required);
+        }
+    }
+}
