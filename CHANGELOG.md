@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## 0.6.0 (unreleased): checked wire contracts
 
+- Native host hash wrappers compute real Keccak-256 and feature-enabled SHA-512 digests using streaming, dependency-free reference code. Known-answer tests cover segmented inputs and padding boundaries. On-chain builds still call the runtime syscalls; BLAKE3 remains a host stub.
+
 - The Kit CLI target resolves canonical PDAs from local seeds and validated address recipes. Async builders handle forward dependencies, foreign programs and integer seeds, retain explicit addresses and signer objects, and snapshot arguments before derivation.
 
 - The Kit target includes shared account decoders and layout assertions. Both TypeScript targets recognize named Hopper wire integers, booleans and addresses as their underlying primitive types; headered account assertions verify the discriminator and version as well as the fingerprint.
