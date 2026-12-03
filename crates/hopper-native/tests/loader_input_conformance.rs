@@ -410,6 +410,9 @@ fn resize_uses_entry_baseline_after_cpi_and_duplicate_aliases_share_it() {
     assert_eq!(canonical.data_len(), maximum);
     assert_eq!(canonical.original_data_len(), 16);
     assert_eq!(canonical.resize_delta(), MAX_PERMITTED_DATA_INCREASE as i32);
+    assert!(canonical.try_borrow().unwrap()[16..]
+        .iter()
+        .all(|byte| *byte == 0));
 }
 
 #[test]
@@ -729,9 +732,8 @@ fn the_first_resize_records_the_length_the_account_arrived_with() {
     assert_eq!(account.original_data_len(), 40);
 }
 
-/// What a shrink cuts off is gone. Neither a zeroing growth nor a raw one
-/// brings the bytes back, whichever of the two did the shrinking, so an
-/// account cannot be cut short and regrown around bytes it kept.
+/// Both checked resize spellings discard the bytes cut off by a shrink
+/// and initialize the newly exposed region on growth.
 #[test]
 fn a_shrink_destroys_the_bytes_it_cuts_off() {
     let ix = [0x92];
@@ -755,7 +757,7 @@ fn a_shrink_destroys_the_bytes_it_cuts_off() {
         } else {
             account.resize(8).unwrap();
         }
-        // Grown back in two steps, the second without a zero-fill.
+        // Grow back through both checked resize spellings.
         account.resize(39).unwrap();
         account.resize_raw(40).unwrap();
         let data = account.try_borrow().unwrap();

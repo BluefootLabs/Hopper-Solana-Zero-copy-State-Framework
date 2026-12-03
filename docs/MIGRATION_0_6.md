@@ -289,8 +289,12 @@ CLI matches on the fingerprint.
 the old one before the length drops. Bytes cut off in an instruction used
 to stay in the buffer, and a `resize_raw` back up exposed them again. If
 you relied on that to get data back after a shrink, keep the length where
-it is instead. Growth is unchanged: `resize` zeroes it and `resize_raw`
-does not.
+it is instead. Both safe resize spellings now zero newly exposed bytes on
+growth. Direct account mapping can fault when newly exposed data is read
+before any write extends the mapped region. `resize_raw` retains its public
+signature but uses the initialized growth path. `resize_unchecked` remains
+an explicit unsafe escape hatch; its caller must initialize newly exposed
+memory before reading, borrowing or passing it to CPI.
 
 `LayoutContract` gains `SEED_PARTS`, `SEED_BLOCK` and `SEEDS_ANY_BUMP`, with
 defaults for a layout that declares no seeds. A hand-written implementation
