@@ -2335,7 +2335,26 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // the checks above. A bare bump instead requires the highest
             // off-curve bump, even for an owned or newly initialized account.
             let find_bump_fn = quote! { ::hopper::pda::find_canonical_bump_checked };
+            let fixed_pda = if matches!(bump, BumpSpec::Inferred) {
+                static_pda_expression(seeds, cf.attr.seeds_program.as_ref())
+            } else {
+                None
+            };
             let verify_call = match bump {
+                BumpSpec::Inferred if fixed_pda.is_some() => {
+                    let fixed = fixed_pda.as_ref().expect("fixed PDA");
+                    quote! {
+                        let __hopper_validated_bump: u8 = {
+                            let (address, bump) = #fixed;
+                            if ctx.account(#slot)?.address() != &address {
+                                return ::core::result::Result::Err(
+                                    ::hopper::__runtime::ProgramError::InvalidSeeds
+                                );
+                            }
+                            bump
+                        };
+                    }
+                }
                 BumpSpec::Inferred => quote! {
                     let __hopper_validated_bump: u8 = {
                         #seed_binds
@@ -2608,6 +2627,10 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     // a missing typed wrapper; keep the gather well-formed.
                     None => quote! { 0u8 },
                 },
+                BumpSpec::Inferred if fixed_pda.is_some() => {
+                    let fixed = fixed_pda.as_ref().expect("fixed PDA");
+                    quote! { (#fixed).1 }
+                }
                 BumpSpec::Inferred => {
                     let gather_binds = sibling_binds(&ref_exprs, &ctx_ref);
                     quote! {
@@ -8605,6 +8628,41 @@ const MAX_SEED_LEN: usize = 32;
 /// (`MAX_SEEDS`).
 const MAX_SEEDS: usize = 16;
 
+/// Specialize only expressions that explicitly select a constant program and
+/// literal byte seeds. An omitted program still means the executing program,
+/// including when the same context is used by a host harness with another ID.
+/// Keep arbitrary seed and program expressions on the runtime path.
+fn static_pda_expression(seeds: &[Expr], program: Option<&Expr>) -> Option<TokenStream> {
+    let program = program?;
+    let constant_program = match program {
+        Expr::Const(_) => true,
+        Expr::Macro(m) => {
+            let path = &m.mac.path;
+            path.leading_colon.is_some()
+                && path.segments.len() == 2
+                && path.segments[0].ident == "hopper"
+                && path.segments[1].ident == "address"
+                && m.mac.parse_body::<syn::LitStr>().is_ok()
+        }
+        _ => false,
+    };
+    if !constant_program
+        || !seeds
+            .iter()
+            .all(|seed| matches!(seed, Expr::Lit(lit) if matches!(&lit.lit, syn::Lit::ByteStr(_))))
+    {
+        return None;
+    }
+    // Rust evaluates the original program expression, not an approximation
+    // of its value inferred from tokens. Both the canonical address and its
+    // bump are constants; the runtime only has to compare the account key.
+    Some(quote! {
+        const {
+            ::hopper::pda::find_program_address_const(&[#(#seeds),*], &(#program))
+        }
+    })
+}
+
 /// The byte length of a seed expression when the expression alone decides
 /// it: a byte-string or string literal, a byte literal array, a repeat
 /// with a literal count, and any of those behind `&`, parentheses,
@@ -11989,6 +12047,66 @@ mod instruction_arg_tests {
                 pub config: Account<'info, Config>,
             }
         })
+    }
+
+    #[test]
+    fn fixed_program_and_literal_seeds_lower_to_a_constant_pda() {
+        let expanded = expand_for_derive(quote! {
+            #[derive(Accounts)]
+            pub struct Fixed<'info> {
+                #[account(seeds = [b"registry", b"v1"], bump, seeds::program = const { OTHER })]
+                pub registry: UncheckedAccount<'info>,
+                #[account(
+                    seeds = [b"config"],
+                    bump,
+                    seeds::program = ::hopper::address!("11111111111111111111111111111111")
+                )]
+                pub config: Option<UncheckedAccount<'info>>,
+            }
+        })
+        .unwrap()
+        .to_string();
+        for field in ["registry", "config"] {
+            let validator = fn_window(
+                &expanded,
+                &format!("__hopper_validate_{field}_and_bump"),
+            );
+            assert!(validator.contains("find_program_address_const"), "{validator}");
+            assert!(validator.contains("InvalidSeeds"), "{validator}");
+            assert!(!validator.contains("find_canonical_bump_checked"), "{validator}");
+        }
+        let gather = fn_window(&expanded, "__hopper_gather_bumps_at");
+        assert!(gather.contains("find_program_address_const"), "{gather}");
+        assert!(!gather.contains("find_canonical_bump_checked"), "{gather}");
+        assert!(gather.contains("Option :: None"), "{gather}");
+    }
+
+    #[test]
+    fn dynamic_program_seeds_and_explicit_bumps_keep_the_runtime_path() {
+        for constraint in [
+            quote!(seeds = [b"config"], bump),
+            quote!(seeds = [b"config"], bump, seeds::program = other.address()),
+            quote!(seeds = [other.address().as_array()], bump, seeds::program = const { OTHER }),
+            quote!(seeds = [b"config"], bump = 254u8, seeds::program = const { OTHER }),
+        ] {
+            let expanded = expand_for_derive(quote! {
+                #[derive(Accounts)]
+                pub struct Dynamic<'info> {
+                    pub other: UncheckedAccount<'info>,
+                    #[account(#constraint)]
+                    pub config: UncheckedAccount<'info>,
+                }
+            })
+            .unwrap()
+            .to_string();
+            let validator = fn_window(&expanded, "__hopper_validate_config_and_bump");
+            assert!(!validator.contains("find_program_address_const"), "{validator}");
+            assert!(
+                validator.contains("find_canonical_bump_checked")
+                    || validator.contains("verify_pda_address_checked"),
+                "{validator}"
+            );
+        }
     }
 
     /// A seed whose literal length the runtime can never accept is a
