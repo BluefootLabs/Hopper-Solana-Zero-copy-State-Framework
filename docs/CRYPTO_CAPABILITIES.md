@@ -52,8 +52,10 @@ The unreleased runtime wrappers share the native boundary's 20,000-slice limit;
 0.5.0 runtime wrappers allow 16. Excess slices are rejected, never silently
 dropped. Stack, heap and compute budgets impose lower practical bounds. The
 [function lab](../bench/function-lab/README.md) checks 0 through 64 slices on
-compiled native and runtime paths. Host SHA-256 computes a digest; host Keccak
-and BLAKE3 syscall stubs are not digest oracles.
+compiled native and runtime paths. Host SHA-256, Keccak-256 and feature-enabled
+SHA-512 compute real digests. BLAKE3 still returns a host stub and is not a
+digest oracle. Host digest correctness does not establish syscall availability
+on a target cluster.
 
 ## Ed25519 precompile checks
 

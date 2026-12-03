@@ -37,7 +37,8 @@ availability and validation.
   the `__multi3` helper; the wire integers and the ABI integers use it.
 - The hash wrappers accept the runtime's 20,000-slice limit, write into an
   uninitialized buffer, and skip the dead result-code branch; `sha256` is
-  real off-chain. `sha512` exists behind the `sha512-syscall` feature for
+  real off-chain, as are Keccak-256 and feature-enabled SHA-512. `sha512`
+  exists behind the `sha512-syscall` feature for
   clusters where SIMD-0512 is active (devnet and testnet on 2026-09-27).
 - `#[derive(Accounts)]` refuses one account passed in two undeclared
   mutable roles (`ERR_ALIASED_MUTABLE_ACCOUNTS`) with one record-pointer
