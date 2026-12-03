@@ -12443,8 +12443,9 @@ mod instruction_arg_tests {
     }
 
     /// Two undeclared mutable roles are checked for aliasing first, with
-    /// one pointer compare per pair; a `dup` declaration removes its pair
-    /// and an optional slot never takes part.
+    /// one pointer compare per pair; a `dup` declaration removes its pair.
+    /// Optional pairs inspect the absence sentinel only after a collision
+    /// or a missing slot, not on the successful distinctness path.
     #[test]
     fn mutable_slots_must_be_distinct_unless_declared() {
         let item: TokenStream = quote! {
@@ -12466,13 +12467,26 @@ mod instruction_arg_tests {
         assert!(
             compact
                 .contains("ctx.require_distinct_pair(__HOPPER_BASE+0usize,__HOPPER_BASE+1usize)?;"),
-            "the two mutable required slots form the only pair, checked directly: {compact}"
+            "the two mutable required slots are checked directly: {compact}"
         );
         assert_eq!(
             compact.matches("require_distinct_pair").count(),
-            1,
-            "emitted once, in validate_at (bind calls it; the fused bind path only \
-             exists for event-authority or fused-bump contexts): {compact}"
+            3,
+            "one required pair and two optional pairs, each checked once: {compact}"
+        );
+        for slot in ["0usize", "1usize"] {
+            assert!(
+                compact.contains(&format!(
+                    "iflet::core::result::Result::Err(__hopper_alias_error)=ctx.require_distinct_pair(__HOPPER_BASE+{slot},__HOPPER_BASE+3usize)"
+                )),
+                "the optional pair uses the record comparison first: {compact}"
+            );
+        }
+        assert!(
+            compact.contains(
+                "matchctx.account(__HOPPER_BASE+3usize){::core::result::Result::Ok(__hopper_optional)if__hopper_optional.address()!=ctx.program_id()"
+            ),
+            "the absence sentinel is inspected on failure: {compact}"
         );
         assert!(!compact.contains("require_distinct_slots"), "{compact}");
 
