@@ -79,6 +79,9 @@ legacy-token-instructions = []
 # invocation runs on one thread, so per-thread IS the invocation scope.
 # Never enabled for SBF (single-threaded, separate impl) or by default.
 thread-local-registry = []
+# Host-only field provenance for generated validation. The SBF expansion is
+# identical with or without this feature.
+validation-diagnostics = []
 crypto-curve = []
 crypto-poseidon = []
 crypto-bn254 = []

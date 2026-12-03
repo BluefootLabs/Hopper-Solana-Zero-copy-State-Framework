@@ -11,7 +11,7 @@
 // silence `clone_on_copy` only in the lane where the type is actually `Copy`.
 #![cfg_attr(feature = "copy", allow(clippy::clone_on_copy))]
 
-#[cfg(any(test, feature = "thread-local-registry"))]
+#[cfg(any(test, feature = "thread-local-registry", all(not(target_os = "solana"), feature = "validation-diagnostics")))]
 extern crate std;
 
 // As in `hopper-native`: the host arms of this crate (a CPI that only
@@ -42,6 +42,8 @@ pub mod crank;
 pub mod crypto;
 pub mod dyn_cpi;
 pub mod error;
+#[cfg(all(not(target_os = "solana"), feature = "validation-diagnostics"))]
+pub mod diagnostics;
 pub mod field_map;
 pub mod foreign;
 pub mod interop;
@@ -1254,5 +1256,27 @@ macro_rules! nostd_runtime {
             $crate::no_allocator!();
             $crate::nostd_panic_handler!();
         }
+    };
+}
+
+
+/// Generated account validation boundary. The inactive expansion is the
+/// original body, so no diagnostic strings or branches enter SBF code.
+#[doc(hidden)]
+#[cfg(all(not(target_os = "solana"), feature = "validation-diagnostics"))]
+#[macro_export]
+macro_rules! __hopper_field_validation {
+    ($program:expr, $context:expr, $role:expr, $slot:expr, $body:block) => {{
+        let __hopper_result = (|| $body)();
+        $crate::diagnostics::field_result($program, $context, $role, $slot, __hopper_result)
+    }};
+}
+
+#[doc(hidden)]
+#[cfg(not(all(not(target_os = "solana"), feature = "validation-diagnostics")))]
+#[macro_export]
+macro_rules! __hopper_field_validation {
+    ($program:expr, $context:expr, $role:expr, $slot:expr, $body:block) => {
+        $body
     };
 }

@@ -3644,7 +3644,12 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     Self::#fused_validate_fn::<__HOPPER_BASE>(ctx #arg_name_fragment).map(|_| ())
                 }
             } else {
-                quote! { #arg_use_stmt #(#field_checks)* Ok(()) }
+                quote! {
+                    ::hopper::__runtime::__hopper_field_validation!(
+                        ctx.program_id(), stringify!(#name), stringify!(#field_name), #slot,
+                        { #arg_use_stmt #(#field_checks)* Ok(()) }
+                    )
+                }
             };
             let fused_validator = if fuse_bump {
                 quote! {
@@ -3653,9 +3658,14 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         ctx: &::hopper::prelude::Context<'_>
                         #arg_param_fragment
                     ) -> ::core::result::Result<u8, ::hopper::__runtime::ProgramError> {
-                        #arg_use_stmt
-                        #(#field_checks)*
-                        Ok(__hopper_validated_bump)
+                        ::hopper::__runtime::__hopper_field_validation!(
+                            ctx.program_id(), stringify!(#name), stringify!(#field_name), #slot,
+                            {
+                                #arg_use_stmt
+                                #(#field_checks)*
+                                Ok(__hopper_validated_bump)
+                            }
+                        )
                     }
                 }
             } else {
