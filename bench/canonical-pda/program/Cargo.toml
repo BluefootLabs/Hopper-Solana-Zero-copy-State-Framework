@@ -13,6 +13,8 @@ single-pda-size = []
 fixed-pda-size = ["single-pda-size"]
 alias-checks = []
 fixed-alias-checks = ["alias-checks"]
+composite-alias-checks = ["alias-checks"]
+fixed-composite-alias-checks = ["composite-alias-checks", "fixed-alias-checks"]
 
 [dependencies]
 hopper = { workspace = true, features = ["proc-macros"] }
