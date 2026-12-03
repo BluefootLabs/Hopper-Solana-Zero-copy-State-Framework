@@ -1,7 +1,9 @@
 //! Compare a canonical runtime PDA search with a macro-expanded constant.
 #![cfg_attr(target_os = "solana", no_std)]
 
-use hopper::prelude::{AccountView, Address, Context, ProgramError, ProgramResult};
+use hopper::prelude::Address;
+#[cfg(not(feature = "alias-checks"))]
+use hopper::prelude::{AccountView, Context, ProgramError, ProgramResult};
 
 hopper::declare_id!("EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE");
 pub const CONFIG: (Address, u8) = hopper::canonical_pda!(
