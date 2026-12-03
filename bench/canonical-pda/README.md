@@ -32,3 +32,28 @@ cargo test -p hopper-framework-verifier --test canonical_pda_sbf --locked -- --i
 
 The test is ignored by the generic host suite because it requires a compiled
 SBF ELF. Build and invoke it explicitly for binary-backed validation.
+
+## Static address disjointness
+
+The two isolated alias builds bind the same required and optional typed
+accounts. Both pin their keys and check privileges, owner and layout.
+The general build uses named constants, which retain a runtime alias
+comparison. The fixed build uses the absolute address literals recognized
+by the derive. The compiler proves the addresses unequal and removes
+the independent alias comparison.
+
+Build both with the same toolchain, architecture and features:
+
+```powershell
+cargo build-sbf --manifest-path bench/canonical-pda/program/Cargo.toml --tools-version v1.54 --arch v3 --sbf-out-dir target/hopper/alias/general -- --locked --features alias-checks
+cargo build-sbf --manifest-path bench/canonical-pda/program/Cargo.toml --tools-version v1.54 --arch v3 --sbf-out-dir target/hopper/alias/fixed -- --locked --features fixed-alias-checks
+$env:HOPPER_ALIAS_GENERAL_SBF = 'target/hopper/alias/general/hopper_canonical_pda_fixture.so'
+$env:HOPPER_ALIAS_FIXED_SBF = 'target/hopper/alias/fixed/hopper_canonical_pda_fixture.so'
+cargo test -p hopper-framework-verifier --test optional_alias_size_sbf --locked -- --ignored --nocapture
+```
+
+Both binaries must accept distinct and omitted optional accounts, refuse
+duplicates, wrong keys, foreign owners and invalid layout fingerprints,
+and leave account snapshots unchanged. The fixed binary must use fewer
+compute units and be smaller. A duplicate of statically distinct roles
+fails its address constraint instead of the independent alias guard.
