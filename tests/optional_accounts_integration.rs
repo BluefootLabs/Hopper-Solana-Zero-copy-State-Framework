@@ -630,3 +630,134 @@ fn optional_slots_still_count_and_schema_publishes_optionality() {
         .iter()
         .all(|c| !c.contains("is optional")));
 }
+
+const OPTIONAL_INFERRED_SEED: &[u8] = b"optional-inferred";
+const OPTIONAL_STORED_SEED: &[u8] = b"optional-stored";
+const OPTIONAL_EXPLICIT_SEED: &[u8] = b"optional-explicit";
+const OPTIONAL_TYPED_SEED: &[u8] = b"optional-typed";
+
+#[derive(Clone, Copy)]
+#[repr(C)]
+#[hopper::state(disc = 62, version = 1)]
+pub struct OptionalBumped {
+    #[bump]
+    pub bump: u8,
+}
+
+fn optional_explicit_bump() -> u8 {
+    hopper::pda::find_program_address(&[OPTIONAL_EXPLICIT_SEED], &PROGRAM_ID).1
+}
+
+fn optional_typed_seeds() -> [&'static [u8]; 1] {
+    [OPTIONAL_TYPED_SEED]
+}
+
+#[derive(hopper::Accounts)]
+pub struct OptionalPdas<'info> {
+    pub authority: Signer<'info>,
+
+    #[account(seeds = [OPTIONAL_INFERRED_SEED], bump)]
+    pub inferred: Option<UncheckedAccount<'info>>,
+
+    #[account(seeds = [OPTIONAL_STORED_SEED], bump = stored)]
+    pub stored: Option<Account<'info, OptionalBumped>>,
+
+    #[account(seeds = [OPTIONAL_EXPLICIT_SEED], bump = optional_explicit_bump())]
+    pub explicit: Option<UncheckedAccount<'info>>,
+
+    #[account(seeds_fn = optional_typed_seeds())]
+    pub typed: Option<UncheckedAccount<'info>>,
+}
+
+fn optional_pdas_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    instruction_data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, instruction_data);
+    OptionalPdas::validate(&ctx)?;
+    let gathered = OptionalPdas::__hopper_gather_bumps_at::<0>(&ctx)?;
+    let bound = OptionalPdas::bind(&mut ctx)?;
+    let bumps = bound.bumps();
+    let expected = |index| instruction_data.get(index).copied();
+
+    assert_eq!(bumps.inferred, expected(0));
+    assert_eq!(bumps.stored, expected(1));
+    assert_eq!(bumps.explicit, expected(2));
+    assert_eq!(bumps.typed, expected(3));
+    assert_eq!(gathered.inferred, bumps.inferred);
+    assert_eq!(gathered.stored, bumps.stored);
+    assert_eq!(gathered.explicit, bumps.explicit);
+    assert_eq!(gathered.typed, bumps.typed);
+    assert_eq!(bound.accounts.inferred.is_some(), bumps.inferred.is_some());
+    assert_eq!(bound.accounts.stored.is_some(), bumps.stored.is_some());
+    assert_eq!(bound.accounts.explicit.is_some(), bumps.explicit.is_some());
+    assert_eq!(bound.accounts.typed.is_some(), bumps.typed.is_some());
+    Ok(())
+}
+
+#[test]
+fn optional_pdas_preserve_absence_and_verified_bumps() {
+    let run = |accounts: &[AccountFixture], data: &[u8]| {
+        HopperSvm::new()
+            .process_instruction(PROGRAM_ID, data, accounts, optional_pdas_handler)
+            .program_result
+    };
+
+    // Both supported absence encodings skip all four bump paths.
+    assert_eq!(run(&[signer_fixture(0x71)], &[]), Ok(()));
+    assert_eq!(
+        run(
+            &[
+                signer_fixture(0x71),
+                absent_fixture(),
+                absent_fixture(),
+                absent_fixture(),
+                absent_fixture(),
+            ],
+            &[],
+        ),
+        Ok(())
+    );
+
+    let (inferred, inferred_bump) =
+        hopper::pda::find_program_address(&[OPTIONAL_INFERRED_SEED], &PROGRAM_ID);
+    let (stored, stored_bump) =
+        hopper::pda::find_program_address(&[OPTIONAL_STORED_SEED], &PROGRAM_ID);
+    let (explicit, explicit_bump) =
+        hopper::pda::find_program_address(&[OPTIONAL_EXPLICIT_SEED], &PROGRAM_ID);
+    let (typed, typed_bump) =
+        hopper::pda::find_program_address(&[OPTIONAL_TYPED_SEED], &PROGRAM_ID);
+
+    let mut stored_data = vec![0u8; OptionalBumped::LEN];
+    write_header(
+        &mut stored_data,
+        OptionalBumped::DISC,
+        OptionalBumped::VERSION,
+        &OptionalBumped::LAYOUT_ID,
+    )
+    .unwrap();
+    stored_data[OptionalBumped::CANONICAL_BUMP_ABS_OFFSET as usize] = stored_bump;
+    let unchecked =
+        |address| AccountFixture::new(address, Address::new_from_array([0; 32]), 1, 0);
+    let present = [
+        signer_fixture(0x71),
+        unchecked(inferred),
+        AccountFixture::with_data(stored, PROGRAM_ID, 1_000_000, stored_data),
+        unchecked(explicit),
+        unchecked(typed),
+    ];
+    let expected = [inferred_bump, stored_bump, explicit_bump, typed_bump];
+    assert_eq!(run(&present, &expected), Ok(()));
+    assert_eq!(run(&present[..3], &expected[..2]), Ok(()));
+
+    // Presence never bypasses address or layout validation.
+    for slot in 1..present.len() {
+        let mut wrong = present.clone();
+        wrong[slot] = unchecked(Address::new_from_array([0x42; 32]));
+        assert!(run(&wrong, &expected).is_err());
+    }
+    let mut wrong_bump = present.clone();
+    wrong_bump[2].data[OptionalBumped::CANONICAL_BUMP_ABS_OFFSET as usize] ^= 1;
+    assert!(run(&wrong_bump, &expected).is_err());
+}
