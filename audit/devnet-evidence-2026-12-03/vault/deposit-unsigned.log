@@ -1,0 +1,20 @@
+-- hopper tx send --
+rpc       : https://api.devnet.solana.com
+program   : Fp5BvmyKBDSMm44MLKAbx7cRK8CFepwmgvv5p4YFNW4i
+data      : 9 bytes (0x010100000000000000)
+accounts  : 3 slots
+  [0] 92pNZE4h3C4DmEcsp9CNZyMBmPVNf8CPSvrVDP1a6V96 -w
+  [1] 9iALWDvQtXpBQnKmWxgeuVrn7CCNxWvQuJEwCZUfjdKV -w
+  [2] 11111111111111111111111111111111 --
+signers   : payer 4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn
+envelope  : legacy
+preflight : skipped (--allow-failure; an on-chain refusal will land)
+wire      : 277/1232 bytes (legacy)
+
+signature : zQiqjrN4ADU2nG1iQGMdeNc6a1maxZQxDE2Nqyv8XcbRm8mjHfJozf1zSk2FfiXhjArewiUbANqmA35QeTtqoDk
+confirmed : yes
+program   : REFUSED: {"InstructionError":[0,"MissingRequiredSignature"]}
+compute   : 98 CU
+fee       : 5000 lamports
+
+explain it: hopper tx explain zQiqjrN4ADU2nG1iQGMdeNc6a1maxZQxDE2Nqyv8XcbRm8mjHfJozf1zSk2FfiXhjArewiUbANqmA35QeTtqoDk --rpc https://api.devnet.solana.com

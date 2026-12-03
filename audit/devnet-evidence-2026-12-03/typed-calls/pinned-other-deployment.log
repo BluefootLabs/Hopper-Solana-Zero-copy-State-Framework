@@ -1,0 +1,19 @@
+-- hopper tx send --
+rpc       : https://api.devnet.solana.com
+program   : L1MNn9RTqLm8Q8Erov7bMgXPXZPKBdfJtjXHfPSGPSx
+data      : 9 bytes (0x000e00000000000000)
+accounts  : 2 slots
+  [0] 4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn --
+  [1] GHmw6iaHqaJJTYu2Px9MTSF4oTpTnwagByEuXTBVeGeF --
+signers   : payer 4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn
+envelope  : legacy
+preflight : skipped (--allow-failure; an on-chain refusal will land)
+wire      : 212/1232 bytes (legacy)
+
+signature : 2i1AaKBaeA6rHn8dcVkQ43cR3VrbiL2pSJm7CbA1dmEaJessvBaiKCimafnrVYEkC6tv7UurU1aYaiXoZQxas8AA
+confirmed : yes
+program   : REFUSED: {"InstructionError":[0,"IncorrectProgramId"]}
+compute   : 62 CU
+fee       : 5000 lamports
+
+explain it: hopper tx explain 2i1AaKBaeA6rHn8dcVkQ43cR3VrbiL2pSJm7CbA1dmEaJessvBaiKCimafnrVYEkC6tv7UurU1aYaiXoZQxas8AA --rpc https://api.devnet.solana.com

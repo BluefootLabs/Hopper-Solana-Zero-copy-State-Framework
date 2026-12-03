@@ -1,0 +1,19 @@
+-- hopper tx send --
+rpc       : https://api.devnet.solana.com
+program   : L1MNn9RTqLm8Q8Erov7bMgXPXZPKBdfJtjXHfPSGPSx
+data      : 1 bytes (0x0a)
+accounts  : 2 slots
+  [0] 4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn --
+  [1] AiBfWkJ5frntMhX8GqH8Ca1WdvtzobbfNBvuDtDac5Z3 --
+signers   : payer 4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn
+envelope  : legacy
+preflight : skipped (--allow-failure; an on-chain refusal will land)
+wire      : 204/1232 bytes (legacy)
+
+signature : HzTgajSXjQKdo7ocExHgzMTQgwCsdYEwDFCt61bWQCw2zKDEoyVezs1YGra23ivba8vpyHmE3hpFxdQsm545grT
+confirmed : yes
+program   : REFUSED: {"InstructionError":[0,"AccountDataTooSmall"]}
+compute   : 1432 CU
+fee       : 5000 lamports
+
+explain it: hopper tx explain HzTgajSXjQKdo7ocExHgzMTQgwCsdYEwDFCt61bWQCw2zKDEoyVezs1YGra23ivba8vpyHmE3hpFxdQsm545grT --rpc https://api.devnet.solana.com

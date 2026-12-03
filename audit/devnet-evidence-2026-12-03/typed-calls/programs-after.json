@@ -1,0 +1,29 @@
+{
+  "desk": {
+    "programId": "AiBfWkJ5frntMhX8GqH8Ca1WdvtzobbfNBvuDtDac5Z3",
+    "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+    "programdataAddress": "2TVDaojLWwDUc8yCTwp1Kh4tXDS9TzifPtifgTWXFtEp",
+    "authority": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+    "lastDeploySlot": 528884759,
+    "dataLen": 4456,
+    "lamports": 11919675
+  },
+  "other-desk": {
+    "programId": "GHmw6iaHqaJJTYu2Px9MTSF4oTpTnwagByEuXTBVeGeF",
+    "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+    "programdataAddress": "7Uzobduvdon4Dh8qxy5ijruV4MLn9Esu2q5f3Ue3XeKq",
+    "authority": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+    "lastDeploySlot": 528884821,
+    "dataLen": 4456,
+    "lamports": 11919675
+  },
+  "client": {
+    "programId": "L1MNn9RTqLm8Q8Erov7bMgXPXZPKBdfJtjXHfPSGPSx",
+    "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+    "programdataAddress": "FNFDJ2L1RSwyhrqYEBnkihrdfsg1nN2tLnLN1fJUVd7S",
+    "authority": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+    "lastDeploySlot": 528884888,
+    "dataLen": 22208,
+    "lamports": 57631075
+  }
+}

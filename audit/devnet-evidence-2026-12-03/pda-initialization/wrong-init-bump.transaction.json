@@ -1,0 +1,98 @@
+{
+  "blockTime": 1796268250,
+  "meta": {
+    "computeUnitsConsumed": 1815,
+    "costUnits": 3143,
+    "err": {
+      "InstructionError": [
+        0,
+        "InvalidSeeds"
+      ]
+    },
+    "fee": 5000,
+    "innerInstructions": [
+      {
+        "index": 0,
+        "instructions": [
+          {
+            "accounts": [
+              1,
+              0
+            ],
+            "data": "47zJyn3FitCnn7WX9YJN1g6sa3P7r6RxgsfEJkxqyzsxq24mncNbQ45RWf64ujYBHukCzEg",
+            "programIdIndex": 2,
+            "stackHeight": 2
+          }
+        ]
+      }
+    ],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE invoke [1]",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE consumed 1815 of 200000 compute units",
+      "Program EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE failed: Provided seeds do not result in a valid address"
+    ],
+    "postBalances": [
+      681594016,
+      0,
+      1,
+      422300
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      681599016,
+      0,
+      1,
+      422300
+    ],
+    "preTokenBalances": [],
+    "rewards": [],
+    "status": {
+      "Err": {
+        "InstructionError": [
+          0,
+          "InvalidSeeds"
+        ]
+      }
+    }
+  },
+  "slot": 528888131,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "7UwdR4AWqNFYsobnFmZ92MChoJabW6wxzRWxCxc2m7wL",
+        "11111111111111111111111111111111",
+        "EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 2,
+        "numRequiredSignatures": 1
+      },
+      "instructions": [
+        {
+          "accounts": [
+            1,
+            0,
+            2
+          ],
+          "data": "gh",
+          "programIdIndex": 3,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "6qrSLDT8rX8MH2pRbgUqFm9SeyfdDsem8wohaiTi9kpS"
+    },
+    "signatures": [
+      "xefZh768AxKhrYeZTCEePD4fbhCRHvVTztcsdY2dhEvg6i9J7B6XhhePP3X3RNEdd9MReJdKYg4jWuoZPy7VhAe"
+    ]
+  },
+  "transactionIndex": 12,
+  "version": "legacy"
+}

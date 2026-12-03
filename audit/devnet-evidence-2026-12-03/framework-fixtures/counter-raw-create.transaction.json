@@ -1,0 +1,89 @@
+{
+  "blockTime": 1796267306,
+  "meta": {
+    "computeUnitsConsumed": 1480,
+    "costUnits": 2808,
+    "err": null,
+    "fee": 5000,
+    "innerInstructions": [
+      {
+        "index": 0,
+        "instructions": [
+          {
+            "accounts": [
+              1,
+              0
+            ],
+            "data": "47zJyiBGzWBAnkV7pxcLqaqXq76yVVuAxFFMZUdyGPHikCAdUQxRmA8Z2uPwCkuwQbY9G5J",
+            "programIdIndex": 2,
+            "stackHeight": 2
+          }
+        ]
+      }
+    ],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program 5myM7GFCy2bpmWPmamRYDsv8rphhyqiGjZoiYv8jHqQG invoke [1]",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program log: Counter initialized",
+      "Program 5myM7GFCy2bpmWPmamRYDsv8rphhyqiGjZoiYv8jHqQG consumed 1480 of 200000 compute units",
+      "Program 5myM7GFCy2bpmWPmamRYDsv8rphhyqiGjZoiYv8jHqQG success"
+    ],
+    "postBalances": [
+      1089508466,
+      355350,
+      1,
+      422300
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      1089868816,
+      0,
+      1,
+      422300
+    ],
+    "preTokenBalances": [],
+    "rewards": [],
+    "status": {
+      "Ok": null
+    }
+  },
+  "slot": 528884196,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "DmN89f6QqRRfkQem8Qj8XKDp7dvMpi3fFhBziTfZgBMn",
+        "11111111111111111111111111111111",
+        "5myM7GFCy2bpmWPmamRYDsv8rphhyqiGjZoiYv8jHqQG"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 2,
+        "numRequiredSignatures": 1
+      },
+      "instructions": [
+        {
+          "accounts": [
+            0,
+            1,
+            2
+          ],
+          "data": "15Q",
+          "programIdIndex": 3,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "6QW65eSfqbf1ihhLw797EKbehvLiyRGDYUACiwNhNGWA"
+    },
+    "signatures": [
+      "3XRF6dfsJGafkCuSAyGHNyKVLGLA1Y5xvUuH1puW3JrsKeHgRMFNncAPEDozp2ZT5qS56HL2NPaNEUayibmPtRSh"
+    ]
+  },
+  "transactionIndex": 5,
+  "version": "legacy"
+}

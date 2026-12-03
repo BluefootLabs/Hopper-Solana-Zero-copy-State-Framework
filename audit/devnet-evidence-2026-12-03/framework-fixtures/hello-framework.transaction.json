@@ -1,0 +1,64 @@
+{
+  "blockTime": 1796267294,
+  "meta": {
+    "computeUnitsConsumed": 113,
+    "costUnits": 1141,
+    "err": null,
+    "fee": 5000,
+    "innerInstructions": [],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program 81gaDYPAq9reD5R9X23EcbmvkpWsmVZdgE2Uz9AT87e3 invoke [1]",
+      "Program log: Hello, Solana!",
+      "Program 81gaDYPAq9reD5R9X23EcbmvkpWsmVZdgE2Uz9AT87e3 consumed 113 of 200000 compute units",
+      "Program 81gaDYPAq9reD5R9X23EcbmvkpWsmVZdgE2Uz9AT87e3 success"
+    ],
+    "postBalances": [
+      1089868816,
+      422300
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      1089873816,
+      422300
+    ],
+    "preTokenBalances": [],
+    "rewards": [],
+    "status": {
+      "Ok": null
+    }
+  },
+  "slot": 528884144,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "81gaDYPAq9reD5R9X23EcbmvkpWsmVZdgE2Uz9AT87e3"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 1,
+        "numRequiredSignatures": 1
+      },
+      "instructions": [
+        {
+          "accounts": [
+            0
+          ],
+          "data": "1",
+          "programIdIndex": 1,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "2RDmpWnEpLCQeU9jbZu7JU8G1TvQ9MENcNRYZCFkFeQY"
+    },
+    "signatures": [
+      "u6n58uNEXgDW5LV3MFTKFDAGGXaRVZigd256WJAdE1NfBsUmd3URTgAgqX6QqQgP7VWm4bwqxtvGE1jWi8m3uaJ"
+    ]
+  },
+  "transactionIndex": 5,
+  "version": "legacy"
+}

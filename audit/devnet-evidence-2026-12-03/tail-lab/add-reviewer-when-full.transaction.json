@@ -1,0 +1,77 @@
+{
+  "blockTime": 1796267998,
+  "meta": {
+    "computeUnitsConsumed": 368,
+    "costUnits": 1704,
+    "err": {
+      "InstructionError": [
+        0,
+        "AccountDataTooSmall"
+      ]
+    },
+    "fee": 5000,
+    "innerInstructions": [],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program 8B5nGZZ573hyg2wrpEhMWDRjPSDZGaBQerp1HCWJ5v1o invoke [1]",
+      "Program 8B5nGZZ573hyg2wrpEhMWDRjPSDZGaBQerp1HCWJ5v1o consumed 368 of 200000 compute units",
+      "Program 8B5nGZZ573hyg2wrpEhMWDRjPSDZGaBQerp1HCWJ5v1o failed: account data too small for instruction"
+    ],
+    "postBalances": [
+      773404441,
+      1318400,
+      422300
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      773409441,
+      1318400,
+      422300
+    ],
+    "preTokenBalances": [],
+    "rewards": [],
+    "status": {
+      "Err": {
+        "InstructionError": [
+          0,
+          "AccountDataTooSmall"
+        ]
+      }
+    }
+  },
+  "slot": 528887082,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "AWEezinkX3YsRjuAz8ZSJqwpKvfxXy1Vxy3gyV68NZG8",
+        "8B5nGZZ573hyg2wrpEhMWDRjPSDZGaBQerp1HCWJ5v1o"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 1,
+        "numRequiredSignatures": 1
+      },
+      "instructions": [
+        {
+          "accounts": [
+            0,
+            1
+          ],
+          "data": "peypS1bd8bhcnprhwGAoN3dugh1hSU64Ugy1Bsz5igLJ",
+          "programIdIndex": 2,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "BZ8G4c8ik6G2bdCZjQzp2piAs4JScYYwaUeapYqjgZKn"
+    },
+    "signatures": [
+      "5qduBzhPw8d4Pg1i41D4tTiH3L5ahdrW8EEMYZUUdTa1QEWyXXqUeRimR91FmofgHsnD7VELrtAKMAS62fxUr8QW"
+    ]
+  },
+  "transactionIndex": 5,
+  "version": "legacy"
+}

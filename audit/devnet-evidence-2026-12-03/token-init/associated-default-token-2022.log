@@ -1,0 +1,24 @@
+-- hopper tx send --
+rpc       : https://api.devnet.solana.com
+program   : 8VRdLcBWJx5P5Wq3UchfBfYmxS6qzkSmoVeLsL2ym2LW
+data      : 1 bytes (0x09)
+accounts  : 7 slots
+  [0] 4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn sw
+  [1] 41p4pmWo6ti6UUFaZpChEY7P76C1WqUSbEmLaHHRTJ1A --
+  [2] 4TbZTpvfN2KsSrYcxq6TshkvEg76MxN6ofxJ5Aij9aJJ --
+  [3] 795HUJprWG3NzPMYLNztA1vpDP3r25dezBt6dx4K5FKn -w
+  [4] TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb --
+  [5] ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL --
+  [6] 11111111111111111111111111111111 --
+signers   : payer 4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn
+envelope  : legacy
+preflight : skipped (--allow-failure; an on-chain refusal will land)
+wire      : 369/1232 bytes (legacy)
+
+signature : 2tvzZwDaWAojWPr5voNwQ9ihMi3j5pnGkwQxxvjvWKdig1KLiYJ9yLQjUNiKys7F4BWr5D2LcKPyXgMhyzk7AfpX
+confirmed : yes
+program   : REFUSED: {"InstructionError":[0,"IncorrectProgramId"]}
+compute   : 118 CU
+fee       : 5000 lamports
+
+explain it: hopper tx explain 2tvzZwDaWAojWPr5voNwQ9ihMi3j5pnGkwQxxvjvWKdig1KLiYJ9yLQjUNiKys7F4BWr5D2LcKPyXgMhyzk7AfpX --rpc https://api.devnet.solana.com

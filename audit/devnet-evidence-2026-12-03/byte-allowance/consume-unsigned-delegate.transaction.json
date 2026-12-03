@@ -1,0 +1,80 @@
+{
+  "blockTime": 1796268194,
+  "meta": {
+    "computeUnitsConsumed": 56,
+    "costUnits": 1388,
+    "err": {
+      "InstructionError": [
+        0,
+        "MissingRequiredSignature"
+      ]
+    },
+    "fee": 5000,
+    "innerInstructions": [],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program AHBw3nNbUuwB3XnnmLqcqu3z5jzyKtuEtcXg8aG5e9mW invoke [1]",
+      "Program AHBw3nNbUuwB3XnnmLqcqu3z5jzyKtuEtcXg8aG5e9mW consumed 56 of 200000 compute units",
+      "Program AHBw3nNbUuwB3XnnmLqcqu3z5jzyKtuEtcXg8aG5e9mW failed: missing required signature for instruction"
+    ],
+    "postBalances": [
+      709809391,
+      1030000,
+      422300,
+      1000000
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      709814391,
+      1030000,
+      422300,
+      1000000
+    ],
+    "preTokenBalances": [],
+    "rewards": [],
+    "status": {
+      "Err": {
+        "InstructionError": [
+          0,
+          "MissingRequiredSignature"
+        ]
+      }
+    }
+  },
+  "slot": 528887897,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "8saRJ2N1hDmPVDpMXSHZnoWH2YPHyS7iMbnBqyZx9ps8",
+        "AHBw3nNbUuwB3XnnmLqcqu3z5jzyKtuEtcXg8aG5e9mW",
+        "AjKkWTphAoRMRoztVa6uHFiQxS5TctHFVpALotd6epST"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 2,
+        "numRequiredSignatures": 1
+      },
+      "instructions": [
+        {
+          "accounts": [
+            3,
+            1
+          ],
+          "data": "BcrMXaed5JZZuajv2ooP69fg3",
+          "programIdIndex": 2,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "2KuAnJuw8VBT1fR2E5ueVYsxA63YU4QcToRYimJEKuac"
+    },
+    "signatures": [
+      "5TjwKS4RbVkCJuv6hmZVeT8wQFuPvJg3yZGSUaQ4GGWVvhzYWgie9hJjpzw44jYQYqYLoFXuqViKCS5oD3uiu7iq"
+    ]
+  },
+  "transactionIndex": 1,
+  "version": "legacy"
+}

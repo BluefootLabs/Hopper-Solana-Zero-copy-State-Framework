@@ -1,0 +1,93 @@
+{
+  "blockTime": 1796267509,
+  "meta": {
+    "computeUnitsConsumed": 1597,
+    "costUnits": 2627,
+    "err": null,
+    "fee": 5000,
+    "innerInstructions": [
+      {
+        "index": 0,
+        "instructions": [
+          {
+            "accounts": [
+              0
+            ],
+            "data": "13LpRCJTuWkF",
+            "programIdIndex": 2,
+            "stackHeight": 2
+          }
+        ]
+      }
+    ],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program L1MNn9RTqLm8Q8Erov7bMgXPXZPKBdfJtjXHfPSGPSx invoke [1]",
+      "Program GHmw6iaHqaJJTYu2Px9MTSF4oTpTnwagByEuXTBVeGeF invoke [2]",
+      "Program GHmw6iaHqaJJTYu2Px9MTSF4oTpTnwagByEuXTBVeGeF consumed 206 of 198872 compute units",
+      "Program return: GHmw6iaHqaJJTYu2Px9MTSF4oTpTnwagByEuXTBVeGeF KgAAAAAAAAA=",
+      "Program GHmw6iaHqaJJTYu2Px9MTSF4oTpTnwagByEuXTBVeGeF success",
+      "Program L1MNn9RTqLm8Q8Erov7bMgXPXZPKBdfJtjXHfPSGPSx consumed 1597 of 200000 compute units",
+      "Program return: L1MNn9RTqLm8Q8Erov7bMgXPXZPKBdfJtjXHfPSGPSx KgAAAAAAAAA=",
+      "Program L1MNn9RTqLm8Q8Erov7bMgXPXZPKBdfJtjXHfPSGPSx success"
+    ],
+    "postBalances": [
+      1004041666,
+      422300,
+      422300
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      1004046666,
+      422300,
+      422300
+    ],
+    "preTokenBalances": [],
+    "returnData": {
+      "data": [
+        "KgAAAAAAAAA=",
+        "base64"
+      ],
+      "programId": "L1MNn9RTqLm8Q8Erov7bMgXPXZPKBdfJtjXHfPSGPSx"
+    },
+    "rewards": [],
+    "status": {
+      "Ok": null
+    }
+  },
+  "slot": 528885040,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "L1MNn9RTqLm8Q8Erov7bMgXPXZPKBdfJtjXHfPSGPSx",
+        "GHmw6iaHqaJJTYu2Px9MTSF4oTpTnwagByEuXTBVeGeF"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 2,
+        "numRequiredSignatures": 1
+      },
+      "instructions": [
+        {
+          "accounts": [
+            0,
+            2
+          ],
+          "data": "4jSRR1YbFqCK",
+          "programIdIndex": 1,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "2ZvtegFUMjYUjk1Bbkey6veKVKxBuZMVy55rwQ5kaYyj"
+    },
+    "signatures": [
+      "wgcmgJZAWFtPui8bWgDjkqXHzdqUp2SjYXrJe4gvBDQKQbpNc3ncbDN66H1ca3yMZi7qPks7j5hV3uYzSJjSjrb"
+    ]
+  },
+  "transactionIndex": 2,
+  "version": "legacy"
+}

@@ -1,0 +1,121 @@
+{
+  "blockTime": 1796267754,
+  "meta": {
+    "computeUnitsConsumed": 4992,
+    "costUnits": 6376,
+    "err": {
+      "InstructionError": [
+        0,
+        "InvalidSeeds"
+      ]
+    },
+    "fee": 5000,
+    "innerInstructions": [
+      {
+        "index": 0,
+        "instructions": [
+          {
+            "accounts": [
+              0,
+              1,
+              4,
+              5,
+              2,
+              3
+            ],
+            "data": "1",
+            "programIdIndex": 7,
+            "stackHeight": 2
+          }
+        ]
+      }
+    ],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program 8VRdLcBWJx5P5Wq3UchfBfYmxS6qzkSmoVeLsL2ym2LW invoke [1]",
+      "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL invoke [2]",
+      "Program log: Create",
+      "Program log: Error: Associated address does not match seed derivation",
+      "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL consumed 3588 of 198596 compute units",
+      "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL failed: Provided seeds do not result in a valid address",
+      "Program 8VRdLcBWJx5P5Wq3UchfBfYmxS6qzkSmoVeLsL2ym2LW consumed 4992 of 200000 compute units",
+      "Program 8VRdLcBWJx5P5Wq3UchfBfYmxS6qzkSmoVeLsL2ym2LW failed: Provided seeds do not result in a valid address"
+    ],
+    "postBalances": [
+      876052166,
+      0,
+      1,
+      20518277857,
+      0,
+      540750,
+      422300,
+      5938070540
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      876057166,
+      0,
+      1,
+      20518277857,
+      0,
+      540750,
+      422300,
+      5938070540
+    ],
+    "preTokenBalances": [],
+    "rewards": [],
+    "status": {
+      "Err": {
+        "InstructionError": [
+          0,
+          "InvalidSeeds"
+        ]
+      }
+    }
+  },
+  "slot": 528886068,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "41p4pmWo6ti6UUFaZpChEY7P76C1WqUSbEmLaHHRTJ1A",
+        "11111111111111111111111111111111",
+        "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+        "4SWKTj3YFMj4nm7CxiQCMcX8oPFyRuysnD3v9Ae7nQLo",
+        "5g1hHwdB9KMPmNtNQ4Thwm1Za5uGVb8Y7js3bJnCWU8E",
+        "8VRdLcBWJx5P5Wq3UchfBfYmxS6qzkSmoVeLsL2ym2LW",
+        "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 6,
+        "numRequiredSignatures": 1
+      },
+      "instructions": [
+        {
+          "accounts": [
+            0,
+            4,
+            5,
+            1,
+            3,
+            7,
+            2
+          ],
+          "data": "6",
+          "programIdIndex": 6,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "A2XGLkip4HqvHGDEndXVumsqSrAnEF8FgYMd1VaP49TD"
+    },
+    "signatures": [
+      "5jJXiC3d2kuCJjdarHTbk3Ei4XeW67x4D28kheXmawoneBF3zcuniS26KmVx4PzqFr2FcG4HBgidFFnfuEjPxSJx"
+    ]
+  },
+  "transactionIndex": 12,
+  "version": "legacy"
+}
