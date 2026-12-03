@@ -2,7 +2,7 @@
 
 use super::{composite_spec_ty, fixed_role_address, option_inner_type, ContextField};
 use proc_macro2::TokenStream;
-use quote::quote;
+use quote::{format_ident, quote};
 use syn::{Ident, Result};
 
 pub(super) fn writable_leaf(field: &ContextField) -> bool {
@@ -69,21 +69,24 @@ pub(super) fn cross_validator(
     if groups.is_empty() {
         return Ok(TokenStream::new());
     }
+    let role_ty = format_ident!("__Hopper{}AliasRole", name);
+    let group_ty = format_ident!("__Hopper{}AliasGroup", name);
+    let pair_ty = format_ident!("__Hopper{}AliasPair", name);
     Ok(quote! {
         #[inline(always)]
         fn __hopper_validate_cross_aliases(
             ctx: &::hopper::prelude::Context<'_>,
         ) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
-            type Role = (
+            type #role_ty = (
                 usize,
                 bool,
                 ::core::option::Option<[u8; 32]>,
                 ::core::option::Option<usize>,
             );
-            type Group = (usize, &'static [Role]);
+            type #group_ty = (usize, &'static [#role_ty]);
             // Third member is the optional slot whose presence matters,
             // or usize::MAX when both roles are required.
-            type Pair = (usize, usize, usize);
+            type #pair_ty = (usize, usize, usize);
 
             const fn same_address(left: &[u8; 32], right: &[u8; 32]) -> bool {
                 let mut i = 0;
@@ -96,7 +99,7 @@ pub(super) fn cross_validator(
                 true
             }
 
-            const fn plan<const N: usize>(groups: &[Group]) -> (usize, [Pair; N]) {
+            const fn plan<const N: usize>(groups: &[#group_ty]) -> (usize, [#pair_ty; N]) {
                 let mut result = [(0, 0, 0); N];
                 let mut count = 0;
                 let mut g = 0;
@@ -150,12 +153,12 @@ pub(super) fn cross_validator(
                 (count, result)
             }
 
-            const GROUPS: &[Group] = &[
+            const GROUPS: &[#group_ty] = &[
                 (0, #name::__HOPPER_ALIAS_ROLES),
                 #(#groups),*
             ];
             const COUNT: usize = plan::<0>(GROUPS).0;
-            const PAIRS: [Pair; COUNT] = plan::<COUNT>(GROUPS).1;
+            const PAIRS: [#pair_ty; COUNT] = plan::<COUNT>(GROUPS).1;
             for &(a, b, optional) in &PAIRS {
                 if let ::core::result::Result::Err(error) = ctx.require_distinct_pair(a, b) {
                     if optional != usize::MAX {
