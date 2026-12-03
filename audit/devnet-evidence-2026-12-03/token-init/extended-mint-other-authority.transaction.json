@@ -1,0 +1,89 @@
+{
+  "blockTime": 1796267863,
+  "meta": {
+    "computeUnitsConsumed": 515,
+    "costUnits": 2027,
+    "err": {
+      "InstructionError": [
+        0,
+        "IncorrectAuthority"
+      ]
+    },
+    "fee": 5000,
+    "innerInstructions": [],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program 8VRdLcBWJx5P5Wq3UchfBfYmxS6qzkSmoVeLsL2ym2LW invoke [1]",
+      "Program 8VRdLcBWJx5P5Wq3UchfBfYmxS6qzkSmoVeLsL2ym2LW consumed 515 of 200000 compute units",
+      "Program 8VRdLcBWJx5P5Wq3UchfBfYmxS6qzkSmoVeLsL2ym2LW failed: Incorrect authority provided"
+    ],
+    "postBalances": [
+      872921391,
+      952750,
+      1,
+      1159846,
+      422300,
+      0
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      872926391,
+      952750,
+      1,
+      1159846,
+      422300,
+      0
+    ],
+    "preTokenBalances": [],
+    "rewards": [],
+    "status": {
+      "Err": {
+        "InstructionError": [
+          0,
+          "IncorrectAuthority"
+        ]
+      }
+    }
+  },
+  "slot": 528886519,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "7MRbjLxngpaou8yXyA7s1QxnKHqKSy7iWFwoizrsF4Cf",
+        "11111111111111111111111111111111",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "8VRdLcBWJx5P5Wq3UchfBfYmxS6qzkSmoVeLsL2ym2LW",
+        "91WZyCvZbx7fPeqV2Zxb9Gd5fYk5BW5C89pbJjpoHjLE"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 4,
+        "numRequiredSignatures": 1
+      },
+      "instructions": [
+        {
+          "accounts": [
+            0,
+            5,
+            1,
+            3,
+            2
+          ],
+          "data": "9",
+          "programIdIndex": 4,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "33Re6A1zC43GdTE2fsL2QK83SHKT8QctqZxCeRj8cTNR"
+    },
+    "signatures": [
+      "395sTFpMB27qukGJ6UpYCzoaeG7ehtfyWhN5iqgT3ZzWVoVhPvsMUpbb2UfDbDMJ6U34JpUMVUvptSnYqoGyuKcQ"
+    ]
+  },
+  "transactionIndex": 10,
+  "version": "legacy"
+}

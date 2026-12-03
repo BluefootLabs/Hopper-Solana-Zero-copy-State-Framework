@@ -123,9 +123,9 @@ Creation is where the rows promise different things. Quasar and Anchor find
 the canonical bump on chain, and a Hopper layout that declares seeds
 requires it unless it says otherwise: 3,160 compute units here, against
 3,471 and 3,557. This benchmark's authority has a canonical bump of 250, so
-the five bumps above it are each hashed and tested against the curve, which
-is 1,672 of that. An authority whose canonical bump is 255, which is half
-of them, pays none of it.
+the five bumps above it are each hashed and tested against the curve. An
+authority whose canonical bump is 255, which is half of them, skips all of
+that: [on devnet](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/devnet-evidence-2026-12-03/framework-fixtures) one created this counter for 1,508.
 
 Pina and the hand-written Pinocchio program take whichever bump they are
 given, and create for 1,496 and 1,489. The three Hopper rows that
@@ -604,6 +604,17 @@ does not see. Hopper has not had an independent security audit; the
 covers what these checks prove and what they do not.
 
 ## Tested programs and inspectable results
+
+The 0.6 code ran on devnet on December 3, 2026. Fifteen programs were
+deployed from one clean commit and sent **220 finalized transactions**, 109
+of them refusals that were supposed to happen. The seven benchmark binaries
+cost on the cluster what the tables above say: 185 compute units for the
+increment, 1,488 for the creation, 1,363 with the balance quoted. `init`
+created mints, token accounts and associated token accounts under SPL Token
+and Token-2022, and a program called another through the module generated
+from its manifest and read typed values back. Every program was dumped from
+the cluster before and after its run and matched the local ELF.
+[Inspect the round](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/devnet-evidence-2026-12-03).
 
 The funded escrow completed **33 finalized devnet transactions** on September 26,
 2026, with full expected account-state checks and matching deployed ELF bytes

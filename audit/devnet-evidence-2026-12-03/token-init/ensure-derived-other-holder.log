@@ -1,0 +1,23 @@
+-- hopper tx send --
+rpc       : https://api.devnet.solana.com
+program   : 8VRdLcBWJx5P5Wq3UchfBfYmxS6qzkSmoVeLsL2ym2LW
+data      : 1 bytes (0x03)
+accounts  : 6 slots
+  [0] 4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn sw
+  [1] DeZM1hpqn8EWYKLUqjqcuqq2sxgMajt5UoMgDQFQDMaw --
+  [2] 41p4pmWo6ti6UUFaZpChEY7P76C1WqUSbEmLaHHRTJ1A --
+  [3] 8VKBq1wo4FgpYnX9XSPuE5wJ89vN1JWJQCvKHaFjzNfq -w
+  [4] TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA --
+  [5] 11111111111111111111111111111111 --
+signers   : payer 4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn
+envelope  : legacy
+preflight : skipped (--allow-failure; an on-chain refusal will land)
+wire      : 336/1232 bytes (legacy)
+
+signature : sVszb1sEdjVE6tu7YHAGDc1BzzbEEfDAne8SeTv9vKxeCkRKdzfGcWjTztAxUbXngd31fY9keuv2ttD55j1qv94
+confirmed : yes
+program   : REFUSED: {"InstructionError":[0,"IncorrectAuthority"]}
+compute   : 529 CU
+fee       : 5000 lamports
+
+explain it: hopper tx explain sVszb1sEdjVE6tu7YHAGDc1BzzbEEfDAne8SeTv9vKxeCkRKdzfGcWjTztAxUbXngd31fY9keuv2ttD55j1qv94 --rpc https://api.devnet.solana.com

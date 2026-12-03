@@ -1,0 +1,20 @@
+-- hopper tx send --
+rpc       : https://api.devnet.solana.com
+program   : GbvnQstvfgJBnvNtv55DeS4rQAWSQ8AUnWHgMZbnTjWh
+data      : 1 bytes (0x01)
+accounts  : 2 slots
+  [0] 4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn s-
+  [1] 3rrwg5EMJ3x2d8YGcBwFg3YFe1fF3NRh8gfhhqd4BEkT -w
+signers   : payer 4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn
+envelope  : transaction v1 (SIMD-0385)
+cu limit  : 1000 (config mask)
+data limit: 4194304 bytes loaded accounts (config mask)
+wire      : 217/4096 bytes (v1)
+
+signature : 2UVtapbFPTZCd3m5yKdBRjhVivB6WjwAnFM59igWQwsDagEEHA7Q8bAMadu1VfSPz7izQ8SxR1iC6fvqSH1cQYny
+confirmed : yes
+program   : Ok
+compute   : 185 CU
+fee       : 5000 lamports
+
+explain it: hopper tx explain 2UVtapbFPTZCd3m5yKdBRjhVivB6WjwAnFM59igWQwsDagEEHA7Q8bAMadu1VfSPz7izQ8SxR1iC6fvqSH1cQYny --rpc https://api.devnet.solana.com

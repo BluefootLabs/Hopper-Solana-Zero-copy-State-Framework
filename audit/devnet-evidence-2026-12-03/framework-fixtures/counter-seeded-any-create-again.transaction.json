@@ -1,0 +1,81 @@
+{
+  "blockTime": 1796267386,
+  "meta": {
+    "computeUnitsConsumed": 47,
+    "costUnits": 1375,
+    "err": {
+      "InstructionError": [
+        0,
+        "AccountAlreadyInitialized"
+      ]
+    },
+    "fee": 5000,
+    "innerInstructions": [],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program GbvnQstvfgJBnvNtv55DeS4rQAWSQ8AUnWHgMZbnTjWh invoke [1]",
+      "Program GbvnQstvfgJBnvNtv55DeS4rQAWSQ8AUnWHgMZbnTjWh consumed 47 of 200000 compute units",
+      "Program GbvnQstvfgJBnvNtv55DeS4rQAWSQ8AUnWHgMZbnTjWh failed: instruction requires an uninitialized account"
+    ],
+    "postBalances": [
+      1088041741,
+      476375,
+      1,
+      422300
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      1088046741,
+      476375,
+      1,
+      422300
+    ],
+    "preTokenBalances": [],
+    "rewards": [],
+    "status": {
+      "Err": {
+        "InstructionError": [
+          0,
+          "AccountAlreadyInitialized"
+        ]
+      }
+    }
+  },
+  "slot": 528884527,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "3rrwg5EMJ3x2d8YGcBwFg3YFe1fF3NRh8gfhhqd4BEkT",
+        "11111111111111111111111111111111",
+        "GbvnQstvfgJBnvNtv55DeS4rQAWSQ8AUnWHgMZbnTjWh"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 2,
+        "numRequiredSignatures": 1
+      },
+      "instructions": [
+        {
+          "accounts": [
+            0,
+            1,
+            2
+          ],
+          "data": "15N",
+          "programIdIndex": 3,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "Gf1CZoyUSYmZK8PfmJcocSSbBaEinQos1p2ro1tAPXGR"
+    },
+    "signatures": [
+      "2wDKgyY3es7CfoUz7WttEZctobgSCKknr2QwQcMWkTxGmwv9mpzX69FL5QcAwD1DuGLkFR2h2H6iM8wXFpNp4RiG"
+    ]
+  },
+  "transactionIndex": 13,
+  "version": "legacy"
+}

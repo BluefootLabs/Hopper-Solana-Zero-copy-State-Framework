@@ -1,0 +1,96 @@
+{
+  "blockTime": 1796267489,
+  "meta": {
+    "computeUnitsConsumed": 1542,
+    "costUnits": 2570,
+    "err": null,
+    "fee": 5000,
+    "innerInstructions": [
+      {
+        "index": 0,
+        "instructions": [
+          {
+            "accounts": [
+              2
+            ],
+            "data": "2",
+            "programIdIndex": 3,
+            "stackHeight": 2
+          }
+        ]
+      }
+    ],
+    "loadedAddresses": {
+      "readonly": [],
+      "writable": []
+    },
+    "logMessages": [
+      "Program L1MNn9RTqLm8Q8Erov7bMgXPXZPKBdfJtjXHfPSGPSx invoke [1]",
+      "Program AiBfWkJ5frntMhX8GqH8Ca1WdvtzobbfNBvuDtDac5Z3 invoke [2]",
+      "Program AiBfWkJ5frntMhX8GqH8Ca1WdvtzobbfNBvuDtDac5Z3 consumed 155 of 198871 compute units",
+      "Program return: AiBfWkJ5frntMhX8GqH8Ca1WdvtzobbfNBvuDtDac5Z3 AA==",
+      "Program AiBfWkJ5frntMhX8GqH8Ca1WdvtzobbfNBvuDtDac5Z3 success",
+      "Program L1MNn9RTqLm8Q8Erov7bMgXPXZPKBdfJtjXHfPSGPSx consumed 1542 of 200000 compute units",
+      "Program return: L1MNn9RTqLm8Q8Erov7bMgXPXZPKBdfJtjXHfPSGPSx AA==",
+      "Program L1MNn9RTqLm8Q8Erov7bMgXPXZPKBdfJtjXHfPSGPSx success"
+    ],
+    "postBalances": [
+      1004066666,
+      422300,
+      0,
+      422300
+    ],
+    "postTokenBalances": [],
+    "preBalances": [
+      1004071666,
+      422300,
+      0,
+      422300
+    ],
+    "preTokenBalances": [],
+    "returnData": {
+      "data": [
+        "AA==",
+        "base64"
+      ],
+      "programId": "L1MNn9RTqLm8Q8Erov7bMgXPXZPKBdfJtjXHfPSGPSx"
+    },
+    "rewards": [],
+    "status": {
+      "Ok": null
+    }
+  },
+  "slot": 528884956,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+        "L1MNn9RTqLm8Q8Erov7bMgXPXZPKBdfJtjXHfPSGPSx",
+        "9kmN9X6GAWZik1ykeopnsxzCsNZ7zkoPZEcT5oQctuU7",
+        "AiBfWkJ5frntMhX8GqH8Ca1WdvtzobbfNBvuDtDac5Z3"
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 3,
+        "numRequiredSignatures": 1
+      },
+      "instructions": [
+        {
+          "accounts": [
+            2,
+            3
+          ],
+          "data": "2",
+          "programIdIndex": 1,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "VJ21ZKMe4bq23wnZkE5fHiXVcTunjE5KbmvLVUf8bzN"
+    },
+    "signatures": [
+      "3B2oMrpNU1Ks8Ahzha3cr9fXnL5Q7V3j6ekuafnQSNcXaQoYbyZJUZRT1MR5P91aDzWkxQA1Md7X7nBW5nsMAq1Z"
+    ]
+  },
+  "transactionIndex": 22,
+  "version": "legacy"
+}

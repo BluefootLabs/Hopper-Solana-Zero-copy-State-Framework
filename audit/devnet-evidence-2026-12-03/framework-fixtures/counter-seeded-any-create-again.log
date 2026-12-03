@@ -1,0 +1,20 @@
+-- hopper tx send --
+rpc       : https://api.devnet.solana.com
+program   : GbvnQstvfgJBnvNtv55DeS4rQAWSQ8AUnWHgMZbnTjWh
+data      : 2 bytes (0x00fd)
+accounts  : 3 slots
+  [0] 4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn sw
+  [1] 3rrwg5EMJ3x2d8YGcBwFg3YFe1fF3NRh8gfhhqd4BEkT -w
+  [2] 11111111111111111111111111111111 --
+signers   : payer 4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn
+envelope  : legacy
+preflight : skipped (--allow-failure; an on-chain refusal will land)
+wire      : 238/1232 bytes (legacy)
+
+signature : 2wDKgyY3es7CfoUz7WttEZctobgSCKknr2QwQcMWkTxGmwv9mpzX69FL5QcAwD1DuGLkFR2h2H6iM8wXFpNp4RiG
+confirmed : yes
+program   : REFUSED: {"InstructionError":[0,"AccountAlreadyInitialized"]}
+compute   : 47 CU
+fee       : 5000 lamports
+
+explain it: hopper tx explain 2wDKgyY3es7CfoUz7WttEZctobgSCKknr2QwQcMWkTxGmwv9mpzX69FL5QcAwD1DuGLkFR2h2H6iM8wXFpNp4RiG --rpc https://api.devnet.solana.com
