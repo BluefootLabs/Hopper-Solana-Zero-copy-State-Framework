@@ -30,3 +30,30 @@ transfers is one token-program invocation. `hopper_test::fixtures` builds
 base mints, token accounts, funded wallets, and associated token addresses
 for SPL Token or Token-2022 without depending on the token crates; add the
 program itself through `mollusk_svm_programs_token` when it must execute.
+
+
+## Measured budgets
+
+Use the compiled harness to enforce CU and ELF-size ceilings:
+
+```rust,ignore
+use hopper_test::budget::ExecutionBudget;
+let (result, report) = svm.process_with_budget(
+    &ix,
+    &accounts,
+    &ExecutionBudget {
+        max_compute_units: Some(850),
+        max_elf_bytes: Some(16 * 1024),
+        ..ExecutionBudget::default()
+    },
+);
+assert!(result.succeeded());
+assert!(report.passed(), "{report:#?}");
+```
+
+The ELF measurement is the length of the bytes loaded by the harness.
+CU is the compiled backend's measured consumption. Stack-frame and
+loaded-account-data limits are supported by the independent budget
+checker when the selected tool provides those measurements. Missing
+requested measurements fail rather than falling back to fixture sizes
+or static CU estimates.

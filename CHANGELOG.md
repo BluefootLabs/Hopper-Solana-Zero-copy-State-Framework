@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## 0.6.0 (unreleased): checked wire contracts
 
+- HopperSvm runs manifest-derived rejection and review probes from a successful fixture, preserves deterministic replay inputs and audits snapshot effects against selected write ranges. Host validation diagnostics record the generated role and original error; the SBF expansion remains unchanged. Compiled tests can enforce measured CU and ELF-size ceilings. Initialized append checks its exact byte grant.
+
 - Generated Kit account fetchers verify ownership and layout identity, preserve missing accounts in batch reads, and decode through a view of the RPC bytes. Version 1 resource estimation measures both limits and simulates the final unsigned message after applying configurable margins.
 
 - Native host hash wrappers compute real Keccak-256 and feature-enabled SHA-512 digests using streaming, dependency-free reference code. Known-answer tests cover segmented inputs and padding boundaries. On-chain builds still call the runtime syscalls; BLAKE3 remains a host stub.

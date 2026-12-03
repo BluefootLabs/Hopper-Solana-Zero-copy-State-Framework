@@ -288,6 +288,7 @@ sha512-syscall = ["hopper-runtime/sha512-syscall"]
 # yields every distinct (account, offset, size, R/W) range an instruction
 # touched, from the segment registry's append-only log.
 touch-map = ["hopper-runtime/touch-map"]
+validation-diagnostics = ["hopper-runtime/validation-diagnostics"]
 # Opt-in for the `sol_remaining_compute_units` syscall (SIMD-0049). The
 # proposal is Withdrawn and its feature gate
 # (5TuppMutoyzhUSfuYdhgzD47F92GL1g89KpCZQKqedxP) has never been activated on
