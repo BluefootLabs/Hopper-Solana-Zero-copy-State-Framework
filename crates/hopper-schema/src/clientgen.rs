@@ -43,7 +43,7 @@ pub(crate) fn layout_is_compact(layout: &LayoutManifest) -> bool {
 
 /// Map a Hopper canonical type name to a TypeScript type.
 fn ts_type(canonical: &str) -> &'static str {
-    match canonical {
+    match canonical_wire_type(canonical) {
         "u8" | "u16" | "u32" | "i8" | "i16" | "i32" => "number",
         "u64" | "u128" | "i64" | "i128" => "bigint",
         "bool" => "boolean",
@@ -81,7 +81,7 @@ fn write_ts_arg_type(
     kit: bool,
 ) -> fmt::Result {
     let mapped = |canonical: &str| {
-        if kit && canonical == "Pubkey" {
+        if kit && canonical_wire_type(canonical) == "Pubkey" {
             "Address"
         } else {
             ts_type(canonical)
@@ -244,259 +244,279 @@ impl<'a> fmt::Display for TsAccounts<'a> {
         writeln!(f, "import {{ PublicKey }} from \"@solana/web3.js\";")?;
         writeln!(f)?;
 
-        // Header/compact account constants
-        writeln!(f, "/** Hopper account header size in bytes. */")?;
-        writeln!(f, "export const HEADER_SIZE = {};", HOPPER_HEADER_SIZE)?;
-        writeln!(
-            f,
-            "/** Compact account body starts immediately after the discriminator byte. */"
-        )?;
-        writeln!(f, "export const COMPACT_BODY_OFFSET = 1;")?;
-        writeln!(f)?;
-        // Offset of the 8-byte LAYOUT_ID fingerprint within the
-        // Hopper header. Clients read bytes [4, 12) to assert the
-        // account matches the expected layout before decoding.
-        writeln!(
-            f,
-            "/** Byte offset of the 8-byte layout fingerprint in a Hopper account header. */"
-        )?;
-        writeln!(f, "export const LAYOUT_ID_OFFSET = 4;")?;
-        writeln!(f, "/** Byte length of the layout fingerprint. */")?;
-        writeln!(f, "export const LAYOUT_ID_LENGTH = 8;")?;
-        writeln!(f)?;
-        writeln!(
-            f,
-            "export type AccountEncoding = \"headered\" | \"compact\";"
-        )?;
-        writeln!(f)?;
-        writeln!(f, "export interface LayoutIdentity {{")?;
-        writeln!(f, "  name: string;")?;
-        writeln!(f, "  encoding: AccountEncoding;")?;
-        writeln!(f, "  disc: number;")?;
-        writeln!(f, "  size: number;")?;
-        writeln!(f, "  hasDynamicTail: boolean;")?;
-        writeln!(f, "  layoutId: string;")?;
-        writeln!(f, "}}")?;
-        writeln!(f)?;
-        writeln!(
-            f,
-            "export function layoutFingerprint(layout: LayoutIdentity): string {{"
-        )?;
-        writeln!(f, "  return layout.layoutId;")?;
-        writeln!(f, "}}")?;
-        writeln!(f)?;
-        // Generic layout-fingerprint verifier. Used by every
-        // per-layout `assertXxxLayout(data)` generated below.
-        writeln!(f, "/**")?;
-        writeln!(
-            f,
-            " * Raise if `data` is not a Hopper account encoding the expected layout."
-        )?;
-        writeln!(f, " *")?;
-        writeln!(
-            f,
-            " * Reads the 8-byte LAYOUT_ID fingerprint from the 16-byte Hopper header"
-        )?;
-        writeln!(
-            f,
-            " * (bytes 4..12) and compares it against `expectedHex` (16 lowercase hex chars)."
-        )?;
-        writeln!(
-            f,
-            " * This is the client-side complement to the runtime check `load::<T>()` runs"
-        )?;
-        writeln!(
-            f,
-            " * before handing out a typed Ref. Mismatch means the on-chain program was"
-        )?;
-        writeln!(
-            f,
-            " * upgraded with a different ABI than the client was generated against."
-        )?;
-        writeln!(f, " */")?;
-        writeln!(
-            f,
-            "export function assertLayoutId(data: Uint8Array, expectedHex: string): void {{"
-        )?;
-        writeln!(f, "  if (data.length < HEADER_SIZE) {{")?;
-        writeln!(
-            f,
-            "    throw new Error(`Hopper account too short: ${{data.length}} < ${{HEADER_SIZE}}`);"
-        )?;
-        writeln!(f, "  }}")?;
-        writeln!(f, "  let actualHex = \"\";")?;
-        writeln!(f, "  for (let i = 0; i < LAYOUT_ID_LENGTH; i++) {{")?;
-        writeln!(
-            f,
-            "    actualHex += data[LAYOUT_ID_OFFSET + i].toString(16).padStart(2, \"0\");"
-        )?;
-        writeln!(f, "  }}")?;
-        writeln!(f, "  if (actualHex !== expectedHex.toLowerCase()) {{")?;
-        writeln!(f, "    throw new Error(")?;
-        writeln!(f, "      `Hopper layout mismatch: account header reports ${{actualHex}}, expected ${{expectedHex}}`,")?;
-        writeln!(f, "    );")?;
-        writeln!(f, "  }}")?;
-        writeln!(f, "}}")?;
-        writeln!(f)?;
+        write_ts_accounts(f, prog, false)
+    }
+}
 
-        writeln!(f, "/**")?;
-        writeln!(
-            f,
-            " * Raise if `data` is not a compact Hopper account for `layout`."
-        )?;
-        writeln!(f, " *")?;
-        writeln!(
-            f,
-            " * Compact accounts do not store the 8-byte LAYOUT_ID in account data;"
-        )?;
-        writeln!(
-            f,
-            " * the fingerprint is carried by the manifest/IDL and exposed through"
-        )?;
-        writeln!(
-            f,
-            " * `layoutFingerprint(layout)` while the hot-path bytes prove disc + size policy."
-        )?;
-        writeln!(f, " */")?;
-        writeln!(f, "export function assertCompactLayout(data: Uint8Array, layout: LayoutIdentity): void {{")?;
-        writeln!(f, "  if (data.length < layout.size) {{")?;
-        writeln!(f, "    throw new Error(`Hopper compact account too short for ${{layout.name}}: ${{data.length}} < ${{layout.size}}`);")?;
-        writeln!(f, "  }}")?;
-        writeln!(
-            f,
-            "  if (!layout.hasDynamicTail && data.length !== layout.size) {{"
-        )?;
-        writeln!(f, "    throw new Error(`Hopper compact account size mismatch for ${{layout.name}}: ${{data.length}} !== ${{layout.size}}`);")?;
-        writeln!(f, "  }}")?;
-        writeln!(f, "  if (data[0] !== layout.disc) {{")?;
-        writeln!(f, "    throw new Error(`Hopper compact discriminator mismatch for ${{layout.name}}: ${{data[0]}} !== ${{layout.disc}}`);")?;
-        writeln!(f, "  }}")?;
-        writeln!(f, "}}")?;
-        writeln!(f)?;
+fn write_ts_accounts(
+    f: &mut fmt::Formatter<'_>,
+    prog: &ProgramManifest,
+    kit: bool,
+) -> fmt::Result {
+    // Header/compact account constants
+    writeln!(f, "/** Hopper account header size in bytes. */")?;
+    writeln!(f, "export const HEADER_SIZE = {};", HOPPER_HEADER_SIZE)?;
+    writeln!(
+        f,
+        "/** Compact account body starts immediately after the discriminator byte. */"
+    )?;
+    writeln!(f, "export const COMPACT_BODY_OFFSET = 1;")?;
+    writeln!(f)?;
+    // Offset of the 8-byte LAYOUT_ID fingerprint within the
+    // Hopper header. Clients read bytes [4, 12) to assert the
+    // account matches the expected layout before decoding.
+    writeln!(
+        f,
+        "/** Byte offset of the 8-byte layout fingerprint in a Hopper account header. */"
+    )?;
+    writeln!(f, "export const LAYOUT_ID_OFFSET = 4;")?;
+    writeln!(f, "/** Byte length of the layout fingerprint. */")?;
+    writeln!(f, "export const LAYOUT_ID_LENGTH = 8;")?;
+    writeln!(f)?;
+    writeln!(
+        f,
+        "export type AccountEncoding = \"headered\" | \"compact\";"
+    )?;
+    writeln!(f)?;
+    writeln!(f, "export interface LayoutIdentity {{")?;
+    writeln!(f, "  name: string;")?;
+    writeln!(f, "  encoding: AccountEncoding;")?;
+    writeln!(f, "  disc: number;")?;
+    writeln!(f, "  size: number;")?;
+    writeln!(f, "  hasDynamicTail: boolean;")?;
+    writeln!(f, "  layoutId: string;")?;
+    writeln!(f, "}}")?;
+    writeln!(f)?;
+    writeln!(
+        f,
+        "export function layoutFingerprint(layout: LayoutIdentity): string {{"
+    )?;
+    writeln!(f, "  return layout.layoutId;")?;
+    writeln!(f, "}}")?;
+    writeln!(f)?;
+    // Generic layout-fingerprint verifier. Used by every
+    // per-layout `assertXxxLayout(data)` generated below.
+    writeln!(f, "/**")?;
+    writeln!(
+        f,
+        " * Raise if `data` is not a Hopper account encoding the expected layout."
+    )?;
+    writeln!(f, " *")?;
+    writeln!(
+        f,
+        " * Reads the 8-byte LAYOUT_ID fingerprint from the 16-byte Hopper header"
+    )?;
+    writeln!(
+        f,
+        " * (bytes 4..12) and compares it against `expectedHex` (16 lowercase hex chars)."
+    )?;
+    writeln!(
+        f,
+        " * This is the client-side complement to the runtime check `load::<T>()` runs"
+    )?;
+    writeln!(
+        f,
+        " * before handing out a typed Ref. Mismatch means the on-chain program was"
+    )?;
+    writeln!(
+        f,
+        " * upgraded with a different ABI than the client was generated against."
+    )?;
+    writeln!(f, " */")?;
+    writeln!(
+        f,
+        "export function assertLayoutId(data: Uint8Array, expectedHex: string): void {{"
+    )?;
+    writeln!(f, "  if (data.length < HEADER_SIZE) {{")?;
+    writeln!(
+        f,
+        "    throw new Error(`Hopper account too short: ${{data.length}} < ${{HEADER_SIZE}}`);"
+    )?;
+    writeln!(f, "  }}")?;
+    writeln!(f, "  let actualHex = \"\";")?;
+    writeln!(f, "  for (let i = 0; i < LAYOUT_ID_LENGTH; i++) {{")?;
+    writeln!(
+        f,
+        "    actualHex += data[LAYOUT_ID_OFFSET + i].toString(16).padStart(2, \"0\");"
+    )?;
+    writeln!(f, "  }}")?;
+    writeln!(f, "  if (actualHex !== expectedHex.toLowerCase()) {{")?;
+    writeln!(f, "    throw new Error(")?;
+    writeln!(f, "      `Hopper layout mismatch: account header reports ${{actualHex}}, expected ${{expectedHex}}`,")?;
+    writeln!(f, "    );")?;
+    writeln!(f, "  }}")?;
+    writeln!(f, "}}")?;
+    writeln!(f)?;
 
-        for layout in prog.layouts.iter() {
-            // Interface
-            write!(f, "export interface ")?;
-            write_pascal(f, layout.name)?;
-            writeln!(f, " {{")?;
-            for field in layout.fields.iter() {
-                write!(f, "  ")?;
-                write_camel(f, field.name)?;
-                writeln!(f, ": {};", ts_type(field.canonical_type))?;
-            }
-            writeln!(f, "}}")?;
-            writeln!(f)?;
+    writeln!(f, "/**")?;
+    writeln!(
+        f,
+        " * Raise if `data` is not a compact Hopper account for `layout`."
+    )?;
+    writeln!(f, " *")?;
+    writeln!(
+        f,
+        " * Compact accounts do not store the 8-byte LAYOUT_ID in account data;"
+    )?;
+    writeln!(
+        f,
+        " * the fingerprint is carried by the manifest/IDL and exposed through"
+    )?;
+    writeln!(
+        f,
+        " * `layoutFingerprint(layout)` while the hot-path bytes prove disc + size policy."
+    )?;
+    writeln!(f, " */")?;
+    writeln!(f, "export function assertCompactLayout(data: Uint8Array, layout: LayoutIdentity): void {{")?;
+    writeln!(f, "  if (data.length < layout.size) {{")?;
+    writeln!(f, "    throw new Error(`Hopper compact account too short for ${{layout.name}}: ${{data.length}} < ${{layout.size}}`);")?;
+    writeln!(f, "  }}")?;
+    writeln!(
+        f,
+        "  if (!layout.hasDynamicTail && data.length !== layout.size) {{"
+    )?;
+    writeln!(f, "    throw new Error(`Hopper compact account size mismatch for ${{layout.name}}: ${{data.length}} !== ${{layout.size}}`);")?;
+    writeln!(f, "  }}")?;
+    writeln!(f, "  if (data[0] !== layout.disc) {{")?;
+    writeln!(f, "    throw new Error(`Hopper compact discriminator mismatch for ${{layout.name}}: ${{data[0]}} !== ${{layout.disc}}`);")?;
+    writeln!(f, "  }}")?;
+    writeln!(f, "}}")?;
+    writeln!(f)?;
 
-            // Layout fingerprint constant (hex). Pairs with the
-            // runtime's `T::LAYOUT_ID` so the client and the program
-            // agree on the ABI byte-for-byte.
-            write!(f, "export const ")?;
-            write_upper_snake(f, layout.name)?;
-            write!(f, "_LAYOUT_ID = \"")?;
-            for b in layout.layout_id.iter() {
-                write!(f, "{:02x}", b)?;
-            }
-            writeln!(f, "\";")?;
-            writeln!(f)?;
-
-            write!(f, "export const ")?;
-            write_upper_snake(f, layout.name)?;
-            writeln!(f, "_SIZE = {};", layout.total_size)?;
-            write!(f, "export const ")?;
-            write_upper_snake(f, layout.name)?;
-            writeln!(
-                f,
-                "_ACCOUNT_ENCODING: AccountEncoding = \"{}\";",
-                if layout_is_compact(layout) {
-                    "compact"
-                } else {
-                    "headered"
-                }
-            )?;
-            writeln!(f)?;
-
-            // Discriminator constant
-            write!(f, "export const ")?;
-            write_upper_snake(f, layout.name)?;
-            writeln!(f, "_DISC = {};", layout.disc)?;
-            writeln!(f)?;
-
-            write!(f, "export const ")?;
-            write_upper_snake(f, layout.name)?;
-            writeln!(f, "_LAYOUT: LayoutIdentity = {{")?;
-            writeln!(f, "  name: \"{}\",", layout.name)?;
-            write!(f, "  encoding: ")?;
-            write_upper_snake(f, layout.name)?;
-            writeln!(f, "_ACCOUNT_ENCODING,")?;
-            write!(f, "  disc: ")?;
-            write_upper_snake(f, layout.name)?;
-            writeln!(f, "_DISC,")?;
-            write!(f, "  size: ")?;
-            write_upper_snake(f, layout.name)?;
-            writeln!(f, "_SIZE,")?;
-            writeln!(f, "  hasDynamicTail: {},", layout.has_dynamic_tail)?;
-            write!(f, "  layoutId: ")?;
-            write_upper_snake(f, layout.name)?;
-            writeln!(f, "_LAYOUT_ID,")?;
-            writeln!(f, "}};")?;
-            writeln!(f)?;
-
-            // Per-layout assertion helper. Thin wrapper over
-            // the headered or compact assertion for convenience at call sites.
-            write!(f, "export function assert")?;
-            write_pascal(f, layout.name)?;
-            writeln!(f, "Layout(data: Uint8Array): void {{")?;
-            if layout_is_compact(layout) {
-                write!(f, "  assertCompactLayout(data, ")?;
-                write_upper_snake(f, layout.name)?;
-                writeln!(f, "_LAYOUT);")?;
-            } else {
-                write!(f, "  assertLayoutId(data, ")?;
-                write_upper_snake(f, layout.name)?;
-                writeln!(f, "_LAYOUT_ID);")?;
-            }
-            writeln!(f, "}}")?;
-            writeln!(f)?;
-
-            // Decoder
-            write!(f, "export function decode")?;
-            write_pascal(f, layout.name)?;
-            writeln!(f, "(data: Uint8Array): ")?;
+    for layout in prog.layouts.iter() {
+        // Interface
+        write!(f, "export interface ")?;
+        write_pascal(f, layout.name)?;
+        writeln!(f, " {{")?;
+        for field in layout.fields.iter() {
             write!(f, "  ")?;
-            write_pascal(f, layout.name)?;
-            writeln!(f, " {{")?;
-            write!(f, "  assert")?;
-            write_pascal(f, layout.name)?;
-            writeln!(f, "Layout(data);")?;
-            writeln!(f, "  if (data.length < {}) {{", layout.total_size)?;
-            writeln!(
-                f,
-                "    throw new Error(`Data too small for {}: ${{data.length}} < {}`);",
-                layout.name, layout.total_size
-            )?;
-            writeln!(f, "  }}")?;
-            writeln!(
-                f,
-                "  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);"
-            )?;
+            write_camel(f, field.name)?;
+            let ty = if kit && canonical_wire_type(field.canonical_type) == "Pubkey" {
+                "Address"
+            } else {
+                ts_type(field.canonical_type)
+            };
+            writeln!(f, ": {ty};")?;
+        }
+        writeln!(f, "}}")?;
+        writeln!(f)?;
 
-            writeln!(f, "  return {{")?;
-            for field in layout.fields.iter() {
-                let offset = field.offset as usize;
-                let end = offset + field.size as usize;
-                write!(f, "    ")?;
-                write_camel(f, field.name)?;
-                write!(f, ": ")?;
-                write_decode_expr(f, field.canonical_type, offset, end)?;
-                writeln!(f, ",")?;
+        // Layout fingerprint constant (hex). Pairs with the
+        // runtime's `T::LAYOUT_ID` so the client and the program
+        // agree on the ABI byte-for-byte.
+        write!(f, "export const ")?;
+        write_upper_snake(f, layout.name)?;
+        write!(f, "_LAYOUT_ID = \"")?;
+        for b in layout.layout_id.iter() {
+            write!(f, "{:02x}", b)?;
+        }
+        writeln!(f, "\";")?;
+        writeln!(f)?;
+
+        write!(f, "export const ")?;
+        write_upper_snake(f, layout.name)?;
+        writeln!(f, "_SIZE = {};", layout.total_size)?;
+        write!(f, "export const ")?;
+        write_upper_snake(f, layout.name)?;
+        writeln!(
+            f,
+            "_ACCOUNT_ENCODING: AccountEncoding = \"{}\";",
+            if layout_is_compact(layout) {
+                "compact"
+            } else {
+                "headered"
             }
-            writeln!(f, "  }};")?;
-            writeln!(f, "}}")?;
-            writeln!(f)?;
+        )?;
+        writeln!(f)?;
+
+        // Discriminator constant
+        write!(f, "export const ")?;
+        write_upper_snake(f, layout.name)?;
+        writeln!(f, "_DISC = {};", layout.disc)?;
+        writeln!(f)?;
+
+        write!(f, "export const ")?;
+        write_upper_snake(f, layout.name)?;
+        writeln!(f, "_LAYOUT: LayoutIdentity = {{")?;
+        writeln!(f, "  name: \"{}\",", layout.name)?;
+        write!(f, "  encoding: ")?;
+        write_upper_snake(f, layout.name)?;
+        writeln!(f, "_ACCOUNT_ENCODING,")?;
+        write!(f, "  disc: ")?;
+        write_upper_snake(f, layout.name)?;
+        writeln!(f, "_DISC,")?;
+        write!(f, "  size: ")?;
+        write_upper_snake(f, layout.name)?;
+        writeln!(f, "_SIZE,")?;
+        writeln!(f, "  hasDynamicTail: {},", layout.has_dynamic_tail)?;
+        write!(f, "  layoutId: ")?;
+        write_upper_snake(f, layout.name)?;
+        writeln!(f, "_LAYOUT_ID,")?;
+        writeln!(f, "}};")?;
+        writeln!(f)?;
+
+        // Per-layout assertion helper. Thin wrapper over
+        // the headered or compact assertion for convenience at call sites.
+        write!(f, "export function assert")?;
+        write_pascal(f, layout.name)?;
+        writeln!(f, "Layout(data: Uint8Array): void {{")?;
+        if layout_is_compact(layout) {
+            write!(f, "  assertCompactLayout(data, ")?;
+            write_upper_snake(f, layout.name)?;
+            writeln!(f, "_LAYOUT);")?;
+        } else {
+            write!(f, "  assertLayoutId(data, ")?;
+            write_upper_snake(f, layout.name)?;
+            writeln!(f, "_LAYOUT_ID);")?;
+            writeln!(
+                f,
+                "  if (data[0] !== {} || data[1] !== {}) throw new Error(\"Hopper discriminator or version mismatch\");",
+                layout.disc, layout.version
+            )?;
+        }
+        writeln!(f, "}}")?;
+        writeln!(f)?;
+
+        // Decoder
+        write!(f, "export function decode")?;
+        write_pascal(f, layout.name)?;
+        writeln!(f, "(data: Uint8Array): ")?;
+        write!(f, "  ")?;
+        write_pascal(f, layout.name)?;
+        writeln!(f, " {{")?;
+        write!(f, "  assert")?;
+        write_pascal(f, layout.name)?;
+        writeln!(f, "Layout(data);")?;
+        writeln!(f, "  if (data.length < {}) {{", layout.total_size)?;
+        writeln!(
+            f,
+            "    throw new Error(`Data too small for {}: ${{data.length}} < {}`);",
+            layout.name, layout.total_size
+        )?;
+        writeln!(f, "  }}")?;
+        writeln!(
+            f,
+            "  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);"
+        )?;
+        if kit {
+            writeln!(f, "  void view;")?;
         }
 
-        Ok(())
+        writeln!(f, "  return {{")?;
+        for field in layout.fields.iter() {
+            let offset = field.offset as usize;
+            let end = offset + field.size as usize;
+            write!(f, "    ")?;
+            write_camel(f, field.name)?;
+            write!(f, ": ")?;
+            write_ts_decode_expr(f, field.canonical_type, offset, end, kit)?;
+            writeln!(f, ",")?;
+        }
+        writeln!(f, "  }};")?;
+        writeln!(f, "}}")?;
+        writeln!(f)?;
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -960,7 +980,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             let Some(returned) = ix.returns else {
                 continue;
             };
-            let canonical = return_wire_type(returned.canonical_type);
+            let canonical = canonical_wire_type(returned.canonical_type);
             let size = usize::from(returned.size);
             write!(f, "/** Decode the value `{}` returns", ix.name)?;
             writeln!(f, " from the instruction's return data. */")?;
@@ -990,9 +1010,9 @@ impl<'a> fmt::Display for TsInstructions<'a> {
     }
 }
 
-/// The primitive a returned type travels as: wire integers decode like the
-/// native integer of the same width, and an address is a public key.
-fn return_wire_type(canonical: &str) -> &str {
+/// Canonical primitive behind a named wire field or argument. Wire
+/// integers and addresses have the same byte encoding as their primitives.
+fn canonical_wire_type(canonical: &str) -> &str {
     match canonical {
         "WireU16" => "u16",
         "WireU32" => "u32",
@@ -1020,6 +1040,8 @@ impl fmt::Display for TsKitClient<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(include_str!("clientgen/kit.ts"))?;
         let prog = self.0;
+        writeln!(f)?;
+        write_ts_accounts(f, prog, true)?;
         for ix in prog.instructions {
             let ctx = prog.instruction_context(ix);
             let optional = |idx: usize| {
@@ -1091,7 +1113,7 @@ impl fmt::Display for TsKitClient<'_> {
                 writeln!(f, "_CU_LIMIT = {budget};")?;
             }
             if let Some(returned) = ix.returns {
-                let canonical = return_wire_type(returned.canonical_type);
+                let canonical = canonical_wire_type(returned.canonical_type);
                 let size = usize::from(returned.size);
                 write!(f, "\nexport function decode")?;
                 write_pascal(f, ix.name)?;
@@ -1536,7 +1558,17 @@ fn write_decode_expr(
     offset: usize,
     end: usize,
 ) -> fmt::Result {
-    match canonical {
+    write_ts_decode_expr(f, canonical, offset, end, false)
+}
+
+fn write_ts_decode_expr(
+    f: &mut fmt::Formatter<'_>,
+    canonical: &str,
+    offset: usize,
+    end: usize,
+    kit: bool,
+) -> fmt::Result {
+    match canonical_wire_type(canonical) {
         "u8" => write!(f, "data[{}]", offset),
         "i8" => write!(f, "view.getInt8({})", offset),
         "u16" => write!(f, "view.getUint16({}, true)", offset),
@@ -1562,6 +1594,7 @@ fn write_decode_expr(
             )
         }
         "bool" => write!(f, "data[{}] !== 0", offset),
+        "Pubkey" if kit => write!(f, "getAddressDecoder().decode(data.subarray({}, {}))", offset, end),
         "Pubkey" => write!(f, "new PublicKey(data.slice({}, {}))", offset, end),
         _ => write!(f, "data.slice({}, {})", offset, end),
     }
@@ -1575,6 +1608,7 @@ fn write_integer_guard(
     value: impl fmt::Display,
     indent: &str,
 ) -> fmt::Result {
+    let canonical = canonical_wire_type(canonical);
     match ts_type(canonical) {
         "number" => {
             let bits: u32 = canonical[1..].parse().expect("known numeric wire type");
@@ -1723,7 +1757,7 @@ fn write_encode_expr(
     offset: usize,
     kit: bool,
 ) -> fmt::Result {
-    match canonical {
+    match canonical_wire_type(canonical) {
         "u8" => {
             write!(f, "  data[{}] = args.", offset)?;
             write_camel(f, name)?;
@@ -1842,7 +1876,7 @@ fn write_encode_dynamic_expr(
             }
             writeln!(f, "  for (const value of {}) {{", arg_ref)?;
             write_integer_guard(f, element, "value", "    ")?;
-            match element {
+            match canonical_wire_type(element) {
                 "i8" => writeln!(f, "    view.setInt8(offset, value);")?,
                 "u16" => writeln!(f, "    view.setUint16(offset, value, true);")?,
                 "i16" => writeln!(f, "    view.setInt16(offset, value, true);")?,
@@ -1866,7 +1900,7 @@ fn write_encode_dynamic_expr(
             writeln!(f, "  }}")
         }
         ArgEncoding::Fixed => {
-            match arg.canonical_type {
+            match canonical_wire_type(arg.canonical_type) {
                 "u8" => writeln!(f, "  data[offset] = {};", arg_ref)?,
                 "i8" => writeln!(f, "  view.setInt8(offset, {});", arg_ref)?,
                 "u16" => writeln!(f, "  view.setUint16(offset, {}, true);", arg_ref)?,
@@ -3045,6 +3079,19 @@ mod tests {
         assert!(output.contains("kitAccountMeta(accounts.vault, programId, false, true, false)"));
         assert!(output.contains("createV1Message"));
         assert!(output.contains("compareV1TransactionPlans"));
+        assert!(output.contains("export function decodeVault(data: Uint8Array)"));
+        assert!(output.contains("authority: getAddressDecoder().decode(data.subarray(16, 48))"));
+        assert!(output.contains("amount: view.getBigUint64(48, true)"));
+        assert!(output.contains("Hopper discriminator or version mismatch"));
+    }
+
+    #[test]
+    fn named_wire_types_map_to_primitives_in_typescript() {
+        assert_eq!(ts_type("WireU64"), "bigint");
+        assert_eq!(ts_type("WireI128"), "bigint");
+        assert_eq!(ts_type("WireBool"), "boolean");
+        assert_eq!(ts_type("Address"), "PublicKey");
+        assert_eq!(ts_type("UnknownLayout"), "Uint8Array");
     }
 
     #[test]

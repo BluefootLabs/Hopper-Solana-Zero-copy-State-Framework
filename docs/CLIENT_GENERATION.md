@@ -254,9 +254,13 @@ npm install @solana/kit@^8
 It shares the legacy generator's instruction encoding, argument bounds, account
 order and effective writable roles. It accepts Kit addresses and signer objects
 directly, handles optional accounts using the executing program's address, and
-supports explicitly supplied remaining accounts. It does not import web3.js or
-Buffer. Supply PDA addresses explicitly; the separate legacy SDK still contains
-the richer address-recipe, record and observation helpers.
+supports explicitly supplied remaining accounts. Both generators also decode
+accounts using shared layout checks and wire-field mappings. Headered accounts
+must match the discriminator, version and layout fingerprint; compact accounts
+follow their size and discriminator rules. The Kit module uses Kit address
+decoders and does not import web3.js or Buffer. Supply PDA addresses explicitly;
+the separate legacy SDK still contains the richer address-recipe, record and
+observation helpers.
 
 ```ts
 import { address, createSolanaRpc, signTransactionMessageWithSigners } from "@solana/kit";
