@@ -1405,8 +1405,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     // twice per event-emitting instruction, and unlike user PDA fields
     // there is no `bump = expr` spelling to store it, so the fuse is the
     // only way an `event_cpi` bind pays for exactly one derivation.
-    // Only consulted when an event authority exists; every other
-    // context's `bind()` keeps delegating to `validate()`.
+    // Also used for direct PDA fields and embedded contexts whose validated
+    // bumps are retained in the binding rather than gathered a second time.
     let mut bind_validation_stmts = Vec::new();
     let mut per_field_validators = Vec::new();
     let mut check_descriptions: Vec<String> = Vec::new();
@@ -1474,8 +1474,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     // so the account is upgraded in place before any validator sees it.
     let mut migration_stmts: Vec<TokenStream> = Vec::new();
 
-    // Direct bind retains the bump returned by validation. Composite
-    // gather hooks run separately at their flattened offsets.
+    // Direct and composite binds retain the bumps returned by validation.
     // Only PDA fields have bump entries; optional PDAs carry Option<u8>
     // because every u8, including zero, can be a valid bump.
     let mut bump_entries: Vec<(Ident, TokenStream)> = Vec::new();
@@ -1505,8 +1504,10 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             validation_stmts.push(quote! {
                 #inner_spec::validate_at::<{ #offset_expr }>(ctx)?;
             });
+            let bound_bump = format_ident!("__hopper_validated_bump_{}", cf.name);
             bind_validation_stmts.push(quote! {
-                #inner_spec::validate_at::<{ #offset_expr }>(ctx)?;
+                let #bound_bump =
+                    #inner_spec::__hopper_validate_and_gather_bumps_at::<{ #offset_expr }>(ctx)?;
             });
             continue;
         }
@@ -5665,14 +5666,14 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
 
     // ── bind()'s validation entry ──────────────────────────────────────
     //
-    // Contexts with event authority or direct PDAs retain the bump
-    // returned by validation. Bind runs the same field checks in
-    // the same order and gathers those locals without another derivation.
-    // Standalone validation still performs every check and discards the bump.
+    // Contexts with event authority, direct PDAs or embedded contexts
+    // retain the bumps returned by validation. Bind runs the same field
+    // checks in the same order. Standalone validation discards the bumps.
     let has_event_authority = ctx_fields
         .iter()
         .any(|cf| cf.synthetic == Some(SyntheticFieldRole::EventAuthority));
-    let has_fused_validation = has_event_authority || !fused_bump_fields.is_empty();
+    let has_fused_validation =
+        has_event_authority || !fused_bump_fields.is_empty() || has_composite;
     let bind_validate_fragment: TokenStream = if has_fused_validation {
         quote! {
             ctx.require_accounts(Self::REQUIRED_ACCOUNT_COUNT)?;
@@ -5758,17 +5759,15 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     // Nested bumps for `#[composite]` fields (Anchor parity: the outer
     // `Bumps` struct carries the inner context's `Bumps` as a field, so
     // `ctx.bumps().<inner>.<leaf>` reads a nested PDA bump). The inner's
-    // bumps are gathered at the flattened offset by its generated
-    // `__hopper_gather_bumps_at` (only emitted on embeddable contexts).
-    for (cf, offset_expr) in &composite_fields {
+    // bumps are returned by its validator at the flattened offset.
+    for (cf, _) in &composite_fields {
         let field_name = &cf.name;
-        let inner_spec = composite_spec_ty(&cf.ty)?;
+        let bound_bump = format_ident!("__hopper_validated_bump_{}", field_name);
         let inner_bumps_ty = composite_bumps_ty(&cf.ty)?;
         let s = field_name.to_string();
         bumps_field_defs.push(quote! { pub #field_name: #inner_bumps_ty, });
         bumps_gather_stmts.push(quote! {
-            __hopper_bumps.#field_name =
-                #inner_spec::__hopper_gather_bumps_at::<{ #offset_expr }>(ctx)?;
+            __hopper_bumps.#field_name = #bound_bump;
         });
         bumps_registry_entries.push(quote! { #s });
     }
@@ -7115,8 +7114,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     // usize = 0` puts the base in scope for the per-field turbofishes and the
     // inner delegations) and emits no `_at` surface, nesting a container
     // inside another is rejected via `__HOPPER_EMBEDDABLE`.
-    // Composite gather hooks derive their own bumps because validation
-    // locals are scoped to the earlier call. Direct bind retains its locals.
+    // The fused leaf binder returns its validated bumps, so embedding does
+    // not repeat derivation or evaluate a supplied bump expression twice.
     // Clone migration pre-steps for whichever bind arm is built.
     let migration_stmts_at = migration_stmts.clone();
     // Only EMBEDDABLE contexts get the base-parametric `_at` surface and the
@@ -7182,10 +7181,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 // non-embeddable arm); spliced here so "bind migrates
                 // before validating" holds structurally in every arm.
                 #(#migration_stmts_at)*
-                #bind_validation_body
+                let __hopper_bumps =
+                    Self::__hopper_validate_and_gather_bumps_at::<__HOPPER_BASE>(ctx)?;
                 #write_policy_install_stmt
-                let mut __hopper_bumps = <#bumps_name as ::core::default::Default>::default();
-                #( #bumps_gather_stmts )*
                 #accounts_init_stmt
                 let __hopper_bound = #bound_name {
                     ctx,
@@ -7207,10 +7205,24 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 Self::bind_at::<0>(ctx #top_arg_name_fragment)
             }
 
+            /// Validate at a flattened offset and return the exact bumps
+            /// established by those checks. Both direct and composite bind
+            /// use this path; no seed or supplied-bump expression is rerun.
+            #[doc(hidden)]
+            #[inline(always)]
+            pub fn __hopper_validate_and_gather_bumps_at<const __HOPPER_BASE: usize>(
+                ctx: &::hopper::prelude::Context<'_>,
+            ) -> ::core::result::Result<#bumps_name, ::hopper::__runtime::ProgramError> {
+                #bind_validation_body
+                let mut __hopper_bumps = <#bumps_name as ::core::default::Default>::default();
+                #( #bumps_gather_stmts )*
+                Ok(__hopper_bumps)
+            }
+
             /// Gather this context's PDA bumps at a flattened base offset
-            /// WITHOUT re-validation, so an outer context can populate the
-            /// nested `Bumps` slot of a `#[composite]` field after the inner
-            /// has already been validated during the outer's `validate`.
+            /// without running the full account validators. Retained for
+            /// callers of the original hook; generated bind uses the
+            /// fused validation path instead.
             #[doc(hidden)]
             #[inline]
             pub fn __hopper_gather_bumps_at<const __HOPPER_BASE: usize>(
@@ -7544,8 +7556,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // `bind_at` plus zero-cost base-0 forwarders (`validate` /
             // `bind`, or the `_with_args` variants) and the embed hooks
             // `__hopper_gather_bumps_at` / `__hopper_view_at`. A composite
-            // CONTAINER stays base-0 and delegates to each inner context's
-            // `validate_at` at the flattened offset. Built above so the two
+            // CONTAINER stays base-0 and delegates to each inner context at
+            // the flattened offset, retaining its bumps during bind. Both
             // shapes share the per-field validators without duplication.
             #validate_bind_fns
 
