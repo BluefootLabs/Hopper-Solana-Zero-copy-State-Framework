@@ -19,6 +19,7 @@ name = "hopper_svm"
 [dependencies]
 hopper-native = { workspace = true, default-features = false }
 hopper-runtime = { workspace = true, default-features = false, features = ["cpi"] }
+hopper-schema = { workspace = true, default-features = false }
 
 [lints]
 workspace = true

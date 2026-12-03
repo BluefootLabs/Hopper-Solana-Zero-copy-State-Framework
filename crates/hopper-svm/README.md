@@ -47,3 +47,37 @@ devnet for runtime verification.
 Docs: <https://docs.rs/crate/hopper-svm>
 
 License: Apache-2.0.
+
+
+## Contract checks
+
+`contract::verify_contract` takes a passing instruction fixture and the
+program manifest. It runs deterministic, independently materialized
+boundary mutations against the host dispatcher, and checks the baseline's
+observed effects against the published byte and lamport policy.
+
+```rust,ignore
+let case = hopper_svm::contract::ContractCase {
+    manifest: &manifest,
+    instruction: "withdraw",
+    program_id,
+    accounts: &accounts,
+    data: &instruction_data,
+};
+let report = hopper_svm::contract::verify_contract(&svm, &case, dispatch)?;
+assert!(report.passed(), "{report:#?}");
+```
+
+Required privileges and instruction/account cardinality probes expect
+rejection. Layout, address, owner and alias substitutions and optional
+omissions are review cases: the metadata does not always establish
+whether these synthetic states are reachable or whether another layout
+or business path is accepted. Each probe can materialize its exact input
+again. Unsupported cases remain visible; passing does not mean complete
+constraint coverage.
+
+The runner checks direct host results, including changes made before
+a returned error. It does not hide partial writes behind the host
+transaction rollback helper. An effect audit observes final snapshots,
+not every write or CPI. Use compiled SBF and cluster execution to
+verify actual Solana rollback, custody and compute costs.
