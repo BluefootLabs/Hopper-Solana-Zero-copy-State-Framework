@@ -363,7 +363,7 @@ Every instruction in it becomes a struct you fill in and invoke. From
 hopper::declare_program!(
     desk,
     "interfaces/desk.json",
-    id = "FPixV9CAxXGFiHH6udUhyTPUzposTYEf1uxmQxYc8xha"
+    id = "AiBfWkJ5frntMhX8GqH8Ca1WdvtzobbfNBvuDtDac5Z3"
 );
 
 #[derive(Accounts)]
@@ -390,7 +390,7 @@ with `AccountDataTooSmall` if fewer than eight bytes were set.
 `id` is the address your program calls the desk at.
 `Program<'info, desk::Id>` admits only that program's account, and `invoke`
 calls only that address. An account your program holds goes into the call
-through `lend` or `lend_mut`. The round trip above costs 1,630 compute units.
+through `lend` or `lend_mut`. The round trip above costs 1,609 compute units.
 [The tests](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/verifier/tests/typed_calls_sbf.rs)
 run it between two compiled programs.
 

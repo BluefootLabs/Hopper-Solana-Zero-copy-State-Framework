@@ -28,7 +28,7 @@ Also on `main` for 0.6.
 
 `token::mint` and `token::authority` on a field check a token account. Add `init` and the same line creates it, under SPL Token or Token-2022 and nothing else. `mint::` and `associated_token::` constraints do the same for a mint and for a wallet's associated token account. A derived token account costs about 3,250 compute units to create against the SPL Token program mainnet runs. At an associated token address, `init_if_needed` accepts an existing account on its mint and holder. At every other address, including one derived from your program's seeds, the account must also have no delegate and no close authority, and under Token-2022 none of the MemoTransfer, CpiGuard or ConfidentialTransferAccount extensions. [Fixture](../bench/token-init/program/src/lib.rs) · [Guide](WRITING_HOPPER_PROGRAMS.md#token-accounts-mints-and-associated-token-accounts)
 
-`declare_program!` turns another program's manifest into calls. `desk::cpi::Quote { book, amount }.invoke()?` makes the CPI and returns the `u64` the instruction returns, after checking that the program you called is the one that set the return data and that the length is exact. One round trip costs 1,630 compute units. [Fixture](../bench/typed-calls/client/src/lib.rs) · [Guide](WRITING_HOPPER_PROGRAMS.md#calling-another-program)
+`declare_program!` turns another program's manifest into calls. `desk::cpi::Quote { book, amount }.invoke()?` makes the CPI and returns the `u64` the instruction returns, after checking that the program you called is the one that set the return data and that the length is exact. One round trip costs 1,609 compute units. [Fixture](../bench/typed-calls/client/src/lib.rs) · [Guide](WRITING_HOPPER_PROGRAMS.md#calling-another-program)
 
 ## What it costs
 
