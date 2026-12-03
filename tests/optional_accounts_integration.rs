@@ -761,3 +761,89 @@ fn optional_pdas_preserve_absence_and_verified_bumps() {
     wrong_bump[2].data[OptionalBumped::CANONICAL_BUMP_ABS_OFFSET as usize] ^= 1;
     assert!(run(&wrong_bump, &expected).is_err());
 }
+
+const FIXED_REGISTRY_PROGRAM: Address = Address::new_from_array([0x42; 32]);
+
+#[derive(hopper::Accounts)]
+pub struct FixedPdas<'info> {
+    #[account(seeds = [b"registry", b"v1"], bump, seeds::program = const { FIXED_REGISTRY_PROGRAM })]
+    pub registry: UncheckedAccount<'info>,
+
+    #[account(
+        seeds = [b"config"],
+        bump,
+        seeds::program = ::hopper::address!("11111111111111111111111111111111")
+    )]
+    pub config: Option<UncheckedAccount<'info>>,
+}
+
+fn fixed_pdas_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    instruction_data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, instruction_data);
+    FixedPdas::validate(&ctx)?;
+    let gathered = FixedPdas::__hopper_gather_bumps_at::<0>(&ctx)?;
+    let bound = FixedPdas::bind(&mut ctx)?;
+    assert_eq!(bound.bumps().registry, instruction_data[0]);
+    assert_eq!(bound.bumps().config, instruction_data.get(1).copied());
+    assert_eq!(bound.bumps().registry, gathered.registry);
+    assert_eq!(bound.bumps().config, gathered.config);
+    assert_eq!(bound.accounts.config.is_some(), gathered.config.is_some());
+    Ok(())
+}
+
+#[test]
+fn fixed_pdas_match_runtime_derivation_and_preserve_presence() {
+    let (registry, registry_bump) =
+        hopper::pda::find_program_address(&[b"registry", b"v1"], &FIXED_REGISTRY_PROGRAM);
+    let system = Address::new_from_array([0; 32]);
+    let (config, config_bump) = hopper::pda::find_program_address(&[b"config"], &system);
+    let account = |address| AccountFixture::new(address, system, 1, 0);
+    let run = |accounts: &[AccountFixture], data: &[u8]| {
+        HopperSvm::new()
+            .process_instruction(PROGRAM_ID, data, accounts, fixed_pdas_handler)
+            .program_result
+    };
+    let present = [account(registry), account(config)];
+    assert_eq!(run(&present, &[registry_bump, config_bump]), Ok(()));
+    assert_eq!(run(&present[..1], &[registry_bump]), Ok(()));
+    assert_eq!(
+        run(&[account(registry), absent_fixture()], &[registry_bump]),
+        Ok(())
+    );
+
+    // A PDA under the executing program is not interchangeable with one
+    // under the constant registry program.
+    let (wrong_program, _) =
+        hopper::pda::find_program_address(&[b"registry", b"v1"], &PROGRAM_ID);
+    assert_eq!(
+        run(&[account(wrong_program)], &[registry_bump]),
+        Err(ProgramError::InvalidSeeds)
+    );
+    assert_eq!(
+        run(
+            &[account(registry), account(Address::new_from_array([0x7e; 32]))],
+            &[registry_bump, config_bump],
+        ),
+        Err(ProgramError::InvalidSeeds)
+    );
+
+    // Another valid off-curve address under the same program and seeds
+    // must not pass the canonical address comparison.
+    let alternate = (0..registry_bump)
+        .rev()
+        .find_map(|bump| {
+            hopper::pda::create_program_address(
+                &[b"registry", b"v1", &[bump]],
+                &FIXED_REGISTRY_PROGRAM,
+            )
+            .ok()
+        })
+        .expect("fixture has a noncanonical off-curve bump");
+    assert_eq!(
+        run(&[account(alternate)], &[registry_bump]),
+        Err(ProgramError::InvalidSeeds)
+    );
+}
