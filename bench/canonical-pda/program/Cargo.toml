@@ -11,6 +11,8 @@ crate-type = ["cdylib"]
 [features]
 single-pda-size = []
 fixed-pda-size = ["single-pda-size"]
+alias-checks = []
+fixed-alias-checks = ["alias-checks"]
 
 [dependencies]
 hopper = { workspace = true, features = ["proc-macros"] }
