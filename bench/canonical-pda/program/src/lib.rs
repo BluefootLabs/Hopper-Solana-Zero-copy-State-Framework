@@ -104,7 +104,12 @@ mod sbf {
     hopper::program_entrypoint!(super::process_instruction, 3);
 }
 
-#[cfg(not(feature = "single-pda-size"))]
+#[cfg(feature = "alias-checks")]
+mod aliases;
+#[cfg(feature = "alias-checks")]
+pub use aliases::process_instruction;
+
+#[cfg(all(not(feature = "single-pda-size"), not(feature = "alias-checks")))]
 pub fn process_instruction<'info>(
     program_id: &'info Address,
     accounts: &'info [AccountView<'info>],
@@ -222,7 +227,7 @@ pub fn process_instruction<'info>(
 // The two isolated builds differ only in the generated PDA binder. Keep
 // instruction decoding, account type, owner/layout validation and refusal
 // semantics identical so the ELF size includes the actual cost of each path.
-#[cfg(feature = "single-pda-size")]
+#[cfg(all(feature = "single-pda-size", not(feature = "alias-checks")))]
 pub fn process_instruction<'info>(
     program_id: &'info Address,
     accounts: &'info [AccountView<'info>],
