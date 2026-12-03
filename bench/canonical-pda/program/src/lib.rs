@@ -37,6 +37,12 @@ pub struct TypedInferred<'info> {
 }
 
 #[derive(hopper::Accounts)]
+pub struct CompositeInferred<'info> {
+    #[composite]
+    pub inner: TypedInferred<'info>,
+}
+
+#[derive(hopper::Accounts)]
 pub struct TypedStored<'info> {
     #[account(seeds = [b"config", b"v1"], bump = stored)]
     pub config: hopper::prelude::Account<'info, Config>,
@@ -139,6 +145,18 @@ pub fn process_instruction<'info>(
         10 => {
             let mut context = Context::new(program_id, accounts, data);
             TypedFixedInferred::bind(&mut context)?.bumps().config
+        }
+        11 => {
+            let context = Context::new(program_id, accounts, data);
+            // The former composite binder validated the inner context
+            // first, then separately derived the nested bump. Neither
+            // path writes account data or changes the accepted address.
+            CompositeInferred::validate(&context)?;
+            TypedInferred::__hopper_gather_bumps_at::<0>(&context)?.config
+        }
+        12 => {
+            let mut context = Context::new(program_id, accounts, data);
+            CompositeInferred::bind(&mut context)?.bumps().inner.config
         }
         _ => return Err(ProgramError::InvalidInstructionData),
     };
