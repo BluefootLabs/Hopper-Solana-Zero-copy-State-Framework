@@ -242,6 +242,49 @@ Each event gets:
 - A TypeScript interface with typed fields
 - A `decode<Name>Event(data: Buffer): <Name>Event` function
 
+## Solana Kit 8 and transaction v1
+
+Use the independent Kit target to generate a single importable TypeScript module:
+
+```sh
+hopper compile --emit kit hopper.manifest.json --out client/kit.ts
+npm install @solana/kit@^8
+```
+
+It shares the legacy generator's instruction encoding, argument bounds, account
+order and effective writable roles. It accepts Kit addresses and signer objects
+directly, handles optional accounts using the executing program's address, and
+supports explicitly supplied remaining accounts. It does not import web3.js or
+Buffer. Supply PDA addresses explicitly; the separate legacy SDK still contains
+the richer address-recipe, record and observation helpers.
+
+```ts
+import { address, createSolanaRpc, signTransactionMessageWithSigners } from "@solana/kit";
+import { createDepositInstruction, createV1Message } from "./kit";
+
+// payer is a Kit TransactionSigner and vaultAddress is the program's PDA.
+const rpc = createSolanaRpc("https://api.devnet.solana.com");
+const { value: lifetime } = await rpc.getLatestBlockhash().send();
+const ix = createDepositInstruction(
+  { amount: 1n }, { authority: payer, vault: vaultAddress }, address(programAddress),
+);
+const message = createV1Message(payer, lifetime, [ix], {
+  computeUnitLimit: 50_000,
+  loadedAccountsDataSizeLimit: 1_000_000,
+});
+const signed = await signTransactionMessageWithSigners(message);
+```
+
+The example assumes a deposit instruction with those roles. Use your program's
+generated names and budgets. The limits are explicit; a version 1 message with
+zero limits fails. Priority fees are total lamports and address lookup tables
+are not available. `prepareV1Transaction` measures the complete unsigned wire
+transaction, including signature slots. `compareV1TransactionPlans` compiles
+each alternative with the same blockhash and resource configuration, simulates
+the exact unsigned bytes, and returns the passing plans with minimal account
+grants. It requires caller-supplied on-chain outcome checks and does not sign or
+send. Simulated outcomes are slot-specific.
+
 ## Kotlin Generation
 
 Kotlin generation is implemented today. The generator emits a file-marked

@@ -42,7 +42,7 @@ pub(crate) fn layout_is_compact(layout: &LayoutManifest) -> bool {
 // ---------------------------------------------------------------------------
 
 /// Map a Hopper canonical type name to a TypeScript type.
-fn ts_type(canonical: &str) -> &str {
+fn ts_type(canonical: &str) -> &'static str {
     match canonical {
         "u8" | "u16" | "u32" | "i8" | "i16" | "i32" => "number",
         "u64" | "u128" | "i64" | "i128" => "bigint",
@@ -75,7 +75,18 @@ fn bounded_vec_element_type(canonical: &str) -> Option<&str> {
     None
 }
 
-fn write_ts_arg_type(f: &mut fmt::Formatter<'_>, arg: &ArgDescriptor) -> fmt::Result {
+fn write_ts_arg_type(
+    f: &mut fmt::Formatter<'_>,
+    arg: &ArgDescriptor,
+    kit: bool,
+) -> fmt::Result {
+    let mapped = |canonical: &str| {
+        if kit && canonical == "Pubkey" {
+            "Address"
+        } else {
+            ts_type(canonical)
+        }
+    };
     match arg.encoding {
         ArgEncoding::BoundedString { .. } => write!(f, "string"),
         ArgEncoding::BoundedVec { .. } => {
@@ -83,10 +94,10 @@ fn write_ts_arg_type(f: &mut fmt::Formatter<'_>, arg: &ArgDescriptor) -> fmt::Re
             if element == "u8" {
                 write!(f, "Uint8Array")
             } else {
-                write!(f, "readonly {}[]", ts_type(element))
+                write!(f, "readonly {}[]", mapped(element))
             }
         }
-        ArgEncoding::Fixed => write!(f, "{}", ts_type(arg.canonical_type)),
+        ArgEncoding::Fixed => write!(f, "{}", mapped(arg.canonical_type)),
     }
 }
 
@@ -531,7 +542,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                     write!(f, "  ")?;
                     write_camel(f, arg.name)?;
                     write!(f, ": ")?;
-                    write_ts_arg_type(f, arg)?;
+                    write_ts_arg_type(f, arg, false)?;
                     writeln!(f, ";")?;
                 }
                 writeln!(f, "}}")?;
@@ -679,111 +690,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 writeln!(f)?;
             }
 
-            // Fixed opaque layouts and byte arrays must occupy their declared
-            // width. A short value would otherwise be silently zero-padded;
-            // a long value could overwrite a following argument.
-            for arg in ix.args.iter() {
-                if arg.encoding == ArgEncoding::Fixed {
-                    write_integer_guard(
-                        f,
-                        arg.canonical_type,
-                        format_args!("args.{}", TsIdentifier::Member(arg.name)),
-                        "  ",
-                    )?;
-                }
-                if arg.encoding == ArgEncoding::Fixed && ts_type(arg.canonical_type) == "Uint8Array"
-                {
-                    write!(f, "  if (args.")?;
-                    write_camel(f, arg.name)?;
-                    writeln!(
-                        f,
-                        ".length !== {}) throw new Error(\"{} must encode exactly {} bytes\");",
-                        arg.size, arg.name, arg.size
-                    )?;
-                }
-            }
-
-            // Build instruction data
-            if ix.args.iter().any(|arg| arg.fixed_size().is_none()) {
-                for arg in ix.args.iter() {
-                    match arg.encoding {
-                        ArgEncoding::BoundedVec {
-                            max_len,
-                            element_size,
-                        } => {
-                            write!(f, "  if (args.")?;
-                            write_camel(f, arg.name)?;
-                            writeln!(f, ".length > {}) throw new Error(\"{} exceeds its bounded capacity of {}\");", max_len, arg.name, max_len)?;
-                            let element =
-                                bounded_vec_element_type(arg.canonical_type).unwrap_or("");
-                            if ts_type(element) == "Uint8Array" {
-                                write!(f, "  for (const value of args.")?;
-                                write_camel(f, arg.name)?;
-                                writeln!(f, ") {{")?;
-                                writeln!(f, "    if (value.length !== {}) throw new Error(\"{} element has the wrong encoded size\");", element_size, arg.name)?;
-                                writeln!(f, "  }}")?;
-                            }
-                        }
-                        ArgEncoding::BoundedString { max_len } => {
-                            write!(f, "  const ")?;
-                            write_camel(f, arg.name)?;
-                            write!(f, "Bytes = new TextEncoder().encode(args.")?;
-                            write_camel(f, arg.name)?;
-                            writeln!(f, ");")?;
-                            write!(f, "  if (")?;
-                            write_camel(f, arg.name)?;
-                            writeln!(f, "Bytes.length > {}) throw new Error(\"{} exceeds its bounded UTF-8 capacity of {} bytes\");", max_len, arg.name, max_len)?;
-                        }
-                        ArgEncoding::Fixed => {}
-                    }
-                }
-                write!(
-                    f,
-                    "  const data = new Uint8Array({}",
-                    ix.discriminator.len()
-                )?;
-                for arg in ix.args.iter() {
-                    match arg.encoding {
-                        ArgEncoding::Fixed => write!(f, " + {}", arg.size)?,
-                        ArgEncoding::BoundedVec { element_size, .. } => {
-                            write!(f, " + 2 + args.")?;
-                            write_camel(f, arg.name)?;
-                            write!(f, ".length * {}", element_size)?;
-                        }
-                        ArgEncoding::BoundedString { .. } => {
-                            write!(f, " + 2 + ")?;
-                            write_camel(f, arg.name)?;
-                            write!(f, "Bytes.length")?;
-                        }
-                    }
-                }
-                writeln!(f, ");")?;
-                writeln!(f, "  const view = new DataView(data.buffer);")?;
-                writeln!(
-                    f,
-                    "  data.set({:?}); // instruction discriminator",
-                    ix.discriminator
-                )?;
-                writeln!(f, "  let offset = {};", ix.discriminator.len())?;
-                for arg in ix.args.iter() {
-                    write_encode_dynamic_expr(f, arg)?;
-                }
-            } else {
-                let data_size = instruction_data_size(ix);
-                writeln!(f, "  const data = new Uint8Array({});", data_size)?;
-                writeln!(f, "  const view = new DataView(data.buffer);")?;
-                writeln!(
-                    f,
-                    "  data.set({:?}); // instruction discriminator",
-                    ix.discriminator
-                )?;
-
-                let mut offset = ix.discriminator.len();
-                for arg in ix.args.iter() {
-                    write_encode_expr(f, arg.canonical_type, arg.name, offset)?;
-                    offset += arg.size as usize;
-                }
-            }
+            write_ts_instruction_data(f, ix, false)?;
 
             writeln!(f)?;
 
@@ -1098,6 +1005,112 @@ fn return_wire_type(canonical: &str) -> &str {
         "WireBool" => "bool",
         "Address" | "Pubkey" => "Pubkey",
         other => other,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Solana Kit client
+// ---------------------------------------------------------------------------
+
+/// Generate a standalone Kit 8 client with explicit account addresses,
+/// shared instruction codecs and transaction-v1 construction.
+pub struct TsKitClient<'a>(pub &'a ProgramManifest);
+
+impl fmt::Display for TsKitClient<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(include_str!("clientgen/kit.ts"))?;
+        let prog = self.0;
+        for ix in prog.instructions {
+            let ctx = prog.instruction_context(ix);
+            let optional = |idx: usize| {
+                ctx.and_then(|c| c.accounts.get(idx)).is_some_and(|role| role.optional)
+            };
+            if !ix.args.is_empty() {
+                write!(f, "\nexport interface ")?;
+                write_pascal(f, ix.name)?;
+                writeln!(f, "Args {{")?;
+                for arg in ix.args {
+                    write!(f, "  ")?;
+                    write_camel(f, arg.name)?;
+                    write!(f, ": ")?;
+                    write_ts_arg_type(f, arg, true)?;
+                    writeln!(f, ";")?;
+                }
+                writeln!(f, "}}")?;
+            }
+            write!(f, "\nexport interface ")?;
+            write_pascal(f, ix.name)?;
+            writeln!(f, "Accounts {{")?;
+            for (idx, acc) in ix.accounts.iter().enumerate() {
+                write!(f, "  ")?;
+                write_camel(f, acc.name)?;
+                write!(f, "{}: {}", if optional(idx) { "?" } else { "" },
+                    if acc.signer { "Address | TransactionSigner" } else { "Address" })?;
+                if optional(idx) {
+                    write!(f, " | null")?;
+                }
+                writeln!(f, ";")?;
+            }
+            writeln!(f, "}}")?;
+            write!(f, "\nexport function create")?;
+            write_pascal(f, ix.name)?;
+            writeln!(f, "Instruction(")?;
+            if !ix.args.is_empty() {
+                write!(f, "  args: ")?;
+                write_pascal(f, ix.name)?;
+                writeln!(f, "Args,")?;
+            }
+            write!(f, "  {}: ", if ix.accounts.is_empty() { "_accounts" } else { "accounts" })?;
+            write_pascal(f, ix.name)?;
+            writeln!(f, "Accounts,")?;
+            writeln!(f, "  programId: Address,")?;
+            if let Some(remaining) = ix.remaining_accounts {
+                writeln!(f, "  remainingAccounts: readonly AccountMeta[] = [],")?;
+                writeln!(f, "): Instruction {{")?;
+                writeln!(f, "  if (remainingAccounts.length > {}) throw new RangeError(\"Too many remaining accounts\");", remaining.max)?;
+            } else {
+                writeln!(f, "): Instruction {{")?;
+            }
+            write_ts_instruction_data(f, ix, true)?;
+            writeln!(f, "  const metas: AccountMeta[] = [")?;
+            for (idx, acc) in ix.accounts.iter().enumerate() {
+                write!(f, "    kitAccountMeta(accounts.")?;
+                write_camel(f, acc.name)?;
+                writeln!(f, ", programId, {}, {}, {}),", acc.signer,
+                    ix.effective_writable(idx, acc.writable), optional(idx))?;
+            }
+            writeln!(f, "  ];")?;
+            if ix.remaining_accounts.is_some() {
+                writeln!(f, "  metas.push(...remainingAccounts);")?;
+            }
+            writeln!(f, "  return {{ programAddress: address(programId), accounts: metas, data }};")?;
+            writeln!(f, "}}")?;
+            if let Some(budget) = ix.cu_budget_with_margin() {
+                write!(f, "\nexport const ")?;
+                write_upper_snake(f, ix.name)?;
+                writeln!(f, "_CU_LIMIT = {budget};")?;
+            }
+            if let Some(returned) = ix.returns {
+                let canonical = return_wire_type(returned.canonical_type);
+                let size = usize::from(returned.size);
+                write!(f, "\nexport function decode")?;
+                write_pascal(f, ix.name)?;
+                let ty = if canonical == "Pubkey" { "Address" } else { ts_type(canonical) };
+                writeln!(f, "Return(data: Uint8Array): {ty} {{")?;
+                writeln!(f, "  if (data.length !== {size}) throw new RangeError(\"Incorrect return data length\");")?;
+                writeln!(f, "  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);")?;
+                writeln!(f, "  void view;")?;
+                write!(f, "  return ")?;
+                if canonical == "Pubkey" {
+                    write!(f, "getAddressDecoder().decode(data)")?;
+                } else {
+                    write_decode_expr(f, canonical, 0, size)?;
+                }
+                writeln!(f, ";")?;
+                writeln!(f, "}}")?;
+            }
+        }
+        Ok(())
     }
 }
 
@@ -1585,11 +1598,130 @@ fn write_integer_guard(
     }
 }
 
+/// Emit the same instruction bytes for both TypeScript backends.
+fn write_ts_instruction_data(
+    f: &mut fmt::Formatter<'_>,
+    ix: &InstructionDescriptor,
+    kit: bool,
+) -> fmt::Result {
+    // Fixed opaque layouts and byte arrays must occupy their declared
+    // width. A short value would otherwise be silently zero-padded;
+    // a long value could overwrite a following argument.
+    for arg in ix.args.iter() {
+        if arg.encoding == ArgEncoding::Fixed {
+            write_integer_guard(
+                f,
+                arg.canonical_type,
+                format_args!("args.{}", TsIdentifier::Member(arg.name)),
+                "  ",
+            )?;
+        }
+        if arg.encoding == ArgEncoding::Fixed && ts_type(arg.canonical_type) == "Uint8Array"
+        {
+            write!(f, "  if (args.")?;
+            write_camel(f, arg.name)?;
+            writeln!(
+                f,
+                ".length !== {}) throw new Error(\"{} must encode exactly {} bytes\");",
+                arg.size, arg.name, arg.size
+            )?;
+        }
+    }
+
+    // Build instruction data
+    if ix.args.iter().any(|arg| arg.fixed_size().is_none()) {
+        for arg in ix.args.iter() {
+            match arg.encoding {
+                ArgEncoding::BoundedVec {
+                    max_len,
+                    element_size,
+                } => {
+                    write!(f, "  if (args.")?;
+                    write_camel(f, arg.name)?;
+                    writeln!(f, ".length > {}) throw new Error(\"{} exceeds its bounded capacity of {}\");", max_len, arg.name, max_len)?;
+                    let element =
+                        bounded_vec_element_type(arg.canonical_type).unwrap_or("");
+                    if ts_type(element) == "Uint8Array" {
+                        write!(f, "  for (const value of args.")?;
+                        write_camel(f, arg.name)?;
+                        writeln!(f, ") {{")?;
+                        writeln!(f, "    if (value.length !== {}) throw new Error(\"{} element has the wrong encoded size\");", element_size, arg.name)?;
+                        writeln!(f, "  }}")?;
+                    }
+                }
+                ArgEncoding::BoundedString { max_len } => {
+                    write!(f, "  const ")?;
+                    write_camel(f, arg.name)?;
+                    write!(f, "Bytes = new TextEncoder().encode(args.")?;
+                    write_camel(f, arg.name)?;
+                    writeln!(f, ");")?;
+                    write!(f, "  if (")?;
+                    write_camel(f, arg.name)?;
+                    writeln!(f, "Bytes.length > {}) throw new Error(\"{} exceeds its bounded UTF-8 capacity of {} bytes\");", max_len, arg.name, max_len)?;
+                }
+                ArgEncoding::Fixed => {}
+            }
+        }
+        write!(
+            f,
+            "  const data = new Uint8Array({}",
+            ix.discriminator.len()
+        )?;
+        for arg in ix.args.iter() {
+            match arg.encoding {
+                ArgEncoding::Fixed => write!(f, " + {}", arg.size)?,
+                ArgEncoding::BoundedVec { element_size, .. } => {
+                    write!(f, " + 2 + args.")?;
+                    write_camel(f, arg.name)?;
+                    write!(f, ".length * {}", element_size)?;
+                }
+                ArgEncoding::BoundedString { .. } => {
+                    write!(f, " + 2 + ")?;
+                    write_camel(f, arg.name)?;
+                    write!(f, "Bytes.length")?;
+                }
+            }
+        }
+        writeln!(f, ");")?;
+        writeln!(f, "  const view = new DataView(data.buffer);")?;
+        writeln!(
+            f,
+            "  data.set({:?}); // instruction discriminator",
+            ix.discriminator
+        )?;
+        writeln!(f, "  let offset = {};", ix.discriminator.len())?;
+        for arg in ix.args.iter() {
+            write_encode_dynamic_expr(f, arg, kit)?;
+        }
+    } else {
+        let data_size = instruction_data_size(ix);
+        writeln!(f, "  const data = new Uint8Array({});", data_size)?;
+        writeln!(f, "  const view = new DataView(data.buffer);")?;
+        writeln!(
+            f,
+            "  data.set({:?}); // instruction discriminator",
+            ix.discriminator
+        )?;
+
+        let mut offset = ix.discriminator.len();
+        for arg in ix.args.iter() {
+            write_encode_expr(f, arg.canonical_type, arg.name, offset, kit)?;
+            offset += arg.size as usize;
+        }
+    }
+
+    if kit {
+        writeln!(f, "  void view;")?;
+    }
+    Ok(())
+}
+
 fn write_encode_expr(
     f: &mut fmt::Formatter<'_>,
     canonical: &str,
     name: &str,
     offset: usize,
+    kit: bool,
 ) -> fmt::Result {
     match canonical {
         "u8" => {
@@ -1646,9 +1778,15 @@ fn write_encode_expr(
             writeln!(f, " ? 1 : 0;")
         }
         "Pubkey" => {
-            write!(f, "  data.set(args.")?;
-            write_camel(f, name)?;
-            writeln!(f, ".toBytes(), {});", offset)
+            if kit {
+                write!(f, "  data.set(encodeKitAddress(args.")?;
+                write_camel(f, name)?;
+                writeln!(f, "), {});", offset)
+            } else {
+                write!(f, "  data.set(args.")?;
+                write_camel(f, name)?;
+                writeln!(f, ".toBytes(), {});", offset)
+            }
         }
         _ => {
             write!(f, "  data.set(args.")?;
@@ -1658,7 +1796,11 @@ fn write_encode_expr(
     }
 }
 
-fn write_encode_dynamic_expr(f: &mut fmt::Formatter<'_>, arg: &ArgDescriptor) -> fmt::Result {
+fn write_encode_dynamic_expr(
+    f: &mut fmt::Formatter<'_>,
+    arg: &ArgDescriptor,
+    kit: bool,
+) -> fmt::Result {
     let mut arg_ref = alloc::string::String::from("args.");
     // `write_camel` writes to a formatter, not a String. Argument names emitted
     // by the program macro are Rust identifiers today, so snake_case -> camel
@@ -1716,6 +1858,7 @@ fn write_encode_dynamic_expr(f: &mut fmt::Formatter<'_>, arg: &ArgDescriptor) ->
                     writeln!(f, "    view.setBigUint64(offset + 8, value >> 64n, true);")?;
                 }
                 "bool" => writeln!(f, "    data[offset] = value ? 1 : 0;")?,
+                "Pubkey" if kit => writeln!(f, "    data.set(encodeKitAddress(value), offset);")?,
                 "Pubkey" => writeln!(f, "    data.set(value.toBytes(), offset);")?,
                 _ => writeln!(f, "    data.set(value, offset);")?,
             }
@@ -1745,6 +1888,7 @@ fn write_encode_dynamic_expr(f: &mut fmt::Formatter<'_>, arg: &ArgDescriptor) ->
                     )?;
                 }
                 "bool" => writeln!(f, "  data[offset] = {} ? 1 : 0;", arg_ref)?,
+                "Pubkey" if kit => writeln!(f, "  data.set(encodeKitAddress({}), offset);", arg_ref)?,
                 "Pubkey" => writeln!(f, "  data.set({}.toBytes(), offset);", arg_ref)?,
                 _ => writeln!(f, "  data.set({}, offset);", arg_ref)?,
             }
@@ -2885,6 +3029,22 @@ mod tests {
         let m = test_manifest();
         let output = TsAccounts(&m).to_string();
         assert!(output.contains("export const VAULT_DISC = 1;"));
+    }
+
+    #[test]
+    fn kit_client_uses_native_addresses_and_shared_instruction_encoding() {
+        let manifest = test_manifest();
+        let output = TsKitClient(&manifest).to_string();
+        assert!(output.contains("from \"@solana/kit\""));
+        assert!(!output.contains("@solana/web3.js"));
+        assert!(!output.contains("Buffer.from"));
+        assert!(output.contains("export function createDepositInstruction("));
+        assert!(output.contains("authority: Address | TransactionSigner;"));
+        assert!(output.contains("vault: Address;"));
+        assert!(output.contains("view.setBigUint64(1, args.amount, true);"));
+        assert!(output.contains("kitAccountMeta(accounts.vault, programId, false, true, false)"));
+        assert!(output.contains("createV1Message"));
+        assert!(output.contains("compareV1TransactionPlans"));
     }
 
     #[test]
