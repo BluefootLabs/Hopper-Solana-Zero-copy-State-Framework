@@ -2464,8 +2464,10 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     // Where the stored seeds are those of the address: an
                     // account this program owns and created, checked as a
                     // typed layout, with no other owner or program named.
-                    let comparable = option_inner_type(&cf.ty).is_none()
-                        && cheap_pda
+                    // An optional typed account establishes the same owner
+                    // and layout facts inside its presence gate. Absence skips
+                    // this entire comparison, including the bump read.
+                    let comparable = cheap_pda
                         && cf.attr.seeds_program.is_none()
                         && !cf.attr.zero
                         && cf.attr.owner.is_none()
@@ -2561,14 +2563,6 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                                     };
                                 }
                             }
-                        }
-                        (Some(_), _) if cf.attr.stored_seeds && option_inner_type(&cf.ty).is_some() => {
-                            syn::Error::new_spanned(
-                                &cf.name,
-                                "`seeds::stored` is not supported on an optional account: use \
-                                 `bump = stored`, which hashes when the account is present",
-                            )
-                            .to_compile_error()
                         }
                         _ if cf.attr.stored_seeds => syn::Error::new_spanned(
                             &cf.name,
@@ -14043,6 +14037,46 @@ mod stored_seeds_tests {
             !s.contains("verify_pda_address") && !s.contains("find_canonical_bump"),
             "nothing is hashed: {s}"
         );
+    }
+
+    #[test]
+    fn optional_seed_provenance_is_checked_only_when_present() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct MaybeIncrement<'info> {
+                pub authority: Signer<'info>,
+                #[account(seeds = [SEED, authority], seeds::stored)]
+                pub counter: Option<Account<'info, Counter>>,
+            }
+        });
+        let validator = function(&s, "__hopper_validate_counter_and_bump");
+        let presence = validator
+            .find("__hopper_optional . address () != ctx . program_id ()")
+            .unwrap();
+        for check in [
+            "check_owned_by",
+            "check_loadable",
+            "check_stored_seed",
+            "stored_seed_bump",
+        ] {
+            assert!(validator.find(check).unwrap() > presence, "{validator}");
+        }
+        assert!(validator.contains("Option :: None"), "{validator}");
+        assert!(!validator.contains("verify_pda_address"), "{validator}");
+        assert!(!validator.contains("find_canonical_bump"), "{validator}");
+
+        let implicit = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct MaybeIncrement<'info> {
+                pub authority: Signer<'info>,
+                #[account(seeds = [SEED, authority])]
+                pub counter: Option<Account<'info, Counter>>,
+            }
+        });
+        let validator = function(&implicit, "__hopper_validate_counter_and_bump");
+        assert!(validator.contains("SEED_PARTS . is_empty ()"), "{validator}");
+        assert!(validator.contains("check_stored_seed"), "{validator}");
+        assert!(validator.contains("verify_pda_address"), "{validator}");
     }
 
     /// Without `seeds::stored` a named seed may be any expression, so it is
