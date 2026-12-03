@@ -1,7 +1,7 @@
 import {
   AccountRole, address, appendTransactionMessageInstructions, compileTransaction,
   createTransactionMessage, getAddressDecoder, getAddressEncoder,
-  getBase64EncodedWireTransaction, getCompiledTransactionMessageDecoder,
+  getBase64EncodedWireTransaction, getCompiledTransactionMessageDecoder, getProgramDerivedAddress,
   getTransactionEncoder, setTransactionMessageConfig, setTransactionMessageFeePayer,
   setTransactionMessageFeePayerSigner, setTransactionMessageLifetimeUsingBlockhash,
   type AccountMeta, type Address, type Blockhash, type Instruction, type Rpc,
@@ -33,6 +33,113 @@ export function kitAccountMeta(
   if (!signer) throw new Error("A non-signer account cannot carry a transaction signer");
   const meta = { address: key, role, signer: input };
   return meta;
+}
+
+type KitAccountInput = Address | TransactionSigner | null | undefined;
+
+type KitPdaOperand =
+  | {readonly executingProgram: true}
+  | {readonly account: string}
+  | {readonly address: string}
+  | {readonly bytes: readonly number[]}
+  | {readonly argument: string; readonly bits: number; readonly signed: boolean; readonly littleEndian: boolean};
+
+interface KitPdaRecipe {
+  readonly role: string;
+  readonly program: KitPdaOperand;
+  readonly seeds: readonly KitPdaOperand[];
+}
+
+function kitIntegerSeed(value: unknown, bits: number, signed: boolean, littleEndian: boolean) {
+  if (![8, 16, 32, 64, 128].includes(bits) ||
+      (typeof value !== "bigint" && (typeof value !== "number" || !Number.isSafeInteger(value)))) {
+    throw new RangeError("Invalid PDA integer seed");
+  }
+  const n = BigInt(value);
+  if ((signed ? BigInt.asIntN(bits, n) : BigInt.asUintN(bits, n)) !== n)
+    throw new RangeError("PDA integer seed out of range");
+  let raw = BigInt.asUintN(bits, n);
+  const bytes = new Uint8Array(bits / 8);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[littleEndian ? i : bytes.length - 1 - i] = Number(raw & 255n);
+    raw >>= 8n;
+  }
+  return bytes;
+}
+
+/** Resolve a manifest's canonical PDA recipes without RPC or web3.js.
+ * Explicit addresses and signer objects are retained; null omits an optional
+ * account. Dependencies are evaluated before their consumers, independent
+ * of instruction account order. Unknown seeds are never guessed.
+ */
+export async function resolveKitAccounts(
+  programId: Address,
+  input: Readonly<Record<string, KitAccountInput>>,
+  args: Readonly<Record<string, unknown>>,
+  recipes: readonly KitPdaRecipe[],
+  optionalRoles: readonly string[],
+): Promise<Record<string, KitAccountInput>> {
+  const program = address(programId);
+  const keys = Object.assign(Object.create(null) as Record<string, KitAccountInput>, input);
+  const argumentsSnapshot = {...args};
+  const byRole = new Map(recipes.map(recipe => [recipe.role, recipe]));
+  const optional = new Set(optionalRoles);
+  if (byRole.size !== recipes.length) throw new Error("Duplicate PDA recipe role");
+  const visiting = new Set<string>();
+
+  async function key(role: string): Promise<Address> {
+    const existing = keys[role];
+    if (existing !== undefined) {
+      if (existing === null) throw new Error("Missing PDA dependency: " + role);
+      const resolved = address(typeof existing === "string" ? existing : existing.address);
+      if (optional.has(role) && resolved === program)
+        throw new Error("Absent optional PDA dependency: " + role);
+      return resolved;
+    }
+    const recipe = byRole.get(role);
+    if (!recipe) throw new Error("Supply account: " + role);
+    if (visiting.has(role)) throw new Error("Cyclic PDA dependencies; supply an explicit address for " + role);
+    visiting.add(role);
+    try {
+      const programAddress = await addressOperand(recipe.program);
+      if (recipe.seeds.length > 15) throw new RangeError("Too many PDA seeds: " + role);
+      const seeds: (ReturnType<typeof encodeKitAddress> | Uint8Array)[] = [];
+      for (const operand of recipe.seeds) {
+        let seed;
+        if ("bytes" in operand) {
+          if (operand.bytes.some(byte => !Number.isInteger(byte) || byte < 0 || byte > 255))
+            throw new RangeError("Invalid byte seed: " + role);
+          seed = Uint8Array.from(operand.bytes);
+        } else if ("argument" in operand) {
+          seed = kitIntegerSeed(argumentsSnapshot[operand.argument], operand.bits, operand.signed, operand.littleEndian);
+        } else {
+          seed = encodeKitAddress(await addressOperand(operand));
+        }
+        if (seed.length > 32) throw new RangeError("PDA seed exceeds 32 bytes: " + role);
+        seeds.push(seed);
+      }
+      const [derived] = await getProgramDerivedAddress({programAddress, seeds});
+      keys[role] = derived;
+      return derived;
+    } finally {
+      visiting.delete(role);
+    }
+  }
+
+  async function addressOperand(operand: KitPdaOperand): Promise<Address> {
+    if ("executingProgram" in operand) return program;
+    if ("address" in operand) return address(operand.address);
+    if ("account" in operand) return key(operand.account);
+    throw new Error("PDA program operand must resolve to an address");
+  }
+
+  for (const recipe of recipes) {
+    // Explicit addresses can intentionally select noncanonical accounts.
+    // Explicit null preserves an optional omission, including dependencies.
+    if (keys[recipe.role] !== undefined) continue;
+    await key(recipe.role);
+  }
+  return keys;
 }
 
 export interface V1ResourceConfig {

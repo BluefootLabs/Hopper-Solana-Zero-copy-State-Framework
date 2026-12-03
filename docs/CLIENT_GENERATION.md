@@ -258,9 +258,18 @@ supports explicitly supplied remaining accounts. Both generators also decode
 accounts using shared layout checks and wire-field mappings. Headered accounts
 must match the discriminator, version and layout fingerprint; compact accounts
 follow their size and discriminator rules. The Kit module uses Kit address
-decoders and does not import web3.js or Buffer. Supply PDA addresses explicitly;
-the separate legacy SDK still contains the richer address-recipe, record and
-observation helpers.
+decoders and does not import web3.js or Buffer.
+
+The synchronous `create<Name>Instruction` accepts explicit account addresses.
+Where the manifest publishes resolvable PDA seeds, the CLI also generates
+`resolve<Name>Accounts` and `create<Name>InstructionResolved`. These async
+functions use Kit's PDA derivation, including account dependencies, byte
+literals, foreign program addresses and validated integer seed recipes.
+Omitted resolvable accounts use the canonical address; pass an explicit
+address to select a noncanonical account, or null to omit an optional account.
+Unclassified seed expressions remain caller-supplied. Cyclic dependencies
+require an explicit address to break the cycle. Record and observation
+builders remain available in the legacy SDK.
 
 ```ts
 import { address, createSolanaRpc, signTransactionMessageWithSigners } from "@solana/kit";
