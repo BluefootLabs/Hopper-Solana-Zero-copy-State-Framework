@@ -2630,7 +2630,19 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 },
                 BumpSpec::Inferred if fixed_pda.is_some() => {
                     let fixed = fixed_pda.as_ref().expect("fixed PDA");
-                    quote! { (#fixed).1 }
+                    // Preserve address rejection for callers of the
+                    // standalone gather hook, without doing a PDA search.
+                    quote! {
+                        {
+                            let (address, bump) = #fixed;
+                            if ctx.account(#slot)?.address() != &address {
+                                return ::core::result::Result::Err(
+                                    ::hopper::__runtime::ProgramError::InvalidSeeds
+                                );
+                            }
+                            bump
+                        }
+                    }
                 }
                 BumpSpec::Inferred => {
                     let gather_binds = sibling_binds(&ref_exprs, &ctx_ref);
@@ -12089,8 +12101,42 @@ mod instruction_arg_tests {
         }
         let gather = fn_window(&expanded, "__hopper_gather_bumps_at");
         assert!(gather.contains("find_program_address_const"), "{gather}");
+        assert!(gather.contains("InvalidSeeds"), "{gather}");
         assert!(!gather.contains("find_canonical_bump_checked"), "{gather}");
         assert!(gather.contains("Option :: None"), "{gather}");
+    }
+
+    #[test]
+    fn composite_bind_retains_the_result_of_the_inner_validation() {
+        let expanded = expand_for_derive(quote! {
+            #[derive(Accounts)]
+            pub struct Outer<'info> {
+                pub authority: Signer<'info>,
+                #[composite]
+                pub inner: Inner<'info>,
+            }
+        })
+        .unwrap()
+        .to_string();
+        let bind = fn_window(&expanded, "bind");
+        assert!(
+            bind.contains("Inner :: __hopper_validate_and_gather_bumps_at"),
+            "{bind}"
+        );
+        assert!(!bind.contains("Inner :: __hopper_gather_bumps_at"), "{bind}");
+        assert!(
+            bind.contains("__hopper_bumps . inner = __hopper_validated_bump_inner"),
+            "{bind}"
+        );
+
+        let leaf = seeded(quote!(b"config")).unwrap().to_string();
+        let fused = fn_window(&leaf, "__hopper_validate_and_gather_bumps_at");
+        assert!(fused.contains("Self :: __hopper_validate_config_and_bump"), "{fused}");
+        assert!(
+            fused.contains("__hopper_bumps . config = __hopper_validated_bump_config"),
+            "{fused}"
+        );
+        assert!(!fused.contains("find_canonical_bump_checked"), "{fused}");
     }
 
     #[test]
