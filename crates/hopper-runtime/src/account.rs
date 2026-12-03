@@ -1841,6 +1841,18 @@ impl<'info> AccountView<'info> {
         native_boundary::resize(self.backend(), new_len)
     }
 
+    /// Append initialized bytes in one account-memory write.
+    /// The same transition policy and borrow checks as resize apply.
+    /// This does not fund rent or change account ownership.
+    #[inline]
+    pub fn append_data(&self, bytes: &[u8]) -> ProgramResult {
+        crate::write_policy::check_account_transition(self.address())?;
+        if !bytes.is_empty() {
+            self.check_borrow_mut()?;
+        }
+        native_boundary::append_data(self.backend(), bytes)
+    }
+
     /// Resize with initialized growth, like [`resize`](Self::resize).
     /// The legacy raw spelling retains the same transition and borrow checks.
     #[inline]

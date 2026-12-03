@@ -587,7 +587,11 @@ impl<'info> AccountView<'info> {
         }
         self.require_writable()?;
         self.check_borrow_mut()?;
-        if new_len.saturating_sub(self.original_data_len()) > MAX_PERMITTED_DATA_INCREASE {
+        // Solana caps account data at 10 MiB, independently of the
+        // invocation's permitted increase over its original length.
+        if new_len > 10 * 1024 * 1024
+            || new_len.saturating_sub(self.original_data_len()) > MAX_PERMITTED_DATA_INCREASE
+        {
             return Err(ProgramError::InvalidRealloc);
         }
         Ok(())
@@ -626,6 +630,38 @@ impl<'info> AccountView<'info> {
             } else {
                 crate::mem::memset(self.data_ptr_unchecked().add(new_len), 0, old_len - new_len);
             }
+            self.record_original_data_len();
+            (*self.raw).data_len = new_len as u64;
+        }
+        Ok(())
+    }
+
+    /// Append bytes and grow the account in one initialized write.
+    ///
+    /// Unlike resize followed by a copy, the new region receives its final
+    /// contents directly. The old region and its layout are unchanged.
+    /// As with resize, the caller is responsible for funding rent and
+    /// authorization to change this account.
+    #[inline]
+    pub fn append_data(&self, bytes: &[u8]) -> ProgramResult {
+        if bytes.is_empty() {
+            return Ok(());
+        }
+        let old_len = self.data_len();
+        let new_len = old_len
+            .checked_add(bytes.len())
+            .ok_or(ProgramError::InvalidRealloc)?;
+        self.check_resize(new_len)?;
+        // SAFETY: check_resize established writable, unborrowed account
+        // memory with enough loader growth reserve. The source is a live
+        // slice; memmove handles overlap, and writes the whole new region
+        // before any later read can observe the extended data length.
+        unsafe {
+            crate::mem::memmove(
+                self.data_ptr_unchecked().add(old_len),
+                bytes.as_ptr(),
+                bytes.len(),
+            );
             self.record_original_data_len();
             (*self.raw).data_len = new_len as u64;
         }

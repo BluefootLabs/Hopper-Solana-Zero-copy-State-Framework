@@ -24,7 +24,7 @@ fn lifecycle_and_segment_guards_preserve_complete_account_state() {
     let mut cases: Vec<(Vec<u8>, bool, Result<(), InstructionError>)> = if runtime {
         (0..=6).map(|tag| (vec![tag], true, Ok(()))).collect()
     } else {
-        (0..=10)
+        (0..=11)
             .map(|tag| {
                 (
                     if tag == 5 { vec![5, 32, 0] } else { vec![tag] },
@@ -52,7 +52,11 @@ fn lifecycle_and_segment_guards_preserve_complete_account_state() {
             (
                 state,
                 Account {
-                    lamports: if !runtime && tag == 10 { rent32 } else { rent16 },
+                    lamports: if !runtime && matches!(tag, 10 | 11) {
+                        rent32
+                    } else {
+                        rent16
+                    },
                     data: vec![5; 16],
                     owner: program,
                     ..Account::default()
@@ -101,6 +105,7 @@ fn lifecycle_and_segment_guards_preserve_complete_account_state() {
                     expected[0].1.data.resize(32, 0);
                     expected[0].1.data[8..].fill(0);
                 }
+                (false, 11) => expected[0].1.data.extend_from_slice(&[7; 16]),
                 (false, 4) => {
                     expected[0].1.lamports -= 100;
                     expected[1].1.lamports += 100;

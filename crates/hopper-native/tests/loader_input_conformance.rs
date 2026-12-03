@@ -917,3 +917,47 @@ fn the_copying_table_adapter_matches_the_table() {
         }
     }
 }
+
+/// Initialized append writes the final payload before any read and shares
+/// the invocation-wide growth limit across duplicate aliases.
+#[test]
+fn append_data_materializes_growth_and_preserves_alias_invariants() {
+    let mut frame = build_frame(
+        &[
+            Slot::Fresh {
+                data_len: 16,
+                lamports: 1,
+            },
+            Slot::Dup(0),
+        ],
+        &[0x94],
+        [0x20; 32],
+        false,
+    );
+    let (views, _, _) = walk::<2>(&mut frame);
+    let account = &views[0];
+    let alias = &views[1];
+    account.try_borrow_mut().unwrap().fill(5);
+    {
+        let held = account.try_borrow().unwrap();
+        assert_eq!(
+            alias.append_data(&[7; 16]),
+            Err(ProgramError::AccountBorrowFailed)
+        );
+        assert_eq!(&held[..], &[5; 16]);
+    }
+    alias.append_data(&[7; 16]).unwrap();
+    assert_eq!(account.original_data_len(), 16);
+    assert_eq!(account.data_len(), 32);
+    {
+        let bytes = account.try_borrow().unwrap();
+        assert_eq!(&bytes[..16], &[5; 16]);
+        assert_eq!(&bytes[16..], &[7; 16]);
+    }
+    assert_eq!(
+        account.append_data(&vec![1; MAX_PERMITTED_DATA_INCREASE]),
+        Err(ProgramError::InvalidRealloc)
+    );
+    assert_eq!(alias.data_len(), 32);
+    assert_eq!(account.append_data(&[]), Ok(()));
+}
