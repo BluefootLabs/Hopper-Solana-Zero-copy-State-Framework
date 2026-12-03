@@ -1265,3 +1265,103 @@ fn explicit_optional_dup_preserves_intended_aliasing() {
 
     assert!(run(&[authority, first, jar_fixture(0x73)]).program_result.is_err());
 }
+
+#[derive(hopper::Accounts)]
+pub struct FixedMutableRoles<'info> {
+    #[account(mut, address = ::hopper::address!("8hkhKL6AQzrpuKWrj4BkAnyxq6ywnFGUhWyoeL7JAymb"))]
+    pub first: Account<'info, TipJar>,
+
+    #[account(mut, address = ::hopper::address!("8mfzTdZB1JA43QmNAMWfTfkj5GC9TJxJFveThi9tvK6J"))]
+    pub second: Option<Account<'info, TipJar>>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct CollidingFixedPdas<'info> {
+    #[account(mut, seeds = [b"ab", b"c"], bump, seeds::program = const { PROGRAM_ID })]
+    pub first: UncheckedAccount<'info>,
+
+    #[account(mut, seeds = [b"a", b"bc"], bump, seeds::program = const { PROGRAM_ID })]
+    pub second: UncheckedAccount<'info>,
+}
+
+fn fixed_mutable_roles_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, data);
+    let bound = FixedMutableRoles::bind(&mut ctx)?;
+    bound
+        .accounts
+        .first
+        .with_mut(|jar| jar.total.checked_add_assign(1))?;
+    if let Some(second) = &bound.accounts.second {
+        second.with_mut(|jar| jar.total.checked_add_assign(2))?;
+    }
+    Ok(())
+}
+
+fn colliding_fixed_pdas_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, data);
+    let _bound = CollidingFixedPdas::bind(&mut ctx)?;
+    Ok(())
+}
+
+#[test]
+fn unequal_fixed_addresses_prove_distinctness_without_losing_address_checks() {
+    let first = jar_fixture(0x72);
+    let second = jar_fixture(0x73);
+    let run = |accounts: &[AccountFixture]| {
+        HopperSvm::new().process_instruction(
+            PROGRAM_ID,
+            &[],
+            accounts,
+            fixed_mutable_roles_handler,
+        )
+    };
+    let distinct = run(&[first.clone(), second.clone()]);
+    assert_eq!(distinct.program_result, Ok(()));
+    assert_eq!(jar_total(&distinct.resulting_accounts[0]), 1);
+    assert_eq!(jar_total(&distinct.resulting_accounts[1]), 2);
+
+    let omitted = run(std::slice::from_ref(&first));
+    assert_eq!(omitted.program_result, Ok(()));
+    let filler = run(&[first.clone(), absent_fixture()]);
+    assert_eq!(filler.program_result, Ok(()));
+
+    // A fixed address check rejects the duplicate even when the
+    // independent alias comparison has been eliminated.
+    let repeated = [first.clone(), first];
+    let rejected = run(&repeated);
+    assert_eq!(rejected.program_result, Err(ProgramError::InvalidAccountData));
+    assert_eq!(rejected.resulting_accounts.as_slice(), &repeated);
+    assert!(run(&[second]).program_result.is_err());
+}
+
+#[test]
+fn distinct_seed_lists_are_not_a_proof_of_distinct_addresses() {
+    // Solana hashes concatenated seed bytes. These two declarations have
+    // different boundaries but the same address and canonical bump.
+    let (first, bump) = hopper::pda::find_program_address(&[b"ab", b"c"], &PROGRAM_ID);
+    assert_eq!(
+        hopper::pda::find_program_address(&[b"a", b"bc"], &PROGRAM_ID),
+        (first, bump)
+    );
+    let record = AccountFixture::new(first, PROGRAM_ID, 1_000_000, 0).writable();
+    let accounts = [record.clone(), record];
+    let rejected = HopperSvm::new().process_instruction(
+        PROGRAM_ID,
+        &[],
+        &accounts,
+        colliding_fixed_pdas_handler,
+    );
+    assert_eq!(
+        rejected.program_result,
+        Err(hopper::hopper_runtime::ERR_ALIASED_MUTABLE_ACCOUNTS)
+    );
+    assert_eq!(rejected.resulting_accounts.as_slice(), &accounts);
+}
