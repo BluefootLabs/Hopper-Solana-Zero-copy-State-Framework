@@ -130,6 +130,14 @@ pub fn process_instruction(
             }
             return Ok(());
         }
+        [11] => {
+            state.append_data(&[7; 16])?;
+            let bytes = state.try_borrow()?;
+            if bytes.len() != 32 || bytes[..16] != [5; 16] || bytes[16..] != [7; 16] {
+                return Err(ProgramError::Custom(905));
+            }
+            return Ok(());
+        }
         _ => return Err(ProgramError::InvalidInstructionData),
     }
     if before

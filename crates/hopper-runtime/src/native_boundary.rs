@@ -140,6 +140,11 @@ pub fn resize(view: &BackendAccountView<'_>, new_len: usize) -> ProgramResult {
 }
 
 #[inline(always)]
+pub(crate) fn append_data(view: &BackendAccountView<'_>, bytes: &[u8]) -> ProgramResult {
+    view.append_data(bytes).map_err(ProgramError::from)
+}
+
+#[inline(always)]
 pub fn resize_raw(view: &BackendAccountView<'_>, new_len: usize) -> ProgramResult {
     view.resize_raw(new_len).map_err(ProgramError::from)
 }
