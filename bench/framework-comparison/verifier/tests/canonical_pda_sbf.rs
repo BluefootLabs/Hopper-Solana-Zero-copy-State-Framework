@@ -50,7 +50,7 @@ fn canonical_constant_matches_runtime_search_and_rejections() {
         assert_eq!(result.resulting_accounts, snapshot);
         result.compute_units_consumed
     };
-    for mode in 0..=6 {
+    for mode in (0..=6).chain([9, 10]) {
         let cu = exercise(mode, canonical, bump, true);
         println!(
             "canonical PDA mode={mode}, CU={cu}, bump={bump}, address={canonical}, ELF bytes={}",
@@ -67,6 +67,15 @@ fn canonical_constant_matches_runtime_search_and_rejections() {
                 }
             }
         }
+    }
+    // Match generated bind paths with identical account and layout checks.
+    for (runtime_mode, fixed_mode) in [(2, 9), (5, 10)] {
+        let runtime_cu = exercise(runtime_mode, canonical, bump, true);
+        let fixed_cu = exercise(fixed_mode, canonical, bump, true);
+        assert!(
+            fixed_cu < runtime_cu,
+            "fixed bind mode {fixed_mode}: {fixed_cu} CU, runtime mode {runtime_mode}: {runtime_cu} CU"
+        );
     }
 }
 
