@@ -11,6 +11,7 @@
 
 use proc_macro2::TokenStream;
 mod address_recipes;
+mod alias_plan;
 use quote::{format_ident, quote, quote_spanned, ToTokens};
 use syn::{
     parse::{Parse, ParseStream, Parser},
@@ -1430,10 +1431,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     let (distinct_pairs, specialized_distinct_pairs) = {
         let mutable: Vec<&ContextField> = ctx_fields
             .iter()
-            .filter(|cf| {
-                !cf.attr.composite
-                    && (cf.attr.is_mut || !cf.attr.mut_segments.is_empty())
-            })
+            .filter(|cf| alias_plan::writable_leaf(cf))
             .collect();
         let mut pairs = Vec::new();
         let mut specialized_pairs = Vec::new();
@@ -1526,6 +1524,18 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             "mutable roles with specialized address or presence checks must be distinct unless \
              a `dup` declaration names the alias; unequal fixed addresses prove distinctness, \
              and omitted optionals and program-id fillers are absent"
+                .to_string(),
+        );
+    }
+    let alias_role_summary = alias_plan::leaf_summary(&ctx_fields, &local_offsets);
+    let cross_alias_validator = alias_plan::cross_validator(name, &ctx_fields, &local_offsets)?;
+    if has_composite {
+        let cross_check = quote! { Self::__hopper_validate_cross_aliases(ctx)?; };
+        validation_stmts.push(cross_check.clone());
+        bind_validation_stmts.push(cross_check);
+        check_descriptions.push(
+            "mutable roles in different composite groups must be distinct unless a declared \
+             duplicate names the same role; fixed unequal addresses need no comparison"
                 .to_string(),
         );
     }
@@ -7477,6 +7487,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 (#account_count_expr) - #trailing_optional_count;
             pub const RECEIPT_EXPECTED: bool = #receipt_expected;
             pub const MUTABLE_ACCOUNT_COUNT: usize = #mutable_account_count;
+
+            #alias_role_summary
+            #cross_alias_validator
 
             /// Touch-map support: whether this context opts into
             /// self-describing transactions (`#[hopper::context(emit_touch_map)]`).
