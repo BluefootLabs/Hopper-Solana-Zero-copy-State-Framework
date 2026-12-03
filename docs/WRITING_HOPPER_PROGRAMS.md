@@ -163,9 +163,17 @@ duplicate passed to statically disjoint roles fails an address constraint
 instead of the alias guard. Equal fixed addresses retain the alias guard.
 Other expressions keep the runtime check.
 
-These checks are local to each context; a composite's leaves are checked
-inside that composite. Declare separate cross-context constraints if
-your instruction requires distinct accounts across composite boundaries.
+Composite contexts also check their cross-group mutable roles. Each
+inner context checks its own pairs once. The outer binder rebases the
+inner mutable roles and builds the remaining cross-group pairs during
+const evaluation. A pair proved disjoint by fixed addresses is not
+included in that table, and a declared duplicate is still allowed.
+Optional roles are checked only when present. This includes whole-account
+`mut`, mutable segments, growable tails and epoch-migration roles.
+
+A composite with no unresolved cross-group pairs emits no cross-group
+alias comparisons. The existing single-level composite restriction
+still applies; this does not make nested composite containers embeddable.
 
 ## Seeds On The Account
 
