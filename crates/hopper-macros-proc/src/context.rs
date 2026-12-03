@@ -12595,6 +12595,45 @@ mod instruction_arg_tests {
         );
     }
 
+    #[test]
+    fn fixed_mutable_addresses_use_const_equality_before_alias_comparison() {
+        let expanded = expand_for_derive(quote! {
+            #[derive(Accounts)]
+            pub struct Fixed<'info> {
+                #[account(mut, address = ::hopper::address!("8hkhKL6AQzrpuKWrj4BkAnyxq6ywnFGUhWyoeL7JAymb"))]
+                pub left: Account<'info, Vault>,
+                #[account(mut, seeds = [b"right"], bump, seeds::program = const { ID })]
+                pub right: Account<'info, Vault>,
+            }
+        })
+        .unwrap()
+        .to_string();
+        let compact: String = expanded.chars().filter(|c| !c.is_whitespace()).collect();
+        assert!(
+            compact.contains("ifconst{letleft=")
+                && compact.contains("letmuti=0;whilei<32")
+                && compact.contains("equal}{ctx.require_distinct_pair("),
+            "{compact}"
+        );
+        assert!(compact.contains("find_program_address_const"), "{compact}");
+
+        // An ordinary Rust expression has not established a constant
+        // address and must not participate in compile-time elimination.
+        let expanded = expand_for_derive(quote! {
+            #[derive(Accounts)]
+            pub struct Dynamic<'info> {
+                #[account(mut, address = key())]
+                pub left: Account<'info, Vault>,
+                #[account(mut, address = ::hopper::address!("8mfzTdZB1JA43QmNAMWfTfkj5GC9TJxJFveThi9tvK6J"))]
+                pub right: Account<'info, Vault>,
+            }
+        })
+        .unwrap()
+        .to_string();
+        assert!(!expanded.contains("let mut equal"), "{expanded}");
+        assert!(expanded.contains("require_distinct_pair"), "{expanded}");
+    }
+
     /// The load-bearing guarantee: EVERY check attached to an optional
     /// field (mut, owner, layout load, PDA seeds, has_one, constraint)
     /// lives INSIDE the presence gate, an absent optional performs one
