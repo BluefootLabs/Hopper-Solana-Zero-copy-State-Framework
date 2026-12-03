@@ -3,6 +3,7 @@
 
 use crate::{AccountFixture, HopperSvm, ProcessInstruction, ProcessResult};
 use hopper_runtime::{
+    diagnostics::{self, ValidationFailure},
     write_policy::{LamportPolicy, WritePolicy},
     Address, ProgramError,
 };
@@ -21,7 +22,10 @@ pub struct ContractCase<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ContractError {
     InvalidFixture(&'static str),
-    BaselineRejected(ProgramError),
+    BaselineRejected {
+        error: ProgramError,
+        failures: Vec<ValidationFailure>,
+    },
     BaselinePanicked,
 }
 
@@ -161,6 +165,9 @@ pub enum ProbeOutcome {
 pub struct ProbeResult {
     pub probe: Probe,
     pub outcome: ProbeOutcome,
+    /// Generated field failures observed in this execution. An empty list
+    /// is not evidence of which validation stage rejected an instruction.
+    pub validation_failures: Vec<ValidationFailure>,
     /// Present for successful executions of the original instruction data.
     pub effects: Option<Vec<EffectViolation>>,
 }
@@ -174,6 +181,7 @@ pub struct CoverageGap {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContractReport {
     pub baseline_effects: Vec<EffectViolation>,
+    pub baseline_failures: Vec<ValidationFailure>,
     pub probes: Vec<ProbeResult>,
     pub gaps: Vec<CoverageGap>,
 }
@@ -455,8 +463,11 @@ fn plan(case: &ContractCase<'_>, ix: &InstructionDescriptor, accounts: &[Account
 fn run(
     execute: &mut impl FnMut(&[u8], &[AccountFixture]) -> ProcessResult,
     data: &[u8], accounts: &[AccountFixture],
-) -> Result<ProcessResult, ()> {
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| execute(data, accounts))).map_err(|_| ())
+) -> (Result<ProcessResult, ()>, Vec<ValidationFailure>) {
+    diagnostics::capture(|| {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| execute(data, accounts)))
+            .map_err(|_| ())
+    })
 }
 
 /// Run the manifest's rejection probes using Hopper's direct host backend.
@@ -486,14 +497,21 @@ pub fn verify_contract_with(
     let args = selectors(ix, case.data)?;
     let accounts = normalized(case.accounts)?;
     let (probes, mut gaps) = plan(case, ix, &accounts)?;
-    let baseline = run(&mut execute, case.data, &accounts).map_err(|_| ContractError::BaselinePanicked)?;
-    baseline.program_result.map_err(ContractError::BaselineRejected)?;
+    let (baseline, baseline_failures) = run(&mut execute, case.data, &accounts);
+    let baseline = baseline.map_err(|_| ContractError::BaselinePanicked)?;
+    if let Err(error) = baseline.program_result {
+        return Err(ContractError::BaselineRejected { error, failures: baseline_failures });
+    }
     let baseline_effects = audit_effects(ix, &args, &accounts, &baseline.resulting_accounts);
     let mut results = Vec::with_capacity(probes.len());
     for probe in probes {
+        let mut validation_failures = Vec::new();
         let (outcome, effects) = match probe.materialize(case) {
             Err(_) => (ProbeOutcome::InvalidFixture, None),
-            Ok(input) => match run(&mut execute, &input.data, &input.accounts) {
+            Ok(input) => {
+                let (execution, failures) = run(&mut execute, &input.data, &input.accounts);
+                validation_failures = failures;
+                match execution {
                 Err(()) => (ProbeOutcome::Panicked, None),
                 Ok(result) => match result.program_result {
                     Err(error) if result.resulting_accounts == input.accounts =>
@@ -506,10 +524,11 @@ pub fn verify_contract_with(
                         (ProbeOutcome::Accepted, effects)
                     }
                 },
-            },
+                }
+            }
         };
         let panicked = outcome == ProbeOutcome::Panicked;
-        results.push(ProbeResult { probe, outcome, effects });
+        results.push(ProbeResult { probe, outcome, effects, validation_failures });
         if panicked {
             gaps.push(CoverageGap {
                 slot: None,
@@ -518,7 +537,7 @@ pub fn verify_contract_with(
             break;
         }
     }
-    Ok(ContractReport { baseline_effects, probes: results, gaps })
+    Ok(ContractReport { baseline_effects, baseline_failures, probes: results, gaps })
 }
 
 #[cfg(test)]

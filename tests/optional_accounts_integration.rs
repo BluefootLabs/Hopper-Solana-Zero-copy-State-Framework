@@ -708,3 +708,24 @@ fn optional_stored_bump_is_gathered_only_for_a_present_pda() {
     );
     assert!(result.program_result.is_err());
 }
+
+
+#[test]
+fn host_validation_reports_the_failing_generated_role() {
+    let accounts = [
+        signer_fixture(0x51),
+        jar_fixture(0x52),
+        jar_fixture_owned_by(0x53, FOREIGN_OWNER),
+    ];
+    let (result, failures) = hopper::__runtime::diagnostics::capture(|| {
+        HopperSvm::new().process_instruction(PROGRAM_ID, &[1, 0], &accounts, tip_handler)
+    });
+    assert!(result.program_result.is_err());
+    assert_eq!(failures.len(), 1);
+    let failure = &failures[0];
+    assert_eq!(failure.program_id, PROGRAM_ID);
+    assert_eq!(failure.context, "Tip");
+    assert_eq!(failure.role, "referral");
+    assert_eq!(failure.slot, 2);
+    assert_eq!(Err(failure.error.clone()), result.program_result);
+}

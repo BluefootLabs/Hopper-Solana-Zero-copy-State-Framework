@@ -81,3 +81,10 @@ a returned error. It does not hide partial writes behind the host
 transaction rollback helper. An effect audit observes final snapshots,
 not every write or CPI. Use compiled SBF and cluster execution to
 verify actual Solana rollback, custody and compute costs.
+
+Generated host validators also expose account-role provenance through
+`hopper_runtime::diagnostics::capture`. The contract report collects the
+context name, flattened account slot, role and original error for each
+observed validation failure. Errors from dispatch or handler code may have
+no field provenance. Diagnostics are enabled for this host harness; the
+macro expands to the original validation body on SBF.
