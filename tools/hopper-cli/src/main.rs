@@ -564,10 +564,7 @@ fn emit_compile_bundle(
             }
         },
         "ts" => (document.typescript(), "TypeScript client SDK"),
-        "kit" => (
-            hopper_schema::clientgen::TsKitClient(&prog).to_string(),
-            "Solana Kit client",
-        ),
+        "kit" => (document.kit_client(), "Solana Kit client"),
         "kt" => (format!("{}", KtClientGen(&prog)), "Kotlin client SDK"),
         "py" => (format!("{}", PyClientGen(&prog)), "Python client SDK"),
         "go" => (format!("{}", GoClientGen(&prog)), "Go client SDK"),

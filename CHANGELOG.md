@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## 0.6.0 (unreleased): checked wire contracts
 
+- The Kit CLI target resolves canonical PDAs from local seeds and validated address recipes. Async builders handle forward dependencies, foreign programs and integer seeds, retain explicit addresses and signer objects, and snapshot arguments before derivation.
+
 - The Kit target includes shared account decoders and layout assertions. Both TypeScript targets recognize named Hopper wire integers, booleans and addresses as their underlying primitive types; headered account assertions verify the discriminator and version as well as the fingerprint.
 
 - Native and runtime account views can append initialized data with one memory write, avoiding zero-fill followed by copy. Growth checks enforce the invocation reserve and the maximum account size. HopperSvm can run ordered host instructions with snapshot rollback on returned errors. Account listing reads fixed sizes from current manifests without excluding accounts with variable-length tails.

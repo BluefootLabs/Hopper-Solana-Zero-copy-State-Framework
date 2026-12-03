@@ -115,6 +115,26 @@ impl Operand {
     }
 }
 
+impl Operand {
+    fn kit_operand(&self, ix: &InstructionDescriptor) -> serde_json::Value {
+        use serde_json::json;
+        match self {
+            Self::Executing { executing } => json!({"executingProgram": executing}),
+            Self::Account { account } => {
+                json!({"account": TsIdentifier::Member(account).to_string()})
+            }
+            Self::Address { address } => json!({"address": address}),
+            Self::Bytes { bytes } => json!({"bytes": bytes}),
+            Self::Integer { argument, endian, kind } => json!({
+                "argument": TsIdentifier::Member(ix.args[*argument].name).to_string(),
+                "bits": kind[1..].parse::<u32>().expect("validated integer seed"),
+                "signed": kind.starts_with('i'),
+                "littleEndian": matches!(endian, Endian::Little),
+            }),
+        }
+    }
+}
+
 impl AddressRecipes {
     pub(super) fn validate(&self, program: &ProgramManifest) -> Result<(), String> {
         if self.schema != "hopper.address-recipes.v1" {
@@ -353,4 +373,108 @@ fn local_seeds(account: &AccountEntry) -> Option<Vec<Operand>> {
             _ => None,
         })
         .collect()
+}
+
+
+/// Generate optional, asynchronous account resolution wrappers around the
+/// synchronous Kit builders. Both local literal/account seeds and validated
+/// address-recipe extensions use the same resolver.
+pub(super) fn kit_typescript(
+    program: &ProgramManifest,
+    recipes: Option<&AddressRecipes>,
+) -> String {
+    use serde_json::json;
+    let mut out = String::new();
+    for ix in program.instructions {
+        let explicit: BTreeMap<_, _> = recipes
+            .into_iter()
+            .flat_map(|r| r.entries.iter())
+            .filter(|entry| entry.instruction == ix.name)
+            .map(|entry| (entry.pda.role.as_str(), &entry.pda))
+            .collect();
+        let mut plans = Vec::new();
+        let mut roles = Vec::new();
+        for account in ix.accounts {
+            // A PDA cannot supply a transaction signature. Keep signer roles
+            // explicit even when a manifest lists derivation seeds.
+            if account.signer {
+                continue;
+            }
+            let local;
+            let (owner, seeds) = if let Some(recipe) = explicit.get(account.name) {
+                (recipe.program.kit_operand(ix), recipe.seeds.as_slice())
+            } else if let Some(seeds) = local_seeds(account) {
+                local = seeds;
+                (json!({"executingProgram":true}), local.as_slice())
+            } else {
+                continue;
+            };
+            // Unclassified or malformed seed references stay explicit.
+            if seeds.len() > 15 || !seeds.iter().all(|seed| seed.valid(ix)) {
+                continue;
+            }
+            let role = TsIdentifier::Member(account.name).to_string();
+            roles.push(string(&role));
+            plans.push(json!({
+                "role": role,
+                "program": owner,
+                "seeds": seeds.iter().map(|seed| seed.kit_operand(ix)).collect::<Vec<_>>(),
+            }));
+        }
+        if plans.is_empty() {
+            continue;
+        }
+        let optional = program
+            .instruction_context(ix)
+            .into_iter()
+            .flat_map(|ctx| ctx.accounts.iter())
+            .filter(|role| role.optional)
+            .map(|role| TsIdentifier::Member(role.name).to_string())
+            .collect::<Vec<_>>();
+        let id = TsIdentifier::Type(ix.name);
+        let members = roles.join(" | ");
+        let plan = serde_json::to_string(&plans).expect("serializable PDA recipes");
+        let optional = serde_json::to_string(&optional).expect("serializable roles");
+        writeln!(
+            out,
+            "\nexport type {id}ResolvableAccounts = Omit<{id}Accounts, {members}> & Partial<Pick<{id}Accounts, {members}>>;"
+        ).unwrap();
+        let arg_decl = if ix.args.is_empty() {
+            String::new()
+        } else {
+            format!("args: {id}Args, ")
+        };
+        let arg_map = if ix.args.is_empty() { "{}" } else { "{...args}" };
+        writeln!(
+            out,
+            "export async function resolve{id}Accounts({arg_decl}accounts: {id}ResolvableAccounts, programId: Address): Promise<{id}Accounts> {{"
+        ).unwrap();
+        writeln!(
+            out,
+            "  const resolved = await resolveKitAccounts(programId, {{...accounts}}, {arg_map}, {plan}, {optional});"
+        ).unwrap();
+        writeln!(out, "  return resolved as unknown as {id}Accounts;\n}}").unwrap();
+
+        let remaining = ix.remaining_accounts.is_some();
+        let extra_decl = if remaining { ", remainingAccounts: readonly AccountMeta[] = []" } else { "" };
+        let extra_arg = if remaining { ", remainingSnapshot" } else { "" };
+        writeln!(
+            out,
+            "export async function create{id}InstructionResolved({arg_decl}accounts: {id}ResolvableAccounts, programId: Address{extra_decl}): Promise<Instruction> {{"
+        ).unwrap();
+        if remaining {
+            writeln!(out, "  const remainingSnapshot = remainingAccounts.map(meta => ({{...meta}}));").unwrap();
+        }
+        let args = if ix.args.is_empty() {
+            ""
+        } else {
+            // Argument bytes and integer seeds must come from the same
+            // snapshot even if caller-owned arrays change during derivation.
+            writeln!(out, "  const snapshot = structuredClone(args);").unwrap();
+            "snapshot, "
+        };
+        writeln!(out, "  const resolved = await resolve{id}Accounts({args}accounts, programId);").unwrap();
+        writeln!(out, "  return create{id}Instruction({args}resolved, programId{extra_arg});\n}}").unwrap();
+    }
+    out
 }
