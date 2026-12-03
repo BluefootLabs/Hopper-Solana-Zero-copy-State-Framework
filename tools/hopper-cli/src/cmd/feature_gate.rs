@@ -14,8 +14,9 @@ const FEATURE_PROGRAM: &str = "Feature111111111111111111111111111111111111";
 
 /// Keys checked against Agave c17c5962 on 2026-09-23, and SIMD-0312 against
 /// Agave 0acf5a6d on 2026-11-30. SIMD-0268 is listed in Solana's CPI nesting
-/// upgrade guide; SIMD-0529, SIMD-0565 and SIMD-0567 are listed in Anza's
-/// 2026-12-02 feature-gate schedule. A source entry or proposal status alone
+/// upgrade guide; SIMD-0433, SIMD-0437 stages 3 and 4, SIMD-0529, SIMD-0565
+/// and SIMD-0567 are listed in Anza's 2026-12-02 feature-gate schedule.
+/// A source entry or proposal status alone
 /// does not establish activation on a cluster.
 pub const KNOWN_GATES: &[(&str, &str, &str)] = &[
     (
@@ -34,6 +35,21 @@ pub const KNOWN_GATES: &[(&str, &str, &str)] = &[
         "SIMD-0385",
         "txv1aq4pp281K9um3tnPgkfX8UqtFT6wcVW3hNezGLL",
         "transaction v1 envelope; legacy/v0 remain 1232 bytes",
+    ),
+    (
+        "SIMD-0433",
+        "EhisBfVtGvEA8bVCVN5VMaYEaX6iTfoUrmcDi8LY7Kxy",
+        "loader v3 sets program data to ELF length",
+    ),
+    (
+        "SIMD-0437-3",
+        "rntCigrTppP5JdZz7K8TyN9sMzLdAcXp8SejYpVpX6D",
+        "rent rate of 2575 lamports per byte",
+    ),
+    (
+        "SIMD-0437-4",
+        "rntD7invRBswCAdKtRsh1G4psKjrPdS3BKqtnA78C7N",
+        "rent rate of 1322 lamports per byte",
     ),
     ("SIMD-0449", SIMD_0449_GATE, "direct account-pointer table"),
     (
