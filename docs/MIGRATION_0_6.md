@@ -206,6 +206,13 @@ with its `#[bump]` byte otherwise. `seeds::stored` and `bump = stored` say
 the same thing and still work. A layout that keeps neither is a compile
 error that says what to add.
 
+An optional `Option<Account<'info, T>>` follows the same rule when present.
+For a layout that declares its seeds, owner and layout validation precede
+the stored-seed comparison. When absent, the binder returns no bump and
+reads no seed bytes. The `#[bump]` fallback still hashes for layouts that
+do not declare their seeds. `seeds::stored` still requires this program's
+own typed layout and cannot be combined with a foreign owner or seed program.
+
 `hopper::nostd_runtime!()` is the no-allocator and panic-handler pair in
 one line, compiled for the chain target only. `#[program]` no longer leaves
 dead-code warnings in a host build, so `#![allow(dead_code)]` can go.
