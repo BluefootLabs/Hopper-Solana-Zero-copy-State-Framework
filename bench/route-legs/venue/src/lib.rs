@@ -47,5 +47,12 @@ pub fn process_instruction(
         .checked_add(u64::from_le_bytes(amount))
         .ok_or(ProgramError::ArithmeticOverflow)?
         .to_le_bytes();
+    #[cfg(feature = "grow-on-call")]
+    {
+        // Grow after releasing the guard. The next CPI must describe
+        // the new account length, rather than the first call's length.
+        drop(bytes);
+        tally.append_data(&amount)?;
+    }
     Ok(())
 }
