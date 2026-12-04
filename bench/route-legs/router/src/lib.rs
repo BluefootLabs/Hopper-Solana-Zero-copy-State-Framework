@@ -37,6 +37,12 @@ mod sbf {
     hopper::program_entrypoint!(super::process_instruction, { super::MAX_ROUTE_ACCOUNTS });
 }
 
+#[cfg(feature = "repeat-relay")]
+mod repeated;
+#[cfg(feature = "repeat-relay")]
+pub use repeated::process_instruction;
+
+#[cfg(not(feature = "repeat-relay"))]
 pub fn process_instruction<'info>(
     _program: &Address,
     accounts: &'info [AccountView<'info>],
