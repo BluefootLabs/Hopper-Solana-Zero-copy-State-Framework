@@ -246,6 +246,35 @@ $env:HOPPER_TREASURY_FIXTURE_SBF = "$out/treasury/treasury_hopper.so"
 cargo test -p hopper-framework-verifier --test vault_fixture_sbf --test treasury_fixture_sbf --locked -- --ignored --nocapture
 ```
 
+### Fused stored-address comparison
+
+A member stores two address seeds. When both seeds are direct sibling
+account addresses, the generated validator compares them and reads the
+nonzero bump under one borrow check, without copying the account. Seed
+positions are constants of the layout. Arbitrary Rust seed expressions
+keep the sequential validation path.
+
+To isolate this change, build the same treasury source at
+`90b4b59a8e4e4e6533070badfc4718051b921c8c` and at the revision under
+test, using the same architecture, platform tools and release settings:
+
+```powershell
+git worktree add --detach ../hopper-seeds-baseline 90b4b59a8e4e4e6533070badfc4718051b921c8c
+$out = "$PWD/target/hopper/cases"
+cargo build-sbf --manifest-path ../hopper-seeds-baseline/bench/framework-comparison/programs/treasury/hopper/Cargo.toml --arch v3 --sbf-out-dir $out/seeds-baseline -- --locked
+cargo build-sbf --manifest-path bench/framework-comparison/programs/treasury/hopper/Cargo.toml --arch v3 --sbf-out-dir $out/treasury -- --locked
+$env:HOPPER_TREASURY_SEEDS_BASELINE_SBF = "$out/seeds-baseline/treasury_hopper.so"
+$env:HOPPER_TREASURY_FIXTURE_SBF = "$out/treasury/treasury_hopper.so"
+cargo test -p hopper-framework-verifier --test treasury_fixture_sbf --locked fused_member_seed_checks -- --ignored --nocapture
+```
+
+The verifier requires lower compute for proposal creation, approval,
+execution and member removal, no ELF growth, identical resulting state
+and matching refusals for corruption at every stored address byte, a
+zero bump, a wrong owner and a wrong layout. Account layouts, rent
+requirements and PDA semantics are unchanged. The existing measured
+table is not updated until these builds have been executed.
+
 ## Hello world and PDA counter, November 27, 2026
 
 The framework counter in this run and in the September run below logged
