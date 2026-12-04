@@ -119,6 +119,8 @@ struct ProgramPolicyArgs {
     max_accounts: Option<usize>,
     profile: Option<ProgramProfile>,
     manifest: Option<ManifestProfile>,
+    /// `builders = false` leaves the `ix` module out.
+    builders: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,6 +157,9 @@ impl ProgramPolicyArgs {
     }
     fn max_accounts(&self) -> Option<usize> {
         self.max_accounts
+    }
+    fn builders(&self) -> bool {
+        self.builders.unwrap_or(true)
     }
     fn profile_tokens(&self) -> TokenStream {
         match self.profile.unwrap_or(ProgramProfile::Strict) {
@@ -1038,6 +1043,46 @@ pub(crate) fn expand_program(
             }
         });
     }
+    // ── Instruction builders ───────────────────────────────────────────
+    //
+    // One function per typed handler, gathered in a module named `ix`. A
+    // builder takes the program id, the keys of the handler's context and
+    // the handler's own arguments, and returns the instruction the
+    // dispatcher above decodes. The functions are written at this level,
+    // where every type in the handler's signature resolves as the author
+    // wrote it, and `ix` re-exports them under the handlers' names.
+    //
+    // A raw `&mut Context<'_>` handler has no context to take keys from
+    // and gets none. `builders = false` leaves the module out.
+    if policy.builders() {
+        let mut exports: Vec<TokenStream> = Vec::new();
+        for handler in &handlers {
+            if key_forms.contains_key(&handler.fn_name) {
+                continue;
+            }
+            let ContextBinding::Typed { spec } = &handler.binding else {
+                continue;
+            };
+            let (builder_items, export) = instruction_builder(handler, spec)?;
+            items.extend(builder_items);
+            exports.push(export);
+        }
+        if !exports.is_empty() {
+            items.push(syn::parse_quote! {
+                /// This program's instructions, one function per handler.
+                ///
+                /// Each takes the program id, the keys of the handler's
+                /// context and the handler's own arguments, and returns the
+                /// instruction with its accounts and data in the order the
+                /// dispatcher reads them.
+                #[allow(unused_imports)]
+                pub mod ix {
+                    #( #exports )*
+                }
+            });
+        }
+    }
+
     items.push(syn::parse_quote! {
         #[cfg(test)]
         #[doc(hidden)]
@@ -1340,6 +1385,152 @@ pub(crate) fn expand_program(
     Ok(expanded)
 }
 
+/// Whether an argument can be any length: the rest of the instruction data
+/// as `&[u8]`, or a `&str` bounded only by its length prefix. The builder
+/// of a handler that takes one lets the caller say how much room to keep.
+fn is_unbounded_arg(ty: &Type) -> bool {
+    let Type::Reference(reference) = ty else {
+        return false;
+    };
+    match &*reference.elem {
+        Type::Slice(_) => true,
+        Type::Path(TypePath { qself: None, path }) => path.is_ident("str"),
+        _ => false,
+    }
+}
+
+/// The builder's parameter names: the handler's own where they are plain
+/// identifiers that do not collide, `arg{i}` otherwise.
+fn builder_params(names: &[String]) -> Vec<Ident> {
+    let mut params: Vec<Ident> = Vec::with_capacity(names.len());
+    for (index, name) in names.iter().enumerate() {
+        let ident = match syn::parse_str::<Ident>(name) {
+            Ok(ident) if name != "program_id" && name != "keys" && !params.contains(&ident) => {
+                ident
+            }
+            _ => format_ident!("arg{index}"),
+        };
+        params.push(ident);
+    }
+    params
+}
+
+/// The builder of one typed handler: its two capacity constants, the
+/// function, and the line that exports it from `ix` under the handler's
+/// name.
+fn instruction_builder(handler: &Handler, spec: &Path) -> Result<(Vec<Item>, TokenStream)> {
+    let fn_name = &handler.fn_name;
+    let builder = format_ident!("__hopper_ix_{}", fn_name);
+    let account_room = format_ident!("__HOPPER_IX_{}_ACCOUNT_ROOM", fn_name);
+    let data_room = format_ident!("__HOPPER_IX_{}_DATA_ROOM", fn_name);
+    let discriminator = &handler.discriminator;
+    let disc_len = discriminator.len();
+    let remaining = match &handler.remaining_accounts_max {
+        Some(max) => quote! { + (#max) },
+        None => TokenStream::new(),
+    };
+    let arg_types = &handler.arg_types;
+    let params = builder_params(&handler.arg_names);
+    let unbounded = arg_types.iter().any(is_unbounded_arg);
+
+    let mut items: Vec<Item> = Vec::new();
+    items.push(syn::parse_quote! {
+        /// The most accounts the instruction can name: the context's, plus
+        /// the remaining accounts the handler declares room for.
+        #[doc(hidden)]
+        #[allow(non_upper_case_globals, dead_code)]
+        pub const #account_room: usize = #spec::ACCOUNT_COUNT #remaining;
+    });
+
+    let arguments = quote! {
+        |__hopper_encoder| {
+            #(
+                ::hopper::__macro_support::EncodeInstructionArg::encode(
+                    &#params,
+                    __hopper_encoder,
+                )?;
+            )*
+            ::core::result::Result::Ok(())
+        }
+    };
+    let doc = format!(
+        "The `{fn_name}` instruction: its accounts from `keys`, then its arguments as the          handler takes them."
+    );
+    if unbounded {
+        items.push(syn::parse_quote! {
+            #[doc = #doc]
+            ///
+            /// `D` is the room kept for the instruction data. Data that does
+            /// not fit it is `InvalidInstructionData`.
+            #[doc(hidden)]
+            #[allow(
+                clippy::too_many_arguments,
+                private_interfaces,
+                dead_code,
+                unused_variables,
+                elided_lifetimes_in_paths
+            )]
+            #[inline]
+            pub fn #builder<const D: usize>(
+                program_id: &::hopper::__runtime::Address,
+                keys: <#spec as ::hopper::__runtime::ix::IxAccounts>::Keys,
+                #( #params: #arg_types, )*
+            ) -> ::core::result::Result<
+                ::hopper::__runtime::ix::Built<{ #account_room }, D>,
+                ::hopper::__runtime::ProgramError,
+            > {
+                ::hopper::__macro_support::build_ix(
+                    program_id,
+                    &keys,
+                    &[ #( #discriminator ),* ],
+                    #arguments,
+                )
+            }
+        });
+    } else {
+        items.push(syn::parse_quote! {
+            /// The most bytes the instruction data can take: the
+            /// discriminator and each argument at its largest.
+            #[doc(hidden)]
+            #[allow(non_upper_case_globals, dead_code)]
+            pub const #data_room: usize = ::hopper::__macro_support::ix_data_room(
+                #disc_len,
+                &[ #( <#arg_types as ::hopper::__macro_support::DecodeInstructionArg>::WIRE_SIZE ),* ],
+            );
+        });
+        items.push(syn::parse_quote! {
+            #[doc = #doc]
+            #[doc(hidden)]
+            #[allow(
+                clippy::too_many_arguments,
+                private_interfaces,
+                dead_code,
+                unused_variables,
+                elided_lifetimes_in_paths
+            )]
+            #[inline]
+            pub fn #builder(
+                program_id: &::hopper::__runtime::Address,
+                keys: <#spec as ::hopper::__runtime::ix::IxAccounts>::Keys,
+                #( #params: #arg_types, )*
+            ) -> ::hopper::__runtime::ix::Built<{ #account_room }, { #data_room }> {
+                ::hopper::__macro_support::build_ix_bounded(
+                    program_id,
+                    &keys,
+                    &[ #( #discriminator ),* ],
+                    #arguments,
+                )
+            }
+        });
+    }
+
+    let export = quote! {
+        #[doc(inline)]
+        pub use super::#builder as #fn_name;
+    };
+    Ok((items, export))
+}
+
 /// The name an instruction argument goes by in the manifest, in clients
 /// and when it is matched with a context's `#[instruction(..)]`. A leading
 /// underscore is Rust's mark for a value the body does not read, so
@@ -1368,7 +1559,7 @@ fn exact_account_floor(handler: &Handler) -> TokenStream {
 /// Accepts:
 /// - empty args: defaults to `HopperProgramPolicy::STRICT`
 /// - bare shorthand: `strict` | `raw` | `sealed`
-/// - explicit levers: `strict = bool`, `enforce_token_checks = bool`, `allow_unsafe = bool`, `entrypoint = bool`, `max_accounts = usize`, `profile = "tiny|strict|audit|raw"`
+/// - explicit levers: `strict = bool`, `enforce_token_checks = bool`, `allow_unsafe = bool`, `entrypoint = bool`, `builders = bool`, `max_accounts = usize`, `profile = "tiny|strict|audit|raw"`
 /// - any combination (shorthand sets defaults; explicit levers override)
 fn parse_program_policy(attr: TokenStream) -> Result<ProgramPolicyArgs> {
     let mut policy = ProgramPolicyArgs::default();
@@ -1437,11 +1628,12 @@ fn parse_program_policy(attr: TokenStream) -> Result<ProgramPolicyArgs> {
                     "enforce_token_checks" => policy.enforce_token_checks = Some(value),
                     "allow_unsafe" => policy.allow_unsafe = Some(value),
                     "entrypoint" => policy.entrypoint = Some(value),
+                    "builders" => policy.builders = Some(value),
                     other => {
                         return Err(syn::Error::new(
                             nv.path.span(),
                             format!(
-                                "unknown program policy lever `{other}`; expected `strict`, `enforce_token_checks`, `allow_unsafe`, `entrypoint`, `max_accounts`, `profile`, or `manifest`",
+                                "unknown program policy lever `{other}`; expected `strict`, `enforce_token_checks`, `allow_unsafe`, `entrypoint`, `builders`, `max_accounts`, `profile`, or `manifest`",
                             ),
                         ));
                     }
@@ -1948,9 +2140,19 @@ fn handler_invocation_form(
             if form.is_some_and(|(_, position)| *position == index) {
                 return quote!(let #arg_ident: #arg_ty = __hopper_key;);
             }
+            // The last argument of an ordinary handler has to use every
+            // byte that is left, and its decoder is told so: a string then
+            // tests its count against the remaining length once, where
+            // decoding it and testing for leftovers would be two tests. A
+            // key form keeps its own closing test below.
+            let decode = if form.is_none() && index + 1 == handler.arg_types.len() {
+                quote!(decode_last)
+            } else {
+                quote!(decode)
+            };
             quote! {
                 let #arg_ident: #arg_ty =
-                    <#arg_ty as ::hopper::__macro_support::DecodeInstructionArg>::decode(
+                    <#arg_ty as ::hopper::__macro_support::DecodeInstructionArg>::#decode(
                         &mut __hopper_decoder,
                     )?;
             }
@@ -2063,7 +2265,6 @@ fn handler_invocation_form(
         }
         let mut __hopper_decoder = ::hopper::__macro_support::Decoder::new(&data[#disc_len..]);
         #(#decode_stmts)*
-        __hopper_decoder.finish()?;
         #call
     }}
 }
@@ -4159,5 +4360,247 @@ mod wire_arg_name_tests {
         assert_eq!(name("amount"), "amount");
         assert_eq!(name("_"), "_");
         assert_eq!(name("__seed"), "_seed");
+    }
+}
+
+#[cfg(test)]
+mod instruction_builder_tests {
+    use super::*;
+
+    fn expanded(attr: TokenStream, module: TokenStream) -> String {
+        expand(attr, module)
+            .expect("program expansion should succeed")
+            .to_string()
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect()
+    }
+
+    /// The text of one function, from its name to the next `fn`.
+    fn fn_window<'a>(s: &'a str, fn_name: &str) -> &'a str {
+        let needle = format!("fn{fn_name}");
+        let start = s
+            .find(&needle)
+            .unwrap_or_else(|| panic!("missing `{needle}` in: {s}"));
+        let tail = &s[start + needle.len()..];
+        let end = tail.find("pubfn").unwrap_or(tail.len());
+        &s[start..start + needle.len() + end]
+    }
+
+    /// One builder per typed handler, exported from `ix` under the
+    /// handler's name. A raw handler has no context to take keys from.
+    #[test]
+    fn every_typed_handler_gets_a_builder_and_a_raw_one_gets_none() {
+        let s = expanded(
+            quote!(entrypoint = false),
+            quote! {
+                mod vault {
+                    #[instruction(0)]
+                    fn deposit(ctx: Ctx<Deposit>, amount: u64, memo: [u8; 4]) -> ProgramResult { Ok(()) }
+                    #[instruction(1)]
+                    fn poke(ctx: &mut Context<'_>, amount: u64) -> ProgramResult { Ok(()) }
+                    #[instruction(2)]
+                    #[remaining_accounts(max = 4)]
+                    fn sweep(ctx: Ctx<Sweep>) -> ProgramResult { Ok(()) }
+                }
+            },
+        );
+        let ix = &s[s.find("pubmodix{").expect("the ix module is emitted")..];
+        assert!(
+            ix.contains("pubusesuper::__hopper_ix_depositasdeposit;"),
+            "{ix}"
+        );
+        assert!(
+            ix.contains("pubusesuper::__hopper_ix_sweepassweep;"),
+            "{ix}"
+        );
+        assert!(!s.contains("__hopper_ix_poke"), "{s}");
+
+        // Fixed-size arguments: the room for the data is a constant, and
+        // the builder cannot fail.
+        assert!(
+            s.contains("pubconst__HOPPER_IX_deposit_ACCOUNT_ROOM:usize=Deposit::ACCOUNT_COUNT;"),
+            "{s}"
+        );
+        assert!(
+            s.contains(
+                "pubconst__HOPPER_IX_deposit_DATA_ROOM:usize=::hopper::__macro_support::ix_data_room(1usize,&[\
+                 <u64as::hopper::__macro_support::DecodeInstructionArg>::WIRE_SIZE,\
+                 <[u8;4]as::hopper::__macro_support::DecodeInstructionArg>::WIRE_SIZE]"
+            ),
+            "{s}"
+        );
+        let deposit = fn_window(&s, "__hopper_ix_deposit");
+        assert!(
+            deposit.contains(
+                "(program_id:&::hopper::__runtime::Address,\
+                 keys:<Depositas::hopper::__runtime::ix::IxAccounts>::Keys,\
+                 amount:u64,memo:[u8;4],)\
+                 ->::hopper::__runtime::ix::Built<{__HOPPER_IX_deposit_ACCOUNT_ROOM},{__HOPPER_IX_deposit_DATA_ROOM}>"
+            ),
+            "{deposit}"
+        );
+        assert!(
+            deposit.contains("build_ix_bounded(program_id,&keys,&[0u8],"),
+            "{deposit}"
+        );
+        // Encoded in the order the dispatcher decodes them.
+        let amount = deposit.find("encode(&amount,").expect("amount is encoded");
+        let memo = deposit.find("encode(&memo,").expect("memo is encoded");
+        assert!(amount < memo, "{deposit}");
+
+        // Remaining accounts the handler declares room for count.
+        assert!(
+            s.contains("pubconst__HOPPER_IX_sweep_ACCOUNT_ROOM:usize=Sweep::ACCOUNT_COUNT+(4);"),
+            "{s}"
+        );
+    }
+
+    /// An argument of any length makes the caller say how much room to
+    /// keep, and the builder can refuse.
+    #[test]
+    fn an_argument_of_any_length_takes_its_room_from_the_caller() {
+        let s = expanded(
+            quote!(entrypoint = false),
+            quote! {
+                mod notes {
+                    #[instruction(0)]
+                    fn write(ctx: Ctx<Write>, slot: u8, body: &[u8]) -> ProgramResult { Ok(()) }
+                    #[instruction(1)]
+                    fn title(ctx: Ctx<Write>, text: &str) -> ProgramResult { Ok(()) }
+                    #[instruction(2)]
+                    fn label(ctx: Ctx<Write>, text: BoundedStr<'_, 16>) -> ProgramResult { Ok(()) }
+                }
+            },
+        );
+        for unbounded in ["write", "title"] {
+            let builder = fn_window(&s, &format!("__hopper_ix_{unbounded}"));
+            assert!(
+                builder.starts_with(&format!("fn__hopper_ix_{unbounded}<constD:usize>(")),
+                "{builder}"
+            );
+            assert!(
+                builder.contains(&format!(
+                    "->::core::result::Result<::hopper::__runtime::ix::Built<{{__HOPPER_IX_{unbounded}_ACCOUNT_ROOM}},D>,::hopper::__runtime::ProgramError,>"
+                )),
+                "{builder}"
+            );
+            assert!(
+                builder.contains("::hopper::__macro_support::build_ix(program_id,"),
+                "{builder}"
+            );
+            assert!(
+                !s.contains(&format!("__HOPPER_IX_{unbounded}_DATA_ROOM")),
+                "{s}"
+            );
+        }
+        // A bounded string has a largest size, so its builder is the plain one.
+        assert!(s.contains("__HOPPER_IX_label_DATA_ROOM"), "{s}");
+        assert!(fn_window(&s, "__hopper_ix_label").contains("build_ix_bounded("));
+    }
+
+    /// A parameter named like one of the builder's own, or written as a
+    /// pattern, gets a positional name.
+    #[test]
+    fn a_colliding_argument_name_is_replaced() {
+        let names = |given: &[&str]| -> Vec<String> {
+            builder_params(&given.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>())
+                .iter()
+                .map(Ident::to_string)
+                .collect()
+        };
+        assert_eq!(names(&["amount", "memo"]), ["amount", "memo"]);
+        assert_eq!(names(&["program_id", "keys", "x"]), ["arg0", "arg1", "x"]);
+        assert_eq!(names(&["x", "x"]), ["x", "arg1"]);
+        assert_eq!(names(&["(a, b)", "_"]), ["arg0", "arg1"]);
+    }
+
+    /// `builders = false` leaves the module out, and so does a program
+    /// with nothing but raw handlers.
+    #[test]
+    fn the_module_is_left_out_when_asked_or_when_empty() {
+        let module = quote! {
+            mod vault {
+                #[instruction(0)]
+                fn deposit(ctx: Ctx<Deposit>, amount: u64) -> ProgramResult { Ok(()) }
+            }
+        };
+        let on = expanded(quote!(entrypoint = false), module.clone());
+        assert!(on.contains("pubmodix{"), "{on}");
+        let off = expanded(quote!(entrypoint = false, builders = false), module);
+        assert!(!off.contains("pubmodix{"), "{off}");
+        assert!(!off.contains("__hopper_ix_"), "{off}");
+        assert!(!off.contains("_ACCOUNT_ROOM"), "{off}");
+        // Nothing else moves: the dispatcher is the same text.
+        assert_eq!(
+            fn_window(&on, "__hopper_dispatch_deposit"),
+            fn_window(&off, "__hopper_dispatch_deposit")
+        );
+
+        let raw = expanded(
+            quote!(entrypoint = false),
+            quote! {
+                mod vault {
+                    #[instruction(0)]
+                    fn poke(ctx: &mut Context<'_>, amount: u64) -> ProgramResult { Ok(()) }
+                }
+            },
+        );
+        assert!(!raw.contains("pubmodix{"), "{raw}");
+    }
+
+    /// The last argument is told it is the last, so it accounts for every
+    /// byte that is left and no second test follows it.
+    #[test]
+    fn the_last_argument_closes_the_instruction_data() {
+        let s = expanded(
+            quote!(entrypoint = false),
+            quote! {
+                mod notes {
+                    #[instruction(0)]
+                    fn title(ctx: Ctx<Write>, slot: u8, text: &str) -> ProgramResult { Ok(()) }
+                    #[instruction(1)]
+                    fn clear(ctx: Ctx<Write>) -> ProgramResult { Ok(()) }
+                }
+            },
+        );
+        let title = fn_window(&s, "__hopper_dispatch_title");
+        assert!(
+            title.contains("<u8as::hopper::__macro_support::DecodeInstructionArg>::decode(&mut__hopper_decoder,)?"),
+            "{title}"
+        );
+        assert!(
+            title.contains("<&stras::hopper::__macro_support::DecodeInstructionArg>::decode_last(&mut__hopper_decoder,)?"),
+            "{title}"
+        );
+        assert_eq!(title.matches("decode_last").count(), 1, "{title}");
+        assert!(!title.contains("__hopper_decoder.finish()"), "{title}");
+        // No arguments, nothing to decode.
+        assert!(!fn_window(&s, "__hopper_dispatch_clear").contains("decode_last"));
+    }
+
+    /// A key form resolves one argument from an account, so its closing
+    /// test stays its own.
+    #[test]
+    fn a_key_form_keeps_its_own_closing_test() {
+        let s = expanded(
+            quote!(entrypoint = false),
+            quote! {
+                mod router {
+                    #[instruction(0)]
+                    #[account_key_arg(target, tag = 9)]
+                    fn route(ctx: Ctx<Route>, amount: u64, target: Address) -> ProgramResult { Ok(()) }
+                }
+            },
+        );
+        let packed = fn_window(&s, "__hopper_dispatch_key_form_route");
+        assert!(packed.contains("__hopper_decoder.finish()?"), "{packed}");
+        assert!(!packed.contains("decode_last"), "{packed}");
+        let plain = fn_window(&s, "__hopper_dispatch_route");
+        assert_eq!(plain.matches("decode_last").count(), 1, "{plain}");
+        // The packed form is another way to send `route`, not an
+        // instruction of its own.
+        assert!(!s.contains("__hopper_ix_key_form_route"), "{s}");
+        assert!(s.contains("pubusesuper::__hopper_ix_routeasroute;"), "{s}");
     }
 }

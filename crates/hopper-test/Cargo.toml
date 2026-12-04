@@ -8,6 +8,9 @@ authors = ["QuarksBlueFoot <quark@bluefoot.tech>"]
 description = "Reusable in-process SVM harness for testing Hopper programs without a validator."
 
 [dependencies]
+# Only for `hopper_runtime::ix`, the instructions a program's generated
+# builders return. `ToInstruction` turns one into what Mollusk takes.
+hopper-runtime = { workspace = true, default-features = false }
 mollusk-svm = "0.15"
 solana-account = "4.3.1"
 solana-pubkey = { version = "4.2.1", features = ["std", "rand"] }

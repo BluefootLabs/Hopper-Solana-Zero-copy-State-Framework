@@ -222,6 +222,7 @@ pub fn hopper_svm::AccountFixture::signer(self) -> Self
 pub fn hopper_svm::AccountFixture::with_data(address: hopper_runtime::address::Address, owner: hopper_runtime::address::Address, lamports: u64, data: alloc::vec::Vec<u8>) -> Self
 pub fn hopper_svm::AccountFixture::writable(self) -> Self
 pub fn hopper_svm::HopperSvm::new() -> Self
+pub fn hopper_svm::HopperSvm::process_built<const A: usize, const D: usize>(&self, instruction: &hopper_runtime::ix::Built<A, D>, accounts: &[hopper_svm::AccountFixture], process: hopper_svm::ProcessInstruction) -> hopper_svm::ProcessResult
 pub fn hopper_svm::HopperSvm::process_instruction(&self, program_id: hopper_runtime::address::Address, instruction_data: &[u8], accounts: &[hopper_svm::AccountFixture], process: hopper_svm::ProcessInstruction) -> hopper_svm::ProcessResult
 pub fn hopper_svm::HopperSvm::process_transaction(&self, accounts: &[hopper_svm::AccountFixture], instructions: &[hopper_svm::HostInstruction<'_>]) -> hopper_svm::HostTransactionResult
 pub fn hopper_svm::contract::ContractReport::passed(&self) -> bool

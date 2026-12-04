@@ -66,7 +66,8 @@ def tracked(pattern: str) -> list[str]:
         ["git", "-C", str(ROOT), "ls-files", "--cached", "--others", "--exclude-standard", pattern],
         capture_output=True, text=True, check=True,
     ).stdout.split()
-    return sorted(out)
+    # A file deleted in the tree and not yet in the index is still listed.
+    return sorted(name for name in out if (ROOT / name).is_file())
 
 
 def mask(text: str) -> str:

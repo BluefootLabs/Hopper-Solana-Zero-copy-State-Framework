@@ -168,6 +168,46 @@ impl HopperSvm {
         }
     }
 
+    /// Run an instruction built by a program's `ix` module.
+    ///
+    /// `accounts` is a pool, in any order. The instruction says which of
+    /// them it names, in what order and with which privileges: an account
+    /// signs and is writable as the instruction asks, whatever the
+    /// fixture's own flags say. An address the pool does not hold is an
+    /// empty account owned by the System program, which is what a program
+    /// is handed for an address nobody has funded.
+    ///
+    /// The result's accounts are the instruction's, in its order.
+    pub fn process_built<const A: usize, const D: usize>(
+        &self,
+        instruction: &hopper_runtime::ix::Built<A, D>,
+        accounts: &[AccountFixture],
+        process: ProcessInstruction,
+    ) -> ProcessResult {
+        let inputs: Vec<AccountFixture> = instruction
+            .accounts()
+            .iter()
+            .map(|meta| {
+                let mut fixture = accounts
+                    .iter()
+                    .find(|account| account.address == meta.address)
+                    .cloned()
+                    .unwrap_or_else(|| {
+                        AccountFixture::new(meta.address, Address::new([0; 32]), 0, 0)
+                    });
+                fixture.is_signer = meta.is_signer;
+                fixture.is_writable = meta.is_writable;
+                fixture
+            })
+            .collect();
+        self.process_instruction(
+            *instruction.program_id(),
+            instruction.data(),
+            &inputs,
+            process,
+        )
+    }
+
     pub fn process_instruction(
         &self,
         program_id: Address,

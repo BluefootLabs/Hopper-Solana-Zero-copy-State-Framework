@@ -90,7 +90,7 @@ fn compile_fail_held_accounts() {
     let t = trybuild::TestCases::new();
     t.compile_fail("tests/compile_fail/held_state_is_read_only.rs");
     t.compile_fail("tests/compile_fail/held_state_close.rs");
-    t.compile_fail("tests/compile_fail/held_state_mut_realloc.rs");
+    t.compile_fail("tests/compile_fail/held_state_realloc.rs");
     t.compile_fail("tests/compile_fail/held_state_mut_receipt.rs");
 }
 

@@ -35,6 +35,22 @@ pub struct BoundedSlice<'a, T: Pod, const N: usize> {
 }
 
 impl<'a, T: Pod, const N: usize> BoundedSlice<'a, T, N> {
+    /// A view of `values`, refused when there are more than `N`, when the
+    /// count does not fit the wire's `u16`, or when a value is not a valid
+    /// `T`. This is how a caller makes one to pass to an instruction builder.
+    #[inline]
+    pub fn new(values: &'a [T]) -> Result<Self, ProgramError> {
+        if values.len() > N || values.len() > u16::MAX as usize || size_of::<T>() == 0 {
+            return Err(ProgramError::InvalidInstructionData);
+        }
+        for value in values {
+            value
+                .validate_value()
+                .map_err(|_| ProgramError::InvalidInstructionData)?;
+        }
+        Ok(Self { values })
+    }
+
     /// Parse one sequence and return its view and the unconsumed suffix.
     ///
     /// Short buffers, excessive counts, zero-sized elements, and invalid
@@ -101,6 +117,20 @@ impl<'a, T: Pod, const N: usize> BoundedSlice<'a, T, N> {
 mod tests {
     use super::*;
     use crate::OptionByte;
+
+    #[test]
+    fn a_view_made_from_a_slice_holds_the_parsed_view_to_the_same_rules() {
+        let values = [OptionByte::some(7u8), OptionByte::none(0u8)];
+        let made = BoundedSlice::<OptionByte<u8>, 2>::new(&values).unwrap();
+        assert_eq!(made.len(), 2);
+        assert_eq!(made.as_slice().as_ptr(), values.as_ptr());
+        // One more than the bound.
+        assert_eq!(
+            BoundedSlice::<OptionByte<u8>, 1>::new(&values).err(),
+            Some(ProgramError::InvalidInstructionData)
+        );
+        assert!(BoundedSlice::<u8, 0>::new(&[]).unwrap().is_empty());
+    }
 
     #[test]
     fn unaligned_borrow_preserves_pointer_and_suffix() {

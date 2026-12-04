@@ -1,0 +1,23 @@
+[package]
+name = "hopper-held-growth-fixture"
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "A tally that grows a mark at a time while it is held, next to the same growth with the account borrowed per access."
+
+# `lib` next to `cdylib` so the crate's own tests can call the builders
+# `#[program]` writes into `tally_program::ix`.
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+hopper = { workspace = true, features = ["proc-macros"] }
+
+[dev-dependencies]
+hopper-test = { path = "../../../crates/hopper-test" }
+solana-account = "=4.3.1"
+solana-pubkey = "=4.2.1"
+
+[lints]
+workspace = true

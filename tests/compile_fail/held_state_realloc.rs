@@ -1,6 +1,6 @@
-//! A `StateMut<'info, T>` field keeps its data borrow until the context is
-//! dropped, and resizing an account needs that borrow released. The derive
-//! refuses the pair and names the wrapper that borrows per access.
+//! A `State<'info, T>` field is held for reading, and `realloc` changes the
+//! account's length. The derive refuses the pair and names `StateMut`, which
+//! the context sizes and then holds for writing.
 
 use hopper::prelude::*;
 
@@ -17,7 +17,7 @@ pub struct Grow<'info> {
     pub payer: Signer<'info>,
 
     #[account(realloc = 64, realloc_payer = payer)]
-    pub counter: StateMut<'info, Counter>,
+    pub counter: State<'info, Counter>,
 
     pub system_program: Program<'info, System>,
 }

@@ -322,6 +322,21 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 #name::parse_exact_checked(bytes)
             }
         }
+
+        // What an instruction builder writes for an argument of this type:
+        // each field's bytes in declaration order, which is the struct's
+        // own memory, since it has no padding.
+        impl ::hopper::__macro_support::EncodeInstructionArg for &#name {
+            const FIXED_SIZE: usize = #name::PACKED_SIZE;
+
+            #[inline]
+            fn encode(&self, encoder: &mut ::hopper::__macro_support::Encoder<'_>)
+                -> ::core::result::Result<(), ::hopper::__runtime::ProgramError>
+            {
+                #( encoder.write(::hopper::__macro_support::bytes_of(&self.#field_idents))?; )*
+                ::core::result::Result::Ok(())
+            }
+        }
     };
 
     Ok(gen)

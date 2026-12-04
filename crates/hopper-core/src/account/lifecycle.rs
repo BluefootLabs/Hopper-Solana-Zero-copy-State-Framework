@@ -236,8 +236,20 @@ pub fn safe_realloc_unchecked(
     if let (Some(payer_lamports), Some(account_lamports)) =
         (payer_lamports_after, account_lamports_after)
     {
-        payer.try_set_lamports(payer_lamports)?;
-        account.try_set_lamports(account_lamports)?;
+        if payer.owned_by(&hopper_runtime::system::SYSTEM_PROGRAM_ID) {
+            // Only the System program may debit an account it owns, which
+            // is what a wallet is. Writing the two balances directly is
+            // refused by the runtime when the instruction ends.
+            hopper_runtime::system::Transfer {
+                from: payer,
+                to: account,
+                lamports: deficit,
+            }
+            .invoke()?;
+        } else {
+            payer.try_set_lamports(payer_lamports)?;
+            account.try_set_lamports(account_lamports)?;
+        }
     }
 
     Ok(())

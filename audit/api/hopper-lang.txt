@@ -99,6 +99,7 @@ pub mod hopper::events
 pub mod hopper::guards
 pub mod hopper::heap
 pub mod hopper::interface
+pub mod hopper::ix
 pub mod hopper::layout
 pub mod hopper::manifest
 pub mod hopper::math
@@ -324,6 +325,10 @@ pub use hopper::interface::InterfaceAccountLayout = hopper_runtime::account_wrap
 pub use hopper::interface::InterfaceAccountResolve = hopper_runtime::account_wrappers::InterfaceAccountResolve
 pub use hopper::interface::InterfaceSpec = hopper_runtime::account_wrappers::InterfaceSpec
 pub use hopper::interface::TransparentAddress = hopper_runtime::interop::TransparentAddress
+pub use hopper::ix::Built = hopper_runtime::ix::Built
+pub use hopper::ix::IxAccounts = hopper_runtime::ix::IxAccounts
+pub use hopper::ix::IxKeys = hopper_runtime::ix::IxKeys
+pub use hopper::ix::Meta = hopper_runtime::ix::Meta
 pub use hopper::layout::AccountHeader = hopper_core::account::header::AccountHeader
 pub use hopper::layout::AccountLayout = hopper_runtime::zerocopy::AccountLayout
 pub use hopper::layout::AccountReader = hopper_core::account::reader::AccountReader
@@ -398,6 +403,7 @@ pub use hopper::prelude::AccountView = hopper_runtime::account::AccountView
 pub use hopper::prelude::Address = hopper_runtime::address::Address
 pub use hopper::prelude::AssociatedTokenId = hopper_associated_token::AssociatedTokenId
 pub use hopper::prelude::BoundedSlice = hopper_runtime::bounded_slice::BoundedSlice
+pub use hopper::prelude::BoundedStr = hopper_runtime::bounded_str::BoundedStr
 pub use hopper::prelude::Clock = hopper_native::sysvar::Clock
 pub use hopper::prelude::Context = hopper_runtime::context::Context
 pub use hopper::prelude::Ctx = hopper_runtime::context::Context
@@ -616,6 +622,7 @@ pub use hopper::systems::AccountLayout = hopper_runtime::zerocopy::AccountLayout
 pub use hopper::systems::AccountProof = hopper_runtime::proof::AccountProof
 pub use hopper::systems::AccountReader = hopper_core::account::reader::AccountReader
 pub use hopper::systems::BoundedSlice = hopper_runtime::bounded_slice::BoundedSlice
+pub use hopper::systems::BoundedStr = hopper_runtime::bounded_str::BoundedStr
 pub use hopper::systems::BoundedString = hopper_runtime::tail::BoundedString
 pub use hopper::systems::BoundedVec = hopper_runtime::tail::BoundedVec
 pub use hopper::systems::CLOSE_SENTINEL = hopper_core::account::lifecycle::CLOSE_SENTINEL

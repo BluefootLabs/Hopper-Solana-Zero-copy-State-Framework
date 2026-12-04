@@ -24,6 +24,20 @@
 //! assert!(result.raw().program_result.is_ok());
 //! println!("cost: {} CU", result.compute_units());
 //! ```
+//!
+//! A program's own builders skip the hand-assembled bytes. `#[program]`
+//! writes them into its `ix` module, and [`LiteSvmHarness::process_built`]
+//! runs what they return:
+//!
+//! ```ignore
+//! use hopper_test::{address, LiteSvmHarness};
+//! use my_program::{ix, DepositKeys};
+//!
+//! let id = address(&program_id);
+//! let (vault, _bump) = DepositKeys::find_vault(&id, &address(&owner));
+//! let deposit = ix::deposit(&id, DepositKeys { owner: address(&owner), vault }, 500);
+//! let result = svm.process_built(&deposit, &accounts);
+//! ```
 
 extern crate std;
 
@@ -31,9 +45,11 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
+use hopper_runtime::ix::Built;
+use hopper_runtime::Address;
 use mollusk_svm::{result::InstructionResult, Mollusk};
 use solana_account::Account;
-use solana_instruction::Instruction;
+use solana_instruction::{AccountMeta, Instruction};
 use solana_pubkey::Pubkey;
 use solana_svm_log_collector::LogCollector;
 
@@ -43,6 +59,43 @@ pub mod frames;
 pub mod trace;
 pub use frames::{parse_frames, Frame};
 pub use trace::{AccountDelta, Trace};
+
+/// A Hopper address as the `Pubkey` the Solana crates take.
+pub fn pubkey(address: &Address) -> Pubkey {
+    Pubkey::new_from_array(address.to_bytes())
+}
+
+/// A `Pubkey` as the address a program's generated keys and builders take.
+pub fn address(pubkey: &Pubkey) -> Address {
+    Address::new(pubkey.to_bytes())
+}
+
+/// An instruction from a program's generated builders, in the form Mollusk
+/// and the Solana client crates take.
+///
+/// The account order, the signer and writable flags and the data are the
+/// ones the builder wrote. Nothing is added or reordered.
+pub trait ToInstruction {
+    fn to_instruction(&self) -> Instruction;
+}
+
+impl<const A: usize, const D: usize> ToInstruction for Built<A, D> {
+    fn to_instruction(&self) -> Instruction {
+        Instruction {
+            program_id: pubkey(self.program_id()),
+            accounts: self
+                .accounts()
+                .iter()
+                .map(|meta| AccountMeta {
+                    pubkey: pubkey(&meta.address),
+                    is_signer: meta.is_signer,
+                    is_writable: meta.is_writable,
+                })
+                .collect(),
+            data: self.data().to_vec(),
+        }
+    }
+}
 
 /// A lightweight, in-process SVM for exercising a single Hopper program.
 pub struct LiteSvmHarness {
@@ -215,6 +268,17 @@ impl LiteSvmHarness {
     ) -> HarnessResult {
         HarnessResult(self.mollusk.process_instruction(instruction, accounts))
     }
+
+    /// Process an instruction one of the program's generated builders
+    /// returned. The same as [`process`](Self::process) on
+    /// [`to_instruction`](ToInstruction::to_instruction).
+    pub fn process_built<const A: usize, const D: usize>(
+        &self,
+        instruction: &Built<A, D>,
+        accounts: &[(Pubkey, Account)],
+    ) -> HarnessResult {
+        self.process(&instruction.to_instruction(), accounts)
+    }
 }
 
 /// Thin wrapper over Mollusk's [`InstructionResult`] with the accessors
@@ -259,6 +323,38 @@ mod tests {
         // A path that cannot exist in the sandbox: load must decline so a
         // caller can skip the test rather than panic on a missing `.so`.
         assert!(LiteSvmHarness::load(&program_id, "/nonexistent/hopper_missing").is_none());
+    }
+
+    #[test]
+    fn a_built_instruction_converts_without_reordering() {
+        use hopper_runtime::ix::Meta;
+
+        let program = Address::new([7u8; 32]);
+        let payer = Address::new([1u8; 32]);
+        let vault = Address::new([2u8; 32]);
+        let mut built = Built::<3, 4>::new(program);
+        built.push_account(Meta::new(payer, true, true)).unwrap();
+        built.push_account(Meta::writable(vault)).unwrap();
+        built.push_account(Meta::readonly(program)).unwrap();
+        built
+            .set_data_with(|out| {
+                out[..3].copy_from_slice(&[9, 0, 1]);
+                Ok(3)
+            })
+            .unwrap();
+
+        let instruction = built.to_instruction();
+        assert_eq!(instruction.program_id, pubkey(&program));
+        assert_eq!(instruction.data, [9, 0, 1]);
+        assert_eq!(
+            instruction.accounts,
+            [
+                AccountMeta::new(pubkey(&payer), true),
+                AccountMeta::new(pubkey(&vault), false),
+                AccountMeta::new_readonly(pubkey(&program), false),
+            ]
+        );
+        assert_eq!(address(&pubkey(&vault)), vault);
     }
 
     #[test]

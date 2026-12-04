@@ -13,6 +13,7 @@ use proc_macro2::TokenStream;
 mod address_recipes;
 mod alias_plan;
 mod cpi_slots;
+mod ix_keys;
 use quote::{format_ident, quote, quote_spanned, ToTokens};
 use syn::{
     parse::{Parse, ParseStream, Parser},
@@ -1211,6 +1212,15 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     };
     let (cpi_slot_items, cpi_slot_spec_items, cpi_slot_bound_items) =
         cpi_slots::generate(name, vis, &ctx_fields, &local_offsets, &account_count_expr)?;
+    let ix_key_items = ix_keys::generate(
+        name,
+        vis,
+        &input.generics,
+        &ctx_fields,
+        &instruction_args,
+        &local_offsets,
+        &account_count_expr,
+    )?;
 
     // Absolute runtime slot for the field at `ctx_fields` position `pos`
     // inside a `__HOPPER_BASE`-parametric scope (validators / accessors).
@@ -5432,15 +5442,34 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 _ => quote! { 0usize },
             };
 
-            accessors.push(quote! {
+            // A `StateMut` field is resized before the bound accounts
+            // exist, as a held field is created: the hold is then taken on
+            // an account that already has its new length, and the handler
+            // writes into the room straight away. The length expression
+            // may name the context's instruction arguments, which `bind`
+            // has in scope. The body reads `self.ctx` only, which the
+            // creator value has too.
+            let held_resize = field_is_held(&cf.ty);
+            let (resize_fn, resize_params, resize_doc_hidden) = if held_resize {
+                let aps = arg_params.clone();
+                (
+                    format_ident!("__hopper_size_{}", field_name),
+                    quote! { #(, #aps)* },
+                    quote! { #[doc(hidden)] #[allow(unused_variables)] },
+                )
+            } else {
+                (realloc_fn.clone(), TokenStream::new(), TokenStream::new())
+            };
+            let resize_helper = quote! {
                 /// Resize `#field_name`'s data to the declared length,
                 /// topping up the rent-exempt lamport minimum from the
                 /// declared `realloc_payer` if needed, and zero-filling
                 /// any newly-appended bytes per `realloc_zero` policy.
                 /// A length below the layout's `required_len()` is refused
                 /// with `InvalidRealloc` before any mutation.
+                #resize_doc_hidden
                 #[inline]
-                #vis fn #realloc_fn(&self) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
+                #vis fn #resize_fn(&self #resize_params) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
                     let account = self.ctx.account(#slot)?;
                     let new_len: usize = (#realloc_expr) as usize;
                     let old_len = account.data_len() as usize;
@@ -5467,7 +5496,16 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     }
                     ::core::result::Result::Ok(())
                 }
-            });
+            };
+            if held_resize {
+                let names = arg_names.clone();
+                creator_methods.push(resize_helper);
+                held_creation_calls.push(quote! {
+                    __hopper_creator.#resize_fn(#(#names),*)?;
+                });
+            } else {
+                accessors.push(resize_helper);
+            }
         }
     }
 
@@ -5615,20 +5653,17 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             } else {
                 String::new()
             };
-            let writable = cf.attr.is_mut
-                || !cf.attr.mut_segments.is_empty()
-                || !cf.attr.tail_segments.is_empty()
-                || cf.attr.epoch_migrate;
             // Signer-ness must match what `validate()` actually enforces:
             // the `#[signer]` / `#[account(signer)]` attribute OR the
             // type-level `Signer<'info>` wrapper (the fused
             // `expect_signer_writable` check treats both identically).
             // Publishing only the attribute form under-reported every
             // wrapper-declared signer in SCHEMA_METADATA, and through
-            // it in every generated manifest row.
-            let effective_ty: &Type = option_inner_type(&cf.ty).unwrap_or(&cf.ty);
-            let signer = cf.attr.is_signer
-                || matches!(classify_wrapper(effective_ty), Some(WrapperKind::Signer));
+            // it in every generated manifest row. An account the context
+            // creates at an address with a keypair behind it signs too:
+            // the System program refuses the creation otherwise. The
+            // instruction builders read the same pair.
+            let (writable, signer) = ix_keys::leaf_privileges(cf);
             let optional = option_inner_type(&cf.ty).is_some();
             // A `seeds::program = X` PDA is derived under a foreign program.
             // The descriptor has no slot for that program, and generated
@@ -7106,7 +7141,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     calls.push(quote! { __hopper_bound.#init_fn()?; });
                 }
             }
-            if should_auto && cf.attr.realloc.is_some() {
+            // A held field was resized before the bound accounts were
+            // built, by the creator.
+            if should_auto && cf.attr.realloc.is_some() && !field_is_held(&cf.ty) {
                 let realloc_fn = format_ident!("realloc_{}", field_name);
                 calls.push(quote! { __hopper_bound.#realloc_fn()?; });
             }
@@ -7612,6 +7649,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         #composed_write_ranges_items
         #schema_len_module_item
         #cpi_slot_items
+        #ix_key_items
 
         // Single source of truth for the lamport permission
         // set (explicit `lamports(...)` + implied lifecycle roles).
@@ -10022,11 +10060,12 @@ fn field_is_held(ty: &Type) -> bool {
 /// during the instruction cannot be declared on it: the runtime would refuse
 /// it with `AccountBorrowFailed` every time. Those spellings are compile
 /// errors here, each naming `Account<'info, T>` as the type that borrows per
-/// access. Two things are the exception on a `StateMut` field. `close` runs
+/// access. Three things are the exception on a `StateMut` field. `close` runs
 /// after the handler returned and the hold is gone. `init` and
 /// `init_if_needed` run before the hold is taken: the context creates the
 /// account and then holds it, so the handler writes its first values in
-/// place. `StateMut` implies `mut`.
+/// place. `realloc` runs before the hold is taken too: the context sets the
+/// account's length and then holds it. `StateMut` implies `mut`.
 fn validate_held_field(field_name: &Ident, ty: &Type, attr: &mut AccountAttr) -> Result<()> {
     let Some(hold) = field_hold(ty) else {
         return Ok(());
@@ -10086,8 +10125,24 @@ fn validate_held_field(field_name: &Ident, ty: &Type, attr: &mut AccountAttr) ->
                  returns `Ok`."
             ),
         ));
-    } else if attr.realloc.is_some() {
-        Some("`realloc` needs the data borrow released")
+    } else if attr.realloc.is_some() && hold == Hold::Shared {
+        return Err(syn::Error::new_spanned(
+            ty,
+            format!(
+                "`State<..>` field `{field_name}` is held for reading, and `realloc` changes \
+                 the account. Declare the field `StateMut<'info, T>`: the context sets its \
+                 length, then holds it for writing."
+            ),
+        ));
+    } else if attr.realloc.is_some() && (attr.init || attr.init_if_needed) {
+        return Err(syn::Error::new_spanned(
+            ty,
+            format!(
+                "`StateMut<..>` field `{field_name}` is created by this context, so its length \
+                 is the one it is created with. Give that length as `space = ..` and drop \
+                 `realloc`, or resize it in the handler with `resize_paid_by`."
+            ),
+        ));
     } else if attr.sweep.is_some() {
         Some("`sweep` needs the data borrow released")
     } else if attr.migrate.is_some() || attr.epoch_migrate {
@@ -10489,6 +10544,18 @@ fn accounts_binding_fragments(
                 // the creation and this line.
                 unsafe {
                     ::hopper::prelude::StateMut::hold_created(ctx.account(__HOPPER_BASE + #idx)?)?
+                }
+            }
+        } else if field.attr.realloc.is_some() && field_is_held(&field.ty) {
+            quote! {
+                // SAFETY: the generated validator ran `check_loadable` for
+                // the declared layout on this slot. Since then `bind()` ran
+                // this field's resize and nothing else: it refuses a length
+                // below the layout's `required_len()`, keeps every byte
+                // under the new length and zeroes or leaves what it adds.
+                // No user code runs between that and this line.
+                unsafe {
+                    ::hopper::prelude::StateMut::hold_resized(ctx.account(__HOPPER_BASE + #idx)?)?
                 }
             }
         } else {
@@ -12043,14 +12110,26 @@ mod instruction_arg_tests {
     fn held_fields_refuse_what_needs_the_borrow_released() {
         // Each case: the field, what the error says is wrong, and the
         // wrapper it names to declare instead.
-        let cases: [(TokenStream, &str, &str); 7] = [
+        let cases: [(TokenStream, &str, &str); 8] = [
             (
+                // A read hold cannot be resized: the answer is the write
+                // hold, which the context sizes before it holds it.
                 quote! {
                     #[account(realloc = 64, realloc_payer = payer)]
+                    pub state: State<'info, AuditState>,
+                },
+                "`realloc` changes the account",
+                "Declare the field `StateMut<'info, T>`",
+            ),
+            (
+                // An account the context creates has the length it is
+                // created with.
+                quote! {
+                    #[account(init, payer = payer, space = 64, realloc = 96, realloc_payer = payer)]
                     pub state: StateMut<'info, AuditState>,
                 },
-                "`realloc` needs the data borrow released",
-                "Declare the field `Account<'info, T>`",
+                "its length is the one it is created with",
+                "Give that length as `space = ..`",
             ),
             (
                 // A read hold cannot be created: nothing could write it.
@@ -12172,6 +12251,67 @@ mod instruction_arg_tests {
         // account a second time.
         assert!(!s.contains("fn init_state"), "{s}");
         assert!(!s.contains("fn init_state_with"), "{s}");
+    }
+
+    /// A `StateMut` field with `realloc`: the resize runs before the bound
+    /// accounts are built, with the instruction arguments in scope, and the
+    /// field is built by holding what was resized.
+    #[test]
+    fn a_resized_state_mut_is_sized_before_it_is_held() {
+        let item: TokenStream = quote! {
+            #[derive(Accounts)]
+            #[instruction(room: u16)]
+            pub struct Reserve<'info> {
+                #[account(mut)]
+                pub payer: Signer<'info>,
+
+                #[account(
+                    realloc = 64 + room as usize * 8,
+                    realloc_payer = payer,
+                    realloc_zero = true,
+                )]
+                pub state: StateMut<'info, AuditState>,
+
+                #[account(mut, realloc = 64, realloc_payer = payer, realloc_zero = true)]
+                pub ledger: Account<'info, AuditState>,
+
+                pub system_program: Program<'info, System>,
+            }
+        };
+        let s = expand_for_derive(item).expect("expands").to_string();
+
+        // The resize is a method of the creator value and takes the
+        // instruction arguments its length may name.
+        let creator = s
+            .find("struct __HopperReserveCreator")
+            .expect("the creator value is emitted");
+        assert!(
+            s[creator..].contains("fn __hopper_size_state (& self , room : u16)"),
+            "{s}"
+        );
+        let sized = fn_window(&s, "__hopper_size_state");
+        assert!(sized.contains("safe_realloc_bounded"), "{sized}");
+        assert!(sized.contains("required_len ()"), "{sized}");
+        assert!(sized.contains("zero_appended"), "{sized}");
+
+        // Sized first, then held as an account that was resized.
+        let call = s
+            .find("__hopper_creator . __hopper_size_state (room) ? ;")
+            .expect("bind sizes the account");
+        assert!(
+            s[call..].contains(":: hopper :: prelude :: StateMut :: hold_resized"),
+            "{s}"
+        );
+        assert!(
+            !s[..call].contains(":: hopper :: prelude :: StateMut :: hold_resized"),
+            "{s}"
+        );
+
+        // The handler has nothing to call on an account that is held, and
+        // the field borrowed per access keeps its accessor.
+        assert!(!s.contains("fn realloc_state"), "{s}");
+        assert!(!s.contains("__hopper_bound . realloc_state"), "{s}");
+        assert!(s.contains("fn realloc_ledger (& self)"), "{s}");
     }
 
     /// `init_if_needed` on a `StateMut` field keeps the checks an existing

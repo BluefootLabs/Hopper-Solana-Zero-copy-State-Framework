@@ -223,6 +223,12 @@ pub mod cpi {
     };
 }
 
+/// Instructions built from a program's own handlers: what the functions in
+/// a program's generated `ix` module return, and the keys they take.
+pub mod ix {
+    pub use hopper_runtime::ix::{Built, IxAccounts, IxKeys, Meta};
+}
+
 /// On-chain cryptography and precompile-verification helpers.
 pub mod crypto {
     pub use hopper_runtime::crypto::*;
@@ -460,7 +466,7 @@ pub mod systems {
         default_allocator, fast_entrypoint, hopper_entrypoint, hopper_exact_entrypoint,
         hopper_fast_entrypoint, hopper_lazy_entrypoint, lazy_entrypoint, no_allocator,
         nostd_panic_handler, nostd_runtime, program_entrypoint, AccountProof, BoundedSlice,
-        BoundedString, BoundedVec, ExecutableChecked, ExplainExternal, ExternalBytes,
+        BoundedStr, BoundedString, BoundedVec, ExecutableChecked, ExplainExternal, ExternalBytes,
         ExternalChecked, ExternalExplainSink, ExternalLens, ExternalLensValue, ExternalProof,
         ExternalResolve, HasOneChecked, HopperString, HopperVec, InstructionAccount,
         InstructionView, LayoutChecked, OwnerChecked, RemainingExternalAccounts, RemainingGroup,
@@ -1209,6 +1215,7 @@ pub use hopper_macros_proc::__hopper_source_calls_json;
 #[doc(hidden)]
 pub mod __runtime {
     pub use hopper_runtime::__hopper_field_validation;
+    pub use hopper_runtime::ix;
     pub use hopper_runtime::layout;
     pub use hopper_runtime::layout::AccountFields;
     pub use hopper_runtime::rent;

@@ -18,6 +18,28 @@ dispatchers against live `AccountView` memory without an SBF VM, see
 `hopper-svm` instead; the two harnesses are complementary tiers of the
 same fidelity ladder (host bridge → compiled SBF → devnet).
 
+## Instructions from the program's own builders
+
+`#[hopper::program]` writes a builder for each handler into the program's
+`ix` module. `process_built` runs what one returns, so a test names
+addresses and passes the handler's arguments and assembles no bytes by hand:
+
+```rust,ignore
+use hopper_test::{address, LiteSvmHarness};
+use my_program::{vault_program::ix, DepositKeys};
+
+let id = address(&program_id);
+let (vault, _bump) = DepositKeys::find_vault(&id, &address(&owner));
+let deposit = ix::deposit(&id, DepositKeys { owner: address(&owner), vault }, 500);
+let result = svm.process_built(&deposit, &accounts);
+assert!(result.succeeded());
+```
+
+`address` and `pubkey` convert between a Hopper `Address` and a Solana
+`Pubkey`. `ToInstruction::to_instruction` gives the Solana `Instruction`
+for anything else that takes one. The account order, the flags and the data
+are the ones the builder wrote.
+
 ## Frames and fixtures
 
 Call `capture_logs()` before `process`, then `frames()` for the CPI frame
