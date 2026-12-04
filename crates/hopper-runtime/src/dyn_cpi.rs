@@ -586,6 +586,104 @@ mod tests {
         }
 
         #[test]
+        fn retained_mapping_matches_general_validation_in_meta_order() {
+            let program = Address::from([9u8; 32]);
+            let (_b1, first) = make_account(5, true, true);
+            let (_b2, second) = make_account(6, false, true);
+            let (_b3, alias) = make_account(5, false, false);
+            let views = [&first, &second, &alias];
+
+            // The public deduped API still resolves metas by address.
+            // Compare every three-meta ordering and privilege combination
+            // against it, including host fixtures with different records
+            // for the same key. The first occurrence supplies the info.
+            for a in 0..3 {
+                for b in 0..3 {
+                    for c in 0..3 {
+                        for bits in 0..64u8 {
+                            let mut call: DynCpi<3, 4> = DynCpi::new(&program);
+                            let mut metas = std::vec::Vec::new();
+                            let mut infos: std::vec::Vec<&AccountView<'_>> =
+                                std::vec::Vec::new();
+                            for (position, index) in [a, b, c].into_iter().enumerate() {
+                                let view = views[index];
+                                let writable = bits & (1 << (position * 2)) != 0;
+                                let signer = bits & (2 << (position * 2)) != 0;
+                                call.push_account(view, writable, signer).unwrap();
+                                metas.push(InstructionAccount::new(
+                                    view.address(),
+                                    writable,
+                                    signer,
+                                ));
+                                if !infos.iter().any(|prior| prior.address() == view.address()) {
+                                    infos.push(view);
+                                }
+                            }
+                            let instruction = InstructionView {
+                                program_id: &program,
+                                accounts: &metas,
+                                data: &[],
+                            };
+                            let reference = crate::cpi::invoke_signed_deduped::<3>(
+                                &instruction,
+                                &infos,
+                                &[],
+                            );
+                            assert_eq!(
+                                call.invoke(),
+                                reference,
+                                "meta order {a}/{b}/{c}, flags {bits:06b}",
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        #[test]
+        fn indexed_validation_rechecks_borrows_at_each_invocation() {
+            let program = Address::from([9u8; 32]);
+            let (_b1, account) = make_account(5, false, true);
+            let mut call: DynCpi<2, 4> = DynCpi::new(&program);
+            call.push_account(&account, false, false).unwrap();
+            call.push_account(&account, true, false).unwrap();
+            assert_eq!(call.invoke(), Ok(()));
+
+            // A borrow acquired after insertion must be refused.
+            let held = account.try_borrow().unwrap();
+            assert_eq!(call.invoke(), Err(ProgramError::AccountBorrowFailed));
+            drop(held);
+            assert_eq!(call.invoke(), Ok(()));
+        }
+
+        #[test]
+        fn duplicate_writable_still_precedes_missing_signature() {
+            let program = Address::from([9u8; 32]);
+            let (_b1, unsigned) = make_account(5, false, false);
+            let (_b2, writable) = make_account(6, false, true);
+            let mut call: DynCpi<3, 0> = DynCpi::new(&program);
+            call.push_account(&unsigned, false, true).unwrap();
+            call.push_account(&writable, true, false).unwrap();
+            call.push_account(&writable, true, false).unwrap();
+            assert_eq!(call.invoke(), Err(ProgramError::AccountBorrowFailed));
+        }
+
+        #[test]
+        fn indexed_system_transfer_keeps_order_and_readonly_duplicates() {
+            let system = Address::from([0u8; 32]);
+            let (_b1, source) = make_account(5, true, true);
+            let (_b2, destination) = make_account(6, false, true);
+            let mut call: DynCpi<3, 12> = DynCpi::new(&system);
+            call.push_account(&source, true, true).unwrap();
+            call.push_account(&destination, true, false).unwrap();
+            call.push_account(&source, false, false).unwrap();
+            call.push_data(&2u32.to_le_bytes()).unwrap();
+            call.push_u64_le(1).unwrap();
+            assert_eq!(call.invoke(), Ok(()));
+            assert_eq!((source.lamports(), destination.lamports()), (0, 2));
+        }
+
+        #[test]
         fn wide_dyn_cpi_exceeds_legacy_64_account_ceiling() {
             let program = Address::from([9u8; 32]);
             // 65 distinct accounts, one past the pre-SIMD-0339 static
