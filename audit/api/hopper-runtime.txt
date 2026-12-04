@@ -27,6 +27,7 @@ const hopper_runtime::HopperBehavior::WRITES: &'static [hopper_runtime::Behavior
 const hopper_runtime::InterfaceSpec::IDS: &'static [hopper_runtime::Address]
 const hopper_runtime::LayoutContract::DISC: u8
 const hopper_runtime::LayoutContract::EXTENSION_OFFSET: core::option::Option<usize> = None
+const hopper_runtime::LayoutContract::HEADER_IDENTITY: bool = false
 const hopper_runtime::LayoutContract::LAYOUT_ID: [u8; 8]
 const hopper_runtime::LayoutContract::RESERVED_BYTES: usize = 0
 const hopper_runtime::LayoutContract::SCHEMA_EPOCH: u32 = DEFAULT_SCHEMA_EPOCH
@@ -2487,6 +2488,8 @@ pub const hopper_runtime::address::MAX_SEEDS: usize = 16usize
 pub const hopper_runtime::address::MAX_SEED_LEN: usize = 32usize
 pub const hopper_runtime::address::PDA_MARKER: &[u8; 21] = b"ProgramDerivedAddress"
 pub const hopper_runtime::compact::COMPACT_BODY_OFFSET: usize = 1usize
+pub const hopper_runtime::cpi::FORWARD_SIGNER: u8 = 2u8
+pub const hopper_runtime::cpi::FORWARD_WRITABLE: u8 = 1u8
 pub const hopper_runtime::cpi::MAX_CPI_ACCOUNTS: usize = 255usize
 pub const hopper_runtime::cpi::MAX_RETURN_DATA: usize = 1_024usize
 pub const hopper_runtime::cpi::MAX_STATIC_CPI_ACCOUNTS: usize = 64usize
@@ -3112,6 +3115,8 @@ pub fn hopper_runtime::check_compute_units(minimum: u64) -> hopper_runtime::Prog
 pub fn hopper_runtime::compute::check_compute_units(minimum: u64) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::compute::remaining_compute_units() -> u64
 pub fn hopper_runtime::compute::require_compute_units(minimum: u64) -> core::result::Result<u64, hopper_runtime::ProgramError>
+pub fn hopper_runtime::cpi::forward<const MAX_ACCOUNTS: usize>(program_id: &hopper_runtime::Address, accounts: &[hopper_runtime::AccountView<'_>], data: &[u8]) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::cpi::forward_with_flags<const MAX_ACCOUNTS: usize>(program_id: &hopper_runtime::Address, accounts: &[hopper_runtime::AccountView<'_>], flags: &[u8], data: &[u8], signers_seeds: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::cpi::invoke<const ACCOUNTS: usize>(instruction: &hopper_runtime::InstructionView<'_, '_, '_, '_>, account_views: &[&hopper_runtime::AccountView<'_>; ACCOUNTS]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::cpi::invoke_borrow_checked<const ACCOUNTS: usize>(instruction: &hopper_runtime::InstructionView<'_, '_, '_, '_>, account_views: &[&hopper_runtime::AccountView<'_>; ACCOUNTS]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::cpi::invoke_checked<const ACCOUNTS: usize>(instruction: &hopper_runtime::InstructionView<'_, '_, '_, '_>, account_views: &[&hopper_runtime::AccountView<'_>; ACCOUNTS]) -> hopper_runtime::ProgramResult

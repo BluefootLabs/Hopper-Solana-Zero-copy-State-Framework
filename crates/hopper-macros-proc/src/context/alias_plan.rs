@@ -1,9 +1,12 @@
 //! Compile cross-context alias checks from rebased mutable-role summaries.
 
-use super::{composite_spec_ty, fixed_role_address, option_inner_type, ContextField};
+use super::{
+    classify_wrapper, composite_spec_ty, fixed_role_address, option_inner_type,
+    skips_layout_validation, ContextField, WrapperKind,
+};
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use syn::{Ident, Result};
+use syn::{Ident, Result, Type};
 
 pub(super) fn writable_leaf(field: &ContextField) -> bool {
     !field.attr.composite
@@ -13,32 +16,94 @@ pub(super) fn writable_leaf(field: &ContextField) -> bool {
             || field.attr.epoch_migrate)
 }
 
-/// Each leaf records its local slot, optionality, fixed address (if proven)
-/// and explicitly declared duplicate target. An enclosing context rebases
+/// The layout whose exact header check admits this role, when that check is
+/// all its validator does to the account data.
+///
+/// A role that is created, zeroed, migrated or healed while the context
+/// binds has no such layout: its data is not yet, or not only, what the
+/// header check of its type accepts. Neither has a role without a Hopper
+/// layout. The field validator reports which branch it took, and
+/// `expand_inner` refuses to expand if the two ever disagree.
+pub(super) fn layout_witness(field: &ContextField) -> Option<Type> {
+    let attr = &field.attr;
+    if attr.composite
+        || attr.init
+        || attr.init_if_needed
+        || attr.zero
+        || attr.migrate.is_some()
+        || attr.epoch_migrate
+    {
+        return None;
+    }
+    let effective = option_inner_type(&field.ty).unwrap_or(&field.ty);
+    match classify_wrapper(effective) {
+        Some(WrapperKind::Account { inner, .. }) => Some(inner),
+        Some(_) => None,
+        None if skips_layout_validation(effective) => None,
+        None => Some(effective.clone()),
+    }
+}
+
+/// The compile-time conditions under which two roles can still be one
+/// account. Each is a `bool` constant expression, and the alias comparison
+/// is emitted behind their conjunction. An empty list means nothing is
+/// known and the comparison is unconditional.
+///
+/// Two fixed addresses can alias only when they are equal. Two layouts
+/// with the default header check can alias only when their identities are
+/// equal. Types spelled the same are the same type and need no test.
+pub(super) fn may_alias_conditions(left: &ContextField, right: &ContextField) -> Vec<TokenStream> {
+    let mut conditions = Vec::new();
+    if let (Some(left), Some(right)) = (fixed_role_address(left), fixed_role_address(right)) {
+        conditions.push(super::const_address_equality(&left, &right));
+    }
+    if let (Some(left), Some(right)) = (layout_witness(left), layout_witness(right)) {
+        if quote!(#left).to_string() != quote!(#right).to_string() {
+            conditions.push(quote! {
+                const {
+                    !::hopper::__runtime::layout::layouts_never_alias::<#left, #right>()
+                }
+            });
+        }
+    }
+    conditions
+}
+
+/// Each leaf records its local slot, optionality, fixed address (if proven),
+/// explicitly declared duplicate target and header identity (if checked). An enclosing context rebases
 /// these descriptors during const evaluation; they are not read at runtime.
 pub(super) fn leaf_summary(fields: &[ContextField], offsets: &[TokenStream]) -> TokenStream {
-    let roles = fields.iter().filter(|field| writable_leaf(field)).map(|field| {
-        let slot = &offsets[field.index];
-        let optional = option_inner_type(&field.ty).is_some();
-        let address = match fixed_role_address(field) {
-            // The validator's own base generic is not in scope here.
-            Some(expr) if !expr.to_string().contains("__HOPPER_BASE") => {
-                quote! { ::core::option::Option::Some((#expr).to_bytes()) }
-            }
-            _ => quote! { ::core::option::Option::None },
-        };
-        let duplicate = field.attr.dup.as_ref().and_then(|target| {
-            fields.iter().find(|other| &other.name == target)
+    let roles = fields
+        .iter()
+        .filter(|field| writable_leaf(field))
+        .map(|field| {
+            let slot = &offsets[field.index];
+            let optional = option_inner_type(&field.ty).is_some();
+            let address = match fixed_role_address(field) {
+                // The validator's own base generic is not in scope here.
+                Some(expr) if !expr.to_string().contains("__HOPPER_BASE") => {
+                    quote! { ::core::option::Option::Some((#expr).to_bytes()) }
+                }
+                _ => quote! { ::core::option::Option::None },
+            };
+            let duplicate = field
+                .attr
+                .dup
+                .as_ref()
+                .and_then(|target| fields.iter().find(|other| &other.name == target));
+            let duplicate = match duplicate {
+                Some(other) => {
+                    let target = &offsets[other.index];
+                    quote! { ::core::option::Option::Some(#target) }
+                }
+                None => quote! { ::core::option::Option::None },
+            };
+            let identity = match layout_witness(field) {
+                Some(layout) => quote! { ::hopper::__runtime::layout::alias_identity::<#layout>() },
+                None => quote! { ::core::option::Option::None },
+            };
+            quote! { (#slot, #optional, #address, #duplicate, #identity) }
         });
-        let duplicate = match duplicate {
-            Some(other) => {
-                let target = &offsets[other.index];
-                quote! { ::core::option::Option::Some(#target) }
-            }
-            None => quote! { ::core::option::Option::None },
-        };
-        quote! { (#slot, #optional, #address, #duplicate) }
-    });
     quote! {
         #[doc(hidden)]
         #[allow(dead_code, clippy::type_complexity)]
@@ -47,6 +112,7 @@ pub(super) fn leaf_summary(fields: &[ContextField], offsets: &[TokenStream]) -> 
             bool,
             ::core::option::Option<[u8; 32]>,
             ::core::option::Option<usize>,
+            ::core::option::Option<(u8, u8, [u8; 8])>,
         )] = &[#(#roles),*];
     }
 }
@@ -82,6 +148,7 @@ pub(super) fn cross_validator(
                 bool,
                 ::core::option::Option<[u8; 32]>,
                 ::core::option::Option<usize>,
+                ::core::option::Option<(u8, u8, [u8; 8])>,
             );
             type #group_ty = (usize, &'static [#role_ty]);
             // Third member is the optional slot whose presence matters,
@@ -123,11 +190,19 @@ pub(super) fn cross_validator(
                                     ::core::option::Option::Some(slot) => right_base + slot == a,
                                     ::core::option::Option::None => false,
                                 };
+                                // Unequal fixed addresses, or header
+                                // identities no account satisfies together.
                                 let disjoint = match (left.2, right.2) {
                                     (
                                         ::core::option::Option::Some(a),
                                         ::core::option::Option::Some(b),
                                     ) => !same_address(&a, &b),
+                                    _ => false,
+                                } || match (left.4, right.4) {
+                                    (
+                                        ::core::option::Option::Some(a),
+                                        ::core::option::Option::Some(b),
+                                    ) => ::hopper::__runtime::layout::identities_differ(&a, &b),
                                     _ => false,
                                 };
                                 if !declared && !disjoint {

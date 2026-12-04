@@ -1454,12 +1454,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 } else {
                     None
                 };
-                let equality = match (fixed_role_address(left), fixed_role_address(right)) {
-                    (Some(left), Some(right)) => Some(const_address_equality(&left, &right)),
-                    _ => None,
-                };
-                if optional_slot.is_some() || equality.is_some() {
-                    specialized_pairs.push((a, b, optional_slot, equality));
+                let may_alias = alias_plan::may_alias_conditions(left, right);
+                if optional_slot.is_some() || !may_alias.is_empty() {
+                    specialized_pairs.push((a, b, optional_slot, may_alias));
                 } else {
                     pairs.push(quote! { (#a, #b) });
                 }
@@ -1487,43 +1484,47 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         );
     }
     if !specialized_distinct_pairs.is_empty() {
-        let checks = specialized_distinct_pairs.iter().map(|(a, b, optional_slot, equality)| {
-            let compare = if let Some(optional_slot) = optional_slot {
-                // A successful record comparison already proves
-                // distinctness. On failure, a single presence check
-                // distinguishes a real alias from absent optionals.
-                quote! {
-                    if let ::core::result::Result::Err(__hopper_alias_error) =
-                        ctx.require_distinct_pair(#a, #b)
-                    {
-                        match ctx.account(#optional_slot) {
-                            ::core::result::Result::Ok(__hopper_optional)
-                                if __hopper_optional.address() != ctx.program_id() =>
-                            {
-                                return ::core::result::Result::Err(__hopper_alias_error);
+        let checks = specialized_distinct_pairs
+            .iter()
+            .map(|(a, b, optional_slot, may_alias)| {
+                let compare = if let Some(optional_slot) = optional_slot {
+                    // A successful record comparison already proves
+                    // distinctness. On failure, a single presence check
+                    // distinguishes a real alias from absent optionals.
+                    quote! {
+                        if let ::core::result::Result::Err(__hopper_alias_error) =
+                            ctx.require_distinct_pair(#a, #b)
+                        {
+                            match ctx.account(#optional_slot) {
+                                ::core::result::Result::Ok(__hopper_optional)
+                                    if __hopper_optional.address() != ctx.program_id() =>
+                                {
+                                    return ::core::result::Result::Err(__hopper_alias_error);
+                                }
+                                _ => {}
                             }
-                            _ => {}
                         }
                     }
+                } else {
+                    quote! { ctx.require_distinct_pair(#a, #b)?; }
+                };
+                if may_alias.is_empty() {
+                    compare
+                } else {
+                    // Unequal pinned addresses, or layouts whose header checks
+                    // no account passes together, prove the accepted accounts
+                    // distinct. The guard stays when every condition holds.
+                    quote! { if #(#may_alias)&&* { #compare } }
                 }
-            } else {
-                quote! { ctx.require_distinct_pair(#a, #b)?; }
-            };
-            if let Some(equality) = equality {
-                // Unequal pinned addresses prove the accepted accounts
-                // are distinct. Equal addresses retain the ordinary guard.
-                quote! { if #equality { #compare } }
-            } else {
-                compare
-            }
-        });
+            });
         let distinct_stmt = quote! { #(#checks)* };
         validation_stmts.push(distinct_stmt.clone());
         bind_validation_stmts.push(distinct_stmt);
         check_descriptions.push(
-            "mutable roles with specialized address or presence checks must be distinct unless \
-             a `dup` declaration names the alias; unequal fixed addresses prove distinctness, \
-             and omitted optionals and program-id fillers are absent"
+            "mutable roles with specialized address, layout or presence checks must be distinct \
+             unless a `dup` declaration names the alias; unequal fixed addresses and distinct \
+             checked layouts prove distinctness, and omitted optionals and program-id fillers \
+             are absent"
                 .to_string(),
         );
     }
@@ -1535,7 +1536,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         bind_validation_stmts.push(cross_check);
         check_descriptions.push(
             "mutable roles in different composite groups must be distinct unless a declared \
-             duplicate names the same role; fixed unequal addresses need no comparison"
+             duplicate names the same role; fixed unequal addresses and distinct checked \
+             layouts need no comparison"
                 .to_string(),
         );
     }
@@ -1924,6 +1926,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         // (including `zero`) assume the account already exists. The same
         // reasoning applies when the field is typed as `InitAccount<T>`.
         let is_init_field = cf.attr.init || wrapper_is_init;
+        // Set only where the exact header check is emitted, and compared
+        // with the alias plan's own reading of the field below.
+        let mut exact_header_check = false;
         if has_layout && cf.attr.init_if_needed && !is_init_field {
             let field_ty = layout_ty.as_ref().unwrap_or(&cf.ty);
             let owner_check = if !owner_any.is_empty() {
@@ -2071,6 +2076,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     }
                 }
             } else {
+                exact_header_check = true;
                 quote! { ctx.account(#slot)?.check_loadable::<#field_ty>()?; }
             };
             field_checks.push(quote! {
@@ -2146,6 +2152,16 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     idx, field_name
                 ));
             }
+        }
+        // The alias plan drops a comparison between two roles only when
+        // each runs the exact header check. It decides that from the field
+        // alone, before this validator is built, so hold the two together.
+        if exact_header_check != alias_plan::layout_witness(cf).is_some() {
+            return Err(syn::Error::new_spanned(
+                &cf.name,
+                "internal: the alias plan and the field validator disagree on whether this \
+                 role runs the exact layout header check. Please report this declaration",
+            ));
         }
 
         // -- Stage 3.5: lazy migration at bind (`migrate(from = Old, with = f)`) --
@@ -12645,6 +12661,95 @@ mod instruction_arg_tests {
         .to_string();
         assert!(!expanded.contains("let mut equal"), "{expanded}");
         assert!(expanded.contains("require_distinct_pair"), "{expanded}");
+    }
+
+    /// Two writable roles typed with different layouts keep their alias
+    /// comparison only behind a compile-time test of the two header
+    /// identities. Roles spelled with one type are compared as before.
+    #[test]
+    fn distinct_layouts_put_the_alias_comparison_behind_a_const_test() {
+        let expanded = expand_for_derive(quote! {
+            #[derive(Accounts)]
+            pub struct Typed<'info> {
+                #[account(mut)]
+                pub vault: Account<'info, Vault>,
+                #[account(mut)]
+                pub ledger: Account<'info, Ledger>,
+                #[account(mut)]
+                pub other: Account<'info, Vault>,
+            }
+        })
+        .unwrap()
+        .to_string();
+        let compact: String = expanded.chars().filter(|c| !c.is_whitespace()).collect();
+        assert!(
+            compact.contains(
+                "ifconst{!::hopper::__runtime::layout::layouts_never_alias::<Vault,Ledger>()}\
+                 {ctx.require_distinct_pair(__HOPPER_BASE+0usize,__HOPPER_BASE+1usize)?;}"
+            ),
+            "{compact}"
+        );
+        assert!(
+            compact.contains(
+                "ifconst{!::hopper::__runtime::layout::layouts_never_alias::<Ledger,Vault>()}\
+                 {ctx.require_distinct_pair(__HOPPER_BASE+1usize,__HOPPER_BASE+2usize)?;}"
+            ),
+            "{compact}"
+        );
+        assert!(
+            compact
+                .contains("ctx.require_distinct_pair(__HOPPER_BASE+0usize,__HOPPER_BASE+2usize)?;"),
+            "two roles of one type are compared unconditionally: {compact}"
+        );
+        assert_eq!(
+            compact.matches("layouts_never_alias").count(),
+            2,
+            "{compact}"
+        );
+        // Each role hands its identity to an enclosing context's plan.
+        assert_eq!(
+            compact
+                .matches("::hopper::__runtime::layout::alias_identity::<")
+                .count(),
+            3,
+            "{compact}"
+        );
+    }
+
+    /// A role that does not run the exact header check proves nothing: an
+    /// account still to be stamped, and one with no Hopper layout.
+    #[test]
+    fn roles_without_the_exact_header_check_keep_the_alias_comparison() {
+        let expanded = expand_for_derive(quote! {
+            #[derive(Accounts)]
+            pub struct Unproved<'info> {
+                #[account(mut)]
+                pub vault: Account<'info, Vault>,
+                #[account(mut, zero)]
+                pub fresh: Account<'info, Ledger>,
+                #[account(mut)]
+                pub raw: UncheckedAccount<'info>,
+            }
+        })
+        .unwrap()
+        .to_string();
+        let compact: String = expanded.chars().filter(|c| !c.is_whitespace()).collect();
+        assert!(!compact.contains("layouts_never_alias"), "{compact}");
+        assert!(
+            compact.contains(
+                "ctx.require_distinct_slots(&[(__HOPPER_BASE+0usize,__HOPPER_BASE+1usize),\
+                 (__HOPPER_BASE+0usize,__HOPPER_BASE+2usize),\
+                 (__HOPPER_BASE+1usize,__HOPPER_BASE+2usize)])?;"
+            ),
+            "{compact}"
+        );
+        assert_eq!(
+            compact
+                .matches("::hopper::__runtime::layout::alias_identity::<")
+                .count(),
+            1,
+            "only the plain typed role has an identity: {compact}"
+        );
     }
 
     /// The load-bearing guarantee: EVERY check attached to an optional

@@ -1,0 +1,16 @@
+[package]
+name = "hopper-route-legs-venue"
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "The program every route leg calls in the route-leg measurement: one tally account."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+hopper = { workspace = true }
+
+[lints]
+workspace = true

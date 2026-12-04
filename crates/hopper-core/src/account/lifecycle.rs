@@ -72,6 +72,23 @@ pub fn safe_close_unchecked(
     account: &AccountView<'_>,
     destination: &AccountView<'_>,
 ) -> ProgramResult {
+    close_into(account, destination, false)
+}
+
+/// Drain `account` into `destination`, zero its data and, when `sentinel`
+/// is set, mark byte 0 with [`CLOSE_SENTINEL`].
+///
+/// The account is borrowed exclusively once, for the whole close. A borrow
+/// that is already out fails here, before a lamport moves, and the zeroing
+/// and the sentinel are written through that one borrow. An account's
+/// balance is not part of its data borrow, so the lamports move while it is
+/// held.
+#[inline(always)]
+fn close_into(
+    account: &AccountView<'_>,
+    destination: &AccountView<'_>,
+    sentinel: bool,
+) -> ProgramResult {
     // A destination aliasing the closed account would credit the lamports to
     // an account that is drained in the same call: the balance is silently
     // destroyed inside program scope, and the transaction only fails later at
@@ -81,17 +98,19 @@ pub fn safe_close_unchecked(
         return Err(ProgramError::InvalidArgument);
     }
 
-    // Fail before moving lamports if outstanding data borrows would prevent
-    // zeroing the closed account.
-    drop(account.try_borrow_mut()?);
-
+    let mut data = account.try_borrow_mut()?;
     move_all_lamports(account, destination)?;
 
     // Zero account data even when the source has no lamports; closing is a data
     // lifecycle transition, not only a balance transfer.
-    let mut data = account.try_borrow_mut()?;
     zero_init(&mut data);
-
+    if sentinel {
+        // The sentinel keeps a closed account from being revived as live
+        // state within the transaction.
+        if let Some(first) = data.first_mut() {
+            *first = CLOSE_SENTINEL;
+        }
+    }
     Ok(())
 }
 
@@ -102,8 +121,10 @@ pub fn safe_close_with_sentinel(
     destination: &AccountView<'_>,
     program_id: &Address,
 ) -> ProgramResult {
-    safe_close(account, destination, program_id)?;
-    write_close_sentinel(account)
+    check_writable(account)?;
+    check_owner(account, program_id)?;
+    check_writable(destination)?;
+    close_into(account, destination, true)
 }
 
 /// Explicitly unchecked sentinel close variant.
@@ -112,18 +133,7 @@ pub fn safe_close_with_sentinel_unchecked(
     account: &AccountView<'_>,
     destination: &AccountView<'_>,
 ) -> ProgramResult {
-    safe_close_unchecked(account, destination)?;
-    write_close_sentinel(account)
-}
-
-#[inline]
-fn write_close_sentinel(account: &AccountView<'_>) -> ProgramResult {
-    // Write sentinel to prevent revival.
-    let mut data = account.try_borrow_mut()?;
-    if !data.is_empty() {
-        data[0] = CLOSE_SENTINEL;
-    }
-    Ok(())
+    close_into(account, destination, true)
 }
 
 /// Reallocate a program-owned account to a new size.

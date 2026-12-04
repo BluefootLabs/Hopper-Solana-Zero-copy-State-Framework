@@ -1,0 +1,16 @@
+[package]
+name = "treasury-hopper"
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "The framework-comparison multisig treasury on Hopper: ten instructions over three account types that store their own seeds."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+hopper = { workspace = true, features = ["proc-macros"] }
+
+[lints]
+workspace = true

@@ -9,7 +9,10 @@
 //!   decided account count (fanout fee routers, batch settlement
 //!   cranks).
 //! - Forwarders that pass through the caller's remaining accounts
-//!   after splicing in a known prefix.
+//!   after splicing in a known prefix. A relay that passes a run of
+//!   accounts through unchanged is cheaper with
+//!   [`cpi::forward`](crate::cpi::forward), which does one pass and keeps
+//!   no deduplicated set.
 //! - Generic instruction builders that construct the data buffer
 //!   byte-by-byte from user input (priority-fee overrides, optional
 //!   bump seeds) and do not know the final length until build time.

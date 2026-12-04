@@ -1,0 +1,572 @@
+//! The framework-comparison multisig treasury: ten instructions, three
+//! account types.
+//!
+//! The flow, the accounts, their order and writability, and the amounts
+//! are the ones pina's verifier runs for its `treasury` case, so the
+//! compute printed here reads next to pina's published treasury table.
+//! This suite also checks the stored state after every step and what the
+//! program refuses.
+use mollusk_svm::{
+    program::{keyed_account_for_system_program, loader_keys::LOADER_V3},
+    result::InstructionResult,
+    Mollusk,
+};
+use solana_account::Account;
+use solana_instruction::{AccountMeta, Instruction};
+use solana_instruction_error::InstructionError;
+use solana_pubkey::Pubkey;
+
+/// The program id pina's treasury fixtures declare.
+const PROGRAM: Pubkey = Pubkey::from_str_const("8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC");
+const SYSTEM: Pubkey = Pubkey::new_from_array([0; 32]);
+const ADMIN: Pubkey = Pubkey::new_from_array([1; 32]);
+const GUARDIAN: Pubkey = Pubkey::new_from_array([2; 32]);
+const NEW_GUARDIAN: Pubkey = Pubkey::new_from_array([3; 32]);
+const MEMBER_ONE: Pubkey = Pubkey::new_from_array([4; 32]);
+const MEMBER_TWO: Pubkey = Pubkey::new_from_array([5; 32]);
+const RECIPIENT: Pubkey = Pubkey::new_from_array([6; 32]);
+
+// Field offsets. Every account starts with a 16-byte header and ends with
+// its stored seeds and bump.
+const TREASURY_LEN: usize = 16 + 3 + 32 + 8 + 8 + 32 + 1;
+const MEMBER_LEN: usize = 16 + 2 + 8 + 8 + 64 + 1;
+const PROPOSAL_LEN: usize = 16 + 2 + 32 + 32 + 8 + 32 + 32 + 8 + 1;
+
+fn wallet(lamports: u64) -> Account {
+    Account::new(lamports, 0, &SYSTEM)
+}
+
+fn word(account: &Account, at: usize) -> u64 {
+    u64::from_le_bytes(account.data[at..at + 8].try_into().unwrap())
+}
+
+fn account(result: &InstructionResult, key: &Pubkey) -> Account {
+    result
+        .resulting_accounts
+        .iter()
+        .find(|(candidate, _)| candidate == key)
+        .map(|(_, account)| account.clone())
+        .unwrap()
+}
+
+/// A signer or a plain account, writable or not.
+fn meta(key: Pubkey, signer: bool, writable: bool) -> AccountMeta {
+    if writable {
+        AccountMeta::new(key, signer)
+    } else {
+        AccountMeta::new_readonly(key, signer)
+    }
+}
+
+struct Treasury {
+    svm: Mollusk,
+    elf_len: usize,
+    treasury: (Pubkey, u8),
+    member_one: (Pubkey, u8),
+    member_two: (Pubkey, u8),
+    proposal: (Pubkey, u8),
+}
+
+impl Treasury {
+    fn new() -> Self {
+        let var = "HOPPER_TREASURY_FIXTURE_SBF";
+        let elf =
+            std::fs::read(std::env::var(var).unwrap_or_else(|_| panic!("set {var}"))).unwrap();
+        let mut svm = Mollusk::default();
+        svm.add_program_with_loader_and_elf(&PROGRAM, &LOADER_V3, &elf);
+        let treasury = Pubkey::find_program_address(&[b"treasury", ADMIN.as_ref()], &PROGRAM);
+        let member = |wallet: &Pubkey| {
+            Pubkey::find_program_address(
+                &[b"member", treasury.0.as_ref(), wallet.as_ref()],
+                &PROGRAM,
+            )
+        };
+        let proposal = Pubkey::find_program_address(
+            &[b"proposal", treasury.0.as_ref(), &0u64.to_le_bytes()],
+            &PROGRAM,
+        );
+        Self {
+            svm,
+            elf_len: elf.len(),
+            treasury,
+            member_one: member(&MEMBER_ONE),
+            member_two: member(&MEMBER_TWO),
+            proposal,
+        }
+    }
+
+    /// Run one instruction. Each account is `(key, signer, writable, state)`.
+    fn run(&self, data: &[u8], accounts: &[(Pubkey, bool, bool, Account)]) -> InstructionResult {
+        let metas = accounts
+            .iter()
+            .map(|(key, signer, writable, _)| meta(*key, *signer, *writable))
+            .collect();
+        let states: Vec<(Pubkey, Account)> = accounts
+            .iter()
+            .map(|(key, _, _, state)| (*key, state.clone()))
+            .collect();
+        self.svm
+            .process_instruction(&Instruction::new_with_bytes(PROGRAM, data, metas), &states)
+    }
+
+    fn system(&self) -> (Pubkey, bool, bool, Account) {
+        let (key, account) = keyed_account_for_system_program();
+        (key, false, false, account)
+    }
+}
+
+/// Everything the flow leaves behind, for the refusal tests to start from.
+struct Flow {
+    admin: Account,
+    treasury: Account,
+    member_one: Account,
+    member_two: Account,
+    proposal: Account,
+}
+
+/// Run the published flow through `approve_proposal`, checking state as it
+/// goes, and return the compute of each measured step.
+fn run_to_approval(t: &Treasury) -> (Flow, Vec<(&'static str, u64)>) {
+    let mut steps = Vec::new();
+    let (treasury_key, treasury_bump) = t.treasury;
+
+    // init_treasury(threshold = 1, guardian, bump)
+    let mut data = vec![0, 1];
+    data.extend_from_slice(GUARDIAN.as_ref());
+    data.push(treasury_bump);
+    let result = t.run(
+        &data,
+        &[
+            (ADMIN, true, true, wallet(5_000_000_000)),
+            (treasury_key, false, true, Account::default()),
+            t.system(),
+        ],
+    );
+    assert_eq!(result.raw_result, Ok(()));
+    steps.push(("init_treasury", result.compute_units_consumed));
+    let mut admin = account(&result, &ADMIN);
+    let mut treasury = account(&result, &treasury_key);
+    assert_eq!(treasury.owner, PROGRAM);
+    assert_eq!(treasury.data.len(), TREASURY_LEN);
+    assert_eq!(&treasury.data[16..19], &[0, 0, 1]);
+    assert_eq!(&treasury.data[19..51], GUARDIAN.as_ref());
+    assert_eq!(&treasury.data[67..99], ADMIN.as_ref());
+    assert_eq!(treasury.data[99], treasury_bump);
+
+    // set_guardian(new_guardian)
+    let mut data = vec![1];
+    data.extend_from_slice(NEW_GUARDIAN.as_ref());
+    let result = t.run(
+        &data,
+        &[
+            (ADMIN, true, false, admin.clone()),
+            (treasury_key, false, true, treasury),
+        ],
+    );
+    assert_eq!(result.raw_result, Ok(()));
+    steps.push(("set_guardian", result.compute_units_consumed));
+    treasury = account(&result, &treasury_key);
+    assert_eq!(&treasury.data[19..51], NEW_GUARDIAN.as_ref());
+
+    // set_paused(1) by the new guardian, measured, then set_paused(0).
+    for (paused, measured) in [(1, true), (0, false)] {
+        let result = t.run(
+            &[2, paused],
+            &[
+                (NEW_GUARDIAN, true, false, wallet(1_000_000)),
+                (treasury_key, false, true, treasury),
+            ],
+        );
+        assert_eq!(result.raw_result, Ok(()));
+        if measured {
+            steps.push(("set_paused", result.compute_units_consumed));
+        }
+        treasury = account(&result, &treasury_key);
+        assert_eq!(treasury.data[16], paused);
+    }
+
+    // deposit(1_000_000)
+    let mut data = vec![3];
+    data.extend_from_slice(&1_000_000u64.to_le_bytes());
+    let before = treasury.lamports;
+    let result = t.run(
+        &data,
+        &[
+            (ADMIN, true, true, admin),
+            (treasury_key, false, true, treasury),
+            t.system(),
+        ],
+    );
+    assert_eq!(result.raw_result, Ok(()));
+    steps.push(("deposit", result.compute_units_consumed));
+    admin = account(&result, &ADMIN);
+    treasury = account(&result, &treasury_key);
+    assert_eq!(treasury.lamports, before + 1_000_000);
+    assert_eq!(word(&treasury, 59), 1_000_000);
+
+    // add_member(member one: role 3, limit 1_000_000), measured, then
+    // add_member(member two: role 1, limit 500_000).
+    let mut members = Vec::new();
+    for (wallet_key, funds, (member_key, bump), role, limit, measured) in [
+        (
+            MEMBER_ONE,
+            1_000_000_000,
+            t.member_one,
+            3u8,
+            1_000_000u64,
+            true,
+        ),
+        (MEMBER_TWO, 1_000_000, t.member_two, 1, 500_000, false),
+    ] {
+        let mut data = vec![4, role];
+        data.extend_from_slice(&limit.to_le_bytes());
+        data.push(bump);
+        let result = t.run(
+            &data,
+            &[
+                (ADMIN, true, true, admin),
+                (treasury_key, false, true, treasury),
+                (wallet_key, false, false, wallet(funds)),
+                (member_key, false, true, Account::default()),
+                t.system(),
+            ],
+        );
+        assert_eq!(result.raw_result, Ok(()));
+        if measured {
+            steps.push(("add_member", result.compute_units_consumed));
+        }
+        admin = account(&result, &ADMIN);
+        treasury = account(&result, &treasury_key);
+        let member = account(&result, &member_key);
+        assert_eq!(member.data.len(), MEMBER_LEN);
+        assert_eq!(&member.data[16..18], &[role, 1]);
+        assert_eq!((word(&member, 18), word(&member, 26)), (0, limit));
+        assert_eq!(&member.data[34..66], treasury_key.as_ref());
+        assert_eq!(&member.data[66..98], wallet_key.as_ref());
+        assert_eq!(member.data[98], bump);
+        members.push(member);
+    }
+    assert_eq!(treasury.data[17], 2);
+    let member_two = members.pop().unwrap();
+    let mut member_one = members.pop().unwrap();
+
+    // update_member(member one: role 3, limit 2_000_000, active)
+    let mut data = vec![5, 3];
+    data.extend_from_slice(&2_000_000u64.to_le_bytes());
+    data.push(1);
+    let result = t.run(
+        &data,
+        &[
+            (ADMIN, true, false, admin.clone()),
+            (treasury_key, false, false, treasury.clone()),
+            (t.member_one.0, false, true, member_one),
+        ],
+    );
+    assert_eq!(result.raw_result, Ok(()));
+    steps.push(("update_member", result.compute_units_consumed));
+    member_one = account(&result, &t.member_one.0);
+    assert_eq!(word(&member_one, 26), 2_000_000);
+
+    // create_proposal(250_000, bump) by member one
+    let mut data = vec![7];
+    data.extend_from_slice(&250_000u64.to_le_bytes());
+    data.push(t.proposal.1);
+    let result = t.run(
+        &data,
+        &[
+            (MEMBER_ONE, true, true, wallet(1_000_000_000)),
+            (treasury_key, false, true, treasury),
+            (t.member_one.0, false, false, member_one.clone()),
+            (RECIPIENT, false, false, wallet(1_000_000)),
+            (t.proposal.0, false, true, Account::default()),
+            t.system(),
+        ],
+    );
+    assert_eq!(result.raw_result, Ok(()));
+    steps.push(("create_proposal", result.compute_units_consumed));
+    treasury = account(&result, &treasury_key);
+    let mut proposal = account(&result, &t.proposal.0);
+    assert_eq!(word(&treasury, 51), 1);
+    assert_eq!(proposal.data.len(), PROPOSAL_LEN);
+    assert_eq!(&proposal.data[16..18], &[0, 0]);
+    assert_eq!(&proposal.data[18..50], MEMBER_ONE.as_ref());
+    assert_eq!(&proposal.data[50..82], RECIPIENT.as_ref());
+    assert_eq!(word(&proposal, 82), 250_000);
+    assert_eq!(&proposal.data[122..154], treasury_key.as_ref());
+    assert_eq!(word(&proposal, 154), 0);
+    assert_eq!(proposal.data[162], t.proposal.1);
+
+    // approve_proposal by member two
+    let result = t.run(
+        &[8],
+        &[
+            (MEMBER_TWO, true, false, wallet(1_000_000)),
+            (treasury_key, false, false, treasury.clone()),
+            (t.member_two.0, false, false, member_two.clone()),
+            (t.proposal.0, false, true, proposal),
+        ],
+    );
+    assert_eq!(result.raw_result, Ok(()));
+    steps.push(("approve_proposal", result.compute_units_consumed));
+    proposal = account(&result, &t.proposal.0);
+    assert_eq!(proposal.data[17], 1);
+    assert_eq!(&proposal.data[90..122], MEMBER_TWO.as_ref());
+
+    (
+        Flow {
+            admin,
+            treasury,
+            member_one,
+            member_two,
+            proposal,
+        },
+        steps,
+    )
+}
+
+fn execute(t: &Treasury, flow: &Flow) -> InstructionResult {
+    t.run(
+        &[9],
+        &[
+            (MEMBER_ONE, true, false, wallet(1_000_000)),
+            (t.treasury.0, false, true, flow.treasury.clone()),
+            (t.member_one.0, false, true, flow.member_one.clone()),
+            (t.proposal.0, false, true, flow.proposal.clone()),
+            (RECIPIENT, false, true, wallet(1_000_000)),
+        ],
+    )
+}
+
+#[test]
+#[ignore = "requires the compiled treasury fixture"]
+fn the_treasury_runs_the_published_flow() {
+    let t = Treasury::new();
+    let (flow, mut steps) = run_to_approval(&t);
+
+    // execute_proposal by member one
+    let result = execute(&t, &flow);
+    assert_eq!(result.raw_result, Ok(()));
+    steps.push(("execute_proposal", result.compute_units_consumed));
+    let treasury = account(&result, &t.treasury.0);
+    assert_eq!(treasury.lamports, flow.treasury.lamports - 250_000);
+    assert_eq!(account(&result, &RECIPIENT).lamports, 1_250_000);
+    assert_eq!(word(&account(&result, &t.member_one.0), 18), 250_000);
+    assert_eq!(account(&result, &t.proposal.0).data[16], 1);
+
+    // remove_member(member two)
+    let result = t.run(
+        &[6],
+        &[
+            (ADMIN, true, true, flow.admin.clone()),
+            (t.treasury.0, false, true, treasury),
+            (MEMBER_TWO, false, false, wallet(1_000_000)),
+            (t.member_two.0, false, true, flow.member_two.clone()),
+        ],
+    );
+    assert_eq!(result.raw_result, Ok(()));
+    steps.push(("remove_member", result.compute_units_consumed));
+    assert_eq!(account(&result, &t.member_two.0).lamports, 0);
+    assert_eq!(
+        account(&result, &ADMIN).lamports,
+        flow.admin.lamports + flow.member_two.lamports
+    );
+    assert_eq!(account(&result, &t.treasury.0).data[17], 1);
+
+    let line: Vec<String> = steps
+        .iter()
+        .map(|(name, units)| format!("{name} {units}"))
+        .collect();
+    println!(
+        "hopper treasury: {} bytes, {} CU",
+        t.elf_len,
+        line.join(", ")
+    );
+}
+
+#[test]
+#[ignore = "requires the compiled treasury fixture"]
+fn the_treasury_refuses_what_it_should() {
+    let t = Treasury::new();
+    let (flow, _) = run_to_approval(&t);
+    let stranger = Pubkey::new_from_array([9; 32]);
+
+    // Only the admin sets the guardian.
+    let mut data = vec![1];
+    data.extend_from_slice(stranger.as_ref());
+    let refused = t.run(
+        &data,
+        &[
+            (stranger, true, false, wallet(1_000_000)),
+            (t.treasury.0, false, true, flow.treasury.clone()),
+        ],
+    );
+    assert!(refused.raw_result.is_err());
+
+    // Only the admin or the guardian pauses.
+    let refused = t.run(
+        &[2, 1],
+        &[
+            (stranger, true, false, wallet(1_000_000)),
+            (t.treasury.0, false, true, flow.treasury.clone()),
+        ],
+    );
+    assert_eq!(
+        refused.raw_result,
+        Err(InstructionError::IncorrectAuthority)
+    );
+    let paused = t.run(
+        &[2, 1],
+        &[
+            (ADMIN, true, false, flow.admin.clone()),
+            (t.treasury.0, false, true, flow.treasury.clone()),
+        ],
+    );
+    assert_eq!(paused.raw_result, Ok(()));
+    let paused_treasury = account(&paused, &t.treasury.0);
+
+    // A paused treasury takes no deposit and executes nothing.
+    let mut data = vec![3];
+    data.extend_from_slice(&1u64.to_le_bytes());
+    let refused = t.run(
+        &data,
+        &[
+            (ADMIN, true, true, flow.admin.clone()),
+            (t.treasury.0, false, true, paused_treasury.clone()),
+            t.system(),
+        ],
+    );
+    assert_eq!(
+        refused.raw_result,
+        Err(InstructionError::InvalidAccountData)
+    );
+    let mut halted = Flow {
+        treasury: paused_treasury,
+        ..clone(&flow)
+    };
+    assert_eq!(
+        execute(&t, &halted).raw_result,
+        Err(InstructionError::InvalidAccountData)
+    );
+    halted.treasury = flow.treasury.clone();
+
+    // The same voter cannot approve twice in a row.
+    let again = t.run(
+        &[8],
+        &[
+            (MEMBER_TWO, true, false, wallet(1_000_000)),
+            (t.treasury.0, false, false, flow.treasury.clone()),
+            (t.member_two.0, false, false, flow.member_two.clone()),
+            (t.proposal.0, false, true, flow.proposal.clone()),
+        ],
+    );
+    assert_eq!(again.raw_result, Err(InstructionError::InvalidArgument));
+
+    // Member two approves but does not execute.
+    let refused = t.run(
+        &[9],
+        &[
+            (MEMBER_TWO, true, false, wallet(1_000_000)),
+            (t.treasury.0, false, true, flow.treasury.clone()),
+            (t.member_two.0, false, true, flow.member_two.clone()),
+            (t.proposal.0, false, true, flow.proposal.clone()),
+            (RECIPIENT, false, true, wallet(1_000_000)),
+        ],
+    );
+    assert_eq!(
+        refused.raw_result,
+        Err(InstructionError::IncorrectAuthority)
+    );
+
+    // A member account presented by a wallet it was not created for.
+    let refused = t.run(
+        &[9],
+        &[
+            (stranger, true, false, wallet(1_000_000)),
+            (t.treasury.0, false, true, flow.treasury.clone()),
+            (t.member_one.0, false, true, flow.member_one.clone()),
+            (t.proposal.0, false, true, flow.proposal.clone()),
+            (RECIPIENT, false, true, wallet(1_000_000)),
+        ],
+    );
+    assert!(refused.raw_result.is_err());
+
+    // The proposal pays the recipient it names and nobody else.
+    let refused = t.run(
+        &[9],
+        &[
+            (MEMBER_ONE, true, false, wallet(1_000_000)),
+            (t.treasury.0, false, true, flow.treasury.clone()),
+            (t.member_one.0, false, true, flow.member_one.clone()),
+            (t.proposal.0, false, true, flow.proposal.clone()),
+            (stranger, false, true, wallet(1_000_000)),
+        ],
+    );
+    assert_eq!(
+        refused.raw_result,
+        Err(InstructionError::InvalidAccountData)
+    );
+
+    // An executed proposal does not execute again.
+    let done = execute(&t, &flow);
+    assert_eq!(done.raw_result, Ok(()));
+    let spent = Flow {
+        treasury: account(&done, &t.treasury.0),
+        member_one: account(&done, &t.member_one.0),
+        proposal: account(&done, &t.proposal.0),
+        ..clone(&flow)
+    };
+    assert_eq!(
+        execute(&t, &spent).raw_result,
+        Err(InstructionError::InvalidAccountData)
+    );
+
+    // A proposal over the proposer's limit is not created.
+    let mut data = vec![7];
+    data.extend_from_slice(&2_000_001u64.to_le_bytes());
+    let next = Pubkey::find_program_address(
+        &[b"proposal", t.treasury.0.as_ref(), &1u64.to_le_bytes()],
+        &PROGRAM,
+    );
+    data.push(next.1);
+    let refused = t.run(
+        &data,
+        &[
+            (MEMBER_ONE, true, true, wallet(1_000_000_000)),
+            (t.treasury.0, false, true, flow.treasury.clone()),
+            (t.member_one.0, false, false, flow.member_one.clone()),
+            (RECIPIENT, false, false, wallet(1_000_000)),
+            (next.0, false, true, Account::default()),
+            t.system(),
+        ],
+    );
+    assert_eq!(refused.raw_result, Err(InstructionError::InvalidArgument));
+
+    // A member of another treasury is not updated through this one.
+    let mut foreign = flow.member_one.clone();
+    foreign.data[34..66].copy_from_slice(stranger.as_ref());
+    let mut data = vec![5, 3];
+    data.extend_from_slice(&1u64.to_le_bytes());
+    data.push(1);
+    let refused = t.run(
+        &data,
+        &[
+            (ADMIN, true, false, flow.admin.clone()),
+            (t.treasury.0, false, false, flow.treasury.clone()),
+            (t.member_one.0, false, true, foreign),
+        ],
+    );
+    assert_eq!(
+        refused.raw_result,
+        Err(InstructionError::InvalidAccountData)
+    );
+}
+
+fn clone(flow: &Flow) -> Flow {
+    Flow {
+        admin: flow.admin.clone(),
+        treasury: flow.treasury.clone(),
+        member_one: flow.member_one.clone(),
+        member_two: flow.member_two.clone(),
+        proposal: flow.proposal.clone(),
+    }
+}

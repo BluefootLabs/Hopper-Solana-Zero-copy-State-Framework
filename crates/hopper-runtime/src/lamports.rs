@@ -4,11 +4,12 @@
 //! contexts declare `strict_writes` + `lamports(...)`. It follows the checked
 //! arithmetic ordering of the substrate helper
 //! (`hopper_native::batch::transfer_lamports`, with insufficient-funds
-//! checked before overflow, all-or-nothing), but every balance write
-//! crosses the runtime's lamport funnel
-//! ([`native_boundary::try_set_lamports`](crate::native_boundary::try_set_lamports)),
-//! so an installed lamport gate ([`write_policy`](crate::write_policy)) sees
-//! the move. The substrate helper writes balances
+//! checked before overflow, all-or-nothing), but both sides are cleared
+//! with the runtime's lamport gate before either balance changes, the same
+//! test the lamport funnel
+//! ([`native_boundary::try_set_lamports`](crate::native_boundary::try_set_lamports))
+//! makes, so an installed lamport gate
+//! ([`write_policy`](crate::write_policy)) sees the move. The substrate helper writes balances
 //! directly at the native layer and bypasses the gate by design (it is
 //! the cheap no-CPI path); this module closes that gap for gated
 //! programs without force-routing anyone else.
@@ -101,8 +102,10 @@ pub fn transfer_lamports(
         .lamports()
         .checked_add(amount)
         .ok_or(ProgramError::ArithmeticOverflow)?;
-    from.try_set_lamports(debited)?;
-    to.try_set_lamports(credited)?;
+    // Both sides passed the gate at the top of this function, so the two
+    // writes do not ask it again.
+    from.set_lamports_cleared(debited);
+    to.set_lamports_cleared(credited);
     Ok(())
 }
 

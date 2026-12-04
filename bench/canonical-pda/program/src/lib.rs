@@ -106,15 +106,30 @@ mod sbf {
     hopper::program_entrypoint!(super::process_instruction, 3);
 }
 
-#[cfg(all(feature = "alias-checks", not(feature = "composite-alias-checks")))]
+#[cfg(all(
+    feature = "alias-checks",
+    not(feature = "composite-alias-checks"),
+    not(feature = "layout-alias-checks")
+))]
 mod aliases;
-#[cfg(all(feature = "alias-checks", not(feature = "composite-alias-checks")))]
+#[cfg(all(
+    feature = "alias-checks",
+    not(feature = "composite-alias-checks"),
+    not(feature = "layout-alias-checks")
+))]
 pub use aliases::process_instruction;
 
 #[cfg(feature = "composite-alias-checks")]
 mod composite_aliases;
 #[cfg(feature = "composite-alias-checks")]
 pub use composite_aliases::process_instruction;
+
+#[cfg(feature = "layout-alias-checks")]
+mod layout_aliases;
+#[cfg(feature = "layout-alias-checks")]
+mod ledger;
+#[cfg(feature = "layout-alias-checks")]
+pub use layout_aliases::process_instruction;
 
 #[cfg(all(not(feature = "single-pda-size"), not(feature = "alias-checks")))]
 pub fn process_instruction<'info>(

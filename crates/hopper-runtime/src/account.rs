@@ -259,6 +259,14 @@ impl<'info> AccountView<'info> {
         self.try_set_lamports(lamports)
     }
 
+    /// Set the balance of an account the caller has just cleared with the
+    /// lamport gate. See
+    /// [`native_boundary::set_lamports_cleared`].
+    #[inline(always)]
+    pub(crate) fn set_lamports_cleared(&self, lamports: u64) {
+        native_boundary::set_lamports_cleared(self.backend(), lamports);
+    }
+
     // ── Borrow tracking ─────────────────────────────────────────────
 
     /// Try to obtain a shared borrow of the account data.
@@ -1968,9 +1976,11 @@ impl<'info> AccountView<'info> {
             .ok_or(ProgramError::ArithmeticOverflow)?;
         // No caller code or CPI can change borrows/policy between preflight and
         // application. An error caught by the caller must leave both sides intact.
+        // Both balances passed the lamport gate above, so the two writes do
+        // not ask it again.
         native_boundary::zero_data(self.backend())?;
-        self.try_set_lamports(0)?;
-        destination.try_set_lamports(credited)?;
+        self.set_lamports_cleared(0);
+        destination.set_lamports_cleared(credited);
         Ok(())
     }
 

@@ -157,6 +157,95 @@ transactions, 12 of them refusals
 The rest of that day's round, 220 transactions across 15 programs, is in
 the [round's index](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/devnet-evidence-2026-12-03).
 
+## SOL vault and multisig treasury, December 3, 2026
+
+pina's comparison has two larger cases: a four-instruction SOL vault and a
+ten-instruction multisig treasury with three kinds of derived account.
+Hopper's programs for both are in
+[`programs/vault/hopper`](bench/framework-comparison/programs/vault/hopper/src/lib.rs)
+and
+[`programs/treasury/hopper`](bench/framework-comparison/programs/treasury/hopper/src/lib.rs).
+They run the same flow pina's verifier runs: the same program ids, the same
+accounts in the same order with the same privileges, the same amounts and
+the same instruction data, one Mollusk run per instruction. The Hopper rows
+were built here as sBPF v3 with cargo-build-sbf 4.4.0 and platform-tools
+v1.57. The other rows are pina's published table at pina commit
+`d09c6f379fbf`, built as sBPF v3 with its toolchain.
+
+| SOL vault, sBPF v3 | Program size | Initialize | Deposit | Withdraw | Close |
+|---|---:|---:|---:|---:|---:|
+| Hopper, any bump | 9,656 B | 1,387 CU | 1,317 CU | 125 CU | 162 CU |
+| Hopper, canonical bump | 10,176 B | 1,751 CU | 1,317 CU | 125 CU | 162 CU |
+| Pina 0.25.1, published | 9,360 B | 1,411 CU | 1,482 CU | 304 CU | 329 CU |
+| Pinocchio 0.12.0 by hand, published | 9,408 B | 1,393 CU | 2,837 CU | 1,656 CU | 1,675 CU |
+| Quasar, published | 15,368 B | 2,101 CU | 1,443 CU | 285 CU | 254 CU |
+| Anchor v2 rc.4, published | 39,296 B | 2,176 CU | 2,342 CU | 588 CU | 577 CU |
+
+The vault stores the authority it was created for, so a deposit, a
+withdrawal and a close compare the signer with it and hash nothing. Pina
+and the Pinocchio program take whichever bump they are given at creation,
+and the first Hopper row does the same. Quasar and Anchor find the
+canonical bump on chain, and the second Hopper row proves it. The Hopper
+binary is 296 bytes larger than Pina's and 248 larger than the Pinocchio
+program: each instruction checks a 16-byte header with a layout
+fingerprint and passes the write gate.
+
+| Multisig treasury, sBPF v3 | Hopper | Pina 0.25.1 | Pinocchio 0.12.0 | Quasar | Anchor v2 rc.4 |
+|---|---:|---:|---:|---:|---:|
+| Program size | 26,912 B | 23,400 B | 24,096 B | 35,024 B | 69,232 B |
+| `init_treasury` | 1,465 CU | 1,423 | 1,437 | 1,838 | 1,937 |
+| `set_guardian` | 98 CU | 275 | 1,677 | 263 | 612 |
+| `set_paused` | 89 CU | 89 | 87 | 65 | 147 |
+| `deposit` | 1,301 CU | 1,282 | 1,259 | 1,217 | 1,912 |
+| `add_member` | 1,534 CU | 1,752 | 3,090 | 2,820 | 3,200 |
+| `update_member` | 141 CU | 538 | 3,349 | 537 | 1,188 |
+| `remove_member` | 235 CU | 620 | 3,353 | 584 | 1,224 |
+| `create_proposal` | 1,627 CU | 1,864 | 3,150 | 2,575 | 3,002 |
+| `approve_proposal` | 196 CU | 614 | 3,378 | 621 | 1,306 |
+| `execute_proposal` | 275 CU | 739 | 3,440 | 683 | 1,374 |
+
+Seven of the ten instructions check one or two derived addresses, and
+those are the rows that move: an approval is 196 compute units where the
+next row is 614, because a member and a proposal each store their treasury
+and the context compares it. Hopper is behind in three rows and in size:
+
+- `set_paused` is 89 against Quasar's 65 and Pinocchio's 87. It checks no
+  derived address, so there is no hash to save, and Hopper checks the
+  header and takes the write gate and the borrow.
+- `deposit` is 1,301 against 1,217, 1,259 and 1,282. Most of it is the
+  System transfer, which every row pays. The rest is the checked CPI and
+  lending the held account to it.
+- `init_treasury` is 1,465 against 1,423 and 1,437. The account is 100
+  bytes, with the header and the stored admin, and the handler loads the
+  account it just created to write the threshold and the guardian.
+- The binary is 26,912 bytes against 23,400 and 24,096.
+
+The Hopper treasury is 376 lines with its comments. pina's Quasar and
+Anchor v2 programs for the same case are 413 and 410, its Pina program 577
+and its Pinocchio program 704.
+
+Two compiled suites run the published flows and check the stored state
+after every step:
+[`vault_fixture_sbf`](bench/framework-comparison/verifier/tests/vault_fixture_sbf.rs)
+and
+[`treasury_fixture_sbf`](bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs).
+They also run what the programs refuse: another signer, a wrong owner, a
+paused treasury, a second approval by the same voter, a member without the
+role, a recipient the proposal does not name, a proposal over its
+proposer's limit, a second execution, and creation at a bump that is not
+canonical where the layout requires it.
+
+```powershell
+$out = 'target/hopper/cases'
+cargo build-sbf --manifest-path bench/framework-comparison/programs/vault/hopper/Cargo.toml --arch v3 --sbf-out-dir $out/vault -- --locked
+cargo build-sbf --manifest-path bench/framework-comparison/programs/vault/hopper/Cargo.toml --arch v3 --sbf-out-dir $out/vault-canonical --features canonical-bump -- --locked
+cargo build-sbf --manifest-path bench/framework-comparison/programs/treasury/hopper/Cargo.toml --arch v3 --sbf-out-dir $out/treasury -- --locked
+$env:HOPPER_VAULT_FIXTURE_SBF = "$out/vault/vault_hopper.so"
+$env:HOPPER_VAULT_FIXTURE_CANONICAL_SBF = "$out/vault-canonical/vault_hopper.so"
+$env:HOPPER_TREASURY_FIXTURE_SBF = "$out/treasury/treasury_hopper.so"
+cargo test -p hopper-framework-verifier --test vault_fixture_sbf --test treasury_fixture_sbf --locked -- --ignored --nocapture
+```
+
 ## Hello world and PDA counter, November 27, 2026
 
 The framework counter in this run and in the September run below logged

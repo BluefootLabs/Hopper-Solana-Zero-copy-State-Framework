@@ -1,0 +1,265 @@
+//! What a router pays to relay a leg, by relay and by leg shape.
+//!
+//! Every router runs the same routes against the same called program, so
+//! the called program's own cost and the runtime's cost of the call are the
+//! same in every row. The difference between rows is the router's work.
+use mollusk_svm::{program::loader_keys::LOADER_V3, Mollusk};
+use solana_account::Account;
+use solana_instruction::{AccountMeta, Instruction};
+use solana_pubkey::Pubkey;
+
+const ROUTER: Pubkey = Pubkey::new_from_array([0xA1; 32]);
+const CALLED: Pubkey = Pubkey::new_from_array([0xA2; 32]);
+const AUTHORITY: Pubkey = Pubkey::new_from_array([0xA3; 32]);
+
+fn read(var: &str) -> Vec<u8> {
+    std::fs::read(std::env::var(var).unwrap_or_else(|_| panic!("set {var}"))).unwrap()
+}
+
+/// A route of `legs` legs, each `width` accounts wide: the leg's tally, the
+/// route authority as a signer, then accounts that alternate writable and
+/// read-only. Leg `n` adds `n + 1` to its tally.
+fn route(legs: u8, width: u8) -> (Instruction, Vec<(Pubkey, Account)>) {
+    assert!(width >= 2);
+    let program = Account {
+        lamports: 1_000_000,
+        owner: LOADER_V3,
+        executable: true,
+        ..Account::default()
+    };
+    let mut metas = vec![AccountMeta::new_readonly(CALLED, false)];
+    let mut accounts = vec![
+        (CALLED, program),
+        (AUTHORITY, Account::new(1_000_000, 0, &Pubkey::default())),
+    ];
+    let mut data = vec![legs];
+    for leg in 0..legs {
+        let tally = Pubkey::new_from_array([0x10 + leg; 32]);
+        metas.push(AccountMeta::new(tally, false));
+        accounts.push((tally, Account::new(1_000_000, 8, &CALLED)));
+        metas.push(AccountMeta::new_readonly(AUTHORITY, true));
+        for slot in 2..width {
+            let mut key = [0x40 + leg; 32];
+            key[0] = slot;
+            let key = Pubkey::new_from_array(key);
+            metas.push(if slot % 2 == 0 {
+                AccountMeta::new(key, false)
+            } else {
+                AccountMeta::new_readonly(key, false)
+            });
+            accounts.push((key, Account::new(1_000_000, 16, &Pubkey::default())));
+        }
+        data.extend_from_slice(&[width, 8]);
+        data.extend_from_slice(&u64::from(leg + 1).to_le_bytes());
+    }
+    (Instruction::new_with_bytes(ROUTER, &data, metas), accounts)
+}
+
+/// Run one route through a router and return its compute, after checking
+/// that every leg reached the called program with its own amount.
+fn run(svm: &Mollusk, legs: u8, width: u8) -> u64 {
+    let (instruction, accounts) = route(legs, width);
+    let result = svm.process_instruction(&instruction, &accounts);
+    assert_eq!(result.raw_result, Ok(()), "{legs} legs of {width}");
+    for leg in 0..legs {
+        let tally = Pubkey::new_from_array([0x10 + leg; 32]);
+        let account = result
+            .resulting_accounts
+            .iter()
+            .find(|(key, _)| *key == tally)
+            .unwrap();
+        assert_eq!(account.1.data, u64::from(leg + 1).to_le_bytes());
+    }
+    result.compute_units_consumed
+}
+
+struct Costs {
+    /// One leg of eight accounts, start to finish.
+    one_leg: u64,
+    /// Six legs of eight accounts.
+    six_legs: u64,
+    /// What one more leg of eight accounts adds, averaged over five.
+    per_leg: u64,
+    /// What eight more accounts in a leg add.
+    eight_more_accounts: u64,
+    /// Three legs of sixteen accounts.
+    three_wide_legs: u64,
+}
+
+fn measure(name: &str, elf: &[u8], called: &[u8]) -> Costs {
+    let mut svm = Mollusk::default();
+    svm.add_program_with_loader_and_elf(&ROUTER, &LOADER_V3, elf);
+    svm.add_program_with_loader_and_elf(&CALLED, &LOADER_V3, called);
+
+    let one_leg = run(&svm, 1, 8);
+    let six_legs = run(&svm, 6, 8);
+    let one_wide_leg = run(&svm, 1, 16);
+    let three_wide_legs = run(&svm, 3, 16);
+    let costs = Costs {
+        one_leg,
+        six_legs,
+        per_leg: (six_legs - one_leg) / 5,
+        eight_more_accounts: one_wide_leg - one_leg,
+        three_wide_legs,
+    };
+    println!(
+        "{name}: {} bytes, 1x8 {} CU, 6x8 {} CU, 3x16 {} CU, one more leg {} CU, eight more accounts {} CU",
+        elf.len(),
+        costs.one_leg,
+        costs.six_legs,
+        costs.three_wide_legs,
+        costs.per_leg,
+        costs.eight_more_accounts,
+    );
+
+    // A route that names more accounts than it supplies is refused, and one
+    // with no legs does nothing.
+    let (mut short, accounts) = route(2, 8);
+    short.accounts.pop();
+    assert!(svm
+        .process_instruction(&short, &accounts)
+        .raw_result
+        .is_err());
+    let empty =
+        Instruction::new_with_bytes(ROUTER, &[0], vec![AccountMeta::new_readonly(CALLED, false)]);
+    let (_, accounts) = route(1, 2);
+    assert_eq!(
+        svm.process_instruction(&empty, &accounts[..1]).raw_result,
+        Ok(())
+    );
+    costs
+}
+
+#[test]
+#[ignore = "requires compiled route-leg fixtures"]
+fn a_forwarded_leg_costs_less_than_every_other_relay() {
+    let called = read("HOPPER_ROUTE_CALLED_SBF");
+
+    // The called program on its own, with a leg's eight accounts: the part
+    // of every leg no router can change.
+    let mut svm = Mollusk::default();
+    svm.add_program_with_loader_and_elf(&CALLED, &LOADER_V3, &called);
+    let (routed, accounts) = route(1, 8);
+    let direct =
+        Instruction::new_with_bytes(CALLED, &1u64.to_le_bytes(), routed.accounts[1..].to_vec());
+    let result = svm.process_instruction(&direct, &accounts[1..]);
+    assert_eq!(result.raw_result, Ok(()));
+    println!(
+        "called program alone, eight accounts: {} CU",
+        result.compute_units_consumed
+    );
+
+    let forward = measure("hopper forward", &read("HOPPER_ROUTE_FORWARD_SBF"), &called);
+    let builder = measure("hopper builder", &read("HOPPER_ROUTE_BUILDER_SBF"), &called);
+    let pinocchio = measure("pinocchio", &read("HOPPER_ROUTE_PINOCCHIO_SBF"), &called);
+    let fixed = measure(
+        "pinocchio fixed arrays",
+        &read("HOPPER_ROUTE_PINOCCHIO_FIXED_SBF"),
+        &called,
+    );
+
+    for other in [&builder, &pinocchio, &fixed] {
+        assert!(forward.per_leg < other.per_leg);
+        assert!(forward.eight_more_accounts < other.eight_more_accounts);
+        assert!(forward.six_legs < other.six_legs);
+        assert!(forward.three_wide_legs < other.three_wide_legs);
+    }
+}
+
+/// One flagged leg: the tally, the router's own address, a writable account
+/// and a read-only one. The called program adds 5 and requires account
+/// `must_sign` to have signed.
+fn flagged(flags: [u8; 4], bump: u8, must_sign: u8) -> (Instruction, Vec<(Pubkey, Account)>) {
+    let (address, _) = Pubkey::find_program_address(&[b"route"], &ROUTER);
+    let tally = Pubkey::new_from_array([0x10; 32]);
+    let writable = Pubkey::new_from_array([0x51; 32]);
+    let fixed = Pubkey::new_from_array([0x52; 32]);
+    let program = Account {
+        lamports: 1_000_000,
+        owner: LOADER_V3,
+        executable: true,
+        ..Account::default()
+    };
+    let plain = || Account::new(1_000_000, 16, &Pubkey::default());
+    let metas = vec![
+        AccountMeta::new_readonly(CALLED, false),
+        AccountMeta::new(tally, false),
+        AccountMeta::new_readonly(address, false),
+        AccountMeta::new(writable, false),
+        AccountMeta::new_readonly(fixed, false),
+    ];
+    let accounts = vec![
+        (CALLED, program),
+        (tally, Account::new(1_000_000, 8, &CALLED)),
+        (address, plain()),
+        (writable, plain()),
+        (fixed, plain()),
+    ];
+    let mut data = vec![1, bump, 4, 9];
+    data.extend_from_slice(&flags);
+    data.extend_from_slice(&5u64.to_le_bytes());
+    data.push(must_sign);
+    (Instruction::new_with_bytes(ROUTER, &data, metas), accounts)
+}
+
+#[test]
+#[ignore = "requires compiled route-leg fixtures"]
+fn a_flagged_leg_signs_as_the_router_address_and_nothing_more() {
+    use solana_instruction_error::InstructionError;
+
+    const WRITABLE: u8 = 1;
+    const SIGNER: u8 = 2;
+    let (_, bump) = Pubkey::find_program_address(&[b"route"], &ROUTER);
+    let mut svm = Mollusk::default();
+    svm.add_program_with_loader_and_elf(&ROUTER, &LOADER_V3, &read("HOPPER_ROUTE_FLAGGED_SBF"));
+    svm.add_program_with_loader_and_elf(&CALLED, &LOADER_V3, &read("HOPPER_ROUTE_CALLED_SBF"));
+    let run = |flags: [u8; 4], bump: u8, must_sign: u8| {
+        let (instruction, accounts) = flagged(flags, bump, must_sign);
+        svm.process_instruction(&instruction, &accounts)
+    };
+
+    // The router's address did not sign the transaction. The router signs
+    // for it, and the called program sees the signature.
+    let signed = run([WRITABLE, SIGNER, WRITABLE, 0], bump, 1);
+    assert_eq!(signed.raw_result, Ok(()));
+    let tally = &signed.resulting_accounts[1].1;
+    assert_eq!(tally.data, 5u64.to_le_bytes());
+    println!(
+        "hopper flagged, one signed leg of four: {} CU",
+        signed.compute_units_consumed
+    );
+
+    // Without the flag the address is passed along unsigned.
+    let unsigned = run([WRITABLE, 0, WRITABLE, 0], bump, 1);
+    assert_eq!(
+        unsigned.raw_result,
+        Err(InstructionError::MissingRequiredSignature)
+    );
+
+    // An account may be passed with less than it holds: the writable
+    // account goes out read-only and the call still runs.
+    assert_eq!(run([WRITABLE, SIGNER, 0, 0], bump, 1).raw_result, Ok(()));
+
+    // A read-only account cannot be passed as writable.
+    assert_eq!(
+        run([WRITABLE, SIGNER, WRITABLE, WRITABLE], bump, 1).raw_result,
+        Err(InstructionError::Immutable)
+    );
+
+    // The seeds sign for one address. A signer flag on any other account is
+    // refused by the runtime, and so is a bump that derives another address.
+    assert!(run([WRITABLE, SIGNER, WRITABLE | SIGNER, 0], bump, 2)
+        .raw_result
+        .is_err());
+    assert!(
+        run([WRITABLE, SIGNER, WRITABLE, 0], bump.wrapping_sub(1), 1)
+            .raw_result
+            .is_err()
+    );
+
+    // A flag byte with any other bit is refused before the call.
+    assert_eq!(
+        run([WRITABLE, SIGNER, 4, 0], bump, 1).raw_result,
+        Err(InstructionError::InvalidArgument)
+    );
+}
