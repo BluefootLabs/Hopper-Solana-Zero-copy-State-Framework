@@ -1652,6 +1652,16 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         let field_name = &cf.name;
         let validate_fn = format_ident!("validate_{}", field_name);
         let mut field_checks = Vec::new();
+        // The name the next check of this field is known by. A program
+        // built with the runtime's `check-logs` feature logs it when that
+        // check refuses. `name_checks` folds each mark into the check that
+        // follows it before the validator is assembled.
+        let check_site = format!("{}.{}", name, field_name);
+        let mark = |rule: &str| -> TokenStream {
+            let line = format!("{check_site} failed: {rule}");
+            let marker = format_ident!("{}", CHECK_NAME_MARK);
+            quote! { #marker #line }
+        };
         // Where this field's check descriptions begin, so the optional
         // gate below can prepend its own entry after the fact.
         let desc_start = check_descriptions.len();
@@ -1671,6 +1681,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         // host-uncompilable. The same helper backs the `Bumps` gather,
         // so `emit_event_cpi` signs with a stored bump.
         if cf.synthetic == Some(SyntheticFieldRole::EventAuthority) {
+            field_checks.push(mark("event authority"));
             field_checks.push(quote! {
                 let _ = ::hopper::__runtime::cpi_event::verify_event_authority(
                     ctx.account(#slot)?,
@@ -1764,6 +1775,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                                 None
                             }
                         }) {
+                            field_checks.push(mark("program address"));
                             field_checks.push(quote! {
                                 if ctx.account(#slot)?.address()
                                     != &<#program_ty as ::hopper::__runtime::ProgramId>::ID
@@ -1794,6 +1806,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             }
         }
         if let Some(WrapperKind::Interface { spec }) = &wrapper {
+            field_checks.push(mark("interface program"));
             field_checks.push(quote! {
                 if !<#spec as ::hopper::__runtime::InterfaceSpec>::contains(
                     ctx.account(#slot)?.address()
@@ -1814,6 +1827,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             ));
         }
         if let Some(WrapperKind::InterfaceAccount { inner }) = &wrapper {
+            field_checks.push(mark("interface owner and layout"));
             field_checks.push(quote! {
                 let _ = ::hopper::prelude::InterfaceAccount::<#inner>::try_new(
                     ctx.account(#slot)?
@@ -1825,6 +1839,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             ));
         }
         if let Some(WrapperKind::ExternalAccount { inner }) = &wrapper {
+            field_checks.push(mark("external account"));
             field_checks.push(quote! {
                 let _ = ::hopper::prelude::ExternalAccount::<#inner>::try_new(
                     ctx.account(#slot)?
@@ -1836,6 +1851,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             ));
         }
         if let Some(WrapperKind::SystemAccount) = &wrapper {
+            field_checks.push(mark("System owner"));
             field_checks.push(quote! {
                 ctx.account(#slot)?.check_owned_by(&::hopper::prelude::SystemId::ID)?;
             });
@@ -1874,6 +1890,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             && !cf.attr.init_if_needed
             && field_hold(&cf.ty) == Some(Hold::Exclusive);
         if held_for_writing {
+            field_checks.push(mark("mut"));
             field_checks.push(quote! {
                 ctx.account(#slot)?.check_writable_unborrowed()?;
             });
@@ -1882,6 +1899,11 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 idx, field_name
             ));
         } else if needs_signer || needs_writable {
+            field_checks.push(mark(match (needs_signer, needs_writable) {
+                (true, true) => "signer and mut",
+                (true, false) => "signer",
+                _ => "mut",
+            }));
             field_checks.push(quote! {
                 ctx.account(#slot)?.expect_signer_writable(#needs_signer, #needs_writable)?;
             });
@@ -1903,6 +1925,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // AccountView::check_executable which returns an error
             // when the `executable` flag on the loader-provided
             // account header is unset.
+            field_checks.push(mark("executable"));
             field_checks.push(quote! {
                 ctx.account(#slot)?.check_executable()?;
             });
@@ -1919,6 +1942,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     // Uses the runtime helper that reads the Rent
                     // sysvar lazily - the check is explicit, not a
                     // heuristic.
+                    field_checks.push(mark("rent exemption"));
                     field_checks.push(quote! {
                         ::hopper::hopper_runtime::rent::check_rent_exempt(
                             ctx.account(#slot)?,
@@ -1949,6 +1973,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 Some(e) => quote! { (#e).into() },
                 None => quote! { ::hopper::__runtime::ProgramError::InvalidAccountData },
             };
+            field_checks.push(mark("address"));
             field_checks.push(quote! {
                 if ctx.account(#slot)?.address() != &(#addr_expr) {
                     return ::core::result::Result::Err(#addr_err);
@@ -2028,6 +2053,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     __hopper_account.check_owned_by(ctx.program_id())?;
                 }
             };
+            field_checks.push(mark(
+                "init_if_needed, owner and layout of an existing account",
+            ));
             field_checks.push(quote! {
                 let __hopper_account = ctx.account(#slot)?;
                 if __hopper_account.data_len() > 0 {
@@ -2167,6 +2195,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 exact_header_check = true;
                 quote! { ctx.account(#slot)?.check_loadable::<#field_ty>()?; }
             };
+            field_checks.push(mark("owner and layout"));
             field_checks.push(quote! {
                 #owner_check
                 #load_check
@@ -2217,6 +2246,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // `owner = expr` / `owner_any = [..]` even without a layout header.
             if !owner_any.is_empty() {
                 let ids = owner_any.iter().map(|expr| quote! { &(#expr) });
+                field_checks.push(mark("owner_any"));
                 field_checks.push(quote! {
                     ctx.account(#slot)?.check_owned_by_any(&[ #(#ids),* ])?;
                 });
@@ -2225,6 +2255,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     idx, field_name
                 ));
             } else if let Some(expr) = &owner_expr {
+                field_checks.push(mark("owner"));
                 field_checks.push(match &owner_err {
                     Some(e) => quote! {
                         if ctx.account(#slot)?.check_owned_by(&(#expr)).is_err() {
@@ -2371,6 +2402,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         // and before the handler runs, and the creation does not test it
         // again. `init_if_needed` takes such an account as it is.
         if cf.attr.init {
+            field_checks.push(mark("init, the account already holds data"));
             field_checks.push(quote! {
                 if ctx.account(#slot)?.data_len() != 0 {
                     return ::core::result::Result::Err(
@@ -2413,6 +2445,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // that this is the highest off-curve bump nor uniqueness among
             // the valid addresses for these base seeds.
             let find_bump_fn = quote! { ::hopper::pda::find_canonical_bump_checked };
+            field_checks.push(mark("seeds"));
             field_checks.push(quote! {
                 let __hopper_validated_bump: u8 = {
                     let __seed_value = (#seeds_fn_expr);
@@ -2782,6 +2815,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     }
                 }
             };
+            field_checks.push(mark("seeds"));
             field_checks.push(verify_call);
             check_descriptions.push(format!(
                 "accounts[{}] ({}) matches PDA derived from declared seeds{}",
@@ -2889,6 +2923,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // at the top of the field already required the writable bit
             // whenever the field is `mut`, which `init` implies.
             if !needs_writable {
+                field_checks.push(mark("mut"));
                 field_checks.push(quote! {
                     ctx.account(#slot)?.check_writable()?;
                 });
@@ -2905,6 +2940,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         }
         if cf.attr.realloc.is_some() {
             if !needs_writable {
+                field_checks.push(mark("mut, needed by realloc"));
                 field_checks.push(quote! {
                     ctx.account(#slot)?.check_writable()?;
                 });
@@ -2923,6 +2959,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // (discriminator-is-zero) constraint. An empty account (no
             // data) is rejected too: `zero` means *pre-allocated* and
             // zeroed, not absent.
+            field_checks.push(mark("zero"));
             field_checks.push(quote! {
                 {
                     let __hopper_data = ctx.account(#slot)?.try_borrow()?;
@@ -2941,6 +2978,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     zero_ty,
                     "this layout declares the seeds its address derives from, so it cannot be adopted with `zero`: create it with `init` and `seeds = [..]`",
                 );
+                field_checks.push(mark("zero"));
                 field_checks.push(quote! { { #refusal } });
             }
             check_descriptions.push(format!(
@@ -2950,6 +2988,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         }
         if cf.attr.close.is_some() {
             if !needs_writable {
+                field_checks.push(mark("mut, needed by close"));
                 field_checks.push(quote! {
                     ctx.account(#slot)?.check_writable()?;
                 });
@@ -2966,6 +3005,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             if let Some(target) = &cf.attr.close {
                 if let Some(target_idx) = ctx_fields.iter().position(|c| c.name == *target) {
                     let target_slot = slot_abs(target_idx);
+                    field_checks.push(mark("close, the receiving account must be mut"));
                     field_checks.push(quote! {
                         ctx.account(#target_slot)?.check_writable()?;
                     });
@@ -2984,6 +3024,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         if let Some(target) = &cf.attr.sweep {
             if let Some(target_idx) = ctx_fields.iter().position(|c| c.name == *target) {
                 let target_slot = slot_abs(target_idx);
+                field_checks.push(mark("sweep, the receiving account must be mut"));
                 field_checks.push(quote! {
                     ctx.account(#target_slot)?.check_writable()?;
                 });
@@ -3028,6 +3069,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 Some(e) => quote! { (#e).into() },
                 None => quote! { ::hopper::__runtime::ProgramError::InvalidAccountData },
             };
+            field_checks.push(mark(&format!("has_one = {}", target_name)));
             field_checks.push(quote! {
                 {
                     let view = ctx.account(#slot)?;
@@ -3065,6 +3107,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             || cf.attr.skip_rules)
         {
             if let Some(field_ty) = layout_type_for_field(cf) {
+                field_checks.push(mark("layout rules"));
                 field_checks.push(quote! {
                     {
                         #[allow(unused_imports)]
@@ -3091,6 +3134,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     quote! { ::hopper::__runtime::ProgramError::Custom(0xc0_00 | (#idx as u32)) }
                 }
             };
+            field_checks.push(mark(&format!("constraint #{}", i)));
             field_checks.push(quote! {
                 if !({ #expr }) {
                     return ::core::result::Result::Err(#constraint_err);
@@ -3136,6 +3180,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     quote! { &::hopper::__runtime::token::TOKEN_PROGRAM_ID },
                 )
             };
+            field_checks.push(mark("token program"));
             field_checks.push(scoped(
                 prog_binds,
                 quote! {
@@ -3159,6 +3204,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // the generic `require_token_mint` error; without `@` the
             // original `?`-propagated call is emitted byte-unchanged.
             let (mint_binds, mint_address) = address_tokens(expected_mint, &quote! { ctx });
+            field_checks.push(mark("token::mint"));
             field_checks.push(scoped(
                 mint_binds,
                 match &cf.attr.token_mint_err {
@@ -3186,6 +3232,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         if let Some(expected_authority) = &cf.attr.token_authority {
             let (authority_binds, authority_address) =
                 address_tokens(expected_authority, &quote! { ctx });
+            field_checks.push(mark("token::authority"));
             field_checks.push(scoped(
                 authority_binds,
                 match &cf.attr.token_authority_err {
@@ -3227,6 +3274,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     quote! { &::hopper::__runtime::token::TOKEN_PROGRAM_ID },
                 )
             };
+            field_checks.push(mark("mint token program"));
             field_checks.push(scoped(
                 prog_binds,
                 quote! {
@@ -3247,6 +3295,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
 
         if let Some(expected_mint_authority) = &cf.attr.mint_authority {
             let (binds, address) = address_tokens(expected_mint_authority, &quote! { ctx });
+            field_checks.push(mark("mint::authority"));
             field_checks.push(scoped(
                 binds,
                 quote! {
@@ -3262,6 +3311,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             ));
         }
         if let Some(decimals_expr) = &cf.attr.mint_decimals {
+            field_checks.push(mark("mint::decimals"));
             field_checks.push(quote! {
                 ::hopper::__runtime::token::require_mint_decimals(
                     ctx.account(#slot)?,
@@ -3275,6 +3325,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         }
         if let Some(expected_freeze) = &cf.attr.mint_freeze_authority {
             let (binds, address) = address_tokens(expected_freeze, &quote! { ctx });
+            field_checks.push(mark("mint::freeze_authority"));
             field_checks.push(scoped(
                 binds,
                 quote! {
@@ -3311,6 +3362,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             || cf.attr.ext_transfer_fee_config_authority.is_some()
             || cf.attr.ext_transfer_fee_withdraw_authority.is_some();
         if has_token_2022_extensions {
+            field_checks.push(mark("extensions, Token-2022 owner"));
             field_checks.push(quote! {
                 ctx.account(#slot)?.check_owned_by(
                     &::hopper::token_2022::TOKEN_2022_PROGRAM_ID,
@@ -3322,6 +3374,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             ));
         }
         if cf.attr.ext_non_transferable {
+            field_checks.push(mark("extensions::non_transferable"));
             field_checks.push(quote! {
                 ::hopper::__runtime::token_2022_ext::require_non_transferable(
                     ctx.account(#slot)?,
@@ -3333,6 +3386,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             ));
         }
         if cf.attr.ext_immutable_owner {
+            field_checks.push(mark("extensions::immutable_owner"));
             field_checks.push(quote! {
                 ::hopper::__runtime::token_2022_ext::require_immutable_owner(
                     ctx.account(#slot)?,
@@ -3344,6 +3398,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             ));
         }
         if cf.attr.ext_cpi_guard {
+            field_checks.push(mark("extensions::cpi_guard"));
             field_checks.push(quote! {
                 ::hopper::__runtime::token_2022_ext::require_cpi_guard(
                     ctx.account(#slot)?,
@@ -3355,6 +3410,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             ));
         }
         if cf.attr.ext_confidential_transfer_mint {
+            field_checks.push(mark("extensions::confidential_transfer_mint"));
             field_checks.push(quote! {
                 ::hopper::__runtime::token_2022_ext::require_confidential_transfer_mint(
                     ctx.account(#slot)?,
@@ -3366,6 +3422,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             ));
         }
         if cf.attr.ext_confidential_transfer_account {
+            field_checks.push(mark("extensions::confidential_transfer_account"));
             field_checks.push(quote! {
                 ::hopper::__runtime::token_2022_ext::require_confidential_transfer_account(
                     ctx.account(#slot)?,
@@ -3377,6 +3434,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             ));
         }
         if cf.attr.ext_scaled_ui_amount_config {
+            field_checks.push(mark("extensions::scaled_ui_amount"));
             field_checks.push(quote! {
                 ::hopper::__runtime::token_2022_ext::require_scaled_ui_amount_config(
                     ctx.account(#slot)?,
@@ -3389,6 +3447,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         }
         if let Some(expected) = &cf.attr.ext_mint_close_authority {
             let (binds, address) = address_tokens(expected, &quote! { ctx });
+            field_checks.push(mark("extensions::mint_close_authority"));
             field_checks.push(scoped(
                 binds,
                 quote! {
@@ -3405,6 +3464,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         }
         if let Some(expected) = &cf.attr.ext_permanent_delegate {
             let (binds, address) = address_tokens(expected, &quote! { ctx });
+            field_checks.push(mark("extensions::permanent_delegate"));
             field_checks.push(scoped(
                 binds,
                 quote! {
@@ -3421,6 +3481,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         }
         if let Some(expected) = &cf.attr.ext_transfer_hook_authority {
             let (binds, address) = address_tokens(expected, &quote! { ctx });
+            field_checks.push(mark("extensions::transfer_hook authority"));
             field_checks.push(scoped(
                 binds,
                 quote! {
@@ -3437,6 +3498,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         }
         if let Some(expected) = &cf.attr.ext_transfer_hook_program {
             let (binds, address) = address_tokens(expected, &quote! { ctx });
+            field_checks.push(mark("extensions::transfer_hook program"));
             field_checks.push(scoped(
                 binds,
                 quote! {
@@ -3453,6 +3515,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         }
         if let Some(expected) = &cf.attr.ext_metadata_pointer_authority {
             let (binds, address) = address_tokens(expected, &quote! { ctx });
+            field_checks.push(mark("extensions::metadata_pointer authority"));
             field_checks.push(scoped(
                 binds,
                 quote! {
@@ -3469,6 +3532,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         }
         if let Some(expected) = &cf.attr.ext_metadata_pointer_address {
             let (binds, address) = address_tokens(expected, &quote! { ctx });
+            field_checks.push(mark("extensions::metadata_pointer address"));
             field_checks.push(scoped(
                 binds,
                 quote! {
@@ -3484,6 +3548,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             ));
         }
         if let Some(expected) = &cf.attr.ext_default_account_state {
+            field_checks.push(mark("extensions::default_account_state"));
             field_checks.push(quote! {
                 ::hopper::__runtime::token_2022_ext::require_default_account_state(
                     ctx.account(#slot)?,
@@ -3497,6 +3562,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         }
         if let Some(expected) = &cf.attr.ext_interest_bearing_authority {
             let (binds, address) = address_tokens(expected, &quote! { ctx });
+            field_checks.push(mark("extensions::interest_bearing rate authority"));
             field_checks.push(scoped(
                 binds,
                 quote! {
@@ -3513,6 +3579,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         }
         if let Some(expected) = &cf.attr.ext_transfer_fee_config_authority {
             let (binds, address) = address_tokens(expected, &quote! { ctx });
+            field_checks.push(mark("extensions::transfer_fee authority"));
             field_checks.push(scoped(
                 binds,
                 quote! {
@@ -3529,6 +3596,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         }
         if let Some(expected) = &cf.attr.ext_transfer_fee_withdraw_authority {
             let (binds, address) = address_tokens(expected, &quote! { ctx });
+            field_checks.push(mark("extensions::transfer_fee withdraw authority"));
             field_checks.push(scoped(
                 binds,
                 quote! {
@@ -3556,6 +3624,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             &cf.attr.metadata_uri,
             &cf.attr.metadata_seller_fee_basis_points,
         ) {
+            field_checks.push(mark("metadata limits"));
             field_checks.push(quote! {
                 ::hopper::hopper_metaplex::DataV2::simple(
                     #name_expr,
@@ -3571,6 +3640,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         }
 
         if let Some(max_supply_expr) = &cf.attr.master_edition_max_supply {
+            field_checks.push(mark("master edition max supply"));
             field_checks.push(quote! {
                 let _max_supply: ::core::option::Option<u64> =
                     ::hopper::hopper_metaplex::IntoMasterEditionMaxSupply::into_master_edition_max_supply(
@@ -3604,6 +3674,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // `dup` is a plain constraint (not lifecycle), so the aliased
             // sibling resolves at the flattened, base-parametric slot.
             let other_slot = slot_abs(other_idx);
+            field_checks.push(mark(&format!("dup = {}", other)));
             field_checks.push(quote! {
                 if ctx.account(#slot)?.address() != ctx.account(#other_slot)?.address() {
                     return ::core::result::Result::Err(
@@ -3640,6 +3711,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 };
             let (authority_binds, authority_address) = address_tokens(ata_auth, &ctx_ref);
             let (mint_binds, mint_address) = address_tokens(ata_mint, &ctx_ref);
+            field_checks.push(mark("associated_token"));
             field_checks.push(quote! {
                 {
                     #authority_binds
@@ -3748,12 +3820,19 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         }
                     }
                 };
+                // The checks of an existing account sit inside one test of
+                // its length, so each takes its name here: the fold before
+                // the validator only sees the outer statement.
+                let associated_checks = name_checks(associated_checks);
+                let kept_extension_checks = name_checks(kept_extension_checks);
+                let existing = name_checks(vec![
+                    mark("init_if_needed, the existing account"),
+                    quote! { { #existing } },
+                ]);
                 field_checks.push(quote! {
                     if ctx.account(#slot)?.data_len() > 0 {
                         #(#associated_checks)*
-                        {
-                            #existing
-                        }
+                        #(#existing)*
                         #(#kept_extension_checks)*
                     }
                 });
@@ -3787,6 +3866,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         //
         // Static write and lamport policy entries stay outside the gate.
         // An optional PDA returns its verified bump only when present.
+        let mut field_checks = name_checks(field_checks);
         if is_optional && !field_checks.is_empty() {
             let gated = ::core::mem::take(&mut field_checks);
             // A slot that is not passed at all (a trailing optional an
@@ -10727,6 +10807,92 @@ fn kept_bump_offset(field: &Ident, layout: &Type) -> TokenStream {
     }}
 }
 
+/// The identifier a check's name is pushed under until [`name_checks`]
+/// folds it into the check that follows.
+const CHECK_NAME_MARK: &str = "__hopper_check_name";
+
+/// The name a mark carries, when `tokens` is one.
+fn check_name_of(tokens: &TokenStream) -> Option<proc_macro2::Literal> {
+    let mut tokens = tokens.clone().into_iter();
+    match (tokens.next(), tokens.next(), tokens.next()) {
+        (
+            Some(proc_macro2::TokenTree::Ident(marker)),
+            Some(proc_macro2::TokenTree::Literal(name)),
+            None,
+        ) if marker == CHECK_NAME_MARK => Some(name),
+        _ => None,
+    }
+}
+
+/// Statements, as the body of a block holds them.
+struct CheckStmts(Vec<syn::Stmt>);
+
+impl syn::parse::Parse for CheckStmts {
+    fn parse(input: syn::parse::ParseStream<'_>) -> syn::Result<Self> {
+        Ok(Self(syn::Block::parse_within(input)?))
+    }
+}
+
+/// Fold every name mark into the check pushed after it.
+///
+/// A check is named through the runtime's `__hopper_named!`, which is the
+/// check itself unless the program is built with `check-logs`. One binding
+/// outlives its check: the bump a seed check proved, which the validator
+/// returns. A check that is the one `let` of it keeps the binding and
+/// names the value. A longer check that binds it is left without a name,
+/// since wrapping it would hide the bump.
+fn name_checks(checks: Vec<TokenStream>) -> Vec<TokenStream> {
+    let mut named = Vec::with_capacity(checks.len());
+    let mut pending = None;
+    for check in checks {
+        if let Some(name) = check_name_of(&check) {
+            pending = Some(name);
+            continue;
+        }
+        named.push(match pending.take() {
+            Some(name) => named_check(&name, check),
+            None => check,
+        });
+    }
+    named
+}
+
+/// The name a `let` binds, through a type annotation if it has one.
+fn bound_ident(pat: &syn::Pat) -> Option<&syn::Ident> {
+    match pat {
+        syn::Pat::Ident(pat) => Some(&pat.ident),
+        syn::Pat::Type(pat) => bound_ident(&pat.pat),
+        _ => None,
+    }
+}
+
+fn named_check(name: &proc_macro2::Literal, check: TokenStream) -> TokenStream {
+    let Ok(CheckStmts(stmts)) = syn::parse2::<CheckStmts>(check.clone()) else {
+        return check;
+    };
+    let binds_the_bump = stmts.iter().any(|stmt| match stmt {
+        syn::Stmt::Local(local) => {
+            bound_ident(&local.pat).is_some_and(|ident| ident == "__hopper_validated_bump")
+        }
+        _ => false,
+    });
+    if !binds_the_bump {
+        return quote! { ::hopper::__runtime::__hopper_named!(#name, { #check }); };
+    }
+    if let [syn::Stmt::Local(local)] = stmts.as_slice() {
+        if let Some(init) = &local.init {
+            if init.diverge.is_none() && local.attrs.is_empty() {
+                let pat = &local.pat;
+                let value = &init.expr;
+                return quote! {
+                    let #pat = ::hopper::__runtime::__hopper_named_value!(#name, { #value });
+                };
+            }
+        }
+    }
+    check
+}
+
 fn refuse_declared_seeds(layout: &Type, message: &str) -> TokenStream {
     quote! {
         const _: () = ::core::assert!(
@@ -12251,6 +12417,109 @@ mod instruction_arg_tests {
         // account a second time.
         assert!(!s.contains("fn init_state"), "{s}");
         assert!(!s.contains("fn init_state_with"), "{s}");
+    }
+
+    /// Every generated check runs under the name a program built with
+    /// `check-logs` logs when the check refuses: the context, the field and
+    /// the rule as the context spells it.
+    #[test]
+    fn every_check_carries_the_name_it_logs() {
+        let item: TokenStream = quote! {
+            #[derive(Accounts)]
+            pub struct Settle<'info> {
+                pub keeper: Signer<'info>,
+
+                #[account(mut, has_one = keeper, constraint = ledger.open != 0)]
+                pub ledger: Account<'info, AuditState>,
+            }
+        };
+        let s = expand_for_derive(item).expect("expands").to_string();
+
+        let keeper = fn_window(&s, "validate_keeper");
+        assert!(
+            keeper.contains("__runtime :: __hopper_named ! (\"Settle.keeper failed: signer\" ,"),
+            "{keeper}"
+        );
+        let ledger = fn_window(&s, "validate_ledger");
+        for rule in [
+            "mut",
+            "owner and layout",
+            "has_one = keeper",
+            "constraint #0",
+        ] {
+            let name = format!("__hopper_named ! (\"Settle.ledger failed: {rule}\" ,");
+            assert!(ledger.contains(&name), "{rule}: {ledger}");
+        }
+        // Each mark was folded into the check after it.
+        assert!(!s.contains(CHECK_NAME_MARK), "{s}");
+    }
+
+    /// A seed check binds the bump it proved and the validator returns it,
+    /// so the name goes around the value and the binding stays outside.
+    #[test]
+    fn a_seed_check_is_named_around_the_bump_it_binds() {
+        let item: TokenStream = quote! {
+            #[derive(Accounts)]
+            pub struct Tune<'info> {
+                pub keeper: Signer<'info>,
+
+                #[account(mut, seeds = [b"beacon", keeper], bump)]
+                pub beacon: Account<'info, AuditState>,
+            }
+        };
+        let s = expand_for_derive(item).expect("expands").to_string();
+        assert!(
+            s.contains(
+                "let __hopper_validated_bump : u8 = :: hopper :: __runtime :: \
+                 __hopper_named_value ! (\"Tune.beacon failed: seeds\" ,"
+            ),
+            "{s}"
+        );
+        assert!(!s.contains(CHECK_NAME_MARK), "{s}");
+    }
+
+    /// The fold itself: a statement is wrapped whole, the one `let` of the
+    /// bump is wrapped around its value, and a longer check that binds the
+    /// bump is passed through.
+    #[test]
+    fn a_mark_names_the_check_after_it() {
+        let marker = format_ident!("{}", CHECK_NAME_MARK);
+        let mark = |name: &str| quote! { #marker #name };
+        let folded = name_checks(vec![
+            quote! { unmarked()?; },
+            mark("A.b failed: signer"),
+            quote! { ctx.account(0)?.check_signer()?; },
+            mark("A.b failed: owner and layout"),
+            quote! { let view = ctx.account(0)?; view.check_owned_by(ctx.program_id())?; },
+            mark("A.b failed: seeds"),
+            quote! { let __hopper_validated_bump: u8 = { prove()? }; },
+            mark("A.b failed: seeds"),
+            quote! { let view = ctx.account(0)?; let __hopper_validated_bump: u8 = view.prove()?; },
+        ]);
+        let folded: Vec<String> = folded.iter().map(ToString::to_string).collect();
+        assert_eq!(folded.len(), 5, "{folded:?}");
+        assert_eq!(folded[0], "unmarked () ? ;");
+        assert_eq!(
+            folded[1],
+            ":: hopper :: __runtime :: __hopper_named ! (\"A.b failed: signer\" , \
+             { ctx . account (0) ? . check_signer () ? ; }) ;"
+        );
+        assert!(
+            folded[2].starts_with(
+                ":: hopper :: __runtime :: __hopper_named ! (\"A.b failed: owner and layout\" , { let view"
+            ),
+            "{}",
+            folded[2]
+        );
+        assert_eq!(
+            folded[3],
+            "let __hopper_validated_bump : u8 = :: hopper :: __runtime :: __hopper_named_value ! \
+             (\"A.b failed: seeds\" , { { prove () ? } }) ;"
+        );
+        assert_eq!(
+            folded[4],
+            "let view = ctx . account (0) ? ; let __hopper_validated_bump : u8 = view . prove () ? ;"
+        );
     }
 
     /// A `StateMut` field with `realloc`: the resize runs before the bound

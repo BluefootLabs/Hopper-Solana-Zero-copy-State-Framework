@@ -82,6 +82,10 @@ thread-local-registry = []
 # Host-only field provenance for generated validation. The SBF expansion is
 # identical with or without this feature.
 validation-diagnostics = []
+# A generated account check that refuses logs its name: the context, the
+# field and the rule, one line. Off, a context expands to the code it
+# expanded to before.
+check-logs = []
 crypto-curve = []
 crypto-poseidon = []
 crypto-bn254 = []

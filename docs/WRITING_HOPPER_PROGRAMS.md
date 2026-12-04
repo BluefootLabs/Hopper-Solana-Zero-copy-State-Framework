@@ -767,6 +767,56 @@ message is the `#[msg("..")]` text when there is one and the doc comment
 otherwise. `describeError(6001)` in the TypeScript client turns a failed
 transaction's custom code back into the name the program author wrote.
 
+### Which account check refused
+
+The checks of a context are generated, so a refusal reaches the caller as a
+bare error. `InvalidAccountData` does not say which of six accounts it was,
+or which rule. Build with `check-logs` and the program says it:
+
+```toml
+hopper = { version = "0.6", features = ["proc-macros", "check-logs"] }
+```
+
+```text
+Program log: Tune.keeper failed: signer
+Program log: Tune.beacon failed: seeds
+Program log: Take.escrow failed: has_one = maker
+```
+
+The line is the context, the field and the rule the way the context spells
+it: `signer`, `mut`, `owner and layout`, `seeds`, `address`,
+`has_one = <field>`, `dup = <field>`, `constraint #<n>` counted from zero in
+the order written, and the `token::`, `mint::` and `extensions::` rules under
+their own names. The instruction still returns the error it returned before.
+
+Each name is a constant that only the refusing branch of its check reads. An
+instruction that passes runs the same checks and nothing else:
+
+| sBPF v3 | Without names | With `check-logs` |
+|---|---:|---:|
+| Beacon, program size | 9,128 B | 9,888 B |
+| Beacon, `interval` | 125 CU | 124 CU |
+| Beacon, `name`, 11 bytes | 312 CU | 311 CU |
+| Beacon, refused for a missing signature | 73 CU | 185 CU |
+| Escrow, program size | 46,192 B | 50,064 B |
+| Escrow, `make` | 6,972 CU | 6,969 CU |
+| Escrow, refused for a missing signature | 200 CU | 314 CU |
+
+You pay bytes, and about 115 compute units on an instruction that is being
+refused anyway, which is the log call. A program built without the feature
+is the same file it was before the feature existed, byte for byte. So leave
+it on for devnet and decide for mainnet by the size. To turn it on for one
+build without touching `Cargo.toml`:
+
+```sh
+cargo build-sbf --features hopper/check-logs
+```
+
+The names cover the checks `#[derive(Accounts)]` generates when a context is
+validated. A `require!` in a handler returns the error you gave it, and a
+creation that fails inside the System or Token program is logged by that
+program.
+
 ## Building Instructions In Rust
 
 `#[program]` writes a builder for each handler into a module named `ix`.
