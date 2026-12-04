@@ -120,3 +120,32 @@ current-source builds above. The verifier compares complete resulting
 account snapshots and successful and rejected invocations, including
 repeated read-only accounts and duplicate writable metas. Its performance
 gates require lower compute consumption and a smaller router ELF.
+
+## Reusable account topology
+
+The repeat and prepared variants resolve the same account list once and
+invoke one callee repeatedly with different borrowed eight-byte payloads.
+The first uses `DynCpi::invoke_with_data`, rebuilding native metadata
+each time. The second uses `with_prepared`, retaining the immutable
+metadata while checking current privileges, borrows and write policy on
+every call. Both reconstruct ABI account records before invoking.
+
+```powershell
+$out = 'target/hopper/route-legs'
+cargo build-sbf --manifest-path bench/route-legs/router/Cargo.toml --arch v3 --sbf-out-dir $out/repeat -- --locked --features repeat-relay
+cargo build-sbf --manifest-path bench/route-legs/router/Cargo.toml --arch v3 --sbf-out-dir $out/prepared -- --locked --features prepared-relay
+cargo build-sbf --manifest-path bench/route-legs/venue/Cargo.toml --arch v3 --sbf-out-dir $out/growing -- --locked --features grow-on-call
+$env:HOPPER_REPEAT_CPI_SBF = "$out/repeat/hopper_route_legs_router.so"
+$env:HOPPER_PREPARED_CPI_SBF = "$out/prepared/hopper_route_legs_router.so"
+$env:HOPPER_GROWING_CALLED_SBF = "$out/growing/hopper_route_legs_venue.so"
+$env:HOPPER_ROUTE_CALLED_SBF = "$out/venue/hopper_route_legs_venue.so"
+cargo test -p hopper-framework-verifier --test prepared_cpi_sbf --locked -- --ignored --nocapture
+```
+
+The verifier compares whole account snapshots, checks repeated read-only
+roles and duplicate writable refusals, and verifies failure parity after
+an earlier successful invocation. It measures one, six and twelve calls
+with eight, sixteen and thirty-two accounts. The repeated workloads must
+consume fewer units and the prepared router must not grow in ELF size.
+The growing-callee test checks that each successive invocation receives
+the current account length and that all appended bytes persist.
