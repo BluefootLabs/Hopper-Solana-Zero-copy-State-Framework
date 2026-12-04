@@ -95,3 +95,28 @@ cargo test -p hopper-framework-verifier --test route_legs_sbf --locked -- --igno
 The Pinocchio router is a standalone crate with its own lockfile, outside
 the Hopper workspace. It was written for this measurement and uses the same
 release profile as the workspace.
+
+## Indexed dynamic builder regression
+
+The dynamic builder retains its meta-to-info correspondence and its
+duplicate-writable result as accounts are inserted. The two privilege bits
+and the representative index occupy one packed word per meta. It still
+deduplicates the account list by pubkey, and checks current privileges,
+borrow state and delegation permission at every invocation.
+
+Compare two builds of the same `builder-relay` router: the baseline at
+`ec9d5210ee659a8bed57de2c8a8acfd6627ed79d`, and the indexed builder. Use
+the same SBF architecture, platform tools, release settings and callee.
+
+```powershell
+git worktree add --detach ../hopper-cpi-baseline ec9d5210ee659a8bed57de2c8a8acfd6627ed79d
+cargo build-sbf --manifest-path ../hopper-cpi-baseline/bench/route-legs/router/Cargo.toml --arch v3 --sbf-out-dir "$PWD/target/hopper/route-legs/baseline" --features builder-relay -- --locked
+$env:HOPPER_DYN_CPI_BASELINE_SBF = 'target/hopper/route-legs/baseline/hopper_route_legs_router.so'
+cargo test -p hopper-framework-verifier --test indexed_dyn_cpi_sbf --locked -- --ignored --nocapture
+```
+
+Set `HOPPER_ROUTE_BUILDER_SBF` and `HOPPER_ROUTE_CALLED_SBF` using the
+current-source builds above. The verifier compares complete resulting
+account snapshots and successful and rejected invocations, including
+repeated read-only accounts and duplicate writable metas. Its performance
+gates require lower compute consumption and a smaller router ELF.
