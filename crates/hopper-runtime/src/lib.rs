@@ -38,6 +38,8 @@ pub mod borrow;
 pub(crate) mod borrow_registry;
 pub mod bounded_slice;
 pub mod bounded_str;
+#[cfg(any(test, feature = "check-logs"))]
+pub mod check_log;
 pub mod compact;
 #[cfg(any(not(target_os = "solana"), feature = "remaining-compute-units-syscall"))]
 pub mod compute;
@@ -1284,5 +1286,66 @@ macro_rules! __hopper_field_validation {
 macro_rules! __hopper_field_validation {
     ($program:expr, $context:expr, $role:expr, $slot:expr, $body:block) => {
         $body
+    };
+}
+
+/// One generated account check under the name it logs when it refuses.
+/// The derive wraps every check that binds nothing the next one reads.
+///
+/// Without `check-logs` this is the check itself, token for token. With
+/// it the check runs as a closure whose error path, and only that path,
+/// passes the name to [`check_log::failed`].
+#[doc(hidden)]
+#[cfg(not(feature = "check-logs"))]
+#[macro_export]
+macro_rules! __hopper_named {
+    ($name:literal, { $($check:tt)* }) => {
+        $($check)*
+    };
+}
+
+#[doc(hidden)]
+#[cfg(feature = "check-logs")]
+#[macro_export]
+macro_rules! __hopper_named {
+    ($name:literal, { $($check:tt)* }) => {
+        if let ::core::result::Result::Err(__hopper_error) =
+            (|| -> ::core::result::Result<(), $crate::ProgramError> {
+                $($check)*
+                ::core::result::Result::Ok(())
+            })()
+        {
+            return ::core::result::Result::Err($crate::check_log::failed($name, __hopper_error));
+        }
+    };
+}
+
+/// [`__hopper_named`] for a check that is one `let`: the value it binds,
+/// such as the bump a seed check proved.
+#[doc(hidden)]
+#[cfg(not(feature = "check-logs"))]
+#[macro_export]
+macro_rules! __hopper_named_value {
+    ($name:literal, $value:block) => {
+        $value
+    };
+}
+
+#[doc(hidden)]
+#[cfg(feature = "check-logs")]
+#[macro_export]
+macro_rules! __hopper_named_value {
+    ($name:literal, $value:block) => {
+        match (|| -> ::core::result::Result<_, $crate::ProgramError> {
+            ::core::result::Result::Ok($value)
+        })() {
+            ::core::result::Result::Ok(__hopper_value) => __hopper_value,
+            ::core::result::Result::Err(__hopper_error) => {
+                return ::core::result::Result::Err($crate::check_log::failed(
+                    $name,
+                    __hopper_error,
+                ));
+            }
+        }
     };
 }

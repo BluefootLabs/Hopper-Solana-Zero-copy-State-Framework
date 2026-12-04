@@ -74,6 +74,39 @@ one of its eight bytes set. A present zero is stored as present. A signer
 that does not keep the beacon cannot tune it, and neither can the keeper
 without a signature or with the beacon read-only.
 
+## Named account checks
+
+The same beacon built with `check-logs` logs the name of the account check
+that refused an instruction. `tests/check_logs.rs` loads both builds.
+
+| | Default | `check-logs` |
+|---|---:|---:|
+| Program size | 9,128 B | 9,888 B |
+| `interval`, set | 125 CU | 124 CU |
+| `name`, 11 bytes | 312 CU | 311 CU |
+| Refused, the keeper did not sign | 73 CU | 185 CU |
+
+What the suite reads from the log, one line per refusal:
+
+- the keeper did not sign: `Tune.keeper failed: signer`
+- the beacon was passed read-only: `Tune.beacon failed: mut`
+- another program owns the account: `Tune.beacon failed: owner and layout`
+- a signer that does not keep this beacon: `Tune.beacon failed: seeds`
+
+An instruction that passes logs nothing and costs no more than it does in
+the default build. A build without `check-logs` is byte for byte the build
+from before the feature existed.
+
+```powershell
+$plain = 'target/hopper/argument-forms'
+$named = 'target/hopper/argument-forms-named'
+cargo build-sbf --manifest-path bench/argument-forms/program/Cargo.toml --arch v3 --sbf-out-dir $plain -- --locked
+cargo build-sbf --manifest-path bench/argument-forms/program/Cargo.toml --features check-logs --arch v3 --sbf-out-dir $named -- --locked
+$env:HOPPER_ARGUMENT_FORMS_ELF = "$plain/hopper_argument_forms_fixture.so"
+$env:HOPPER_ARGUMENT_FORMS_CHECK_LOGS_ELF = "$named/hopper_argument_forms_fixture.so"
+cargo test -p hopper-argument-forms-fixture --test check_logs --locked -- --nocapture
+```
+
 ## Reproduce
 
 ```powershell

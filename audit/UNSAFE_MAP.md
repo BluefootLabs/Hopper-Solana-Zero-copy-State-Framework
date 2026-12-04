@@ -173,7 +173,7 @@ with its code.
 | Site | Line | Kind | Justification | Tests |
 |---|---:|---|---|---|
 | `crates/hopper-builtins/src/lib.rs::bcmp#1` | 338 | pub unsafe fn | specific | VM only |
-| `crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1` | 7560 | pub unsafe fn | specific | through `expand` |
+| `crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1` | 7640 | pub unsafe fn | specific | through `expand` |
 | `crates/hopper-macros-proc/src/program.rs::?#1` | 564 | pub unsafe fn | specific | none |
 | `crates/hopper-macros-proc/src/program.rs::__hopper_exact_event_sink#1` | 1210 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-native/src/cpi.rs::invoke_unchecked#1` | 145 | pub unsafe fn | specific | through `invoke_signed` |
@@ -186,9 +186,9 @@ with its code.
 | `crates/hopper-runtime/src/cpi.rs::invoke_signed_unchecked#1` | 87 | pub unsafe fn | specific | through `invoke_signed` |
 | `crates/hopper-runtime/src/cpi.rs::submit_deduped#1` | 1305 | pub unsafe fn | specific | through `invoke_signed` |
 | `crates/hopper-runtime/src/layout.rs::StoredSeeds#1` | 193 | pub unsafe trait | specific | none |
-| `crates/hopper-runtime/src/lib.rs::entrypoint#1` | 696 | pub unsafe fn | specific | through `expand_program` |
-| `crates/hopper-runtime/src/lib.rs::entrypoint#5` | 776 | pub unsafe fn | specific | through `expand_program` |
-| `crates/hopper-runtime/src/lib.rs::entrypoint#15` | 935 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-runtime/src/lib.rs::entrypoint#1` | 698 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-runtime/src/lib.rs::entrypoint#5` | 778 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-runtime/src/lib.rs::entrypoint#15` | 937 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-runtime/src/native_boundary.rs::entrypoint#1` | 242 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-runtime/src/syscalls.rs::sol_log_data#1` | 69 | pub unsafe fn | specific | through `emit_event` |
 | `crates/hopper-runtime/src/syscalls.rs::sol_secp256k1_recover#1` | 158 | pub unsafe fn | specific | through `secp256k1_recover` |

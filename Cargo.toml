@@ -300,6 +300,10 @@ sha512-syscall = ["hopper-runtime/sha512-syscall"]
 # touched, from the segment registry's append-only log.
 touch-map = ["hopper-runtime/touch-map"]
 validation-diagnostics = ["hopper-runtime/validation-diagnostics"]
+# Log the name of the generated account check that refused an instruction,
+# such as `Take.escrow failed: has_one = maker`. Nothing is added to a
+# program built without it.
+check-logs = ["hopper-runtime/check-logs"]
 # Opt-in for the `sol_remaining_compute_units` syscall (SIMD-0049). The
 # proposal is Withdrawn and its feature gate
 # (5TuppMutoyzhUSfuYdhgzD47F92GL1g89KpCZQKqedxP) has never been activated on

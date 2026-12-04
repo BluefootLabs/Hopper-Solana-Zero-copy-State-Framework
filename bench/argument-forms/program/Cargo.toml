@@ -11,6 +11,11 @@ description = "A beacon that takes its name as a string and its interval as an o
 [lib]
 crate-type = ["cdylib", "lib"]
 
+[features]
+# The same beacon with its account checks named in the log. The suite in
+# `tests/check_logs.rs` builds it next to the default one.
+check-logs = ["hopper/check-logs"]
+
 [dependencies]
 hopper = { workspace = true, features = ["proc-macros"] }
 
