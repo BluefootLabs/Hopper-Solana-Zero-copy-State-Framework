@@ -3403,8 +3403,11 @@ pub hopper_core::manifest::AccountDescriptor::name_hash: [u8; 8]
 pub hopper_core::manifest::AccountDescriptor::version: u16
 pub hopper_core::manifest::AccountExpectation::disc: u8
 pub hopper_core::manifest::AccountExpectation::fingerprint: hopper_core::manifest::LayoutFingerprint
+pub hopper_core::manifest::AccountExpectation::flags: u32
+pub hopper_core::manifest::AccountExpectation::layout_id: [u8; 8]
 pub hopper_core::manifest::AccountExpectation::min_size: u32
 pub hopper_core::manifest::AccountExpectation::owner: [u8; 32]
+pub hopper_core::manifest::AccountExpectation::version: u16
 pub hopper_core::manifest::AccountLayoutEntry::disc: u8
 pub hopper_core::manifest::AccountLayoutEntry::fixed_size: hopper_core::abi::WireU32
 pub hopper_core::manifest::AccountLayoutEntry::flags: hopper_core::abi::WireU32
