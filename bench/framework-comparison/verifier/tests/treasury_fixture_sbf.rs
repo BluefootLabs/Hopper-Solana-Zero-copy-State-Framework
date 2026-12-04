@@ -69,7 +69,10 @@ struct Treasury {
 
 impl Treasury {
     fn new() -> Self {
-        let var = "HOPPER_TREASURY_FIXTURE_SBF";
+        Self::from_env("HOPPER_TREASURY_FIXTURE_SBF")
+    }
+
+    fn from_env(var: &str) -> Self {
         let elf =
             std::fs::read(std::env::var(var).unwrap_or_else(|_| panic!("set {var}"))).unwrap();
         let mut svm = Mollusk::default();
@@ -568,5 +571,92 @@ fn clone(flow: &Flow) -> Flow {
         member_one: flow.member_one.clone(),
         member_two: flow.member_two.clone(),
         proposal: flow.proposal.clone(),
+    }
+}
+
+#[test]
+#[ignore = "requires HOPPER_TREASURY_SEEDS_BASELINE_SBF and HOPPER_TREASURY_FIXTURE_SBF"]
+fn fused_member_seed_checks_reduce_compute_with_full_flow_parity() {
+    let old = Treasury::from_env("HOPPER_TREASURY_SEEDS_BASELINE_SBF");
+    let new = Treasury::new();
+    let (before, old_steps) = run_to_approval(&old);
+    let (after, new_steps) = run_to_approval(&new);
+
+    assert_eq!(after.admin, before.admin);
+    assert_eq!(after.treasury, before.treasury);
+    assert_eq!(after.member_one, before.member_one);
+    assert_eq!(after.member_two, before.member_two);
+    assert_eq!(after.proposal, before.proposal);
+
+    assert_eq!(old_steps.len(), new_steps.len());
+    for ((old_name, old_cu), (new_name, new_cu)) in old_steps.iter().zip(&new_steps) {
+        assert_eq!(old_name, new_name);
+        println!("treasury {old_name}: {old_cu} -> {new_cu} CU");
+        if matches!(*old_name, "create_proposal" | "approve_proposal") {
+            assert!(new_cu < old_cu, "fused member seed check must reduce {old_name} CU");
+        }
+    }
+
+    let old_execute = execute(&old, &before);
+    let new_execute = execute(&new, &after);
+    assert_eq!(old_execute.raw_result, Ok(()));
+    assert_eq!(new_execute.raw_result, old_execute.raw_result);
+    assert_eq!(new_execute.resulting_accounts, old_execute.resulting_accounts);
+    println!(
+        "execute_proposal: {} -> {} CU; ELF: {} -> {} B",
+        old_execute.compute_units_consumed,
+        new_execute.compute_units_consumed,
+        old.elf_len,
+        new.elf_len
+    );
+    assert!(new_execute.compute_units_consumed < old_execute.compute_units_consumed);
+    assert!(new.elf_len <= old.elf_len);
+
+    let remove = |t: &Treasury, flow: &Flow, execution: &InstructionResult| {
+        t.run(
+            &[6],
+            &[
+                (ADMIN, true, true, flow.admin.clone()),
+                (t.treasury.0, false, true, account(execution, &t.treasury.0)),
+                (MEMBER_TWO, false, false, wallet(1_000_000)),
+                (t.member_two.0, false, true, flow.member_two.clone()),
+            ],
+        )
+    };
+    let old_remove = remove(&old, &before, &old_execute);
+    let new_remove = remove(&new, &after, &new_execute);
+    assert_eq!(old_remove.raw_result, Ok(()));
+    assert_eq!(new_remove.raw_result, old_remove.raw_result);
+    assert_eq!(new_remove.resulting_accounts, old_remove.resulting_accounts);
+    assert!(new_remove.compute_units_consumed < old_remove.compute_units_consumed);
+
+    // Member's two stored keys begin after its 16-byte header and
+    // 18-byte body. The last byte is its nonzero stored bump.
+    for offset in 34..MEMBER_LEN {
+        let mut bad = clone(&before);
+        if offset == MEMBER_LEN - 1 {
+            bad.member_one.data[offset] = 0;
+        } else {
+            bad.member_one.data[offset] ^= 1;
+        }
+        let a = execute(&old, &bad);
+        let b = execute(&new, &bad);
+        assert!(a.raw_result.is_err(), "corrupted seed at {offset}");
+        assert_eq!(b.raw_result, a.raw_result, "offset {offset}");
+        assert_eq!(b.resulting_accounts, a.resulting_accounts, "offset {offset}");
+    }
+
+    // Owner and header validation remain prerequisites for trusting the
+    // stored seeds, including on the fused path.
+    let mut wrong_owner = clone(&before);
+    wrong_owner.member_one.owner = SYSTEM;
+    let mut wrong_layout = clone(&before);
+    wrong_layout.member_one.data[4] ^= 1;
+    for bad in [wrong_owner, wrong_layout] {
+        let a = execute(&old, &bad);
+        let b = execute(&new, &bad);
+        assert!(a.raw_result.is_err());
+        assert_eq!(b.raw_result, a.raw_result);
+        assert_eq!(b.resulting_accounts, a.resulting_accounts);
     }
 }
