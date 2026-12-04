@@ -1,0 +1,28 @@
+[package]
+name = "route-legs-pinocchio"
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "The route-leg router written on Pinocchio, the baseline the Hopper router is measured against."
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+# Relay with fixed 48-entry account arrays and a zeroed 512-byte buffer, a
+# shape common in hand-written routers. The default build sizes both to the
+# leg.
+fixed-arrays = []
+
+[dependencies]
+pinocchio = { version = "0.11.2", default-features = false, features = ["cpi"] }
+
+# The Hopper workspace's release profile, so the two routers are built alike.
+[profile.release]
+overflow-checks = true
+lto = "fat"
+codegen-units = 1
+opt-level = 3

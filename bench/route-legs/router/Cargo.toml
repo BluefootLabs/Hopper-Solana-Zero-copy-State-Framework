@@ -1,0 +1,25 @@
+[package]
+name = "hopper-route-legs-router"
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "A router that relays each leg of a route to the called program, for the route-leg measurement."
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+# Relay each leg through `DynCpi`, the builder a leg used before
+# `cpi::forward`. The default build uses `cpi::forward`.
+builder-relay = []
+# Relay each leg with `cpi::forward_with_flags`: the route carries one flag
+# byte per account, and the router signs every leg as its own
+# program-derived address.
+flagged-relay = []
+
+[dependencies]
+hopper = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,7 +1,9 @@
 //! Compare a canonical runtime PDA search with a macro-expanded constant.
 #![cfg_attr(target_os = "solana", no_std)]
 
-use hopper::prelude::{AccountView, Address, Context, ProgramError, ProgramResult};
+use hopper::prelude::Address;
+#[cfg(not(feature = "alias-checks"))]
+use hopper::prelude::{AccountView, Context, ProgramError, ProgramResult};
 
 hopper::declare_id!("EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE");
 pub const CONFIG: (Address, u8) = hopper::canonical_pda!(
@@ -104,7 +106,32 @@ mod sbf {
     hopper::program_entrypoint!(super::process_instruction, 3);
 }
 
-#[cfg(not(feature = "single-pda-size"))]
+#[cfg(all(
+    feature = "alias-checks",
+    not(feature = "composite-alias-checks"),
+    not(feature = "layout-alias-checks")
+))]
+mod aliases;
+#[cfg(all(
+    feature = "alias-checks",
+    not(feature = "composite-alias-checks"),
+    not(feature = "layout-alias-checks")
+))]
+pub use aliases::process_instruction;
+
+#[cfg(feature = "composite-alias-checks")]
+mod composite_aliases;
+#[cfg(feature = "composite-alias-checks")]
+pub use composite_aliases::process_instruction;
+
+#[cfg(feature = "layout-alias-checks")]
+mod layout_aliases;
+#[cfg(feature = "layout-alias-checks")]
+mod ledger;
+#[cfg(feature = "layout-alias-checks")]
+pub use layout_aliases::process_instruction;
+
+#[cfg(all(not(feature = "single-pda-size"), not(feature = "alias-checks")))]
 pub fn process_instruction<'info>(
     program_id: &'info Address,
     accounts: &'info [AccountView<'info>],
@@ -222,7 +249,7 @@ pub fn process_instruction<'info>(
 // The two isolated builds differ only in the generated PDA binder. Keep
 // instruction decoding, account type, owner/layout validation and refusal
 // semantics identical so the ELF size includes the actual cost of each path.
-#[cfg(feature = "single-pda-size")]
+#[cfg(all(feature = "single-pda-size", not(feature = "alias-checks")))]
 pub fn process_instruction<'info>(
     program_id: &'info Address,
     accounts: &'info [AccountView<'info>],

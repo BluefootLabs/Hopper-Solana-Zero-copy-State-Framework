@@ -31,6 +31,27 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 - `Option<Account<'info, T>>` takes `seeds::stored`, and takes the implicit `seeds = [..]` form when the layout declares its seeds. Present, it is checked like the required form, after the owner and layout checks: 101 compute units against 273 for the hashed `bump = stored` path. Absent, nothing is read.
 
+- Mutable roles that are optional, or that sit in different `#[composite]` groups, are checked for aliasing. A present `Option<..>` role marked `mut` cannot be the account of another mutable role, and a mutable role in one composite group cannot be the account of a mutable role in another group or in the outer context. Both were left out of the check before. The refusal is `ERR_ALIASED_MUTABLE_ACCOUNTS` (`Custom(0xB002)`), and `dup = other` still declares an intended alias. Whether an optional is absent is read only after a comparison fails, so a bind whose accounts are distinct pays one record comparison per pair.
+
+- The alias comparison is left out where the compiler proves it cannot fire. Two mutable roles pinned to different addresses, by `::hopper::address!("..")` or by a PDA with literal seeds and a constant program, cannot be one account. Neither can two roles typed with different layouts, because each header check admits one discriminator, version and layout id. The compiler compares the evaluated addresses and layout identities, not their spelling, and the proof holds across `#[composite]` groups. On isolated binds a removed pair is worth 130 to 127 compute units and 184 bytes for a required and an optional role at fixed addresses, 125 to 123 and 40 bytes for two composite groups at fixed addresses, and 107 to 105 and 40 bytes for two typed roles of different layouts. One account passed for both roles is still refused, by the address or header check of the role it does not fit. A hand-written `LayoutContract` that keeps the default `validate_header` opts in with `const HEADER_IDENTITY: bool = true`.
+
+- `cpi::forward` relays a run of the instruction's accounts to another
+  program with the privileges they hold in the transaction, in one pass and
+  without copying the bytes. It is the call a router leg, a multisig execute
+  or a smart wallet makes. `cpi::forward_with_flags` chooses the privileges
+  per account and takes signer seeds. Measured on sBPF v3, an eight-account
+  leg costs 1,576 CU against 1,676 for the tightest Pinocchio relay, 2,736
+  for a Pinocchio relay with fixed 48-entry arrays and 3,478 for `DynCpi`,
+  and the router binary is 3,096 bytes against 4,608. The fixtures and the
+  Pinocchio router are in `bench/route-legs`.
+- `transfer_lamports` and the generated `close` ask the lamport gate once
+  per account, and `close` borrows the account once where it borrowed it
+  three times. A close is 10 compute units and 296 bytes lighter, measured
+  on the SOL vault, and a direct lamport transfer makes two fewer gate
+  tests. Nothing they check or refuse changed.
+- Hopper programs for pina's SOL vault and multisig treasury cases are in
+  `bench/framework-comparison/programs`, with the measurements next to the
+  published rows in `BENCHMARKS.md`.
 - `init` and `init_if_needed` create the account when the context binds, before the handler runs, the way Anchor does. That holds for `#[program]` dispatch and for a hand-written call to `bind`. `ctx.init_<field>()` still compiles, does nothing and is deprecated, so the compiler points at every call to delete. `manual` on a field, or `manual_lifecycle` on the context, keeps the creation in the handler behind `ctx.init_<field>()`. `init_<field>_with(..)` writes the first values as before. Every `init` field refuses an account that already holds data with `AccountAlreadyInitialized` before its address is checked, and a context's `validate` hook runs after the creation. `hopper_init!` called by hand refuses such an account itself, as in 0.5. On the benchmark counters this costs nothing: the same compute units and the same or fewer bytes.
 - A layout can be a plain struct. `#[account(seeds = [SEED, authority: Address])] pub struct Counter { pub count: u64 }` compiles: without a `#[repr(..)]` the state macro adds `#[repr(C)]`, `Clone` and `Copy`, and keeps `u16` to `u128`, `i16` to `i128` and `bool`, in fields and in stored seeds, as their alignment-1 wire types. The fingerprint and the manifest are the ones the written-out layout has. A struct that writes its own `#[repr(..)]` is taken as written.
 - `seeds = [..]` with no `bump` on a typed account checks the address with what the layout keeps: the stored seeds are compared when it declares them, and the `#[bump]` byte is hashed with the seeds otherwise. `seeds::stored` and `bump = stored` still compile and mean the same. A layout that keeps neither is a compile error that names the field and says what to add, where it used to name a missing constant.

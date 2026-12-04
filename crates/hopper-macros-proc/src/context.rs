@@ -11,6 +11,7 @@
 
 use proc_macro2::TokenStream;
 mod address_recipes;
+mod alias_plan;
 use quote::{format_ident, quote, quote_spanned, ToTokens};
 use syn::{
     parse::{Parse, ParseStream, Parser},
@@ -1423,18 +1424,17 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     // pointer compare per mutable pair, emitted as the first validation
     // statement. A pair the author declared with `dup = other` is the
     // intended alias and is left out (its own check requires the alias);
-    // optional slots are left out because two absent optionals both hold
-    // the program-id filler.
-    let distinct_pairs: Vec<TokenStream> = {
+    // Optional pairs use the same record comparison. Only a failed
+    // comparison needs to distinguish a real alias from absent slots.
+    // Two statically pinned, unequal addresses cannot alias after their
+    // own address checks pass, so their pair is a compile-time condition.
+    let (distinct_pairs, specialized_distinct_pairs) = {
         let mutable: Vec<&ContextField> = ctx_fields
             .iter()
-            .filter(|cf| {
-                !cf.attr.composite
-                    && (cf.attr.is_mut || !cf.attr.mut_segments.is_empty())
-                    && !matches!(classify_wrapper(&cf.ty), Some(WrapperKind::Optional { .. }))
-            })
+            .filter(|cf| alias_plan::writable_leaf(cf))
             .collect();
         let mut pairs = Vec::new();
+        let mut specialized_pairs = Vec::new();
         for (i, left) in mutable.iter().enumerate() {
             for right in mutable.iter().skip(i + 1) {
                 let declared = left.attr.dup.as_ref() == Some(&right.name)
@@ -1444,10 +1444,25 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 }
                 let a = slot_abs(left.index);
                 let b = slot_abs(right.index);
-                pairs.push(quote! { (#a, #b) });
+                // If both slots are optional, probe the later one on
+                // failure: an omitted earlier slot implies that it too is
+                // omitted. A required slot is covered by the count check.
+                let optional_slot = if option_inner_type(&right.ty).is_some() {
+                    Some(b.clone())
+                } else if option_inner_type(&left.ty).is_some() {
+                    Some(a.clone())
+                } else {
+                    None
+                };
+                let may_alias = alias_plan::may_alias_conditions(left, right);
+                if optional_slot.is_some() || !may_alias.is_empty() {
+                    specialized_pairs.push((a, b, optional_slot, may_alias));
+                } else {
+                    pairs.push(quote! { (#a, #b) });
+                }
             }
         }
-        pairs
+        (pairs, specialized_pairs)
     };
     if !distinct_pairs.is_empty() {
         // One pair (the common `from`/`to` shape) is a direct compare; a
@@ -1465,6 +1480,64 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         check_descriptions.push(
             "mutable accounts are distinct: one account cannot fill two mutable roles \
              unless a `dup` declaration names the alias"
+                .to_string(),
+        );
+    }
+    if !specialized_distinct_pairs.is_empty() {
+        let checks = specialized_distinct_pairs
+            .iter()
+            .map(|(a, b, optional_slot, may_alias)| {
+                let compare = if let Some(optional_slot) = optional_slot {
+                    // A successful record comparison already proves
+                    // distinctness. On failure, a single presence check
+                    // distinguishes a real alias from absent optionals.
+                    quote! {
+                        if let ::core::result::Result::Err(__hopper_alias_error) =
+                            ctx.require_distinct_pair(#a, #b)
+                        {
+                            match ctx.account(#optional_slot) {
+                                ::core::result::Result::Ok(__hopper_optional)
+                                    if __hopper_optional.address() != ctx.program_id() =>
+                                {
+                                    return ::core::result::Result::Err(__hopper_alias_error);
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                } else {
+                    quote! { ctx.require_distinct_pair(#a, #b)?; }
+                };
+                if may_alias.is_empty() {
+                    compare
+                } else {
+                    // Unequal pinned addresses, or layouts whose header checks
+                    // no account passes together, prove the accepted accounts
+                    // distinct. The guard stays when every condition holds.
+                    quote! { if #(#may_alias)&&* { #compare } }
+                }
+            });
+        let distinct_stmt = quote! { #(#checks)* };
+        validation_stmts.push(distinct_stmt.clone());
+        bind_validation_stmts.push(distinct_stmt);
+        check_descriptions.push(
+            "mutable roles with specialized address, layout or presence checks must be distinct \
+             unless a `dup` declaration names the alias; unequal fixed addresses and distinct \
+             checked layouts prove distinctness, and omitted optionals and program-id fillers \
+             are absent"
+                .to_string(),
+        );
+    }
+    let alias_role_summary = alias_plan::leaf_summary(&ctx_fields, &local_offsets);
+    let cross_alias_validator = alias_plan::cross_validator(name, &ctx_fields, &local_offsets)?;
+    if has_composite {
+        let cross_check = quote! { Self::__hopper_validate_cross_aliases(ctx)?; };
+        validation_stmts.push(cross_check.clone());
+        bind_validation_stmts.push(cross_check);
+        check_descriptions.push(
+            "mutable roles in different composite groups must be distinct unless a declared \
+             duplicate names the same role; fixed unequal addresses and distinct checked \
+             layouts need no comparison"
                 .to_string(),
         );
     }
@@ -1853,6 +1926,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         // (including `zero`) assume the account already exists. The same
         // reasoning applies when the field is typed as `InitAccount<T>`.
         let is_init_field = cf.attr.init || wrapper_is_init;
+        // Set only where the exact header check is emitted, and compared
+        // with the alias plan's own reading of the field below.
+        let mut exact_header_check = false;
         if has_layout && cf.attr.init_if_needed && !is_init_field {
             let field_ty = layout_ty.as_ref().unwrap_or(&cf.ty);
             let owner_check = if !owner_any.is_empty() {
@@ -2000,6 +2076,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     }
                 }
             } else {
+                exact_header_check = true;
                 quote! { ctx.account(#slot)?.check_loadable::<#field_ty>()?; }
             };
             field_checks.push(quote! {
@@ -2075,6 +2152,16 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     idx, field_name
                 ));
             }
+        }
+        // The alias plan drops a comparison between two roles only when
+        // each runs the exact header check. It decides that from the field
+        // alone, before this validator is built, so hold the two together.
+        if exact_header_check != alias_plan::layout_witness(cf).is_some() {
+            return Err(syn::Error::new_spanned(
+                &cf.name,
+                "internal: the alias plan and the field validator disagree on whether this \
+                 role runs the exact layout header check. Please report this declaration",
+            ));
         }
 
         // -- Stage 3.5: lazy migration at bind (`migrate(from = Old, with = f)`) --
@@ -7417,6 +7504,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             pub const RECEIPT_EXPECTED: bool = #receipt_expected;
             pub const MUTABLE_ACCOUNT_COUNT: usize = #mutable_account_count;
 
+            #alias_role_summary
+            #cross_alias_validator
+
             /// Touch-map support: whether this context opts into
             /// self-describing transactions (`#[hopper::context(emit_touch_map)]`).
             ///
@@ -8656,14 +8746,9 @@ const MAX_SEED_LEN: usize = 32;
 /// (`MAX_SEEDS`).
 const MAX_SEEDS: usize = 16;
 
-/// Specialize only expressions that explicitly select a constant program and
-/// literal byte seeds. An omitted program still means the executing program,
-/// including when the same context is used by a host harness with another ID.
-/// Keep arbitrary seed and program expressions on the runtime path.
-fn static_pda_expression(seeds: &[Expr], program: Option<&Expr>) -> Option<TokenStream> {
-    let program = program?;
-    let constant_program = match program {
-        Expr::Const(_) => true,
+/// Only the absolute Hopper address macro is a recognized address literal.
+fn hopper_address_literal(expr: &Expr) -> bool {
+    match expr {
         Expr::Macro(m) => {
             let path = &m.mac.path;
             path.leading_colon.is_some()
@@ -8673,7 +8758,59 @@ fn static_pda_expression(seeds: &[Expr], program: Option<&Expr>) -> Option<Token
                 && m.mac.parse_body::<syn::LitStr>().is_ok()
         }
         _ => false,
-    };
+    }
+}
+
+/// An address established by a field validator, independent of instruction
+/// data and account state. Do not infer the value of arbitrary Rust paths or
+/// user functions. A fixed canonical PDA uses the very same expression its
+/// validator emits.
+fn fixed_role_address(field: &ContextField) -> Option<TokenStream> {
+    if let Some(address) = &field.attr.address {
+        if hopper_address_literal(address) {
+            return Some(quote! { #address });
+        }
+    }
+    if !matches!(field.attr.bump, Some(BumpSpec::Inferred)) {
+        return None;
+    }
+    let pda = static_pda_expression(
+        field.attr.seeds.as_ref()?,
+        field.attr.seeds_program.as_ref(),
+    )?;
+    Some(quote! { (#pda).0 })
+}
+
+/// Evaluate the actual address values in Rust's const evaluator, not the
+/// spelling of their seed lists. Distinct seed lists need not hash to
+/// distinct addresses. When the addresses differ, no alias check is emitted
+/// in the executable; each field still has to pass its address validator.
+fn const_address_equality(left: &TokenStream, right: &TokenStream) -> TokenStream {
+    quote! {
+        const {
+            let left = (#left).to_bytes();
+            let right = (#right).to_bytes();
+            let mut equal = true;
+            let mut i = 0;
+            while i < 32 {
+                if left[i] != right[i] {
+                    equal = false;
+                    break;
+                }
+                i += 1;
+            }
+            equal
+        }
+    }
+}
+
+/// Specialize only expressions that explicitly select a constant program and
+/// literal byte seeds. An omitted program still means the executing program,
+/// including when the same context is used by a host harness with another ID.
+/// Keep arbitrary seed and program expressions on the runtime path.
+fn static_pda_expression(seeds: &[Expr], program: Option<&Expr>) -> Option<TokenStream> {
+    let program = program?;
+    let constant_program = matches!(program, Expr::Const(_)) || hopper_address_literal(program);
     if !constant_program
         || !seeds
             .iter()
@@ -12398,8 +12535,9 @@ mod instruction_arg_tests {
     }
 
     /// Two undeclared mutable roles are checked for aliasing first, with
-    /// one pointer compare per pair; a `dup` declaration removes its pair
-    /// and an optional slot never takes part.
+    /// one pointer compare per pair; a `dup` declaration removes its pair.
+    /// Optional pairs inspect the absence sentinel only after a collision
+    /// or a missing slot, not on the successful distinctness path.
     #[test]
     fn mutable_slots_must_be_distinct_unless_declared() {
         let item: TokenStream = quote! {
@@ -12421,13 +12559,26 @@ mod instruction_arg_tests {
         assert!(
             compact
                 .contains("ctx.require_distinct_pair(__HOPPER_BASE+0usize,__HOPPER_BASE+1usize)?;"),
-            "the two mutable required slots form the only pair, checked directly: {compact}"
+            "the two mutable required slots are checked directly: {compact}"
         );
         assert_eq!(
             compact.matches("require_distinct_pair").count(),
-            1,
-            "emitted once, in validate_at (bind calls it; the fused bind path only \
-             exists for event-authority or fused-bump contexts): {compact}"
+            3,
+            "one required pair and two optional pairs, each checked once: {compact}"
+        );
+        for slot in ["0usize", "1usize"] {
+            assert!(
+                compact.contains(&format!(
+                    "iflet::core::result::Result::Err(__hopper_alias_error)=ctx.require_distinct_pair(__HOPPER_BASE+{slot},__HOPPER_BASE+3usize)"
+                )),
+                "the optional pair uses the record comparison first: {compact}"
+            );
+        }
+        assert!(
+            compact.contains(
+                "matchctx.account(__HOPPER_BASE+3usize){::core::result::Result::Ok(__hopper_optional)if__hopper_optional.address()!=ctx.program_id()"
+            ),
+            "the absence sentinel is inspected on failure: {compact}"
         );
         assert!(!compact.contains("require_distinct_slots"), "{compact}");
 
@@ -12470,6 +12621,134 @@ mod instruction_arg_tests {
         assert!(
             !s.contains("require_distinct_slots"),
             "a declared alias is not a pair: {s}"
+        );
+    }
+
+    #[test]
+    fn fixed_mutable_addresses_use_const_equality_before_alias_comparison() {
+        let expanded = expand_for_derive(quote! {
+            #[derive(Accounts)]
+            pub struct Fixed<'info> {
+                #[account(mut, address = ::hopper::address!("8hkhKL6AQzrpuKWrj4BkAnyxq6ywnFGUhWyoeL7JAymb"))]
+                pub left: Account<'info, Vault>,
+                #[account(mut, seeds = [b"right"], bump, seeds::program = const { ID })]
+                pub right: Account<'info, Vault>,
+            }
+        })
+        .unwrap()
+        .to_string();
+        let compact: String = expanded.chars().filter(|c| !c.is_whitespace()).collect();
+        assert!(
+            compact.contains("ifconst{letleft=")
+                && compact.contains("letmuti=0;whilei<32")
+                && compact.contains("equal}{ctx.require_distinct_pair("),
+            "{compact}"
+        );
+        assert!(compact.contains("find_program_address_const"), "{compact}");
+
+        // An ordinary Rust expression has not established a constant
+        // address and must not participate in compile-time elimination.
+        let expanded = expand_for_derive(quote! {
+            #[derive(Accounts)]
+            pub struct Dynamic<'info> {
+                #[account(mut, address = key())]
+                pub left: Account<'info, Vault>,
+                #[account(mut, address = ::hopper::address!("8mfzTdZB1JA43QmNAMWfTfkj5GC9TJxJFveThi9tvK6J"))]
+                pub right: Account<'info, Vault>,
+            }
+        })
+        .unwrap()
+        .to_string();
+        assert!(!expanded.contains("let mut equal"), "{expanded}");
+        assert!(expanded.contains("require_distinct_pair"), "{expanded}");
+    }
+
+    /// Two writable roles typed with different layouts keep their alias
+    /// comparison only behind a compile-time test of the two header
+    /// identities. Roles spelled with one type are compared as before.
+    #[test]
+    fn distinct_layouts_put_the_alias_comparison_behind_a_const_test() {
+        let expanded = expand_for_derive(quote! {
+            #[derive(Accounts)]
+            pub struct Typed<'info> {
+                #[account(mut)]
+                pub vault: Account<'info, Vault>,
+                #[account(mut)]
+                pub ledger: Account<'info, Ledger>,
+                #[account(mut)]
+                pub other: Account<'info, Vault>,
+            }
+        })
+        .unwrap()
+        .to_string();
+        let compact: String = expanded.chars().filter(|c| !c.is_whitespace()).collect();
+        assert!(
+            compact.contains(
+                "ifconst{!::hopper::__runtime::layout::layouts_never_alias::<Vault,Ledger>()}\
+                 {ctx.require_distinct_pair(__HOPPER_BASE+0usize,__HOPPER_BASE+1usize)?;}"
+            ),
+            "{compact}"
+        );
+        assert!(
+            compact.contains(
+                "ifconst{!::hopper::__runtime::layout::layouts_never_alias::<Ledger,Vault>()}\
+                 {ctx.require_distinct_pair(__HOPPER_BASE+1usize,__HOPPER_BASE+2usize)?;}"
+            ),
+            "{compact}"
+        );
+        assert!(
+            compact
+                .contains("ctx.require_distinct_pair(__HOPPER_BASE+0usize,__HOPPER_BASE+2usize)?;"),
+            "two roles of one type are compared unconditionally: {compact}"
+        );
+        assert_eq!(
+            compact.matches("layouts_never_alias").count(),
+            2,
+            "{compact}"
+        );
+        // Each role hands its identity to an enclosing context's plan.
+        assert_eq!(
+            compact
+                .matches("::hopper::__runtime::layout::alias_identity::<")
+                .count(),
+            3,
+            "{compact}"
+        );
+    }
+
+    /// A role that does not run the exact header check proves nothing: an
+    /// account still to be stamped, and one with no Hopper layout.
+    #[test]
+    fn roles_without_the_exact_header_check_keep_the_alias_comparison() {
+        let expanded = expand_for_derive(quote! {
+            #[derive(Accounts)]
+            pub struct Unproved<'info> {
+                #[account(mut)]
+                pub vault: Account<'info, Vault>,
+                #[account(mut, zero)]
+                pub fresh: Account<'info, Ledger>,
+                #[account(mut)]
+                pub raw: UncheckedAccount<'info>,
+            }
+        })
+        .unwrap()
+        .to_string();
+        let compact: String = expanded.chars().filter(|c| !c.is_whitespace()).collect();
+        assert!(!compact.contains("layouts_never_alias"), "{compact}");
+        assert!(
+            compact.contains(
+                "ctx.require_distinct_slots(&[(__HOPPER_BASE+0usize,__HOPPER_BASE+1usize),\
+                 (__HOPPER_BASE+0usize,__HOPPER_BASE+2usize),\
+                 (__HOPPER_BASE+1usize,__HOPPER_BASE+2usize)])?;"
+            ),
+            "{compact}"
+        );
+        assert_eq!(
+            compact
+                .matches("::hopper::__runtime::layout::alias_identity::<")
+                .count(),
+            1,
+            "only the plain typed role has an identity: {compact}"
         );
     }
 

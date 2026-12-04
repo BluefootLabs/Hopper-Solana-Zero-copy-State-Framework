@@ -355,6 +355,48 @@ pub const fn migration_keeps_seeds<Old: LayoutContract, New: LayoutContract>() -
         )
 }
 
+/// What a writable typed role contributes to an alias plan: the
+/// discriminator, version and layout id its header check pins, or `None`
+/// for a layout whose check is not the default one.
+#[doc(hidden)]
+pub const fn alias_identity<T: LayoutContract>() -> Option<(u8, u8, [u8; 8])> {
+    if T::HEADER_IDENTITY {
+        Some((T::DISC, T::VERSION, T::LAYOUT_ID))
+    } else {
+        None
+    }
+}
+
+/// Whether two header identities differ, so no account passes both checks.
+#[doc(hidden)]
+pub const fn identities_differ(left: &(u8, u8, [u8; 8]), right: &(u8, u8, [u8; 8])) -> bool {
+    if left.0 != right.0 || left.1 != right.1 {
+        return true;
+    }
+    let mut i = 0;
+    while i < 8 {
+        if left.2[i] != right.2[i] {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Whether no account can be both an `A` and a `B`: each layout is admitted
+/// by the default header check, and the two identities differ.
+///
+/// `#[derive(Accounts)]` evaluates this at compile time for two writable
+/// typed roles. When it holds, one account in both roles fails the header
+/// check of one of them, and the alias comparison is not emitted.
+#[doc(hidden)]
+pub const fn layouts_never_alias<A: LayoutContract, B: LayoutContract>() -> bool {
+    match (alias_identity::<A>(), alias_identity::<B>()) {
+        (Some(left), Some(right)) => identities_differ(&left, &right),
+        _ => false,
+    }
+}
+
 /// Fold a layout's declared seeds into its fingerprint: the bytes of each
 /// constant, and the place and size of each stored one.
 ///
@@ -817,6 +859,17 @@ pub trait LayoutContract: Sized + Copy + FieldMap {
     /// non-default layout epochs must match exactly before typed access
     /// is granted.
     const SCHEMA_EPOCH: u32 = DEFAULT_SCHEMA_EPOCH;
+
+    /// Whether [`Self::validate_header`] is the default one, which admits
+    /// an account only when its discriminator, version and layout id are
+    /// this layout's.
+    ///
+    /// Two layouts that both say so and differ in any of the three never
+    /// describe the same account, so `#[derive(Accounts)]` leaves out the
+    /// alias comparison between two writable roles typed with them.
+    /// `#[hopper::state]` and the layout macros set it. An implementation
+    /// that overrides `validate_header` must leave it `false`.
+    const HEADER_IDENTITY: bool = false;
 
     /// Number of reserved bytes at the end of the layout. Reserved bytes
     /// provide forward-compatible padding that future versions can claim
@@ -1501,5 +1554,47 @@ mod stored_seeds_tests {
         );
         const _: () = assert!(!SeedsProbe::<Plain>::DECLARES_SEEDS);
         const _: () = assert!(SeedsProbe::<Tally>::DECLARES_SEEDS);
+    }
+
+    /// A layout admitted by the default header check, with the three
+    /// values that check pins as parameters.
+    #[derive(Clone, Copy)]
+    struct Stamped<const D: u8, const V: u8, const ID: u8>;
+
+    impl<const D: u8, const V: u8, const ID: u8> crate::field_map::FieldMap for Stamped<D, V, ID> {
+        const FIELDS: &'static [crate::field_map::FieldInfo] = &[];
+    }
+
+    impl<const D: u8, const V: u8, const ID: u8> LayoutContract for Stamped<D, V, ID> {
+        const DISC: u8 = D;
+        const VERSION: u8 = V;
+        const LAYOUT_ID: [u8; 8] = [ID; 8];
+        const SIZE: usize = HopperHeader::SIZE;
+        const HEADER_IDENTITY: bool = true;
+    }
+
+    #[test]
+    fn layouts_never_alias_exactly_when_their_header_checks_exclude_each_other() {
+        type Base = Stamped<1, 1, 1>;
+        const _: () = assert!(layouts_never_alias::<Base, Stamped<2, 1, 1>>());
+        const _: () = assert!(layouts_never_alias::<Base, Stamped<1, 2, 1>>());
+        const _: () = assert!(layouts_never_alias::<Base, Stamped<1, 1, 2>>());
+        const _: () = assert!(!layouts_never_alias::<Base, Base>());
+        // `Tally` does not say its header check is the default one, so it
+        // proves nothing in either position, whatever its identity.
+        const _: () = assert!(alias_identity::<Tally>().is_none());
+        const _: () = assert!(!layouts_never_alias::<Tally, Base>());
+        const _: () = assert!(!layouts_never_alias::<Base, Tally>());
+
+        // The claim the constant stands for: bytes one layout admits are
+        // refused by every layout it never aliases.
+        let mut data = [0u8; HopperHeader::SIZE];
+        data[0] = 1;
+        data[1] = 1;
+        data[4..12].copy_from_slice(&[1; 8]);
+        assert_eq!(Base::validate_header(&data), Ok(()));
+        assert!(Stamped::<2, 1, 1>::validate_header(&data).is_err());
+        assert!(Stamped::<1, 2, 1>::validate_header(&data).is_err());
+        assert!(Stamped::<1, 1, 2>::validate_header(&data).is_err());
     }
 }
