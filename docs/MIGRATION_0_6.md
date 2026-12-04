@@ -397,6 +397,29 @@ Programs do not see the difference. A test or harness that builds
 `RuntimeAccount` records by hand sets `resize_delta: 0`. A record built with
 the old encoding reads as one byte short.
 
+### A System transfer under a lamport policy
+
+A context with `strict_writes` and `lamports(...)` promises two things:
+no balance outside the list changes, and no byte outside a declared range
+changes. Handing an account to another program as writable can break the
+second promise, so a hand-off needs the whole account granted as well as
+its balance listed.
+
+`system::Transfer` used to follow that rule like every other CPI. It is
+now tested against the lamport list alone, on both accounts. The System
+transfer instruction can only move lamports from one account to the
+other, so the list is all it can affect, and both promises hold exactly
+as before. The old rule had a cost: an instruction that only meant to
+accept SOL into a vault had to grant every byte of the vault to be
+allowed to.
+
+Nothing that ran before is refused now. An instruction that granted a
+whole account only for the sake of a transfer can drop the grant and keep
+the `lamports(...)` entry. `StateMut::receive_system_transfer` follows
+the same rule. Create, allocate, assign, the seeded transfer and every
+other writable CPI still need both, and `ambient_gate_sbf` runs each of
+them against a policy that lets the transfer through.
+
 ## Verification scope
 
 The [release dossier](RELEASE_READINESS.md) records outstanding checks and the

@@ -7,6 +7,13 @@ cells, leaked guards, lamport writes, account transitions, and fresh VM state
 on the next invocation. Every failed instruction must leave both accounts
 unchanged; successful instructions must change only the expected bytes.
 
+Cases 17 to 30 are about one rule. Under a policy that lists two balances
+and grants no bytes, the fixed System transfer goes through and a write
+to either account is still refused. A hand-built transfer, a prepared
+plan, the dynamic builder and a forwarded call are refused, and so are
+System create, allocate, assign and the seeded transfer, because each
+of those hands the account over with more than its balance at stake.
+
 ```powershell
 cargo build-sbf --manifest-path bench/runtime-gate/program/Cargo.toml --sbf-out-dir target/hopper/runtime-gate
 $env:HOPPER_GATE_SBF = (Resolve-Path target/hopper/runtime-gate/hopper_runtime_gate_fixture.so).Path

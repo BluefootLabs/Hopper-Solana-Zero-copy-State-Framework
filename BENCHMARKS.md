@@ -233,7 +233,11 @@ They also run what the programs refuse: another signer, a wrong owner, a
 paused treasury, a second approval by the same voter, a member without the
 role, a recipient the proposal does not name, a proposal over its
 proposer's limit, a second execution, and creation at a bump that is not
-canonical where the layout requires it.
+canonical where the layout requires it. Neither program hashes for an
+address after creation, so both suites also flip one bit at a time
+through every stored seed byte of a vault and of a member, zero the
+bump, change the owner and change the header, and require each to be
+refused with every account left as it was.
 
 ```powershell
 $out = 'target/hopper/cases'
@@ -281,29 +285,6 @@ accounts, a lower deposit, a binary that is no larger, and the same
 refusal for a source that is short of funds, a source that holds data, a
 vault another program owns and a vault with the wrong layout. The treasury
 test runs the whole published flow through both.
-
-### Stored address seeds, checked in one call
-
-When every stored seed of a field is the address of an account in the
-context, the derive now emits one call that compares them all and reads
-the bump. It used to emit one call per seed and one for the bump. This
-saves nothing: the vault binary is byte for byte the same with it and
-without it, and every treasury instruction costs the same. The compiler
-was already merging the separate checks. A seed that is any other
-expression keeps the separate calls.
-
-Two tests hold the new call to that. Point
-`HOPPER_VAULT_SEEDS_BASELINE_SBF` and `HOPPER_TREASURY_SEEDS_BASELINE_SBF`
-at the same two baseline binaries and run:
-
-```powershell
-cargo test -p hopper-framework-verifier --test vault_fixture_sbf --test treasury_fixture_sbf --locked the_one_pass_seed_check -- --ignored --nocapture
-```
-
-No instruction may cost more than at `90b4b59a8e4e`, the resulting
-accounts must match, and a flipped bit in any stored address byte, a
-zeroed bump, a wrong owner and a wrong layout must be refused the same
-way by both binaries.
 
 ## Hello world and PDA counter, November 27, 2026
 
