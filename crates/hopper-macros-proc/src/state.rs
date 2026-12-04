@@ -1050,6 +1050,8 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             const LAYOUT_ID: [u8; 8] = #name::LAYOUT_ID;
             const SIZE: usize = #name::LEN;
             const SCHEMA_EPOCH: u32 = #schema_epoch;
+            // The header check is the default one, never overridden here.
+            const HEADER_IDENTITY: bool = true;
             #seed_parts_const
         }
 

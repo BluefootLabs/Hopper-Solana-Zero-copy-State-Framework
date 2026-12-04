@@ -227,6 +227,22 @@ if let (Some(referral), Some(bump)) = (&ctx.accounts.referral, ctx.bumps().refer
 
 Required PDAs are unchanged and stay a `u8`.
 
+A present optional role marked `mut` is checked against the other mutable
+roles now, and so are mutable roles in different `#[composite]` groups. A
+transaction that passed one account for two of them used to bind. It fails
+with `ERR_ALIASED_MUTABLE_ACCOUNTS` (`Custom(0xB002)`) now. If one account
+is meant to fill two roles, say so with `dup = other_field` on the second
+field. `dup` names a field of the same context, so two roles that share an
+account belong in one context, not in two composite groups.
+
+Two mutable roles that can never be one account are no longer compared:
+roles pinned to different addresses, and roles typed with different
+layouts. One account passed for both still fails, at the address or header
+check of the role it does not fit. The error for that mistake is that
+check's own, `InvalidAccountData` unless the field names another, where
+it used to be `Custom(0xB002)`. A test that matched on `0xB002` for such
+a pair matches on the new error.
+
 `hopper::nostd_runtime!()` is the no-allocator and panic-handler pair in
 one line, compiled for the chain target only. `#[program]` no longer leaves
 dead-code warnings in a host build, so `#![allow(dead_code)]` can go.

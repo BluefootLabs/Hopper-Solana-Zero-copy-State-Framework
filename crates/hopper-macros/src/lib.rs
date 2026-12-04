@@ -167,6 +167,7 @@ macro_rules! hopper_layout {
             const LAYOUT_ID: [u8; 8] = $name::LAYOUT_ID;
             const SIZE: usize = $name::LEN;
             const TYPE_OFFSET: usize = 0;
+            const HEADER_IDENTITY: bool = true;
         }
 
         impl $crate::hopper_runtime::layout::FixedSpace for $name {
@@ -1671,6 +1672,7 @@ macro_rules! hopper_interface {
             const LAYOUT_ID: [u8; 8] = $name::LAYOUT_ID;
             const SIZE: usize = $name::LEN;
             const TYPE_OFFSET: usize = 0;
+            const HEADER_IDENTITY: bool = true;
         }
 
         impl $crate::hopper_runtime::layout::FixedSpace for $name {

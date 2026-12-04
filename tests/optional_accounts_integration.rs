@@ -1136,3 +1136,235 @@ fn host_validation_reports_the_failing_generated_role() {
     assert_eq!(failure.slot, 2);
     assert_eq!(Err(failure.error.clone()), result.program_result);
 }
+
+#[derive(hopper::Accounts)]
+pub struct OptionalMutablePair<'info> {
+    pub authority: Signer<'info>,
+
+    #[account(mut)]
+    pub first: Option<Account<'info, TipJar>>,
+
+    #[account(mut)]
+    pub second: Option<Account<'info, TipJar>>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct DeclaredOptionalAlias<'info> {
+    pub authority: Signer<'info>,
+
+    #[account(mut)]
+    pub first: Account<'info, TipJar>,
+
+    #[account(mut, dup = first)]
+    pub second: Option<Account<'info, TipJar>>,
+}
+
+fn optional_mutable_pair_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, data);
+    let bound = OptionalMutablePair::bind(&mut ctx)?;
+    if let Some(first) = &bound.accounts.first {
+        first.with_mut(|jar| jar.total.checked_add_assign(1))?;
+    }
+    if let Some(second) = &bound.accounts.second {
+        second.with_mut(|jar| jar.total.checked_add_assign(2))?;
+    }
+    Ok(())
+}
+
+fn declared_optional_alias_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, data);
+    let bound = DeclaredOptionalAlias::bind(&mut ctx)?;
+    bound
+        .accounts
+        .first
+        .with_mut(|jar| jar.total.checked_add_assign(1))?;
+    if let Some(second) = &bound.accounts.second {
+        second.with_mut(|jar| jar.total.checked_add_assign(2))?;
+    }
+    Ok(())
+}
+
+#[test]
+fn present_optional_cannot_alias_required_mutable_role() {
+    let jar = jar_fixture(0x72);
+    let accounts = [signer_fixture(0x71), jar.clone(), jar];
+    let result = HopperSvm::new().process_instruction(PROGRAM_ID, &[1, 0], &accounts, tip_handler);
+    assert_eq!(
+        result.program_result,
+        Err(hopper::hopper_runtime::ERR_ALIASED_MUTABLE_ACCOUNTS)
+    );
+    assert_eq!(result.resulting_accounts.as_slice(), &accounts);
+}
+
+#[test]
+fn optional_mutable_aliases_are_refused_but_absence_is_not_an_alias() {
+    let authority = signer_fixture(0x71);
+    let first = jar_fixture(0x72);
+    let second = jar_fixture(0x73);
+    let absent = absent_fixture();
+    let run = |accounts: &[AccountFixture]| {
+        HopperSvm::new().process_instruction(
+            PROGRAM_ID,
+            &[],
+            accounts,
+            optional_mutable_pair_handler,
+        )
+    };
+
+    assert_eq!(run(std::slice::from_ref(&authority)).program_result, Ok(()));
+    assert_eq!(
+        run(&[authority.clone(), absent.clone(), absent.clone()]).program_result,
+        Ok(())
+    );
+    let first_only = run(&[authority.clone(), first.clone()]);
+    assert_eq!(first_only.program_result, Ok(()));
+    assert_eq!(jar_total(&first_only.resulting_accounts[1]), 1);
+    let second_only = run(&[authority.clone(), absent, second.clone()]);
+    assert_eq!(second_only.program_result, Ok(()));
+    assert_eq!(jar_total(&second_only.resulting_accounts[2]), 2);
+
+    let distinct = run(&[authority.clone(), first.clone(), second]);
+    assert_eq!(distinct.program_result, Ok(()));
+    assert_eq!(jar_total(&distinct.resulting_accounts[1]), 1);
+    assert_eq!(jar_total(&distinct.resulting_accounts[2]), 2);
+
+    let aliased = [authority, first.clone(), first];
+    let rejected = run(&aliased);
+    assert_eq!(
+        rejected.program_result,
+        Err(hopper::hopper_runtime::ERR_ALIASED_MUTABLE_ACCOUNTS)
+    );
+    assert_eq!(rejected.resulting_accounts.as_slice(), &aliased);
+}
+
+#[test]
+fn explicit_optional_dup_preserves_intended_aliasing() {
+    let authority = signer_fixture(0x71);
+    let first = jar_fixture(0x72);
+    let run = |accounts: &[AccountFixture]| {
+        HopperSvm::new().process_instruction(
+            PROGRAM_ID,
+            &[],
+            accounts,
+            declared_optional_alias_handler,
+        )
+    };
+    let aliased = run(&[authority.clone(), first.clone(), first.clone()]);
+    assert_eq!(aliased.program_result, Ok(()));
+    assert_eq!(jar_total(&aliased.resulting_accounts[1]), 3);
+    assert_eq!(jar_total(&aliased.resulting_accounts[2]), 3);
+
+    let missing = run(&[authority.clone(), first.clone()]);
+    assert_eq!(missing.program_result, Ok(()));
+    assert_eq!(jar_total(&missing.resulting_accounts[1]), 1);
+
+    assert!(run(&[authority, first, jar_fixture(0x73)])
+        .program_result
+        .is_err());
+}
+
+#[derive(hopper::Accounts)]
+pub struct FixedMutableRoles<'info> {
+    #[account(mut, address = ::hopper::address!("8hkhKL6AQzrpuKWrj4BkAnyxq6ywnFGUhWyoeL7JAymb"))]
+    pub first: Account<'info, TipJar>,
+
+    #[account(mut, address = ::hopper::address!("8mfzTdZB1JA43QmNAMWfTfkj5GC9TJxJFveThi9tvK6J"))]
+    pub second: Option<Account<'info, TipJar>>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct CollidingFixedPdas<'info> {
+    #[account(mut, seeds = [b"ab", b"c"], bump, seeds::program = const { PROGRAM_ID })]
+    pub first: UncheckedAccount<'info>,
+
+    #[account(mut, seeds = [b"a", b"bc"], bump, seeds::program = const { PROGRAM_ID })]
+    pub second: UncheckedAccount<'info>,
+}
+
+fn fixed_mutable_roles_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, data);
+    let bound = FixedMutableRoles::bind(&mut ctx)?;
+    bound
+        .accounts
+        .first
+        .with_mut(|jar| jar.total.checked_add_assign(1))?;
+    if let Some(second) = &bound.accounts.second {
+        second.with_mut(|jar| jar.total.checked_add_assign(2))?;
+    }
+    Ok(())
+}
+
+fn colliding_fixed_pdas_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, data);
+    let _bound = CollidingFixedPdas::bind(&mut ctx)?;
+    Ok(())
+}
+
+#[test]
+fn unequal_fixed_addresses_prove_distinctness_without_losing_address_checks() {
+    let first = jar_fixture(0x72);
+    let second = jar_fixture(0x73);
+    let run = |accounts: &[AccountFixture]| {
+        HopperSvm::new().process_instruction(PROGRAM_ID, &[], accounts, fixed_mutable_roles_handler)
+    };
+    let distinct = run(&[first.clone(), second.clone()]);
+    assert_eq!(distinct.program_result, Ok(()));
+    assert_eq!(jar_total(&distinct.resulting_accounts[0]), 1);
+    assert_eq!(jar_total(&distinct.resulting_accounts[1]), 2);
+
+    let omitted = run(std::slice::from_ref(&first));
+    assert_eq!(omitted.program_result, Ok(()));
+    let filler = run(&[first.clone(), absent_fixture()]);
+    assert_eq!(filler.program_result, Ok(()));
+
+    // A fixed address check rejects the duplicate even when the
+    // independent alias comparison has been eliminated.
+    let repeated = [first.clone(), first];
+    let rejected = run(&repeated);
+    assert_eq!(
+        rejected.program_result,
+        Err(ProgramError::InvalidAccountData)
+    );
+    assert_eq!(rejected.resulting_accounts.as_slice(), &repeated);
+    assert!(run(&[second]).program_result.is_err());
+}
+
+#[test]
+fn distinct_seed_lists_are_not_a_proof_of_distinct_addresses() {
+    // Solana hashes concatenated seed bytes. These two declarations have
+    // different boundaries but the same address and canonical bump.
+    let (first, bump) = hopper::pda::find_program_address(&[b"ab", b"c"], &PROGRAM_ID);
+    assert_eq!(
+        hopper::pda::find_program_address(&[b"a", b"bc"], &PROGRAM_ID),
+        (first, bump)
+    );
+    let record = AccountFixture::new(first, PROGRAM_ID, 1_000_000, 0).writable();
+    let accounts = [record.clone(), record];
+    let rejected = HopperSvm::new().process_instruction(
+        PROGRAM_ID,
+        &[],
+        &accounts,
+        colliding_fixed_pdas_handler,
+    );
+    assert_eq!(
+        rejected.program_result,
+        Err(hopper::hopper_runtime::ERR_ALIASED_MUTABLE_ACCOUNTS)
+    );
+    assert_eq!(rejected.resulting_accounts.as_slice(), &accounts);
+}

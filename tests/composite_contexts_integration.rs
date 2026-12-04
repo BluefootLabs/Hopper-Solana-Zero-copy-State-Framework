@@ -425,3 +425,521 @@ fn composite_bind_preserves_the_validated_bump_without_reevaluation() {
     assert!(result.is_err());
     assert_eq!((seed_calls, bump_calls), (1, 1));
 }
+
+#[test]
+fn composite_and_outer_mutable_roles_cannot_alias() {
+    let mut accounts = valid_accounts();
+    accounts[3] = accounts[2].clone();
+    let result =
+        HopperSvm::new().process_instruction(PROGRAM_ID, &[], &accounts, operate_handler_entry);
+    assert_eq!(
+        result.program_result,
+        Err(hopper::hopper_runtime::ERR_ALIASED_MUTABLE_ACCOUNTS)
+    );
+    assert_eq!(result.resulting_accounts.as_slice(), &accounts);
+}
+
+#[derive(hopper::Accounts)]
+pub struct TwoVaultChecks<'info> {
+    #[composite]
+    pub left: VaultCheck<'info>,
+
+    #[composite]
+    pub right: VaultCheck<'info>,
+}
+
+fn two_vault_checks_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    data: &'info [u8],
+) -> ProgramResult {
+    let mut context = Context::new(program_id, accounts, data);
+    let mut bound = TwoVaultChecks::bind(&mut context)?;
+    bound
+        .left()?
+        .accounts
+        .vault
+        .with_mut(|v| v.balance.checked_add_assign(1))?;
+    bound
+        .right()?
+        .accounts
+        .vault
+        .with_mut(|v| v.balance.checked_add_assign(2))?;
+    Ok(())
+}
+
+#[test]
+fn sibling_composite_mutable_roles_are_distinct() {
+    let mut accounts = [
+        signer_fixture(0x41),
+        vault_fixture(0x42),
+        signer_fixture(0x43),
+        vault_fixture(0x44),
+    ];
+    let run = |accounts: &[AccountFixture]| {
+        HopperSvm::new().process_instruction(PROGRAM_ID, &[], accounts, two_vault_checks_handler)
+    };
+    let accepted = run(&accounts);
+    assert_eq!(accepted.program_result, Ok(()));
+    assert_eq!(vault_balance(&accepted.resulting_accounts[1]), 1);
+    assert_eq!(vault_balance(&accepted.resulting_accounts[3]), 2);
+
+    accounts[3] = accounts[1].clone();
+    let rejected = run(&accounts);
+    assert_eq!(
+        rejected.program_result,
+        Err(hopper::hopper_runtime::ERR_ALIASED_MUTABLE_ACCOUNTS)
+    );
+    assert_eq!(rejected.resulting_accounts.as_slice(), &accounts);
+}
+
+#[derive(hopper::Accounts)]
+pub struct MaybeVault<'info> {
+    #[account(mut)]
+    pub vault: Option<Account<'info, Vault>>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct MaybeVaults<'info> {
+    #[composite]
+    pub left: MaybeVault<'info>,
+
+    #[composite]
+    pub right: MaybeVault<'info>,
+
+    #[account(mut)]
+    pub tail: Option<Account<'info, Vault>>,
+}
+
+fn maybe_vaults_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    data: &'info [u8],
+) -> ProgramResult {
+    let mut context = Context::new(program_id, accounts, data);
+    let _bound = MaybeVaults::bind(&mut context)?;
+    Ok(())
+}
+
+#[test]
+fn absent_composite_roles_and_omitted_outer_slots_do_not_alias() {
+    let filler = AccountFixture::new(PROGRAM_ID, Address::new_from_array([0; 32]), 1, 0);
+    let vault = vault_fixture(0x42);
+    let run = |accounts: &[AccountFixture]| {
+        HopperSvm::new()
+            .process_instruction(PROGRAM_ID, &[], accounts, maybe_vaults_handler)
+            .program_result
+    };
+    assert_eq!(run(&[filler.clone(), filler.clone()]), Ok(()));
+    assert_eq!(
+        run(&[filler.clone(), filler.clone(), filler.clone()]),
+        Ok(())
+    );
+    assert_eq!(run(&[vault.clone(), filler.clone()]), Ok(()));
+    assert_eq!(run(&[filler.clone(), vault.clone()]), Ok(()));
+    assert_eq!(
+        run(&[vault.clone(), vault.clone()]),
+        Err(hopper::hopper_runtime::ERR_ALIASED_MUTABLE_ACCOUNTS)
+    );
+    assert_eq!(
+        run(&[filler, vault.clone(), vault]),
+        Err(hopper::hopper_runtime::ERR_ALIASED_MUTABLE_ACCOUNTS)
+    );
+}
+
+#[derive(hopper::Accounts)]
+pub struct DeclaredVaultAlias<'info> {
+    #[account(mut)]
+    pub first: Account<'info, Vault>,
+
+    #[account(mut, dup = first)]
+    pub second: Account<'info, Vault>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct AliasInsideComposite<'info> {
+    #[composite]
+    pub pair: DeclaredVaultAlias<'info>,
+
+    #[account(mut)]
+    pub other: Account<'info, Vault>,
+}
+
+fn alias_inside_composite_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    data: &'info [u8],
+) -> ProgramResult {
+    let mut context = Context::new(program_id, accounts, data);
+    let _bound = AliasInsideComposite::bind(&mut context)?;
+    Ok(())
+}
+
+#[test]
+fn cross_group_planner_does_not_recheck_declared_inner_aliases() {
+    let vault = vault_fixture(0x42);
+    let other = vault_fixture(0x43);
+    let run = |accounts: &[AccountFixture]| {
+        HopperSvm::new()
+            .process_instruction(PROGRAM_ID, &[], accounts, alias_inside_composite_handler)
+            .program_result
+    };
+    assert_eq!(run(&[vault.clone(), vault.clone(), other]), Ok(()));
+    assert_eq!(
+        run(&[vault.clone(), vault.clone(), vault]),
+        Err(hopper::hopper_runtime::ERR_ALIASED_MUTABLE_ACCOUNTS)
+    );
+}
+
+#[derive(hopper::Accounts)]
+pub struct FixedLeft<'info> {
+    #[account(mut, address = ::hopper::address!("8hkhKL6AQzrpuKWrj4BkAnyxq6ywnFGUhWyoeL7JAymb"))]
+    pub vault: Account<'info, Vault>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct FixedRight<'info> {
+    #[account(mut, address = ::hopper::address!("8mfzTdZB1JA43QmNAMWfTfkj5GC9TJxJFveThi9tvK6J"))]
+    pub vault: Account<'info, Vault>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct FixedAcrossGroups<'info> {
+    #[composite]
+    pub left: FixedLeft<'info>,
+
+    #[composite]
+    pub right: FixedRight<'info>,
+}
+
+fn fixed_across_groups_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    data: &'info [u8],
+) -> ProgramResult {
+    let mut context = Context::new(program_id, accounts, data);
+    let _bound = FixedAcrossGroups::bind(&mut context)?;
+    Ok(())
+}
+
+#[test]
+fn constant_address_proofs_compose_across_group_boundaries() {
+    let first = vault_fixture(0x72);
+    let second = vault_fixture(0x73);
+    let run = |accounts: &[AccountFixture]| {
+        HopperSvm::new().process_instruction(PROGRAM_ID, &[], accounts, fixed_across_groups_handler)
+    };
+    assert_eq!(run(&[first.clone(), second]).program_result, Ok(()));
+    let repeated = [first.clone(), first];
+    let rejected = run(&repeated);
+    assert_eq!(
+        rejected.program_result,
+        Err(ProgramError::InvalidAccountData)
+    );
+    assert_eq!(rejected.resulting_accounts.as_slice(), &repeated);
+}
+
+#[derive(hopper::Accounts)]
+pub struct CollisionLeft<'info> {
+    #[account(mut, seeds = [b"ab", b"c"], bump, seeds::program = const { PROGRAM_ID })]
+    pub vault: UncheckedAccount<'info>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct CollisionRight<'info> {
+    #[account(mut, seeds = [b"a", b"bc"], bump, seeds::program = const { PROGRAM_ID })]
+    pub vault: UncheckedAccount<'info>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct CollisionAcrossGroups<'info> {
+    #[composite]
+    pub left: CollisionLeft<'info>,
+
+    #[composite]
+    pub right: CollisionRight<'info>,
+}
+
+#[test]
+fn equal_derived_addresses_retain_the_cross_group_alias_guard() {
+    let (address, bump) = hopper::pda::find_program_address(&[b"ab", b"c"], &PROGRAM_ID);
+    assert_eq!(
+        (address, bump),
+        hopper::pda::find_program_address(&[b"a", b"bc"], &PROGRAM_ID)
+    );
+    let vault = AccountFixture::new(address, PROGRAM_ID, 1_000_000, 0).writable();
+    let accounts = [vault.clone(), vault];
+    let result =
+        HopperSvm::new().process_instruction(PROGRAM_ID, &[], &accounts, |id, views, data| {
+            let mut context = Context::new(id, views, data);
+            let _bound = CollisionAcrossGroups::bind(&mut context)?;
+            Ok(())
+        });
+    assert_eq!(
+        result.program_result,
+        Err(hopper::hopper_runtime::ERR_ALIASED_MUTABLE_ACCOUNTS)
+    );
+    assert_eq!(result.resulting_accounts.as_slice(), &accounts);
+}
+
+// ── Distinct layouts ───────────────────────────────────────────────
+//
+// Two writable roles typed with different layouts cannot be one account:
+// each role's header check admits only its own layout. The binder proves
+// that at compile time and emits no alias comparison for the pair. One
+// account passed for both is still refused, by the header check.
+
+#[derive(Clone, Copy)]
+#[repr(C)]
+#[hopper::state(disc = 72, version = 1)]
+pub struct Ledger {
+    pub total: WireU64,
+}
+
+fn ledger_fixture(addr_byte: u8) -> AccountFixture {
+    let mut data = vec![0u8; Ledger::LEN];
+    write_header(&mut data, Ledger::DISC, Ledger::VERSION, &Ledger::LAYOUT_ID).unwrap();
+    AccountFixture::with_data(
+        Address::new_from_array([addr_byte; 32]),
+        PROGRAM_ID,
+        1_000_000,
+        data,
+    )
+    .writable()
+}
+
+const _: () = {
+    use hopper::__runtime::layout::layouts_never_alias;
+    assert!(layouts_never_alias::<Vault, Ledger>());
+    assert!(layouts_never_alias::<Ledger, Vault>());
+    assert!(!layouts_never_alias::<Vault, Vault>());
+    assert!(!layouts_never_alias::<Vault, SameVault>());
+};
+
+#[derive(hopper::Accounts)]
+pub struct VaultAndLedger<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+
+    #[account(mut)]
+    pub ledger: Account<'info, Ledger>,
+}
+
+fn vault_and_ledger_handler<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    data: &'info [u8],
+) -> ProgramResult {
+    let mut context = Context::new(program_id, accounts, data);
+    let bound = VaultAndLedger::bind(&mut context)?;
+    bound
+        .accounts
+        .vault
+        .with_mut(|vault| vault.balance.checked_add_assign(5))?;
+    bound
+        .accounts
+        .ledger
+        .with_mut(|ledger| ledger.total.checked_add_assign(7))?;
+    Ok(())
+}
+
+#[test]
+fn distinct_layouts_are_told_apart_by_their_header_checks() {
+    let vault = vault_fixture(0x51);
+    let ledger = ledger_fixture(0x52);
+    let run = |accounts: &[AccountFixture]| {
+        HopperSvm::new().process_instruction(PROGRAM_ID, &[], accounts, vault_and_ledger_handler)
+    };
+
+    let accepted = run(&[vault.clone(), ledger.clone()]);
+    assert_eq!(accepted.program_result, Ok(()));
+    assert_eq!(vault_balance(&accepted.resulting_accounts[0]), 5);
+    assert_eq!(vault_balance(&accepted.resulting_accounts[1]), 7);
+
+    // One account in both roles fails the header check of the role it is
+    // not, whichever layout it holds. Nothing is written.
+    for repeated in [
+        [vault.clone(), vault.clone()],
+        [ledger.clone(), ledger.clone()],
+    ] {
+        let rejected = run(&repeated);
+        assert_eq!(
+            rejected.program_result,
+            Err(ProgramError::InvalidAccountData)
+        );
+        assert_eq!(rejected.resulting_accounts.as_slice(), &repeated);
+    }
+
+    // The roles are not interchangeable either.
+    let swapped = [ledger, vault];
+    let rejected = run(&swapped);
+    assert_eq!(
+        rejected.program_result,
+        Err(ProgramError::InvalidAccountData)
+    );
+    assert_eq!(rejected.resulting_accounts.as_slice(), &swapped);
+}
+
+/// Another name for `Vault`. The derive sees two spellings and cannot tell
+/// they are one type; the compiler can, and the comparison stays.
+type SameVault = Vault;
+
+#[derive(hopper::Accounts)]
+pub struct VaultUnderTwoNames<'info> {
+    #[account(mut)]
+    pub first: Account<'info, Vault>,
+
+    #[account(mut)]
+    pub second: Account<'info, SameVault>,
+}
+
+#[test]
+fn one_layout_under_two_names_keeps_the_alias_guard() {
+    let first = vault_fixture(0x51);
+    let run = |accounts: &[AccountFixture]| {
+        HopperSvm::new().process_instruction(PROGRAM_ID, &[], accounts, |id, views, data| {
+            let mut context = Context::new(id, views, data);
+            let _bound = VaultUnderTwoNames::bind(&mut context)?;
+            Ok(())
+        })
+    };
+    assert_eq!(
+        run(&[first.clone(), vault_fixture(0x52)]).program_result,
+        Ok(())
+    );
+    let repeated = [first.clone(), first];
+    let rejected = run(&repeated);
+    assert_eq!(
+        rejected.program_result,
+        Err(hopper::hopper_runtime::ERR_ALIASED_MUTABLE_ACCOUNTS)
+    );
+    assert_eq!(rejected.resulting_accounts.as_slice(), &repeated);
+}
+
+/// A `zero` role holds an account that carries no header yet, so its type
+/// says nothing about the bytes the other role checked.
+#[derive(hopper::Accounts)]
+pub struct VaultAndFreshLedger<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+
+    #[account(mut, zero)]
+    pub fresh: Account<'info, Ledger>,
+}
+
+#[test]
+fn a_role_without_the_exact_header_check_keeps_the_alias_guard() {
+    let vault = vault_fixture(0x51);
+    let repeated = [vault.clone(), vault];
+    let rejected =
+        HopperSvm::new().process_instruction(PROGRAM_ID, &[], &repeated, |id, views, data| {
+            let mut context = Context::new(id, views, data);
+            let _bound = VaultAndFreshLedger::bind(&mut context)?;
+            Ok(())
+        });
+    assert_eq!(
+        rejected.program_result,
+        Err(hopper::hopper_runtime::ERR_ALIASED_MUTABLE_ACCOUNTS)
+    );
+    assert_eq!(rejected.resulting_accounts.as_slice(), &repeated);
+}
+
+#[derive(hopper::Accounts)]
+pub struct VaultAndMaybeLedger<'info> {
+    #[account(mut)]
+    pub vault: Account<'info, Vault>,
+
+    #[account(mut)]
+    pub ledger: Option<Account<'info, Ledger>>,
+}
+
+#[test]
+fn an_optional_role_of_another_layout_is_absent_or_distinct() {
+    let vault = vault_fixture(0x51);
+    let filler = AccountFixture::new(PROGRAM_ID, Address::new_from_array([0; 32]), 1, 0);
+    // The instruction byte says whether the handler must see the ledger.
+    let run_with = |present: u8, accounts: &[AccountFixture]| {
+        HopperSvm::new().process_instruction(PROGRAM_ID, &[present], accounts, |id, views, data| {
+            let mut context = Context::new(id, views, data);
+            let bound = VaultAndMaybeLedger::bind(&mut context)?;
+            if data != [bound.accounts.ledger.is_some() as u8] {
+                return Err(ProgramError::InvalidInstructionData);
+            }
+            Ok(())
+        })
+    };
+    assert_eq!(
+        run_with(1, &[vault.clone(), ledger_fixture(0x52)]).program_result,
+        Ok(())
+    );
+    assert_eq!(
+        run_with(0, std::slice::from_ref(&vault)).program_result,
+        Ok(())
+    );
+    assert_eq!(run_with(0, &[vault.clone(), filler]).program_result, Ok(()));
+    let repeated = [vault.clone(), vault];
+    let rejected = run_with(1, &repeated);
+    assert_eq!(
+        rejected.program_result,
+        Err(ProgramError::InvalidAccountData)
+    );
+    assert_eq!(rejected.resulting_accounts.as_slice(), &repeated);
+}
+
+#[derive(hopper::Accounts)]
+pub struct LedgerCheck<'info> {
+    #[account(mut)]
+    pub ledger: Account<'info, Ledger>,
+}
+
+#[derive(hopper::Accounts)]
+pub struct LayoutsAcrossGroups<'info> {
+    #[composite]
+    pub left: VaultCheck<'info>,
+
+    #[composite]
+    pub right: LedgerCheck<'info>,
+
+    #[account(mut)]
+    pub tail: Account<'info, Vault>,
+}
+
+#[test]
+fn distinct_layouts_compose_across_group_boundaries() {
+    // [0] left.authority, [1] left.vault, [2] right.ledger, [3] tail
+    let accounts = [
+        signer_fixture(0x41),
+        vault_fixture(0x51),
+        ledger_fixture(0x52),
+        vault_fixture(0x53),
+    ];
+    let run = |accounts: &[AccountFixture]| {
+        HopperSvm::new().process_instruction(PROGRAM_ID, &[], accounts, |id, views, data| {
+            let mut context = Context::new(id, views, data);
+            let _bound = LayoutsAcrossGroups::bind(&mut context)?;
+            Ok(())
+        })
+    };
+    assert_eq!(run(&accounts).program_result, Ok(()));
+
+    // A vault where the ledger group expects its ledger: no comparison is
+    // planned for the pair, and the ledger's header check refuses it.
+    let mut vault_twice = accounts.clone();
+    vault_twice[2] = vault_twice[1].clone();
+    let rejected = run(&vault_twice);
+    assert_eq!(
+        rejected.program_result,
+        Err(ProgramError::InvalidAccountData)
+    );
+    assert_eq!(rejected.resulting_accounts.as_slice(), &vault_twice);
+
+    // Two roles of one layout in different groups are still compared.
+    let mut same_layout = accounts.clone();
+    same_layout[3] = same_layout[1].clone();
+    let rejected = run(&same_layout);
+    assert_eq!(
+        rejected.program_result,
+        Err(hopper::hopper_runtime::ERR_ALIASED_MUTABLE_ACCOUNTS)
+    );
+    assert_eq!(rejected.resulting_accounts.as_slice(), &same_layout);
+}

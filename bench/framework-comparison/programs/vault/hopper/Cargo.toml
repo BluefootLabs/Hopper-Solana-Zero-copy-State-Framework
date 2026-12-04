@@ -1,0 +1,21 @@
+[package]
+name = "vault-hopper"
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "The framework-comparison SOL vault on Hopper: four instructions over one account that stores its own seeds."
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+# Require the canonical bump at creation. The default build takes any valid
+# bump.
+canonical-bump = []
+
+[dependencies]
+hopper = { workspace = true, features = ["proc-macros"] }
+
+[lints]
+workspace = true

@@ -10,7 +10,6 @@ use crate::instruction::{CpiAccount, InstructionView};
 use crate::ProgramResult;
 use core::mem::MaybeUninit;
 
-#[cfg(target_os = "solana")]
 use crate::instruction::InstructionAccount;
 
 // Re-export Signer and Seed so callers can use `cpi::Signer` / `cpi::Seed`.
@@ -1269,6 +1268,316 @@ pub fn invoke_signed_deduped<const MAX_INFOS: usize>(
     }
 }
 
+// -- Forwarding -------------------------------------------------------
+
+/// [`forward_with_flags`] flag bit: the called program may write the account.
+pub const FORWARD_WRITABLE: u8 = 1 << 0;
+/// [`forward_with_flags`] flag bit: the called program sees the account as a
+/// signer.
+pub const FORWARD_SIGNER: u8 = 1 << 1;
+
+const HEADER_SIGNER: u32 = 0x0000_FF00;
+const HEADER_WRITABLE: u32 = 0x00FF_0000;
+
+/// The widest forwarded call whose metas and account records share one
+/// stack frame: 16 and 56 bytes an account, inside the 4 KiB SBF frame.
+const FORWARD_ONE_FRAME: usize = 48;
+
+/// The borrow test for an account that holds a borrow: a writable hand-off
+/// needs none, a read-only one tolerates shared borrows.
+#[cfg(target_os = "solana")]
+#[cold]
+#[inline(never)]
+fn forward_borrowed(state: u8, writable: bool) -> ProgramResult {
+    if writable || state == 0 {
+        Err(ProgramError::AccountBorrowFailed)
+    } else {
+        Ok(())
+    }
+}
+
+/// The borrow test a relayed account must pass: free of every borrow when
+/// the called program may write it, free of an exclusive borrow otherwise.
+#[inline(always)]
+fn forward_check_borrow(account: &AccountView<'_>, header: u32, writable: bool) -> ProgramResult {
+    #[cfg(target_os = "solana")]
+    {
+        let _ = account;
+        let state = header as u8;
+        if state != hopper_native::NOT_BORROWED {
+            return forward_borrowed(state, writable);
+        }
+        Ok(())
+    }
+    #[cfg(not(target_os = "solana"))]
+    {
+        let _ = header;
+        if writable {
+            account.check_borrow_mut()
+        } else {
+            account.check_borrow()
+        }
+    }
+}
+
+/// Test one account and write its meta.
+///
+/// Without a `request` the meta mirrors the privileges the account holds in
+/// the transaction. With one, the request is checked against the account
+/// first.
+#[inline(always)]
+fn forward_meta<'a>(
+    account: &'a AccountView<'a>,
+    request: Option<u8>,
+    pda_signs: bool,
+    slot: &mut MaybeUninit<InstructionAccount<'a>>,
+) -> ProgramResult {
+    let header = account.header_word();
+    // Two bytes that are each 0 or 1. The loader writes the header flags
+    // that way, and a request is masked to one bit.
+    let (writable, signer) = match request {
+        None => ((header >> 16) as u8, (header >> 8) as u8),
+        Some(flag) => {
+            if flag & !(FORWARD_WRITABLE | FORWARD_SIGNER) != 0 {
+                return Err(ProgramError::InvalidArgument);
+            }
+            let writable = flag & FORWARD_WRITABLE;
+            let signer = (flag & FORWARD_SIGNER) >> 1;
+            if writable != 0 && header & HEADER_WRITABLE == 0 {
+                return Err(ProgramError::Immutable);
+            }
+            if signer != 0 && header & HEADER_SIGNER == 0 && !pda_signs {
+                return Err(ProgramError::MissingRequiredSignature);
+            }
+            (writable, signer)
+        }
+    };
+    forward_check_borrow(account, header, writable != 0)?;
+    let meta = slot.as_mut_ptr();
+    // SAFETY: `meta` is the slot's own storage. All three fields are written,
+    // through field addresses, so no reference to uninitialized memory is
+    // formed. The two flag bytes are 0 or 1 as established above, which are
+    // the byte values of `bool`; writing them as bytes avoids the branch SBF
+    // needs to turn a test into a `bool`.
+    unsafe {
+        core::ptr::addr_of_mut!((*meta).address).write(account.address());
+        (core::ptr::addr_of_mut!((*meta).is_writable) as *mut u8).write(writable);
+        (core::ptr::addr_of_mut!((*meta).is_signer) as *mut u8).write(signer);
+    }
+    Ok(())
+}
+
+/// The hand-off gate over a forwarded call's writable accounts. Reached
+/// only when a gate is installed.
+#[cold]
+#[inline(never)]
+fn forward_gate(metas: &[InstructionAccount<'_>]) -> ProgramResult {
+    let mut m = 0;
+    while m < metas.len() {
+        if metas[m].is_writable {
+            crate::write_policy::check_lamport_delegation(metas[m].address)?;
+        }
+        m += 1;
+    }
+    Ok(())
+}
+
+/// The emulated System instructions, for a forwarded call made off chain.
+#[cfg(not(target_os = "solana"))]
+fn forward_emulate<const MAX_ACCOUNTS: usize>(
+    instruction: &InstructionView<'_, '_, '_, '_>,
+    accounts: &[AccountView<'_>],
+    signers_seeds: &[Signer<'_, '_>],
+) -> Option<ProgramResult> {
+    let count = accounts.len();
+    if count > MAX_ACCOUNTS {
+        return Some(Err(ProgramError::InvalidArgument));
+    }
+    let mut refs: [MaybeUninit<&AccountView<'_>>; MAX_ACCOUNTS] =
+        [const { MaybeUninit::uninit() }; MAX_ACCOUNTS];
+    let mut r = 0;
+    while r < count {
+        refs[r] = MaybeUninit::new(&accounts[r]);
+        r += 1;
+    }
+    // SAFETY: the loop wrote the first `count` slots, `count` is at most the
+    // array length, and `MaybeUninit<T>` has `T`'s layout.
+    let refs =
+        unsafe { core::slice::from_raw_parts(refs.as_ptr() as *const &AccountView<'_>, count) };
+    emulate_host_system(instruction, refs, signers_seeds)
+}
+
+/// Build one account record per account and make the call. A frame of its
+/// own for the calls too wide to keep metas and records together.
+#[inline(never)]
+fn forward_submit<const MAX_ACCOUNTS: usize>(
+    instruction: &InstructionView<'_, '_, '_, '_>,
+    accounts: &[AccountView<'_>],
+    signers_seeds: &[Signer<'_, '_>],
+) -> ProgramResult {
+    let count = accounts.len();
+    if count > MAX_ACCOUNTS {
+        return Err(ProgramError::InvalidArgument);
+    }
+    let mut records: [MaybeUninit<CpiAccount<'_>>; MAX_ACCOUNTS] =
+        [const { MaybeUninit::uninit() }; MAX_ACCOUNTS];
+    let mut i = 0;
+    while i < count {
+        records[i] = MaybeUninit::new(CpiAccount::from(&accounts[i]));
+        i += 1;
+    }
+    // SAFETY: the loop wrote the first `count` slots, `count` is at most the
+    // array length, and `MaybeUninit<T>` has `T`'s layout.
+    let records =
+        unsafe { core::slice::from_raw_parts(records.as_ptr() as *const CpiAccount<'_>, count) };
+    // SAFETY: the caller built every meta from the account at the same index
+    // and ran the borrow test on it, which is the contract of the unchecked
+    // call.
+    unsafe { invoke_signed_unchecked(instruction, records, signers_seeds) }
+}
+
+/// The body of both forwarded calls. `flags` is `None` for the mirrored
+/// call, so its tests fold away where this is inlined.
+#[inline(always)]
+fn forward_call<const MAX_ACCOUNTS: usize>(
+    program_id: &Address,
+    accounts: &[AccountView<'_>],
+    flags: Option<&[u8]>,
+    data: &[u8],
+    signers_seeds: &[Signer<'_, '_>],
+) -> ProgramResult {
+    let count = accounts.len();
+    if count > MAX_ACCOUNTS {
+        return Err(ProgramError::InvalidArgument);
+    }
+    if let Some(flags) = flags {
+        if flags.len() != count {
+            return Err(ProgramError::InvalidArgument);
+        }
+    }
+    let pda_signs = signer_authority_supplied(signers_seeds);
+    let request = |index: usize| flags.map(|flags| flags[index]);
+    let mut metas: [MaybeUninit<InstructionAccount<'_>>; MAX_ACCOUNTS] =
+        [const { MaybeUninit::uninit() }; MAX_ACCOUNTS];
+    let meta_slice = metas.as_ptr() as *const InstructionAccount<'_>;
+
+    if MAX_ACCOUNTS > FORWARD_ONE_FRAME {
+        let mut i = 0;
+        while i < count {
+            forward_meta(&accounts[i], request(i), pda_signs, &mut metas[i])?;
+            i += 1;
+        }
+        // SAFETY: the loop wrote the first `count` metas, `count` is at most
+        // the array length, and `MaybeUninit<T>` has `T`'s layout.
+        let metas = unsafe { core::slice::from_raw_parts(meta_slice, count) };
+        if crate::write_policy::lamport_gate_active() {
+            forward_gate(metas)?;
+        }
+        let instruction = InstructionView {
+            program_id,
+            data,
+            accounts: metas,
+        };
+        #[cfg(not(target_os = "solana"))]
+        if let Some(result) = forward_emulate::<MAX_ACCOUNTS>(&instruction, accounts, signers_seeds)
+        {
+            return result;
+        }
+        return forward_submit::<MAX_ACCOUNTS>(&instruction, accounts, signers_seeds);
+    }
+
+    // One pass: each account is tested, then its meta and its record are
+    // written from the same header.
+    let mut records: [MaybeUninit<CpiAccount<'_>>; MAX_ACCOUNTS] =
+        [const { MaybeUninit::uninit() }; MAX_ACCOUNTS];
+    let mut i = 0;
+    while i < count {
+        forward_meta(&accounts[i], request(i), pda_signs, &mut metas[i])?;
+        records[i] = MaybeUninit::new(CpiAccount::from(&accounts[i]));
+        i += 1;
+    }
+    // SAFETY: the loop wrote the first `count` metas and records, `count` is
+    // at most the array length, and `MaybeUninit<T>` has `T`'s layout.
+    let (metas, records) = unsafe {
+        (
+            core::slice::from_raw_parts(meta_slice, count),
+            core::slice::from_raw_parts(records.as_ptr() as *const CpiAccount<'_>, count),
+        )
+    };
+    if crate::write_policy::lamport_gate_active() {
+        forward_gate(metas)?;
+    }
+    let instruction = InstructionView {
+        program_id,
+        data,
+        accounts: metas,
+    };
+    #[cfg(not(target_os = "solana"))]
+    if let Some(result) = forward_emulate::<MAX_ACCOUNTS>(&instruction, accounts, signers_seeds) {
+        return result;
+    }
+    // SAFETY: every meta was built from the account at the same index, and
+    // that account passed the borrow test, which is the contract of the
+    // unchecked call.
+    unsafe { invoke_signed_unchecked(&instruction, records, signers_seeds) }
+}
+
+/// Relay a run of this instruction's accounts to another program, each with
+/// the privileges it holds in the transaction.
+///
+/// This is the call a router leg, a multisig execute or a smart wallet
+/// makes: the accounts and the bytes come from the transaction, and the
+/// called program sees them as it would if the transaction had called it
+/// directly. The account order is kept, an account listed twice is passed
+/// twice, a signer stays a signer and a writable account stays writable.
+///
+/// The cost is one pass over the accounts. Each meta is built from the
+/// account beside it, so the address, signer and writable checks the
+/// positional calls run have nothing to compare, and the instruction bytes
+/// are borrowed, not copied. The borrow test still runs for every account:
+/// a writable account must be free of every borrow this program holds, a
+/// read-only one free of an exclusive borrow.
+///
+/// The repeated-writable refusal of [`invoke_signed`] does not run. The
+/// list is the transaction's own, and a repeat in it is what the called
+/// program would get from a direct call.
+///
+/// `accounts.len()` must be at most `MAX_ACCOUNTS`, which sizes the stack
+/// arrays: 72 bytes an account, in a frame of the call's own. To make a
+/// program-derived address sign, or to pass an account with fewer
+/// privileges than it holds, use [`forward_with_flags`].
+#[inline(never)]
+pub fn forward<const MAX_ACCOUNTS: usize>(
+    program_id: &Address,
+    accounts: &[AccountView<'_>],
+    data: &[u8],
+) -> ProgramResult {
+    forward_call::<MAX_ACCOUNTS>(program_id, accounts, None, data, &[])
+}
+
+/// [`forward`] with the privileges chosen per account and optional
+/// program-derived signers.
+///
+/// `flags` holds one byte per account, a combination of
+/// [`FORWARD_WRITABLE`] and [`FORWARD_SIGNER`]. A request the account cannot
+/// back is refused before the call: [`ProgramError::Immutable`] for a
+/// writable request on a read-only account, and
+/// [`ProgramError::MissingRequiredSignature`] for a signer request on an
+/// account that did not sign when `signers_seeds` is empty. With seeds
+/// supplied the runtime decides which addresses they sign for. Any other
+/// bit, or a `flags` length that differs from `accounts.len()`, is
+/// [`ProgramError::InvalidArgument`].
+#[inline(never)]
+pub fn forward_with_flags<const MAX_ACCOUNTS: usize>(
+    program_id: &Address,
+    accounts: &[AccountView<'_>],
+    flags: &[u8],
+    data: &[u8],
+    signers_seeds: &[Signer<'_, '_>],
+) -> ProgramResult {
+    forward_call::<MAX_ACCOUNTS>(program_id, accounts, Some(flags), data, signers_seeds)
+}
+
 /// Explicit alias for Hopper's validated CPI path.
 #[inline]
 pub fn invoke_checked<const ACCOUNTS: usize>(
@@ -1994,3 +2303,7 @@ mod tests {
 #[cfg(test)]
 #[path = "cpi_dedup_tests.rs"]
 mod dedup_tests;
+
+#[cfg(test)]
+#[path = "cpi_forward_tests.rs"]
+mod forward_tests;

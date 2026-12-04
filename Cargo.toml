@@ -85,6 +85,8 @@ members = [
     "bench/framework-comparison/programs/counter/hopper-seeded-any",
     "bench/framework-comparison/programs/counter/hopper-quoted",
     "bench/framework-comparison/programs/counter/hopper-substrate",
+    "bench/framework-comparison/programs/vault/hopper",
+    "bench/framework-comparison/programs/treasury/hopper",
     "bench/framework-comparison/verifier",
     "bench/runtime-gate/program",
     "bench/borrowed-args/program",
@@ -103,6 +105,8 @@ members = [
     "bench/pda-boundaries/program",
     "bench/canonical-pda/program",
     "bench/mint-plan/program",
+    "bench/route-legs/venue",
+    "bench/route-legs/router",
     "tests/hopper-trybuild",
     "crates/hopper-manager",
     "crates/hopper-sdk",
@@ -172,6 +176,9 @@ exclude = [
     # comparison rebuilds as its cross-check, never part of this workspace.
     "bench/framework-comparison/reference/hello",
     "bench/framework-comparison/reference/counter",
+    # The Pinocchio router the route-leg measurement compares against: a
+    # standalone crate with its own lockfile.
+    "bench/route-legs/reference",
 ]
 
 [lib]
