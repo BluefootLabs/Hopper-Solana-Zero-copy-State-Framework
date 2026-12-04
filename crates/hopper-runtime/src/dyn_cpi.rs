@@ -442,6 +442,85 @@ fn check_delegation(metas: &[InstructionAccount<'_>]) -> ProgramResult {
     Ok(())
 }
 
+/// One ordered CPI role selected by a slot in the caller's account slice.
+///
+/// The source slot and requested privileges fit in two bytes. This is a
+/// selector, not proof that two different slots refer to different accounts.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CpiRole(u16);
+
+impl CpiRole {
+    /// Select a source slot and the exact privileges to request.
+    #[inline(always)]
+    pub const fn new(slot: u8, writable: bool, signer: bool) -> Self {
+        Self(((slot as u16) << 2) | (writable as u16) | ((signer as u16) << 1))
+    }
+
+    /// Source account index.
+    #[inline(always)]
+    pub const fn slot(self) -> usize {
+        (self.0 >> 2) as usize
+    }
+
+    /// Whether this role requests write access.
+    #[inline(always)]
+    pub const fn is_writable(self) -> bool {
+        self.0 & 1 != 0
+    }
+
+    /// Whether this role requests a signature.
+    #[inline(always)]
+    pub const fn is_signer(self) -> bool {
+        self.0 & 2 != 0
+    }
+}
+
+/// A fixed selection and privilege plan for a CPI.
+///
+/// Can be declared as a Rust constant. Binding resolves the selected slots
+/// against actual account identities, so even aliases across distinct
+/// source slots are caught. The bound topology may then be invoked with
+/// different payloads and signer seeds without rebuilding its metadata.
+pub struct CpiPlan<const N: usize> {
+    roles: [CpiRole; N],
+}
+
+impl<const N: usize> CpiPlan<N> {
+    /// Declare the ordered roles without allocation or runtime setup.
+    #[inline(always)]
+    pub const fn new(roles: [CpiRole; N]) -> Self {
+        Self { roles }
+    }
+
+    /// The declared ordered roles.
+    #[inline(always)]
+    pub const fn roles(&self) -> &[CpiRole; N] {
+        &self.roles
+    }
+
+    /// Bind a plan to the caller's accounts and use it within a closure.
+    /// Missing source slots and duplicate writable accounts are refused
+    /// before the closure runs. Invocation checks live privileges and
+    /// borrow state each time.
+    #[inline(never)]
+    pub fn with_bound<'a, R>(
+        &self,
+        program_id: &'a Address,
+        accounts: &'a [AccountView<'a>],
+        f: impl FnOnce(&PreparedCpi<'_, 'a, N>) -> Result<R, ProgramError>,
+    ) -> Result<R, ProgramError> {
+        let mut builder = DynCpi::<N, 0>::new(program_id);
+        for role in self.roles.iter().copied() {
+            let account = accounts
+                .get(role.slot())
+                .ok_or(ProgramError::NotEnoughAccountKeys)?;
+            builder.push_account(account, role.is_writable(), role.is_signer())?;
+        }
+        builder.with_prepared(f)
+    }
+}
+
 /// A reusable account topology bound to this instruction's account views.
 ///
 /// Created by [`DynCpi::with_prepared`]. It retains ordered CPI metas and
