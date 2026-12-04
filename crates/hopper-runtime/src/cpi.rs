@@ -1218,10 +1218,35 @@ pub fn invoke_signed_deduped<const MAX_INFOS: usize>(
         return Err(ProgramError::InvalidArgument);
     }
 
+    validate_cpi_accounts_deduped(instruction, infos, signers_seeds)?;
+    // SAFETY: the full deduplicated validator above establishes address
+    // correspondence, privileges, borrow state and delegation permission.
+    unsafe { submit_deduped::<MAX_INFOS>(instruction, infos, signers_seeds) }
+}
+
+/// Submit a deduplicated instruction after its caller has validated every
+/// ordered meta against the info it names. Keep record storage in a
+/// separate frame from the builder's ordered metas.
+///
+/// # Safety
+///
+/// Each meta must resolve to its corresponding info, whose signer and
+/// writable privileges, live borrows and delegation policy have been
+/// checked for this call. No account may change between those checks and
+/// submission. Duplicate writable metas must have been refused.
+#[inline(never)]
+pub(crate) unsafe fn submit_deduped<const MAX_INFOS: usize>(
+    instruction: &InstructionView<'_, '_, '_, '_>,
+    infos: &[&AccountView<'_>],
+    signers_seeds: &[Signer<'_, '_>],
+) -> ProgramResult {
+    if infos.len() > MAX_INFOS {
+        return Err(ProgramError::InvalidArgument);
+    }
+
     #[cfg(not(target_os = "solana"))]
     if is_host_system_transfer(instruction) {
-        validate_cpi_accounts_deduped(instruction, infos, signers_seeds)?;
-        // This public API accepts any info order. Resolve the System transfer's
+        // The caller accepts any info order. Resolve the System transfer's
         // positional metas by address just as the SVM does; an extra info must
         // never be mistaken for the debited account.
         if instruction.accounts.len() < 2 {
@@ -1233,8 +1258,6 @@ pub fn invoke_signed_deduped<const MAX_INFOS: usize>(
             .ok_or(ProgramError::NotEnoughAccountKeys)?;
         return emulate_host_system_transfer(instruction, &[infos[source], infos[destination]]);
     }
-
-    validate_cpi_accounts_deduped(instruction, infos, signers_seeds)?;
 
     let mut cpi_accounts: [MaybeUninit<CpiAccount<'_>>; MAX_INFOS] =
         // SAFETY: an array of `MaybeUninit<T>` is valid in any initialization
@@ -1256,16 +1279,9 @@ pub fn invoke_signed_deduped<const MAX_INFOS: usize>(
         core::slice::from_raw_parts(cpi_accounts.as_ptr() as *const CpiAccount<'_>, count)
     };
 
-    // SAFETY: `validate_cpi_accounts_deduped` above discharged the borrow /
-    // aliasing contract (writable infos exclusively borrowable, read-only
-    // infos shared-borrowable) required by the unchecked syscall wrappers.
-    unsafe {
-        if signers_seeds.is_empty() {
-            invoke_unchecked(instruction, accounts)
-        } else {
-            invoke_signed_unchecked(instruction, accounts, signers_seeds)
-        }
-    }
+    // SAFETY: the caller's contract establishes the required correspondence,
+    // privileges and borrow state for the initialized account records.
+    unsafe { invoke_signed_unchecked(instruction, accounts, signers_seeds) }
 }
 
 // -- Forwarding -------------------------------------------------------
