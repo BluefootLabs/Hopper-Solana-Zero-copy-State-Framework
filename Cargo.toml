@@ -90,6 +90,8 @@ members = [
     "bench/framework-comparison/verifier",
     "bench/runtime-gate/program",
     "bench/borrowed-args/program",
+    "bench/argument-forms/program",
+    "bench/held-growth/program",
     "bench/borrowed-slices/program",
     "bench/record-borrows/program",
     "bench/function-lab/program",

@@ -1,0 +1,5 @@
+error: `State<..>` field `counter` is held for reading, and `realloc` changes the account. Declare the field `StateMut<'info, T>`: the context sets its length, then holds it for writing.
+  --> tests/compile_fail/held_state_realloc.rs:20:18
+   |
+20 |     pub counter: State<'info, Counter>,
+   |                  ^^^^^^^^^^^^^^^^^^^^^

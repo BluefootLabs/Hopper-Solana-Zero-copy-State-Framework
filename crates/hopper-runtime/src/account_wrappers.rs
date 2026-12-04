@@ -537,6 +537,32 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
         unsafe { Self::hold_validated(view) }
     }
 
+    /// Hold an account the context has just resized.
+    ///
+    /// `#[derive(Accounts)]` binds a `StateMut<'info, T>` field declared
+    /// `realloc = <length>` this way: it validates the account, sets its
+    /// length, then takes the hold, so the handler finds the room it asked
+    /// for already there.
+    ///
+    /// # Safety
+    ///
+    /// `view.check_loadable::<T>()` succeeded earlier in this instruction.
+    /// Since then the account's length was set by the resize
+    /// `#[derive(Accounts)]` generates for the field, which refuses a length
+    /// below `T::required_len()`, keeps every byte below the new length and
+    /// only adds bytes after the old one. Nothing else has written, resized,
+    /// closed or reassigned the account.
+    #[inline(always)]
+    pub unsafe fn hold_resized(
+        view: &'info AccountView<'info>,
+    ) -> Result<Self, crate::error::ProgramError> {
+        // SAFETY: an account that was a loadable `T` is one at every length
+        // of at least `T::required_len()`, because its header and its
+        // fields are bytes such a resize keeps. So this function's contract
+        // is `hold_validated`'s.
+        unsafe { Self::hold_validated(view) }
+    }
+
     /// The underlying account view. A CPI that names it is refused while
     /// this value is alive, outside [`lend`](Self::lend) and
     /// [`lend_mut`](Self::lend_mut).
@@ -653,6 +679,183 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
             }
             result
         }
+    }
+
+    /// How many bytes the account holds right now.
+    #[inline(always)]
+    pub fn data_len(&self) -> usize {
+        self.view.data_len()
+    }
+
+    /// The first byte the layout does not describe: the end of the layout,
+    /// or of the seeds it stores when that is later.
+    #[inline(always)]
+    fn tail_start() -> usize {
+        let layout = T::required_len();
+        let seeds = T::SEED_BLOCK.0 + T::SEED_BLOCK.1;
+        if seeds > layout {
+            seeds
+        } else {
+            layout
+        }
+    }
+
+    /// The bytes after the layout.
+    ///
+    /// An account may be longer than its layout. What follows the layout is
+    /// the program's to use, and [`resize`](Self::resize) is how it gets
+    /// more of it. Empty for an account that is exactly its layout.
+    #[inline]
+    pub fn tail(&self) -> &[u8] {
+        let start = Self::tail_start();
+        let len = self.view.data_len();
+        if len <= start {
+            return &[];
+        }
+        // SAFETY: this value holds the account's exclusive data borrow for
+        // as long as it lives, so nothing else reads or writes the data,
+        // and the returned slice keeps `self` borrowed. `start..len` was
+        // just tested to lie inside the data. It starts after the layout's
+        // own bytes, so it does not overlap what the guard points at.
+        unsafe {
+            core::slice::from_raw_parts(self.view.data_ptr_unchecked().add(start), len - start)
+        }
+    }
+
+    /// The bytes after the layout, to write.
+    #[inline]
+    pub fn tail_mut(&mut self) -> &mut [u8] {
+        let start = Self::tail_start();
+        let len = self.view.data_len();
+        if len <= start {
+            return &mut [];
+        }
+        // SAFETY: as in `tail`. `self` is borrowed mutably, so no reference
+        // to the layout or to the tail made through this value is alive.
+        unsafe {
+            core::slice::from_raw_parts_mut(self.view.data_ptr_unchecked().add(start), len - start)
+        }
+    }
+
+    /// The bytes after the layout as a slice of `U`.
+    ///
+    /// Bytes at the end that do not make up a whole `U` are left out, so a
+    /// list of entries is `tail_as::<Entry>()` whatever the account's length.
+    #[inline]
+    pub fn tail_as<U: crate::Pod>(&self) -> &[U] {
+        let bytes = self.tail();
+        let size = core::mem::size_of::<U>();
+        if size == 0 {
+            return &[];
+        }
+        // SAFETY: `U: Pod` has alignment one and accepts every bit pattern,
+        // and `bytes.len() / size` whole values fit in `bytes`. The slice
+        // borrows `self` as `bytes` does.
+        unsafe { core::slice::from_raw_parts(bytes.as_ptr().cast::<U>(), bytes.len() / size) }
+    }
+
+    /// The bytes after the layout as a slice of `U`, to write.
+    #[inline]
+    pub fn tail_as_mut<U: crate::Pod>(&mut self) -> &mut [U] {
+        let bytes = self.tail_mut();
+        let size = core::mem::size_of::<U>();
+        if size == 0 {
+            return &mut [];
+        }
+        // SAFETY: as in `tail_as`, over bytes borrowed mutably.
+        unsafe {
+            core::slice::from_raw_parts_mut(bytes.as_mut_ptr().cast::<U>(), bytes.len() / size)
+        }
+    }
+
+    /// Set the account's length and keep holding it.
+    ///
+    /// ```ignore
+    /// let roster = &mut ctx.accounts.roster;
+    /// roster.resize(roster.data_len() + 32)?;
+    /// roster.tail_as_mut::<Address>()[seat] = member;
+    /// roster.seats += 1;
+    /// ```
+    ///
+    /// Bytes the account gains are zero. A length that would cut into the
+    /// layout or the seeds it stores is `InvalidRealloc`, and so is growth
+    /// past what one instruction may add. The balance is not touched:
+    /// [`resize_paid_by`](Self::resize_paid_by) also settles the rent.
+    ///
+    /// The account's data does not move when its length changes, so the
+    /// value this hold points at stays where it is and stays a `T`.
+    #[inline]
+    pub fn resize(&mut self, new_len: usize) -> crate::ProgramResult {
+        if new_len < Self::tail_start() {
+            return Err(crate::ProgramError::InvalidRealloc);
+        }
+        // A resize is refused on a borrowed account, and this value is the
+        // borrow. It is given up for the one call, which runs no handler
+        // code and no other program: it writes the account's length and
+        // zeroes the bytes it adds.
+        self.guard.suspend();
+        let result = self.view.resize(new_len);
+        if self.guard.resume().is_err() {
+            self.guard.detach();
+            hold_lost();
+        }
+        #[cfg(feature = "touch-map")]
+        if result.is_ok() {
+            crate::segment_borrow::touch_log::record_account(
+                self.view.address(),
+                new_len as u32,
+                crate::segment_borrow::AccessKind::Write,
+            );
+        }
+        result
+    }
+
+    /// [`resize`](Self::resize), with the rent settled against `payer`.
+    ///
+    /// Growing, `payer` sends what the account needs to stay rent exempt at
+    /// its new length, before the length changes. A payer the System
+    /// program owns has to sign, and is debited by a System transfer. A
+    /// payer this program owns is debited directly. Shrinking, the rent the
+    /// dropped bytes needed goes back to `payer`. Lamports the account holds
+    /// beyond its rent are never moved.
+    ///
+    /// `payer` cannot be the account itself.
+    #[inline]
+    pub fn resize_paid_by(
+        &mut self,
+        new_len: usize,
+        payer: &AccountView<'_>,
+    ) -> crate::ProgramResult {
+        if new_len < Self::tail_start() {
+            return Err(crate::ProgramError::InvalidRealloc);
+        }
+        let old_len = self.view.data_len();
+        if new_len == old_len {
+            return Ok(());
+        }
+        if crate::context::same_record(payer, self.view) {
+            return Err(crate::ProgramError::InvalidArgument);
+        }
+        let needed = crate::rent::minimum_balance_live(new_len)?;
+        if new_len > old_len {
+            let shortfall = needed.saturating_sub(self.view.lamports());
+            if shortfall != 0 {
+                if payer.owned_by(&crate::system::SYSTEM_PROGRAM_ID) {
+                    self.receive_system_transfer(payer, shortfall)?;
+                } else {
+                    crate::lamports::transfer_lamports(payer, self.view, shortfall)?;
+                }
+            }
+            return self.resize(new_len);
+        }
+        self.resize(new_len)?;
+        let freed = crate::rent::minimum_balance_live(old_len)?.saturating_sub(needed);
+        let spare = self.view.lamports().saturating_sub(needed);
+        let refund = if freed < spare { freed } else { spare };
+        if refund != 0 {
+            crate::lamports::transfer_lamports(self.view, payer, refund)?;
+        }
+        Ok(())
     }
 
     /// Release the account for a CPI that names it writable, then hold it
@@ -2327,6 +2530,138 @@ mod resolver_tests {
             // closure; the reassignment stands in for what a callee did.
             unsafe { view.assign(&OTHER_PROGRAM) };
         });
+    }
+
+    /// A stamped vault that is exactly its layout, with `room` more bytes
+    /// allocated behind it for the account to grow into.
+    fn stamped_vault_with_room(room: usize) -> (std::vec::Vec<u64>, AccountView<'static>) {
+        let (backing, account) = make_account_with_flag(VaultV1::SIZE + room, PROGRAM_A, 1);
+        crate::layout::init_header::<VaultV1>(&mut account.try_borrow_mut_ungated().unwrap())
+            .unwrap();
+        account.resize(VaultV1::SIZE).unwrap();
+        (backing, account)
+    }
+
+    #[test]
+    fn a_held_account_grows_and_shrinks_where_it_is() {
+        let (_backing, account) = stamped_vault_with_room(64);
+        let mut held = StateMut::<VaultV1>::try_new(&account, &PROGRAM_A).unwrap();
+        held.balance = 7u64.to_le_bytes();
+        assert_eq!(held.data_len(), VaultV1::SIZE);
+        assert!(held.tail().is_empty());
+        assert!(held.tail_mut().is_empty());
+        assert!(held.tail_as::<[u8; 4]>().is_empty());
+
+        held.resize(VaultV1::SIZE + 10).unwrap();
+        assert_eq!(held.data_len(), VaultV1::SIZE + 10);
+        // Still held, the value is where it was, and the new bytes are zero.
+        assert_eq!(
+            account.check_borrow(),
+            Err(crate::ProgramError::AccountBorrowFailed)
+        );
+        assert_eq!(held.balance, 7u64.to_le_bytes());
+        assert_eq!(held.tail(), &[0u8; 10]);
+
+        held.tail_mut()
+            .copy_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+        // Whole values only: ten bytes are two `[u8; 4]` and two left over.
+        assert_eq!(held.tail_as::<[u8; 4]>(), &[[1, 2, 3, 4], [5, 6, 7, 8]]);
+        held.tail_as_mut::<[u8; 4]>()[1] = [9; 4];
+        assert_eq!(held.tail(), &[1, 2, 3, 4, 9, 9, 9, 9, 9, 10]);
+        assert!(held.tail_as::<[u8; 16]>().is_empty());
+        // Writing the tail left the layout alone, and the reverse.
+        held.balance = 8u64.to_le_bytes();
+        assert_eq!(held.tail()[..4], [1, 2, 3, 4]);
+
+        // Bytes that leave and come back come back as zeros.
+        held.resize(VaultV1::SIZE + 4).unwrap();
+        assert_eq!(held.tail(), &[1, 2, 3, 4]);
+        held.resize(VaultV1::SIZE + 8).unwrap();
+        assert_eq!(held.tail(), &[1, 2, 3, 4, 0, 0, 0, 0]);
+
+        // A length that would cut into the layout is refused whole.
+        assert_eq!(
+            held.resize(VaultV1::SIZE - 1),
+            Err(crate::ProgramError::InvalidRealloc)
+        );
+        assert_eq!(held.resize(0), Err(crate::ProgramError::InvalidRealloc));
+        assert_eq!(held.data_len(), VaultV1::SIZE + 8);
+        assert_eq!(held.balance, 8u64.to_le_bytes());
+        assert_eq!(
+            account.check_borrow(),
+            Err(crate::ProgramError::AccountBorrowFailed)
+        );
+
+        drop(held);
+        assert!(account.check_borrow_mut().is_ok());
+        assert_eq!(account.data_len(), VaultV1::SIZE + 8);
+        assert_eq!(
+            account.load::<VaultV1>().unwrap().balance,
+            8u64.to_le_bytes()
+        );
+    }
+
+    #[test]
+    fn a_resize_settles_its_rent_with_the_payer() {
+        let rent = |len: usize| crate::rent::minimum_balance_live(len).unwrap();
+        let (_backing, account) = stamped_vault_with_room(64);
+        account.set_lamports(rent(VaultV1::SIZE)).unwrap();
+        // A payer this program owns is debited directly.
+        let (_payer_backing, payer) = make_account_at([0x55; 32], 0, PROGRAM_A, 1);
+        payer.set_lamports(10_000_000).unwrap();
+        let pool = payer.lamports() + account.lamports();
+
+        let mut held = StateMut::<VaultV1>::try_new(&account, &PROGRAM_A).unwrap();
+        held.balance = 3u64.to_le_bytes();
+
+        held.resize_paid_by(VaultV1::SIZE + 32, &payer).unwrap();
+        assert_eq!(held.data_len(), VaultV1::SIZE + 32);
+        assert_eq!(held.lamports(), rent(VaultV1::SIZE + 32));
+        assert_eq!(payer.lamports() + held.lamports(), pool);
+
+        // Shrinking sends back the rent of the bytes dropped, and no more.
+        held.resize_paid_by(VaultV1::SIZE + 8, &payer).unwrap();
+        assert_eq!(held.data_len(), VaultV1::SIZE + 8);
+        assert_eq!(held.lamports(), rent(VaultV1::SIZE + 8));
+        assert_eq!(payer.lamports() + held.lamports(), pool);
+
+        // Lamports held beyond the rent are the account's own.
+        account.set_lamports(account.lamports() + 500).unwrap();
+        held.resize_paid_by(VaultV1::SIZE, &payer).unwrap();
+        assert_eq!(held.lamports(), rent(VaultV1::SIZE) + 500);
+        assert_eq!(payer.lamports() + held.lamports(), pool + 500);
+        // An account that already holds the rent of its new length takes none.
+        account.set_lamports(rent(VaultV1::SIZE + 64)).unwrap();
+        let before = payer.lamports();
+        held.resize_paid_by(VaultV1::SIZE + 16, &payer).unwrap();
+        assert_eq!(payer.lamports(), before);
+
+        // The same length is nothing to do, even with no payer to speak of.
+        let me = held.as_account();
+        assert_eq!(held.resize_paid_by(VaultV1::SIZE + 16, me), Ok(()));
+        // The account cannot pay for itself.
+        assert_eq!(
+            held.resize_paid_by(VaultV1::SIZE + 24, me),
+            Err(crate::ProgramError::InvalidArgument)
+        );
+        // A payer that cannot cover the rent leaves the length as it was.
+        account.set_lamports(rent(VaultV1::SIZE + 16)).unwrap();
+        payer.set_lamports(1).unwrap();
+        assert_eq!(
+            held.resize_paid_by(VaultV1::SIZE + 64, &payer),
+            Err(crate::ProgramError::InsufficientFunds)
+        );
+        assert_eq!(held.data_len(), VaultV1::SIZE + 16);
+        assert_eq!(
+            held.resize_paid_by(VaultV1::SIZE - 1, &payer),
+            Err(crate::ProgramError::InvalidRealloc)
+        );
+
+        assert_eq!(held.balance, 3u64.to_le_bytes());
+        assert_eq!(
+            account.check_borrow(),
+            Err(crate::ProgramError::AccountBorrowFailed)
+        );
     }
 
     #[test]

@@ -80,8 +80,9 @@ handler returns, so its fields are read and written in place:
 ctx.accounts.counter.value.checked_add_assign(1)?;
 ```
 
-While an account is held nothing else can borrow, close, or resize it. A held
-account can still be named in a CPI, and closed.
+While an account is held nothing else can borrow, close, or resize it. The
+hold itself can do all three: name the account in a CPI, change its length
+and close it.
 
 The usual CPI names it read-only: a PDA that signs. Write the seeds once,
 on the field, and `sign_as_<field>` builds the signer from them:
@@ -144,8 +145,64 @@ Declare the field `InitAccount<'info, T>` when the handler writes nothing to
 the new account. The System Program zero-fills it, and an account nobody
 writes needs no hold.
 
-An account the instruction resizes or migrates is declared `Account<'info, T>`
-and borrowed per use; each borrow validates the current layout and ends when
+Growing: a held account changes length through its hold. `resize_paid_by`
+settles the rent with a payer and the account stays held, so the handler
+keeps writing where it was:
+
+```rust
+let keeper = ctx.accounts.keeper.as_account();
+let tally = &mut ctx.accounts.tally;
+let at = tally.marks.get() as usize;
+if at == tally.tail_as::<WireU64>().len() {
+    tally.resize_paid_by(Tally::space_for(at + 1), keeper)?;
+}
+tally.tail_as_mut::<WireU64>()[at] = WireU64::new(value);
+tally.marks.checked_add_assign(1)?;
+```
+
+`Tally::space_for(n)` is the program's own function: the layout's length plus
+`n` marks of eight bytes. Account data does not move when it grows, so the fields you read before the
+resize are the fields you write after it. Growing takes the missing rent
+from the payer: a System transfer when the payer is a wallet, which needs
+the System program among the accounts, and a direct debit when the program
+owns the payer. Shrinking sends back the rent of the bytes dropped and
+leaves any other lamports the account holds alone. New bytes are zero.
+`resize` changes the length and moves no lamports. A length that would cut
+into the layout is `InvalidRealloc`.
+
+`tail()` and `tail_mut()` are the bytes after the layout. `tail_as::<T>()`
+and `tail_as_mut::<T>()` are the same bytes as whole values of one type,
+with any odd bytes at the end left out.
+
+When the new length follows from an argument, put it on the field. The
+context sets it when it binds, before it takes the hold:
+
+```rust
+#[derive(Accounts)]
+#[instruction(room: u16)]
+pub struct Reserve<'info> {
+    #[account(mut)]
+    pub keeper: Signer<'info>,
+
+    #[account(
+        seeds = [TALLY, keeper],
+        realloc = Tally::space_for(room as usize),
+        realloc_payer = keeper,
+        realloc_zero = true,
+    )]
+    pub tally: StateMut<'info, Tally>,
+
+    pub system_program: Program<'info, System>,
+}
+```
+
+A write that grows the account costs 1,629 compute units held and 1,655
+with the account borrowed per access. With room already there it is 195
+against 202. The program and the numbers are in
+[`bench/held-growth`](../bench/held-growth/README.md).
+
+An account the instruction migrates is declared `Account<'info, T>` and
+borrowed per use; each borrow validates the current layout and ends when
 the guard is dropped:
 
 ```rust
@@ -601,6 +658,69 @@ error: this seed is 33 bytes and a seed takes at most 32; every derivation
        hash it and pass the 32-byte digest.
 ```
 
+## Instruction Arguments
+
+A handler's arguments come after its context. They are decoded from the
+instruction data in the order they are written, and the data has to be used
+up exactly. A byte left over is `InvalidInstructionData`.
+
+| Argument | On the wire |
+|---|---|
+| `u8` to `u128`, `i8` to `i128`, `bool`, `Address`, `[u8; N]` | the value, integers little-endian |
+| `&Layout`, for a `#[hopper::args]` struct | the struct's bytes, borrowed ([borrowed arguments](BORROWED_ARGUMENTS.md)) |
+| `&str`, `BoundedStr<'_, N>` | a little-endian `u16` byte count, then UTF-8, borrowed |
+| `Option<T>` | one tag byte, then `T` |
+| `BoundedSlice<'_, T, N>` | a bounded run of elements, borrowed ([borrowed slices](BORROWED_SLICES.md)) |
+| `&[u8]` | every byte that is left |
+
+A string is borrowed from the instruction data. Nothing is copied and
+nothing allocates. Text that is not UTF-8 and a count that runs past the
+data are refused before the handler runs. Take `BoundedStr<'_, N>` when the
+account has room for `N` bytes: a longer string never reaches your code.
+
+```rust
+#[instruction(1)]
+pub fn rename(ctx: Ctx<Tune>, name: BoundedStr<'_, 30>) -> ProgramResult {
+    let beacon = &mut ctx.accounts.beacon;
+    beacon.name = [0u8; 30];
+    beacon.name[..name.len()].copy_from_slice(name.as_bytes());
+    beacon.name_len = name.len() as u8;
+    Ok(())
+}
+```
+
+`Option<T>` takes the same bytes present or absent: a tag that is 0 or 1,
+then the value. An argument after it stays where it is, and a handler of
+fixed-size arguments still tests its length once. An absent value's bytes
+must be zero, so `None` has one encoding. `T` has one fixed size. An
+optional string is the empty string.
+
+```rust
+#[instruction(2)]
+pub fn pace(ctx: Ctx<Tune>, every: Option<u64>) -> ProgramResult {
+    let beacon = &mut ctx.accounts.beacon;
+    beacon.timed = every.is_some() as u8;
+    beacon.every.set(every.unwrap_or(0));
+    Ok(())
+}
+```
+
+The typed forms cost what reading the same bytes by hand costs. Compute
+units for the whole instruction, sBPF v3, from
+[`bench/argument-forms`](../bench/argument-forms/README.md):
+
+| Instruction | Typed | By hand |
+|---|---:|---:|
+| 11-byte name, `&str` | 312 | 311 |
+| 11-byte name, `BoundedStr<'_, 30>` | 311 | 311 |
+| 30-byte name, `BoundedStr<'_, 30>` | 346 | 346 |
+| `Some(u64)` | 125 | 125 |
+| `None` | 129 | 125 |
+
+In the TypeScript clients a string argument is a `string` and an optional
+one is `T | null`, so `every` is `bigint | null`. In the Python client it
+is `int | None`.
+
 ## Return Values And Errors
 
 A handler that returns `Result<T, ProgramError>` publishes its `Ok` value as
@@ -646,6 +766,81 @@ generated `ProgramErrors` table with its name, its code, and its message. The
 message is the `#[msg("..")]` text when there is one and the doc comment
 otherwise. `describeError(6001)` in the TypeScript client turns a failed
 transaction's custom code back into the name the program author wrote.
+
+## Building Instructions In Rust
+
+`#[program]` writes a builder for each handler into a module named `ix`.
+`#[derive(Accounts)]` writes the struct of addresses the builder takes,
+`<Context>Keys`. A test names addresses and passes the handler's own
+arguments:
+
+```rust
+use my_program::{beacon_program::ix, RaiseKeys, TuneKeys};
+
+let (beacon, _bump) = RaiseKeys::find_beacon(&program_id, &keeper);
+let raise = ix::raise(&program_id, RaiseKeys { keeper, beacon });
+let pace = ix::interval(&program_id, TuneKeys { keeper, beacon }, Some(40));
+```
+
+The account order, the signer and writable flags, the discriminator and
+the argument bytes all come from what the program declares. There is no
+second copy of the encoding to keep in step.
+
+- **Keys.** One field per account the caller names. A `Program<'info, P>`
+  account is left out, because its address is the program's. An optional
+  account is an `Option<Address>`, and `None` sends the program's own id in
+  its place, which is how an absent account is passed. A `#[composite]`
+  field takes the inner context's keys.
+- **Flags.** An account signs and is writable as the context declares it.
+  An account the context creates at an address with a keypair behind it
+  signs, because the System program requires it.
+- **Finders.** A field with `seeds` gets `find_<field>`. It evaluates the
+  context's own seed list with the addresses and the instruction arguments
+  the list names, and returns the address and the bump. A seed list that
+  reads account data or calls a function gets no finder. You pass that
+  address yourself.
+- **Arguments.** The builder takes the handler's arguments, same types,
+  same order.
+
+The result is a `hopper::ix::Built<A, D>`: the program id, the accounts and
+the data, in arrays sized by the handler's signature. Nothing allocates, so
+the builders work in a `no_std` crate. `accounts()` and `data()` read it.
+`accounts_mut()` and `data_mut()` change it, for a test that has to send
+what the builder would not, such as a missing signature. `with_remaining`
+adds accounts after the context's own, up to the room the handler declares.
+
+A handler that takes `&[u8]` or `&str` has no largest size. Its builder has
+the caller name the room and returns a `Result`:
+
+```rust
+let name = ix::name::<64>(&program_id, keys, "north light")?;
+```
+
+To reach the builders from the crate's own tests, make the program module
+`pub mod` and build a library next to the program:
+
+```toml
+[lib]
+crate-type = ["cdylib", "lib"]
+```
+
+Then run what you built against the compiled program:
+
+```rust
+use hopper_test::{address, LiteSvmHarness};
+
+let result = svm.process_built(&pace, &accounts);
+assert!(result.succeeded());
+```
+
+`hopper_test::address` and `hopper_test::pubkey` convert between a Hopper
+`Address` and a Solana `Pubkey`. `ToInstruction::to_instruction` gives the
+Solana `Instruction` for anything else that takes one.
+`HopperSvm::process_built` runs a built instruction against a host handler,
+with the accounts picked from a pool by address.
+
+The builders are never called on chain and add nothing to the program.
+`#[program(builders = false)]` leaves the module out.
 
 ## Token And CPI Work
 

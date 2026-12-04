@@ -75,6 +75,105 @@ fn bounded_vec_element_type(canonical: &str) -> Option<&str> {
     None
 }
 
+/// The value type of an `Option<T>` instruction argument, when `arg` is one.
+///
+/// An optional argument has a fixed size: one byte that is 0 or 1, then the
+/// value's bytes, which are zero when it is absent. The TypeScript clients
+/// take it as `T | null` and the Python client as `T | None`, and both
+/// write those bytes.
+pub(crate) fn option_value_type(arg: &ArgDescriptor) -> Option<&str> {
+    if arg.encoding != ArgEncoding::Fixed {
+        return None;
+    }
+    let canonical = arg.canonical_type;
+    let value = canonical
+        .strip_prefix("Option<")
+        .or_else(|| canonical.strip_prefix("core::option::Option<"))
+        .or_else(|| canonical.strip_prefix("::core::option::Option<"))?
+        .strip_suffix('>')?;
+    // The tag byte and a value of at least one byte.
+    (arg.size >= 2).then_some(value)
+}
+
+/// Where a fixed-size value is written: at a known byte of a fixed layout,
+/// or some bytes past the running `offset` of one with a dynamic argument.
+#[derive(Clone, Copy)]
+enum WriteAt {
+    Byte(usize),
+    Cursor(usize),
+}
+
+impl WriteAt {
+    fn plus(self, bytes: usize) -> Self {
+        match self {
+            Self::Byte(at) => Self::Byte(at + bytes),
+            Self::Cursor(past) => Self::Cursor(past + bytes),
+        }
+    }
+}
+
+impl fmt::Display for WriteAt {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Byte(at) => write!(f, "{at}"),
+            Self::Cursor(0) => f.write_str("offset"),
+            Self::Cursor(past) => write!(f, "offset + {past}"),
+        }
+    }
+}
+
+/// Write the statements that encode one fixed-size `value` at `at`.
+fn write_fixed_value(
+    f: &mut fmt::Formatter<'_>,
+    canonical: &str,
+    value: &dyn fmt::Display,
+    at: WriteAt,
+    indent: &str,
+    kit: bool,
+) -> fmt::Result {
+    match canonical_wire_type(canonical) {
+        "u8" => writeln!(f, "{indent}data[{at}] = {value};"),
+        "i8" => writeln!(f, "{indent}view.setInt8({at}, {value});"),
+        "u16" => writeln!(f, "{indent}view.setUint16({at}, {value}, true);"),
+        "i16" => writeln!(f, "{indent}view.setInt16({at}, {value}, true);"),
+        "u32" => writeln!(f, "{indent}view.setUint32({at}, {value}, true);"),
+        "i32" => writeln!(f, "{indent}view.setInt32({at}, {value}, true);"),
+        "u64" => writeln!(f, "{indent}view.setBigUint64({at}, {value}, true);"),
+        "i64" => writeln!(f, "{indent}view.setBigInt64({at}, {value}, true);"),
+        "u128" | "i128" => {
+            writeln!(
+                f,
+                "{indent}view.setBigUint64({at}, {value} & 0xFFFFFFFFFFFFFFFFn, true);"
+            )?;
+            writeln!(
+                f,
+                "{indent}view.setBigUint64({}, {value} >> 64n, true);",
+                at.plus(8)
+            )
+        }
+        "bool" => writeln!(f, "{indent}data[{at}] = {value} ? 1 : 0;"),
+        "Pubkey" if kit => writeln!(f, "{indent}data.set(encodeKitAddress({value}), {at});"),
+        "Pubkey" => writeln!(f, "{indent}data.set({value}.toBytes(), {at});"),
+        _ => writeln!(f, "{indent}data.set({value}, {at});"),
+    }
+}
+
+/// Write an optional argument at `at`: the tag and the value when there is
+/// one, and nothing when there is not, because the buffer starts as zeros.
+fn write_optional_value(
+    f: &mut fmt::Formatter<'_>,
+    arg: &ArgDescriptor,
+    value_type: &str,
+    at: WriteAt,
+    kit: bool,
+) -> fmt::Result {
+    let value = format_args!("args.{}", TsIdentifier::Member(arg.name));
+    writeln!(f, "  if ({value} !== null) {{")?;
+    writeln!(f, "    data[{at}] = 1;")?;
+    write_fixed_value(f, value_type, &value, at.plus(1), "    ", kit)?;
+    writeln!(f, "  }}")
+}
+
 fn write_ts_arg_type(f: &mut fmt::Formatter<'_>, arg: &ArgDescriptor, kit: bool) -> fmt::Result {
     let mapped = |canonical: &str| {
         if kit && canonical_wire_type(canonical) == "Pubkey" {
@@ -83,6 +182,9 @@ fn write_ts_arg_type(f: &mut fmt::Formatter<'_>, arg: &ArgDescriptor, kit: bool)
             ts_type(canonical)
         }
     };
+    if let Some(value) = option_value_type(arg) {
+        return write!(f, "{} | null", mapped(value));
+    }
     match arg.encoding {
         ArgEncoding::BoundedString { .. } => write!(f, "string"),
         ArgEncoding::BoundedVec { .. } => {
@@ -1704,6 +1806,25 @@ fn write_ts_instruction_data(
     // width. A short value would otherwise be silently zero-padded;
     // a long value could overwrite a following argument.
     for arg in ix.args.iter() {
+        if let Some(value_type) = option_value_type(arg) {
+            // The same checks, on the value, when there is one.
+            let value = format_args!("args.{}", TsIdentifier::Member(arg.name));
+            let width = arg.size - 1;
+            match ts_type(value_type) {
+                "number" | "bigint" => {
+                    writeln!(f, "  if ({value} !== null) {{")?;
+                    write_integer_guard(f, value_type, value, "    ")?;
+                    writeln!(f, "  }}")?;
+                }
+                "Uint8Array" => writeln!(
+                    f,
+                    "  if ({value} !== null && {value}.length !== {width}) throw new Error(\"{} must encode exactly {width} bytes\");",
+                    arg.name
+                )?,
+                _ => {}
+            }
+            continue;
+        }
         if arg.encoding == ArgEncoding::Fixed {
             write_integer_guard(
                 f,
@@ -1803,7 +1924,10 @@ fn write_ts_instruction_data(
 
         let mut offset = ix.discriminator.len();
         for arg in ix.args.iter() {
-            write_encode_expr(f, arg.canonical_type, arg.name, offset, kit)?;
+            match option_value_type(arg) {
+                Some(value) => write_optional_value(f, arg, value, WriteAt::Byte(offset), kit)?,
+                None => write_encode_expr(f, arg.canonical_type, arg.name, offset, kit)?,
+            }
             offset += arg.size as usize;
         }
     }
@@ -1964,6 +2088,10 @@ fn write_encode_dynamic_expr(
             writeln!(f, "  }}")
         }
         ArgEncoding::Fixed => {
+            if let Some(value) = option_value_type(arg) {
+                write_optional_value(f, arg, value, WriteAt::Cursor(0), kit)?;
+                return writeln!(f, "  offset += {};", arg.size);
+            }
             match canonical_wire_type(arg.canonical_type) {
                 "u8" => writeln!(f, "  data[offset] = {};", arg_ref)?,
                 "i8" => writeln!(f, "  view.setInt8(offset, {});", arg_ref)?,
@@ -3391,6 +3519,151 @@ mod tests {
         };
         // 1 (disc) + 8 (u64) + 1 (u8) = 10
         assert_eq!(instruction_data_size(&ix), 10);
+    }
+
+    const fn instruction_with(args: &'static [ArgDescriptor]) -> InstructionDescriptor {
+        InstructionDescriptor {
+            returns: None,
+            name: "tune",
+            tag: 4,
+            discriminator: &[4],
+            args,
+            accounts: &[],
+            remaining_accounts: None,
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate: 0,
+        }
+    }
+
+    #[test]
+    fn ts_optional_arguments_are_a_value_or_null_at_a_fixed_offset() {
+        static ARGS: &[ArgDescriptor] = &[
+            ArgDescriptor {
+                name: "every",
+                canonical_type: "Option<u64>",
+                size: 9,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            ArgDescriptor {
+                name: "is_lit",
+                canonical_type: "Option<bool>",
+                size: 2,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            ArgDescriptor {
+                name: "next_keeper",
+                canonical_type: "Option<Address>",
+                size: 33,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            ArgDescriptor {
+                name: "code",
+                canonical_type: "Option<[u8;4]>",
+                size: 5,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            ArgDescriptor {
+                name: "total",
+                canonical_type: "Option<WireU128>",
+                size: 17,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            ArgDescriptor {
+                name: "level",
+                canonical_type: "u8",
+                size: 1,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+        ];
+        static IX: &[InstructionDescriptor] = &[instruction_with(ARGS)];
+        let mut manifest = test_manifest();
+        manifest.instructions = IX;
+
+        let web3 = TsInstructions(&manifest).to_string();
+        // The types: the value's own type, or null.
+        assert!(web3.contains("every: bigint | null;"), "{web3}");
+        assert!(web3.contains("isLit: boolean | null;"));
+        assert!(web3.contains("nextKeeper: PublicKey | null;"));
+        assert!(web3.contains("code: Uint8Array | null;"));
+        assert!(web3.contains("total: bigint | null;"));
+        // The checks apply to a value that is there.
+        assert!(web3.contains(
+            "  if (args.every !== null) {\n    if (typeof args.every !== 'bigint' || BigInt.asUintN(64, args.every) !== args.every)"
+        ));
+        assert!(web3.contains(
+            "if (args.code !== null && args.code.length !== 4) throw new Error(\"code must encode exactly 4 bytes\");"
+        ));
+        assert!(!web3.contains("args.every.length"));
+        // 1 + 9 + 2 + 33 + 5 + 17 + 1 bytes whatever is present.
+        assert!(web3.contains("const data = new Uint8Array(68);"));
+        // A tag and the value when present, and the zeros the buffer starts
+        // with when absent. Every later argument keeps its offset.
+        assert!(web3.contains(
+            "  if (args.every !== null) {\n    data[1] = 1;\n    view.setBigUint64(2, args.every, true);\n  }\n"
+        ));
+        assert!(web3.contains(
+            "  if (args.isLit !== null) {\n    data[10] = 1;\n    data[11] = args.isLit ? 1 : 0;\n  }\n"
+        ));
+        assert!(web3.contains(
+            "  if (args.nextKeeper !== null) {\n    data[12] = 1;\n    data.set(args.nextKeeper.toBytes(), 13);\n  }\n"
+        ));
+        assert!(web3.contains(
+            "  if (args.code !== null) {\n    data[45] = 1;\n    data.set(args.code, 46);\n  }\n"
+        ));
+        assert!(web3.contains(
+            "    data[50] = 1;\n    view.setBigUint64(51, args.total & 0xFFFFFFFFFFFFFFFFn, true);\n    view.setBigUint64(59, args.total >> 64n, true);\n"
+        ));
+        assert!(web3.contains("  data[67] = args.level;"));
+
+        let kit = TsKitClient(&manifest).to_string();
+        assert!(kit.contains("nextKeeper: Address | null;"));
+        assert!(kit.contains("    data.set(encodeKitAddress(args.nextKeeper), 13);"));
+        assert!(kit.contains("every: bigint | null;"));
+    }
+
+    #[test]
+    fn ts_optional_arguments_follow_a_string_by_the_running_offset() {
+        static ARGS: &[ArgDescriptor] = &[
+            ArgDescriptor {
+                name: "label",
+                canonical_type: "BoundedStr<'_,8>",
+                size: 10,
+                encoding: crate::ArgEncoding::BoundedString { max_len: 8 },
+            },
+            ArgDescriptor {
+                name: "every",
+                canonical_type: "Option<u128>",
+                size: 17,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            ArgDescriptor {
+                name: "text",
+                canonical_type: "&str",
+                size: 65_535,
+                encoding: crate::ArgEncoding::BoundedString { max_len: 65_533 },
+            },
+        ];
+        static IX: &[InstructionDescriptor] = &[instruction_with(ARGS)];
+        let mut manifest = test_manifest();
+        manifest.instructions = IX;
+
+        let output = TsInstructions(&manifest).to_string();
+        assert!(output.contains("label: string;"));
+        assert!(output.contains("every: bigint | null;"));
+        assert!(output.contains("text: string;"));
+        assert!(output.contains(
+            "const data = new Uint8Array(1 + 2 + labelBytes.length + 17 + 2 + textBytes.length);"
+        ));
+        assert!(output.contains(
+            "  if (args.every !== null) {\n    data[offset] = 1;\n    view.setBigUint64(offset + 1, args.every & 0xFFFFFFFFFFFFFFFFn, true);\n    view.setBigUint64(offset + 9, args.every >> 64n, true);\n  }\n  offset += 17;\n"
+        ));
     }
 
     #[test]

@@ -37,6 +37,7 @@ pub mod behavior;
 pub mod borrow;
 pub(crate) mod borrow_registry;
 pub mod bounded_slice;
+pub mod bounded_str;
 pub mod compact;
 #[cfg(any(not(target_os = "solana"), feature = "remaining-compute-units-syscall"))]
 pub mod compute;
@@ -74,6 +75,7 @@ pub use zerocopy::__sealed;
 pub mod context;
 pub mod enum_byte;
 pub mod instruction;
+pub mod ix;
 pub mod layout;
 pub mod option_byte;
 pub mod pda;
@@ -113,6 +115,7 @@ pub use audit::{AccountAudit, DuplicateAccount};
 pub use behavior::{BehaviorChecked, BehaviorWrite, HopperBehavior};
 pub use borrow::{Ref, RefMut};
 pub use bounded_slice::BoundedSlice;
+pub use bounded_str::{parse_str_exact, parse_str_prefix, BoundedStr, MAX_STR_ARG_LEN};
 pub use compact::{CompactDynamicLayout, CompactLayout, COMPACT_BODY_OFFSET};
 #[cfg(any(not(target_os = "solana"), feature = "remaining-compute-units-syscall"))]
 pub use compute::{check_compute_units, remaining_compute_units, require_compute_units};
@@ -205,7 +208,7 @@ pub use instruction::{
 };
 pub use layout::{HopperHeader, LayoutContract, LayoutInfo};
 pub use option_byte::OptionByte;
-pub use pod::{read_unaligned_value, Pod, ValuePod, Zeroable};
+pub use pod::{bytes_of, bytes_of_slice, read_unaligned_value, Pod, ValuePod, Zeroable};
 pub use result::ProgramResult;
 pub use segment::{
     FieldCapability, Segment, TypedSegment, FIELD_POLICY_AUTHORITY_GATED,

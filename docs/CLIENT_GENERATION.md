@@ -217,6 +217,13 @@ its own file, or consumed by a generation pipeline.
 | `bool`                | `boolean`       | 1 byte (0/1)      |
 | `Pubkey`              | `PublicKey`     | 32 bytes          |
 | `[u8; N]`             | `Uint8Array`    | N bytes            |
+| `Option<T>` argument  | `T \| null`     | 1 tag byte, then `T`; zeros when `null` |
+
+An optional instruction argument takes the same bytes whether it is given
+or not, so the arguments after it keep their offsets. Both TypeScript
+targets write it this way, and the Python builders take `T | None`. The
+Kotlin, Go, C and Rust generators still take the argument as its raw
+bytes: the tag, then the value.
 
 ### Account decoders
 

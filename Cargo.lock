@@ -2193,6 +2193,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "hopper-argument-forms-fixture"
+version = "0.0.0"
+dependencies = [
+ "hopper-lang",
+ "hopper-test",
+ "solana-account 4.3.1",
+ "solana-pubkey 4.2.1",
+]
+
+[[package]]
 name = "hopper-argus-guard"
 version = "0.4.0"
 dependencies = [
@@ -2517,6 +2527,16 @@ dependencies = [
  "hopper-lang",
  "hopper-native",
  "hopper-runtime",
+]
+
+[[package]]
+name = "hopper-held-growth-fixture"
+version = "0.0.0"
+dependencies = [
+ "hopper-lang",
+ "hopper-test",
+ "solana-account 4.3.1",
+ "solana-pubkey 4.2.1",
 ]
 
 [[package]]
@@ -2959,6 +2979,7 @@ dependencies = [
 name = "hopper-test"
 version = "0.4.0"
 dependencies = [
+ "hopper-runtime",
  "mollusk-svm",
  "solana-account 4.3.1",
  "solana-instruction",

@@ -28,6 +28,20 @@ order, with identical snapshots for aliases. Conflicting initial owner, data,
 lamports or executable state for one address returns `InvalidArgument`
 before dispatch.
 
+An instruction from the program's own `ix` builders runs with
+`process_built`. The accounts are a pool in any order. The instruction says
+which of them it names, in what order and with which privileges, and an
+address the pool does not hold is an empty account the System program owns:
+
+```rust,ignore
+let deposit = vault_program::ix::deposit(&program_id, DepositKeys { owner, vault }, 500);
+let result = HopperSvm::new().process_built(
+    &deposit,
+    &pool,
+    __hopper_process_instruction_vault_program,
+);
+```
+
 It does not meter compute: `compute_units_consumed` is always `0`,
 so use an SBF runtime for CU measurements.
 

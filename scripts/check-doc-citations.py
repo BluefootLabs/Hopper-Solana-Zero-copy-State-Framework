@@ -35,7 +35,12 @@ def tracked_sources() -> dict[str, str]:
         ["git", "-C", str(ROOT), "ls-files", "--cached", "--others", "--exclude-standard", "*.rs"],
         capture_output=True, text=True, check=True,
     ).stdout.split()
-    return {name: (ROOT / name).read_text(encoding="utf-8", errors="replace") for name in names}
+    # A file deleted in the tree and not yet in the index is still listed.
+    return {
+        name: (ROOT / name).read_text(encoding="utf-8", errors="replace")
+        for name in names
+        if (ROOT / name).is_file()
+    }
 
 
 def main() -> int:

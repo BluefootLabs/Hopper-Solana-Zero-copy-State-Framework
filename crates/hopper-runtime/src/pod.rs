@@ -97,11 +97,47 @@
 // invariant holds end-to-end.
 pub use hopper_native::{read_unaligned_value, Pod, ValuePod, Zeroable};
 
+/// The bytes of a `Pod` value, as they are stored and as they go on the wire.
+#[inline(always)]
+pub fn bytes_of<T: Pod>(value: &T) -> &[u8] {
+    // SAFETY: `Pod` excludes padding and pointers, so all `size_of::<T>()`
+    // bytes of `value` are initialized. The slice borrows `value` for its own
+    // lifetime, is not written through, and `u8` has no alignment to meet.
+    unsafe {
+        core::slice::from_raw_parts(
+            core::ptr::from_ref(value).cast::<u8>(),
+            core::mem::size_of::<T>(),
+        )
+    }
+}
+
+/// The bytes of a slice of `Pod` values, one value after another.
+#[inline(always)]
+pub fn bytes_of_slice<T: Pod>(values: &[T]) -> &[u8] {
+    // SAFETY: as in `bytes_of`. A slice of `T` is `values.len()` values with
+    // no bytes between them, because `Pod` has alignment 1 and no padding,
+    // and `size_of_val` is their total length.
+    unsafe {
+        core::slice::from_raw_parts(values.as_ptr().cast::<u8>(), core::mem::size_of_val(values))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn assert_pod<T: Pod>() {}
+
+    #[test]
+    fn a_pod_value_and_a_slice_of_them_read_as_their_bytes() {
+        let key = crate::address::Address::new([7u8; 32]);
+        assert_eq!(bytes_of(&key), &[7u8; 32]);
+        let pair = [[1u8, 2], [3, 4]];
+        assert_eq!(bytes_of_slice(&pair), &[1, 2, 3, 4]);
+        assert!(bytes_of_slice::<[u8; 2]>(&[]).is_empty());
+        // The view is the value's own memory.
+        assert_eq!(bytes_of(&key).as_ptr(), key.as_array().as_ptr());
+    }
 
     #[test]
     fn primitives_are_pod() {

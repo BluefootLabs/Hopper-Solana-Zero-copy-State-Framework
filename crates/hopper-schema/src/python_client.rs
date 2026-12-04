@@ -287,6 +287,36 @@ impl<'a> fmt::Display for PyInstructions<'a> {
     }
 }
 
+/// The statements that append `value`, one argument of a fixed size.
+fn fmt_fixed_value(
+    f: &mut fmt::Formatter<'_>,
+    name: &str,
+    canonical: &str,
+    size: u16,
+    indent: &str,
+) -> fmt::Result {
+    if py_type(canonical) == "bytes" {
+        writeln!(
+            f,
+            "{indent}if not _hopper_builtins.isinstance(value, (_hopper_builtins.bytes, _hopper_builtins.bytearray)) or _hopper_builtins.len(value) != {size}:"
+        )?;
+        writeln!(
+            f,
+            "{indent}    raise _hopper_builtins.ValueError(\"{name} width mismatch\")"
+        )?;
+    }
+    if matches!(canonical, "u128" | "i128") {
+        writeln!(
+            f,
+            "{indent}parts.append(value.to_bytes(16, \"little\", signed={}))",
+            if canonical == "i128" { "True" } else { "False" }
+        )
+    } else {
+        let fmt = struct_format(canonical, size);
+        writeln!(f, "{indent}parts.append(struct.pack(\"{fmt}\", value))")
+    }
+}
+
 fn fmt_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fmt::Result {
     write!(f, "def build_")?;
     write_snake(f, ix.name)?;
@@ -296,12 +326,18 @@ fn fmt_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fm
             write!(f, ", ")?;
         }
         write_snake(f, a.name)?;
+        let optional = crate::clientgen::option_value_type(a);
         let ty = match a.encoding {
             ArgEncoding::BoundedVec { .. } => "list[bytes]",
             ArgEncoding::BoundedString { .. } => "str",
-            ArgEncoding::Fixed => py_type(a.canonical_type),
+            ArgEncoding::Fixed => py_type(optional.unwrap_or(a.canonical_type)),
         };
-        write!(f, ": {}", ty)?;
+        if optional.is_some() {
+            // Quoted, so the annotation asks nothing of the interpreter.
+            write!(f, ": \"{} | None\"", ty)?;
+        } else {
+            write!(f, ": {}", ty)?;
+        }
     }
     writeln!(f, ") -> bytes:")?;
     writeln!(
@@ -367,34 +403,23 @@ fn fmt_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fm
                 )?;
                 writeln!(f, "    parts.append(encoded)")?;
             }
-            ArgEncoding::Fixed => {
-                if py_type(a.canonical_type) == "bytes" {
+            ArgEncoding::Fixed => match crate::clientgen::option_value_type(a) {
+                // One tag byte, then the value's bytes, which are zero when
+                // there is no value. The argument is the same size either
+                // way, so what follows it does not move.
+                Some(inner) => {
+                    writeln!(f, "    if value is None:")?;
                     writeln!(
                         f,
-                        "    if not _hopper_builtins.isinstance(value, (_hopper_builtins.bytes, _hopper_builtins.bytearray)) or _hopper_builtins.len(value) != {}:",
+                        "        parts.append(_hopper_builtins.bytes({}))",
                         a.size
                     )?;
-                    writeln!(
-                        f,
-                        "        raise _hopper_builtins.ValueError(\"{} width mismatch\")",
-                        a.name
-                    )?;
+                    writeln!(f, "    else:")?;
+                    writeln!(f, "        parts.append(b\"\\x01\")")?;
+                    fmt_fixed_value(f, a.name, inner, a.size - 1, "        ")?;
                 }
-                if matches!(a.canonical_type, "u128" | "i128") {
-                    writeln!(
-                        f,
-                        "    parts.append(value.to_bytes(16, \"little\", signed={}))",
-                        if a.canonical_type == "i128" {
-                            "True"
-                        } else {
-                            "False"
-                        }
-                    )?;
-                } else {
-                    let fmt = struct_format(a.canonical_type, a.size);
-                    writeln!(f, "    parts.append(struct.pack(\"{}\", value))", fmt)?;
-                }
-            }
+                None => fmt_fixed_value(f, a.name, a.canonical_type, a.size, "    ")?,
+            },
         }
     }
     writeln!(f, "    return b\"\".join(parts)")?;
@@ -830,6 +855,87 @@ mod tests {
         assert!(out.contains("amount"));
         assert!(out.contains("build_deposit.ACCOUNT_ORDER = ("));
         assert!(!out.contains("build_\ndeposit.ACCOUNT_ORDER"));
+    }
+
+    /// An optional argument is a value or `None`, and takes the same bytes
+    /// either way: the tag, then the value or zeros.
+    #[test]
+    fn an_optional_argument_is_a_value_or_none() {
+        static ARGS: [ArgDescriptor; 3] = [
+            ArgDescriptor {
+                name: "every",
+                canonical_type: "Option<u64>",
+                size: 9,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            ArgDescriptor {
+                name: "delegate",
+                canonical_type: "Option<Pubkey>",
+                size: 33,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            ArgDescriptor {
+                name: "slot",
+                canonical_type: "u8",
+                size: 1,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+        ];
+        static IX: [InstructionDescriptor; 1] = [InstructionDescriptor {
+            returns: None,
+            name: "tune",
+            tag: 4,
+            discriminator: &[4],
+            args: &ARGS,
+            accounts: &[],
+            remaining_accounts: None,
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate: 0,
+        }];
+        let mut m = sample_manifest();
+        m.instructions = &IX;
+        let out = alloc::format!("{}", PyInstructions(&m));
+        assert!(
+            out.contains(
+                "def build_tune(every: \"int | None\", delegate: \"bytes | None\", slot: int) -> bytes:"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    value = _hopper_args[0]\n    if value is None:\n        \
+                 parts.append(_hopper_builtins.bytes(9))\n    else:\n        \
+                 parts.append(b\"\\x01\")\n        \
+                 parts.append(struct.pack(\"<Q\", value))\n"
+            ),
+            "{out}"
+        );
+        // The value is checked like any other of its type, at its own width.
+        assert!(
+            out.contains(
+                "    if value is None:\n        parts.append(_hopper_builtins.bytes(33))\n    \
+                 else:\n        parts.append(b\"\\x01\")\n        \
+                 if not _hopper_builtins.isinstance(value, (_hopper_builtins.bytes, _hopper_builtins.bytearray)) \
+                 or _hopper_builtins.len(value) != 32:\n            \
+                 raise _hopper_builtins.ValueError(\"delegate width mismatch\")\n        \
+                 parts.append(struct.pack(\"<32s\", value))\n"
+            ),
+            "{out}"
+        );
+        // An argument that is not optional is written as it was.
+        assert!(
+            out.contains(
+                "    value = _hopper_args[2]\n    parts.append(struct.pack(\"<B\", value))\n"
+            ),
+            "{out}"
+        );
     }
 
     #[test]

@@ -76,7 +76,7 @@ ctx.accounts.counter.count.checked_add_assign(1)?;   // was get_mut()?.count...
 ```
 
 A held account is validated once, at bind, and stays borrowed until the
-handler returns. Three things it can still do:
+handler returns. Four things it can still do:
 
 - **Sign or be read by a CPI.** `ctx.accounts.vault.lend(|vault, state| ..)`
   lends it to a CPI that names it read-only. `ctx.sign_as_vault(|vault, state,
@@ -87,11 +87,15 @@ handler returns. Three things it can still do:
   owner and the layout. A failed check aborts the transaction.
 - **Be closed.** `close = recipient` on the field closes it after the handler
   returns `Ok`. A held field has no `close_<field>()` accessor.
+- **Change length.** `ctx.accounts.vault.resize_paid_by(new_len, payer)`
+  grows or shrinks it and settles the rent, and the account stays held.
+  `realloc = <expr>` on a `StateMut` field sets the length when the context
+  binds, before the hold. A held field has no `realloc_<field>()` accessor.
 
 Outside those, a CPI that names a held account fails with
 `AccountBorrowFailed`. Keep `Account<'info, T>` for an account the instruction
-resizes, migrates, or creates. The derive turns those attributes on a held
-field, `close` on a `State` field, and `#[receipt]` on a context with a
+migrates. The derive turns `migrate` on a held field, `init`, `close` and
+`realloc` on a `State` field, and `#[receipt]` on a context with a
 `StateMut` field, into compile errors. The generated `<field>_load_mut()`
 accessor of a `StateMut` field is refused at run time for the same reason;
 use the field.
@@ -203,6 +207,28 @@ still compiles and is still the type for an account the handler does not
 write. A `StateMut` field has no `init_<field>()` or `init_<field>_with(..)`,
 and it cannot be `manual`, because the hold needs the account to exist when
 the context binds.
+
+### Generated names: `<Context>Keys` and `ix`
+
+`#[derive(Accounts)]` on `Deposit` now also declares `DepositKeys` beside
+it, and `#[program]` declares a module named `ix` inside the program module.
+A type of yours called `DepositKeys` in the same module, or an item called
+`ix` in the program module, is a duplicate definition. Rename yours.
+`#[program(builders = false)]` leaves `ix` out. The keys struct is always
+declared.
+
+### `realloc` paid by a wallet
+
+`realloc_payer` may be a wallet. The rent now moves with a System transfer,
+so the System program has to be one of the instruction's accounts:
+
+```rust
+pub system_program: Program<'info, System>,
+```
+
+Before, the payer's lamports were written directly. A cluster refuses that
+for an account the program does not own, so the instruction could only work
+with a payer the program owned. That case is unchanged.
 
 ### Shorter layouts and contexts
 
