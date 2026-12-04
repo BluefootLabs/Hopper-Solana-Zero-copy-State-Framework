@@ -151,3 +151,50 @@ fn prepared_invocations_refresh_account_lengths_after_cpi_growth() {
     }
     assert_eq!(snapshots[0], snapshots[1]);
 }
+
+#[test]
+#[ignore = "requires HOPPER_CONTEXT_NAMED_SBF, HOPPER_CONTEXT_INDEXED_SBF and HOPPER_ROUTE_CALLED_SBF"]
+fn named_context_plans_match_explicit_indices() {
+    let named = read("HOPPER_CONTEXT_NAMED_SBF");
+    let indexed = read("HOPPER_CONTEXT_INDEXED_SBF");
+    let called = read("HOPPER_ROUTE_CALLED_SBF");
+    let load = |elf: &[u8]| {
+        let mut svm = Mollusk::default();
+        svm.add_program_with_loader_and_elf(&ROUTER, &LOADER_V3, elf);
+        svm.add_program_with_loader_and_elf(&CALLED, &LOADER_V3, &called);
+        svm
+    };
+    let named_vm = load(&named);
+    let indexed_vm = load(&indexed);
+    for count in [1, 6, 12] {
+        let (ix, accounts) = fixture(count, 8);
+        let before = indexed_vm.process_instruction(&ix, &accounts);
+        let after = named_vm.process_instruction(&ix, &accounts);
+        assert_eq!(before.raw_result, Ok(()));
+        assert_eq!(after.raw_result, before.raw_result);
+        assert_eq!(after.resulting_accounts, before.resulting_accounts);
+        let tally = after.resulting_accounts.iter().find(|(key, _)| *key == TALLY).unwrap();
+        let n = u64::from(count);
+        assert_eq!(tally.1.data, (n * (n + 1) / 2).to_le_bytes());
+        assert_eq!(after.compute_units_consumed, before.compute_units_consumed);
+        println!("named and indexed context, {count} calls: {} CU", after.compute_units_consumed);
+    }
+
+    let (ix, accounts) = fixture(6, 8);
+    let mut absent = ix.clone();
+    absent.accounts.pop();
+    let mut alias = ix.clone();
+    alias.accounts[3] = alias.accounts[1].clone();
+    let mut unsigned = ix;
+    unsigned.accounts[2].is_signer = false;
+    for invalid in [absent, alias, unsigned] {
+        let before = indexed_vm.process_instruction(&invalid, &accounts);
+        let after = named_vm.process_instruction(&invalid, &accounts);
+        assert!(before.raw_result.is_err());
+        assert_eq!(after.raw_result, before.raw_result);
+        assert_eq!(after.resulting_accounts, before.resulting_accounts);
+    }
+
+    println!("named / indexed ELF: {} / {} bytes", named.len(), indexed.len());
+    assert_eq!(named.len(), indexed.len(), "named selectors must not grow the binary");
+}
