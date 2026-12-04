@@ -37,10 +37,15 @@ mod sbf {
     hopper::program_entrypoint!(super::process_instruction, { super::MAX_ROUTE_ACCOUNTS });
 }
 
-#[cfg(feature = "repeat-relay")]
+#[cfg(all(feature = "repeat-relay", not(feature = "context-plan")))]
 mod repeated;
-#[cfg(feature = "repeat-relay")]
+#[cfg(all(feature = "repeat-relay", not(feature = "context-plan")))]
 pub use repeated::process_instruction;
+
+#[cfg(feature = "context-plan")]
+mod context_plan;
+#[cfg(feature = "context-plan")]
+pub use context_plan::process_instruction;
 
 #[cfg(not(feature = "repeat-relay"))]
 pub fn process_instruction<'info>(
