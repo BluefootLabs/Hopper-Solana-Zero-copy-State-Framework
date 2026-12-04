@@ -198,3 +198,43 @@ fn named_context_plans_match_explicit_indices() {
     println!("named / indexed ELF: {} / {} bytes", named.len(), indexed.len());
     assert_eq!(named.len(), indexed.len(), "named selectors must not grow the binary");
 }
+
+#[test]
+#[ignore = "requires HOPPER_ALIAS_CPI_SBF, HOPPER_PREPARED_CPI_SBF and HOPPER_ALIAS_CALLED_SBF"]
+fn intentional_writable_aliases_reach_the_callee_in_order() {
+    let called = read("HOPPER_ALIAS_CALLED_SBF");
+    let load = |name| {
+        let mut svm = Mollusk::default();
+        svm.add_program_with_loader_and_elf(&ROUTER, &LOADER_V3, &read(name));
+        svm.add_program_with_loader_and_elf(&CALLED, &LOADER_V3, &called);
+        svm
+    };
+    let strict = load("HOPPER_PREPARED_CPI_SBF");
+    let aliases = load("HOPPER_ALIAS_CPI_SBF");
+    let (mut ix, accounts) = fixture(6, 8);
+    ix.accounts[3] = ix.accounts[1].clone();
+
+    let refused = strict.process_instruction(&ix, &accounts);
+    assert!(refused.raw_result.is_err());
+    assert_eq!(refused.resulting_accounts, accounts);
+
+    let accepted = aliases.process_instruction(&ix, &accounts);
+    assert_eq!(accepted.raw_result, Ok(()));
+    let mut expected = accounts.clone();
+    expected.iter_mut().find(|(key, _)| *key == TALLY).unwrap().1.data =
+        21u64.to_le_bytes().to_vec();
+    assert_eq!(accepted.resulting_accounts, expected);
+    println!("intentional writable alias: {} CU", accepted.compute_units_consumed);
+
+    let (wrong_alias, accounts) = fixture(6, 8);
+    let refused = aliases.process_instruction(&wrong_alias, &accounts);
+    assert!(refused.raw_result.is_err());
+    assert_eq!(refused.resulting_accounts, accounts);
+
+    let (mut overflow, accounts) = fixture(2, 8);
+    overflow.accounts[3] = overflow.accounts[1].clone();
+    overflow.data[9..17].copy_from_slice(&u64::MAX.to_le_bytes());
+    let refused = aliases.process_instruction(&overflow, &accounts);
+    assert!(refused.raw_result.is_err());
+    assert_eq!(refused.resulting_accounts, accounts);
+}

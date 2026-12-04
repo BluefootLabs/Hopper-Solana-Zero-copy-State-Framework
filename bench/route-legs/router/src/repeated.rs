@@ -23,7 +23,17 @@ pub fn process_instruction<'info>(
 
     // Both builds resolve the same account topology once and borrow
     // payloads directly. Only the prepared build retains native metas.
-    #[cfg(feature = "prepared-relay")]
+    #[cfg(feature = "alias-relay")]
+    {
+        builder.with_prepared_allow_aliases(|call| {
+            for payload in payloads.chunks_exact(8) {
+                call.invoke(payload)?;
+            }
+            Ok(())
+        })
+    }
+
+    #[cfg(all(feature = "prepared-relay", not(feature = "alias-relay")))]
     {
         builder.with_prepared(|call| {
             for payload in payloads.chunks_exact(8) {
