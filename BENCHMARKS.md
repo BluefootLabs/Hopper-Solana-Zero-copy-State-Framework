@@ -246,6 +246,33 @@ $env:HOPPER_TREASURY_FIXTURE_SBF = "$out/treasury/treasury_hopper.so"
 cargo test -p hopper-framework-verifier --test vault_fixture_sbf --test treasury_fixture_sbf --locked -- --ignored --nocapture
 ```
 
+### Closed System Transfer effect comparison
+
+The held-state transfer path preserves the builtin System Transfer's
+lamports-only effect. To measure its impact, compare against the identical
+vault and treasury contracts at
+`90b4b59a8e4e4e6533070badfc4718051b921c8c`. Build both revisions with the
+same compiler, platform tools, architecture, release profile and runtime
+features. The existing measured table above is unchanged until the new
+ELFs have been executed.
+
+```powershell
+git worktree add --detach ../hopper-transfer-baseline 90b4b59a8e4e4e6533070badfc4718051b921c8c
+$baseline = "$PWD/target/hopper/cases/baseline"
+cargo build-sbf --manifest-path ../hopper-transfer-baseline/bench/framework-comparison/programs/vault/hopper/Cargo.toml --arch v3 --sbf-out-dir $baseline/vault -- --locked
+cargo build-sbf --manifest-path ../hopper-transfer-baseline/bench/framework-comparison/programs/treasury/hopper/Cargo.toml --arch v3 --sbf-out-dir $baseline/treasury -- --locked
+$env:HOPPER_VAULT_BASELINE_SBF = "$baseline/vault/vault_hopper.so"
+$env:HOPPER_TREASURY_BASELINE_SBF = "$baseline/treasury/treasury_hopper.so"
+cargo test -p hopper-framework-verifier --test vault_fixture_sbf --test treasury_fixture_sbf --locked held_transfer_reduces -- --ignored --nocapture
+```
+
+Set the current fixture paths using the builds above. The regression
+requires smaller deposit compute, no ELF growth, the same successful
+state, and equivalent failure behavior. The treasury test executes the
+published flow and compares the subsequent proposal execution as well.
+These comparisons do not change either account's layout, PDA derivation,
+authorization policy, instruction format or rent requirement.
+
 ## Hello world and PDA counter, November 27, 2026
 
 The framework counter in this run and in the September run below logged
