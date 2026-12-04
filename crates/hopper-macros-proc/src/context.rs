@@ -12,6 +12,7 @@
 use proc_macro2::TokenStream;
 mod address_recipes;
 mod alias_plan;
+mod cpi_slots;
 use quote::{format_ident, quote, quote_spanned, ToTokens};
 use syn::{
     parse::{Parse, ParseStream, Parser},
@@ -1189,6 +1190,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         };
         (offsets, total)
     };
+    let (cpi_slot_items, cpi_slot_spec_items, cpi_slot_bound_items) =
+        cpi_slots::generate(name, vis, &ctx_fields, &local_offsets, &account_count_expr)?;
+
     // Absolute runtime slot for the field at `ctx_fields` position `pos`
     // inside a `__HOPPER_BASE`-parametric scope (validators / accessors).
     let slot_abs = |pos: usize| -> TokenStream {
@@ -2573,6 +2577,45 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                             // account is created at bump 0, and a seed block
                             // that was cut off and grew back reads as zeros.
                             let compared_as = |ty: &Type| {
+                                // Direct sibling keys are pure reads of immutable
+                                // loader-record addresses. Their comparisons and
+                                // the bump can share a read window without moving
+                                // application expressions across fallible checks.
+                                if let [(first_index, first), (second_index, second)] =
+                                    stored.as_slice()
+                                {
+                                    if is_sibling_address_seed(first, &ctx_fields)
+                                        && is_sibling_address_seed(second, &ctx_fields)
+                                    {
+                                        return quote! {
+                                            ::hopper::__runtime::layout::check_stored_address_pair::<
+                                                #ty, #first_index, #second_index,
+                                            >(
+                                                __hopper_pda_view,
+                                                #first,
+                                                #second,
+                                            )?
+                                        };
+                                    }
+                                }
+                                if !stored.is_empty()
+                                    && stored.iter().all(|(_, expr)| {
+                                        is_sibling_address_seed(expr, &ctx_fields)
+                                    })
+                                {
+                                    let count = stored.len();
+                                    let indices = stored.iter().map(|(index, _)| index);
+                                    let addresses = stored.iter().map(|(_, expr)| expr);
+                                    return quote! {
+                                        ::hopper::__runtime::layout::check_stored_address_set::<
+                                            #ty, #count,
+                                        >(
+                                            __hopper_pda_view,
+                                            [#(#indices),*],
+                                            [#(#addresses),*],
+                                        )?
+                                    };
+                                }
                                 let compares = stored.iter().map(|(index, expr)| {
                                     quote! {
                                         ::hopper::__runtime::layout::check_stored_seed::<#ty>(
@@ -7439,6 +7482,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         #parametric_write_ranges_item
         #composed_write_ranges_items
         #schema_len_module_item
+        #cpi_slot_items
 
         // Single source of truth for the lamport permission
         // set (explicit `lamports(...)` + implied lifecycle roles).
@@ -7503,6 +7547,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 (#account_count_expr) - #trailing_optional_count;
             pub const RECEIPT_EXPECTED: bool = #receipt_expected;
             pub const MUTABLE_ACCOUNT_COUNT: usize = #mutable_account_count;
+
+            #cpi_slot_spec_items
 
             #alias_role_summary
             #cross_alias_validator
@@ -7852,6 +7898,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             #vis fn remaining_accounts_raw(&self) -> &[::hopper::prelude::AccountView<'_>] {
                 self.ctx.remaining_accounts(#account_count_expr)
             }
+
+            #cpi_slot_bound_items
 
             #gated_transfer_method
 
@@ -10451,6 +10499,37 @@ fn mentions_any(tokens: TokenStream, names: &[String]) -> bool {
         proc_macro2::TokenTree::Ident(id) => names.iter().any(|name| id == name),
         proc_macro2::TokenTree::Group(group) => mentions_any(group.stream(), names),
         _ => false,
+    })
+}
+
+/// Recognize only the derive's immutable sibling-address expression.
+/// A bare sibling seed is normalized to this form before lowering. Do
+/// not infer purity from arbitrary method names, functions or argument
+/// types, which may execute application code or mutate account state.
+fn is_sibling_address_seed(seed: &Expr, fields: &[ContextField]) -> bool {
+    let Expr::MethodCall(bytes) = seed else {
+        return false;
+    };
+    if bytes.method != "as_array" || bytes.turbofish.is_some() || !bytes.args.is_empty() {
+        return false;
+    }
+    let Expr::MethodCall(address) = &*bytes.receiver else {
+        return false;
+    };
+    if address.method != "address"
+        || address.turbofish.is_some()
+        || !address.args.is_empty()
+    {
+        return false;
+    }
+    let Expr::Path(path) = &*address.receiver else {
+        return false;
+    };
+    if path.qself.is_some() {
+        return false;
+    }
+    path.path.get_ident().is_some_and(|name| {
+        fields.iter().any(|field| !field.attr.composite && &field.name == name)
     })
 }
 
@@ -14334,12 +14413,8 @@ mod stored_seeds_tests {
             "the variable seed has to sit where the layout stores one: {s}"
         );
         assert!(
-            s.contains("check_stored_seed :: < Counter > (__hopper_pda_view , 1usize ,"),
-            "{s}"
-        );
-        assert!(
-            s.contains("layout :: stored_seed_bump :: < Counter > (__hopper_pda_view ,)"),
-            "the bump is the one the account stores, refused when it reads zero: {s}"
+            s.contains("check_stored_address_set :: < Counter , 1usize , >"),
+            "the stored address and bump share one read: {s}"
         );
         assert!(
             !s.contains("verify_pda_address") && !s.contains("find_canonical_bump"),
@@ -14364,8 +14439,7 @@ mod stored_seeds_tests {
         for check in [
             "check_owned_by",
             "check_loadable",
-            "check_stored_seed",
-            "stored_seed_bump",
+            "check_stored_address_set",
         ] {
             assert!(validator.find(check).unwrap() > presence, "{validator}");
         }
@@ -14386,7 +14460,7 @@ mod stored_seeds_tests {
             validator.contains("SEED_PARTS . is_empty ()"),
             "{validator}"
         );
-        assert!(validator.contains("check_stored_seed"), "{validator}");
+        assert!(validator.contains("check_stored_address_set"), "{validator}");
         assert!(validator.contains("verify_pda_address"), "{validator}");
     }
 
@@ -14453,13 +14527,11 @@ mod stored_seeds_tests {
             "{s}"
         );
         assert!(
-            s.contains("check_stored_seed :: < Counter > (__hopper_pda_view , 1usize ,")
-                && s.contains("stored_seed_bump :: < Counter > (__hopper_pda_view ,)"),
+            s.contains("check_stored_address_set :: < Counter , 1usize , >"),
             "{s}"
         );
         assert!(
-            s.contains("check_stored_seed :: < CounterV1 > (__hopper_pda_view , 1usize ,")
-                && s.contains("stored_seed_bump :: < CounterV1 > (__hopper_pda_view ,)"),
+            s.contains("check_stored_address_set :: < CounterV1 , 1usize , >"),
             "{s}"
         );
         assert!(
@@ -14612,6 +14684,87 @@ mod stored_seeds_tests {
             }
         });
         assert!(!constant.contains("OTHER . address ()"), "{constant}");
+    }
+
+    #[test]
+    fn direct_sibling_address_seeds_share_one_read_window() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Approve<'info> {
+                pub treasury: Account<'info, Treasury>,
+                pub authority: Signer<'info>,
+                #[account(seeds = [b"member", treasury, authority], seeds::stored)]
+                pub member: Account<'info, Member>,
+            }
+        });
+        let validator = function(&s, "__hopper_validate_member_and_bump");
+        assert!(validator.contains("check_stored_address_pair"), "{validator}");
+        assert!(
+            !validator.contains("check_stored_seed ::")
+                && !validator.contains("stored_seed_bump ::")
+                && !validator.contains("verify_pda_address"),
+            "{validator}"
+        );
+
+        let optional = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Approve<'info> {
+                pub treasury: Account<'info, Treasury>,
+                pub authority: Signer<'info>,
+                #[account(seeds = [b"member", treasury, authority], seeds::stored)]
+                pub member: Option<Account<'info, Member>>,
+            }
+        });
+        let validator = function(&optional, "__hopper_validate_member_and_bump");
+        let presence = validator.find("__hopper_optional . address () != ctx . program_id ()").unwrap();
+        assert!(validator.find("check_stored_address_pair").unwrap() > presence, "{validator}");
+        assert!(validator.contains("Option :: None"), "{validator}");
+    }
+
+    #[test]
+    fn three_sibling_addresses_share_one_provenance_read() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Settle<'info> {
+                pub market: Account<'info, Market>,
+                pub maker: Signer<'info>,
+                pub taker: Signer<'info>,
+                #[account(seeds = [b"trade", market, maker, taker], seeds::stored)]
+                pub trade: Account<'info, Trade>,
+            }
+        });
+        let validator = function(&s, "__hopper_validate_trade_and_bump");
+        assert!(
+            validator.contains("check_stored_address_set :: < Trade , 3usize , >"),
+            "{validator}"
+        );
+        assert!(
+            !validator.contains("check_stored_seed ::")
+                && !validator.contains("stored_seed_bump ::")
+                && !validator.contains("verify_pda_address"),
+            "{validator}"
+        );
+    }
+
+    #[test]
+    fn application_seed_expressions_keep_sequential_validation() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Approve<'info> {
+                pub treasury: Account<'info, Treasury>,
+                pub authority: Signer<'info>,
+                #[account(
+                    seeds = [b"member", treasury, derive_seed(authority)],
+                    seeds::stored
+                )]
+                pub member: Account<'info, Member>,
+            }
+        });
+        let validator = function(&s, "__hopper_validate_member_and_bump");
+        assert!(!validator.contains("check_stored_address_pair"), "{validator}");
+        assert!(!validator.contains("check_stored_address_set"), "{validator}");
+        assert!(validator.contains("check_stored_seed"), "{validator}");
+        assert!(validator.contains("stored_seed_bump"), "{validator}");
     }
 
     /// An instruction argument is a variable seed, the same as an account.

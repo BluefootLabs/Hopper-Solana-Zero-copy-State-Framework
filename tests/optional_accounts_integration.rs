@@ -1368,3 +1368,69 @@ fn distinct_seed_lists_are_not_a_proof_of_distinct_addresses() {
     );
     assert_eq!(rejected.resulting_accounts.as_slice(), &accounts);
 }
+
+#[test]
+fn generated_cpi_selectors_require_optional_source_presence() {
+    use hopper::cpi::CpiPlan;
+
+    const PLAN: CpiPlan<2> = CpiPlan::new([
+        Tip::CPI_SLOTS.authority.writable_signer(),
+        Tip::CPI_SLOTS.referral.writable(),
+    ]);
+    assert!(!PLAN.roles()[0].requires_presence());
+    assert!(PLAN.roles()[1].requires_presence());
+    assert_eq!(PLAN.roles()[1].slot(), 2);
+
+    let base = [signer_fixture(0x51).writable(), jar_fixture(0x52)];
+    let run = |accounts: &[AccountFixture]| {
+        HopperSvm::new().process_instruction(
+            PROGRAM_ID,
+            &[],
+            accounts,
+            |program_id, views, data| {
+                let mut context = Context::new(program_id, views, data);
+                let bound = Tip::bind(&mut context)?;
+                let system = Address::new_from_array([0; 32]);
+                let mut payload = [0; 12];
+                payload[..4].copy_from_slice(&2u32.to_le_bytes());
+                payload[4..].copy_from_slice(&7u64.to_le_bytes());
+
+                if bound.accounts.referral.is_none() {
+                    assert_eq!(
+                        bound.with_cpi_plan(&system, &PLAN, |_| -> ProgramResult {
+                            panic!("an absent optional source reached the prepared call")
+                        }),
+                        Err(ProgramError::NotEnoughAccountKeys)
+                    );
+                    return Err(ProgramError::NotEnoughAccountKeys);
+                }
+
+                // The raw binder has no caller ID and must not guess the
+                // optional sentinel from the callee's ID.
+                assert_eq!(
+                    PLAN.with_bound(&system, views, |_| -> ProgramResult {
+                        panic!("presence-aware plan ran without a caller ID")
+                    }),
+                    Err(ProgramError::InvalidArgument)
+                );
+                bound.with_cpi_plan(&system, &PLAN, |call| call.invoke(&payload))
+            },
+        )
+    };
+
+    let omitted = run(&base);
+    assert_eq!(omitted.program_result, Err(ProgramError::NotEnoughAccountKeys));
+    assert_eq!(omitted.resulting_accounts, base);
+
+    let filler = [base[0].clone(), base[1].clone(), absent_fixture()];
+    let missing = run(&filler);
+    assert_eq!(missing.program_result, Err(ProgramError::NotEnoughAccountKeys));
+    assert_eq!(missing.resulting_accounts, filler);
+
+    let present = [base[0].clone(), base[1].clone(), jar_fixture(0x53)];
+    let accepted = run(&present);
+    assert_eq!(accepted.program_result, Ok(()));
+    assert_eq!(accepted.resulting_accounts[0].lamports, present[0].lamports - 7);
+    assert_eq!(accepted.resulting_accounts[1].lamports, present[1].lamports);
+    assert_eq!(accepted.resulting_accounts[2].lamports, present[2].lamports + 7);
+}

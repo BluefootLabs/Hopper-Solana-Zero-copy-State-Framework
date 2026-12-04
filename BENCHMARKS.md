@@ -246,6 +246,62 @@ $env:HOPPER_TREASURY_FIXTURE_SBF = "$out/treasury/treasury_hopper.so"
 cargo test -p hopper-framework-verifier --test vault_fixture_sbf --test treasury_fixture_sbf --locked -- --ignored --nocapture
 ```
 
+### Fused stored-address comparison
+
+A member stores two address seeds. When both seeds are direct sibling
+account addresses, the generated validator compares them and reads the
+nonzero bump under one borrow check, without copying the account. Seed
+positions are constants of the layout. Arbitrary Rust seed expressions
+keep the sequential validation path.
+
+To isolate this change, build the same treasury source at
+`90b4b59a8e4e4e6533070badfc4718051b921c8c` and at the revision under
+test, using the same architecture, platform tools and release settings:
+
+```powershell
+git worktree add --detach ../hopper-seeds-baseline 90b4b59a8e4e4e6533070badfc4718051b921c8c
+$out = "$PWD/target/hopper/cases"
+cargo build-sbf --manifest-path ../hopper-seeds-baseline/bench/framework-comparison/programs/treasury/hopper/Cargo.toml --arch v3 --sbf-out-dir $out/seeds-baseline -- --locked
+cargo build-sbf --manifest-path bench/framework-comparison/programs/treasury/hopper/Cargo.toml --arch v3 --sbf-out-dir $out/treasury -- --locked
+$env:HOPPER_TREASURY_SEEDS_BASELINE_SBF = "$out/seeds-baseline/treasury_hopper.so"
+$env:HOPPER_TREASURY_FIXTURE_SBF = "$out/treasury/treasury_hopper.so"
+cargo test -p hopper-framework-verifier --test treasury_fixture_sbf --locked fused_member_seed_checks -- --ignored --nocapture
+```
+
+The verifier requires lower compute for proposal creation, approval,
+execution and member removal, no ELF growth, identical resulting state
+and matching refusals for corruption at every stored address byte, a
+zero bump, a wrong owner and a wrong layout. Account layouts, rent
+requirements and PDA semantics are unchanged. The existing measured
+table is not updated until these builds have been executed.
+
+### Closed System Transfer effect comparison
+
+The held-state transfer path preserves the builtin System Transfer's
+lamports-only effect. To measure its impact, compare against the identical
+vault and treasury contracts at
+`90b4b59a8e4e4e6533070badfc4718051b921c8c`. Build both revisions with the
+same compiler, platform tools, architecture, release profile and runtime
+features. The existing measured table above is unchanged until the new
+ELFs have been executed.
+
+```powershell
+git worktree add --detach ../hopper-transfer-baseline 90b4b59a8e4e4e6533070badfc4718051b921c8c
+$baseline = "$PWD/target/hopper/cases/baseline"
+cargo build-sbf --manifest-path ../hopper-transfer-baseline/bench/framework-comparison/programs/vault/hopper/Cargo.toml --arch v3 --sbf-out-dir $baseline/vault -- --locked
+cargo build-sbf --manifest-path ../hopper-transfer-baseline/bench/framework-comparison/programs/treasury/hopper/Cargo.toml --arch v3 --sbf-out-dir $baseline/treasury -- --locked
+$env:HOPPER_VAULT_BASELINE_SBF = "$baseline/vault/vault_hopper.so"
+$env:HOPPER_TREASURY_BASELINE_SBF = "$baseline/treasury/treasury_hopper.so"
+cargo test -p hopper-framework-verifier --test vault_fixture_sbf --test treasury_fixture_sbf --locked held_transfer_reduces -- --ignored --nocapture
+```
+
+Set the current fixture paths using the builds above. The regression
+requires smaller deposit compute, no ELF growth, the same successful
+state, and equivalent failure behavior. The treasury test executes the
+published flow and compares the subsequent proposal execution as well.
+These comparisons do not change either account's layout, PDA derivation,
+authorization policy, instruction format or rent requirement.
+
 ## Hello world and PDA counter, November 27, 2026
 
 The framework counter in this run and in the September run below logged

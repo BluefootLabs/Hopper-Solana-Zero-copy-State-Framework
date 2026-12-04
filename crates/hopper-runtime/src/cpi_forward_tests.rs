@@ -195,3 +195,93 @@ fn a_call_wider_than_one_frame_takes_the_two_frame_path() {
     forward_with_flags::<64>(&SYSTEM, &set.views, &[3, 1], &transfer(5), &[]).unwrap();
     assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (85, 35));
 }
+
+#[test]
+fn constant_cpi_roles_reuse_topology_with_different_payloads() {
+    use crate::dyn_cpi::{CpiPlan, CpiRole};
+
+    // The source account is at slot 1, the destination at slot 0.
+    // A repeated read-only role shares the source's account info.
+    const PLAN: CpiPlan<3> = CpiPlan::new([
+        CpiRole::new(1, true, true),
+        CpiRole::new(0, true, false),
+        CpiRole::new(1, false, false),
+    ]);
+    let set = accounts(&[(2, 20, false, true), (1, 100, true, true)]);
+    PLAN.with_bound(&SYSTEM, &set.views, |call| {
+        assert_eq!(call.account_count(), 3);
+        assert_eq!(call.info_count(), 2);
+        call.invoke(&transfer(10))?;
+        assert_eq!((set.views[1].lamports(), set.views[0].lamports()), (90, 30));
+
+        let held = set.views[0].try_borrow()?;
+        assert_eq!(
+            call.invoke(&transfer(5)),
+            Err(ProgramError::AccountBorrowFailed)
+        );
+        assert_eq!((set.views[1].lamports(), set.views[0].lamports()), (90, 30));
+        drop(held);
+        call.invoke(&transfer(5))?;
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!((set.views[1].lamports(), set.views[0].lamports()), (85, 35));
+}
+
+#[test]
+fn constant_plan_does_not_confuse_distinct_slots_with_distinct_keys() {
+    use crate::dyn_cpi::{CpiPlan, CpiRole};
+
+    const PLAN: CpiPlan<2> =
+        CpiPlan::new([CpiRole::new(0, true, true), CpiRole::new(1, true, false)]);
+    let set = accounts(&[(1, 100, true, true), (1, 100, true, true)]);
+    assert_eq!(
+        PLAN.with_bound(&SYSTEM, &set.views, |_| panic!("aliased plan reached closure")),
+        Err::<(), _>(ProgramError::AccountBorrowFailed)
+    );
+    assert_eq!(
+        PLAN.with_bound(&SYSTEM, &set.views[..1], |_| panic!("missing slot reached closure")),
+        Err::<(), _>(ProgramError::NotEnoughAccountKeys)
+    );
+}
+
+#[test]
+fn borrowed_payload_does_not_replace_the_builder_buffer() {
+    use crate::dyn_cpi::DynCpi;
+
+    let set = accounts(&[(1, 100, true, true), (2, 20, false, true)]);
+    let mut call = DynCpi::<2, 12>::new(&SYSTEM);
+    call.push_account(&set.views[0], true, true).unwrap();
+    call.push_account(&set.views[1], true, false).unwrap();
+    call.push_data(&transfer(2)).unwrap();
+
+    call.invoke_with_data(&transfer(10)).unwrap();
+    call.with_prepared(|prepared| prepared.invoke(&transfer(5))).unwrap();
+    assert_eq!(call.data(), &transfer(2));
+    call.invoke().unwrap();
+    assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (83, 37));
+}
+
+#[test]
+fn prepared_plan_rechecks_a_gate_installed_after_binding() {
+    use crate::dyn_cpi::{CpiPlan, CpiRole};
+    use crate::write_policy::{try_install_ambient_gate_with_args, WritePolicy, WriteRange};
+
+    static POLICY: WritePolicy = WritePolicy::with_lamports(
+        &[WriteRange::whole_account(0)],
+        &[0],
+    );
+    const PLAN: CpiPlan<2> =
+        CpiPlan::new([CpiRole::new(0, true, true), CpiRole::new(1, true, false)]);
+    let set = accounts(&[(1, 100, true, true), (2, 20, false, true)]);
+    PLAN.with_bound(&SYSTEM, &set.views, |call| {
+        {
+            let _gate = try_install_ambient_gate_with_args(&set.views, &POLICY, &[])?;
+            assert!(call.invoke(&transfer(10)).is_err());
+            assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (100, 20));
+        }
+        call.invoke(&transfer(10))
+    })
+    .unwrap();
+    assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (90, 30));
+}

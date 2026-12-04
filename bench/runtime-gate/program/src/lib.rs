@@ -29,7 +29,7 @@ pub struct SelectedCell<'info> {
 mod entry {
     hopper::no_allocator!();
     hopper::nostd_panic_handler!();
-    hopper::program_entrypoint!(super::process_instruction, 2);
+    hopper::program_entrypoint!(super::process_instruction, 3);
 }
 
 static NARROW: WritePolicy = WritePolicy::new(&[WriteRange::new(0, 8, 8)]);
@@ -56,11 +56,67 @@ fn expect_error(result: ProgramResult, code: u32) -> ProgramResult {
     Ok(())
 }
 
+static TRANSFER_BOTH: WritePolicy = WritePolicy::with_lamports(&[], &[0, 1]);
+static TRANSFER_SOURCE: WritePolicy = WritePolicy::with_lamports(&[], &[0]);
+static TRANSFER_DESTINATION: WritePolicy = WritePolicy::with_lamports(&[], &[1]);
+
+fn transfer_effect(accounts: &[AccountView], case: u8) -> ProgramResult {
+    use hopper::hopper_runtime::{
+        cpi,
+        instruction::{InstructionAccount, InstructionView},
+        system::{Transfer, SYSTEM_PROGRAM_ID},
+    };
+
+    let [from, to, system] = accounts else {
+        return Err(ProgramError::NotEnoughAccountKeys);
+    };
+    if system.address() != &SYSTEM_PROGRAM_ID {
+        return Err(ProgramError::IncorrectProgramId);
+    }
+    let policy = match case {
+        19 => &TRANSFER_SOURCE,
+        20 => &TRANSFER_DESTINATION,
+        _ => &TRANSFER_BOTH,
+    };
+    let _gate = install(accounts, policy, &[])?;
+    let transfer = Transfer {
+        from,
+        to,
+        lamports: 7,
+    };
+    let metas = [
+        InstructionAccount::writable_signer(from.address()),
+        InstructionAccount::writable(to.address()),
+    ];
+    let data = hopper::hopper_runtime::system::encoders::encode_transfer(7);
+    let instruction = InstructionView {
+        program_id: &SYSTEM_PROGRAM_ID,
+        accounts: &metas,
+        data: &data,
+    };
+
+    match case {
+        18 => cpi::invoke(&instruction, &[from, to]),
+        21 => {
+            transfer.invoke()?;
+            expect_error(to.try_borrow_mut().map(|_| ()), 0xD001)
+        }
+        22 => {
+            transfer.invoke()?;
+            cpi::invoke(&instruction, &[from, to])
+        }
+        _ => transfer.invoke(),
+    }
+}
+
 pub fn process_instruction(
     program_id: &Address,
     accounts: &[AccountView],
     data: &[u8],
 ) -> ProgramResult {
+    if let [case @ 17..=22] = data {
+        return transfer_effect(accounts, *case);
+    }
     let [state, foreign] = accounts else {
         return Err(ProgramError::NotEnoughAccountKeys);
     };
