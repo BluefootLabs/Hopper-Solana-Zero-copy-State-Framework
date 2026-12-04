@@ -184,6 +184,26 @@ context for all of them, and keep calling `ctx.init_<field>()`.
 `init_<field>_with(..)` writes the first values as before; on a field
 created at bind it only writes them.
 
+A field the context creates can be declared `StateMut<'info, T>`. The
+context creates the account and then holds it, so the handler writes the
+first values in place:
+
+```rust
+#[account(init, payer = admin, seeds = [TREASURY, admin], bump = bump)]
+pub treasury: StateMut<'info, Treasury>,
+```
+
+```rust
+ctx.accounts.treasury.threshold = threshold;
+```
+
+That replaces `InitAccount` plus `get_mut_after_init()`, which loaded the
+account the context had just created. Nothing has to change: `InitAccount`
+still compiles and is still the type for an account the handler does not
+write. A `StateMut` field has no `init_<field>()` or `init_<field>_with(..)`,
+and it cannot be `manual`, because the hold needs the account to exist when
+the context binds.
+
 ### Shorter layouts and contexts
 
 None of these is required. The longer forms still compile.
@@ -260,6 +280,12 @@ module, an optional `id = "<address>"` argument, and, when an address is
 known, `ID` and `Id`. A hand-built `InstructionView` followed by
 `read_return_exact` becomes one `cpi::<Instruction> { .. }.invoke()?`.
 
+The file it reads can now be an Anchor IDL, so a program written with
+Anchor is called the same way. Instructions with fixed-size arguments get
+the typed call. One with a string, a vector or an option gets its accounts
+and `invoke_with_data`. Every instruction also gets a
+`<NAME>_DISCRIMINATOR` constant.
+
 ### Compute limits
 
 `#[instruction(N, cu = <units>)]` publishes a measured cost. Generated
@@ -310,6 +336,13 @@ A layout with a header and no seeds keeps `0x5D` if it has it, chosen or
 derived. Its fingerprint tells it apart. It loses one thing:
 `hopper_core::migrate::migrate_append` works from raw ids and refuses the
 byte. `migrate_layout` takes it.
+
+A context can leave one stored seed out of the comparison with `_`.
+`seeds = [MEMBER, treasury, _]` accepts a member of that treasury whoever
+it was created for, and refuses a member of another treasury with
+`InvalidSeeds`. It takes the place of a handler line such as
+`require!(member.seeds()?.treasury == *treasury.key(), ..)`. A field
+checked with a hash cannot use it, and neither can `init`.
 
 Tools that pair account types by discriminator pair the `0x5D` rows by
 name and fingerprint. `diff_registries` and `diff_descriptors_vs_registry`

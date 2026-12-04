@@ -126,6 +126,71 @@ mod settle {
     }
 }
 
+// A layout that stores its seeds: a ticket keeps the owner it was issued
+// to and its number.
+pub const TICKET: &[u8] = b"ticket";
+
+#[account(seeds = [TICKET, owner: Address, number: u64], any_bump)]
+pub struct Ticket {
+    pub uses: u64,
+    pub issued_by: Address,
+}
+
+// `init` on a `StateMut` field: the context creates the account and then
+// holds it, so the handler writes the first values in place.
+#[derive(Accounts)]
+#[instruction(number: u64, bump: u8)]
+pub struct Issue<'info> {
+    #[account(mut)]
+    pub owner: Signer<'info>,
+
+    // Held already when the ticket is created, and still readable by the
+    // creation, which runs before any hold is taken.
+    pub limits: StateMut<'info, Limits>,
+
+    #[account(
+        init,
+        payer = owner,
+        seeds = [TICKET, owner, &number.to_le_bytes()],
+        bump = bump
+    )]
+    pub ticket: StateMut<'info, Ticket>,
+
+    pub system_program: Program<'info, System>,
+}
+
+// `_` takes a stored seed as it is: any ticket of this owner, whatever its
+// number.
+#[derive(Accounts)]
+pub struct Punch<'info> {
+    pub owner: Signer<'info>,
+
+    #[account(seeds = [TICKET, owner, _])]
+    pub ticket: StateMut<'info, Ticket>,
+}
+
+#[program(entrypoint = false)]
+mod tickets {
+    use super::*;
+
+    #[instruction(0)]
+    pub fn issue(ctx: Ctx<Issue>, _number: u64, _bump: u8) -> ProgramResult {
+        let ticket = &mut ctx.accounts.ticket;
+        ticket.uses.set(1);
+        ticket.issued_by = *ctx.accounts.owner.key();
+        ctx.accounts.limits.ceiling.checked_add_assign(1)
+    }
+
+    #[instruction(1)]
+    pub fn punch(ctx: Ctx<Punch>) -> ProgramResult {
+        let ticket = &mut ctx.accounts.ticket;
+        ticket.uses.checked_add_assign(1)?;
+        // The number the context did not name is still there to read.
+        let _ = ticket.seeds()?.number.get();
+        Ok(())
+    }
+}
+
 const _: () = assert!(Settle::CLOSES_HELD);
 const _: () = assert!(!Increment::CLOSES_HELD);
 

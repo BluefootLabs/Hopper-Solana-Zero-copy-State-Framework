@@ -249,6 +249,39 @@ pub trait DecodeInstructionArg<'a>: Sized {
     fn decode(decoder: &mut Decoder<'a>) -> Result<Self, ProgramError>;
 }
 
+/// The number of bytes an argument of type `T` takes, when that is the same
+/// number for every value: a fixed encoding with a declared size.
+#[inline(always)]
+pub const fn fixed_arg_len<'a, T: DecodeInstructionArg<'a>>() -> Option<usize> {
+    match T::ENCODING {
+        hopper_schema::ArgEncoding::Fixed if T::WIRE_SIZE != 0 => Some(T::WIRE_SIZE),
+        _ => None,
+    }
+}
+
+/// The length of an argument list when every argument has a fixed one.
+///
+/// The generated dispatcher compares the instruction data with it once,
+/// before it decodes anything. The decoder still tests every read, and with
+/// the whole length known those tests are constants the compiler removes,
+/// so a handler with four fixed arguments makes one length test and not
+/// five. Every decoding failure is `InvalidInstructionData`, short data and
+/// trailing bytes alike, so the one test refuses the same inputs with the
+/// same error.
+#[inline(always)]
+pub const fn exact_args_len(lens: &[Option<usize>]) -> Option<usize> {
+    let mut total = 0usize;
+    let mut i = 0;
+    while i < lens.len() {
+        match lens[i] {
+            Some(len) => total += len,
+            None => return None,
+        }
+        i += 1;
+    }
+    Some(total)
+}
+
 impl<'a> DecodeInstructionArg<'a> for u8 {
     const WIRE_SIZE: usize = 1;
     #[inline(always)]
@@ -535,6 +568,47 @@ mod tests {
         let address = TypedAddress::<()>::decode(&mut decoder).unwrap();
 
         assert_eq!(address.as_bytes(), &[9u8; 32]);
+        assert!(decoder.finish().is_ok());
+    }
+
+    /// A list of fixed-size arguments has one exact length, which the
+    /// dispatcher tests once. One argument without a fixed size and the
+    /// list has none.
+    #[test]
+    fn a_fixed_argument_list_has_one_exact_length() {
+        assert_eq!(exact_args_len(&[]), Some(0));
+        assert_eq!(fixed_arg_len::<u8>(), Some(1));
+        assert_eq!(fixed_arg_len::<bool>(), Some(1));
+        assert_eq!(fixed_arg_len::<u64>(), Some(8));
+        assert_eq!(fixed_arg_len::<WireU64>(), Some(8));
+        assert_eq!(fixed_arg_len::<Address>(), Some(32));
+        assert_eq!(fixed_arg_len::<[u8; 12]>(), Some(12));
+        assert_eq!(fixed_arg_len::<&[u8; 12]>(), Some(12));
+        assert_eq!(
+            exact_args_len(&[
+                fixed_arg_len::<u8>(),
+                fixed_arg_len::<Address>(),
+                fixed_arg_len::<u64>(),
+            ]),
+            Some(41)
+        );
+
+        // A trailing byte slice, a bounded string and an empty array say
+        // nothing about the length, so the decoder's own tests decide.
+        assert_eq!(fixed_arg_len::<&[u8]>(), None);
+        assert_eq!(fixed_arg_len::<BoundedString<8>>(), None);
+        assert_eq!(fixed_arg_len::<[u8; 0]>(), None);
+        assert_eq!(
+            exact_args_len(&[fixed_arg_len::<u64>(), fixed_arg_len::<&[u8]>()]),
+            None
+        );
+
+        // What the one test compares with is what the decoder consumes.
+        let data = [7u8; 41];
+        let mut decoder = Decoder::new(&data);
+        let _ = u8::decode(&mut decoder).unwrap();
+        let _ = Address::decode(&mut decoder).unwrap();
+        let _ = u64::decode(&mut decoder).unwrap();
         assert!(decoder.finish().is_ok());
     }
 

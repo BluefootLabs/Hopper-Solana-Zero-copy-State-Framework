@@ -1,0 +1,76 @@
+{
+  "address": "LaneDesk11111111111111111111111111111111111",
+  "metadata": {
+    "name": "lane_desk",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "A toll desk: lanes are opened with a fee, quoted against, and labelled."
+  },
+  "instructions": [
+    {
+      "name": "open_lane",
+      "discriminator": [44, 9, 201, 77, 130, 18, 5, 250],
+      "accounts": [
+        { "name": "payer", "writable": true, "signer": true },
+        { "name": "lane", "writable": true },
+        { "name": "system_program", "address": "11111111111111111111111111111111" }
+      ],
+      "args": [
+        { "name": "lane_id", "type": "u64" },
+        { "name": "fee_bps", "type": "u16" },
+        { "name": "operator", "type": "pubkey" }
+      ]
+    },
+    {
+      "name": "quote",
+      "discriminator": [7, 151, 33, 240, 66, 19, 208, 91],
+      "accounts": [
+        { "name": "lane" },
+        {
+          "name": "oracle",
+          "accounts": [
+            { "name": "feed" },
+            { "name": "authority", "signer": true, "optional": true }
+          ]
+        }
+      ],
+      "args": [
+        { "name": "amount", "type": "u64" },
+        { "name": "params", "type": { "defined": { "name": "QuoteParams" } } }
+      ],
+      "returns": "u64"
+    },
+    {
+      "name": "set_label",
+      "discriminator": [200, 14, 3, 88, 41, 167, 250, 12],
+      "accounts": [
+        { "name": "lane", "writable": true },
+        { "name": "operator", "signer": true }
+      ],
+      "args": [{ "name": "label", "type": "string" }]
+    }
+  ],
+  "types": [
+    {
+      "name": "QuoteParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "side", "type": { "defined": { "name": "Side" } } },
+          { "name": "limit", "type": { "defined": { "name": "Limit" } } }
+        ]
+      }
+    },
+    {
+      "name": "Side",
+      "type": {
+        "kind": "enum",
+        "variants": [{ "name": "Entering" }, { "name": "Leaving" }]
+      }
+    },
+    {
+      "name": "Limit",
+      "type": { "kind": "struct", "fields": ["u64", "bool"] }
+    }
+  ]
+}

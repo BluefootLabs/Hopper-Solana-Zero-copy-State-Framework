@@ -239,6 +239,44 @@ pub fn keys_eq_bytes(a: &[u8], b: &[u8; 32]) -> bool {
     }
 }
 
+/// [`keys_eq_bytes`] with the key read fresh from memory.
+///
+/// A validator that compares one key with what two accounts store, a
+/// member's stored treasury and then a proposal's, reads the key's four
+/// words twice. The compiler sees that and keeps the words from the first
+/// comparison for the second. sBPF has ten registers, and a validator of
+/// three or four accounts has more than ten values alive, so the kept words
+/// go to the stack and come back: a store and a load for each where a load
+/// was enough. Reading the key with volatile loads keeps the second
+/// comparison four plain loads. Measured on the treasury fixture's
+/// `approve_proposal`, sBPF v3: 8 compute units.
+///
+/// The stored side is read normally. Nothing else differs from
+/// `keys_eq_bytes`, and for a single comparison the code is the same.
+#[inline(always)]
+pub(crate) fn keys_eq_bytes_reread(a: &[u8], b: &[u8; 32]) -> bool {
+    /// A word at byte alignment, so a volatile read of it needs none.
+    #[repr(C, packed)]
+    struct Word(u64);
+
+    if a.len() != 32 {
+        return false;
+    }
+    let a_ptr = a.as_ptr() as *const u64;
+    let b_ptr = b.as_ptr() as *const Word;
+    // SAFETY: `a.len() == 32` was checked above and `b` is [u8; 32], so
+    // all four 8-byte reads on each side are in bounds. `a` is read
+    // unaligned and `Word` has alignment one, because both buffers are
+    // only byte-aligned. `b` is a shared reference, so a volatile read of
+    // it reads plain initialized memory nothing writes meanwhile.
+    unsafe {
+        core::ptr::read_unaligned(a_ptr) == core::ptr::read_volatile(b_ptr).0
+            && core::ptr::read_unaligned(a_ptr.add(1)) == core::ptr::read_volatile(b_ptr.add(1)).0
+            && core::ptr::read_unaligned(a_ptr.add(2)) == core::ptr::read_volatile(b_ptr.add(2)).0
+            && core::ptr::read_unaligned(a_ptr.add(3)) == core::ptr::read_volatile(b_ptr.add(3)).0
+    }
+}
+
 /// Fast is-zero check: OR-fold the address's 4 u64 words.
 ///
 /// Cheaper than comparing against an all-zero constant because only one
@@ -289,6 +327,8 @@ mod tests {
         for pat in edge_patterns() {
             let copy = pat;
             assert!(keys_eq(&pat, &copy));
+            assert!(keys_eq_bytes_reread(&pat, &copy));
+            assert!(!keys_eq_bytes_reread(&pat[..31], &copy));
             assert!(address_eq(&Address::new(pat), &Address::new(pat)));
             assert_eq!(Address::new(pat), Address::new(pat));
         }
@@ -301,6 +341,10 @@ mod tests {
                 let mut other = base;
                 other[idx] ^= 0x01;
                 assert!(!keys_eq(&base, &other), "missed diff at byte {idx}");
+                assert!(
+                    !keys_eq_bytes_reread(&base, &other) && !keys_eq_bytes_reread(&other, &base),
+                    "missed diff at byte {idx}"
+                );
                 assert!(!address_eq(&Address::new(base), &Address::new(other)));
                 assert_ne!(Address::new(base), Address::new(other));
                 // Word compare must agree with bytewise compare.

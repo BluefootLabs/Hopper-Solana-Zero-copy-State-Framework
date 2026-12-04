@@ -387,6 +387,15 @@ pub fn price(ctx: Ctx<Ask>, amount: u64) -> Result<u64, ProgramError> {
 were, with `IncorrectProgramId` if a program the desk called set it, and
 with `AccountDataTooSmall` if fewer than eight bytes were set.
 
+The file can also be an Anchor IDL. Then the same call reaches a program
+written with Anchor, with the IDL's `address` as the `id`:
+`hopper::declare_program!(gate, "idl/gate.json");` and
+`gate::cpi::QuotePrice { lane, amount, floor }.invoke()?`. An instruction
+with a string or a vector among its arguments takes the data you encoded
+through `invoke_with_data`. The
+[calling fixture](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/anchor-idl/caller/src/lib.rs)
+runs against a compiled program that speaks Anchor's wire format.
+
 `id` is the address your program calls the desk at.
 `Program<'info, desk::Id>` admits only that program's account, and `invoke`
 calls only that address. An account your program holds goes into the call

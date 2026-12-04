@@ -2764,12 +2764,14 @@ pub fn hopper_runtime::AccountView::check_owned_by_any(&self, programs: &[&hoppe
 pub fn hopper_runtime::AccountView::check_signer(&self) -> core::result::Result<&Self, hopper_runtime::ProgramError>
 pub fn hopper_runtime::AccountView::check_version(&self, expected: u8) -> core::result::Result<&Self, hopper_runtime::ProgramError>
 pub fn hopper_runtime::AccountView::check_writable(&self) -> core::result::Result<&Self, hopper_runtime::ProgramError>
+pub fn hopper_runtime::AccountView::check_writable_unborrowed(&self) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::AccountView::close(&self) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::AccountView::close_to(&self, destination: &hopper_runtime::AccountView<'_>, program_id: &hopper_runtime::Address) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::AccountView::close_to_unchecked(&self, destination: &hopper_runtime::AccountView<'_>) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::AccountView::data_byte(&self, offset: usize) -> core::result::Result<u8, hopper_runtime::ProgramError>
 pub fn hopper_runtime::AccountView::data_len(&self) -> usize
 pub fn hopper_runtime::AccountView::data_matches(&self, offset: usize, expected: &[u8]) -> core::result::Result<bool, hopper_runtime::ProgramError>
+pub fn hopper_runtime::AccountView::data_matches_reread(&self, offset: usize, expected: &[u8]) -> core::result::Result<bool, hopper_runtime::ProgramError>
 pub fn hopper_runtime::AccountView::disc(&self) -> u8
 pub fn hopper_runtime::AccountView::executable(&self) -> bool
 pub fn hopper_runtime::AccountView::expect_flags(&self, required: u8) -> hopper_runtime::ProgramResult
@@ -4717,6 +4719,7 @@ pub unsafe fn hopper_runtime::Account::new_unchecked(view: &'info hopper_runtime
 pub unsafe fn hopper_runtime::AccountView::assign(&self, new_owner: &hopper_runtime::Address)
 pub unsafe fn hopper_runtime::AccountView::borrow_unchecked(&self) -> &[u8]
 pub unsafe fn hopper_runtime::AccountView::borrow_unchecked_mut(&self) -> &mut [u8]
+pub unsafe fn hopper_runtime::AccountView::check_loadable_unborrowed<T: hopper_runtime::LayoutContract + hopper_native::pod::Pod>(&self) -> hopper_runtime::ProgramResult
 pub unsafe fn hopper_runtime::AccountView::close_unchecked(&self)
 pub unsafe fn hopper_runtime::AccountView::load_mut_prevalidated<T: hopper_runtime::LayoutContract + hopper_native::pod::Pod>(&self) -> core::result::Result<hopper_runtime::RefMut<'_, T>, hopper_runtime::ProgramError>
 pub unsafe fn hopper_runtime::AccountView::load_prevalidated<T: hopper_runtime::LayoutContract + hopper_native::pod::Pod>(&self) -> core::result::Result<hopper_runtime::Ref<'_, T>, hopper_runtime::ProgramError>
@@ -4737,6 +4740,7 @@ pub unsafe fn hopper_runtime::Program::new_unchecked(view: &'info hopper_runtime
 pub unsafe fn hopper_runtime::Ref::project<U: ?core::marker::Sized>(self, ptr: *const U) -> hopper_runtime::Ref<'a, U>
 pub unsafe fn hopper_runtime::RefMut::project<U: ?core::marker::Sized>(self, ptr: *mut U) -> hopper_runtime::RefMut<'a, U>
 pub unsafe fn hopper_runtime::State::hold_validated(view: &'info hopper_runtime::AccountView<'info>) -> core::result::Result<Self, hopper_runtime::ProgramError>
+pub unsafe fn hopper_runtime::StateMut::hold_created(view: &'info hopper_runtime::AccountView<'info>) -> core::result::Result<Self, hopper_runtime::ProgramError>
 pub unsafe fn hopper_runtime::StateMut::hold_validated(view: &'info hopper_runtime::AccountView<'info>) -> core::result::Result<Self, hopper_runtime::ProgramError>
 pub unsafe fn hopper_runtime::SystemAccount::new_unchecked(view: &'info hopper_runtime::AccountView<'info>) -> Self
 pub unsafe fn hopper_runtime::UncheckedAccount::new_unchecked(view: &'info hopper_runtime::AccountView<'info>) -> Self

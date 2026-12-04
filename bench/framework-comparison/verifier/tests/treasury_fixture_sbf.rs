@@ -544,24 +544,67 @@ fn the_treasury_refuses_what_it_should() {
     );
     assert_eq!(refused.raw_result, Err(InstructionError::InvalidArgument));
 
-    // A member of another treasury is not updated through this one.
+    // A member of another treasury is not updated through this one. The
+    // context declares `seeds = [MEMBER, treasury, _]`, so the treasury
+    // the member stores is compared and the wallet it stores is not.
     let mut foreign = flow.member_one.clone();
     foreign.data[34..66].copy_from_slice(stranger.as_ref());
     let mut data = vec![5, 3];
     data.extend_from_slice(&1u64.to_le_bytes());
     data.push(1);
-    let refused = t.run(
-        &data,
-        &[
-            (ADMIN, true, false, flow.admin.clone()),
-            (t.treasury.0, false, false, flow.treasury.clone()),
-            (t.member_one.0, false, true, foreign),
-        ],
-    );
+    let update = |member: Account| {
+        t.run(
+            &data,
+            &[
+                (ADMIN, true, false, flow.admin.clone()),
+                (t.treasury.0, false, false, flow.treasury.clone()),
+                (t.member_one.0, false, true, member),
+            ],
+        )
+    };
     assert_eq!(
-        refused.raw_result,
-        Err(InstructionError::InvalidAccountData)
+        update(foreign).raw_result,
+        Err(InstructionError::InvalidSeeds)
     );
+    // Any wallet's member of this treasury is updated: the `_` seed.
+    let mut another_wallet = flow.member_one.clone();
+    another_wallet.data[66..98].copy_from_slice(stranger.as_ref());
+    assert_eq!(update(another_wallet).raw_result, Ok(()));
+
+    // A proposal of another treasury is neither approved nor executed
+    // through this one. Both contexts declare
+    // `seeds = [PROPOSAL, treasury, _]`: the treasury the proposal stores
+    // is compared, and its number is taken as it is.
+    let stored_treasury = PROPOSAL_LEN - 41..PROPOSAL_LEN - 9;
+    let mut foreign = flow.proposal.clone();
+    foreign.data[stored_treasury.clone()].copy_from_slice(stranger.as_ref());
+    let approve = |proposal: Account| {
+        t.run(
+            &[8],
+            &[
+                (MEMBER_ONE, true, false, wallet(1_000_000)),
+                (t.treasury.0, false, false, flow.treasury.clone()),
+                (t.member_one.0, false, false, flow.member_one.clone()),
+                (t.proposal.0, false, true, proposal),
+            ],
+        )
+    };
+    assert_eq!(
+        approve(foreign.clone()).raw_result,
+        Err(InstructionError::InvalidSeeds)
+    );
+    let unapproved = Flow {
+        proposal: foreign,
+        ..clone(&flow)
+    };
+    let refused = execute(&t, &unapproved);
+    assert_eq!(refused.raw_result, Err(InstructionError::InvalidSeeds));
+    assert_eq!(account(&refused, &RECIPIENT).lamports, 1_000_000);
+    // The number is the `_` seed: a proposal of this treasury with any
+    // number stored is approved.
+    let mut renumbered = flow.proposal.clone();
+    renumbered.data[PROPOSAL_LEN - 9..PROPOSAL_LEN - 1].copy_from_slice(&7u64.to_le_bytes());
+    assert_eq!(approve(renumbered).raw_result, Ok(()));
 }
 
 fn clone(flow: &Flow) -> Flow {

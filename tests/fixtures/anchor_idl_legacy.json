@@ -1,0 +1,18 @@
+{
+  "version": "0.3.0",
+  "name": "old_desk",
+  "instructions": [
+    {
+      "name": "initialize",
+      "accounts": [
+        { "name": "deskOwner", "isMut": true, "isSigner": true },
+        { "name": "desk", "isMut": true, "isSigner": false },
+        { "name": "auditLog", "isMut": false, "isSigner": false, "isOptional": true }
+      ],
+      "args": [
+        { "name": "openingFloat", "type": "u64" },
+        { "name": "keeper", "type": "publicKey" }
+      ]
+    }
+  ]
+}

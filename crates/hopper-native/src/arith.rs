@@ -81,6 +81,77 @@ impl LeanMul for usize {
     }
 }
 
+/// Checked addition and subtraction whose overflow test is one compare and
+/// one branch on sBPF.
+///
+/// `u64::checked_add` lowers to `uadd.with.overflow`. The sBPF instruction
+/// set has no carry flag, so the backend expands the carry into a value:
+/// set a register to one, branch on the comparison, clear the register,
+/// mask it, branch on the register. That is five instructions where one
+/// branch would do, in every handler that adds to a balance or a counter.
+/// Writing the sum and comparing it with an operand does not help, because
+/// that shape is recognized and turned back into the same operation.
+/// Comparing the addend with the complement of the other operand is not:
+/// `rhs > !self` holds exactly when `self + rhs` passes the maximum, and it
+/// compiles to a complement, a branch and the add. Subtraction needs no
+/// trick: `rhs > self` is the borrow.
+///
+/// The unsigned widths up to 64 bits take that form. Every other width
+/// goes through the library operator.
+pub trait LeanAddSub: Sized + Copy {
+    /// `self + rhs`, or `None` on overflow.
+    fn checked_add_lean(self, rhs: Self) -> Option<Self>;
+    /// `self - rhs`, or `None` on overflow.
+    fn checked_sub_lean(self, rhs: Self) -> Option<Self>;
+}
+
+macro_rules! lean_add_sub_compare {
+    ( $( $t:ty ),* $(,)? ) => {
+        $(
+            impl LeanAddSub for $t {
+                #[inline(always)]
+                fn checked_add_lean(self, rhs: Self) -> Option<Self> {
+                    if rhs > !self {
+                        None
+                    } else {
+                        Some(self.wrapping_add(rhs))
+                    }
+                }
+
+                #[inline(always)]
+                fn checked_sub_lean(self, rhs: Self) -> Option<Self> {
+                    if rhs > self {
+                        None
+                    } else {
+                        Some(self.wrapping_sub(rhs))
+                    }
+                }
+            }
+        )*
+    };
+}
+
+macro_rules! lean_add_sub_library {
+    ( $( $t:ty ),* $(,)? ) => {
+        $(
+            impl LeanAddSub for $t {
+                #[inline(always)]
+                fn checked_add_lean(self, rhs: Self) -> Option<Self> {
+                    self.checked_add(rhs)
+                }
+
+                #[inline(always)]
+                fn checked_sub_lean(self, rhs: Self) -> Option<Self> {
+                    self.checked_sub(rhs)
+                }
+            }
+        )*
+    };
+}
+
+lean_add_sub_compare!(u8, u16, u32, u64, usize);
+lean_add_sub_library!(u128, i8, i16, i32, i64, i128, isize);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -114,6 +185,41 @@ mod tests {
                 assert_eq!(saturating_mul_u64(a, b), a.saturating_mul(b), "{a} * {b}");
             }
         }
+    }
+
+    #[test]
+    fn lean_add_and_sub_match_the_library_operators() {
+        for &a in &SAMPLES {
+            for &b in &SAMPLES {
+                assert_eq!(a.checked_add_lean(b), a.checked_add(b), "{a} + {b}");
+                assert_eq!(a.checked_sub_lean(b), a.checked_sub(b), "{a} - {b}");
+                let (a32, b32) = (a as u32, b as u32);
+                assert_eq!(a32.checked_add_lean(b32), a32.checked_add(b32));
+                assert_eq!(a32.checked_sub_lean(b32), a32.checked_sub(b32));
+                let (a16, b16) = (a as u16, b as u16);
+                assert_eq!(a16.checked_add_lean(b16), a16.checked_add(b16));
+                assert_eq!(a16.checked_sub_lean(b16), a16.checked_sub(b16));
+                let (a8, b8) = (a as u8, b as u8);
+                assert_eq!(a8.checked_add_lean(b8), a8.checked_add(b8));
+                assert_eq!(a8.checked_sub_lean(b8), a8.checked_sub(b8));
+                let (ai, bi) = (a as i64, b as i64);
+                assert_eq!(ai.checked_add_lean(bi), ai.checked_add(bi));
+                assert_eq!(ai.checked_sub_lean(bi), ai.checked_sub(bi));
+                let (aw, bw) = ((a as u128) << 64 | a as u128, (b as u128) << 64 | b as u128);
+                assert_eq!(aw.checked_add_lean(bw), aw.checked_add(bw));
+                assert_eq!(aw.checked_sub_lean(bw), aw.checked_sub(bw));
+            }
+        }
+        // The two ends of every unsigned width.
+        assert_eq!(u64::MAX.checked_add_lean(0), Some(u64::MAX));
+        assert_eq!(u64::MAX.checked_add_lean(1), None);
+        assert_eq!(0u64.checked_add_lean(u64::MAX), Some(u64::MAX));
+        assert_eq!(1u64.checked_add_lean(u64::MAX), None);
+        assert_eq!(0u64.checked_sub_lean(0), Some(0));
+        assert_eq!(0u64.checked_sub_lean(1), None);
+        assert_eq!(u8::MAX.checked_add_lean(1), None);
+        assert_eq!(254u8.checked_add_lean(1), Some(255));
+        assert_eq!(usize::MAX.checked_add_lean(1), None);
     }
 
     #[test]

@@ -31,6 +31,21 @@
 //!
 //! `FINGERPRINT` identifies the input file. Verify who published that interface
 //! and which deployed program it describes when choosing a dependency.
+//!
+//! The file can also be an Anchor IDL, of either generation:
+//!
+//! ```ignore
+//! hopper::declare_program!(amm, "idl/amm.json");
+//!
+//! let out: u64 = amm::cpi::Swap { pool, user, amount_in, minimum_out }.invoke()?;
+//! ```
+//!
+//! An instruction whose arguments all have a fixed size gets the same
+//! typed call a Hopper manifest gives. One with a string, a vector or an
+//! option among them gets a call with its accounts and
+//! `invoke_with_data(data)`, where the caller encodes the data and the call
+//! checks that it starts with the instruction's discriminator. See
+//! [`anchor`] for what is read and how arguments are named.
 
 use std::path::PathBuf;
 
@@ -38,6 +53,7 @@ use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use sha2::{Digest, Sha256};
 use syn::{parse2, Ident, LitStr, Token};
+mod anchor;
 mod facts;
 
 /// Input of the `declare_program!` macro: `<ident>, "path/to/manifest.json"`,
@@ -146,6 +162,22 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
                 format!("declare_program!: invalid JSON: {e}"),
             )
         })?;
+
+    // An Anchor IDL says what a manifest's instruction rows say, in other
+    // words. It is rewritten into those rows here, and everything below
+    // reads one shape. `FINGERPRINT` stays the hash of the file as given.
+    let manifest_json = if anchor::is_anchor_idl(&manifest_json) {
+        if !facts.is_empty() {
+            return Err(syn::Error::new_spanned(
+                &manifest_path,
+                "declare_program!: `facts { .. }` selects account facts a Hopper manifest \
+                 declares, and this file is an Anchor IDL, which declares none",
+            ));
+        }
+        anchor::to_manifest(&manifest_json, &manifest_path)?
+    } else {
+        manifest_json
+    };
 
     let program_name_lit = manifest_json
         .get("name")
@@ -280,6 +312,12 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
             /// trailing byte slice among its arguments has no call here:
             /// its data has a length the caller chooses, which these
             /// fixed-size calls do not encode.
+            ///
+            /// An instruction read from an Anchor IDL with a string, a
+            /// vector or an option among its arguments has a call with its
+            /// accounts and `invoke_with_data`: the caller encodes the
+            /// data, and the call refuses data that does not start with
+            /// the instruction's discriminator.
             pub mod cpi {
                 #( #calls )*
             }
@@ -433,6 +471,16 @@ fn build_instruction(
         .cloned()
         .unwrap_or_default();
 
+    // An instruction from an Anchor IDL whose arguments do not all have a
+    // fixed size: the caller encodes its data. It gets its accounts, its
+    // discriminator and a call that takes the data, and no builder that
+    // would write a fixed-size buffer.
+    let caller_encoded = ix
+        .get("callerEncodedArgs")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let discriminator_ident = format_ident!("{}_DISCRIMINATOR", upper_snake(name));
+
     let mut args_fields: Vec<TokenStream> = Vec::new();
     let mut args_serialize: Vec<TokenStream> = Vec::new();
     let mut arg_rows: Vec<(String, usize, Option<String>)> = Vec::new();
@@ -542,7 +590,7 @@ fn build_instruction(
     }
 
     let effect_specs = instruction_effect_specs(ix, &accounts);
-    let call = if callable {
+    let call = if callable || caller_encoded {
         build_call(
             ix,
             manifest_span,
@@ -551,6 +599,7 @@ fn build_instruction(
             &account_rows,
             &arg_rows,
             has_program_id,
+            caller_encoded,
         )?
     } else {
         TokenStream::new()
@@ -565,25 +614,12 @@ fn build_instruction(
         .sum();
     let data_size = prefix_len + args_size;
 
-    Ok((
+    // The fixed-size builder and the two structs it takes. An instruction
+    // whose data the caller encodes has none of the three.
+    let builder = if caller_encoded {
+        TokenStream::new()
+    } else {
         quote! {
-            pub const #account_specs_ident: &[AccountSpec] = &[
-                #( #account_specs ),*
-            ];
-
-            pub const #effect_specs_ident: &[EffectSpec] = &[
-                #( #effect_specs ),*
-            ];
-
-            pub const #spec_ident: InstructionSpec = InstructionSpec {
-                name: #name,
-                tag: #tag_byte,
-                args_size: #args_size,
-                account_count: #accounts_count,
-                accounts: #account_specs_ident,
-                effects: #effect_specs_ident,
-            };
-
             /// Typed account metas for this instruction.
             #[derive(Clone, Copy, Debug)]
             pub struct #accounts_struct_ident {
@@ -622,6 +658,32 @@ fn build_instruction(
                     data,
                 }
             }
+        }
+    };
+
+    Ok((
+        quote! {
+            /// The bytes this instruction's data starts with.
+            pub const #discriminator_ident: [u8; #prefix_len] = [#(#discriminator),*];
+
+            pub const #account_specs_ident: &[AccountSpec] = &[
+                #( #account_specs ),*
+            ];
+
+            pub const #effect_specs_ident: &[EffectSpec] = &[
+                #( #effect_specs ),*
+            ];
+
+            pub const #spec_ident: InstructionSpec = InstructionSpec {
+                name: #name,
+                tag: #tag_byte,
+                args_size: #args_size,
+                account_count: #accounts_count,
+                accounts: #account_specs_ident,
+                effects: #effect_specs_ident,
+            };
+
+            #builder
         },
         quote! { pub mod #name_ident { #(#role_indices)* } },
         call,
@@ -717,6 +779,7 @@ fn build_call(
     accounts: &[(String, bool, bool, bool)],
     args: &[(String, usize, Option<String>)],
     has_program_id: bool,
+    caller_encoded: bool,
 ) -> syn::Result<TokenStream> {
     let call_ident = format_ident!("{}", snake_to_pascal(name));
     let prefix_len = discriminator.len();
@@ -822,6 +885,19 @@ fn build_call(
         ),
     };
 
+    if caller_encoded {
+        return Ok(caller_encoded_call(
+            name,
+            &call_ident,
+            discriminator,
+            &fields,
+            &metas,
+            &views,
+            (&generics, &bound, &returned, &read),
+            has_program_id,
+        ));
+    }
+
     let pinned = if has_program_id {
         quote! {
             /// Call the program at the address the manifest names.
@@ -893,6 +969,103 @@ fn build_call(
             }
         }
     })
+}
+
+/// The call of an instruction whose data the caller encodes: its accounts,
+/// and `invoke_with_data` in the three forms `invoke` has. The data has to
+/// start with the instruction's discriminator, which is the one thing about
+/// it this call can check.
+#[allow(clippy::too_many_arguments)]
+fn caller_encoded_call(
+    name: &str,
+    call_ident: &Ident,
+    discriminator: &[u8],
+    fields: &[TokenStream],
+    metas: &[TokenStream],
+    views: &[TokenStream],
+    (generics, bound, returned, read): (&TokenStream, &TokenStream, &TokenStream, &TokenStream),
+    has_program_id: bool,
+) -> TokenStream {
+    let account_count = metas.len();
+    let pinned = if has_program_id {
+        quote! {
+            /// Call the program at the address the interface names, with
+            /// instruction data the caller encoded.
+            #[inline]
+            pub fn invoke_with_data #generics (&self, data: &[u8])
+                -> ::core::result::Result<#returned, ::hopper::__runtime::ProgramError>
+            {
+                self.invoke_on_with_data #bound (&super::ID, data, &[])
+            }
+
+            /// Call the program at the address the interface names, with
+            /// instruction data the caller encoded, signing for
+            /// program-derived accounts with `signers`.
+            #[inline]
+            pub fn invoke_signed_with_data #generics (
+                &self,
+                data: &[u8],
+                signers: &[::hopper::__runtime::Signer<'_, '_>],
+            ) -> ::core::result::Result<#returned, ::hopper::__runtime::ProgramError>
+            {
+                self.invoke_on_with_data #bound (&super::ID, data, signers)
+            }
+        }
+    } else {
+        TokenStream::new()
+    };
+    let doc = format!(
+        "The `{name}` instruction as a call. Its arguments do not all have a fixed size, so \
+         the caller encodes the instruction data: the discriminator, then the arguments as \
+         the program reads them. Fill in the accounts, then `invoke_with_data`."
+    );
+    let lifetime = if metas.is_empty() {
+        TokenStream::new()
+    } else {
+        quote! { <'a> }
+    };
+    quote! {
+        #[doc = #doc]
+        #[derive(Clone, Copy)]
+        pub struct #call_ident #lifetime {
+            #( #fields )*
+        }
+
+        impl #lifetime #call_ident #lifetime {
+            #pinned
+
+            /// Call the program deployed at `program` with instruction data
+            /// the caller encoded. Data that does not start with this
+            /// instruction's discriminator is refused with
+            /// `InvalidInstructionData` before the call. A value the
+            /// instruction returns is accepted only when that same program
+            /// set it, with exactly the expected length.
+            pub fn invoke_on_with_data #generics (
+                &self,
+                __program: &::hopper::__runtime::Address,
+                data: &[u8],
+                signers: &[::hopper::__runtime::Signer<'_, '_>],
+            ) -> ::core::result::Result<#returned, ::hopper::__runtime::ProgramError>
+            {
+                if !data.starts_with(&[#(#discriminator),*]) {
+                    return ::core::result::Result::Err(
+                        ::hopper::__runtime::ProgramError::InvalidInstructionData,
+                    );
+                }
+                let __accounts = [ #( #metas ),* ];
+                ::hopper::cpi::invoke_signed::<#account_count>(
+                    &::hopper::__runtime::InstructionView {
+                        program_id: __program,
+                        accounts: &__accounts,
+                        data,
+                    },
+                    &[ #( #views ),* ],
+                    signers,
+                )?;
+                #read
+            }
+        }
+    }
 }
 
 /// `quote_price` and `QuotePrice` both become `QuotePrice`.
