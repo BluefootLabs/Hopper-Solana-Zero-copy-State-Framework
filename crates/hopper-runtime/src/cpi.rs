@@ -896,6 +896,59 @@ pub(crate) fn invoke_signed_builder_distinct<const ACCOUNTS: usize>(
     invoke_signed_builder(instruction, account_views, signers_seeds)
 }
 
+/// Invoke the System Program's fixed Transfer instruction.
+///
+/// This is a closed effect boundary: the program, discriminator, accounts
+/// and privileges are constructed here. The builtin only moves lamports,
+/// so neither account can be resized by this call. In particular, do not
+/// use the lamports-only record constructor for a caller-selected opcode
+/// or program. Borrow and delegation checks remain the same as for the
+/// general builder tier.
+#[inline(always)]
+pub(crate) fn invoke_system_transfer(
+    from: &AccountView<'_>,
+    to: &AccountView<'_>,
+    lamports: u64,
+    signers: &[Signer<'_, '_>],
+) -> ProgramResult {
+    let data = crate::system::encoders::encode_transfer(lamports);
+    let metas = [
+        InstructionAccount::writable_signer(from.address()),
+        InstructionAccount::writable(to.address()),
+    ];
+    let instruction = InstructionView {
+        program_id: &crate::system::SYSTEM_PROGRAM_ID,
+        data: &data,
+        accounts: &metas,
+    };
+
+    #[cfg(not(target_os = "solana"))]
+    {
+        validate_host_system_transfer(&instruction, &[from, to], signers, 2)?;
+        return emulate_host_system_transfer(&instruction, &[from, to]);
+    }
+
+    #[cfg(target_os = "solana")]
+    {
+        from.check_borrow_mut()?;
+        to.check_borrow_mut()?;
+        if crate::write_policy::lamport_gate_active() {
+            check_builder_delegation(&metas, &[from, to])?;
+        }
+        let records = [
+            // SAFETY: this function constructs only the builtin System
+            // Transfer, which cannot change either account's data length.
+            unsafe { CpiAccount::lamports_only(from) },
+            // SAFETY: the recipient of System Transfer is only credited.
+            unsafe { CpiAccount::lamports_only(to) },
+        ];
+        // SAFETY: each meta is constructed from the corresponding view
+        // above. Both accounts passed exclusive-borrow and delegation
+        // checks. The runtime verifies signer and writable privileges.
+        unsafe { invoke_signed_unchecked(&instruction, &records, signers) }
+    }
+}
+
 /// [`invoke_signed_builder`] for a System create of `to` funded by `from`.
 ///
 /// The System program only debits the funding account, so its record goes
