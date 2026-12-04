@@ -925,7 +925,7 @@ pub(crate) fn invoke_system_transfer(
     #[cfg(not(target_os = "solana"))]
     {
         validate_host_system_transfer(&instruction, &[from, to], signers, 2)?;
-        return emulate_host_system_transfer(&instruction, &[from, to]);
+        emulate_host_system_transfer(&instruction, &[from, to])
     }
 
     #[cfg(target_os = "solana")]
