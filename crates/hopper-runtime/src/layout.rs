@@ -564,15 +564,36 @@ pub fn check_stored_address_pair<T: LayoutContract, const FIRST: usize, const SE
     first: &[u8; 32],
     second: &[u8; 32],
 ) -> Result<u8, ProgramError> {
-    let first_offset = stored_address_offset::<T>(FIRST)?;
+    check_stored_address_set::<T, 2>(account, [FIRST, SECOND], [first, second])
+}
+
+/// Compare an ordered set of stored address seeds and its bump in one read.
+///
+/// The derive supplies constant indices and immutable sibling addresses.
+/// Unlike the sequential fallback for application expressions, no caller
+/// code executes between comparisons. Ownership and layout must already
+/// have been established by the caller.
+#[doc(hidden)]
+#[inline(always)]
+pub fn check_stored_address_set<T: LayoutContract, const N: usize>(
+    account: &crate::account::AccountView<'_>,
+    indices: [usize; N],
+    expected: [&[u8; 32]; N],
+) -> Result<u8, ProgramError> {
+    let first = indices.first().ok_or(ProgramError::InvalidSeeds)?;
+    let first_offset = stored_address_offset::<T>(*first)?;
     account.check_borrow()?;
-    // SAFETY: no exclusive data borrow exists. This function only reads
-    // immutable bytes and constant layout metadata; there is no callback,
-    // mutation or borrow acquisition before the slice's last use.
+    // SAFETY: no exclusive data borrow exists. Only immutable bytes and
+    // constant layout metadata are read; no callback, mutation or borrow
+    // acquisition runs before the slice's last use.
     let data = unsafe { account.borrow_unchecked() };
-    check_stored_address_at(data, first_offset, first)?;
-    let second_offset = stored_address_offset::<T>(SECOND)?;
-    check_stored_address_at(data, second_offset, second)?;
+    check_stored_address_at(data, first_offset, expected[0])?;
+    let mut i = 1;
+    while i < N {
+        let offset = stored_address_offset::<T>(indices[i])?;
+        check_stored_address_at(data, offset, expected[i])?;
+        i += 1;
+    }
     match data.get(seed_bump_offset::<T>()) {
         Some(0) => Err(ProgramError::InvalidSeeds),
         Some(bump) => Ok(*bump),
@@ -1422,6 +1443,103 @@ mod stored_seeds_tests {
                 separate_pair(&view, &first, &second),
                 Err(ProgramError::InvalidSeeds)
             );
+        }
+    }
+
+    #[test]
+    fn fused_single_address_matches_sequential_validation() {
+        let first = [7u8; 32];
+        let mut data = [0u8; 57];
+        data[16..48].copy_from_slice(&first);
+        data[56] = 254;
+
+        for len in 0..=data.len() {
+            let mut host = Host::new(&data[..len]);
+            let view = host.view();
+            let reference = check_stored_seed::<Tally>(&view, 1, &first)
+                .and_then(|_| stored_seed_bump::<Tally>(&view));
+            assert_eq!(
+                check_stored_address_set::<Tally, 1>(&view, [1], [&first]),
+                reference,
+                "len={len}"
+            );
+        }
+
+        let mut host = Host::new(&data);
+        let view = host.view();
+        assert_eq!(
+            check_stored_address_set::<Tally, 1>(&view, [2], [&first]),
+            Err(ProgramError::InvalidSeeds)
+        );
+        assert_eq!(
+            check_stored_address_set::<Tally, 0>(&view, [], []),
+            Err(ProgramError::InvalidSeeds)
+        );
+        let held = view.try_borrow_mut().unwrap();
+        assert_eq!(
+            check_stored_address_set::<Tally, 1>(&view, [1], [&first]),
+            Err(ProgramError::AccountBorrowFailed)
+        );
+        drop(held);
+        assert_eq!(
+            check_stored_address_set::<Tally, 1>(&view, [1], [&first]),
+            Ok(254)
+        );
+    }
+
+    struct AddressTriple;
+
+    impl crate::field_map::FieldMap for AddressTriple {
+        const FIELDS: &'static [crate::field_map::FieldInfo] = &[];
+    }
+
+    impl LayoutContract for AddressTriple {
+        const DISC: u8 = SEEDED_DISC;
+        const VERSION: u8 = 1;
+        const LAYOUT_ID: [u8; 8] = [0x7c; 8];
+        const SIZE: usize = 113;
+        const SEED_PARTS: &'static [SeedPart] = &[
+            SeedPart::Fixed(b"triple"),
+            SeedPart::Stored { offset: 16, len: 32 },
+            SeedPart::Stored { offset: 48, len: 32 },
+            SeedPart::Stored { offset: 80, len: 32 },
+        ];
+        const SEED_BLOCK: (usize, usize) = (16, 97);
+    }
+
+    #[test]
+    fn fused_wide_addresses_preserve_sequential_error_order() {
+        let keys = [[7u8; 32], [9u8; 32], [11u8; 32]];
+        let mut data = [0u8; 113];
+        for (i, key) in keys.iter().enumerate() {
+            data[16 + i * 32..48 + i * 32].copy_from_slice(key);
+        }
+        data[112] = 255;
+        let compare = |bytes: &[u8]| {
+            let mut host = Host::new(bytes);
+            let view = host.view();
+            let reference = (|| {
+                for (i, key) in keys.iter().enumerate() {
+                    check_stored_seed::<AddressTriple>(&view, i + 1, key)?;
+                }
+                stored_seed_bump::<AddressTriple>(&view)
+            })();
+            assert_eq!(
+                check_stored_address_set::<AddressTriple, 3>(
+                    &view, [1, 2, 3], [&keys[0], &keys[1], &keys[2]],
+                ),
+                reference
+            );
+        };
+
+        for len in 0..=data.len() {
+            compare(&data[..len]);
+        }
+        for offset in 16..data.len() {
+            let mut corrupt = data;
+            corrupt[offset] = 0;
+            compare(&corrupt);
+            compare(&corrupt[..offset + 1]);
         }
     }
 
