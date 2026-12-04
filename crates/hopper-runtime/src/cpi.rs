@@ -1298,7 +1298,9 @@ pub fn invoke_signed_deduped<const MAX_INFOS: usize>(
 /// Each meta must resolve to its corresponding info, whose signer and
 /// writable privileges, live borrows and delegation policy have been
 /// checked for this call. No account may change between those checks and
-/// submission. Duplicate writable metas must have been refused.
+/// submission. Duplicate writable metas must have been refused unless
+/// the caller explicitly permits aliases under the callee's contract.
+/// Every occurrence must be checked against its deduplicated info.
 #[inline(never)]
 pub(crate) unsafe fn submit_deduped<const MAX_INFOS: usize>(
     instruction: &InstructionView<'_, '_, '_, '_>,

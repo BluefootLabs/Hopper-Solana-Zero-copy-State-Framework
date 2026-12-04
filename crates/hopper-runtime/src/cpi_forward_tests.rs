@@ -339,3 +339,74 @@ fn reusable_and_forwarded_calls_keep_full_delegation_under_transfer_effect_polic
     assert_eq!(&*from.try_borrow().unwrap(), &[0; 8]);
     assert_eq!(&*to.try_borrow().unwrap(), &[0; 8]);
 }
+
+#[test]
+fn explicit_writable_aliases_preserve_order_and_live_checks() {
+    use crate::dyn_cpi::{CpiPlan, CpiRole, DynCpi};
+    const PLAN: CpiPlan<3> = CpiPlan::new([
+        CpiRole::new(0, true, true),
+        CpiRole::new(1, true, false),
+        CpiRole::new(0, true, false),
+    ]);
+    let set = accounts(&[(1, 100, true, true), (2, 20, false, true)]);
+    let from = &set.views[0];
+    let to = &set.views[1];
+    let data = transfer(7);
+    let mut dynamic = DynCpi::<3, 0>::new(&SYSTEM);
+    dynamic.push_account(from, true, true).unwrap();
+    dynamic.push_account(to, true, false).unwrap();
+    dynamic.push_account(from, true, false).unwrap();
+
+    assert_eq!(dynamic.invoke_with_data(&data), Err(ProgramError::AccountBorrowFailed));
+    assert_eq!(
+        dynamic.with_prepared(|_| Ok(())),
+        Err(ProgramError::AccountBorrowFailed)
+    );
+    assert_eq!(
+        PLAN.with_bound(&SYSTEM, &set.views, |_| Ok(())),
+        Err(ProgramError::AccountBorrowFailed)
+    );
+
+    dynamic.invoke_signed_with_data_allow_aliases(&data, &[]).unwrap();
+    PLAN.with_bound_allow_aliases(&SYSTEM, &set.views, |call| {
+        assert_eq!(call.account_count(), 3);
+        assert_eq!(call.info_count(), 2);
+        {
+            let _held = from.try_borrow()?;
+            assert_eq!(call.invoke(&data), Err(ProgramError::AccountBorrowFailed));
+            assert_eq!(
+                dynamic.invoke_signed_with_data_allow_aliases(&data, &[]),
+                Err(ProgramError::AccountBorrowFailed)
+            );
+        }
+        call.invoke(&data)
+    })
+    .unwrap();
+    assert_eq!((from.lamports(), to.lamports()), (86, 34));
+}
+
+#[test]
+#[cfg(not(feature = "unguarded-raw-surfaces"))]
+fn explicit_aliases_do_not_grant_delegation() {
+    use crate::dyn_cpi::DynCpi;
+    use crate::write_policy::{
+        try_install_ambient_gate_with_args, write_policy_violation, WritePolicy,
+    };
+    static LAMPORTS: WritePolicy = WritePolicy::with_lamports(&[], &[0, 1]);
+    let set = accounts(&[(1, 100, true, true), (2, 20, false, true)]);
+    let mut dynamic = DynCpi::<3, 0>::new(&SYSTEM);
+    dynamic.push_account(&set.views[0], true, true).unwrap();
+    dynamic.push_account(&set.views[1], true, false).unwrap();
+    dynamic.push_account(&set.views[0], true, false).unwrap();
+    let data = transfer(7);
+    let _gate = try_install_ambient_gate_with_args(&set.views, &LAMPORTS, &[]).unwrap();
+    assert_eq!(
+        dynamic.invoke_signed_with_data_allow_aliases(&data, &[]),
+        Err(write_policy_violation(0))
+    );
+    assert_eq!(
+        dynamic.with_prepared_allow_aliases(|call| call.invoke(&data)),
+        Err(write_policy_violation(0))
+    );
+    assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (100, 20));
+}
