@@ -17,6 +17,9 @@ builder-relay = []
 # byte per account, and the router signs every leg as its own
 # program-derived address.
 flagged-relay = []
+# Same topology and different borrowed payloads for each invocation.
+repeat-relay = []
+prepared-relay = ["repeat-relay"]
 
 [dependencies]
 hopper = { workspace = true }
