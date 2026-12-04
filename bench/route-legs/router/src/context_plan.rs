@@ -5,6 +5,9 @@ use hopper::cpi::CpiPlan;
 use hopper::cpi::{CpiRole, CpiSlot};
 use hopper::prelude::*;
 
+// Both contexts are declarations. The plan reaches their accounts by slot,
+// so nothing reads the fields.
+#[allow(dead_code)]
 #[derive(hopper::Accounts)]
 pub struct CoreRoles<'info> {
     #[account(mut)]
@@ -12,6 +15,7 @@ pub struct CoreRoles<'info> {
     pub authority: Signer<'info>,
 }
 
+#[allow(dead_code)]
 #[derive(hopper::Accounts)]
 pub struct Route<'info> {
     #[account(executable)]
@@ -66,7 +70,7 @@ pub fn process_instruction<'info>(
     }
     let mut context = Context::new(program_id, accounts, data);
     let bound = Route::bind(&mut context)?;
-    let called = bound.accounts.called.as_account().address();
+    let called = bound.called_account()?.address();
     bound.with_cpi_plan(called, &PLAN, |call| {
         for payload in payloads.chunks_exact(8) {
             call.invoke(payload)?;

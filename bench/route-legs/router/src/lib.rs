@@ -23,6 +23,8 @@
 //! ```
 #![cfg_attr(target_os = "solana", no_std)]
 
+// The repeated and context variants live in their own modules.
+#[cfg(not(feature = "repeat-relay"))]
 use hopper::prelude::*;
 
 /// The widest leg the router relays.
@@ -105,7 +107,11 @@ pub fn process_instruction<'info>(
     Ok(())
 }
 
-#[cfg(not(any(feature = "builder-relay", feature = "flagged-relay", feature = "repeat-relay")))]
+#[cfg(not(any(
+    feature = "builder-relay",
+    feature = "flagged-relay",
+    feature = "repeat-relay"
+)))]
 #[inline(always)]
 fn relay(called: &Address, run: &[AccountView<'_>], bytes: &[u8]) -> ProgramResult {
     hopper::cpi::forward::<MAX_LEG_ACCOUNTS>(called, run, bytes)

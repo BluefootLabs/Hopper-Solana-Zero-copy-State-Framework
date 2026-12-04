@@ -1015,9 +1015,18 @@ fn named_cpi_selectors_rebase_composite_slots_and_preserve_privileges() {
         },
     );
     assert_eq!(result.program_result, Ok(()));
-    assert_eq!(result.resulting_accounts[0].lamports, accounts[0].lamports - 10);
-    assert_eq!(result.resulting_accounts[1].lamports, accounts[1].lamports - 50);
-    assert_eq!(result.resulting_accounts[2].lamports, accounts[2].lamports + 60);
+    assert_eq!(
+        result.resulting_accounts[0].lamports,
+        accounts[0].lamports - 10
+    );
+    assert_eq!(
+        result.resulting_accounts[1].lamports,
+        accounts[1].lamports - 50
+    );
+    assert_eq!(
+        result.resulting_accounts[2].lamports,
+        accounts[2].lamports + 60
+    );
     assert_eq!(result.resulting_accounts[3].lamports, accounts[3].lamports);
     assert_eq!(result.resulting_accounts[4].lamports, accounts[4].lamports);
 }

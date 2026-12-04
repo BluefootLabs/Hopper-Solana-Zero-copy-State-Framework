@@ -112,10 +112,8 @@ fn transfer_effect(accounts: &[AccountView], case: u8) -> ProgramResult {
             cpi::invoke(&instruction, &[from, to])
         }
         23 | 26 => {
-            const PLAN: CpiPlan<2> = CpiPlan::new([
-                CpiRole::new(0, true, true),
-                CpiRole::new(1, true, false),
-            ]);
+            const PLAN: CpiPlan<2> =
+                CpiPlan::new([CpiRole::new(0, true, true), CpiRole::new(1, true, false)]);
             PLAN.with_bound(&SYSTEM_PROGRAM_ID, accounts, |call| {
                 if case == 23 {
                     return call.invoke(&data);
@@ -138,7 +136,10 @@ fn transfer_effect(accounts: &[AccountView], case: u8) -> ProgramResult {
         25 => cpi::forward_with_flags::<2>(
             &SYSTEM_PROGRAM_ID,
             &accounts[..2],
-            &[cpi::FORWARD_WRITABLE | cpi::FORWARD_SIGNER, cpi::FORWARD_WRITABLE],
+            &[
+                cpi::FORWARD_WRITABLE | cpi::FORWARD_SIGNER,
+                cpi::FORWARD_WRITABLE,
+            ],
             &data,
             &[],
         ),

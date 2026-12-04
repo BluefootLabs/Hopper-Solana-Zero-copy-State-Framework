@@ -3,6 +3,13 @@
 //! feature. The indexing baseline is ec9d5210ee659a8bed57de2c8a8acfd6627ed79d.
 //! The packing baseline is 5c617851620df2035b6812be541e56c3dd9745ff.
 //! The borrowed-projection baseline is 74b77ec7def0e81aabeabcbcdba11fb49bd4fde0.
+//!
+//! Measured on sBPF v3 with platform-tools v1.57. Indexing: an eight-account
+//! leg from 3,494 to 2,609 compute units and the router from 5,672 to 4,936
+//! bytes. Packing: 2,884 to 2,609 and 5,008 to 4,936. Borrowing the account
+//! list when no account repeats: 2,732 to 2,609, and the router 256 bytes
+//! larger, because the path that copies a deduplicated list stays for the
+//! routes that need it.
 
 use mollusk_svm::{program::loader_keys::LOADER_V3, Mollusk};
 use solana_account::Account;
@@ -57,22 +64,27 @@ fn route(legs: u8, width: u8) -> (Instruction, Vec<(Pubkey, Account)>) {
 #[test]
 #[ignore = "requires HOPPER_DYN_CPI_BASELINE_SBF, HOPPER_ROUTE_BUILDER_SBF and HOPPER_ROUTE_CALLED_SBF"]
 fn indexed_builder_reduces_compute_without_changing_callee_state() {
-    compare_builder("HOPPER_DYN_CPI_BASELINE_SBF", true);
+    compare_builder("HOPPER_DYN_CPI_BASELINE_SBF", true, 0);
 }
 
 #[test]
 #[ignore = "requires HOPPER_CPI_PACKED_BASELINE_SBF, HOPPER_ROUTE_BUILDER_SBF and HOPPER_ROUTE_CALLED_SBF"]
 fn packed_info_projection_preserves_effects_and_cost() {
-    compare_builder("HOPPER_CPI_PACKED_BASELINE_SBF", false);
+    compare_builder("HOPPER_CPI_PACKED_BASELINE_SBF", false, 0);
 }
 
 #[test]
 #[ignore = "requires HOPPER_CPI_INFO_REUSE_BASELINE_SBF, HOPPER_ROUTE_BUILDER_SBF and HOPPER_ROUTE_CALLED_SBF"]
-fn borrowed_info_projection_preserves_effects_and_cost() {
-    compare_builder("HOPPER_CPI_INFO_REUSE_BASELINE_SBF", false);
+fn borrowed_info_projection_trades_bytes_for_compute() {
+    // Every shape costs less compute. The router may be larger by the
+    // second path, which measured 256 bytes.
+    compare_builder("HOPPER_CPI_INFO_REUSE_BASELINE_SBF", true, 320);
 }
 
-fn compare_builder(baseline_env: &str, strict_improvement: bool) {
+/// Run the same routes through the baseline router and the current one.
+/// `strict_improvement` requires lower compute for every shape, and a
+/// smaller router unless `size_allowance` says how many bytes it may grow.
+fn compare_builder(baseline_env: &str, strict_improvement: bool, size_allowance: usize) {
     let old = read(baseline_env);
     let new = read("HOPPER_ROUTE_BUILDER_SBF");
     let called = read("HOPPER_ROUTE_CALLED_SBF");
@@ -94,7 +106,11 @@ fn compare_builder(baseline_env: &str, strict_improvement: bool) {
         assert_eq!(after.resulting_accounts, before.resulting_accounts);
         for leg in 0..legs {
             let tally = Pubkey::new_from_array([0x10 + leg; 32]);
-            let state = after.resulting_accounts.iter().find(|(key, _)| *key == tally).unwrap();
+            let state = after
+                .resulting_accounts
+                .iter()
+                .find(|(key, _)| *key == tally)
+                .unwrap();
             assert_eq!(state.1.data, u64::from(leg + 1).to_le_bytes());
         }
         println!(
@@ -129,9 +145,15 @@ fn compare_builder(baseline_env: &str, strict_improvement: bool) {
     assert_eq!(after.resulting_accounts, before.resulting_accounts);
 
     println!("dynamic router ELF: {} -> {} bytes", old.len(), new.len());
-    if strict_improvement {
-        assert!(new.len() < old.len(), "the indexed builder must reduce ELF size");
+    if strict_improvement && size_allowance == 0 {
+        assert!(
+            new.len() < old.len(),
+            "the indexed builder must reduce ELF size"
+        );
     } else {
-        assert!(new.len() <= old.len(), "the optimized builder must not increase ELF size");
+        assert!(
+            new.len() <= old.len() + size_allowance,
+            "the builder may grow the router by at most {size_allowance} bytes"
+        );
     }
 }
