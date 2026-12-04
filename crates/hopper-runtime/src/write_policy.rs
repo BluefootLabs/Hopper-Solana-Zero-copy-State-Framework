@@ -1617,8 +1617,20 @@ pub(crate) fn check_lamport_mutation(address: &Address) -> ProgramResult {
     gate_store::check(address, GateCheck::Lamports)
 }
 
-/// Check both sides of a fixed lamport-only effect before either balance
-/// can change. Arbitrary writable CPIs must use the delegation gate.
+/// Test both sides of the fixed System transfer against the lamport list
+/// before either balance can change.
+///
+/// This is the one exemption from [`check_lamport_delegation`]. A writable
+/// hand-off needs the whole-account grant because the called program may
+/// write any byte it is allowed to. The System transfer instruction can
+/// only debit one balance and credit another, so the lamport list is all
+/// it can affect, and the policy's two promises hold without the grant:
+/// no balance outside the list changes and no byte outside a declared
+/// range changes.
+///
+/// Only `cpi::invoke_system_transfer` calls this, and it builds the
+/// program id, the discriminator and both metas itself. It must not be
+/// called for an instruction or a program a caller chose.
 #[inline(always)]
 pub(crate) fn check_lamport_pair(from: &Address, to: &Address) -> ProgramResult {
     if !gate_store::any_active() {
@@ -1682,7 +1694,8 @@ pub const RAW_SURFACES_GUARDED: bool = !cfg!(feature = "unguarded-raw-surfaces")
 /// writable hand-off delegates unbounded data AND lamport mutation to
 /// the callee, so it requires the account to carry both a
 /// whole-account data grant and lamport permission. Same value-compare
-/// contract as [`check_lamport_mutation`].
+/// contract as [`check_lamport_mutation`]. The fixed System transfer is
+/// the single exemption, see [`check_lamport_pair`].
 #[inline]
 pub(crate) fn check_lamport_delegation(address: &Address) -> ProgramResult {
     gate_store::check(address, GateCheck::Delegation)

@@ -428,3 +428,159 @@ fn explicit_aliases_do_not_grant_delegation() {
         (100, 20)
     );
 }
+
+/// What a lamport policy promises is that no balance outside `lamports(..)`
+/// changes and no byte outside a declared range changes. The fixed System
+/// transfer can only change two balances, so it is tested against the
+/// lamport list alone. Every other System instruction can do more to the
+/// account it is handed, so it is still a hand-off and still needs the
+/// whole-account grant. This pins that boundary to the one instruction.
+#[test]
+#[cfg(not(feature = "unguarded-raw-surfaces"))]
+fn only_the_fixed_system_transfer_is_tested_against_the_lamport_list_alone() {
+    use crate::system::{
+        Allocate, Assign, CreateAccount, CreateAccountAllowPrefund, Transfer, TransferWithSeed,
+    };
+    use crate::write_policy::{
+        try_install_ambient_gate_with_args, write_policy_violation, WritePolicy, WriteRange,
+    };
+
+    // Three balances may change. No byte of any account may.
+    static LAMPORTS: WritePolicy = WritePolicy::with_lamports(&[], &[0, 1, 2]);
+    // The first balance may not change at all.
+    static NOT_THE_SOURCE: WritePolicy = WritePolicy::with_lamports(&[], &[1, 2]);
+    // The same balances, and every byte of the first two accounts.
+    static HANDED_OFF: WritePolicy = WritePolicy::with_lamports(
+        &[WriteRange::whole_account(0), WriteRange::whole_account(1)],
+        &[0, 1, 2],
+    );
+
+    let set = accounts(&[
+        (1, 100, true, true),
+        (2, 20, true, true),
+        (3, 0, true, false),
+    ]);
+    let (from, to, base) = (&set.views[0], &set.views[1], &set.views[2]);
+    let owner = Address::new_from_array([7; 32]);
+    let source = Err(write_policy_violation(0));
+    let target = Err(write_policy_violation(1));
+
+    {
+        let _gate = try_install_ambient_gate_with_args(&set.views, &LAMPORTS, &[]).unwrap();
+
+        // Two balances change, and both are on the list.
+        Transfer {
+            from,
+            to,
+            lamports: 7,
+        }
+        .invoke()
+        .unwrap();
+        assert_eq!((from.lamports(), to.lamports()), (93, 27));
+
+        // Each of these can allocate, assign or create the account it is
+        // handed, which is more than the list grants.
+        assert_eq!(
+            CreateAccount {
+                from,
+                to,
+                lamports: 1,
+                space: 8,
+                owner: &owner,
+            }
+            .invoke(),
+            source
+        );
+        assert_eq!(
+            CreateAccountAllowPrefund {
+                to,
+                funding: Some((from, 1)),
+                space: 8,
+                owner: &owner,
+            }
+            .invoke(),
+            target
+        );
+        assert_eq!(
+            CreateAccountAllowPrefund {
+                to,
+                funding: None,
+                space: 8,
+                owner: &owner,
+            }
+            .invoke(),
+            target
+        );
+        assert_eq!(
+            Allocate {
+                account: to,
+                space: 16
+            }
+            .invoke(),
+            target
+        );
+        assert_eq!(
+            Assign {
+                account: to,
+                owner: &owner
+            }
+            .invoke(),
+            target
+        );
+        // This one only moves lamports too, but it is built like every
+        // other instruction and keeps the hand-off rule.
+        assert_eq!(
+            TransferWithSeed {
+                from,
+                base,
+                to,
+                lamports: 1,
+                from_seed: b"seed",
+                from_owner: &owner,
+            }
+            .invoke(),
+            source
+        );
+
+        // Nothing but the one transfer happened.
+        assert_eq!((from.lamports(), to.lamports()), (93, 27));
+        assert_eq!((from.data_len(), to.data_len()), (8, 8));
+        assert_eq!(&*from.try_borrow().unwrap(), &[0; 8]);
+        assert_eq!(&*to.try_borrow().unwrap(), &[0; 8]);
+    }
+
+    // A balance that is not on the list does not move, by the fixed
+    // transfer or by anything else.
+    {
+        let _gate = try_install_ambient_gate_with_args(&set.views, &NOT_THE_SOURCE, &[]).unwrap();
+        assert_eq!(
+            Transfer {
+                from,
+                to,
+                lamports: 7,
+            }
+            .invoke(),
+            source
+        );
+        assert_eq!((from.lamports(), to.lamports()), (93, 27));
+    }
+
+    // With the whole-account grant the hand-offs are no longer a policy
+    // matter. Whatever the System program then makes of them is its own.
+    let _gate = try_install_ambient_gate_with_args(&set.views, &HANDED_OFF, &[]).unwrap();
+    let allocated = Allocate {
+        account: to,
+        space: 16,
+    }
+    .invoke();
+    assert_ne!(allocated, target);
+    assert_ne!(allocated, source);
+    Transfer {
+        from,
+        to,
+        lamports: 3,
+    }
+    .invoke()
+    .unwrap();
+    assert_eq!((from.lamports(), to.lamports()), (90, 30));
+}

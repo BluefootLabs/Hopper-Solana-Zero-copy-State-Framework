@@ -574,101 +574,64 @@ fn clone(flow: &Flow) -> Flow {
     }
 }
 
+/// A member is trusted for the treasury and the wallet it stores, which
+/// is why no instruction hashes for its address. So a member account whose
+/// stored seeds, bump, header or owner is not what creation left must not
+/// execute a proposal.
 #[test]
-#[ignore = "requires HOPPER_TREASURY_SEEDS_BASELINE_SBF and HOPPER_TREASURY_FIXTURE_SBF"]
-fn the_one_pass_seed_check_keeps_treasury_cost_and_refusals() {
-    let old = Treasury::from_env("HOPPER_TREASURY_SEEDS_BASELINE_SBF");
-    let new = Treasury::new();
-    let (before, old_steps) = run_to_approval(&old);
-    let (after, new_steps) = run_to_approval(&new);
+#[ignore = "requires the compiled treasury fixture"]
+fn a_member_with_changed_seeds_header_or_owner_cannot_execute() {
+    let t = Treasury::new();
+    let (flow, _) = run_to_approval(&t);
+    assert_eq!(execute(&t, &flow).raw_result, Ok(()));
 
-    assert_eq!(after.admin, before.admin);
-    assert_eq!(after.treasury, before.treasury);
-    assert_eq!(after.member_one, before.member_one);
-    assert_eq!(after.member_two, before.member_two);
-    assert_eq!(after.proposal, before.proposal);
-
-    assert_eq!(old_steps.len(), new_steps.len());
-    for ((old_name, old_cu), (new_name, new_cu)) in old_steps.iter().zip(&new_steps) {
-        assert_eq!(old_name, new_name);
-        println!("treasury {old_name}: {old_cu} -> {new_cu} CU");
-        // Comparing two stored addresses in one call measured the same
-        // compute as comparing them one after the other, so the gate is
-        // that no step costs more.
-        assert!(
-            new_cu <= old_cu,
-            "the one-pass seed check must not cost more for {old_name}"
-        );
-    }
-
-    let old_execute = execute(&old, &before);
-    let new_execute = execute(&new, &after);
-    assert_eq!(old_execute.raw_result, Ok(()));
-    assert_eq!(new_execute.raw_result, old_execute.raw_result);
-    assert_eq!(
-        new_execute.resulting_accounts,
-        old_execute.resulting_accounts
-    );
-    println!(
-        "execute_proposal: {} -> {} CU; ELF: {} -> {} B",
-        old_execute.compute_units_consumed,
-        new_execute.compute_units_consumed,
-        old.elf_len,
-        new.elf_len
-    );
-    assert!(new_execute.compute_units_consumed <= old_execute.compute_units_consumed);
-    assert!(new.elf_len <= old.elf_len);
-
-    let remove = |t: &Treasury, flow: &Flow, execution: &InstructionResult| {
-        t.run(
-            &[6],
-            &[
-                (ADMIN, true, true, flow.admin.clone()),
-                (t.treasury.0, false, true, account(execution, &t.treasury.0)),
-                (MEMBER_TWO, false, false, wallet(1_000_000)),
-                (t.member_two.0, false, true, flow.member_two.clone()),
-            ],
-        )
+    let refused = |member: Account, expected: InstructionError, what: &str| {
+        let bad = Flow {
+            member_one: member.clone(),
+            ..clone(&flow)
+        };
+        let result = execute(&t, &bad);
+        assert_eq!(result.raw_result, Err(expected), "{what}");
+        assert_eq!(account(&result, &t.treasury.0), flow.treasury, "{what}");
+        assert_eq!(account(&result, &t.member_one.0), member, "{what}");
+        assert_eq!(account(&result, &t.proposal.0), flow.proposal, "{what}");
+        assert_eq!(account(&result, &RECIPIENT).lamports, 1_000_000, "{what}");
     };
-    let old_remove = remove(&old, &before, &old_execute);
-    let new_remove = remove(&new, &after, &new_execute);
-    assert_eq!(old_remove.raw_result, Ok(()));
-    assert_eq!(new_remove.raw_result, old_remove.raw_result);
-    assert_eq!(new_remove.resulting_accounts, old_remove.resulting_accounts);
-    assert!(new_remove.compute_units_consumed <= old_remove.compute_units_consumed);
 
-    // Member's two stored keys begin after its 16-byte header and
-    // 18-byte body. The last byte is its nonzero stored bump.
-    for offset in 34..MEMBER_LEN {
-        let mut bad = clone(&before);
-        if offset == MEMBER_LEN - 1 {
-            bad.member_one.data[offset] = 0;
-        } else {
-            bad.member_one.data[offset] ^= 1;
-        }
-        let a = execute(&old, &bad);
-        let b = execute(&new, &bad);
-        assert!(a.raw_result.is_err(), "corrupted seed at {offset}");
-        assert_eq!(b.raw_result, a.raw_result, "offset {offset}");
-        assert_eq!(
-            b.resulting_accounts, a.resulting_accounts,
-            "offset {offset}"
+    // The stored treasury and wallet follow the 16-byte header and the
+    // 18 bytes of fields. One flipped bit in either is another member.
+    for offset in 34..MEMBER_LEN - 1 {
+        let mut changed = flow.member_one.clone();
+        changed.data[offset] ^= 1;
+        refused(
+            changed,
+            InstructionError::InvalidSeeds,
+            &format!("stored seed byte {offset}"),
         );
     }
 
-    // Owner and header validation remain prerequisites for trusting the
-    // stored seeds, including on the fused path.
-    let mut wrong_owner = clone(&before);
-    wrong_owner.member_one.owner = SYSTEM;
-    let mut wrong_layout = clone(&before);
-    wrong_layout.member_one.data[4] ^= 1;
-    for bad in [wrong_owner, wrong_layout] {
-        let a = execute(&old, &bad);
-        let b = execute(&new, &bad);
-        assert!(a.raw_result.is_err());
-        assert_eq!(b.raw_result, a.raw_result);
-        assert_eq!(b.resulting_accounts, a.resulting_accounts);
-    }
+    // The bump is the last byte and is never zero in an account this
+    // program created.
+    let mut wiped = flow.member_one.clone();
+    wiped.data[MEMBER_LEN - 1] = 0;
+    refused(wiped, InstructionError::InvalidSeeds, "zero bump");
+
+    // The stored seeds prove nothing in an account this program does not
+    // own, or one that does not carry the member layout's header.
+    let mut foreign = flow.member_one.clone();
+    foreign.owner = SYSTEM;
+    refused(
+        foreign,
+        InstructionError::IncorrectProgramId,
+        "foreign owner",
+    );
+    let mut other_layout = flow.member_one.clone();
+    other_layout.data[4] ^= 1;
+    refused(
+        other_layout,
+        InstructionError::InvalidAccountData,
+        "another layout id",
+    );
 }
 
 #[test]

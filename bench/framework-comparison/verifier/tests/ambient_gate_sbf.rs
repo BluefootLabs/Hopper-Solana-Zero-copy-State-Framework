@@ -194,7 +194,7 @@ fn system_transfer_effect_preserves_data_permissions_in_sbf() {
         system.clone(),
     ];
 
-    for case in 17..=26 {
+    for case in 17..=30 {
         let instruction = Instruction::new_with_bytes(
             program_id,
             &[case],
@@ -217,12 +217,16 @@ fn system_transfer_effect_preserves_data_permissions_in_sbf() {
                 expected[0].1.lamports -= 21;
                 expected[1].1.lamports += 21;
             }
-            18 | 20 | 22..=25 => assert_eq!(
+            // 27 to 30 are the other System instructions under the policy
+            // that lets the fixed transfer through: create and the seeded
+            // transfer stop at the source, allocate and assign at the
+            // account they would change.
+            18 | 20 | 22..=25 | 27 | 30 => assert_eq!(
                 result.raw_result,
                 Err(InstructionError::Custom(0xD000)),
                 "case {case}"
             ),
-            19 => assert_eq!(
+            19 | 28 | 29 => assert_eq!(
                 result.raw_result,
                 Err(InstructionError::Custom(0xD001)),
                 "case {case}"

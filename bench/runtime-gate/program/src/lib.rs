@@ -69,7 +69,7 @@ fn transfer_effect(accounts: &[AccountView], case: u8) -> ProgramResult {
         cpi,
         dyn_cpi::{CpiPlan, CpiRole, DynCpi},
         instruction::{InstructionAccount, InstructionView},
-        system::{Transfer, SYSTEM_PROGRAM_ID},
+        system::{Allocate, Assign, CreateAccount, Transfer, TransferWithSeed, SYSTEM_PROGRAM_ID},
     };
 
     let [from, to, system] = accounts else {
@@ -143,6 +143,37 @@ fn transfer_effect(accounts: &[AccountView], case: u8) -> ProgramResult {
             &data,
             &[],
         ),
+        // Every other System instruction can do more to the account it is
+        // handed than move its balance, so it is still a hand-off. Under a
+        // policy that grants two balances and no bytes, each is refused
+        // before the call.
+        27 => CreateAccount {
+            from,
+            to,
+            lamports: 7,
+            space: 0,
+            owner: system.address(),
+        }
+        .invoke(),
+        28 => Allocate {
+            account: to,
+            space: 8,
+        }
+        .invoke(),
+        29 => Assign {
+            account: to,
+            owner: system.address(),
+        }
+        .invoke(),
+        30 => TransferWithSeed {
+            from,
+            base: from,
+            to,
+            lamports: 7,
+            from_seed: b"seed",
+            from_owner: system.address(),
+        }
+        .invoke(),
         _ => transfer.invoke(),
     }
 }
@@ -152,7 +183,7 @@ pub fn process_instruction(
     accounts: &[AccountView],
     data: &[u8],
 ) -> ProgramResult {
-    if let [case @ 17..=26] = data {
+    if let [case @ 17..=30] = data {
         return transfer_effect(accounts, *case);
     }
     let [state, foreign] = accounts else {

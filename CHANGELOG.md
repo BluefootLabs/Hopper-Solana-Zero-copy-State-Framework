@@ -75,9 +75,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
   A deposit into the benchmark SOL vault went from 1,317 to 1,267 compute
   units and the binary from 9,656 to 9,288 bytes, the smallest in the
   published vault table.
-- Under `strict_writes` with `lamports(...)`, `system::Transfer` needs
-  lamport permission on both accounts and no longer a whole-account data
-  grant. Every other writable CPI still needs both.
+- Under `strict_writes` with `lamports(...)`, `system::Transfer` is tested
+  against the lamport list alone, on both accounts. It can only move two
+  balances, so it no longer asks for a whole-account data grant, which an
+  instruction used to need on its vault just to accept SOL. What the
+  policy promises is unchanged: no balance outside the list moves and no
+  byte outside a declared range changes. Create, allocate, assign, the
+  seeded transfer and every other writable CPI still need both, and host
+  and compiled tests hold the exemption to that one instruction.
 - `hopper_core::manifest::DescriptorGroup` checks an ordered set of
   account descriptors as one unit and gives the set one fingerprint and one
   loaded-data budget. `AccountDescriptor::expect_owned_by` gives a client an
