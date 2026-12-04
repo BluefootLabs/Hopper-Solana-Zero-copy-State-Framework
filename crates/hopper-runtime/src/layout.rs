@@ -521,6 +521,28 @@ pub fn check_stored_seed<T: LayoutContract>(
     }
 }
 
+/// [`check_stored_seed`] for a seed that a second field of the same context
+/// also compares: the given key is read fresh for each comparison. See
+/// [`AccountView::data_matches_reread`](crate::account::AccountView::data_matches_reread).
+#[doc(hidden)]
+#[inline(always)]
+pub fn check_stored_seed_reread<T: LayoutContract>(
+    account: &crate::account::AccountView<'_>,
+    index: usize,
+    given: &[u8],
+) -> ProgramResult {
+    match T::SEED_PARTS.get(index) {
+        Some(SeedPart::Stored { offset, len }) if given.len() == *len => {
+            if account.data_matches_reread(*offset, given)? {
+                Ok(())
+            } else {
+                Err(ProgramError::InvalidSeeds)
+            }
+        }
+        _ => Err(ProgramError::InvalidSeeds),
+    }
+}
+
 /// Write the seed the creation was just signed with into position `index`
 /// of `T`'s stored seeds.
 #[doc(hidden)]

@@ -956,6 +956,34 @@ impl<'info> AccountView<'info> {
     /// `#[derive(Accounts)]` compares a stored seed this way.
     #[inline(always)]
     pub fn data_matches(&self, offset: usize, expected: &[u8]) -> Result<bool, ProgramError> {
+        self.data_matches_as(offset, expected, false)
+    }
+
+    /// [`data_matches`](Self::data_matches) with a 32-byte `expected` read
+    /// fresh from memory.
+    ///
+    /// For a validator that compares one key with what two accounts store.
+    /// The compiler would keep the key's four words from the first
+    /// comparison for the second, and in a validator of three or four
+    /// accounts that sends them to the stack and back. Reading the key again
+    /// is four loads. `#[derive(Accounts)]` picks this form for a seed that
+    /// two fields of a context compare, and the plain one everywhere else.
+    #[inline(always)]
+    pub fn data_matches_reread(
+        &self,
+        offset: usize,
+        expected: &[u8],
+    ) -> Result<bool, ProgramError> {
+        self.data_matches_as(offset, expected, true)
+    }
+
+    #[inline(always)]
+    fn data_matches_as(
+        &self,
+        offset: usize,
+        expected: &[u8],
+        reread: bool,
+    ) -> Result<bool, ProgramError> {
         self.check_borrow()?;
         // SAFETY: `check_borrow` found no mutable borrow of this account's
         // data, and the comparison finishes before this function returns.
@@ -967,7 +995,11 @@ impl<'info> AccountView<'info> {
         let stored = &data[offset..end];
         if let Ok(expected) = <&[u8; 32]>::try_from(expected) {
             // The common seed is an address: four word compares.
-            return Ok(crate::address::keys_eq_bytes(stored, expected));
+            return Ok(if reread {
+                crate::address::keys_eq_bytes_reread(stored, expected)
+            } else {
+                crate::address::keys_eq_bytes(stored, expected)
+            });
         }
         Ok(stored == expected)
     }
@@ -1828,6 +1860,63 @@ impl<'info> AccountView<'info> {
         }
         // Unreachable when the fused compare failed for one of the two
         // requested bits, but keeps the signature total.
+        Ok(())
+    }
+
+    /// Check that the account is writable and that nothing borrows its
+    /// data, for a caller about to hold it for writing.
+    ///
+    /// One read of the record's first word and one masked compare answer
+    /// both. `#[derive(Accounts)]` validates a `StateMut<..>` field this
+    /// way: the hold it takes needs the account unborrowed, so testing that
+    /// with the writable flag costs nothing more than the flag test, and
+    /// the layout check that follows no longer makes a borrow test of its
+    /// own ([`check_loadable_unborrowed`](Self::check_loadable_unborrowed)).
+    ///
+    /// `Immutable` when the account is not writable, `AccountBorrowFailed`
+    /// otherwise. The loader writes the writable flag as exactly 0 or 1,
+    /// and an account whose flag is any other value is refused here.
+    #[inline(always)]
+    pub fn check_writable_unborrowed(&self) -> ProgramResult {
+        if self.backend().is_writable_unborrowed() {
+            // The record's byte is the whole answer on chain. Off chain a
+            // second view of the same address may hold the borrow.
+            return borrow_registry::check_mutable(self.address());
+        }
+        // Which of the two it was, on the path that fails either way.
+        self.require_writable()?;
+        ProgramError::err_borrow_failed()
+    }
+
+    /// The layout tests of [`check_loadable`](Self::check_loadable), for a
+    /// caller that found the account unborrowed a moment ago.
+    ///
+    /// `check_loadable` tests the borrow state before it reads the data. A
+    /// caller that already knows nothing borrows the account pays for that
+    /// test twice, and the compiler does not see that the first answers the
+    /// second. This is the same discriminator, version, layout and length
+    /// check without it.
+    ///
+    /// # Safety
+    ///
+    /// No mutable borrow of this account's data is active when this is
+    /// called. The generated field validator establishes that with its own
+    /// [`check_writable_unborrowed`](Self::check_writable_unborrowed) a few
+    /// lines earlier: the account was unborrowed then, and the constraint
+    /// expressions in between end every borrow they take.
+    #[inline(always)]
+    pub unsafe fn check_loadable_unborrowed<T: LayoutContract + crate::Pod>(
+        &self,
+    ) -> ProgramResult {
+        // SAFETY: by this function's contract no mutable borrow of the data
+        // is active, and the slice is read and dropped before this function
+        // returns, so none can begin while it is alive.
+        let data = unsafe { self.borrow_unchecked() };
+        check_typed_projection::<T>(data.len(), T::TYPE_OFFSET)?;
+        T::validate_header(data)?;
+        if data.len() < T::required_len() {
+            return ProgramError::err_data_too_small();
+        }
         Ok(())
     }
 

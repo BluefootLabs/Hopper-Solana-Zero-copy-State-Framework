@@ -55,10 +55,14 @@ macro_rules! wire_int {
                 &mut self,
                 rhs: $native,
             ) -> ::core::result::Result<(), ::hopper_runtime::ProgramError> {
-                let next = self
-                    .get()
-                    .checked_add(rhs)
-                    .ok_or(::hopper_runtime::ProgramError::ArithmeticOverflow)?;
+                // `LeanAddSub` keeps the overflow test one compare and one
+                // branch on sBPF, where the library operator's carry is
+                // built as a value first.
+                let next = ::hopper_runtime::__hopper_native::arith::LeanAddSub::checked_add_lean(
+                    self.get(),
+                    rhs,
+                )
+                .ok_or(::hopper_runtime::ProgramError::ArithmeticOverflow)?;
                 self.set(next);
                 Ok(())
             }
@@ -78,10 +82,11 @@ macro_rules! wire_int {
                 &mut self,
                 rhs: $native,
             ) -> ::core::result::Result<(), ::hopper_runtime::ProgramError> {
-                let next = self
-                    .get()
-                    .checked_sub(rhs)
-                    .ok_or(::hopper_runtime::ProgramError::ArithmeticOverflow)?;
+                let next = ::hopper_runtime::__hopper_native::arith::LeanAddSub::checked_sub_lean(
+                    self.get(),
+                    rhs,
+                )
+                .ok_or(::hopper_runtime::ProgramError::ArithmeticOverflow)?;
                 self.set(next);
                 Ok(())
             }

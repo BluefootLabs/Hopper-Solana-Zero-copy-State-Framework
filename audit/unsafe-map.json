@@ -663,7 +663,7 @@
   {
    "id": "crates/hopper-core/src/abi/integers.rs::wire_int!#1",
    "file": "crates/hopper-core/src/abi/integers.rs",
-   "line": 281,
+   "line": 286,
    "kind": "impl",
    "function": "wire_int!",
    "type": null,
@@ -680,7 +680,7 @@
   {
    "id": "crates/hopper-core/src/abi/integers.rs::wire_int!#2",
    "file": "crates/hopper-core/src/abi/integers.rs",
-   "line": 287,
+   "line": 292,
    "kind": "impl",
    "function": "wire_int!",
    "type": null,
@@ -697,7 +697,7 @@
   {
    "id": "crates/hopper-core/src/abi/integers.rs::wire_int!#3",
    "file": "crates/hopper-core/src/abi/integers.rs",
-   "line": 288,
+   "line": 293,
    "kind": "impl",
    "function": "wire_int!",
    "type": null,
@@ -714,7 +714,7 @@
   {
    "id": "crates/hopper-core/src/abi/integers.rs::wire_int!#4",
    "file": "crates/hopper-core/src/abi/integers.rs",
-   "line": 301,
+   "line": 306,
    "kind": "impl",
    "function": "wire_int!",
    "type": null,
@@ -1565,7 +1565,6 @@
    "justification": "Size validated at construction. We have exclusive access.",
    "justification_class": "specific",
    "tests": [
-    "bench/framework-comparison/programs/treasury/hopper/src/lib.rs",
     "bench/framework-comparison/verifier/tests/record_ledger_sbf.rs",
     "bench/function-lab/program/src/lib.rs",
     "bench/pda-boundaries/program/src/lib.rs",
@@ -2215,7 +2214,6 @@
    "justification": "Bounds checked. T: Pod, alignment-1. Exclusive access.",
    "justification_class": "specific",
    "tests": [
-    "bench/framework-comparison/programs/treasury/hopper/src/lib.rs",
     "bench/framework-comparison/verifier/tests/record_ledger_sbf.rs",
     "bench/function-lab/program/src/lib.rs",
     "bench/pda-boundaries/program/src/lib.rs",
@@ -3100,7 +3098,24 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 4023,
+   "line": 2152,
+   "kind": "block",
+   "function": "expand_inner",
+   "type": null,
+   "public": null,
+   "justification": "this field's `check_writable_unborrowed` ran above and found nothing borrowing the account. Between there and here are only this field's address and owner constraints, expressions whose borrows end with them, so no mutable borrow of the account is active now.",
+   "justification_class": "specific",
+   "tests": [],
+   "reached_through": "expand",
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 3,
+   "sha256": "fd10bd0544bf845d5a1f68e4a225d0fba554143410db6672505a4b0254966052"
+  },
+  {
+   "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#2",
+   "file": "crates/hopper-macros-proc/src/context.rs",
+   "line": 4126,
    "kind": "block",
    "function": "expand_inner",
    "type": null,
@@ -3115,9 +3130,9 @@
    "sha256": "ffbcfb623575d0f4555cc89ce9a462d0d3e00560188d3fc3460cef976f2822ec"
   },
   {
-   "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#2",
+   "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#3",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 4060,
+   "line": 4163,
    "kind": "block",
    "function": "expand_inner",
    "type": null,
@@ -3132,9 +3147,9 @@
    "sha256": "11c5ff2d03cf94954e0ccc8c6a03e283fb26099aba7e16e673f5da98ffc0d7e6"
   },
   {
-   "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#3",
+   "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#4",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 7189,
+   "line": 7355,
    "kind": "block",
    "function": "expand_inner",
    "type": null,
@@ -3151,7 +3166,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 7356,
+   "line": 7523,
    "kind": "fn",
    "function": "__hopper_view_at",
    "type": null,
@@ -3168,7 +3183,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::raw_unchecked#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 7775,
+   "line": 7945,
    "kind": "fn",
    "function": "raw_unchecked",
    "type": null,
@@ -3183,9 +3198,26 @@
    "sha256": "56522e25861825b14831961296b84c9f8853182e572ebbfbef0627594aa78351"
   },
   {
+   "id": "crates/hopper-macros-proc/src/context.rs::accounts_binding_fragments#1",
+   "file": "crates/hopper-macros-proc/src/context.rs",
+   "line": 10490,
+   "kind": "block",
+   "function": "accounts_binding_fragments",
+   "type": null,
+   "public": null,
+   "justification": "`bind()` ran this field's creation just before this struct expression. For `init` it returned `Ok` after allocating the layout's length under this program and writing its header. For `init_if_needed` it did that, or the account already held data and the generated validator checked its owner and ran `check_loadable` for the layout. No user code runs and nothing writes the account between the creation and this line.",
+   "justification_class": "specific",
+   "tests": [],
+   "reached_through": "expand",
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 3,
+   "sha256": "b0564faaa1bddaa3808fd48e775a141f7f124517914e6f320253d09ad3e4a1c8"
+  },
+  {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10300,
+   "line": 10522,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3202,7 +3234,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#2",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10307,
+   "line": 10529,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3219,7 +3251,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#3",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10314,
+   "line": 10536,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3236,7 +3268,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#4",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10322,
+   "line": 10544,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3253,7 +3285,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#5",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10329,
+   "line": 10551,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3270,7 +3302,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#6",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10340,
+   "line": 10562,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3287,7 +3319,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#7",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10350,
+   "line": 10572,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3304,7 +3336,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#8",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10361,
+   "line": 10583,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3321,7 +3353,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#9",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10369,
+   "line": 10591,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3338,7 +3370,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#10",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10377,
+   "line": 10599,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3355,7 +3387,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#11",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10384,
+   "line": 10606,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -6735,7 +6767,8 @@
     "bench/framework-comparison/programs/treasury/hopper/src/lib.rs",
     "crates/hopper-runtime/src/account_wrappers.rs (test module)",
     "tests/compile_fail/stored_seed_is_write_once.rs",
-    "tests/held_accounts_integration.rs"
+    "tests/held_accounts_integration.rs",
+    "tests/hopper-trybuild/tests/ui/pass/held_state.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -7510,8 +7543,8 @@
     "crates/grillo-manifest/tests/effect_v2_contract.rs",
     "crates/grillo-manifest/tests/parse_real_cicada_manifest.rs",
     "crates/hopper-core/src/manifest.rs (test module)",
-    "crates/hopper-macros-proc/src/source_calls.rs (test module)",
-    "crates/hopper-macros-proc/src/source_calls/raw.rs (test module)"
+    "crates/hopper-macros-proc/src/declare_program/anchor.rs (test module)",
+    "crates/hopper-macros-proc/src/source_calls.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -11677,19 +11710,17 @@
    "sha256": "d7ec38b16a1550b5ee1d811ab8b629c9e4f4d423ee372d72a70ccf6e5c0b0897"
   },
   {
-   "id": "crates/hopper-runtime/src/account.rs::data_matches#1",
+   "id": "crates/hopper-runtime/src/account.rs::data_matches_as#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 962,
+   "line": 990,
    "kind": "block",
-   "function": "data_matches",
+   "function": "data_matches_as",
    "type": "AccountView",
    "public": null,
    "justification": "`check_borrow` found no mutable borrow of this account's data, and the comparison finishes before this function returns.",
    "justification_class": "specific",
-   "tests": [
-    "crates/hopper-runtime/src/layout.rs (test module)"
-   ],
-   "reached_through": null,
+   "tests": [],
+   "reached_through": "data_matches",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -11698,7 +11729,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_prevalidated#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 988,
+   "line": 1020,
    "kind": "fn",
    "function": "load_prevalidated",
    "type": "AccountView",
@@ -11717,7 +11748,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_prevalidated#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 995,
+   "line": 1027,
    "kind": "block",
    "function": "load_prevalidated",
    "type": "AccountView",
@@ -11736,7 +11767,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_prevalidated#3",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 998,
+   "line": 1030,
    "kind": "block",
    "function": "load_prevalidated",
    "type": "AccountView",
@@ -11755,7 +11786,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_mut_prevalidated#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1011,
+   "line": 1043,
    "kind": "fn",
    "function": "load_mut_prevalidated",
    "type": "AccountView",
@@ -11774,7 +11805,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_mut_prevalidated#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1024,
+   "line": 1056,
    "kind": "block",
    "function": "load_mut_prevalidated",
    "type": "AccountView",
@@ -11793,7 +11824,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_mut_prevalidated#3",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1027,
+   "line": 1059,
    "kind": "block",
    "function": "load_mut_prevalidated",
    "type": "AccountView",
@@ -11812,7 +11843,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1086,
+   "line": 1118,
    "kind": "block",
    "function": "load_compact",
    "type": "AccountView",
@@ -11831,7 +11862,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1088,
+   "line": 1120,
    "kind": "block",
    "function": "load_compact",
    "type": "AccountView",
@@ -11850,7 +11881,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1109,
+   "line": 1141,
    "kind": "block",
    "function": "load_compact_mut",
    "type": "AccountView",
@@ -11870,7 +11901,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1114,
+   "line": 1146,
    "kind": "block",
    "function": "load_compact_mut",
    "type": "AccountView",
@@ -11890,7 +11921,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::init_compact_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1187,
+   "line": 1219,
    "kind": "block",
    "function": "init_compact_mut",
    "type": "AccountView",
@@ -11910,7 +11941,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::init_compact_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1194,
+   "line": 1226,
    "kind": "block",
    "function": "init_compact_mut",
    "type": "AccountView",
@@ -11930,7 +11961,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::init_compact_mut#3",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1197,
+   "line": 1229,
    "kind": "block",
    "function": "init_compact_mut",
    "type": "AccountView",
@@ -11950,7 +11981,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact_dynamic#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1230,
+   "line": 1262,
    "kind": "block",
    "function": "load_compact_dynamic",
    "type": "AccountView",
@@ -11969,7 +12000,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact_dynamic#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1232,
+   "line": 1264,
    "kind": "block",
    "function": "load_compact_dynamic",
    "type": "AccountView",
@@ -11988,7 +12019,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact_dynamic_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1247,
+   "line": 1279,
    "kind": "block",
    "function": "load_compact_dynamic_mut",
    "type": "AccountView",
@@ -12007,7 +12038,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact_dynamic_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1252,
+   "line": 1284,
    "kind": "block",
    "function": "load_compact_dynamic_mut",
    "type": "AccountView",
@@ -12026,7 +12057,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::raw_ref#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1318,
+   "line": 1350,
    "kind": "fn",
    "function": "raw_ref",
    "type": "AccountView",
@@ -12048,7 +12079,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::raw_ref#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1327,
+   "line": 1359,
    "kind": "block",
    "function": "raw_ref",
    "type": "AccountView",
@@ -12070,7 +12101,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::raw_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1339,
+   "line": 1371,
    "kind": "fn",
    "function": "raw_mut",
    "type": "AccountView",
@@ -12090,7 +12121,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::raw_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1353,
+   "line": 1385,
    "kind": "block",
    "function": "raw_mut",
    "type": "AccountView",
@@ -12110,7 +12141,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_cross_program#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1386,
+   "line": 1418,
    "kind": "block",
    "function": "load_cross_program",
    "type": "AccountView",
@@ -12131,7 +12162,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_cross_program#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1388,
+   "line": 1420,
    "kind": "block",
    "function": "load_cross_program",
    "type": "AccountView",
@@ -12152,7 +12183,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::created_data_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1564,
+   "line": 1596,
    "kind": "fn",
    "function": "created_data_mut",
    "type": "AccountView",
@@ -12171,7 +12202,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::created_data_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1569,
+   "line": 1601,
    "kind": "block",
    "function": "created_data_mut",
    "type": "AccountView",
@@ -12188,9 +12219,47 @@
    "sha256": "af60ac621d1a79815113bd46361b2500f75a7b27118bf5a2f1cde0499f9a7b01"
   },
   {
+   "id": "crates/hopper-runtime/src/account.rs::check_loadable_unborrowed#1",
+   "file": "crates/hopper-runtime/src/account.rs",
+   "line": 1908,
+   "kind": "fn",
+   "function": "check_loadable_unborrowed",
+   "type": "AccountView",
+   "public": true,
+   "justification": "No mutable borrow of this account's data is active when this is called. The generated field validator establishes that with its own [`check_writable_unborrowed`](Self::check_writable_unborrowed) a few lines earlier: the account was unborrowed then, and the constraint expressions in between end every borrow they take.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/src/account_wrappers.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 14,
+   "sha256": "cf84d45d5034b682933a91ea97458e2a007da0410b77cb04e639755d97786c1a"
+  },
+  {
+   "id": "crates/hopper-runtime/src/account.rs::check_loadable_unborrowed#2",
+   "file": "crates/hopper-runtime/src/account.rs",
+   "line": 1914,
+   "kind": "block",
+   "function": "check_loadable_unborrowed",
+   "type": "AccountView",
+   "public": null,
+   "justification": "by this function's contract no mutable borrow of the data is active, and the slice is read and dropped before this function returns, so none can begin while it is alive.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/src/account_wrappers.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "d7ec38b16a1550b5ee1d811ab8b629c9e4f4d423ee372d72a70ccf6e5c0b0897"
+  },
+  {
    "id": "crates/hopper-runtime/src/account.rs::assign#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1887,
+   "line": 1976,
    "kind": "fn",
    "function": "assign",
    "type": "AccountView",
@@ -12213,7 +12282,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::assign#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1890,
+   "line": 1979,
    "kind": "block",
    "function": "assign",
    "type": "AccountView",
@@ -12236,7 +12305,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::borrow_unchecked#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2031,
+   "line": 2120,
    "kind": "fn",
    "function": "borrow_unchecked",
    "type": "AccountView",
@@ -12255,7 +12324,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::borrow_unchecked#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2034,
+   "line": 2123,
    "kind": "block",
    "function": "borrow_unchecked",
    "type": "AccountView",
@@ -12274,7 +12343,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::borrow_unchecked_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2049,
+   "line": 2138,
    "kind": "fn",
    "function": "borrow_unchecked_mut",
    "type": "AccountView",
@@ -12293,7 +12362,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::borrow_unchecked_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2052,
+   "line": 2141,
    "kind": "block",
    "function": "borrow_unchecked_mut",
    "type": "AccountView",
@@ -12312,7 +12381,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::resize_unchecked#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2063,
+   "line": 2152,
    "kind": "fn",
    "function": "resize_unchecked",
    "type": "AccountView",
@@ -12331,7 +12400,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::resize_unchecked#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2066,
+   "line": 2155,
    "kind": "block",
    "function": "resize_unchecked",
    "type": "AccountView",
@@ -12350,7 +12419,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::close_unchecked#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2077,
+   "line": 2166,
    "kind": "fn",
    "function": "close_unchecked",
    "type": "AccountView",
@@ -12369,7 +12438,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::close_unchecked#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2080,
+   "line": 2169,
    "kind": "block",
    "function": "close_unchecked",
    "type": "AccountView",
@@ -12527,7 +12596,8 @@
     "bench/framework-comparison/programs/treasury/hopper/src/lib.rs",
     "crates/hopper-runtime/src/account_wrappers.rs (test module)",
     "tests/compile_fail/stored_seed_is_write_once.rs",
-    "tests/held_accounts_integration.rs"
+    "tests/held_accounts_integration.rs",
+    "tests/hopper-trybuild/tests/ui/pass/held_state.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -12549,7 +12619,8 @@
     "bench/framework-comparison/programs/treasury/hopper/src/lib.rs",
     "crates/hopper-runtime/src/account_wrappers.rs (test module)",
     "tests/compile_fail/stored_seed_is_write_once.rs",
-    "tests/held_accounts_integration.rs"
+    "tests/held_accounts_integration.rs",
+    "tests/hopper-trybuild/tests/ui/pass/held_state.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -12598,7 +12669,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_validated#3",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 492,
+   "line": 504,
    "kind": "fn",
    "function": "hold_validated",
    "type": "StateMut",
@@ -12617,7 +12688,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_validated#4",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 497,
+   "line": 509,
    "kind": "block",
    "function": "hold_validated",
    "type": "StateMut",
@@ -12634,9 +12705,47 @@
    "sha256": "080d62563085efbbcb8e85a0dda181e63ebea24dc7b6b148e1a4eee3389d7b50"
   },
   {
+   "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_created#1",
+   "file": "crates/hopper-runtime/src/account_wrappers.rs",
+   "line": 531,
+   "kind": "fn",
+   "function": "hold_created",
+   "type": "StateMut",
+   "public": true,
+   "justification": "The account holds a loadable `T` right now, for one of two reasons. Either the creation `#[derive(Accounts)]` generates returned `Ok` for it earlier in this instruction, which allocated at least `T`'s length under this program and wrote `T`'s header. Or the account already held data and `view.check_loadable::<T>()` succeeded for it under this program's ownership. In both cases nothing has written, resized, closed or reassigned the account since.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/src/account_wrappers.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 8,
+   "sha256": "818e26a0d7f68553d7e7fffbe44f234493ddc6520200a43b46aceb3e30c58ded"
+  },
+  {
+   "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_created#2",
+   "file": "crates/hopper-runtime/src/account_wrappers.rs",
+   "line": 537,
+   "kind": "block",
+   "function": "hold_created",
+   "type": "StateMut",
+   "public": null,
+   "justification": "a `T` the creation just wrote passes `check_loadable::<T>` by construction, and the other case is that check itself, so this function's contract is `hold_validated`'s.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/src/account_wrappers.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "cb17c168436e4368c2834a872e3fdb625940b5fde48182f220b4c49326da70e3"
+  },
+  {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::lend#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 560,
+   "line": 598,
    "kind": "block",
    "function": "lend",
    "type": "R",
@@ -12658,7 +12767,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_lost#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 682,
+   "line": 720,
    "kind": "block",
    "function": "hold_lost",
    "type": null,
@@ -12675,7 +12784,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::new_unchecked#3",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 737,
+   "line": 780,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "InitAccount",
@@ -12705,7 +12814,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::new_unchecked#4",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 820,
+   "line": 863,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "UncheckedAccount",
@@ -12735,7 +12844,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::new_unchecked#5",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 874,
+   "line": 917,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "SystemAccount",
@@ -12765,7 +12874,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::new_unchecked#6",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 927,
+   "line": 970,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "Program",
@@ -12795,7 +12904,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::new_unchecked#7",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 1072,
+   "line": 1115,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "Interface",
@@ -12825,7 +12934,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::new_unchecked#8",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 1151,
+   "line": 1194,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "InterfaceAccount",
@@ -12942,9 +13051,28 @@
    "sha256": "f75375bfe92b4b8c03dc4e6c14795746ffb64eb4d1a719e1987ee564e8d1df1c"
   },
   {
+   "id": "crates/hopper-runtime/src/address.rs::keys_eq_bytes_reread#1",
+   "file": "crates/hopper-runtime/src/address.rs",
+   "line": 272,
+   "kind": "block",
+   "function": "keys_eq_bytes_reread",
+   "type": null,
+   "public": null,
+   "justification": "`a.len() == 32` was checked above and `b` is [u8; 32], so all four 8-byte reads on each side are in bounds. `a` is read unaligned and `Word` has alignment one, because both buffers are only byte-aligned. `b` is a shared reference, so a volatile read of it reads plain initialized memory nothing writes meanwhile.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/src/address.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 6,
+   "sha256": "ff071106adb8b3103ee0c4f5834bb92e45ac5c13b3559502d8a53f0e5eb41fb4"
+  },
+  {
    "id": "crates/hopper-runtime/src/address.rs::address_is_zero#1",
    "file": "crates/hopper-runtime/src/address.rs",
-   "line": 252,
+   "line": 290,
    "kind": "block",
    "function": "address_is_zero",
    "type": null,
@@ -14529,7 +14657,7 @@
    "justification": "every successful push initializes its mapping before advancing account_count, and the mapped index is <= i.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "invoke_signed_with_data_allow_aliases",
+   "reached_through": "invoke_signed_with_data",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -14546,7 +14674,7 @@
    "justification": "slots `0..count` were initialized by the loop above.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "invoke_signed_with_data_allow_aliases",
+   "reached_through": "invoke_signed_with_data",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 3,
@@ -14563,7 +14691,7 @@
    "justification": "insertion establishes address correspondence and the deduplicated info set; this call checked each meta against its representative and checked delegation. Repeated writable roles are either refused or explicitly permitted by the caller. No user code runs between validation and the synchronous syscall.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "invoke_signed_with_data_allow_aliases",
+   "reached_through": "invoke_signed_with_data",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -14934,7 +15062,8 @@
     "bench/framework-comparison/programs/treasury/hopper/src/lib.rs",
     "crates/hopper-runtime/src/account_wrappers.rs (test module)",
     "tests/compile_fail/stored_seed_is_write_once.rs",
-    "tests/held_accounts_integration.rs"
+    "tests/held_accounts_integration.rs",
+    "tests/hopper-trybuild/tests/ui/pass/held_state.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -15051,7 +15180,7 @@
   {
    "id": "crates/hopper-runtime/src/layout.rs::from_bytes#1",
    "file": "crates/hopper-runtime/src/layout.rs",
-   "line": 689,
+   "line": 711,
    "kind": "block",
    "function": "from_bytes",
    "type": "HopperHeader",
@@ -15081,7 +15210,7 @@
   {
    "id": "crates/hopper-runtime/src/layout.rs::from_bytes_mut#1",
    "file": "crates/hopper-runtime/src/layout.rs",
-   "line": 701,
+   "line": 723,
    "kind": "block",
    "function": "from_bytes_mut",
    "type": "HopperHeader",
@@ -15105,7 +15234,7 @@
   {
    "id": "crates/hopper-runtime/src/layout.rs::read_layout_id#1",
    "file": "crates/hopper-runtime/src/layout.rs",
-   "line": 1016,
+   "line": 1038,
    "kind": "block",
    "function": "read_layout_id",
    "type": null,
@@ -15708,8 +15837,8 @@
     "crates/grillo-manifest/tests/effect_v2_contract.rs",
     "crates/grillo-manifest/tests/parse_real_cicada_manifest.rs",
     "crates/hopper-core/src/manifest.rs (test module)",
-    "crates/hopper-macros-proc/src/source_calls.rs (test module)",
-    "crates/hopper-macros-proc/src/source_calls/raw.rs (test module)"
+    "crates/hopper-macros-proc/src/declare_program/anchor.rs (test module)",
+    "crates/hopper-macros-proc/src/source_calls.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -16922,7 +17051,6 @@
    "justification": "`off` was bounds- and size-validated for `T` at construction; the byte borrow backing `base` is exclusive and live for `&mut self`.",
    "justification_class": "specific",
    "tests": [
-    "bench/framework-comparison/programs/treasury/hopper/src/lib.rs",
     "bench/framework-comparison/verifier/tests/record_ledger_sbf.rs",
     "bench/function-lab/program/src/lib.rs",
     "bench/pda-boundaries/program/src/lib.rs",
@@ -18282,10 +18410,10 @@
     "bench/framework-comparison/reference/hello/src/lib.rs",
     "bench/framework-comparison/verifier/src/main.rs",
     "bench/framework-comparison/verifier/tests/ambient_gate_sbf.rs",
+    "bench/framework-comparison/verifier/tests/anchor_idl_sbf.rs",
     "bench/framework-comparison/verifier/tests/borrowed_args_sbf.rs",
     "bench/framework-comparison/verifier/tests/borrowed_slices_sbf.rs",
-    "bench/framework-comparison/verifier/tests/byte_allowance_sbf.rs",
-    "bench/framework-comparison/verifier/tests/canonical_pda_sbf.rs"
+    "bench/framework-comparison/verifier/tests/byte_allowance_sbf.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -18312,10 +18440,10 @@
     "bench/framework-comparison/reference/hello/src/lib.rs",
     "bench/framework-comparison/verifier/src/main.rs",
     "bench/framework-comparison/verifier/tests/ambient_gate_sbf.rs",
+    "bench/framework-comparison/verifier/tests/anchor_idl_sbf.rs",
     "bench/framework-comparison/verifier/tests/borrowed_args_sbf.rs",
     "bench/framework-comparison/verifier/tests/borrowed_slices_sbf.rs",
-    "bench/framework-comparison/verifier/tests/byte_allowance_sbf.rs",
-    "bench/framework-comparison/verifier/tests/canonical_pda_sbf.rs"
+    "bench/framework-comparison/verifier/tests/byte_allowance_sbf.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -18375,5 +18503,5 @@
    "sha256": "b2be3fe13ad7863c60b09b58bb7484622b3f79da474339544241017fa130553f"
   }
  ],
- "test_code_sites": 312
+ "test_code_sites": 317
 }

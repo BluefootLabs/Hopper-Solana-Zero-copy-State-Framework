@@ -3,6 +3,8 @@
 # script. A line that changes or disappears is a breaking change.
 const hopper_native::Pod::WIRE_SHAPE: hopper_native::pod::WireShape = WireShape::Opaque
 fn hopper_native::Pod::validate_value(&self) -> core::result::Result<(), hopper_native::ProgramError> { .. }
+fn hopper_native::arith::LeanAddSub::checked_add_lean(self, rhs: Self) -> core::option::Option<Self>;
+fn hopper_native::arith::LeanAddSub::checked_sub_lean(self, rhs: Self) -> core::option::Option<Self>;
 fn hopper_native::arith::LeanMul::checked_mul_lean(self, rhs: Self) -> core::option::Option<Self>;
 hopper_native::ProgramError::AccountAlreadyInitialized = 8
 hopper_native::ProgramError::AccountBorrowFailed = 11
@@ -720,6 +722,18 @@ impl hopper_native::Zeroable for u16
 impl hopper_native::Zeroable for u32
 impl hopper_native::Zeroable for u64
 impl hopper_native::Zeroable for u8
+impl hopper_native::arith::LeanAddSub for i128
+impl hopper_native::arith::LeanAddSub for i16
+impl hopper_native::arith::LeanAddSub for i32
+impl hopper_native::arith::LeanAddSub for i64
+impl hopper_native::arith::LeanAddSub for i8
+impl hopper_native::arith::LeanAddSub for isize
+impl hopper_native::arith::LeanAddSub for u128
+impl hopper_native::arith::LeanAddSub for u16
+impl hopper_native::arith::LeanAddSub for u32
+impl hopper_native::arith::LeanAddSub for u64
+impl hopper_native::arith::LeanAddSub for u8
+impl hopper_native::arith::LeanAddSub for usize
 impl hopper_native::arith::LeanMul for i128
 impl hopper_native::arith::LeanMul for i16
 impl hopper_native::arith::LeanMul for i32
@@ -1326,6 +1340,7 @@ pub fn hopper_native::AccountView::is_data_empty(&self) -> bool
 pub fn hopper_native::AccountView::is_signer(&self) -> bool
 pub fn hopper_native::AccountView::is_signer_writable(&self, need_signer: bool, need_writable: bool) -> bool
 pub fn hopper_native::AccountView::is_writable(&self) -> bool
+pub fn hopper_native::AccountView::is_writable_unborrowed(&self) -> bool
 pub fn hopper_native::AccountView::lamports(&self) -> u64
 pub fn hopper_native::AccountView::layout_id(&self) -> core::option::Option<[u8; 8]>
 pub fn hopper_native::AccountView::original_data_len(&self) -> usize
@@ -1936,6 +1951,7 @@ pub struct hopper_native::wire::LeU128(_)
 pub struct hopper_native::wire::LeU16(_)
 pub struct hopper_native::wire::LeU32(_)
 pub struct hopper_native::wire::LeU64(_)
+pub trait hopper_native::arith::LeanAddSub: core::marker::Sized + core::marker::Copy
 pub trait hopper_native::arith::LeanMul: core::marker::Sized + core::marker::Copy
 pub type hopper_native::ProgramResult = core::result::Result<(), hopper_native::ProgramError>
 pub type hopper_native::hash::Blake3Hash = [u8; 32]

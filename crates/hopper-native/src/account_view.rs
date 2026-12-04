@@ -1134,6 +1134,21 @@ impl<'info> AccountView<'info> {
         }
         (h & mask) == expected
     }
+
+    /// Whether the account is writable and nothing borrows its data, as one
+    /// masked compare of the packed header word.
+    ///
+    /// The borrow state is the word's low byte and reads [`NOT_BORROWED`]
+    /// when no borrow is active. The writable flag is its third byte, which
+    /// the loader writes as exactly `0` or `1`. A caller about to take an
+    /// exclusive borrow needs both, and this answers both with the one read
+    /// [`is_signer_writable`](Self::is_signer_writable) makes for the flag
+    /// alone. On `false` the caller tests each condition by itself to pick
+    /// the error (see `hopper_runtime::AccountView::check_writable_unborrowed`).
+    #[inline(always)]
+    pub fn is_writable_unborrowed(&self) -> bool {
+        (self.header_u32() & 0x00FF_00FF) == (0x0001_0000 | NOT_BORROWED as u32)
+    }
 }
 
 impl<'info> core::fmt::Debug for AccountView<'info> {

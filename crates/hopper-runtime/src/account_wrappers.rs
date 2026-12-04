@@ -456,6 +456,18 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> core::ops::Deref for 
 /// - **Be closed.** `#[account(close = recipient)]` on the field closes the
 ///   account after the handler returns `Ok`.
 ///
+/// The context can also create the account the field holds.
+/// `#[account(init, payer = .., ..)]` on the field creates it when the
+/// context binds and takes the hold on what it created, so the handler
+/// writes the first values in place:
+///
+/// ```ignore
+/// #[account(init, payer = admin, seeds = [TREASURY, admin], bump = bump)]
+/// pub treasury: StateMut<'info, Treasury>,
+///
+/// ctx.accounts.treasury.threshold = threshold;
+/// ```
+///
 /// Declare the field [`Account`] and take a scoped `get_mut()` instead when
 /// the instruction resizes or migrates the account.
 pub struct StateMut<'info, T: crate::layout::LayoutContract + crate::Pod> {
@@ -497,6 +509,32 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
             guard: unsafe { view.load_mut_prevalidated::<T>()? },
             view,
         })
+    }
+
+    /// Hold an account this instruction just created as a `T`.
+    ///
+    /// `#[derive(Accounts)]` binds an `init` or `init_if_needed` field
+    /// declared `StateMut<'info, T>` this way: it creates the account, then
+    /// takes the hold, so the handler writes the first values in place and
+    /// loads nothing.
+    ///
+    /// # Safety
+    ///
+    /// The account holds a loadable `T` right now, for one of two reasons.
+    /// Either the creation `#[derive(Accounts)]` generates returned `Ok` for
+    /// it earlier in this instruction, which allocated at least `T`'s length
+    /// under this program and wrote `T`'s header. Or the account already
+    /// held data and `view.check_loadable::<T>()` succeeded for it under
+    /// this program's ownership. In both cases nothing has written, resized,
+    /// closed or reassigned the account since.
+    #[inline(always)]
+    pub unsafe fn hold_created(
+        view: &'info AccountView<'info>,
+    ) -> Result<Self, crate::error::ProgramError> {
+        // SAFETY: a `T` the creation just wrote passes `check_loadable::<T>`
+        // by construction, and the other case is that check itself, so this
+        // function's contract is `hold_validated`'s.
+        unsafe { Self::hold_validated(view) }
     }
 
     /// The underlying account view. A CPI that names it is refused while
@@ -712,6 +750,11 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> core::ops::DerefMut
 /// with `#[account(init, payer = ..., space = ...)]` to emit the
 /// `init_{field}()` lifecycle helper that actually performs the System Program
 /// CPI.
+///
+/// It is the type for an account the handler does not write: the System
+/// Program zero-fills what it allocates, and nothing is held or loaded. A
+/// handler that writes the new account's first values declares the field
+/// [`StateMut`] with the same `init` attributes and writes them in place.
 #[repr(transparent)]
 pub struct InitAccount<'info, T: crate::layout::LayoutContract + crate::Pod> {
     inner: &'info AccountView<'info>,
@@ -1936,6 +1979,87 @@ mod resolver_tests {
             assert!(unsafe { StateMut::<VaultV1>::hold_validated(&account) }.is_err());
         }
         assert!(account.check_borrow_mut().is_ok());
+    }
+
+    #[test]
+    fn a_created_account_is_held_like_a_validated_one() {
+        // What the generated creation leaves behind: the layout's length
+        // under this program, with the header written.
+        let (_backing, account) = stamped_vault(1);
+        {
+            // SAFETY: `stamped_vault` wrote `VaultV1`'s header into
+            // `VaultV1::SIZE` bytes owned by `PROGRAM_A` on the line above,
+            // so the account holds a loadable `VaultV1`, and nothing has
+            // touched it since.
+            let mut held = unsafe { StateMut::<VaultV1>::hold_created(&account) }.unwrap();
+            held.balance = 11u64.to_le_bytes();
+            // An exclusive hold like any other: nothing else gets in.
+            assert!(account.load::<VaultV1>().is_err());
+            assert_eq!(
+                account.check_borrow_mut(),
+                Err(crate::ProgramError::AccountBorrowFailed)
+            );
+        }
+        // Dropping it releases the account, and the first values are in it.
+        assert_eq!(
+            account.load::<VaultV1>().unwrap().balance,
+            11u64.to_le_bytes()
+        );
+
+        // An account something already borrows is refused, as any hold is.
+        let reader = account.load::<VaultV1>().unwrap();
+        // SAFETY: as above. The call is refused before it projects.
+        assert!(unsafe { StateMut::<VaultV1>::hold_created(&account) }.is_err());
+        drop(reader);
+        assert!(account.check_borrow_mut().is_ok());
+    }
+
+    #[test]
+    fn the_fused_check_tells_a_read_only_account_from_a_borrowed_one() {
+        let (_backing, read_only) = stamped_vault(0);
+        assert_eq!(
+            read_only.check_writable_unborrowed(),
+            Err(crate::ProgramError::Immutable)
+        );
+
+        let (_backing, account) = stamped_vault(1);
+        assert_eq!(account.check_writable_unborrowed(), Ok(()));
+        // SAFETY: the line above found nothing borrowing the account.
+        assert_eq!(
+            unsafe { account.check_loadable_unborrowed::<VaultV1>() },
+            Ok(())
+        );
+        // SAFETY: as above. Another layout is refused by its header, the
+        // same answer `check_loadable` gives.
+        assert_eq!(
+            unsafe { account.check_loadable_unborrowed::<VaultV2>() },
+            account.check_loadable::<VaultV2>()
+        );
+        assert!(account.check_loadable::<VaultV2>().is_err());
+
+        {
+            let _reader = account.load::<VaultV1>().unwrap();
+            assert_eq!(
+                account.check_writable_unborrowed(),
+                Err(crate::ProgramError::AccountBorrowFailed)
+            );
+        }
+        {
+            let _writer = account.load_mut::<VaultV1>().unwrap();
+            assert_eq!(
+                account.check_writable_unborrowed(),
+                Err(crate::ProgramError::AccountBorrowFailed)
+            );
+        }
+        // Released again, it passes again.
+        assert_eq!(account.check_writable_unborrowed(), Ok(()));
+
+        // An account too short for the layout is refused before any field
+        // of it could be read.
+        let (_backing, short) = make_account_at([0x45; 32], 8, PROGRAM_A, 1);
+        assert_eq!(short.check_writable_unborrowed(), Ok(()));
+        // SAFETY: the line above found nothing borrowing the account.
+        assert!(unsafe { short.check_loadable_unborrowed::<VaultV1>() }.is_err());
     }
 
     #[test]

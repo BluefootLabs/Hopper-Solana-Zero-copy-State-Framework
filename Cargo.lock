@@ -2179,6 +2179,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "hopper-anchor-idl-caller"
+version = "0.0.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
+name = "hopper-anchor-idl-gate"
+version = "0.0.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
 name = "hopper-argus-guard"
 version = "0.4.0"
 dependencies = [

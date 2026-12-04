@@ -962,6 +962,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             {
                 attr.bump = Some(BumpSpec::StoredField);
             }
+            validate_wildcard_seeds(&field_name, &attr)?;
             validate_account_attr(&field_name, &attr)?;
             validate_optional_field(&field_name, &field_ty, &attr)?;
             validate_migrate_field(&field_name, &field_ty, &attr)?;
@@ -1000,6 +1001,24 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             index: i,
             synthetic: None,
         });
+    }
+
+    // A `StateMut` field that is created is created by the context, before
+    // it takes the hold. `manual_lifecycle` hands every creation to the
+    // handler, which runs after the hold, so the two cannot be combined.
+    if context_options.manual_lifecycle {
+        if let Some(cf) = ctx_fields.iter().find(|cf| held_init(cf)) {
+            return Err(syn::Error::new_spanned(
+                &cf.ty,
+                format!(
+                    "`StateMut<..>` field `{}` is held from the moment the context binds, so \
+                     the context has to create it, and `manual_lifecycle` leaves every \
+                     creation to the handler. Drop `manual_lifecycle`, or declare the field \
+                     `InitAccount<'info, T>`.",
+                    cf.name
+                ),
+            ));
+        }
     }
 
     // A seed that is nothing but the name of an account of this context is
@@ -1252,6 +1271,29 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         .collect();
     let seed_is_variable =
         |expr: &Expr| -> bool { mentions_any(quote! { #expr }, &variable_names) };
+
+    // Accounts that the stored-seed comparisons of two or more fields name:
+    // `treasury` where a member and a proposal both store it. Each such
+    // comparison reads the account's address fresh. The compiler would
+    // otherwise keep its four words from the first comparison for the
+    // second, which in a context of three or four accounts sends them to
+    // the stack and back (see `AccountView::data_matches_reread`).
+    let twice_compared_accounts: Vec<String> = ctx_fields
+        .iter()
+        .map(|candidate| candidate.name.to_string())
+        .filter(|candidate| {
+            ctx_fields
+                .iter()
+                .filter(|cf| matches!(cf.attr.bump, Some(BumpSpec::StoredField)))
+                .filter(|cf| {
+                    cf.attr.seeds.iter().flatten().any(|seed| {
+                        mentions_any(quote! { #seed }, core::slice::from_ref(candidate))
+                    })
+                })
+                .count()
+                >= 2
+        })
+        .collect();
 
     // An address a token constraint names. A bare sibling field name is that
     // account's address; any other expression is an `Address`, with the
@@ -1809,7 +1851,27 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             || !cf.attr.mut_segments.is_empty()
             || !cf.attr.tail_segments.is_empty()
             || cf.attr.epoch_migrate;
-        if needs_signer || needs_writable {
+        // A `StateMut` field is held for writing once every field has been
+        // validated, and that hold needs the account unborrowed. Testing
+        // "unborrowed" here, in the same masked compare as the writable
+        // flag, costs nothing more than the flag test, and it lets the
+        // compiler drop the borrow test the layout check below would make.
+        // A field the context creates is empty until then and keeps the
+        // plain test.
+        let held_for_writing = !is_optional
+            && !needs_signer
+            && !cf.attr.init
+            && !cf.attr.init_if_needed
+            && field_hold(&cf.ty) == Some(Hold::Exclusive);
+        if held_for_writing {
+            field_checks.push(quote! {
+                ctx.account(#slot)?.check_writable_unborrowed()?;
+            });
+            check_descriptions.push(format!(
+                "accounts[{}] ({}) must be writable",
+                idx, field_name
+            ));
+        } else if needs_signer || needs_writable {
             field_checks.push(quote! {
                 ctx.account(#slot)?.expect_signer_writable(#needs_signer, #needs_writable)?;
             });
@@ -2077,6 +2139,18 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                                 return ::core::result::Result::Err(__hopper_epoch_err);
                             }
                         }
+                    }
+                }
+            } else if held_for_writing {
+                exact_header_check = true;
+                quote! {
+                    // SAFETY: this field's `check_writable_unborrowed` ran
+                    // above and found nothing borrowing the account. Between
+                    // there and here are only this field's address and owner
+                    // constraints, expressions whose borrows end with them,
+                    // so no mutable borrow of the account is active now.
+                    unsafe {
+                        ctx.account(#slot)?.check_loadable_unborrowed::<#field_ty>()?;
                     }
                 }
             } else {
@@ -2578,8 +2652,19 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                             // that was cut off and grew back reads as zeros.
                             let compared_as = |ty: &Type| {
                                 let compares = stored.iter().map(|(index, expr)| {
+                                    // A key another field compares too is
+                                    // read fresh; see
+                                    // `twice_compared_accounts`.
+                                    let check = if mentions_any(
+                                        quote! { #expr },
+                                        &twice_compared_accounts,
+                                    ) {
+                                        quote! { check_stored_seed_reread }
+                                    } else {
+                                        quote! { check_stored_seed }
+                                    };
                                     quote! {
-                                        ::hopper::__runtime::layout::check_stored_seed::<#ty>(
+                                        ::hopper::__runtime::layout::#check::<#ty>(
                                             __hopper_pda_view,
                                             #index,
                                             ::core::convert::AsRef::<[u8]>::as_ref(&(#expr)),
@@ -2638,10 +2723,14 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                                 #(#constant_checks)*
                                 #compare
                             };
-                            if cf.attr.stored_seeds {
+                            if cf.attr.stored_seeds || has_wildcard_seed(&cf.attr) {
                                 // `seeds::stored` says the layout declares
                                 // seeds, and the asserts refuse one that
-                                // does not, so there is nothing to hash.
+                                // does not, so there is nothing to hash. A
+                                // `_` in the list says the same: its assert
+                                // refuses a layout that stores no seed at
+                                // that place, and a hash could not be given
+                                // the seed the `_` leaves out.
                                 quote! {
                                     let __hopper_validated_bump: u8 = { #compared };
                                 }
@@ -2660,6 +2749,14 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                             "`seeds::stored` requires a typed `Account<'info, T>` wrapper whose `T` \
                              declares `seeds = [..]`: the owner and layout checks on the wrapper \
                              are what show the stored seeds belong to this address",
+                        )
+                        .to_compile_error(),
+                        _ if has_wildcard_seed(&cf.attr) => syn::Error::new_spanned(
+                            &cf.name,
+                            "a `_` seed is accepted as whatever the account stores at that place, \
+                             which takes a typed account of this program whose layout declares \
+                             `seeds = [..]`. `owner = ..`, `zero` and an untyped account each \
+                             rule the stored comparison out",
                         )
                         .to_compile_error(),
                         (Some(_), Some(hashed)) => quote! {
@@ -3844,6 +3941,12 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
 
     // Generate segment accessor methods with const segment bindings.
     let mut accessors = Vec::new();
+    // Creation helpers of `StateMut` fields the context creates. Bind runs
+    // them before it builds the bound accounts, so they are methods of a
+    // small value that has the raw context and the bumps and nothing else.
+    let mut creator_methods: Vec<TokenStream> = Vec::new();
+    // The calls bind makes to those helpers, in field order.
+    let mut held_creation_calls: Vec<TokenStream> = Vec::new();
     // `close = target` on a `StateMut` field: the account is still held
     // while the handler runs, so there is no `close_<field>()` to call from
     // inside it. These statements run after the handler returned `Ok`.
@@ -4838,7 +4941,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // seeds never name (a `bump = <arg>` proof, say) is legitimately
             // unused here and must not warn at the user's attribute site.
             let real_init_fn = format_ident!("__hopper_init_{}", field_name);
-            accessors.push(quote! {
+            let helper = quote! {
                 #[doc = #doc]
                 #[doc(hidden)]
                 #[inline]
@@ -4846,12 +4949,31 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 #vis fn #real_init_fn(&self #init_arg_fragment) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
                     #body
                 }
-            });
+            };
+            // A `StateMut` field is created before the bound accounts
+            // exist: the hold it is built with is taken on the account the
+            // helper just wrote. The helper reads `self.ctx` and
+            // `self.bumps` only, which the creator value also has, so the
+            // same body serves both.
+            if held_init(cf) {
+                let call_args = if init_takes_args {
+                    quote! { #(#arg_names),* }
+                } else {
+                    TokenStream::new()
+                };
+                creator_methods.push(helper);
+                held_creation_calls.push(quote! {
+                    __hopper_creator.#real_init_fn(#call_args)?;
+                });
+            } else {
+                accessors.push(helper);
+            }
 
             // Initialization values are an open trait on the input, not a new
             // requirement on every hand-written layout. Not offered for
-            // `init_if_needed`, where it could reset an account's data.
-            if cf.attr.init {
+            // `init_if_needed`, where it could reset an account's data, or
+            // for a `StateMut` field, which the handler writes in place.
+            if cf.attr.init && !held_init(cf) {
                 let init_with_fn = format_ident!("init_{}_with", field_name);
                 let real_init_fn = format_ident!("__hopper_init_{}", field_name);
                 let call_args = if init_takes_args {
@@ -4894,8 +5016,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
 
         // `init_<field>`: the account is created when the context binds,
         // and the call does nothing and is deprecated, or, for a field
-        // marked `manual`, the call creates it.
-        if cf.attr.init || cf.attr.init_if_needed {
+        // marked `manual`, the call creates it. A `StateMut` field never
+        // had the call, so it gets neither form.
+        if (cf.attr.init || cf.attr.init_if_needed) && !held_init(cf) {
             let init_fn = format_ident!("init_{}", field_name);
             let real_init_fn = format_ident!("__hopper_init_{}", field_name);
             let takes_args = has_instruction_args
@@ -5140,9 +5263,13 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         // account view and the state, and the accessor takes `&mut self`.
         // `seeds::program` names another program's PDA, which this program
         // cannot sign for, and an optional slot may hold no account, so
-        // neither gets the accessor.
+        // neither gets the accessor. Nor does a list with a `_` in it: a
+        // signer needs every seed, and the list leaves one unnamed.
         if let (Some(seeds), Some(_)) = (&cf.attr.seeds, &cf.attr.bump) {
-            if cf.attr.seeds_program.is_none() && option_inner_type(&cf.ty).is_none() {
+            if cf.attr.seeds_program.is_none()
+                && option_inner_type(&cf.ty).is_none()
+                && !has_wildcard_seed(&cf.attr)
+            {
                 let sign_fn = format_ident!("sign_as_{}", field_name);
                 let seed_exprs: Vec<TokenStream> = seeds.iter().map(|e| quote! { #e }).collect();
                 let self_ctx_ref = quote! { self.ctx };
@@ -6954,7 +7081,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         .iter()
         .flat_map(|cf| {
             let should_auto = context_options.auto_lifecycle || cf.attr.auto_lifecycle;
-            let creates_at_bind = init_at_bind(cf, &context_options);
+            // A `StateMut` field was created before the bound accounts were
+            // built; see `held_creation_calls`.
+            let creates_at_bind = init_at_bind(cf, &context_options) && !held_init(cf);
             if !should_auto && !creates_at_bind {
                 return Vec::new();
             }
@@ -6988,6 +7117,43 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             calls
         })
         .collect();
+
+    // `StateMut` fields the context creates. Bind runs their creation
+    // after validation and the write policy and before it builds the bound
+    // accounts, so the hold a field is built with is taken on the account
+    // the creation just wrote. Nothing is held yet at that point, so a seed
+    // of such a field may read any other account of the context.
+    //
+    // The helpers are methods of a value that carries the raw context and
+    // the bumps, the two things a creation reads, because the bound context
+    // does not exist yet.
+    let creator_name = format_ident!("__Hopper{}Creator", name);
+    let (creator_items, held_creation_stmt) = if creator_methods.is_empty() {
+        (TokenStream::new(), TokenStream::new())
+    } else {
+        (
+            quote! {
+                #[doc(hidden)]
+                #vis struct #creator_name<'ctx, 'a, const __HOPPER_BASE: usize = 0> {
+                    ctx: &'ctx ::hopper::prelude::Context<'a>,
+                    bumps: &'ctx #bumps_name,
+                }
+
+                impl<'ctx, 'a, const __HOPPER_BASE: usize> #creator_name<'ctx, 'a, __HOPPER_BASE> {
+                    #(#creator_methods)*
+                }
+            },
+            quote! {
+                {
+                    let __hopper_creator = #creator_name::<'_, '_, { __HOPPER_BASE }> {
+                        ctx: &*ctx,
+                        bumps: &__hopper_bumps,
+                    };
+                    #(#held_creation_calls)*
+                }
+            },
+        )
+    };
 
     // Emit the user-validate call only when the author opted in.
     // The call is spelled `<Bound>::validate(&bound)` so a user who
@@ -7291,6 +7457,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 let __hopper_bumps =
                     Self::__hopper_validate_and_gather_bumps_at::<__HOPPER_BASE>(ctx)?;
                 #write_policy_install_stmt
+                #held_creation_stmt
                 #accounts_init_stmt
                 let __hopper_bound = #bound_name {
                     ctx,
@@ -7412,6 +7579,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 #write_policy_install_stmt
                 let mut __hopper_bumps = <#bumps_name as ::core::default::Default>::default();
                 #( #bumps_gather_stmts )*
+                #held_creation_stmt
                 #accounts_init_stmt
                 let __hopper_bound = #bound_name {
                     ctx,
@@ -7492,6 +7660,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             #cell_selectors_field_decl
             pub bumps: #bumps_name,
         }
+
+        #creator_items
 
         #vis struct #receipt_scope_name<const SNAP: usize> {
             #(#receipt_scope_fields)*
@@ -9852,8 +10022,11 @@ fn field_is_held(ty: &Type) -> bool {
 /// during the instruction cannot be declared on it: the runtime would refuse
 /// it with `AccountBorrowFailed` every time. Those spellings are compile
 /// errors here, each naming `Account<'info, T>` as the type that borrows per
-/// access. `close` is the exception on a `StateMut` field: it runs after the
-/// handler returned and the hold is gone. `StateMut` implies `mut`.
+/// access. Two things are the exception on a `StateMut` field. `close` runs
+/// after the handler returned and the hold is gone. `init` and
+/// `init_if_needed` run before the hold is taken: the context creates the
+/// account and then holds it, so the handler writes its first values in
+/// place. `StateMut` implies `mut`.
 fn validate_held_field(field_name: &Ident, ty: &Type, attr: &mut AccountAttr) -> Result<()> {
     let Some(hold) = field_hold(ty) else {
         return Ok(());
@@ -9866,10 +10039,43 @@ fn validate_held_field(field_name: &Ident, ty: &Type, attr: &mut AccountAttr) ->
     } else {
         "State"
     };
-    let instead = if attr.init { "InitAccount" } else { "Account" };
-    let refused: Option<&str> = if attr.init || attr.init_if_needed {
-        Some("`init` creates the account after the context is bound")
-    } else if attr.zero {
+    if attr.init || attr.init_if_needed {
+        if token_creation(attr).is_some() {
+            return Err(syn::Error::new_spanned(
+                ty,
+                format!(
+                    "`{wrapper}<..>` field `{field_name}` holds a layout of this program, and \
+                     the `token::`, `mint::` and `associated_token::` constraints create an \
+                     account of the token program. Declare the field `UncheckedAccount<'info>` \
+                     or `Signer<'info>`, as a token account or mint the context creates is."
+                ),
+            ));
+        }
+        if hold == Hold::Shared {
+            return Err(syn::Error::new_spanned(
+                ty,
+                format!(
+                    "`State<..>` field `{field_name}` is held for reading, and the instruction \
+                     that creates an account writes it. Declare the field \
+                     `StateMut<'info, T>`: the context creates the account, then holds it for \
+                     writing."
+                ),
+            ));
+        }
+        if attr.manual_init {
+            return Err(syn::Error::new_spanned(
+                ty,
+                format!(
+                    "`StateMut<..>` field `{field_name}` is held from the moment the context \
+                     binds, so the context has to create it, and `manual` leaves the creation \
+                     to the handler. Drop `manual`, or declare the field \
+                     `InitAccount<'info, T>` and create it with `init_{field_name}()`."
+                ),
+            ));
+        }
+    }
+    let instead = "Account";
+    let refused: Option<&str> = if attr.zero {
         Some("`zero` stamps the layout after the context is bound")
     } else if attr.close.is_some() && hold == Hold::Shared {
         return Err(syn::Error::new_spanned(
@@ -10271,7 +10477,23 @@ fn accounts_binding_fragments(
     let field_inits = user_fields.iter().map(|field| {
         let field_name = &field.name;
         let idx = field.index;
-        let expr = wrapper_init_expr(&classify_wrapper(&field.ty).expect("checked above"), idx);
+        let expr = if held_init(field) {
+            quote! {
+                // SAFETY: `bind()` ran this field's creation just before
+                // this struct expression. For `init` it returned `Ok` after
+                // allocating the layout's length under this program and
+                // writing its header. For `init_if_needed` it did that, or
+                // the account already held data and the generated validator
+                // checked its owner and ran `check_loadable` for the layout.
+                // No user code runs and nothing writes the account between
+                // the creation and this line.
+                unsafe {
+                    ::hopper::prelude::StateMut::hold_created(ctx.account(__HOPPER_BASE + #idx)?)?
+                }
+            }
+        } else {
+            wrapper_init_expr(&classify_wrapper(&field.ty).expect("checked above"), idx)
+        };
         quote! { #field_name: #expr }
     });
 
@@ -10454,6 +10676,65 @@ fn init_at_bind(cf: &ContextField, options: &ContextOptions) -> bool {
     (cf.attr.init || cf.attr.init_if_needed) && !cf.attr.manual_init && !options.manual_lifecycle
 }
 
+/// Whether a seed is written `_`: the place of a seed the account stores,
+/// which this context accepts whatever it is.
+fn is_wildcard_seed(seed: &Expr) -> bool {
+    matches!(seed, Expr::Infer(_))
+}
+
+/// Whether the field's seed list has a `_` in it.
+fn has_wildcard_seed(attr: &AccountAttr) -> bool {
+    attr.seeds.iter().flatten().any(is_wildcard_seed)
+}
+
+/// Where a `_` seed may be written.
+///
+/// A layout that declares its seeds stores the variable ones in every
+/// account of it, and a context that lists them compares what it is given
+/// with what is stored. A `_` in the list leaves one stored seed out of the
+/// comparison: `seeds = [MEMBER, treasury, _]` says "a member of this
+/// treasury, whoever it belongs to". Only that comparison can leave a seed
+/// out. A hash needs every seed, and so does a creation, which stores them.
+fn validate_wildcard_seeds(field_name: &Ident, attr: &AccountAttr) -> Result<()> {
+    let Some(seed) = attr
+        .seeds
+        .iter()
+        .flatten()
+        .find(|seed| is_wildcard_seed(seed))
+    else {
+        return Ok(());
+    };
+    let refused = if attr.init || attr.init_if_needed {
+        Some("the context creates this account, and a creation stores every seed, so it has to be given each one")
+    } else if attr.seeds_program.is_some() {
+        Some("`seeds::program` names another program's address, which is checked with a hash, and a hash needs every seed")
+    } else if !matches!(attr.bump, Some(BumpSpec::StoredField)) {
+        Some("this field's address is checked with a hash, and a hash needs every seed. `_` works on a typed account of this program (`Account`, `State`, `StateMut`) whose layout declares `seeds = [..]`, with no `bump` or with `bump = stored`")
+    } else {
+        None
+    };
+    match refused {
+        Some(reason) => Err(syn::Error::new_spanned(
+            seed,
+            format!(
+                "seeds on `{field_name}`: `_` stands for a seed the account stores, accepted \
+                 whatever it is, and {reason}."
+            ),
+        )),
+        None => Ok(()),
+    }
+}
+
+/// Whether the field is a `StateMut<..>` the context creates: an `init` or
+/// `init_if_needed` field that is held for writing. Bind creates such an
+/// account before it builds the bound accounts, and builds the field by
+/// taking the hold on what it created.
+fn held_init(cf: &ContextField) -> bool {
+    !cf.attr.composite
+        && (cf.attr.init || cf.attr.init_if_needed)
+        && field_hold(&cf.ty) == Some(Hold::Exclusive)
+}
+
 /// Whether `tokens` names any of `names`, at any depth.
 fn mentions_any(tokens: TokenStream, names: &[String]) -> bool {
     tokens.into_iter().any(|tt| match tt {
@@ -10518,6 +10799,21 @@ fn stored_seed_positions<'a>(
         // is written, and the error points at the seed.
         let written = seed.to_token_stream().to_string();
         let place = index + 1;
+        if is_wildcard_seed(seed) {
+            // A `_` is the place of a stored seed that this context does
+            // not compare. The layout has to store one there; nothing is
+            // read for it and nothing is checked at run time.
+            let message = format!(
+                "seeds on `{field}`: seed {place} is `_`, which stands for a seed the account stores, and `{layout_name}` declares a constant at that place or declares no seeds"
+            );
+            asserts.push(quote_spanned! {seed.span()=>
+                const _: () = ::core::assert!(
+                    ::hopper::__runtime::layout::seed_part_is_stored(#parts, #index),
+                    #message
+                );
+            });
+            continue;
+        }
         if is_variable(seed) {
             let message = format!(
                 "seeds on `{field}`: seed {place}, `{written}`, names an account or an argument, and `{layout_name}` declares a constant at that place"
@@ -11561,6 +11857,29 @@ mod instruction_arg_tests {
             s.contains("check_loadable :: < AuditState > ()"),
             "a held field keeps the validator's layout check: {s}"
         );
+        // A field held for writing tests "writable" and "unborrowed" in one
+        // compare, and its layout check does not test the borrow again. A
+        // field held for reading, and an optional one, keep the plain pair.
+        let counter = fn_window(&s, "validate_counter");
+        assert!(
+            counter.contains("check_writable_unborrowed ()")
+                && counter.contains("check_loadable_unborrowed :: < AuditState > ()")
+                && !counter.contains("expect_signer_writable"),
+            "{counter}"
+        );
+        let config = fn_window(&s, "validate_config");
+        assert!(
+            config.contains("check_loadable :: < AuditState > ()")
+                && !config.contains("unborrowed"),
+            "{config}"
+        );
+        let spare = fn_window(&s, "validate_spare");
+        assert!(
+            spare.contains("expect_signer_writable (false , true)")
+                && spare.contains("check_loadable :: < AuditState > ()")
+                && !spare.contains("unborrowed"),
+            "{spare}"
+        );
         assert!(
             s.contains(":: hopper :: prelude :: State :: hold_validated"),
             "State binds through the shared hold: {s}"
@@ -11722,36 +12041,64 @@ mod instruction_arg_tests {
 
     #[test]
     fn held_fields_refuse_what_needs_the_borrow_released() {
-        let cases: [(TokenStream, &str); 5] = [
+        // Each case: the field, what the error says is wrong, and the
+        // wrapper it names to declare instead.
+        let cases: [(TokenStream, &str, &str); 7] = [
             (
                 quote! {
                     #[account(realloc = 64, realloc_payer = payer)]
                     pub state: StateMut<'info, AuditState>,
                 },
                 "`realloc` needs the data borrow released",
+                "Declare the field `Account<'info, T>`",
             ),
             (
+                // A read hold cannot be created: nothing could write it.
                 quote! {
                     #[account(init, payer = payer, space = 64)]
+                    pub state: State<'info, AuditState>,
+                },
+                "the instruction that creates an account writes it",
+                "Declare the field `StateMut<'info, T>`",
+            ),
+            (
+                // `manual` hands the creation to the handler, which runs
+                // after the hold was taken.
+                quote! {
+                    #[account(init, manual, payer = payer, space = 64)]
                     pub state: StateMut<'info, AuditState>,
                 },
-                "`init` creates the account after the context is bound",
+                "`manual` leaves the creation to the handler",
+                "declare the field `InitAccount<'info, T>`",
+            ),
+            (
+                // A token account is the token program's, not a layout.
+                quote! {
+                    #[account(init, payer = payer, token::mint = payer, token::authority = payer)]
+                    pub state: StateMut<'info, AuditState>,
+                },
+                "create an account of the token program",
+                "Declare the field `UncheckedAccount<'info>`",
             ),
             (
                 quote! { #[account(zero)] pub state: StateMut<'info, AuditState>, },
                 "`zero` stamps the layout after the context is bound",
+                "Declare the field `Account<'info, T>`",
             ),
             (
+                // `close` on a read hold: the answer is the write hold.
                 quote! { #[account(mut, close = payer)] pub state: State<'info, AuditState>, },
+                "`close` empties the account",
                 "Declare the field `StateMut<'info, T>`",
             ),
             (
                 quote! { #[account(dup = payer)] pub state: StateMut<'info, AuditState>, },
                 "a held account admits no second borrow",
+                "Declare the field `Account<'info, T>`",
             ),
         ];
 
-        for (field, expected) in cases {
+        for (field, expected, instead) in cases {
             let item: TokenStream = quote! {
                 #[derive(Accounts)]
                 pub struct Held<'info> {
@@ -11768,19 +12115,130 @@ mod instruction_arg_tests {
                 message.contains(expected),
                 "expected `{expected}` in: {message}"
             );
-            let instead = if expected.contains("`init`") {
-                "Declare the field `InitAccount<'info, T>`"
-            } else if expected.contains("StateMut") {
-                // `close` on a read hold: the answer is the write hold.
-                "Declare the field `StateMut<'info, T>`"
-            } else {
-                "Declare the field `Account<'info, T>`"
-            };
             assert!(
                 message.contains(instead),
                 "the error names the wrapper to declare instead: {message}"
             );
         }
+    }
+
+    /// A `StateMut` field the context creates: the creation runs before
+    /// the bound accounts are built, the field is built by holding what
+    /// was created, and the handler gets no creation call.
+    #[test]
+    fn a_created_state_mut_is_created_before_it_is_held() {
+        let item: TokenStream = quote! {
+            #[derive(Accounts)]
+            #[instruction(bump: u8)]
+            pub struct Open<'info> {
+                #[account(mut)]
+                pub payer: Signer<'info>,
+
+                pub config: StateMut<'info, AuditState>,
+
+                #[account(init, payer = payer, seeds = [b"audit", payer], bump = bump)]
+                pub state: StateMut<'info, AuditState>,
+
+                pub system_program: Program<'info, System>,
+            }
+        };
+        let s = expand_for_derive(item).expect("expands").to_string();
+
+        // The creation is a method of the creator value, not of the bound
+        // context, and bind calls it with the instruction arguments.
+        let creator = s
+            .find("struct __HopperOpenCreator")
+            .expect("the creator value is emitted");
+        assert!(
+            s[creator..].contains("fn __hopper_init_state (& self , bump : u8)"),
+            "{s}"
+        );
+        let call = s
+            .find("__hopper_creator . __hopper_init_state (bump) ? ;")
+            .expect("bind creates the account");
+        assert!(!s.contains("__hopper_bound . __hopper_init_state"), "{s}");
+
+        // Created first, then every hold: the one on the account another
+        // field already holds, and the one on the account just created.
+        let held = s[call..]
+            .find(":: hopper :: prelude :: StateMut :: hold_validated")
+            .expect("the existing account is held after the creation");
+        let created = s[call..]
+            .find(":: hopper :: prelude :: StateMut :: hold_created")
+            .expect("the created account is held");
+        assert!(held < created, "holds follow field order: {s}");
+
+        // Nothing for the handler to call, and nothing that loads the
+        // account a second time.
+        assert!(!s.contains("fn init_state"), "{s}");
+        assert!(!s.contains("fn init_state_with"), "{s}");
+    }
+
+    /// `init_if_needed` on a `StateMut` field keeps the checks an existing
+    /// account has to pass, and holds it either way.
+    #[test]
+    fn an_existing_account_is_checked_before_a_created_or_kept_hold() {
+        let item: TokenStream = quote! {
+            #[derive(Accounts)]
+            pub struct Upsert<'info> {
+                #[account(mut)]
+                pub payer: Signer<'info>,
+
+                #[account(init_if_needed, payer = payer, space = AuditState::ALLOC_SPACE)]
+                pub state: StateMut<'info, AuditState>,
+
+                pub system_program: Program<'info, System>,
+            }
+        };
+        let s = expand_for_derive(item).expect("expands").to_string();
+        let validator = fn_window(&s, "validate_state");
+        assert!(
+            validator.contains("check_loadable :: < AuditState >"),
+            "an account that already holds data is checked as the layout: {validator}"
+        );
+        let create = fn_window(&s, "__hopper_init_state");
+        assert!(
+            create.contains("data_len () > 0"),
+            "an account that already holds data is not created again: {create}"
+        );
+        assert!(
+            s.contains("__hopper_creator . __hopper_init_state () ? ;"),
+            "{s}"
+        );
+        assert!(
+            s.contains(":: hopper :: prelude :: StateMut :: hold_created"),
+            "{s}"
+        );
+    }
+
+    /// `manual_lifecycle` hands every creation to the handler, which a
+    /// held field cannot wait for.
+    #[test]
+    fn manual_lifecycle_refuses_a_created_state_mut() {
+        let item: TokenStream = quote! {
+            #[derive(Accounts)]
+            #[accounts(manual_lifecycle)]
+            pub struct Open<'info> {
+                #[account(mut)]
+                pub payer: Signer<'info>,
+
+                #[account(init, payer = payer, space = 64)]
+                pub state: StateMut<'info, AuditState>,
+
+                pub system_program: Program<'info, System>,
+            }
+        };
+        let message = expand_for_derive(item)
+            .expect_err("a held field has to be created by the context")
+            .to_string();
+        assert!(
+            message.contains("`manual_lifecycle` leaves every creation to the handler"),
+            "{message}"
+        );
+        assert!(
+            message.contains("declare the field `InitAccount<'info, T>`"),
+            "{message}"
+        );
     }
 
     #[test]
@@ -14649,6 +15107,143 @@ mod stored_seeds_tests {
         assert!(
             s.contains("const __HOPPER_SEED : & [u8] = b\"order\" ;"),
             "{s}"
+        );
+    }
+
+    /// `_` leaves one stored seed out of the comparison: the layout has to
+    /// store a seed at that place, the other seeds are compared as usual,
+    /// and nothing is hashed, because a hash could not be given the seed.
+    #[test]
+    fn a_wildcard_seed_is_not_compared_and_nothing_is_hashed() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Close<'info> {
+                pub owner: Signer<'info>,
+                #[account(seeds = [b"order", owner, _])]
+                pub order: StateMut<'info, Order>,
+            }
+        });
+        let validator = function(&s, "__hopper_validate_order_and_bump");
+        assert!(
+            validator.contains("check_stored_seed :: < Order > (__hopper_pda_view , 1usize ,"),
+            "the named seed is compared: {validator}"
+        );
+        assert!(
+            !validator.contains("2usize ,"),
+            "the `_` seed is not compared: {validator}"
+        );
+        assert!(
+            validator.contains("seed_part_is_stored (< Order as :: hopper :: __runtime :: LayoutContract > :: SEED_PARTS , 2usize)"),
+            "the layout has to store a seed where the `_` is: {validator}"
+        );
+        assert!(
+            validator.contains("stored_seed_bump :: < Order >"),
+            "a wiped seed block is still refused: {validator}"
+        );
+        assert!(
+            !validator.contains("verify_pda_address"),
+            "no hash: {validator}"
+        );
+        // A signer needs every seed, so the field gets no `sign_as_*`.
+        assert!(!s.contains("fn sign_as_order"), "{s}");
+
+        // The same context with every seed named still gets one.
+        let named = expanded(quote! {
+            #[derive(Accounts)]
+            #[instruction(id: u64)]
+            pub struct Close<'info> {
+                pub owner: Signer<'info>,
+                #[account(seeds = [b"order", owner, &id.to_le_bytes()])]
+                pub order: StateMut<'info, Order>,
+            }
+        });
+        assert!(named.contains("fn sign_as_order"), "{named}");
+    }
+
+    /// One key compared with what two accounts store is read fresh for each
+    /// comparison, so the compiler does not carry its words from the first
+    /// to the second. A key only one field compares is read the plain way.
+    #[test]
+    fn a_key_two_fields_compare_is_read_fresh() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Approve<'info> {
+                pub voter: Signer<'info>,
+                pub desk: State<'info, Counter>,
+                #[account(seeds = [b"order", desk, _])]
+                pub first: State<'info, Order>,
+                #[account(seeds = [b"order", desk, _])]
+                pub second: StateMut<'info, Order>,
+                #[account(seeds = [SEED, voter])]
+                pub third: StateMut<'info, Counter>,
+            }
+        });
+        for field in ["first", "second"] {
+            let validator = function(&s, &format!("__hopper_validate_{field}_and_bump"));
+            assert!(
+                validator.contains("check_stored_seed_reread :: < Order >"),
+                "`desk` is compared by two fields: {validator}"
+            );
+        }
+        let third = function(&s, "__hopper_validate_third_and_bump");
+        assert!(
+            third.contains("check_stored_seed :: < Counter >") && !third.contains("reread"),
+            "`voter` is compared once: {third}"
+        );
+    }
+
+    /// A `_` needs the stored comparison. A creation stores every seed, a
+    /// hash needs every seed, and an account that is not a typed account of
+    /// this program has no stored seeds to trust.
+    #[test]
+    fn a_wildcard_seed_is_refused_where_every_seed_is_needed() {
+        let created = refused(quote! {
+            #[derive(Accounts)]
+            #[instruction(bump: u8)]
+            pub struct Open<'info> {
+                #[account(mut)]
+                pub owner: Signer<'info>,
+                #[account(init, payer = owner, seeds = [b"order", owner, _], bump = bump)]
+                pub order: InitAccount<'info, Order>,
+                pub system_program: Program<'info, System>,
+            }
+        });
+        assert!(
+            created.contains("a creation stores every seed"),
+            "{created}"
+        );
+
+        let hashed = refused(quote! {
+            #[derive(Accounts)]
+            pub struct Read<'info> {
+                pub owner: Signer<'info>,
+                #[account(seeds = [b"order", owner, _], bump)]
+                pub order: Account<'info, Order>,
+            }
+        });
+        assert!(hashed.contains("a hash needs every seed"), "{hashed}");
+
+        let untyped = refused(quote! {
+            #[derive(Accounts)]
+            pub struct Read<'info> {
+                pub owner: Signer<'info>,
+                #[account(seeds = [b"order", owner, _], bump = 255)]
+                pub order: UncheckedAccount<'info>,
+            }
+        });
+        assert!(untyped.contains("a hash needs every seed"), "{untyped}");
+
+        let other_program = refused(quote! {
+            #[derive(Accounts)]
+            pub struct Read<'info> {
+                pub owner: Signer<'info>,
+                #[account(seeds = [b"order", owner, _], seeds::program = OTHER)]
+                pub order: Account<'info, Order>,
+            }
+        });
+        assert!(
+            other_program.contains("`seeds::program` names another program's address"),
+            "{other_program}"
         );
     }
 

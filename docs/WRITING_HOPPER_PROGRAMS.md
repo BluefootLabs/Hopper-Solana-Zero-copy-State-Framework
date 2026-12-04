@@ -120,6 +120,30 @@ Closing: `#[account(close = recipient)]` on a `StateMut` field closes the
 account and pays its lamports to the recipient after the handler returns
 `Ok`. There is nothing to call from the handler.
 
+Creating: `init` on a `StateMut` field creates the account when the context
+binds and then holds it. The handler writes the first values straight into
+it:
+
+```rust
+#[account(init, payer = admin, seeds = [TREASURY, admin], bump = bump)]
+pub treasury: StateMut<'info, Treasury>,
+```
+
+```rust
+let treasury = &mut ctx.accounts.treasury;
+treasury.threshold = threshold;
+treasury.guardian = guardian;
+```
+
+The account is created before anything is held. So a seed of it can read
+another account of the context, even one that is a `StateMut` field itself.
+`init_if_needed` works the same way: an account that already holds data is
+checked as the layout and held, and an empty one is created first.
+
+Declare the field `InitAccount<'info, T>` when the handler writes nothing to
+the new account. The System Program zero-fills it, and an account nobody
+writes needs no hold.
+
 An account the instruction resizes or migrates is declared `Account<'info, T>`
 and borrowed per use; each borrow validates the current layout and ends when
 the guard is dropped:
@@ -297,7 +321,37 @@ let bump = ctx.accounts.counter.seeds()?.bump;
 
 On `State` and `StateMut` it returns a reference. On `Account` it returns a
 guard, like `get()`. The error is `InvalidSeeds`, for an account whose seed
-block was wiped. The next section says how that is caught.
+block was wiped. A later section says how that is caught.
+
+#### A seed the context takes as it is
+
+A member account stores the treasury it belongs to and the wallet it was
+created for. An instruction that updates any member of a treasury knows the
+treasury and does not care which wallet. Write `_` where that seed goes:
+
+```rust
+#[derive(Accounts)]
+pub struct UpdateMember<'info> {
+    pub admin: Signer<'info>,
+
+    #[account(seeds = [TREASURY, admin])]
+    pub treasury: State<'info, Treasury>,
+
+    #[account(seeds = [MEMBER, treasury, _])]
+    pub member: StateMut<'info, Member>,
+}
+```
+
+The stored treasury is compared with the `treasury` account. The stored
+wallet is compared with nothing. A member of another treasury is refused
+with `InvalidSeeds` before the handler runs, so the handler does not write
+`member.seeds()?.treasury == ..` itself.
+
+`_` only works where the account stores its seeds. A hash needs every seed,
+so a field checked with one cannot leave a seed out. Neither can `init`,
+which stores them all. Both are compile errors that say so. A field with a
+`_` in its list gets no `sign_as_<field>`, because a signer needs every
+seed too.
 
 #### Why a handler cannot change them
 
@@ -726,6 +780,57 @@ pub fn price(ctx: Ctx<Ask>, amount: u64) -> Result<u64, ProgramError> {
   its place.
 - An account this program holds goes through `lend` or `lend_mut`:
   `ctx.accounts.ledger.lend(|ledger, _| desk::cpi::Quote { book: ledger, amount }.invoke())?`
+
+### Calling a program written with Anchor
+
+The file can be the program's Anchor IDL. Nothing else changes:
+
+```rust
+hopper::declare_program!(gate, "idl/gate.json");
+```
+
+```rust
+#[instruction(0)]
+pub fn price(ctx: Ctx<Through>, amount: u64, floor: u64) -> Result<u64, ProgramError> {
+    gate::cpi::QuotePrice {
+        lane: ctx.accounts.lane.as_account(),
+        amount,
+        floor,
+    }
+    .invoke()
+}
+```
+
+The IDL's `address` is the `id`, so `invoke()` and `gate::Id` are there
+without one. Both IDL generations are read: the one Anchor 0.30 introduced,
+and the older one with `isMut` and `isSigner`, whose discriminators are
+derived from the instruction names.
+
+- Anchor encodes arguments with Borsh. For a value of fixed size that is
+  its little-endian bytes, and the call writes it: integers, `bool`,
+  `pubkey`, arrays of those.
+- A struct argument made of such values is one argument for each field,
+  named `<argument>_<field>`: `params: SwapParams { amount_in, limit }` is
+  `params_amount_in` and `params_limit`. An enum whose variants carry
+  nothing is its variant index, a `u8`.
+- A group of accounts is passed in place, each named `<group>_<account>`.
+- A string, a vector or an option has a length that depends on its value.
+  An instruction with one gets a call with its accounts and
+  `invoke_with_data(data)`. You encode the data, starting with
+  `gate::<NAME>_DISCRIMINATOR`, and the call refuses data that starts with
+  anything else:
+
+```rust
+let mut data = [0u8; 8 + 4 + MAX_LABEL];
+let end = 12 + text.len();
+data[..8].copy_from_slice(&gate::LABEL_LEN_DISCRIMINATOR);
+data[8..12].copy_from_slice(&(text.len() as u32).to_le_bytes());
+data[12..end].copy_from_slice(text);
+gate::cpi::LabelLen { lane }.invoke_with_data(&data[..end])
+```
+
+`<NAME>_DISCRIMINATOR` is generated for every instruction, of a Hopper
+manifest too.
 
 ### Calling one program several times
 

@@ -2033,7 +2033,29 @@ fn handler_invocation_form(
             })
         }};
     }
+    // Where every argument has a fixed size, the whole length is tested
+    // once, up front. The decoder below then reads from data whose length
+    // is a known constant, and the compiler drops its per-argument tests.
+    // The sizes are the decoders' own constants, so a type alias or a user
+    // layout counts as what it decodes to, and one argument without a
+    // fixed size makes the list `None` and the test disappear.
+    //
+    // The length is a constant item, so it is computed when the program
+    // compiles whatever the number of arguments. Left to the optimizer, the
+    // sum folds for a handful of arguments and stays a loop for sixty.
+    let arg_types = &handler.arg_types;
     quote! {{
+        const __HOPPER_ARGS_LEN: ::core::option::Option<usize> =
+            ::hopper::__macro_support::exact_args_len(&[
+                #( ::hopper::__macro_support::fixed_arg_len::<#arg_types>() ),*
+            ]);
+        if let ::core::option::Option::Some(__hopper_args_len) = __HOPPER_ARGS_LEN {
+            if data.len() != #disc_len + __hopper_args_len {
+                return ::core::result::Result::Err(
+                    ::hopper::__runtime::ProgramError::InvalidInstructionData,
+                );
+            }
+        }
         let mut __hopper_decoder = ::hopper::__macro_support::Decoder::new(&data[#disc_len..]);
         #(#decode_stmts)*
         __hopper_decoder.finish()?;
