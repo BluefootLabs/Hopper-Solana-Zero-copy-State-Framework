@@ -10516,10 +10516,7 @@ fn is_sibling_address_seed(seed: &Expr, fields: &[ContextField]) -> bool {
     let Expr::MethodCall(address) = &*bytes.receiver else {
         return false;
     };
-    if address.method != "address"
-        || address.turbofish.is_some()
-        || !address.args.is_empty()
-    {
+    if address.method != "address" || address.turbofish.is_some() || !address.args.is_empty() {
         return false;
     }
     let Expr::Path(path) = &*address.receiver else {
@@ -10529,7 +10526,9 @@ fn is_sibling_address_seed(seed: &Expr, fields: &[ContextField]) -> bool {
         return false;
     }
     path.path.get_ident().is_some_and(|name| {
-        fields.iter().any(|field| !field.attr.composite && &field.name == name)
+        fields
+            .iter()
+            .any(|field| !field.attr.composite && &field.name == name)
     })
 }
 
@@ -14460,7 +14459,10 @@ mod stored_seeds_tests {
             validator.contains("SEED_PARTS . is_empty ()"),
             "{validator}"
         );
-        assert!(validator.contains("check_stored_address_set"), "{validator}");
+        assert!(
+            validator.contains("check_stored_address_set"),
+            "{validator}"
+        );
         assert!(validator.contains("verify_pda_address"), "{validator}");
     }
 
@@ -14698,7 +14700,10 @@ mod stored_seeds_tests {
             }
         });
         let validator = function(&s, "__hopper_validate_member_and_bump");
-        assert!(validator.contains("check_stored_address_pair"), "{validator}");
+        assert!(
+            validator.contains("check_stored_address_pair"),
+            "{validator}"
+        );
         assert!(
             !validator.contains("check_stored_seed ::")
                 && !validator.contains("stored_seed_bump ::")
@@ -14716,8 +14721,13 @@ mod stored_seeds_tests {
             }
         });
         let validator = function(&optional, "__hopper_validate_member_and_bump");
-        let presence = validator.find("__hopper_optional . address () != ctx . program_id ()").unwrap();
-        assert!(validator.find("check_stored_address_pair").unwrap() > presence, "{validator}");
+        let presence = validator
+            .find("__hopper_optional . address () != ctx . program_id ()")
+            .unwrap();
+        assert!(
+            validator.find("check_stored_address_pair").unwrap() > presence,
+            "{validator}"
+        );
         assert!(validator.contains("Option :: None"), "{validator}");
     }
 
@@ -14761,8 +14771,14 @@ mod stored_seeds_tests {
             }
         });
         let validator = function(&s, "__hopper_validate_member_and_bump");
-        assert!(!validator.contains("check_stored_address_pair"), "{validator}");
-        assert!(!validator.contains("check_stored_address_set"), "{validator}");
+        assert!(
+            !validator.contains("check_stored_address_pair"),
+            "{validator}"
+        );
+        assert!(
+            !validator.contains("check_stored_address_set"),
+            "{validator}"
+        );
         assert!(validator.contains("check_stored_seed"), "{validator}");
         assert!(validator.contains("stored_seed_bump"), "{validator}");
     }

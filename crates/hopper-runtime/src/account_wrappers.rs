@@ -2070,9 +2070,7 @@ mod resolver_tests {
 
     #[test]
     fn system_transfer_requires_only_lamport_permission() {
-        use crate::write_policy::{
-            install_lamport_gate, write_policy_violation, WritePolicy,
-        };
+        use crate::write_policy::{install_lamport_gate, write_policy_violation, WritePolicy};
 
         let (_backing, account) = stamped_vault(1);
         let (_source_backing, source) =
@@ -2121,7 +2119,10 @@ mod resolver_tests {
             );
         }
         drop(held);
-        assert_eq!(views[1].load::<VaultV1>().unwrap().balance, 91u64.to_le_bytes());
+        assert_eq!(
+            views[1].load::<VaultV1>().unwrap().balance,
+            91u64.to_le_bytes()
+        );
     }
 
     #[test]

@@ -1634,9 +1634,7 @@ impl AccountExpectation {
                     if data.len() < crate::account::HEADER_LEN {
                         return AccountCheck::TooSmall;
                     }
-                    if u16::from(data[1]) != self.version
-                        || data[4..12] != self.layout_id
-                    {
+                    if u16::from(data[1]) != self.version || data[4..12] != self.layout_id {
                         return AccountCheck::FingerprintMismatch;
                     }
                 } else if self.flags & ENTRY_FLAG_COMPACT != 0

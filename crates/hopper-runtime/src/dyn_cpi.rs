@@ -29,10 +29,7 @@ use core::mem::MaybeUninit;
 
 use crate::instruction::{InstructionAccount, InstructionView, Signer};
 use crate::{
-    account::AccountView,
-    address::Address,
-    context::same_record,
-    error::ProgramError,
+    account::AccountView, address::Address, context::same_record, error::ProgramError,
     result::ProgramResult,
 };
 
@@ -997,8 +994,7 @@ mod tests {
                         for bits in 0..64u8 {
                             let mut call: DynCpi<3, 4> = DynCpi::new(&program);
                             let mut metas = std::vec::Vec::new();
-                            let mut infos: std::vec::Vec<&AccountView<'_>> =
-                                std::vec::Vec::new();
+                            let mut infos: std::vec::Vec<&AccountView<'_>> = std::vec::Vec::new();
                             for (position, index) in [a, b, c].into_iter().enumerate() {
                                 let view = views[index];
                                 let writable = bits & (1 << (position * 2)) != 0;
@@ -1018,11 +1014,8 @@ mod tests {
                                 accounts: &metas,
                                 data: &[],
                             };
-                            let reference = crate::cpi::invoke_signed_deduped::<3>(
-                                &instruction,
-                                &infos,
-                                &[],
-                            );
+                            let reference =
+                                crate::cpi::invoke_signed_deduped::<3>(&instruction, &infos, &[]);
                             assert_eq!(
                                 call.invoke(),
                                 reference,

@@ -1419,18 +1419,30 @@ fn generated_cpi_selectors_require_optional_source_presence() {
     };
 
     let omitted = run(&base);
-    assert_eq!(omitted.program_result, Err(ProgramError::NotEnoughAccountKeys));
+    assert_eq!(
+        omitted.program_result,
+        Err(ProgramError::NotEnoughAccountKeys)
+    );
     assert_eq!(omitted.resulting_accounts, base);
 
     let filler = [base[0].clone(), base[1].clone(), absent_fixture()];
     let missing = run(&filler);
-    assert_eq!(missing.program_result, Err(ProgramError::NotEnoughAccountKeys));
+    assert_eq!(
+        missing.program_result,
+        Err(ProgramError::NotEnoughAccountKeys)
+    );
     assert_eq!(missing.resulting_accounts, filler);
 
     let present = [base[0].clone(), base[1].clone(), jar_fixture(0x53)];
     let accepted = run(&present);
     assert_eq!(accepted.program_result, Ok(()));
-    assert_eq!(accepted.resulting_accounts[0].lamports, present[0].lamports - 7);
+    assert_eq!(
+        accepted.resulting_accounts[0].lamports,
+        present[0].lamports - 7
+    );
     assert_eq!(accepted.resulting_accounts[1].lamports, present[1].lamports);
-    assert_eq!(accepted.resulting_accounts[2].lamports, present[2].lamports + 7);
+    assert_eq!(
+        accepted.resulting_accounts[2].lamports,
+        present[2].lamports + 7
+    );
 }

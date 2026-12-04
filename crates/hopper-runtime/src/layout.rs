@@ -531,11 +531,7 @@ fn stored_address_offset<T: LayoutContract>(index: usize) -> Result<usize, Progr
 }
 
 #[inline(always)]
-fn check_stored_address_at(
-    data: &[u8],
-    offset: usize,
-    expected: &[u8; 32],
-) -> ProgramResult {
+fn check_stored_address_at(data: &[u8], offset: usize, expected: &[u8; 32]) -> ProgramResult {
     let end = offset
         .checked_add(32)
         .ok_or(ProgramError::AccountDataTooSmall)?;
@@ -1374,6 +1370,7 @@ mod stored_seeds_tests {
         );
     }
 
+    #[derive(Clone, Copy)]
     struct AddressPair;
 
     impl crate::field_map::FieldMap for AddressPair {
@@ -1387,8 +1384,14 @@ mod stored_seeds_tests {
         const SIZE: usize = 81;
         const SEED_PARTS: &'static [SeedPart] = &[
             SeedPart::Fixed(b"pair"),
-            SeedPart::Stored { offset: 16, len: 32 },
-            SeedPart::Stored { offset: 48, len: 32 },
+            SeedPart::Stored {
+                offset: 16,
+                len: 32,
+            },
+            SeedPart::Stored {
+                offset: 48,
+                len: 32,
+            },
         ];
         const SEED_BLOCK: (usize, usize) = (16, 65);
     }
@@ -1415,8 +1418,7 @@ mod stored_seeds_tests {
         for len in 0..=data.len() {
             let mut host = Host::new(&data[..len]);
             let view = host.view();
-            let fused =
-                check_stored_address_pair::<AddressPair, 1, 2>(&view, &first, &second);
+            let fused = check_stored_address_pair::<AddressPair, 1, 2>(&view, &first, &second);
             assert_eq!(fused, separate_pair(&view, &first, &second), "len={len}");
             assert_eq!(
                 fused,
@@ -1487,6 +1489,7 @@ mod stored_seeds_tests {
         );
     }
 
+    #[derive(Clone, Copy)]
     struct AddressTriple;
 
     impl crate::field_map::FieldMap for AddressTriple {
@@ -1500,9 +1503,18 @@ mod stored_seeds_tests {
         const SIZE: usize = 113;
         const SEED_PARTS: &'static [SeedPart] = &[
             SeedPart::Fixed(b"triple"),
-            SeedPart::Stored { offset: 16, len: 32 },
-            SeedPart::Stored { offset: 48, len: 32 },
-            SeedPart::Stored { offset: 80, len: 32 },
+            SeedPart::Stored {
+                offset: 16,
+                len: 32,
+            },
+            SeedPart::Stored {
+                offset: 48,
+                len: 32,
+            },
+            SeedPart::Stored {
+                offset: 80,
+                len: 32,
+            },
         ];
         const SEED_BLOCK: (usize, usize) = (16, 97);
     }
@@ -1526,7 +1538,9 @@ mod stored_seeds_tests {
             })();
             assert_eq!(
                 check_stored_address_set::<AddressTriple, 3>(
-                    &view, [1, 2, 3], [&keys[0], &keys[1], &keys[2]],
+                    &view,
+                    [1, 2, 3],
+                    [&keys[0], &keys[1], &keys[2]],
                 ),
                 reference
             );

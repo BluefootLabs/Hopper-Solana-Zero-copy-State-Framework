@@ -12,7 +12,7 @@ Four routers run the same routes against the same called program:
 
 - `router`: Hopper, relaying with `cpi::forward`.
 - `router` with `--features builder-relay`: Hopper, relaying with `DynCpi`,
-  the builder a leg used before `cpi::forward`.
+  the builder for an instruction a program assembles itself.
 - `reference`: Pinocchio 0.11.2, the tightest relay its safe call allows.
   One meta per account in an uninitialized array, the accounts passed as
   the slice they arrived in, the bytes borrowed.
@@ -29,14 +29,14 @@ leg, so legs after the first carry one repeated account.
 
 ## Results
 
-sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15, measured 2026-12-03.
+sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15, measured 2026-12-04.
 
 | Router | Bytes | 1 leg of 8 | 6 legs of 8 | 3 legs of 16 | One more leg | Eight more accounts |
 |---|---:|---:|---:|---:|---:|---:|
 | Hopper, `cpi::forward` | 3,096 | 1,591 | 9,471 | 6,339 | 1,576 | 532 |
 | Pinocchio | 4,608 | 1,715 | 10,099 | 6,979 | 1,676 | 637 |
+| Hopper, `DynCpi` | 4,936 | 2,609 | 15,574 | 15,007 | 2,593 | 2,404 |
 | Pinocchio, fixed arrays | 5,224 | 2,774 | 16,458 | 10,026 | 2,736 | 593 |
-| Hopper, `DynCpi` | 5,672 | 3,494 | 20,884 | 22,744 | 3,478 | 4,098 |
 
 Compute units for the whole instruction. "One more leg" is the difference
 between six legs and one, divided by five. "Eight more accounts" is the
@@ -54,8 +54,10 @@ the call, which is most of a leg. What differs is the router's own work:
   eight-account leg and clears 512 bytes for eight bytes of data. That is
   1,160 CU a leg more than `cpi::forward`.
 - `DynCpi` keeps one account record per address and refuses two writable
-  metas for one account. Both are pairwise scans, so its cost grows with
-  the square of the leg: a sixteen-account leg costs about 7,500 CU.
+  metas for one account. To do that it compares every account it is
+  given with the ones before it, so its cost grows faster than the leg:
+  one leg of sixteen costs 5,013 CU where `cpi::forward` costs 2,123.
+  The next section is what it cost before it kept what it found.
 
 A relay is a small part of a real route. A swap inside a concentrated
 liquidity pool costs tens of thousands of compute units, and how many hops
@@ -96,39 +98,70 @@ The Pinocchio router is a standalone crate with its own lockfile, outside
 the Hopper workspace. It was written for this measurement and uses the same
 release profile as the workspace.
 
-## Indexed dynamic builder regression
+## The builder, before and after
 
-The dynamic builder retains its meta-to-info correspondence and its
-duplicate-writable result as accounts are inserted. The two privilege bits
-and the representative index occupy one packed word per meta. It still
-deduplicates the account list by pubkey, and checks current privileges,
-borrow state and delegation permission at every invocation.
+`DynCpi` used to search addresses three times for every call: as each
+account was pushed, again to refuse two writable metas for one account,
+and again to match every meta to its account record. It now answers all
+three when the account is pushed and keeps the answers in one 16-bit word
+per account. A call checks privileges, borrows and the write policy, and
+searches nothing. On chain it tells two accounts apart by their loader
+record, which one pointer comparison settles.
 
-Compare two builds of the same `builder-relay` router: the baseline at
-`ec9d5210ee659a8bed57de2c8a8acfd6627ed79d`, and the indexed builder. Use
-the same SBF architecture, platform tools, release settings and callee.
+| `builder-relay` router | Bytes | 1 leg of 8 | 6 legs of 8 | 1 leg of 16 | 3 legs of 16 | 1 leg of 32 |
+|---|---:|---:|---:|---:|---:|---:|
+| `ec9d5210ee65`: three searches a call | 5,672 | 3,494 | 20,884 | 7,592 | 22,744 | 21,112 |
+| `5c617851620d`: answers kept at insertion | 5,008 | 2,884 | 17,224 | 5,624 | 16,840 | 14,172 |
+| `74b77ec7def0`: one packed word per account | 4,680 | 2,732 | 16,312 | 5,264 | 15,760 | 13,204 |
+| Now: the caller's own list when nothing repeats | 4,936 | 2,609 | 15,574 | 5,013 | 15,007 | 12,697 |
+
+Each row is the same router source built at the commit named. The last
+step costs bytes: the router is 256 bytes larger than at `74b77ec7def0`,
+because the path that builds a deduplicated list stays for the routes
+that need it. It buys 123 compute units on an eight-account leg.
 
 ```powershell
 git worktree add --detach ../hopper-cpi-baseline ec9d5210ee659a8bed57de2c8a8acfd6627ed79d
 cargo build-sbf --manifest-path ../hopper-cpi-baseline/bench/route-legs/router/Cargo.toml --arch v3 --sbf-out-dir "$PWD/target/hopper/route-legs/baseline" --features builder-relay -- --locked
 $env:HOPPER_DYN_CPI_BASELINE_SBF = 'target/hopper/route-legs/baseline/hopper_route_legs_router.so'
-cargo test -p hopper-framework-verifier --test indexed_dyn_cpi_sbf --locked -- --ignored --nocapture
+cargo test -p hopper-framework-verifier --test indexed_dyn_cpi_sbf --locked indexed_builder -- --ignored --nocapture
 ```
 
-Set `HOPPER_ROUTE_BUILDER_SBF` and `HOPPER_ROUTE_CALLED_SBF` using the
-current-source builds above. The verifier compares complete resulting
-account snapshots and successful and rejected invocations, including
-repeated read-only accounts and duplicate writable metas. Its performance
-gates require lower compute consumption and a smaller router ELF.
+`HOPPER_ROUTE_BUILDER_SBF` and `HOPPER_ROUTE_CALLED_SBF` are the builds
+from the block above. The other two rows have a test each, with the
+baseline built the same way at its commit and named by
+`HOPPER_CPI_PACKED_BASELINE_SBF` or `HOPPER_CPI_INFO_REUSE_BASELINE_SBF`.
+Every test compares whole account snapshots for accepted and refused
+routes, a read-only account listed twice among them, and two writable
+metas for one account, which both builds must refuse.
 
-## Reusable account topology
+## One account list, several calls
 
-The repeat and prepared variants resolve the same account list once and
-invoke one callee repeatedly with different borrowed eight-byte payloads.
-The first uses `DynCpi::invoke_with_data`, rebuilding native metadata
-each time. The second uses `with_prepared`, retaining the immutable
-metadata while checking current privileges, borrows and write policy on
-every call. Both reconstruct ABI account records before invoking.
+The repeat and prepared variants resolve the same accounts once and call
+one program several times with a different eight-byte payload each time.
+`repeat-relay` calls `DynCpi::invoke_with_data`, which builds the metas on
+every call. `prepared-relay` calls `with_prepared`, which builds them once.
+Both check privileges, borrows and the write policy on every call, and
+both build fresh account records, so a length the called program changed
+is the length the next call passes.
+
+| Calls x accounts | `invoke_with_data` | `with_prepared` |
+|---|---:|---:|
+| 1 x 8 | 2,540 | 2,706 |
+| 6 x 8 | 10,430 | 10,156 |
+| 12 x 8 | 19,898 | 19,096 |
+| 1 x 16 | 4,868 | 5,146 |
+| 6 x 16 | 15,458 | 14,896 |
+| 12 x 16 | 28,166 | 26,596 |
+| 1 x 32 | 12,208 | 12,710 |
+| 6 x 32 | 28,178 | 27,040 |
+| 12 x 32 | 47,342 | 44,236 |
+
+Preparing costs 166 compute units up front at eight accounts and saves
+about 90 on every call after the first, so it pays from the third call.
+At thirty-two accounts it costs 502 and saves about 330 a call. One call
+is cheaper without it. The prepared router is 5,592 bytes against 4,528:
+1,064 bytes for the second pass and the closure.
 
 ```powershell
 $out = 'target/hopper/route-legs'
@@ -139,23 +172,26 @@ $env:HOPPER_REPEAT_CPI_SBF = "$out/repeat/hopper_route_legs_router.so"
 $env:HOPPER_PREPARED_CPI_SBF = "$out/prepared/hopper_route_legs_router.so"
 $env:HOPPER_GROWING_CALLED_SBF = "$out/growing/hopper_route_legs_venue.so"
 $env:HOPPER_ROUTE_CALLED_SBF = "$out/venue/hopper_route_legs_venue.so"
-cargo test -p hopper-framework-verifier --test prepared_cpi_sbf --locked -- --ignored --nocapture
+cargo test -p hopper-framework-verifier --test prepared_cpi_sbf --locked prepared_ -- --ignored --nocapture
 ```
 
-The verifier compares whole account snapshots, checks repeated read-only
-roles and duplicate writable refusals, and verifies failure parity after
-an earlier successful invocation. It measures one, six and twelve calls
-with eight, sixteen and thirty-two accounts. The repeated workloads must
-consume fewer units and the prepared router must not grow in ELF size.
-The growing-callee test checks that each successive invocation receives
-the current account length and that all appended bytes persist.
+The suite compares whole account snapshots between the two routers,
+including a read-only account listed twice, two writable metas for one
+account, and a second call that fails after the first succeeded. It
+requires the prepared router to cost less whenever there is more than one
+call and to be at most 1,200 bytes larger. The `grow-on-call` venue
+appends eight bytes to its tally on every call. Six calls through either
+router must leave all six appended, which they only do if each call
+passes the length the one before it left.
 
-## Named context selectors
+## Named selectors
 
-The two context-plan variants validate the same composite context and
-prepare the same eight ordered CPI roles. One declares the roles by name
-through `Route::CPI_SLOTS`; the other declares the equivalent numeric
-indices. Both require the final optional source to be present.
+The two context-plan variants bind the same composite context and prepare
+the same eight roles. `context-plan` names them through
+`Route::CPI_SLOTS`. `context-plan-indices` writes the same slots as
+numbers. Both routers are 7,632 bytes and cost the same: 2,614 compute
+units for one call, 10,064 for six and 19,004 for twelve. The names
+compile away.
 
 ```powershell
 $out = 'target/hopper/route-legs'
@@ -167,6 +203,24 @@ $env:HOPPER_ROUTE_CALLED_SBF = "$out/venue/hopper_route_legs_venue.so"
 cargo test -p hopper-framework-verifier --test prepared_cpi_sbf --locked named_context_plans_match_explicit_indices -- --ignored --nocapture
 ```
 
-The comparison requires equal CU and ELF size, identical successful
-account effects, and matching refusal behavior for missing optional
-sources, mutable aliases and missing signatures.
+The test requires equal compute, equal size and the same resulting
+accounts, and the same refusal from both for a missing optional account,
+one account in two writable roles and a missing signature.
+
+## A repeated writable account, on purpose
+
+`alias-relay` prepares with `with_prepared_allow_aliases`, for a called
+program whose contract takes one writable account in two positions. The
+`check-alias` venue requires exactly that: its third account must be the
+tally again, writable. The strict router refuses that route before the
+first call. The alias router makes six calls for 10,339 compute units.
+Given a route without the repeat, the venue refuses it.
+
+```powershell
+$out = 'target/hopper/route-legs'
+cargo build-sbf --manifest-path bench/route-legs/router/Cargo.toml --arch v3 --sbf-out-dir $out/alias -- --locked --features alias-relay
+cargo build-sbf --manifest-path bench/route-legs/venue/Cargo.toml --arch v3 --sbf-out-dir $out/alias-venue -- --locked --features check-alias
+$env:HOPPER_ALIAS_CPI_SBF = "$out/alias/hopper_route_legs_router.so"
+$env:HOPPER_ALIAS_CALLED_SBF = "$out/alias-venue/hopper_route_legs_venue.so"
+cargo test -p hopper-framework-verifier --test prepared_cpi_sbf --locked intentional_writable_aliases -- --ignored --nocapture
+```

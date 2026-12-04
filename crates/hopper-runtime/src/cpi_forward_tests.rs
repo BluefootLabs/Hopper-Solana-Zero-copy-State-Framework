@@ -236,11 +236,15 @@ fn constant_plan_does_not_confuse_distinct_slots_with_distinct_keys() {
         CpiPlan::new([CpiRole::new(0, true, true), CpiRole::new(1, true, false)]);
     let set = accounts(&[(1, 100, true, true), (1, 100, true, true)]);
     assert_eq!(
-        PLAN.with_bound(&SYSTEM, &set.views, |_| panic!("aliased plan reached closure")),
+        PLAN.with_bound(&SYSTEM, &set.views, |_| panic!(
+            "aliased plan reached closure"
+        )),
         Err::<(), _>(ProgramError::AccountBorrowFailed)
     );
     assert_eq!(
-        PLAN.with_bound(&SYSTEM, &set.views[..1], |_| panic!("missing slot reached closure")),
+        PLAN.with_bound(&SYSTEM, &set.views[..1], |_| panic!(
+            "missing slot reached closure"
+        )),
         Err::<(), _>(ProgramError::NotEnoughAccountKeys)
     );
 }
@@ -256,7 +260,8 @@ fn borrowed_payload_does_not_replace_the_builder_buffer() {
     call.push_data(&transfer(2)).unwrap();
 
     call.invoke_with_data(&transfer(10)).unwrap();
-    call.with_prepared(|prepared| prepared.invoke(&transfer(5))).unwrap();
+    call.with_prepared(|prepared| prepared.invoke(&transfer(5)))
+        .unwrap();
     assert_eq!(call.data(), &transfer(2));
     call.invoke().unwrap();
     assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (83, 37));
@@ -267,10 +272,7 @@ fn prepared_plan_rechecks_a_gate_installed_after_binding() {
     use crate::dyn_cpi::{CpiPlan, CpiRole};
     use crate::write_policy::{try_install_ambient_gate_with_args, WritePolicy, WriteRange};
 
-    static POLICY: WritePolicy = WritePolicy::with_lamports(
-        &[WriteRange::whole_account(0)],
-        &[0],
-    );
+    static POLICY: WritePolicy = WritePolicy::with_lamports(&[WriteRange::whole_account(0)], &[0]);
     const PLAN: CpiPlan<2> =
         CpiPlan::new([CpiRole::new(0, true, true), CpiRole::new(1, true, false)]);
     let set = accounts(&[(1, 100, true, true), (2, 20, false, true)]);
@@ -278,7 +280,10 @@ fn prepared_plan_rechecks_a_gate_installed_after_binding() {
         {
             let _gate = try_install_ambient_gate_with_args(&set.views, &POLICY, &[])?;
             assert!(call.invoke(&transfer(10)).is_err());
-            assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (100, 20));
+            assert_eq!(
+                (set.views[0].lamports(), set.views[1].lamports()),
+                (100, 20)
+            );
         }
         call.invoke(&transfer(10))
     })
@@ -326,7 +331,12 @@ fn reusable_and_forwarded_calls_keep_full_delegation_under_transfer_effect_polic
                 denied
             );
             assert_eq!((from.lamports(), to.lamports()), (93, 27));
-            crate::system::Transfer { from, to, lamports: 7 }.invoke()?;
+            crate::system::Transfer {
+                from,
+                to,
+                lamports: 7,
+            }
+            .invoke()?;
             assert_eq!((from.lamports(), to.lamports()), (86, 34));
         }
 
@@ -357,7 +367,10 @@ fn explicit_writable_aliases_preserve_order_and_live_checks() {
     dynamic.push_account(to, true, false).unwrap();
     dynamic.push_account(from, true, false).unwrap();
 
-    assert_eq!(dynamic.invoke_with_data(&data), Err(ProgramError::AccountBorrowFailed));
+    assert_eq!(
+        dynamic.invoke_with_data(&data),
+        Err(ProgramError::AccountBorrowFailed)
+    );
     assert_eq!(
         dynamic.with_prepared(|_| Ok(())),
         Err(ProgramError::AccountBorrowFailed)
@@ -367,7 +380,9 @@ fn explicit_writable_aliases_preserve_order_and_live_checks() {
         Err(ProgramError::AccountBorrowFailed)
     );
 
-    dynamic.invoke_signed_with_data_allow_aliases(&data, &[]).unwrap();
+    dynamic
+        .invoke_signed_with_data_allow_aliases(&data, &[])
+        .unwrap();
     PLAN.with_bound_allow_aliases(&SYSTEM, &set.views, |call| {
         assert_eq!(call.account_count(), 3);
         assert_eq!(call.info_count(), 2);
@@ -408,5 +423,8 @@ fn explicit_aliases_do_not_grant_delegation() {
         dynamic.with_prepared_allow_aliases(|call| call.invoke(&data)),
         Err(write_policy_violation(0))
     );
-    assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (100, 20));
+    assert_eq!(
+        (set.views[0].lamports(), set.views[1].lamports()),
+        (100, 20)
+    );
 }

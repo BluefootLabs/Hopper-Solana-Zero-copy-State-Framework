@@ -41,7 +41,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
   or a smart wallet makes. `cpi::forward_with_flags` chooses the privileges
   per account and takes signer seeds. Measured on sBPF v3, an eight-account
   leg costs 1,576 CU against 1,676 for the tightest Pinocchio relay, 2,736
-  for a Pinocchio relay with fixed 48-entry arrays and 3,478 for `DynCpi`,
+  for a Pinocchio relay with fixed 48-entry arrays and 2,593 for `DynCpi`,
   and the router binary is 3,096 bytes against 4,608. The fixtures and the
   Pinocchio router are in `bench/route-legs`.
 - `transfer_lamports` and the generated `close` ask the lamport gate once
@@ -52,11 +52,39 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 - Hopper programs for pina's SOL vault and multisig treasury cases are in
   `bench/framework-comparison/programs`, with the measurements next to the
   published rows in `BENCHMARKS.md`.
+- `DynCpi` resolves an account once, when it is pushed. It keeps which
+  account record each meta names and whether two writable metas name one
+  account, so a call no longer searches addresses. An eight-account leg
+  went from 3,494 to 2,609 compute units, a thirty-two-account leg from
+  21,112 to 12,697, and the router from 5,672 to 4,936 bytes.
+  `invoke_with_data` and `invoke_signed_with_data` send borrowed bytes
+  over the accounts already pushed.
+- `CpiPlan` declares the accounts of a call as a `const`, and every
+  `#[derive(Accounts)]` context has a `CPI_SLOTS` constant that names
+  them. `with_cpi_plan` on the bound context and `DynCpi::with_prepared`
+  resolve the accounts once and invoke any number of times with
+  different bytes. Privileges, borrows and the write policy are checked
+  on every call. Preparing costs 166 compute units at eight accounts and
+  saves about 90 a call after the first, and adds 1,064 bytes. The names
+  cost nothing: a plan written with slot numbers is the same size and
+  the same compute. The `_allow_aliases` forms are for a called program
+  whose contract takes one writable account in two positions.
+- `StateMut::receive_system_transfer` credits a held account through the
+  System program without `lend_mut`. A System transfer cannot change the
+  account's bytes, owner or length, so the layout is not checked again.
+  A deposit into the benchmark SOL vault went from 1,317 to 1,267 compute
+  units and the binary from 9,656 to 9,288 bytes, the smallest in the
+  published vault table.
+- Under `strict_writes` with `lamports(...)`, `system::Transfer` needs
+  lamport permission on both accounts and no longer a whole-account data
+  grant. Every other writable CPI still needs both.
 - `hopper_core::manifest::DescriptorGroup` checks an ordered set of
   account descriptors as one unit and gives the set one fingerprint and one
   loaded-data budget. `AccountDescriptor::expect_owned_by` gives a client an
   `AccountExpectation` that tests owner, size, discriminator and
-  fingerprint before it decodes. `hopper_schema::codama::DescriptorGroupJson`
+  fingerprint before it decodes, and then the fetched account's own
+  header: its version and layout id, or its exact size for a compact
+  layout without a tail. `hopper_schema::codama::DescriptorGroupJson`
   writes a group as JSON.
 - `init` and `init_if_needed` create the account when the context binds, before the handler runs, the way Anchor does. That holds for `#[program]` dispatch and for a hand-written call to `bind`. `ctx.init_<field>()` still compiles, does nothing and is deprecated, so the compiler points at every call to delete. `manual` on a field, or `manual_lifecycle` on the context, keeps the creation in the handler behind `ctx.init_<field>()`. `init_<field>_with(..)` writes the first values as before. Every `init` field refuses an account that already holds data with `AccountAlreadyInitialized` before its address is checked, and a context's `validate` hook runs after the creation. `hopper_init!` called by hand refuses such an account itself, as in 0.5. On the benchmark counters this costs nothing: the same compute units and the same or fewer bytes.
 - A layout can be a plain struct. `#[account(seeds = [SEED, authority: Address])] pub struct Counter { pub count: u64 }` compiles: without a `#[repr(..)]` the state macro adds `#[repr(C)]`, `Clone` and `Copy`, and keeps `u16` to `u128`, `i16` to `i128` and `bool`, in fields and in stored seeds, as their alignment-1 wire types. The fingerprint and the manifest are the ones the written-out layout has. A struct that writes its own `#[repr(..)]` is taken as written.

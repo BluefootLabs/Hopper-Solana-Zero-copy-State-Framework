@@ -239,7 +239,9 @@ mod treasury_program {
             .checked_add_assign(amount)?;
 
         let depositor = ctx.accounts.depositor.as_account();
-        ctx.accounts.treasury.receive_system_transfer(depositor, amount)
+        ctx.accounts
+            .treasury
+            .receive_system_transfer(depositor, amount)
     }
 
     #[instruction(4)]

@@ -8,8 +8,12 @@ pub fn process_instruction<'info>(
     accounts: &'info [AccountView<'info>],
     data: &[u8],
 ) -> ProgramResult {
-    let (called, run) = accounts.split_first().ok_or(ProgramError::NotEnoughAccountKeys)?;
-    let (&count, payloads) = data.split_first().ok_or(ProgramError::InvalidInstructionData)?;
+    let (called, run) = accounts
+        .split_first()
+        .ok_or(ProgramError::NotEnoughAccountKeys)?;
+    let (&count, payloads) = data
+        .split_first()
+        .ok_or(ProgramError::InvalidInstructionData)?;
     if payloads.len() != count as usize * 8 {
         return Err(ProgramError::InvalidInstructionData);
     }

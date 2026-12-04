@@ -109,7 +109,9 @@ mod vault_program {
         ctx.accounts.vault.deposits.checked_add_assign(1)?;
 
         let authority = ctx.accounts.authority.as_account();
-        ctx.accounts.vault.receive_system_transfer(authority, amount)
+        ctx.accounts
+            .vault
+            .receive_system_transfer(authority, amount)
     }
 
     #[instruction(2)]
