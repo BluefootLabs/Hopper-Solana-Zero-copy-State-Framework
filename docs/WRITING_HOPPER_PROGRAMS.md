@@ -727,6 +727,47 @@ pub fn price(ctx: Ctx<Ask>, amount: u64) -> Result<u64, ProgramError> {
 - An account this program holds goes through `lend` or `lend_mut`:
   `ctx.accounts.ledger.lend(|ledger, _| desk::cpi::Quote { book: ledger, amount }.invoke())?`
 
+### Reusing CPI account topology
+
+Every generated account context exposes `CPI_SLOTS`, a constant tree
+of source selectors. Composite members use their flattened slot
+offsets; the order of roles in a plan is the order expected by the
+called program, not necessarily the caller's account order.
+
+```rust
+use hopper::cpi::CpiPlan;
+
+const SETTLE: CpiPlan<2> = CpiPlan::new([
+    Settle::CPI_SLOTS.vault.writable(),
+    Settle::CPI_SLOTS.authority.signer(),
+]);
+
+// Inside a handler with Ctx<Settle>:
+ctx.with_cpi_plan(target_program, &SETTLE, |call| {
+    call.invoke(first_payload)?;
+    call.invoke(second_payload)
+})?;
+```
+
+The plan binds to the declared account range of that context. When
+called on an inner bound context, use selectors from the inner context
+type; an outer plan uses the outer type's flattened selector tree.
+The plan does not carry a context type, so the caller must pair it
+with the context for which it was declared.
+
+Optional source selectors require the account to be present. Both
+omission and the caller's program-ID placeholder are rejected. A
+callee's optional account convention is a separate concern and is
+not inferred from the caller's optional roles.
+
+The selected CPI privileges are explicit. Neither a named selector
+nor a prepared plan grants additional privileges, releases held state,
+or bypasses write-policy checks. Live privileges and borrows are
+checked on each invocation, and native account records are rebuilt
+with the current account lengths. Use the existing lending APIs when
+working with held state. Raw CPI construction and remaining-account
+forwarding remain available for dynamic account selection.
+
 ### Relaying an instruction
 
 A router leg, a multisig execute and a smart wallet all make the same call:
