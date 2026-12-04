@@ -69,7 +69,10 @@ struct Treasury {
 
 impl Treasury {
     fn new() -> Self {
-        let var = "HOPPER_TREASURY_FIXTURE_SBF";
+        Self::from_env("HOPPER_TREASURY_FIXTURE_SBF")
+    }
+
+    fn from_env(var: &str) -> Self {
         let elf =
             std::fs::read(std::env::var(var).unwrap_or_else(|_| panic!("set {var}"))).unwrap();
         let mut svm = Mollusk::default();
@@ -568,5 +571,60 @@ fn clone(flow: &Flow) -> Flow {
         member_one: flow.member_one.clone(),
         member_two: flow.member_two.clone(),
         proposal: flow.proposal.clone(),
+    }
+}
+
+#[test]
+#[ignore = "requires HOPPER_TREASURY_BASELINE_SBF and HOPPER_TREASURY_FIXTURE_SBF"]
+fn held_transfer_reduces_treasury_deposit_cost_with_flow_parity() {
+    let old = Treasury::from_env("HOPPER_TREASURY_BASELINE_SBF");
+    let new = Treasury::new();
+    let (before, old_steps) = run_to_approval(&old);
+    let (after, new_steps) = run_to_approval(&new);
+
+    assert_eq!(after.admin, before.admin);
+    assert_eq!(after.treasury, before.treasury);
+    assert_eq!(after.member_one, before.member_one);
+    assert_eq!(after.member_two, before.member_two);
+    assert_eq!(after.proposal, before.proposal);
+
+    let old_execute = execute(&old, &before);
+    let new_execute = execute(&new, &after);
+    assert_eq!(old_execute.raw_result, Ok(()));
+    assert_eq!(new_execute.raw_result, old_execute.raw_result);
+    assert_eq!(new_execute.resulting_accounts, old_execute.resulting_accounts);
+
+    assert_eq!(old_steps.len(), new_steps.len());
+    for ((old_name, old_cu), (new_name, new_cu)) in old_steps.iter().zip(&new_steps) {
+        assert_eq!(old_name, new_name);
+        println!("treasury {old_name}: {old_cu} -> {new_cu} CU");
+        if *old_name == "deposit" {
+            assert!(new_cu < old_cu, "held transfer must reduce deposit compute");
+        }
+    }
+    println!("treasury ELF: {} -> {} B", old.elf_len, new.elf_len);
+    assert!(new.elf_len <= old.elf_len);
+
+    // A refused deposit may not leave the recorded deposit counter
+    // incremented, even though the handler updates it before the CPI.
+    let mut deposit = vec![3];
+    deposit.extend_from_slice(&1_000_000u64.to_le_bytes());
+    for source in [wallet(0), Account::new(2_000_000, 1, &SYSTEM)] {
+        let call = |t: &Treasury| {
+            t.run(
+                &deposit,
+                &[
+                    (ADMIN, true, true, source.clone()),
+                    (t.treasury.0, false, true, before.treasury.clone()),
+                    t.system(),
+                ],
+            )
+        };
+        let a = call(&old);
+        let b = call(&new);
+        assert!(a.raw_result.is_err());
+        assert_eq!(b.raw_result, a.raw_result);
+        assert_eq!(b.resulting_accounts, a.resulting_accounts);
+        assert_eq!(account(&b, &new.treasury.0), before.treasury);
     }
 }
