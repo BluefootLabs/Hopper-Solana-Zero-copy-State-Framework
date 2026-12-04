@@ -24,6 +24,19 @@ pub fn process_instruction(
     data: &[u8],
 ) -> ProgramResult {
     let tally = accounts.first().ok_or(ProgramError::NotEnoughAccountKeys)?;
+    #[cfg(feature = "check-alias")]
+    let tally = {
+        let alias = accounts.get(2).ok_or(ProgramError::NotEnoughAccountKeys)?;
+        if alias.address() != tally.address() || !alias.is_writable() {
+            return Err(ProgramError::InvalidAccountData);
+        }
+        let held = tally.try_borrow()?;
+        if alias.check_borrow_mut().is_ok() {
+            return Err(ProgramError::InvalidAccountData);
+        }
+        drop(held);
+        alias
+    };
     let (amount, signer) = match data {
         [amount @ .., signer] if data.len() == 9 => (amount, Some(*signer)),
         amount => (amount, None),

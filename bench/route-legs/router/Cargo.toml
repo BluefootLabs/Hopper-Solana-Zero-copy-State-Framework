@@ -20,6 +20,7 @@ flagged-relay = []
 # Same topology and different borrowed payloads for each invocation.
 repeat-relay = []
 prepared-relay = ["repeat-relay"]
+alias-relay = ["prepared-relay"]
 context-plan = ["prepared-relay", "hopper/proc-macros"]
 context-plan-indices = ["context-plan"]
 
