@@ -213,7 +213,7 @@ pub mod cpi {
     pub use hopper_runtime::cpi::{
         invoke_signed_unchecked, invoke_signed_with_bounds, invoke_unchecked, invoke_with_bounds,
     };
-    pub use hopper_runtime::dyn_cpi::DynCpi;
+    pub use hopper_runtime::dyn_cpi::{CpiPlan, CpiRole, DynCpi, PreparedCpi};
     pub use hopper_runtime::return_data::{
         get_return_data, set_return_data, try_set_return_data, ReturnData, MAX_RETURN_DATA,
     };
