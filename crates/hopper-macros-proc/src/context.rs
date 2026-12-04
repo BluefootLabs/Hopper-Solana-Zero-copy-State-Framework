@@ -12,6 +12,7 @@
 use proc_macro2::TokenStream;
 mod address_recipes;
 mod alias_plan;
+mod cpi_slots;
 use quote::{format_ident, quote, quote_spanned, ToTokens};
 use syn::{
     parse::{Parse, ParseStream, Parser},
@@ -1189,6 +1190,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         };
         (offsets, total)
     };
+    let (cpi_slot_items, cpi_slot_spec_items, cpi_slot_bound_items) =
+        cpi_slots::generate(name, vis, &ctx_fields, &local_offsets, &account_count_expr)?;
+
     // Absolute runtime slot for the field at `ctx_fields` position `pos`
     // inside a `__HOPPER_BASE`-parametric scope (validators / accessors).
     let slot_abs = |pos: usize| -> TokenStream {
@@ -7439,6 +7443,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         #parametric_write_ranges_item
         #composed_write_ranges_items
         #schema_len_module_item
+        #cpi_slot_items
 
         // Single source of truth for the lamport permission
         // set (explicit `lamports(...)` + implied lifecycle roles).
@@ -7503,6 +7508,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 (#account_count_expr) - #trailing_optional_count;
             pub const RECEIPT_EXPECTED: bool = #receipt_expected;
             pub const MUTABLE_ACCOUNT_COUNT: usize = #mutable_account_count;
+
+            #cpi_slot_spec_items
 
             #alias_role_summary
             #cross_alias_validator
@@ -7852,6 +7859,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             #vis fn remaining_accounts_raw(&self) -> &[::hopper::prelude::AccountView<'_>] {
                 self.ctx.remaining_accounts(#account_count_expr)
             }
+
+            #cpi_slot_bound_items
 
             #gated_transfer_method
 
