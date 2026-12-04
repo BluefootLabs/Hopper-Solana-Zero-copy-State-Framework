@@ -460,7 +460,14 @@ impl CpiRole {
     /// Source account index.
     #[inline(always)]
     pub const fn slot(self) -> usize {
-        (self.0 >> 2) as usize
+        ((self.0 >> 2) & 0xff) as usize
+    }
+
+    /// An optional caller role must be present, rather than contain the
+    /// executing program's absent-account sentinel.
+    #[inline(always)]
+    pub const fn requires_presence(self) -> bool {
+        self.0 & (1 << 10) != 0
     }
 
     /// Whether this role requests write access.
@@ -473,6 +480,60 @@ impl CpiRole {
     #[inline(always)]
     pub const fn is_signer(self) -> bool {
         self.0 & 2 != 0
+    }
+}
+
+/// A named source slot generated from an account context.
+///
+/// The slot is relative to the context whose selector set contains it.
+/// Constructing a role does not grant privileges: the live CPI checks
+/// and the instruction's write policy still apply.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CpiSlot {
+    slot: usize,
+    optional: bool,
+}
+
+impl CpiSlot {
+    /// Construct a source selector. Generated contexts supply these from
+    /// their flattened account offsets.
+    #[doc(hidden)]
+    #[inline(always)]
+    pub const fn new(slot: usize, optional: bool) -> Self {
+        Self { slot, optional }
+    }
+
+    /// Select exact callee privileges. The source slot must fit the
+    /// transaction's eight-bit account-index space.
+    #[inline(always)]
+    pub const fn role(self, writable: bool, signer: bool) -> CpiRole {
+        assert!(self.slot <= u8::MAX as usize, "CPI role slot exceeds u8");
+        let role = CpiRole::new(self.slot as u8, writable, signer);
+        CpiRole(role.0 | ((self.optional as u16) << 10))
+    }
+
+    /// Pass this role read-only and unsigned.
+    #[inline(always)]
+    pub const fn readonly(self) -> CpiRole {
+        self.role(false, false)
+    }
+
+    /// Pass this role writable and unsigned.
+    #[inline(always)]
+    pub const fn writable(self) -> CpiRole {
+        self.role(true, false)
+    }
+
+    /// Pass this role read-only with a signature.
+    #[inline(always)]
+    pub const fn signer(self) -> CpiRole {
+        self.role(false, true)
+    }
+
+    /// Pass this role writable with a signature.
+    #[inline(always)]
+    pub const fn writable_signer(self) -> CpiRole {
+        self.role(true, true)
     }
 }
 
@@ -502,10 +563,37 @@ impl<const N: usize> CpiPlan<N> {
     /// Bind a plan to the caller's accounts and use it within a closure.
     /// Missing source slots and duplicate writable accounts are refused
     /// before the closure runs. Invocation checks live privileges and
-    /// borrow state each time.
+    /// borrow state each time. Roles requiring optional-source presence
+    /// must instead use `with_bound_for_caller` or a generated context.
     #[inline(never)]
     pub fn with_bound<'a, R>(
         &self,
+        program_id: &'a Address,
+        accounts: &'a [AccountView<'a>],
+        f: impl FnOnce(&PreparedCpi<'_, 'a, N>) -> Result<R, ProgramError>,
+    ) -> Result<R, ProgramError> {
+        self.bind_inner(None, program_id, accounts, f)
+    }
+
+    /// Bind context-generated selectors using the executing program's ID
+    /// to recognize absent optional source accounts. The called program
+    /// has its own account roles; absence in the caller is not implicitly
+    /// converted into an absent account of the callee.
+    #[inline(never)]
+    pub fn with_bound_for_caller<'a, R>(
+        &self,
+        caller_id: &Address,
+        program_id: &'a Address,
+        accounts: &'a [AccountView<'a>],
+        f: impl FnOnce(&PreparedCpi<'_, 'a, N>) -> Result<R, ProgramError>,
+    ) -> Result<R, ProgramError> {
+        self.bind_inner(Some(caller_id), program_id, accounts, f)
+    }
+
+    #[inline(always)]
+    fn bind_inner<'a, R>(
+        &self,
+        caller_id: Option<&Address>,
         program_id: &'a Address,
         accounts: &'a [AccountView<'a>],
         f: impl FnOnce(&PreparedCpi<'_, 'a, N>) -> Result<R, ProgramError>,
@@ -515,6 +603,12 @@ impl<const N: usize> CpiPlan<N> {
             let account = accounts
                 .get(role.slot())
                 .ok_or(ProgramError::NotEnoughAccountKeys)?;
+            if role.requires_presence() {
+                let caller = caller_id.ok_or(ProgramError::InvalidArgument)?;
+                if account.address() == caller {
+                    return Err(ProgramError::NotEnoughAccountKeys);
+                }
+            }
             builder.push_account(account, role.is_writable(), role.is_signer())?;
         }
         builder.with_prepared(f)
