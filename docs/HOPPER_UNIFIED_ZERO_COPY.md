@@ -315,6 +315,60 @@ summed `minLoadedDataSize` / `recommendedLoadedDataSize` budgets. Existing
 headered `SchemaExport` layouts get `descriptor()` / `descriptor_metadata()`
 derived from their manifest.
 
+### Account groups (`DescriptorGroup`)
+
+An instruction usually takes a fixed set of accounts.
+`hopper_core::manifest::DescriptorGroup` is that set as one `const` value:
+a name and an ordered list of `AccountDescriptor`s, checked together.
+
+```rust
+static SETTLE: &[AccountDescriptor] = &[
+    <Vault as LayoutDescriptor>::DESCRIPTOR,
+    <Order as LayoutDescriptor>::DESCRIPTOR,
+];
+let group = DescriptorGroup::new("Settle", SETTLE);
+
+// Each data slice is checked against the descriptor at the same position.
+// The error names the index that failed.
+group.validate_all(&[vault_data, order_data])?;
+
+// One fingerprint for the whole set. It folds the member fingerprints in
+// order, so adding a member or swapping two changes it.
+let fingerprint = group.fingerprint();
+
+// One loaded-data budget for the whole set.
+let limit = group.recommend_loaded_data_limit(1024, 256);
+```
+
+`hopper_schema::codama::DescriptorGroupJson` writes a group as JSON: its
+name, `groupFingerprint`, the members in order, and the summed
+`minLoadedDataSize` and `recommendedLoadedDataSize`. Like the descriptor
+metadata above, it is a standalone emitter and the primary generated
+clients do not read it.
+
+### Account expectations (`AccountExpectation`)
+
+`AccountDescriptor::validate` is the length and discriminator test a
+program makes on its hot path. A manager or a client can afford the owner
+and the fingerprint as well. `expect_owned_by(owner)` turns a descriptor
+into an `AccountExpectation`, and `check` and `check_decodable` answer with
+an `AccountCheck`:
+
+```rust
+let expected = <Vault as LayoutDescriptor>::DESCRIPTOR.expect_owned_by(program_id);
+match expected.check_decodable(&account_owner, &data, advertised_fingerprint) {
+    AccountCheck::Ok => { /* decode in place */ }
+    AccountCheck::WrongOwner
+    | AccountCheck::TooSmall
+    | AccountCheck::WrongDiscriminator
+    | AccountCheck::FingerprintMismatch => { /* refuse */ }
+}
+```
+
+`check` tests the owner, the size and the discriminator. `check_decodable`
+also compares the fingerprint the caller was told with the descriptor's
+own, the same test `decode_allowed` makes.
+
 ## Next concrete steps
 
 - `DescriptorIdlNode` can feed the standalone `DescriptorMetadata` /

@@ -5088,8 +5088,9 @@ impl<'info> AccountSchemaExt for AccountView<'info> {
 // available to off-chain tooling; the primary CLI/client generators currently
 // consume `LayoutManifest`, and typed loaders do not consume these projections.
 pub use hopper_core::manifest::{
-    min_loaded_data_size, recommend_loaded_data_limit, AccountDescriptor, CostLint, CostProfile,
-    DescriptorIdlNode, LayoutKind, SizeClass,
+    min_loaded_data_size, recommend_loaded_data_limit, AccountCheck, AccountDescriptor,
+    AccountExpectation, CostLint, CostProfile, DescriptorGroup, DescriptorIdlNode,
+    GroupValidationError, LayoutKind, SizeClass,
 };
 
 /// An optional decode-metadata record for one account layout.
