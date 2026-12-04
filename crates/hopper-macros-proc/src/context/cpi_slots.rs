@@ -110,6 +110,31 @@ pub(super) fn generate(
                 f,
             )
         }
+
+        /// Prepare a callee contract with intentional writable aliases.
+        /// Source presence, scope and live CPI checks are unchanged.
+        #[inline]
+        #vis fn with_cpi_plan_allow_aliases<'__hopper_call, __HopperR, const __HOPPER_N: usize>(
+            &'__hopper_call self,
+            program_id: &'__hopper_call ::hopper::prelude::Address,
+            plan: &::hopper::cpi::CpiPlan<__HOPPER_N>,
+            f: impl ::core::ops::FnOnce(
+                &::hopper::cpi::PreparedCpi<'_, '__hopper_call, __HOPPER_N>,
+            ) -> ::core::result::Result<__HopperR, ::hopper::__runtime::ProgramError>,
+        ) -> ::core::result::Result<__HopperR, ::hopper::__runtime::ProgramError>
+        where
+            'a: '__hopper_call,
+        {
+            let accounts = self.ctx.accounts().get(__HOPPER_BASE..)
+                .ok_or(::hopper::__runtime::ProgramError::NotEnoughAccountKeys)?;
+            let count = ::core::cmp::min(accounts.len(), #count);
+            plan.with_bound_allow_aliases_for_caller(
+                self.ctx.program_id(),
+                program_id,
+                &accounts[..count],
+                f,
+            )
+        }
     };
 
     Ok((items, spec_items, bound_items))

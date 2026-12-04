@@ -318,8 +318,30 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         data: &[u8],
         signers: &[Signer<'_, '_>],
     ) -> ProgramResult {
+        self.invoke_data_inner::<false>(data, signers)
+    }
+
+    /// Invoke with intentional repeated writable roles, preserving meta order.
+    ///
+    /// The caller must establish that the callee's account contract permits
+    /// aliases. All live privilege, borrow and delegation checks still run.
+    #[inline]
+    pub fn invoke_signed_with_data_allow_aliases(
+        &self,
+        data: &[u8],
+        signers: &[Signer<'_, '_>],
+    ) -> ProgramResult {
+        self.invoke_data_inner::<true>(data, signers)
+    }
+
+    #[inline(always)]
+    fn invoke_data_inner<const ALLOW_ALIASES: bool>(
+        &self,
+        data: &[u8],
+        signers: &[Signer<'_, '_>],
+    ) -> ProgramResult {
         // Preserve the general deduplicated path's error precedence.
-        if self.duplicate_writable {
+        if !ALLOW_ALIASES && self.duplicate_writable {
             return Err(ProgramError::AccountBorrowFailed);
         }
         let count = self.account_count;
@@ -361,7 +383,8 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         self.with_info_projection(|infos| {
             // SAFETY: insertion establishes address correspondence and the
             // deduplicated info set; this call checked each meta against its
-            // representative, refused writable duplicates and checked delegation.
+            // representative and checked delegation. Repeated writable roles
+            // are either refused or explicitly permitted by the caller.
             // No user code runs between validation and the synchronous syscall.
             unsafe { crate::cpi::submit_deduped::<MAX_ACCTS>(&instruction, infos, signers) }
         })
@@ -377,7 +400,28 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         &self,
         f: impl FnOnce(&PreparedCpi<'_, 'a, MAX_ACCTS>) -> Result<R, ProgramError>,
     ) -> Result<R, ProgramError> {
-        if self.duplicate_writable {
+        self.prepare_inner::<false, R>(f)
+    }
+
+    /// Prepare a callee contract that intentionally repeats writable roles.
+    ///
+    /// Repeated metas remain positional; account infos are deduplicated.
+    /// The caller is responsible for the callee's alias semantics. Each
+    /// invocation still validates current privileges, borrows and delegation.
+    #[inline(never)]
+    pub fn with_prepared_allow_aliases<R>(
+        &self,
+        f: impl FnOnce(&PreparedCpi<'_, 'a, MAX_ACCTS>) -> Result<R, ProgramError>,
+    ) -> Result<R, ProgramError> {
+        self.prepare_inner::<true, R>(f)
+    }
+
+    #[inline(always)]
+    fn prepare_inner<const ALLOW_ALIASES: bool, R>(
+        &self,
+        f: impl FnOnce(&PreparedCpi<'_, 'a, MAX_ACCTS>) -> Result<R, ProgramError>,
+    ) -> Result<R, ProgramError> {
+        if !ALLOW_ALIASES && self.duplicate_writable {
             return Err(ProgramError::AccountBorrowFailed);
         }
         let views = self.account_views();
@@ -576,7 +620,19 @@ impl<const N: usize> CpiPlan<N> {
         accounts: &'a [AccountView<'a>],
         f: impl FnOnce(&PreparedCpi<'_, 'a, N>) -> Result<R, ProgramError>,
     ) -> Result<R, ProgramError> {
-        self.bind_inner(None, program_id, accounts, f)
+        self.bind_inner::<false, R>(None, program_id, accounts, f)
+    }
+
+    /// Bind a callee contract that intentionally repeats writable roles.
+    /// Optional selectors still require the caller-aware variant.
+    #[inline(never)]
+    pub fn with_bound_allow_aliases<'a, R>(
+        &self,
+        program_id: &'a Address,
+        accounts: &'a [AccountView<'a>],
+        f: impl FnOnce(&PreparedCpi<'_, 'a, N>) -> Result<R, ProgramError>,
+    ) -> Result<R, ProgramError> {
+        self.bind_inner::<true, R>(None, program_id, accounts, f)
     }
 
     /// Bind context-generated selectors using the executing program's ID
@@ -591,11 +647,23 @@ impl<const N: usize> CpiPlan<N> {
         accounts: &'a [AccountView<'a>],
         f: impl FnOnce(&PreparedCpi<'_, 'a, N>) -> Result<R, ProgramError>,
     ) -> Result<R, ProgramError> {
-        self.bind_inner(Some(caller_id), program_id, accounts, f)
+        self.bind_inner::<false, R>(Some(caller_id), program_id, accounts, f)
+    }
+
+    /// Bind intentional aliases while retaining optional-source presence checks.
+    #[inline(never)]
+    pub fn with_bound_allow_aliases_for_caller<'a, R>(
+        &self,
+        caller_id: &Address,
+        program_id: &'a Address,
+        accounts: &'a [AccountView<'a>],
+        f: impl FnOnce(&PreparedCpi<'_, 'a, N>) -> Result<R, ProgramError>,
+    ) -> Result<R, ProgramError> {
+        self.bind_inner::<true, R>(Some(caller_id), program_id, accounts, f)
     }
 
     #[inline(always)]
-    fn bind_inner<'a, R>(
+    fn bind_inner<'a, const ALLOW_ALIASES: bool, R>(
         &self,
         caller_id: Option<&Address>,
         program_id: &'a Address,
@@ -615,7 +683,11 @@ impl<const N: usize> CpiPlan<N> {
             }
             builder.push_account(account, role.is_writable(), role.is_signer())?;
         }
-        builder.with_prepared(f)
+        if ALLOW_ALIASES {
+            builder.with_prepared_allow_aliases(f)
+        } else {
+            builder.with_prepared(f)
+        }
     }
 }
 
@@ -666,8 +738,9 @@ impl<const MAX_ACCTS: usize> PreparedCpi<'_, '_, MAX_ACCTS> {
             accounts: self.metas,
         };
         // SAFETY: the private constructor retains the insertion-time
-        // correspondence and refuses duplicate writable metas. Current
-        // privileges, borrows and delegation were checked just above.
+        // correspondence and either refuses writable duplicates or requires
+        // explicit caller opt-in. Current privileges, borrows and delegation
+        // were checked just above.
         // Submission builds new ABI account records, including lengths.
         unsafe { crate::cpi::submit_deduped::<MAX_ACCTS>(&instruction, self.infos, signers) }
     }
