@@ -244,7 +244,7 @@ fn is_host_system_transfer(instruction: &InstructionView<'_, '_, '_, '_>) -> boo
 // emulations index `account_views[..min_views]` directly, so the guard
 // must refuse a shorter hand-built view list before they do.
 #[cfg(not(target_os = "solana"))]
-fn validate_host_system_transfer(
+fn validate_host_system_accounts(
     instruction: &InstructionView<'_, '_, '_, '_>,
     account_views: &[&AccountView<'_>],
     signers_seeds: &[Signer<'_, '_>],
@@ -280,6 +280,17 @@ fn validate_host_system_transfer(
         i += 1;
     }
 
+    Ok(())
+}
+
+#[cfg(not(target_os = "solana"))]
+fn validate_host_system_transfer(
+    instruction: &InstructionView<'_, '_, '_, '_>,
+    account_views: &[&AccountView<'_>],
+    signers_seeds: &[Signer<'_, '_>],
+    min_views: usize,
+) -> ProgramResult {
+    validate_host_system_accounts(instruction, account_views, signers_seeds, min_views)?;
     // Sweep the mutation-completeness hand-off gate after the loop, matching the
     // on-chain tiers' once-per-CPI placement so the host emulation's
     // error surface (including the borrow-before-delegation precedence)
@@ -896,6 +907,60 @@ pub(crate) fn invoke_signed_builder_distinct<const ACCOUNTS: usize>(
     invoke_signed_builder(instruction, account_views, signers_seeds)
 }
 
+/// Invoke the System Program's fixed Transfer instruction.
+///
+/// This is a closed effect boundary: the program, discriminator, accounts
+/// and privileges are constructed here. The builtin only moves lamports,
+/// so neither account can be resized by this call. In particular, do not
+/// use the lamports-only record constructor for a caller-selected opcode
+/// or program. Both accounts need lamport permission, not the whole-data
+/// delegation required by an arbitrary writable CPI.
+#[inline(always)]
+pub(crate) fn invoke_system_transfer(
+    from: &AccountView<'_>,
+    to: &AccountView<'_>,
+    lamports: u64,
+    signers: &[Signer<'_, '_>],
+) -> ProgramResult {
+    let data = crate::system::encoders::encode_transfer(lamports);
+    let metas = [
+        InstructionAccount::writable_signer(from.address()),
+        InstructionAccount::writable(to.address()),
+    ];
+    let instruction = InstructionView {
+        program_id: &crate::system::SYSTEM_PROGRAM_ID,
+        data: &data,
+        accounts: &metas,
+    };
+
+    #[cfg(not(target_os = "solana"))]
+    {
+        validate_host_system_accounts(&instruction, &[from, to], signers, 2)?;
+        crate::write_policy::check_lamport_pair(from.address(), to.address())?;
+        validate_no_duplicate_writable(&instruction, &[from, to])?;
+        emulate_host_system_transfer(&instruction, &[from, to])
+    }
+
+    #[cfg(target_os = "solana")]
+    {
+        from.check_borrow_mut()?;
+        to.check_borrow_mut()?;
+        crate::write_policy::check_lamport_pair(from.address(), to.address())?;
+        let records = [
+            // SAFETY: this function constructs only the builtin System
+            // Transfer, which cannot change either account's data length.
+            unsafe { CpiAccount::lamports_only(from) },
+            // SAFETY: the recipient of System Transfer is only credited.
+            unsafe { CpiAccount::lamports_only(to) },
+        ];
+        // SAFETY: each meta is constructed from the corresponding view
+        // above. Both accounts passed exclusive-borrow and lamport
+        // checks. This fixed builtin cannot exercise data-write authority.
+        // The runtime verifies signer and writable privileges.
+        unsafe { invoke_signed_unchecked(&instruction, &records, signers) }
+    }
+}
+
 /// [`invoke_signed_builder`] for a System create of `to` funded by `from`.
 ///
 /// The System program only debits the funding account, so its record goes
@@ -1218,10 +1283,37 @@ pub fn invoke_signed_deduped<const MAX_INFOS: usize>(
         return Err(ProgramError::InvalidArgument);
     }
 
+    validate_cpi_accounts_deduped(instruction, infos, signers_seeds)?;
+    // SAFETY: the full deduplicated validator above establishes address
+    // correspondence, privileges, borrow state and delegation permission.
+    unsafe { submit_deduped::<MAX_INFOS>(instruction, infos, signers_seeds) }
+}
+
+/// Submit a deduplicated instruction after its caller has validated every
+/// ordered meta against the info it names. Keep record storage in a
+/// separate frame from the builder's ordered metas.
+///
+/// # Safety
+///
+/// Each meta must resolve to its corresponding info, whose signer and
+/// writable privileges, live borrows and delegation policy have been
+/// checked for this call. No account may change between those checks and
+/// submission. Duplicate writable metas must have been refused unless
+/// the caller explicitly permits aliases under the callee's contract.
+/// Every occurrence must be checked against its deduplicated info.
+#[inline(never)]
+pub(crate) unsafe fn submit_deduped<const MAX_INFOS: usize>(
+    instruction: &InstructionView<'_, '_, '_, '_>,
+    infos: &[&AccountView<'_>],
+    signers_seeds: &[Signer<'_, '_>],
+) -> ProgramResult {
+    if infos.len() > MAX_INFOS {
+        return Err(ProgramError::InvalidArgument);
+    }
+
     #[cfg(not(target_os = "solana"))]
     if is_host_system_transfer(instruction) {
-        validate_cpi_accounts_deduped(instruction, infos, signers_seeds)?;
-        // This public API accepts any info order. Resolve the System transfer's
+        // The caller accepts any info order. Resolve the System transfer's
         // positional metas by address just as the SVM does; an extra info must
         // never be mistaken for the debited account.
         if instruction.accounts.len() < 2 {
@@ -1233,8 +1325,6 @@ pub fn invoke_signed_deduped<const MAX_INFOS: usize>(
             .ok_or(ProgramError::NotEnoughAccountKeys)?;
         return emulate_host_system_transfer(instruction, &[infos[source], infos[destination]]);
     }
-
-    validate_cpi_accounts_deduped(instruction, infos, signers_seeds)?;
 
     let mut cpi_accounts: [MaybeUninit<CpiAccount<'_>>; MAX_INFOS] =
         // SAFETY: an array of `MaybeUninit<T>` is valid in any initialization
@@ -1256,16 +1346,9 @@ pub fn invoke_signed_deduped<const MAX_INFOS: usize>(
         core::slice::from_raw_parts(cpi_accounts.as_ptr() as *const CpiAccount<'_>, count)
     };
 
-    // SAFETY: `validate_cpi_accounts_deduped` above discharged the borrow /
-    // aliasing contract (writable infos exclusively borrowable, read-only
-    // infos shared-borrowable) required by the unchecked syscall wrappers.
-    unsafe {
-        if signers_seeds.is_empty() {
-            invoke_unchecked(instruction, accounts)
-        } else {
-            invoke_signed_unchecked(instruction, accounts, signers_seeds)
-        }
-    }
+    // SAFETY: the caller's contract establishes the required correspondence,
+    // privileges and borrow state for the initialized account records.
+    unsafe { invoke_signed_unchecked(instruction, accounts, signers_seeds) }
 }
 
 // -- Forwarding -------------------------------------------------------

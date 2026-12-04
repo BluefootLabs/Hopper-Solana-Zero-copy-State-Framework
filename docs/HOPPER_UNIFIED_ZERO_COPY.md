@@ -367,7 +367,13 @@ match expected.check_decodable(&account_owner, &data, advertised_fingerprint) {
 
 `check` tests the owner, the size and the discriminator. `check_decodable`
 also compares the fingerprint the caller was told with the descriptor's
-own, the same test `decode_allowed` makes.
+own, the same test `decode_allowed` makes, and then looks at the account
+itself. A headered account has to carry the descriptor's version and
+layout id in its header. A compact account without a tail has to be
+exactly the descriptor's size. A registry can advertise a new layout
+while an old account still waits to be migrated, and that account is
+`FingerprintMismatch`. A descriptor holds no schema epoch and no tail
+invariant, so a caller that depends on either checks it separately.
 
 ## Next concrete steps
 

@@ -193,6 +193,8 @@ impl core::clone::Clone for hopper_runtime::WritableChecked
 impl core::clone::Clone for hopper_runtime::WriteRange
 impl core::clone::Clone for hopper_runtime::crank::CrankMarker
 impl core::clone::Clone for hopper_runtime::crypto::ProcessedInstruction
+impl core::clone::Clone for hopper_runtime::dyn_cpi::CpiRole
+impl core::clone::Clone for hopper_runtime::dyn_cpi::CpiSlot
 impl core::clone::Clone for hopper_runtime::layout::SeedPart
 impl core::clone::Clone for hopper_runtime::token::TokenAmountSnapshot
 impl core::clone::Clone for hopper_runtime::token::TokenAuthorityType
@@ -224,6 +226,8 @@ impl core::cmp::Eq for hopper_runtime::TokenExtensionsChecked
 impl core::cmp::Eq for hopper_runtime::Unchecked
 impl core::cmp::Eq for hopper_runtime::WritableChecked
 impl core::cmp::Eq for hopper_runtime::WriteRange
+impl core::cmp::Eq for hopper_runtime::dyn_cpi::CpiRole
+impl core::cmp::Eq for hopper_runtime::dyn_cpi::CpiSlot
 impl core::cmp::Eq for hopper_runtime::layout::SeedPart
 impl core::cmp::Eq for hopper_runtime::token::TokenAmountSnapshot
 impl core::cmp::Eq for hopper_runtime::token::TokenAuthorityType
@@ -256,6 +260,8 @@ impl core::cmp::PartialEq for hopper_runtime::TokenExtensionsChecked
 impl core::cmp::PartialEq for hopper_runtime::Unchecked
 impl core::cmp::PartialEq for hopper_runtime::WritableChecked
 impl core::cmp::PartialEq for hopper_runtime::WriteRange
+impl core::cmp::PartialEq for hopper_runtime::dyn_cpi::CpiRole
+impl core::cmp::PartialEq for hopper_runtime::dyn_cpi::CpiSlot
 impl core::cmp::PartialEq for hopper_runtime::layout::SeedPart
 impl core::cmp::PartialEq for hopper_runtime::token::TokenAmountSnapshot
 impl core::cmp::PartialEq for hopper_runtime::token::TokenAuthorityType
@@ -317,6 +323,8 @@ impl core::fmt::Debug for hopper_runtime::WritePolicy
 impl core::fmt::Debug for hopper_runtime::WriteRange
 impl core::fmt::Debug for hopper_runtime::crank::CrankMarker
 impl core::fmt::Debug for hopper_runtime::crypto::ProcessedInstruction
+impl core::fmt::Debug for hopper_runtime::dyn_cpi::CpiRole
+impl core::fmt::Debug for hopper_runtime::dyn_cpi::CpiSlot
 impl core::fmt::Debug for hopper_runtime::layout::SeedPart
 impl core::fmt::Debug for hopper_runtime::token::TokenAmountSnapshot
 impl core::fmt::Debug for hopper_runtime::token::TokenAuthorityType
@@ -354,6 +362,8 @@ impl core::marker::Copy for hopper_runtime::Unchecked
 impl core::marker::Copy for hopper_runtime::WritableChecked
 impl core::marker::Copy for hopper_runtime::WriteRange
 impl core::marker::Copy for hopper_runtime::crank::CrankMarker
+impl core::marker::Copy for hopper_runtime::dyn_cpi::CpiRole
+impl core::marker::Copy for hopper_runtime::dyn_cpi::CpiSlot
 impl core::marker::Copy for hopper_runtime::layout::SeedPart
 impl core::marker::Copy for hopper_runtime::token::TokenAmountSnapshot
 impl core::marker::Copy for hopper_runtime::token::TokenAuthorityType
@@ -396,6 +406,8 @@ impl core::marker::Freeze for hopper_runtime::WritePolicy [auto]
 impl core::marker::Freeze for hopper_runtime::WriteRange [auto]
 impl core::marker::Freeze for hopper_runtime::crank::CrankMarker [auto]
 impl core::marker::Freeze for hopper_runtime::crypto::ProcessedInstruction [auto]
+impl core::marker::Freeze for hopper_runtime::dyn_cpi::CpiRole [auto]
+impl core::marker::Freeze for hopper_runtime::dyn_cpi::CpiSlot [auto]
 impl core::marker::Freeze for hopper_runtime::layout::SeedPart [auto]
 impl core::marker::Freeze for hopper_runtime::token::SplMint [auto]
 impl core::marker::Freeze for hopper_runtime::token::SplTokenAccount [auto]
@@ -442,6 +454,8 @@ impl core::marker::Send for hopper_runtime::WritePolicy [auto]
 impl core::marker::Send for hopper_runtime::WriteRange [auto]
 impl core::marker::Send for hopper_runtime::crank::CrankMarker [auto]
 impl core::marker::Send for hopper_runtime::crypto::ProcessedInstruction [auto]
+impl core::marker::Send for hopper_runtime::dyn_cpi::CpiRole [auto]
+impl core::marker::Send for hopper_runtime::dyn_cpi::CpiSlot [auto]
 impl core::marker::Send for hopper_runtime::layout::SeedPart [auto]
 impl core::marker::Send for hopper_runtime::token::SplMint [auto]
 impl core::marker::Send for hopper_runtime::token::SplTokenAccount [auto]
@@ -476,6 +490,8 @@ impl core::marker::StructuralPartialEq for hopper_runtime::TokenExtensionsChecke
 impl core::marker::StructuralPartialEq for hopper_runtime::Unchecked
 impl core::marker::StructuralPartialEq for hopper_runtime::WritableChecked
 impl core::marker::StructuralPartialEq for hopper_runtime::WriteRange
+impl core::marker::StructuralPartialEq for hopper_runtime::dyn_cpi::CpiRole
+impl core::marker::StructuralPartialEq for hopper_runtime::dyn_cpi::CpiSlot
 impl core::marker::StructuralPartialEq for hopper_runtime::layout::SeedPart
 impl core::marker::StructuralPartialEq for hopper_runtime::token::TokenAmountSnapshot
 impl core::marker::StructuralPartialEq for hopper_runtime::token::TokenAuthorityType
@@ -518,6 +534,8 @@ impl core::marker::Sync for hopper_runtime::WritePolicy [auto]
 impl core::marker::Sync for hopper_runtime::WriteRange [auto]
 impl core::marker::Sync for hopper_runtime::crank::CrankMarker [auto]
 impl core::marker::Sync for hopper_runtime::crypto::ProcessedInstruction [auto]
+impl core::marker::Sync for hopper_runtime::dyn_cpi::CpiRole [auto]
+impl core::marker::Sync for hopper_runtime::dyn_cpi::CpiSlot [auto]
 impl core::marker::Sync for hopper_runtime::layout::SeedPart [auto]
 impl core::marker::Sync for hopper_runtime::token::SplMint [auto]
 impl core::marker::Sync for hopper_runtime::token::SplTokenAccount [auto]
@@ -564,6 +582,8 @@ impl core::marker::Unpin for hopper_runtime::WritePolicy [auto]
 impl core::marker::Unpin for hopper_runtime::WriteRange [auto]
 impl core::marker::Unpin for hopper_runtime::crank::CrankMarker [auto]
 impl core::marker::Unpin for hopper_runtime::crypto::ProcessedInstruction [auto]
+impl core::marker::Unpin for hopper_runtime::dyn_cpi::CpiRole [auto]
+impl core::marker::Unpin for hopper_runtime::dyn_cpi::CpiSlot [auto]
 impl core::marker::Unpin for hopper_runtime::layout::SeedPart [auto]
 impl core::marker::Unpin for hopper_runtime::token::SplMint [auto]
 impl core::marker::Unpin for hopper_runtime::token::SplTokenAccount [auto]
@@ -610,6 +630,8 @@ impl core::marker::UnsafeUnpin for hopper_runtime::WritePolicy [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::WriteRange [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::crank::CrankMarker [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::crypto::ProcessedInstruction [auto]
+impl core::marker::UnsafeUnpin for hopper_runtime::dyn_cpi::CpiRole [auto]
+impl core::marker::UnsafeUnpin for hopper_runtime::dyn_cpi::CpiSlot [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::layout::SeedPart [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::token::SplMint [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::token::SplTokenAccount [auto]
@@ -659,6 +681,8 @@ impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::WritePolicy [au
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::WriteRange [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::crank::CrankMarker [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::crypto::ProcessedInstruction [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::dyn_cpi::CpiRole [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::dyn_cpi::CpiSlot [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::layout::SeedPart [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::token::SplMint [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::token::SplTokenAccount [auto]
@@ -705,6 +729,8 @@ impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::WritePolicy [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::WriteRange [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::crank::CrankMarker [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::crypto::ProcessedInstruction [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::dyn_cpi::CpiRole [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::dyn_cpi::CpiSlot [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::layout::SeedPart [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::token::SplMint [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::token::SplTokenAccount [auto]
@@ -2114,6 +2140,13 @@ impl<'info> core::panic::unwind_safe::UnwindSafe for hopper_runtime::UncheckedAc
 impl<'info> core::panic::unwind_safe::UnwindSafe for hopper_runtime::token::CheckedMintDecimals<'info> [auto]
 impl<'info> core::panic::unwind_safe::UnwindSafe for hopper_runtime::token::CheckedTokenAuthority<'info> [auto]
 impl<'info> core::panic::unwind_safe::UnwindSafe for hopper_runtime::token::CheckedTokenMint<'info> [auto]
+impl<'p, 'a, const MAX_ACCTS: usize> !core::marker::Send for hopper_runtime::dyn_cpi::PreparedCpi<'p, 'a, MAX_ACCTS> [auto]
+impl<'p, 'a, const MAX_ACCTS: usize> !core::marker::Sync for hopper_runtime::dyn_cpi::PreparedCpi<'p, 'a, MAX_ACCTS> [auto]
+impl<'p, 'a, const MAX_ACCTS: usize> core::marker::Freeze for hopper_runtime::dyn_cpi::PreparedCpi<'p, 'a, MAX_ACCTS> [auto]
+impl<'p, 'a, const MAX_ACCTS: usize> core::marker::Unpin for hopper_runtime::dyn_cpi::PreparedCpi<'p, 'a, MAX_ACCTS> [auto]
+impl<'p, 'a, const MAX_ACCTS: usize> core::marker::UnsafeUnpin for hopper_runtime::dyn_cpi::PreparedCpi<'p, 'a, MAX_ACCTS> [auto]
+impl<'p, 'a, const MAX_ACCTS: usize> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::dyn_cpi::PreparedCpi<'p, 'a, MAX_ACCTS> [auto]
+impl<'p, 'a, const MAX_ACCTS: usize> core::panic::unwind_safe::UnwindSafe for hopper_runtime::dyn_cpi::PreparedCpi<'p, 'a, MAX_ACCTS> [auto]
 impl<'s, 'a> !core::marker::Send for hopper_runtime::token::Trailing<'s, 'a> [auto]
 impl<'s, 'a> !core::marker::Sync for hopper_runtime::token::Trailing<'s, 'a> [auto]
 impl<'s, 'a> core::clone::Clone for hopper_runtime::token::Trailing<'s, 'a>
@@ -2260,19 +2293,26 @@ impl<const N: usize> core::default::Default for hopper_runtime::BoundedString<N>
 impl<const N: usize> core::marker::Copy for hopper_runtime::BoundedString<N>
 impl<const N: usize> core::marker::Copy for hopper_runtime::token_2022_ix::Bytes<N>
 impl<const N: usize> core::marker::Freeze for hopper_runtime::BoundedString<N> [auto]
+impl<const N: usize> core::marker::Freeze for hopper_runtime::dyn_cpi::CpiPlan<N> [auto]
 impl<const N: usize> core::marker::Freeze for hopper_runtime::token_2022_ix::Bytes<N> [auto]
 impl<const N: usize> core::marker::Send for hopper_runtime::BoundedString<N> [auto]
+impl<const N: usize> core::marker::Send for hopper_runtime::dyn_cpi::CpiPlan<N> [auto]
 impl<const N: usize> core::marker::Send for hopper_runtime::token_2022_ix::Bytes<N> [auto]
 impl<const N: usize> core::marker::StructuralPartialEq for hopper_runtime::BoundedString<N>
 impl<const N: usize> core::marker::Sync for hopper_runtime::BoundedString<N> [auto]
+impl<const N: usize> core::marker::Sync for hopper_runtime::dyn_cpi::CpiPlan<N> [auto]
 impl<const N: usize> core::marker::Sync for hopper_runtime::token_2022_ix::Bytes<N> [auto]
 impl<const N: usize> core::marker::Unpin for hopper_runtime::BoundedString<N> [auto]
+impl<const N: usize> core::marker::Unpin for hopper_runtime::dyn_cpi::CpiPlan<N> [auto]
 impl<const N: usize> core::marker::Unpin for hopper_runtime::token_2022_ix::Bytes<N> [auto]
 impl<const N: usize> core::marker::UnsafeUnpin for hopper_runtime::BoundedString<N> [auto]
+impl<const N: usize> core::marker::UnsafeUnpin for hopper_runtime::dyn_cpi::CpiPlan<N> [auto]
 impl<const N: usize> core::marker::UnsafeUnpin for hopper_runtime::token_2022_ix::Bytes<N> [auto]
 impl<const N: usize> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::BoundedString<N> [auto]
+impl<const N: usize> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::dyn_cpi::CpiPlan<N> [auto]
 impl<const N: usize> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::token_2022_ix::Bytes<N> [auto]
 impl<const N: usize> core::panic::unwind_safe::UnwindSafe for hopper_runtime::BoundedString<N> [auto]
+impl<const N: usize> core::panic::unwind_safe::UnwindSafe for hopper_runtime::dyn_cpi::CpiPlan<N> [auto]
 impl<const N: usize> core::panic::unwind_safe::UnwindSafe for hopper_runtime::token_2022_ix::Bytes<N> [auto]
 impl<const N: usize> hopper_runtime::ExternalLensValue for [u8; N]
 impl<const N: usize> hopper_runtime::TailCodec for [u8; N]
@@ -2416,6 +2456,18 @@ pub const fn hopper_runtime::WriteRange::new(account_index: u8, offset: u32, siz
 pub const fn hopper_runtime::WriteRange::tail_from(account_index: u8, offset: u32) -> Self
 pub const fn hopper_runtime::WriteRange::whole_account(account_index: u8) -> Self
 pub const fn hopper_runtime::crank::CrankMarker::seed_count(&self) -> usize
+pub const fn hopper_runtime::dyn_cpi::CpiPlan::new(roles: [hopper_runtime::dyn_cpi::CpiRole; N]) -> Self
+pub const fn hopper_runtime::dyn_cpi::CpiPlan::roles(&self) -> &[hopper_runtime::dyn_cpi::CpiRole; N]
+pub const fn hopper_runtime::dyn_cpi::CpiRole::is_signer(self) -> bool
+pub const fn hopper_runtime::dyn_cpi::CpiRole::is_writable(self) -> bool
+pub const fn hopper_runtime::dyn_cpi::CpiRole::new(slot: u8, writable: bool, signer: bool) -> Self
+pub const fn hopper_runtime::dyn_cpi::CpiRole::requires_presence(self) -> bool
+pub const fn hopper_runtime::dyn_cpi::CpiRole::slot(self) -> usize
+pub const fn hopper_runtime::dyn_cpi::CpiSlot::readonly(self) -> hopper_runtime::dyn_cpi::CpiRole
+pub const fn hopper_runtime::dyn_cpi::CpiSlot::role(self, writable: bool, signer: bool) -> hopper_runtime::dyn_cpi::CpiRole
+pub const fn hopper_runtime::dyn_cpi::CpiSlot::signer(self) -> hopper_runtime::dyn_cpi::CpiRole
+pub const fn hopper_runtime::dyn_cpi::CpiSlot::writable(self) -> hopper_runtime::dyn_cpi::CpiRole
+pub const fn hopper_runtime::dyn_cpi::CpiSlot::writable_signer(self) -> hopper_runtime::dyn_cpi::CpiRole
 pub const fn hopper_runtime::dyn_cpi::DynCpi::account_count(&self) -> usize
 pub const fn hopper_runtime::dyn_cpi::DynCpi::data_len(&self) -> usize
 pub const fn hopper_runtime::dyn_cpi::DynCpi::info_count(&self) -> usize
@@ -3057,6 +3109,8 @@ pub fn hopper_runtime::StateMut::key(&self) -> &hopper_runtime::Address
 pub fn hopper_runtime::StateMut::lamports(&self) -> u64
 pub fn hopper_runtime::StateMut::lend<R>(&mut self, f: impl core::ops::function::FnOnce(&'info hopper_runtime::AccountView<'info>, &T) -> R) -> R
 pub fn hopper_runtime::StateMut::lend_mut<R>(&mut self, f: impl core::ops::function::FnOnce(&'info hopper_runtime::AccountView<'info>) -> R) -> R
+pub fn hopper_runtime::StateMut::receive_system_transfer(&mut self, from: &hopper_runtime::AccountView<'_>, lamports: u64) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::StateMut::receive_system_transfer_signed(&mut self, from: &hopper_runtime::AccountView<'_>, lamports: u64, signers: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::StateMut::seeds(&self) -> core::result::Result<&<T as hopper_runtime::layout::StoredSeeds>::Seeds, hopper_runtime::ProgramError>
 pub fn hopper_runtime::StateMut::try_new(view: &'info hopper_runtime::AccountView<'info>, owner: &hopper_runtime::Address) -> core::result::Result<Self, hopper_runtime::ProgramError>
 pub fn hopper_runtime::StoredAccountMeta::to_instruction_account(&self) -> hopper_runtime::InstructionAccount<'_>
@@ -3157,17 +3211,30 @@ pub fn hopper_runtime::crypto::require_top_level() -> core::result::Result<(), h
 pub fn hopper_runtime::crypto::secp256k1_recover(message_hash: &[u8; 32], recovery_id: u8, signature: &[u8; 64]) -> core::result::Result<hopper_runtime::crypto::Secp256k1Pubkey, hopper_runtime::ProgramError>
 pub fn hopper_runtime::crypto::sha256(inputs: &[&[u8]]) -> core::result::Result<hopper_runtime::crypto::Sha256Hash, hopper_runtime::ProgramError>
 pub fn hopper_runtime::crypto::sha256_single(input: &[u8]) -> core::result::Result<hopper_runtime::crypto::Sha256Hash, hopper_runtime::ProgramError>
+pub fn hopper_runtime::dyn_cpi::CpiPlan::with_bound<'a, R>(&self, program_id: &'a hopper_runtime::Address, accounts: &'a [hopper_runtime::AccountView<'a>], f: impl core::ops::function::FnOnce(&hopper_runtime::dyn_cpi::PreparedCpi<'_, 'a, N>) -> core::result::Result<R, hopper_runtime::ProgramError>) -> core::result::Result<R, hopper_runtime::ProgramError>
+pub fn hopper_runtime::dyn_cpi::CpiPlan::with_bound_allow_aliases<'a, R>(&self, program_id: &'a hopper_runtime::Address, accounts: &'a [hopper_runtime::AccountView<'a>], f: impl core::ops::function::FnOnce(&hopper_runtime::dyn_cpi::PreparedCpi<'_, 'a, N>) -> core::result::Result<R, hopper_runtime::ProgramError>) -> core::result::Result<R, hopper_runtime::ProgramError>
+pub fn hopper_runtime::dyn_cpi::CpiPlan::with_bound_allow_aliases_for_caller<'a, R>(&self, caller_id: &hopper_runtime::Address, program_id: &'a hopper_runtime::Address, accounts: &'a [hopper_runtime::AccountView<'a>], f: impl core::ops::function::FnOnce(&hopper_runtime::dyn_cpi::PreparedCpi<'_, 'a, N>) -> core::result::Result<R, hopper_runtime::ProgramError>) -> core::result::Result<R, hopper_runtime::ProgramError>
+pub fn hopper_runtime::dyn_cpi::CpiPlan::with_bound_for_caller<'a, R>(&self, caller_id: &hopper_runtime::Address, program_id: &'a hopper_runtime::Address, accounts: &'a [hopper_runtime::AccountView<'a>], f: impl core::ops::function::FnOnce(&hopper_runtime::dyn_cpi::PreparedCpi<'_, 'a, N>) -> core::result::Result<R, hopper_runtime::ProgramError>) -> core::result::Result<R, hopper_runtime::ProgramError>
 pub fn hopper_runtime::dyn_cpi::DynCpi::account_views(&self) -> &[&'a hopper_runtime::AccountView<'a>]
 pub fn hopper_runtime::dyn_cpi::DynCpi::data(&self) -> &[u8]
 pub fn hopper_runtime::dyn_cpi::DynCpi::dedup_info(&self, k: usize) -> core::option::Option<(&'a hopper_runtime::AccountView<'a>, bool, bool)>
 pub fn hopper_runtime::dyn_cpi::DynCpi::invoke(&self) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::dyn_cpi::DynCpi::invoke_signed(&self, signers: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::dyn_cpi::DynCpi::invoke_signed_with_data(&self, data: &[u8], signers: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::dyn_cpi::DynCpi::invoke_signed_with_data_allow_aliases(&self, data: &[u8], signers: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::dyn_cpi::DynCpi::invoke_with_data(&self, data: &[u8]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::dyn_cpi::DynCpi::new(program_id: &'a hopper_runtime::Address) -> Self
 pub fn hopper_runtime::dyn_cpi::DynCpi::push_account(&mut self, account: &'a hopper_runtime::AccountView<'a>, writable: bool, signer: bool) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::dyn_cpi::DynCpi::push_byte(&mut self, byte: u8) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::dyn_cpi::DynCpi::push_data(&mut self, bytes: &[u8]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::dyn_cpi::DynCpi::push_pubkey(&mut self, address: &hopper_runtime::Address) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::dyn_cpi::DynCpi::push_u64_le(&mut self, value: u64) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::dyn_cpi::DynCpi::with_prepared<R>(&self, f: impl core::ops::function::FnOnce(&hopper_runtime::dyn_cpi::PreparedCpi<'_, 'a, MAX_ACCTS>) -> core::result::Result<R, hopper_runtime::ProgramError>) -> core::result::Result<R, hopper_runtime::ProgramError>
+pub fn hopper_runtime::dyn_cpi::DynCpi::with_prepared_allow_aliases<R>(&self, f: impl core::ops::function::FnOnce(&hopper_runtime::dyn_cpi::PreparedCpi<'_, 'a, MAX_ACCTS>) -> core::result::Result<R, hopper_runtime::ProgramError>) -> core::result::Result<R, hopper_runtime::ProgramError>
+pub fn hopper_runtime::dyn_cpi::PreparedCpi::account_count(&self) -> usize
+pub fn hopper_runtime::dyn_cpi::PreparedCpi::info_count(&self) -> usize
+pub fn hopper_runtime::dyn_cpi::PreparedCpi::invoke(&self, data: &[u8]) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::dyn_cpi::PreparedCpi::invoke_signed(&self, data: &[u8], signers: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::ensure_fits_with_rent(account: &hopper_runtime::AccountView<'_>, payer: &hopper_runtime::AccountView<'_>, program_id: &hopper_runtime::Address, min_len: usize) -> core::result::Result<(), hopper_runtime::ProgramError>
 pub fn hopper_runtime::get_return_data() -> core::option::Option<hopper_runtime::ReturnData>
 pub fn hopper_runtime::invoke<const ACCOUNTS: usize>(instruction: &hopper_runtime::InstructionView<'_, '_, '_, '_>, account_views: &[&hopper_runtime::AccountView<'_>; ACCOUNTS]) -> hopper_runtime::ProgramResult
@@ -4330,7 +4397,11 @@ pub struct hopper_runtime::crank::CrankMarker {}
 pub struct hopper_runtime::crypto::ProcessedInstruction {}
 pub struct hopper_runtime::crypto::ProcessedInstructionData<const MAX_DATA: usize> {}
 pub struct hopper_runtime::crypto::ProcessedInstructionView<'a> {}
+pub struct hopper_runtime::dyn_cpi::CpiPlan<const N: usize> { .. }
+pub struct hopper_runtime::dyn_cpi::CpiRole(_)
+pub struct hopper_runtime::dyn_cpi::CpiSlot { .. }
 pub struct hopper_runtime::dyn_cpi::DynCpi<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> { .. }
+pub struct hopper_runtime::dyn_cpi::PreparedCpi<'p, 'a, const MAX_ACCTS: usize> { .. }
 pub struct hopper_runtime::enum_byte::EnumByte<E: hopper_runtime::UnitEnum> { .. }
 pub struct hopper_runtime::field_map::FieldInfo {}
 pub struct hopper_runtime::foreign::ExternalAccount<'info, T: hopper_runtime::ExternalZeroCopy> { .. }

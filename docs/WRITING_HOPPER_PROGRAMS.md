@@ -727,6 +727,97 @@ pub fn price(ctx: Ctx<Ask>, amount: u64) -> Result<u64, ProgramError> {
 - An account this program holds goes through `lend` or `lend_mut`:
   `ctx.accounts.ledger.lend(|ledger, _| desk::cpi::Quote { book: ledger, amount }.invoke())?`
 
+### Calling one program several times
+
+A `CpiPlan` is the account list of a call, declared once as a `const`:
+which accounts go to the called program, in what order, with what
+privileges. Every `#[derive(Accounts)]` context has a `CPI_SLOTS` constant
+that names its accounts for this.
+
+```rust
+use hopper::cpi::CpiPlan;
+
+const SETTLE: CpiPlan<2> = CpiPlan::new([
+    Settle::CPI_SLOTS.vault.writable(),
+    Settle::CPI_SLOTS.authority.signer(),
+]);
+
+// Inside a handler with Ctx<Settle>:
+ctx.with_cpi_plan(target_program, &SETTLE, |call| {
+    call.invoke(first_payload)?;
+    call.invoke(second_payload)
+})?;
+```
+
+- The roles are in the order the called program expects, which need not
+  be the order of the context. A selector says how the account goes out:
+  `readonly()`, `writable()`, `signer()` or `writable_signer()`. An account
+  inside a composite is named through it,
+  `Outer::CPI_SLOTS.inner.vault`.
+- `with_cpi_plan` resolves the accounts once and hands the closure a
+  prepared call. Each `invoke` sends different bytes over the same
+  accounts. Measured on a router that prepares by hand, six calls over
+  eight accounts cost 10,156 compute units prepared and 10,430 when the
+  metas are rebuilt for each call. One call costs 2,706 against 2,540, so
+  prepare when there are three or more.
+  [The measurement](../bench/route-legs/README.md#one-account-list-several-calls)
+- Every `invoke` checks the accounts again: signer and writable
+  privileges, the borrows this program holds, and the write policy. The
+  account records are built fresh each time, so a length the first call
+  changed is the length the second call passes.
+- A plan reaches only the accounts its context declares. Remaining
+  accounts are out of its range. Use the selectors of the context you
+  call it on: an inner context's own `CPI_SLOTS` on the inner bound
+  context, the outer type's on the outer one.
+- An optional account named in a plan has to be present. A missing one
+  and the program-id placeholder are both `NotEnoughAccountKeys`.
+- Two writable roles that turn out to be one account are refused with
+  `AccountBorrowFailed` before the closure runs.
+  `with_cpi_plan_allow_aliases` is for a called program whose contract
+  takes one writable account in two positions.
+- A plan grants nothing. It does not release a held account, which still
+  goes through `lend` or `lend_mut`, and it does not pass the write
+  policy for you.
+- The names cost nothing. A plan written with `CPI_SLOTS` and the same
+  plan written with slot numbers compile to the same size and the same
+  compute.
+- For accounts chosen at run time, push them into a `DynCpi` and call
+  `with_prepared` on it. `invoke_with_data` sends borrowed bytes over the
+  pushed accounts without preparing, which is the cheaper choice for one
+  or two calls.
+
+### Receiving SOL into a held account
+
+A System transfer moves lamports. It cannot touch the destination's
+bytes, its owner or its length. So a held `StateMut` does not have to be
+lent out and checked again to receive one:
+
+```rust
+let payer = ctx.accounts.payer.as_account();
+ctx.accounts.vault.receive_system_transfer(payer, amount)?;
+ctx.accounts.vault.received.checked_add_assign(amount)?;
+```
+
+- A deposit into the benchmark SOL vault costs 1,267 compute units this
+  way and 1,317 through `lend_mut`, and the binary is 368 bytes smaller.
+  [The measurement](../BENCHMARKS.md#receiving-sol-into-a-held-account)
+- The source and the held account have to be two accounts. One account
+  in both places is `AccountBorrowFailed`.
+- The source has to be free of borrows. Under `strict_writes` with
+  `lamports(...)` both accounts need lamport permission, and neither
+  needs a whole-account data grant, because the System program cannot
+  write their data.
+- `receive_system_transfer_signed` takes signer seeds, for a source that
+  is a program-derived address.
+- The call does not decide who may pay. The runtime checks that the
+  source signed. Whether this payer should fund this account is still
+  the handler's question.
+- `hopper::system::Transfer` builds the same fixed instruction for two
+  accounts that are not held, under the same lamport rule.
+- Any other CPI that names a held account writable still goes through
+  `lend_mut`, which checks the owner and the layout again when the call
+  returns.
+
 ### Relaying an instruction
 
 A router leg, a multisig execute and a smart wallet all make the same call:
@@ -751,7 +842,7 @@ pub fn relay(ctx: Ctx<Relay>, bytes: BoundedSlice<'_, u8, 255>) -> ProgramResult
 - The cost is one pass over the accounts and the bytes are not copied. An
   eight-account leg costs 1,576 CU end to end, of which the called program
   is 130 and the runtime's call is most of the rest. The tightest Pinocchio
-  relay of the same leg costs 1,676, and a `DynCpi` leg costs 3,478.
+  relay of the same leg costs 1,676, and a `DynCpi` leg costs 2,593.
   [The measurement](../bench/route-legs/README.md)
 - An account this program holds a borrow on is refused with
   `AccountBorrowFailed`: any borrow for a writable account, an exclusive one
