@@ -30,7 +30,8 @@ use core::mem::MaybeUninit;
 use crate::instruction::{InstructionAccount, InstructionView, Signer};
 use crate::{
     account::AccountView,
-    address::{address_eq, Address},
+    address::Address,
+    context::same_record,
     error::ProgramError,
     result::ProgramResult,
 };
@@ -118,14 +119,15 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         self.accounts[idx] = MaybeUninit::new(account);
         let flags = (writable as u16) | ((signer as u16) << 1);
 
-        // Fold into the deduped info projection (match by pubkey).
+        // Loader aliases share a record. Compare record identity on-chain;
+        // the host path compares public keys, including separate fixtures.
         let mut k = 0;
         let mut merged = false;
         while k < self.info_count {
             // SAFETY: `info_first[k] < account_count`, so that `accounts`
             // slot was initialized by an earlier `push_account`.
             let existing = unsafe { self.accounts[self.info_first[k] as usize].assume_init() };
-            if address_eq(existing.address(), account.address()) {
+            if same_record(existing, account) {
                 self.meta_plan[idx] = MaybeUninit::new((self.info_first[k] << 2) | flags);
                 self.duplicate_writable |= self.info_writable[k] && writable;
                 self.info_writable[k] |= writable;
