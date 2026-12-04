@@ -127,3 +127,27 @@ fn prepared_topology_reduces_repeated_call_cost() {
     println!("repeated CPI router ELF: {} -> {} bytes", ordinary.len(), prepared.len());
     assert!(prepared.len() <= ordinary.len(), "prepared calls must not grow the router ELF");
 }
+
+#[test]
+#[ignore = "requires HOPPER_PREPARED_CPI_SBF, HOPPER_REPEAT_CPI_SBF and HOPPER_GROWING_CALLED_SBF"]
+fn prepared_invocations_refresh_account_lengths_after_cpi_growth() {
+    let called = read("HOPPER_GROWING_CALLED_SBF");
+    let (ix, mut accounts) = fixture(6, 8);
+    accounts.iter_mut().find(|(key, _)| *key == TALLY).unwrap().1.lamports = 10_000_000;
+    let mut expected = 21u64.to_le_bytes().to_vec();
+    for i in 1..=6u64 {
+        expected.extend_from_slice(&i.to_le_bytes());
+    }
+    let mut snapshots = Vec::new();
+    for name in ["HOPPER_REPEAT_CPI_SBF", "HOPPER_PREPARED_CPI_SBF"] {
+        let mut svm = Mollusk::default();
+        svm.add_program_with_loader_and_elf(&ROUTER, &LOADER_V3, &read(name));
+        svm.add_program_with_loader_and_elf(&CALLED, &LOADER_V3, &called);
+        let result = svm.process_instruction(&ix, &accounts);
+        assert_eq!(result.raw_result, Ok(()));
+        let tally = result.resulting_accounts.iter().find(|(key, _)| *key == TALLY).unwrap();
+        assert_eq!(tally.1.data, expected);
+        snapshots.push(result.resulting_accounts);
+    }
+    assert_eq!(snapshots[0], snapshots[1]);
+}
