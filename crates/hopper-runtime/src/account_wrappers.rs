@@ -560,6 +560,62 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
         self.guard.lend_shared(|| f(view, unsafe { &*state }))
     }
 
+    /// Receive lamports through the builtin System Program without
+    /// relinquishing the layout proof to arbitrary handler code.
+    ///
+    /// The exclusive data borrow is suspended for the transfer and
+    /// acquired again before returning. The builtin Transfer instruction
+    /// cannot change the destination's owner, data bytes or data length,
+    /// so the SBF path does not repeat those layout checks. Borrow and
+    /// write-policy checks still run before the CPI. The runtime verifies
+    /// the source's signature and privileges.
+    ///
+    /// The source and destination must be different accounts. Use
+    /// `lend_mut` for arbitrary writable CPIs.
+    #[inline]
+    pub fn receive_system_transfer(
+        &mut self,
+        from: &AccountView<'_>,
+        lamports: u64,
+    ) -> crate::ProgramResult {
+        self.receive_system_transfer_signed(from, lamports, &[])
+    }
+
+    /// Signed variant of [`Self::receive_system_transfer`]. PDA authority
+    /// is resolved by the runtime using the caller's program ID.
+    #[inline]
+    pub fn receive_system_transfer_signed(
+        &mut self,
+        from: &AccountView<'_>,
+        lamports: u64,
+        signers: &[crate::instruction::Signer<'_, '_>],
+    ) -> crate::ProgramResult {
+        if crate::address::address_eq(from.address(), self.view.address()) {
+            return Err(crate::ProgramError::AccountBorrowFailed);
+        }
+
+        // Host emulation runs the general reclaim path, including unwind
+        // protection. It is not evidence that a real SVM CPI succeeded.
+        #[cfg(not(target_os = "solana"))]
+        {
+            self.lend_mut(|to| crate::cpi::invoke_system_transfer(from, to, lamports, signers))
+        }
+
+        #[cfg(target_os = "solana")]
+        {
+            // No arbitrary closure or user-selected callee runs while the
+            // guard is suspended. System Transfer debits and credits only
+            // lamports; it cannot invalidate the existing typed projection.
+            self.guard.suspend();
+            let result = crate::cpi::invoke_system_transfer(from, self.view, lamports, signers);
+            if self.guard.resume().is_err() {
+                self.guard.detach();
+                hold_lost();
+            }
+            result
+        }
+    }
+
     /// Release the account for a CPI that names it writable, then hold it
     /// again.
     ///
