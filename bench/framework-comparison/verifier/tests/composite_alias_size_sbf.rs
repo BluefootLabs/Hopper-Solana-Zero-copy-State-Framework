@@ -15,8 +15,7 @@ use std::str::FromStr;
 fn cross_group_constant_proof_reduces_compute_and_elf_size() {
     let general =
         std::fs::read(std::env::var("HOPPER_COMPOSITE_ALIAS_GENERAL_SBF").unwrap()).unwrap();
-    let fixed =
-        std::fs::read(std::env::var("HOPPER_COMPOSITE_ALIAS_FIXED_SBF").unwrap()).unwrap();
+    let fixed = std::fs::read(std::env::var("HOPPER_COMPOSITE_ALIAS_FIXED_SBF").unwrap()).unwrap();
     let program = Pubkey::from_str("EmBeyHT9d63GbViY9LrrzxNgm4B5zUQhncmcxkQLJUbE").unwrap();
     let first = Pubkey::new_from_array([0x72; 32]);
     let second = Pubkey::new_from_array([0x73; 32]);
@@ -48,12 +47,18 @@ fn cross_group_constant_proof_reduces_compute_and_elf_size() {
         let valid = invoke(metas(), &both);
         assert_eq!(valid.raw_result, Ok(()));
         let one = [(first, state.clone())];
-        assert!(invoke(vec![AccountMeta::new(first, false)], &one).raw_result.is_err());
+        assert!(invoke(vec![AccountMeta::new(first, false)], &one)
+            .raw_result
+            .is_err());
         assert_eq!(
             invoke(
-                vec![AccountMeta::new(first, false), AccountMeta::new(first, false)],
+                vec![
+                    AccountMeta::new(first, false),
+                    AccountMeta::new(first, false)
+                ],
                 &one,
-            ).raw_result,
+            )
+            .raw_result,
             Err(alias_error)
         );
         let mut wrong_owner = both.clone();
@@ -63,15 +68,25 @@ fn cross_group_constant_proof_reduces_compute_and_elf_size() {
         wrong_layout[1].1.data[4] ^= 1;
         assert!(invoke(metas(), &wrong_layout).raw_result.is_err());
         assert!(invoke(
-            vec![AccountMeta::new(first, false), AccountMeta::new_readonly(second, false)],
+            vec![
+                AccountMeta::new(first, false),
+                AccountMeta::new_readonly(second, false)
+            ],
             &both,
-        ).raw_result.is_err());
+        )
+        .raw_result
+        .is_err());
         let wrong_key = Pubkey::new_from_array([0x74; 32]);
         let wrong = [(first, state.clone()), (wrong_key, state.clone())];
         assert!(invoke(
-            vec![AccountMeta::new(first, false), AccountMeta::new(wrong_key, false)],
+            vec![
+                AccountMeta::new(first, false),
+                AccountMeta::new(wrong_key, false)
+            ],
             &wrong,
-        ).raw_result.is_err());
+        )
+        .raw_result
+        .is_err());
         valid.compute_units_consumed
     };
     let general_cu = measure(&general, InstructionError::Custom(0xB002));
@@ -81,6 +96,12 @@ fn cross_group_constant_proof_reduces_compute_and_elf_size() {
         general.len(),
         fixed.len()
     );
-    assert!(fixed_cu < general_cu, "cross-group proof must reduce compute");
-    assert!(fixed.len() < general.len(), "cross-group proof must reduce ELF size");
+    assert!(
+        fixed_cu < general_cu,
+        "cross-group proof must reduce compute"
+    );
+    assert!(
+        fixed.len() < general.len(),
+        "cross-group proof must reduce ELF size"
+    );
 }

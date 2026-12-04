@@ -77,3 +77,34 @@ The compiled test requires the fixed variant to use fewer compute units
 and fewer ELF bytes. Both variants refuse duplicate, missing, read-only,
 wrong-key, wrong-owner and wrong-layout accounts without changing their
 snapshots.
+
+## Layout disjointness
+
+The layout variants bind two writable typed accounts with the same owner
+and header checks. The general variant types both roles `Config`, so the
+header checks cannot tell the accounts apart and the binder compares them.
+The proved variant types the second role `Ledger`, a layout with the same
+fields and another identity. No account passes both header checks, and
+the comparison is not emitted. Both variants spell the second type
+`Second`; the decision comes from the layout identities the compiler
+evaluates, not from the name.
+
+```powershell
+cargo build-sbf --manifest-path bench/canonical-pda/program/Cargo.toml --tools-version v1.54 --arch v3 --sbf-out-dir target/hopper/layout-alias/general -- --locked --features layout-alias-checks
+cargo build-sbf --manifest-path bench/canonical-pda/program/Cargo.toml --tools-version v1.54 --arch v3 --sbf-out-dir target/hopper/layout-alias/proved -- --locked --features proved-layout-alias-checks
+$env:HOPPER_LAYOUT_ALIAS_GENERAL_SBF = 'target/hopper/layout-alias/general/hopper_canonical_pda_fixture.so'
+$env:HOPPER_LAYOUT_ALIAS_PROVED_SBF = 'target/hopper/layout-alias/proved/hopper_canonical_pda_fixture.so'
+cargo test -p hopper-framework-verifier --test layout_alias_size_sbf --locked -- --ignored --nocapture distinct_layouts_reduce_typed_bind
+```
+
+Add `composite-layout-alias-checks` to both feature lists for the same
+two roles in two `#[composite]` groups, point
+`HOPPER_COMPOSITE_LAYOUT_ALIAS_GENERAL_SBF` and
+`HOPPER_COMPOSITE_LAYOUT_ALIAS_PROVED_SBF` at the results, and run
+`distinct_layouts_reduce_cross_group`.
+
+The test requires the proved variant to use fewer compute units and
+fewer ELF bytes. Both variants refuse a repeated, missing, read-only,
+foreign-owned or wrongly stamped account without changing a snapshot.
+The general variant refuses the repeated account at the alias guard, the
+proved one at the second role's header check.

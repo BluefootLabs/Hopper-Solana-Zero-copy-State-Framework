@@ -113,6 +113,16 @@ pub fn try_set_lamports(view: &BackendAccountView<'_>, lamports: u64) -> Program
     Ok(())
 }
 
+/// Write a balance for an account the caller has already cleared with the
+/// lamport gate in the same call, with nothing in between that could
+/// install a gate. [`transfer_lamports`](crate::lamports::transfer_lamports)
+/// clears both sides before it changes either, so its two writes come
+/// here and the gate is asked once per side.
+#[inline(always)]
+pub(crate) fn set_lamports_cleared(view: &BackendAccountView<'_>, lamports: u64) {
+    view.set_lamports(lamports);
+}
+
 /// Close an account at the backend level (drains lamports to zero and
 /// wipes the header), gated by the same lamport gate as
 /// [`try_set_lamports`], the native close mutates the balance without

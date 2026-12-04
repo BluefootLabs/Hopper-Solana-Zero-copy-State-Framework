@@ -15,6 +15,9 @@ alias-checks = []
 fixed-alias-checks = ["alias-checks"]
 composite-alias-checks = ["alias-checks"]
 fixed-composite-alias-checks = ["composite-alias-checks", "fixed-alias-checks"]
+layout-alias-checks = ["alias-checks"]
+proved-layout-alias-checks = ["layout-alias-checks"]
+composite-layout-alias-checks = ["layout-alias-checks"]
 
 [dependencies]
 hopper = { workspace = true, features = ["proc-macros"] }

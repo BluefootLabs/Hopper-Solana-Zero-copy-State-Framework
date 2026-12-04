@@ -1182,7 +1182,10 @@ fn declared_optional_alias_handler<'info>(
 ) -> ProgramResult {
     let mut ctx = Context::new(program_id, accounts, data);
     let bound = DeclaredOptionalAlias::bind(&mut ctx)?;
-    bound.accounts.first.with_mut(|jar| jar.total.checked_add_assign(1))?;
+    bound
+        .accounts
+        .first
+        .with_mut(|jar| jar.total.checked_add_assign(1))?;
     if let Some(second) = &bound.accounts.second {
         second.with_mut(|jar| jar.total.checked_add_assign(2))?;
     }
@@ -1263,7 +1266,9 @@ fn explicit_optional_dup_preserves_intended_aliasing() {
     assert_eq!(missing.program_result, Ok(()));
     assert_eq!(jar_total(&missing.resulting_accounts[1]), 1);
 
-    assert!(run(&[authority, first, jar_fixture(0x73)]).program_result.is_err());
+    assert!(run(&[authority, first, jar_fixture(0x73)])
+        .program_result
+        .is_err());
 }
 
 #[derive(hopper::Accounts)]
@@ -1316,12 +1321,7 @@ fn unequal_fixed_addresses_prove_distinctness_without_losing_address_checks() {
     let first = jar_fixture(0x72);
     let second = jar_fixture(0x73);
     let run = |accounts: &[AccountFixture]| {
-        HopperSvm::new().process_instruction(
-            PROGRAM_ID,
-            &[],
-            accounts,
-            fixed_mutable_roles_handler,
-        )
+        HopperSvm::new().process_instruction(PROGRAM_ID, &[], accounts, fixed_mutable_roles_handler)
     };
     let distinct = run(&[first.clone(), second.clone()]);
     assert_eq!(distinct.program_result, Ok(()));
@@ -1337,7 +1337,10 @@ fn unequal_fixed_addresses_prove_distinctness_without_losing_address_checks() {
     // independent alias comparison has been eliminated.
     let repeated = [first.clone(), first];
     let rejected = run(&repeated);
-    assert_eq!(rejected.program_result, Err(ProgramError::InvalidAccountData));
+    assert_eq!(
+        rejected.program_result,
+        Err(ProgramError::InvalidAccountData)
+    );
     assert_eq!(rejected.resulting_accounts.as_slice(), &repeated);
     assert!(run(&[second]).program_result.is_err());
 }

@@ -53,9 +53,13 @@ fn fixed_address_proof_reduces_typed_bind_compute_and_size() {
         assert_eq!(
             invoke(
                 1,
-                vec![AccountMeta::new(first, false), AccountMeta::new(first, false)],
+                vec![
+                    AccountMeta::new(first, false),
+                    AccountMeta::new(first, false)
+                ],
                 &one,
-            ).raw_result,
+            )
+            .raw_result,
             Err(alias_error),
         );
         let mut wrong_owner = both.clone();
@@ -68,9 +72,14 @@ fn fixed_address_proof_reduces_typed_bind_compute_and_size() {
         let wrong = [(first, state.clone()), (wrong_key, state.clone())];
         assert!(invoke(
             1,
-            vec![AccountMeta::new(first, false), AccountMeta::new(wrong_key, false)],
+            vec![
+                AccountMeta::new(first, false),
+                AccountMeta::new(wrong_key, false)
+            ],
             &wrong,
-        ).raw_result.is_err());
+        )
+        .raw_result
+        .is_err());
         valid.compute_units_consumed
     };
     let general_cu = measure(&general, InstructionError::Custom(0xB002));
@@ -80,6 +89,12 @@ fn fixed_address_proof_reduces_typed_bind_compute_and_size() {
         general.len(),
         fixed.len()
     );
-    assert!(fixed_cu < general_cu, "static disjointness must reduce compute");
-    assert!(fixed.len() < general.len(), "static disjointness must reduce ELF size");
+    assert!(
+        fixed_cu < general_cu,
+        "static disjointness must reduce compute"
+    );
+    assert!(
+        fixed.len() < general.len(),
+        "static disjointness must reduce ELF size"
+    );
 }

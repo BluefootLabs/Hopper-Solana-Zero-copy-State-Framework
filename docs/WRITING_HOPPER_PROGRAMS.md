@@ -163,11 +163,24 @@ duplicate passed to statically disjoint roles fails an address constraint
 instead of the alias guard. Equal fixed addresses retain the alias guard.
 Other expressions keep the runtime check.
 
+Two roles typed with different layouts need no comparison either.
+`Account<'info, Vault>` and `Account<'info, Ledger>` each run a header
+check that admits one discriminator, version and layout id. No account
+passes both, so the binder emits nothing for the pair. One account passed
+for both fails the header check of the role it is not, with
+`InvalidAccountData`. The compiler compares the layout identities, not the
+type names, so a type alias of `Vault` next to `Vault` keeps the guard.
+A role that is created, zeroed or migrated while the context binds keeps
+it too: its bytes are not yet what its type says. So does a hand-written
+`LayoutContract`, unless it keeps the default `validate_header` and says
+so with `const HEADER_IDENTITY: bool = true`.
+
 Composite contexts also check their cross-group mutable roles. Each
 inner context checks its own pairs once. The outer binder rebases the
 inner mutable roles and builds the remaining cross-group pairs during
-const evaluation. A pair proved disjoint by fixed addresses is not
-included in that table, and a declared duplicate is still allowed.
+const evaluation. A pair proved disjoint by fixed addresses or by
+distinct layouts is not included in that table, and a declared duplicate
+is still allowed.
 Optional roles are checked only when present. This includes whole-account
 `mut`, mutable segments, growable tails and epoch-migration roles.
 
@@ -713,6 +726,45 @@ pub fn price(ctx: Ctx<Ask>, amount: u64) -> Result<u64, ProgramError> {
   its place.
 - An account this program holds goes through `lend` or `lend_mut`:
   `ctx.accounts.ledger.lend(|ledger, _| desk::cpi::Quote { book: ledger, amount }.invoke())?`
+
+### Relaying an instruction
+
+A router leg, a multisig execute and a smart wallet all make the same call:
+the accounts and the bytes come from the transaction, and the program hands
+them to another program. `cpi::forward` is that call:
+
+```rust
+#[instruction(3)]
+#[remaining_accounts(max = 32)]
+pub fn relay(ctx: Ctx<Relay>, bytes: BoundedSlice<'_, u8, 255>) -> ProgramResult {
+    hopper::cpi::forward::<32>(
+        ctx.accounts.target.key(),
+        ctx.remaining_accounts_raw(),
+        bytes.as_slice(),
+    )
+}
+```
+
+- The called program sees the accounts as it would from a direct call. The
+  order is kept, an account listed twice is passed twice, a signer stays a
+  signer and a writable account stays writable.
+- The cost is one pass over the accounts and the bytes are not copied. An
+  eight-account leg costs 1,576 CU end to end, of which the called program
+  is 130 and the runtime's call is most of the rest. The tightest Pinocchio
+  relay of the same leg costs 1,676, and a `DynCpi` leg costs 3,478.
+  [The measurement](../bench/route-legs/README.md)
+- An account this program holds a borrow on is refused with
+  `AccountBorrowFailed`: any borrow for a writable account, an exclusive one
+  for a read-only account.
+- The number in `forward::<32>` is the widest call it accepts. It sizes two
+  stack arrays, 72 bytes an account, in a frame of the call's own.
+- `cpi::forward_with_flags` takes one flag byte per account,
+  `FORWARD_WRITABLE` and `FORWARD_SIGNER`, and signer seeds. Use it to sign
+  a leg as a program-derived address, or to pass an account with less than
+  it holds. A writable flag on a read-only account is `Immutable`.
+- `DynCpi` is for an instruction this program builds: it keeps one account
+  record per address and refuses two writable metas for one account. A
+  relay needs neither, which is where the difference in cost comes from.
 
 ### Compute limits and version 1 transactions
 
