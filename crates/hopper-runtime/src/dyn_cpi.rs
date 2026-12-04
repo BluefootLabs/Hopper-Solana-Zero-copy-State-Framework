@@ -249,6 +249,39 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         }
     }
 
+    /// Borrow the original projection when every meta has a distinct info.
+    /// Only the alias case needs a separate list of account references.
+    #[inline(always)]
+    fn with_info_projection<R>(&self, f: impl FnOnce(&[&'a AccountView<'a>]) -> R) -> R {
+        let views = self.account_views();
+        if self.info_count == views.len() {
+            f(views)
+        } else {
+            self.with_dedup_infos(views, f)
+        }
+    }
+
+    #[inline(never)]
+    fn with_dedup_infos<R>(
+        &self,
+        views: &[&'a AccountView<'a>],
+        f: impl FnOnce(&[&'a AccountView<'a>]) -> R,
+    ) -> R {
+        let mut infos = [const { MaybeUninit::<&'a AccountView<'a>>::uninit() }; MAX_ACCTS];
+        for (i, slot) in infos.iter_mut().take(self.info_count).enumerate() {
+            slot.write(views[(self.info_plan[i] >> 2) as usize]);
+        }
+        // SAFETY: the loop initialized exactly the exposed prefix. The
+        // projection remains in this frame until the closure returns.
+        let infos = unsafe {
+            core::slice::from_raw_parts(
+                infos.as_ptr().cast::<&'a AccountView<'a>>(),
+                self.info_count,
+            )
+        };
+        f(infos)
+    }
+
     /// Submit the built CPI (no PDA signers).
     ///
     /// Equivalent to [`invoke_signed`](Self::invoke_signed) with an
@@ -322,33 +355,16 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
             accounts: metas_slice,
         };
 
-        // Deduplicated account-info list, one AccountView per unique
-        // address, in first-occurrence order.
-        let mut infos: [MaybeUninit<&'a AccountView<'a>>; MAX_ACCTS] =
-            [const { MaybeUninit::uninit() }; MAX_ACCTS];
-        let mut k = 0;
-        while k < self.info_count {
-            // SAFETY: every live info entry names an initialized account.
-            let view = unsafe { self.accounts[(self.info_plan[k] >> 2) as usize].assume_init() };
-            infos[k] = MaybeUninit::new(view);
-            k += 1;
-        }
-        // SAFETY: slots `0..info_count` were initialized by the loop above.
-        let infos_slice = unsafe {
-            core::slice::from_raw_parts(
-                infos.as_ptr() as *const &'a AccountView<'a>,
-                self.info_count,
-            )
-        };
-
         // Run the gate after the complete privilege and borrow pass.
         check_delegation(metas_slice)?;
 
-        // SAFETY: insertion establishes address correspondence and the
-        // deduplicated info set; this call checked each meta against its
-        // representative, refused writable duplicates and checked delegation.
-        // No user code runs between validation and the synchronous syscall.
-        unsafe { crate::cpi::submit_deduped::<MAX_ACCTS>(&instruction, infos_slice, signers) }
+        self.with_info_projection(|infos| {
+            // SAFETY: insertion establishes address correspondence and the
+            // deduplicated info set; this call checked each meta against its
+            // representative, refused writable duplicates and checked delegation.
+            // No user code runs between validation and the synchronous syscall.
+            unsafe { crate::cpi::submit_deduped::<MAX_ACCTS>(&instruction, infos, signers) }
+        })
     }
 
     /// Materialize immutable CPI metadata once and reuse it inside a closure.
@@ -367,7 +383,6 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         let views = self.account_views();
         let count = views.len();
         let mut metas = [const { MaybeUninit::<InstructionAccount<'a>>::uninit() }; MAX_ACCTS];
-        let mut infos = [const { MaybeUninit::<&'a AccountView<'a>>::uninit() }; MAX_ACCTS];
         for (i, view) in views.iter().enumerate() {
             // SAFETY: push_account initializes the corresponding plan entry
             // before extending the exposed view prefix.
@@ -378,25 +393,22 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
                 plan & 2 != 0,
             ));
         }
-        for (i, slot) in infos.iter_mut().take(self.info_count).enumerate() {
-            slot.write(views[(self.info_plan[i] >> 2) as usize]);
-        }
-        // SAFETY: both loops initialized exactly the prefixes exposed here.
-        // The packed plan has the same initialized prefix as the views.
-        // All three slices remain in scope for the closure's entire call.
-        let (metas, infos, plan) = unsafe {
+        // SAFETY: both the meta buffer and the retained plan have the
+        // initialized prefix described by the view count.
+        let (metas, plan) = unsafe {
             (
                 core::slice::from_raw_parts(metas.as_ptr().cast::<InstructionAccount<'a>>(), count),
-                core::slice::from_raw_parts(infos.as_ptr().cast::<&'a AccountView<'a>>(), self.info_count),
                 core::slice::from_raw_parts(self.meta_plan.as_ptr().cast::<u16>(), count),
             )
         };
-        f(&PreparedCpi {
-            program_id: self.program_id,
-            views,
-            metas,
-            infos,
-            plan,
+        self.with_info_projection(|infos| {
+            f(&PreparedCpi {
+                program_id: self.program_id,
+                views,
+                metas,
+                infos,
+                plan,
+            })
         })
     }
 }
@@ -1000,6 +1012,44 @@ mod tests {
                     }
                 }
             }
+        }
+
+        #[test]
+        fn distinct_infos_borrow_the_existing_account_list() {
+            let program = Address::from([9u8; 32]);
+            let (_b1, first) = make_account(5, true, true);
+            let (_b2, second) = make_account(6, true, true);
+            let (_b3, alias) = make_account(5, true, true);
+            let mut call = DynCpi::<4, 0>::new(&program);
+
+            call.with_info_projection(|infos| assert!(infos.is_empty()));
+            call.push_account(&first, true, false).unwrap();
+            call.push_account(&second, false, true).unwrap();
+            call.with_info_projection(|infos| {
+                assert_eq!(infos.len(), 2);
+                assert_eq!(infos.as_ptr(), call.account_views().as_ptr());
+            });
+            call.with_prepared(|prepared| {
+                assert_eq!(prepared.infos.as_ptr(), call.account_views().as_ptr());
+                prepared.invoke(&[])
+            })
+            .unwrap();
+
+            call.push_account(&alias, false, true).unwrap();
+            call.with_info_projection(|infos| {
+                assert_eq!(infos.len(), 2);
+                assert!(core::ptr::eq(infos[0], &first));
+                assert!(core::ptr::eq(infos[1], &second));
+            });
+            call.with_prepared(|prepared| {
+                assert_eq!(prepared.account_count(), 3);
+                assert_eq!(prepared.info_count(), 2);
+                assert!(core::ptr::eq(prepared.infos[0], &first));
+                assert!(core::ptr::eq(prepared.infos[1], &second));
+                prepared.invoke(&[])
+            })
+            .unwrap();
+            assert_eq!(call.invoke(), Ok(()));
         }
 
         #[test]

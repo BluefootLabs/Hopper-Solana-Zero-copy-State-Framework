@@ -2,6 +2,7 @@
 //! Build both router ELFs from the same toolchain/profile and builder-relay
 //! feature. The indexing baseline is ec9d5210ee659a8bed57de2c8a8acfd6627ed79d.
 //! The packing baseline is 5c617851620df2035b6812be541e56c3dd9745ff.
+//! The borrowed-projection baseline is 74b77ec7def0e81aabeabcbcdba11fb49bd4fde0.
 
 use mollusk_svm::{program::loader_keys::LOADER_V3, Mollusk};
 use solana_account::Account;
@@ -65,6 +66,12 @@ fn packed_info_projection_preserves_effects_and_cost() {
     compare_builder("HOPPER_CPI_PACKED_BASELINE_SBF", false);
 }
 
+#[test]
+#[ignore = "requires HOPPER_CPI_INFO_REUSE_BASELINE_SBF, HOPPER_ROUTE_BUILDER_SBF and HOPPER_ROUTE_CALLED_SBF"]
+fn borrowed_info_projection_preserves_effects_and_cost() {
+    compare_builder("HOPPER_CPI_INFO_REUSE_BASELINE_SBF", false);
+}
+
 fn compare_builder(baseline_env: &str, strict_improvement: bool) {
     let old = read(baseline_env);
     let new = read("HOPPER_ROUTE_BUILDER_SBF");
@@ -125,6 +132,6 @@ fn compare_builder(baseline_env: &str, strict_improvement: bool) {
     if strict_improvement {
         assert!(new.len() < old.len(), "the indexed builder must reduce ELF size");
     } else {
-        assert!(new.len() <= old.len(), "packing must not increase ELF size");
+        assert!(new.len() <= old.len(), "the optimized builder must not increase ELF size");
     }
 }
