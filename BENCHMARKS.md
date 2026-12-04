@@ -157,7 +157,7 @@ transactions, 12 of them refusals
 The rest of that day's round, 220 transactions across 15 programs, is in
 the [round's index](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/devnet-evidence-2026-12-03).
 
-## SOL vault and multisig treasury, December 3, 2026
+## SOL vault and multisig treasury, December 4, 2026
 
 pina's comparison has two larger cases: a four-instruction SOL vault and a
 ten-instruction multisig treasury with three kinds of derived account.
@@ -174,8 +174,8 @@ v1.57. The other rows are pina's published table at pina commit
 
 | SOL vault, sBPF v3 | Program size | Initialize | Deposit | Withdraw | Close |
 |---|---:|---:|---:|---:|---:|
-| Hopper, any bump | 9,656 B | 1,387 CU | 1,317 CU | 125 CU | 162 CU |
-| Hopper, canonical bump | 10,176 B | 1,751 CU | 1,317 CU | 125 CU | 162 CU |
+| Hopper, any bump | 9,288 B | 1,387 CU | 1,267 CU | 125 CU | 162 CU |
+| Hopper, canonical bump | 9,808 B | 1,751 CU | 1,267 CU | 125 CU | 162 CU |
 | Pina 0.25.1, published | 9,360 B | 1,411 CU | 1,482 CU | 304 CU | 329 CU |
 | Pinocchio 0.12.0 by hand, published | 9,408 B | 1,393 CU | 2,837 CU | 1,656 CU | 1,675 CU |
 | Quasar, published | 15,368 B | 2,101 CU | 1,443 CU | 285 CU | 254 CU |
@@ -185,18 +185,18 @@ The vault stores the authority it was created for, so a deposit, a
 withdrawal and a close compare the signer with it and hash nothing. Pina
 and the Pinocchio program take whichever bump they are given at creation,
 and the first Hopper row does the same. Quasar and Anchor find the
-canonical bump on chain, and the second Hopper row proves it. The Hopper
-binary is 296 bytes larger than Pina's and 248 larger than the Pinocchio
-program: each instruction checks a 16-byte header with a layout
-fingerprint and passes the write gate.
+canonical bump on chain, and the second Hopper row proves it. The first
+Hopper row is the smallest binary in the table, 72 bytes under Pina's and
+120 under the Pinocchio program, and every instruction in it still checks
+a 16-byte header with a layout fingerprint and passes the write gate.
 
 | Multisig treasury, sBPF v3 | Hopper | Pina 0.25.1 | Pinocchio 0.12.0 | Quasar | Anchor v2 rc.4 |
 |---|---:|---:|---:|---:|---:|
-| Program size | 26,912 B | 23,400 B | 24,096 B | 35,024 B | 69,232 B |
+| Program size | 26,512 B | 23,400 B | 24,096 B | 35,024 B | 69,232 B |
 | `init_treasury` | 1,465 CU | 1,423 | 1,437 | 1,838 | 1,937 |
 | `set_guardian` | 98 CU | 275 | 1,677 | 263 | 612 |
 | `set_paused` | 89 CU | 89 | 87 | 65 | 147 |
-| `deposit` | 1,301 CU | 1,282 | 1,259 | 1,217 | 1,912 |
+| `deposit` | 1,249 CU | 1,282 | 1,259 | 1,217 | 1,912 |
 | `add_member` | 1,534 CU | 1,752 | 3,090 | 2,820 | 3,200 |
 | `update_member` | 141 CU | 538 | 3,349 | 537 | 1,188 |
 | `remove_member` | 235 CU | 620 | 3,353 | 584 | 1,224 |
@@ -212,13 +212,13 @@ and the context compares it. Hopper is behind in three rows and in size:
 - `set_paused` is 89 against Quasar's 65 and Pinocchio's 87. It checks no
   derived address, so there is no hash to save, and Hopper checks the
   header and takes the write gate and the borrow.
-- `deposit` is 1,301 against 1,217, 1,259 and 1,282. Most of it is the
-  System transfer, which every row pays. The rest is the checked CPI and
-  lending the held account to it.
+- `deposit` is 1,249 against Quasar's 1,217. It is ahead of the Pinocchio
+  program's 1,259 and Pina's 1,282. Most of it is the System transfer,
+  which every row pays.
 - `init_treasury` is 1,465 against 1,423 and 1,437. The account is 100
   bytes, with the header and the stored admin, and the handler loads the
   account it just created to write the threshold and the guardian.
-- The binary is 26,912 bytes against 23,400 and 24,096.
+- The binary is 26,512 bytes against 23,400 and 24,096.
 
 The Hopper treasury is 376 lines with its comments. pina's Quasar and
 Anchor v2 programs for the same case are 413 and 410, its Pina program 577
@@ -245,6 +245,65 @@ $env:HOPPER_VAULT_FIXTURE_CANONICAL_SBF = "$out/vault-canonical/vault_hopper.so"
 $env:HOPPER_TREASURY_FIXTURE_SBF = "$out/treasury/treasury_hopper.so"
 cargo test -p hopper-framework-verifier --test vault_fixture_sbf --test treasury_fixture_sbf --locked -- --ignored --nocapture
 ```
+
+### Receiving SOL into a held account
+
+Both programs take a deposit into an account the handler holds. On
+December 3 the handler lent the account to the System program for the
+transfer, and the hold was checked again when the call returned: same
+owner, still the same layout. A System transfer can only move lamports, so
+[`receive_system_transfer`](docs/WRITING_HOPPER_PROGRAMS.md#receiving-sol-into-a-held-account)
+keeps the proof the context already made, and builds the two account
+records without the bookkeeping a resize would need.
+
+| Deposit, sBPF v3 | `lend_mut` and `Transfer` | `receive_system_transfer` |
+|---|---:|---:|
+| SOL vault | 1,317 CU, 9,656 B | 1,267 CU, 9,288 B |
+| Multisig treasury | 1,301 CU, 26,912 B | 1,249 CU, 26,512 B |
+
+The left column is the same two programs at commit `90b4b59a8e4e`, before
+the method existed, and it is what this section's tables held on December
+3. Every other instruction costs the same in both columns.
+
+```powershell
+git worktree add --detach ../hopper-baseline 90b4b59a8e4e4e6533070badfc4718051b921c8c
+$baseline = "$PWD/target/hopper/cases/baseline"
+cargo build-sbf --manifest-path ../hopper-baseline/bench/framework-comparison/programs/vault/hopper/Cargo.toml --arch v3 --sbf-out-dir $baseline/vault -- --locked
+cargo build-sbf --manifest-path ../hopper-baseline/bench/framework-comparison/programs/treasury/hopper/Cargo.toml --arch v3 --sbf-out-dir $baseline/treasury -- --locked
+$env:HOPPER_VAULT_BASELINE_SBF = "$baseline/vault/vault_hopper.so"
+$env:HOPPER_TREASURY_BASELINE_SBF = "$baseline/treasury/treasury_hopper.so"
+cargo test -p hopper-framework-verifier --test vault_fixture_sbf --test treasury_fixture_sbf --locked held_transfer_reduces -- --ignored --nocapture
+```
+
+Set the two fixture variables as in the block above. The two tests build
+nothing themselves. They run both binaries and require the same resulting
+accounts, a lower deposit, a binary that is no larger, and the same
+refusal for a source that is short of funds, a source that holds data, a
+vault another program owns and a vault with the wrong layout. The treasury
+test runs the whole published flow through both.
+
+### Stored address seeds, checked in one call
+
+When every stored seed of a field is the address of an account in the
+context, the derive now emits one call that compares them all and reads
+the bump. It used to emit one call per seed and one for the bump. This
+saves nothing: the vault binary is byte for byte the same with it and
+without it, and every treasury instruction costs the same. The compiler
+was already merging the separate checks. A seed that is any other
+expression keeps the separate calls.
+
+Two tests hold the new call to that. Point
+`HOPPER_VAULT_SEEDS_BASELINE_SBF` and `HOPPER_TREASURY_SEEDS_BASELINE_SBF`
+at the same two baseline binaries and run:
+
+```powershell
+cargo test -p hopper-framework-verifier --test vault_fixture_sbf --test treasury_fixture_sbf --locked the_one_pass_seed_check -- --ignored --nocapture
+```
+
+No instruction may cost more than at `90b4b59a8e4e`, the resulting
+accounts must match, and a flipped bit in any stored address byte, a
+zeroed bump, a wrong owner and a wrong layout must be refused the same
+way by both binaries.
 
 ## Hello world and PDA counter, November 27, 2026
 

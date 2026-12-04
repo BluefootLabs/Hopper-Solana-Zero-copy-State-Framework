@@ -155,10 +155,11 @@ under a mutation-complete context:
   Hopper Native backend are outside this boundary.
 - **Lamport moves** are refused by the same gate's lamport dimension,
   which a mutation-complete context declares.
-- **Writable CPI hand-offs** are refused by `check_lamport_delegation`,
-  which requires *both* a whole-account data grant and lamport permission
-  before an account may be passed writable to a callee. An account with
-  neither cannot be delegated, so a callee cannot mutate it either.
+- **Arbitrary writable CPI hand-offs** are refused by
+  `check_lamport_delegation`, which requires *both* a whole-account data
+  grant and lamport permission. The fixed System Transfer builder checks
+  both balances' lamport permissions instead: that builtin cannot write
+  account data. An account with neither permission still cannot be mutated.
 - **Lifecycle cranks** cannot reach it: every attribute whose bind-time
   work rewrites an account (`init`, `init_if_needed`, `realloc`, `close`,
   `migrate(...)`, `epoch_migrate`) contributes a declared range, which

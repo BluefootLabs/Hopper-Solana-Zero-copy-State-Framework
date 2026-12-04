@@ -1542,6 +1542,12 @@ pub struct AccountExpectation {
     pub min_size: u32,
     /// Expected wire decode fingerprint.
     pub fingerprint: LayoutFingerprint,
+    /// Expected version in a headered account.
+    pub version: u16,
+    /// Expected stored layout ID in a headered account.
+    pub layout_id: [u8; 8],
+    /// Descriptor shape flags (`ENTRY_FLAG_*`).
+    pub flags: u32,
 }
 
 /// The verdict of checking a fetched account against an [`AccountExpectation`].
@@ -1555,8 +1561,8 @@ pub enum AccountCheck {
     TooSmall,
     /// Byte 0 is not the expected discriminator.
     WrongDiscriminator,
-    /// The program advertises a different wire fingerprint at this disc: the
-    /// layout was redeployed, so the client must not zero-copy-decode.
+    /// Advertised metadata or the actual account's wire identity does not
+    /// match the expected layout.
     FingerprintMismatch,
 }
 
@@ -1579,6 +1585,9 @@ impl AccountDescriptor {
             disc: self.disc,
             min_size: self.min_size,
             fingerprint: self.fingerprint(),
+            version: self.version,
+            layout_id: self.layout_id,
+            flags: self.flags & ENTRY_SHAPE_FLAGS,
         }
     }
 }
@@ -1601,9 +1610,14 @@ impl AccountExpectation {
         AccountCheck::Ok
     }
 
-    /// Run [`check`](Self::check) and, only if it passes, fail closed unless
-    /// the program's advertised fingerprint matches the expected one. This is
-    /// the complete pre-decode guard a generated SDK runs.
+    /// Run [`check`](Self::check), then check the advertised fingerprint and
+    /// the fetched account's own wire identity. A registry can advertise a
+    /// new layout while older accounts still await migration.
+    ///
+    /// Headered accounts must carry the expected version and layout ID;
+    /// fixed compact accounts must have exactly the expected size. A
+    /// descriptor does not carry a schema epoch or tail invariants, so
+    /// callers must still enforce those separately where applicable.
     #[inline]
     pub fn check_decodable(
         &self,
@@ -1613,11 +1627,23 @@ impl AccountExpectation {
     ) -> AccountCheck {
         match self.check(owner, data) {
             AccountCheck::Ok => {
-                if advertised == self.fingerprint {
-                    AccountCheck::Ok
-                } else {
-                    AccountCheck::FingerprintMismatch
+                if advertised != self.fingerprint {
+                    return AccountCheck::FingerprintMismatch;
                 }
+                if self.flags & ENTRY_FLAG_HEADERED != 0 {
+                    if data.len() < crate::account::HEADER_LEN {
+                        return AccountCheck::TooSmall;
+                    }
+                    if u16::from(data[1]) != self.version || data[4..12] != self.layout_id {
+                        return AccountCheck::FingerprintMismatch;
+                    }
+                } else if self.flags & ENTRY_FLAG_COMPACT != 0
+                    && self.flags & ENTRY_FLAG_DYNAMIC_TAIL == 0
+                    && data.len() as u64 != u64::from(self.min_size)
+                {
+                    return AccountCheck::FingerprintMismatch;
+                }
+                AccountCheck::Ok
             }
             other => other,
         }
@@ -2478,6 +2504,79 @@ mod tests {
         assert_eq!(
             exp.check_decodable(&[1u8; 32], &data, d.fingerprint()),
             AccountCheck::WrongOwner
+        );
+    }
+
+    #[test]
+    fn account_expectation_checks_the_fetched_header() {
+        let d = AccountDescriptor::headered("Vault", 7, 2, 40, [0xAB; 8]);
+        let owner = [9u8; 32];
+        let expected = d.expect_owned_by(owner);
+        let mut data = [0u8; 56];
+        data[0] = 7;
+        data[1] = 2;
+        data[4..12].copy_from_slice(&d.layout_id);
+        assert_eq!(
+            expected.check_decodable(&owner, &data, d.fingerprint()),
+            AccountCheck::Ok
+        );
+
+        data[1] = 1;
+        assert_eq!(expected.check(&owner, &data), AccountCheck::Ok);
+        assert_eq!(
+            expected.check_decodable(&owner, &data, d.fingerprint()),
+            AccountCheck::FingerprintMismatch
+        );
+        data[1] = 2;
+
+        for i in 4..12 {
+            data[i] ^= 1;
+            assert_eq!(
+                expected.check_decodable(&owner, &data, d.fingerprint()),
+                AccountCheck::FingerprintMismatch
+            );
+            data[i] ^= 1;
+        }
+        assert_eq!(
+            expected.check_decodable(&owner, &data[..55], d.fingerprint()),
+            AccountCheck::TooSmall
+        );
+
+        let mut extended = [0u8; 64];
+        extended[..56].copy_from_slice(&data);
+        assert_eq!(
+            expected.check_decodable(&owner, &extended, d.fingerprint()),
+            AccountCheck::Ok
+        );
+    }
+
+    #[test]
+    fn account_expectation_distinguishes_fixed_and_dynamic_compact_sizes() {
+        let d = AccountDescriptor::compact("Vault", 7, 1, 40, [0xAB; 8]);
+        let tail = d.with_dynamic_tail();
+        let owner = [9u8; 32];
+        let mut data = [0u8; 42];
+        data[0] = 7;
+
+        assert_eq!(
+            d.expect_owned_by(owner)
+                .check_decodable(&owner, &data[..41], d.fingerprint()),
+            AccountCheck::Ok
+        );
+        assert_eq!(
+            d.expect_owned_by(owner)
+                .check_decodable(&owner, &data, d.fingerprint()),
+            AccountCheck::FingerprintMismatch
+        );
+        assert_eq!(
+            tail.expect_owned_by(owner)
+                .check_decodable(&owner, &data, tail.fingerprint()),
+            AccountCheck::Ok
+        );
+        assert_eq!(
+            tail.expect_owned_by(owner)
+                .check_decodable(&owner, &data[..40], tail.fingerprint()),
+            AccountCheck::TooSmall
         );
     }
 }

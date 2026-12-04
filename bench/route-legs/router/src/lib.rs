@@ -23,6 +23,8 @@
 //! ```
 #![cfg_attr(target_os = "solana", no_std)]
 
+// The repeated and context variants live in their own modules.
+#[cfg(not(feature = "repeat-relay"))]
 use hopper::prelude::*;
 
 /// The widest leg the router relays.
@@ -37,6 +39,17 @@ mod sbf {
     hopper::program_entrypoint!(super::process_instruction, { super::MAX_ROUTE_ACCOUNTS });
 }
 
+#[cfg(all(feature = "repeat-relay", not(feature = "context-plan")))]
+mod repeated;
+#[cfg(all(feature = "repeat-relay", not(feature = "context-plan")))]
+pub use repeated::process_instruction;
+
+#[cfg(feature = "context-plan")]
+mod context_plan;
+#[cfg(feature = "context-plan")]
+pub use context_plan::process_instruction;
+
+#[cfg(not(feature = "repeat-relay"))]
 pub fn process_instruction<'info>(
     _program: &Address,
     accounts: &'info [AccountView<'info>],
@@ -94,14 +107,18 @@ pub fn process_instruction<'info>(
     Ok(())
 }
 
-#[cfg(not(any(feature = "builder-relay", feature = "flagged-relay")))]
+#[cfg(not(any(
+    feature = "builder-relay",
+    feature = "flagged-relay",
+    feature = "repeat-relay"
+)))]
 #[inline(always)]
 fn relay(called: &Address, run: &[AccountView<'_>], bytes: &[u8]) -> ProgramResult {
     hopper::cpi::forward::<MAX_LEG_ACCOUNTS>(called, run, bytes)
 }
 
 // A frame of its own: the builder holds its account and byte storage inline.
-#[cfg(feature = "builder-relay")]
+#[cfg(all(feature = "builder-relay", not(feature = "repeat-relay")))]
 #[inline(never)]
 fn relay<'a>(called: &'a Address, run: &'a [AccountView<'a>], bytes: &[u8]) -> ProgramResult {
     let mut call = hopper::cpi::DynCpi::<MAX_LEG_ACCOUNTS, 255>::new(called);

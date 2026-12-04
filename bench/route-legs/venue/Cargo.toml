@@ -9,6 +9,10 @@ description = "The program every route leg calls in the route-leg measurement: o
 [lib]
 crate-type = ["cdylib"]
 
+[features]
+grow-on-call = []
+check-alias = []
+
 [dependencies]
 hopper = { workspace = true }
 

@@ -1281,7 +1281,7 @@ impl<'ctx, 'a> ScopedContext<'ctx, 'a> {
 /// harness builds one record per slot, so there the addresses are compared
 /// by value.
 #[inline(always)]
-fn same_record(left: &AccountView<'_>, right: &AccountView<'_>) -> bool {
+pub(crate) fn same_record(left: &AccountView<'_>, right: &AccountView<'_>) -> bool {
     #[cfg(target_os = "solana")]
     {
         core::ptr::eq(left.address(), right.address())
