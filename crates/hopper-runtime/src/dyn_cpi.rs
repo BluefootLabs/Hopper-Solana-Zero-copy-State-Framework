@@ -54,16 +54,10 @@ pub struct DynCpi<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> {
     // Only the initialized prefix is read; there is no flag-array clear.
     meta_plan: [MaybeUninit<u16>; MAX_ACCTS],
     account_count: usize,
-    // SIMD-0339 dedup projection (by pubkey): one entry per *unique*
-    // account. `info_first[k]` is the push index of the first occurrence of
-    // unique account `k` (used to recover its `AccountView`); the writable /
-    // signer flags are the OR across every occurrence, because an account
-    // that is writable (or a signer) in *any* meta must be passed to the
-    // syscall as writable (or signer). `u16` suffices: MAX_ACCTS never
-    // exceeds the 255 SIMD-0339 account ceiling in practice.
-    info_first: [u16; MAX_ACCTS],
-    info_writable: [bool; MAX_ACCTS],
-    info_signer: [bool; MAX_ACCTS],
+    // One word per unique info: the first push index in bits 2..16,
+    // with the OR of its writable and signer flags in the low two bits.
+    // Only the prefix ending at info_count contains live entries.
+    info_plan: [u16; MAX_ACCTS],
     info_count: usize,
     duplicate_writable: bool,
     data: [MaybeUninit<u8>; MAX_DATA],
@@ -79,9 +73,7 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
             accounts: [const { MaybeUninit::uninit() }; MAX_ACCTS],
             meta_plan: [const { MaybeUninit::uninit() }; MAX_ACCTS],
             account_count: 0,
-            info_first: [0u16; MAX_ACCTS],
-            info_writable: [false; MAX_ACCTS],
-            info_signer: [false; MAX_ACCTS],
+            info_plan: [0u16; MAX_ACCTS],
             info_count: 0,
             duplicate_writable: false,
             data: [const { MaybeUninit::uninit() }; MAX_DATA],
@@ -124,14 +116,14 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         let mut k = 0;
         let mut merged = false;
         while k < self.info_count {
-            // SAFETY: `info_first[k] < account_count`, so that `accounts`
-            // slot was initialized by an earlier `push_account`.
-            let existing = unsafe { self.accounts[self.info_first[k] as usize].assume_init() };
+            let word = self.info_plan[k];
+            // SAFETY: the representative index in each live info entry
+            // names an account initialized by an earlier push.
+            let existing = unsafe { self.accounts[(word >> 2) as usize].assume_init() };
             if same_record(existing, account) {
-                self.meta_plan[idx] = MaybeUninit::new((self.info_first[k] << 2) | flags);
-                self.duplicate_writable |= self.info_writable[k] && writable;
-                self.info_writable[k] |= writable;
-                self.info_signer[k] |= signer;
+                self.meta_plan[idx] = MaybeUninit::new((word & !3) | flags);
+                self.duplicate_writable |= word & flags & 1 != 0;
+                self.info_plan[k] = word | flags;
                 merged = true;
                 break;
             }
@@ -139,10 +131,9 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         }
         if !merged {
             let slot = self.info_count;
-            self.info_first[slot] = idx as u16;
-            self.meta_plan[idx] = MaybeUninit::new(((idx as u16) << 2) | flags);
-            self.info_writable[slot] = writable;
-            self.info_signer[slot] = signer;
+            let word = ((idx as u16) << 2) | flags;
+            self.info_plan[slot] = word;
+            self.meta_plan[idx] = MaybeUninit::new(word);
             self.info_count = self.info_count.wrapping_add(1);
         }
 
@@ -217,10 +208,10 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         if k >= self.info_count {
             return None;
         }
-        // SAFETY: `k < info_count`, so `info_first[k] < account_count` names
-        // an initialized `accounts` slot.
-        let view = unsafe { self.accounts[self.info_first[k] as usize].assume_init() };
-        Some((view, self.info_writable[k], self.info_signer[k]))
+        let word = self.info_plan[k];
+        // SAFETY: the live info entry names an initialized account.
+        let view = unsafe { self.accounts[(word >> 2) as usize].assume_init() };
+        Some((view, word & 1 != 0, word & 2 != 0))
     }
 
     /// Program id this dynamic CPI targets.
@@ -337,9 +328,8 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
             [const { MaybeUninit::uninit() }; MAX_ACCTS];
         let mut k = 0;
         while k < self.info_count {
-            // SAFETY: `info_first[k] < account_count` names an initialized
-            // `accounts` slot.
-            let view = unsafe { self.accounts[self.info_first[k] as usize].assume_init() };
+            // SAFETY: every live info entry names an initialized account.
+            let view = unsafe { self.accounts[(self.info_plan[k] >> 2) as usize].assume_init() };
             infos[k] = MaybeUninit::new(view);
             k += 1;
         }
@@ -389,7 +379,7 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
             ));
         }
         for (i, slot) in infos.iter_mut().take(self.info_count).enumerate() {
-            slot.write(views[self.info_first[i] as usize]);
+            slot.write(views[(self.info_plan[i] >> 2) as usize]);
         }
         // SAFETY: both loops initialized exactly the prefixes exposed here.
         // The packed plan has the same initialized prefix as the views.
@@ -687,6 +677,16 @@ mod tests {
     }
 
     #[test]
+    fn packed_info_projection_bounds_builder_storage() {
+        use core::mem::size_of;
+
+        let base = size_of::<DynCpi<'static, 0, 0>>();
+        let wide = size_of::<DynCpi<'static, 64, 0>>();
+        let per_account = size_of::<&AccountView<'static>>() + 2 * size_of::<u16>();
+        assert!(wide <= base + 64 * per_account);
+    }
+
+    #[test]
     fn data_overflow_rejects() {
         let program = Address::from([0u8; 32]);
         let mut cpi: DynCpi<0, 4> = DynCpi::new(&program);
@@ -947,6 +947,86 @@ mod tests {
                     }
                 }
             }
+        }
+
+        #[test]
+        fn packed_info_flags_preserve_representative_and_meta_order() {
+            let program = Address::from([9u8; 32]);
+            let (_b1, first) = make_account(5, true, true);
+            let (_b2, second) = make_account(6, true, true);
+            let (_b3, alias) = make_account(5, true, true);
+            let views = [&first, &second, &alias];
+
+            for a in 0..3 {
+                for b in 0..3 {
+                    for c in 0..3 {
+                        for bits in 0..64u8 {
+                            let mut call = DynCpi::<3, 0>::new(&program);
+                            let mut expected: std::vec::Vec<(&AccountView<'_>, bool, bool)> =
+                                std::vec::Vec::new();
+                            let mut duplicate_writable = false;
+                            for (position, index) in [a, b, c].into_iter().enumerate() {
+                                let view = views[index];
+                                let writable = bits & (1 << (position * 2)) != 0;
+                                let signer = bits & (2 << (position * 2)) != 0;
+                                call.push_account(view, writable, signer).unwrap();
+                                if let Some(entry) = expected
+                                    .iter_mut()
+                                    .find(|entry| entry.0.address() == view.address())
+                                {
+                                    duplicate_writable |= entry.1 && writable;
+                                    entry.1 |= writable;
+                                    entry.2 |= signer;
+                                } else {
+                                    expected.push((view, writable, signer));
+                                }
+                            }
+                            assert_eq!(call.account_count(), 3);
+                            assert_eq!(call.info_count(), expected.len());
+                            for (k, (view, writable, signer)) in expected.iter().enumerate() {
+                                let actual = call.dedup_info(k).unwrap();
+                                assert!(core::ptr::eq(actual.0, *view));
+                                assert_eq!((actual.1, actual.2), (*writable, *signer));
+                            }
+                            assert!(call.dedup_info(expected.len()).is_none());
+                            let result = if duplicate_writable {
+                                Err(ProgramError::AccountBorrowFailed)
+                            } else {
+                                Ok(())
+                            };
+                            assert_eq!(call.invoke(), result);
+                            assert_eq!(call.with_prepared(|plan| plan.invoke(&[])), result);
+                        }
+                    }
+                }
+            }
+        }
+
+        #[test]
+        fn capacity_refusal_preserves_packed_info_projection() {
+            let program = Address::from([9u8; 32]);
+            let (_b1, first) = make_account(5, true, true);
+            let (_b2, second) = make_account(6, true, true);
+            let mut empty = DynCpi::<0, 0>::new(&program);
+            assert_eq!(
+                empty.push_account(&first, true, true),
+                Err(ProgramError::InvalidArgument)
+            );
+            assert!(empty.dedup_info(0).is_none());
+
+            let mut call = DynCpi::<2, 0>::new(&program);
+            call.push_account(&first, false, true).unwrap();
+            call.push_account(&second, true, false).unwrap();
+            assert_eq!(
+                call.push_account(&first, true, true),
+                Err(ProgramError::InvalidArgument)
+            );
+            assert_eq!(call.account_count(), 2);
+            assert_eq!(call.info_count(), 2);
+            let actual = call.dedup_info(0).unwrap();
+            assert!(core::ptr::eq(actual.0, &first));
+            assert_eq!((actual.1, actual.2), (false, true));
+            assert_eq!(call.invoke(), Ok(()));
         }
 
         #[test]
