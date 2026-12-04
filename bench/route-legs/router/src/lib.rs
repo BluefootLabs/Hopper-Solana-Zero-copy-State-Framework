@@ -107,7 +107,7 @@ fn relay(called: &Address, run: &[AccountView<'_>], bytes: &[u8]) -> ProgramResu
 }
 
 // A frame of its own: the builder holds its account and byte storage inline.
-#[cfg(feature = "builder-relay")]
+#[cfg(all(feature = "builder-relay", not(feature = "repeat-relay")))]
 #[inline(never)]
 fn relay<'a>(called: &'a Address, run: &'a [AccountView<'a>], bytes: &[u8]) -> ProgramResult {
     let mut call = hopper::cpi::DynCpi::<MAX_LEG_ACCOUNTS, 255>::new(called);
