@@ -863,6 +863,7 @@ impl<'a> core::fmt::Display for hopper_schema::clientgen::TsInstructions<'a>
 impl<'a> core::fmt::Display for hopper_schema::clientgen::TsTypes<'a>
 impl<'a> core::fmt::Display for hopper_schema::codama::CodamaJson<'a>
 impl<'a> core::fmt::Display for hopper_schema::codama::CodamaJsonFromManifest<'a>
+impl<'a> core::fmt::Display for hopper_schema::codama::DescriptorGroupJson<'a>
 impl<'a> core::fmt::Display for hopper_schema::codama::DescriptorMetadataJson<'a>
 impl<'a> core::fmt::Display for hopper_schema::codama::DescriptorMetadataSetJson<'a>
 impl<'a> core::fmt::Display for hopper_schema::codama::IdlJson<'a>
@@ -904,6 +905,7 @@ impl<'a> core::marker::Freeze for hopper_schema::clientgen::TsKitClient<'a> [aut
 impl<'a> core::marker::Freeze for hopper_schema::clientgen::TsTypes<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::codama::CodamaJson<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::codama::CodamaJsonFromManifest<'a> [auto]
+impl<'a> core::marker::Freeze for hopper_schema::codama::DescriptorGroupJson<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::codama::DescriptorMetadataJson<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::codama::DescriptorMetadataSetJson<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::codama::IdlJson<'a> [auto]
@@ -943,6 +945,7 @@ impl<'a> core::marker::Send for hopper_schema::clientgen::TsKitClient<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::clientgen::TsTypes<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::codama::CodamaJson<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::codama::CodamaJsonFromManifest<'a> [auto]
+impl<'a> core::marker::Send for hopper_schema::codama::DescriptorGroupJson<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::codama::DescriptorMetadataJson<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::codama::DescriptorMetadataSetJson<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::codama::IdlJson<'a> [auto]
@@ -983,6 +986,7 @@ impl<'a> core::marker::Sync for hopper_schema::clientgen::TsKitClient<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::clientgen::TsTypes<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::codama::CodamaJson<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::codama::CodamaJsonFromManifest<'a> [auto]
+impl<'a> core::marker::Sync for hopper_schema::codama::DescriptorGroupJson<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::codama::DescriptorMetadataJson<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::codama::DescriptorMetadataSetJson<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::codama::IdlJson<'a> [auto]
@@ -1022,6 +1026,7 @@ impl<'a> core::marker::Unpin for hopper_schema::clientgen::TsKitClient<'a> [auto
 impl<'a> core::marker::Unpin for hopper_schema::clientgen::TsTypes<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::codama::CodamaJson<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::codama::CodamaJsonFromManifest<'a> [auto]
+impl<'a> core::marker::Unpin for hopper_schema::codama::DescriptorGroupJson<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::codama::DescriptorMetadataJson<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::codama::DescriptorMetadataSetJson<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::codama::IdlJson<'a> [auto]
@@ -1061,6 +1066,7 @@ impl<'a> core::marker::UnsafeUnpin for hopper_schema::clientgen::TsKitClient<'a>
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::clientgen::TsTypes<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::codama::CodamaJson<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::codama::CodamaJsonFromManifest<'a> [auto]
+impl<'a> core::marker::UnsafeUnpin for hopper_schema::codama::DescriptorGroupJson<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::codama::DescriptorMetadataJson<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::codama::DescriptorMetadataSetJson<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::codama::IdlJson<'a> [auto]
@@ -1100,6 +1106,7 @@ impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::clientgen::T
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::clientgen::TsTypes<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::codama::CodamaJson<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::codama::CodamaJsonFromManifest<'a> [auto]
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::codama::DescriptorGroupJson<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::codama::DescriptorMetadataJson<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::codama::DescriptorMetadataSetJson<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::codama::IdlJson<'a> [auto]
@@ -1139,6 +1146,7 @@ impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::clientgen::TsKi
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::clientgen::TsTypes<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::codama::CodamaJson<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::codama::CodamaJsonFromManifest<'a> [auto]
+impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::codama::DescriptorGroupJson<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::codama::DescriptorMetadataJson<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::codama::DescriptorMetadataSetJson<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::codama::IdlJson<'a> [auto]
@@ -1778,6 +1786,7 @@ pub struct hopper_schema::clientgen::TsKitClient<'a>(pub &'a hopper_schema::Prog
 pub struct hopper_schema::clientgen::TsTypes<'a>(pub &'a hopper_schema::ProgramManifest)
 pub struct hopper_schema::codama::CodamaJson<'a>(pub &'a hopper_schema::CodamaProjection)
 pub struct hopper_schema::codama::CodamaJsonFromManifest<'a>(pub &'a hopper_schema::ProgramManifest)
+pub struct hopper_schema::codama::DescriptorGroupJson<'a>(pub &'a hopper_core::manifest::DescriptorGroup<'a>)
 pub struct hopper_schema::codama::DescriptorMetadataJson<'a>(pub &'a hopper_schema::DescriptorMetadata)
 pub struct hopper_schema::codama::DescriptorMetadataSetJson<'a>(pub &'a [hopper_schema::DescriptorMetadata])
 pub struct hopper_schema::codama::IdlJson<'a>(pub &'a hopper_schema::ProgramIdl)
@@ -1795,12 +1804,16 @@ pub struct hopper_schema::python_client::PyTypes<'a>(pub &'a hopper_schema::Prog
 pub struct hopper_schema::rust_client::RsClientGen<'a>(pub &'a hopper_schema::ProgramManifest)
 pub trait hopper_schema::AccountSchemaExt
 pub trait hopper_schema::SchemaExport: hopper_runtime::layout::LayoutContract
+pub use hopper_schema::AccountCheck = hopper_core::manifest::AccountCheck
 pub use hopper_schema::AccountDescriptor = hopper_core::manifest::AccountDescriptor
+pub use hopper_schema::AccountExpectation = hopper_core::manifest::AccountExpectation
 pub use hopper_schema::CompatImpact = hopper_core::receipt::CompatImpact
 pub use hopper_schema::CostLint = hopper_core::manifest::CostLint
 pub use hopper_schema::CostProfile = hopper_core::manifest::CostProfile
 pub use hopper_schema::DecodedReceipt = hopper_core::receipt::DecodedReceipt
+pub use hopper_schema::DescriptorGroup = hopper_core::manifest::DescriptorGroup
 pub use hopper_schema::DescriptorIdlNode = hopper_core::manifest::DescriptorIdlNode
+pub use hopper_schema::GroupValidationError = hopper_core::manifest::GroupValidationError
 pub use hopper_schema::LayoutKind = hopper_core::manifest::LayoutKind
 pub use hopper_schema::NarrativeRisk = hopper_core::receipt::NarrativeRisk
 pub use hopper_schema::ParametricWriteRange = hopper_runtime::write_policy::ParametricWriteRange

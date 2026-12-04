@@ -66,6 +66,11 @@ hopper_core::check::BalanceChanges::ClassicTokens { mint: hopper_runtime::addres
 hopper_core::check::BalanceChanges::SystemTransfers
 hopper_core::check::FactRole::Identity
 hopper_core::check::FactRole::State
+hopper_core::manifest::AccountCheck::FingerprintMismatch
+hopper_core::manifest::AccountCheck::Ok
+hopper_core::manifest::AccountCheck::TooSmall
+hopper_core::manifest::AccountCheck::WrongDiscriminator
+hopper_core::manifest::AccountCheck::WrongOwner
 hopper_core::manifest::CostLint::ExpensiveGrowth
 hopper_core::manifest::CostLint::LargeFixedCopy
 hopper_core::manifest::CostLint::Ok
@@ -169,11 +174,14 @@ impl core::clone::Clone for hopper_core::check::FactRole
 impl core::clone::Clone for hopper_core::check::InstructionAccountMeta
 impl core::clone::Clone for hopper_core::diff::ChangedRegion
 impl core::clone::Clone for hopper_core::invariant::InvariantDescriptor
+impl core::clone::Clone for hopper_core::manifest::AccountCheck
 impl core::clone::Clone for hopper_core::manifest::AccountDescriptor
+impl core::clone::Clone for hopper_core::manifest::AccountExpectation
 impl core::clone::Clone for hopper_core::manifest::AccountLayoutEntry
 impl core::clone::Clone for hopper_core::manifest::CostLint
 impl core::clone::Clone for hopper_core::manifest::CostProfile
 impl core::clone::Clone for hopper_core::manifest::DescriptorIdlNode
+impl core::clone::Clone for hopper_core::manifest::GroupValidationError
 impl core::clone::Clone for hopper_core::manifest::LayoutChange
 impl core::clone::Clone for hopper_core::manifest::LayoutFingerprint
 impl core::clone::Clone for hopper_core::manifest::LayoutKind
@@ -229,11 +237,14 @@ impl core::cmp::Eq for hopper_core::account::SegmentRole
 impl core::cmp::Eq for hopper_core::accounts::AccountClass
 impl core::cmp::Eq for hopper_core::check::FactRole
 impl core::cmp::Eq for hopper_core::check::InstructionAccountMeta
+impl core::cmp::Eq for hopper_core::manifest::AccountCheck
 impl core::cmp::Eq for hopper_core::manifest::AccountDescriptor
+impl core::cmp::Eq for hopper_core::manifest::AccountExpectation
 impl core::cmp::Eq for hopper_core::manifest::AccountLayoutEntry
 impl core::cmp::Eq for hopper_core::manifest::CostLint
 impl core::cmp::Eq for hopper_core::manifest::CostProfile
 impl core::cmp::Eq for hopper_core::manifest::DescriptorIdlNode
+impl core::cmp::Eq for hopper_core::manifest::GroupValidationError
 impl core::cmp::Eq for hopper_core::manifest::LayoutChange
 impl core::cmp::Eq for hopper_core::manifest::LayoutFingerprint
 impl core::cmp::Eq for hopper_core::manifest::LayoutKind
@@ -297,11 +308,14 @@ impl core::cmp::PartialEq for hopper_core::account::SegmentRole
 impl core::cmp::PartialEq for hopper_core::accounts::AccountClass
 impl core::cmp::PartialEq for hopper_core::check::FactRole
 impl core::cmp::PartialEq for hopper_core::check::InstructionAccountMeta
+impl core::cmp::PartialEq for hopper_core::manifest::AccountCheck
 impl core::cmp::PartialEq for hopper_core::manifest::AccountDescriptor
+impl core::cmp::PartialEq for hopper_core::manifest::AccountExpectation
 impl core::cmp::PartialEq for hopper_core::manifest::AccountLayoutEntry
 impl core::cmp::PartialEq for hopper_core::manifest::CostLint
 impl core::cmp::PartialEq for hopper_core::manifest::CostProfile
 impl core::cmp::PartialEq for hopper_core::manifest::DescriptorIdlNode
+impl core::cmp::PartialEq for hopper_core::manifest::GroupValidationError
 impl core::cmp::PartialEq for hopper_core::manifest::LayoutChange
 impl core::cmp::PartialEq for hopper_core::manifest::LayoutFingerprint
 impl core::cmp::PartialEq for hopper_core::manifest::LayoutKind
@@ -404,11 +418,14 @@ impl core::fmt::Debug for hopper_core::account::SegmentRole
 impl core::fmt::Debug for hopper_core::accounts::AccountClass
 impl core::fmt::Debug for hopper_core::check::FactRole
 impl core::fmt::Debug for hopper_core::check::InstructionAccountMeta
+impl core::fmt::Debug for hopper_core::manifest::AccountCheck
 impl core::fmt::Debug for hopper_core::manifest::AccountDescriptor
+impl core::fmt::Debug for hopper_core::manifest::AccountExpectation
 impl core::fmt::Debug for hopper_core::manifest::AccountLayoutEntry
 impl core::fmt::Debug for hopper_core::manifest::CostLint
 impl core::fmt::Debug for hopper_core::manifest::CostProfile
 impl core::fmt::Debug for hopper_core::manifest::DescriptorIdlNode
+impl core::fmt::Debug for hopper_core::manifest::GroupValidationError
 impl core::fmt::Debug for hopper_core::manifest::LayoutChange
 impl core::fmt::Debug for hopper_core::manifest::LayoutFingerprint
 impl core::fmt::Debug for hopper_core::manifest::LayoutKind
@@ -473,7 +490,9 @@ impl core::marker::Copy for hopper_core::check::FactRole
 impl core::marker::Copy for hopper_core::check::InstructionAccountMeta
 impl core::marker::Copy for hopper_core::diff::ChangedRegion
 impl core::marker::Copy for hopper_core::invariant::InvariantDescriptor
+impl core::marker::Copy for hopper_core::manifest::AccountCheck
 impl core::marker::Copy for hopper_core::manifest::AccountDescriptor
+impl core::marker::Copy for hopper_core::manifest::AccountExpectation
 impl core::marker::Copy for hopper_core::manifest::AccountLayoutEntry
 impl core::marker::Copy for hopper_core::manifest::CostLint
 impl core::marker::Copy for hopper_core::manifest::CostProfile
@@ -551,11 +570,14 @@ impl core::marker::Freeze for hopper_core::frame::phase::Unresolved [auto]
 impl core::marker::Freeze for hopper_core::frame::phase::Validated [auto]
 impl core::marker::Freeze for hopper_core::invariant::InvariantDescriptor [auto]
 impl core::marker::Freeze for hopper_core::invariant::InvariantSet [auto]
+impl core::marker::Freeze for hopper_core::manifest::AccountCheck [auto]
 impl core::marker::Freeze for hopper_core::manifest::AccountDescriptor [auto]
+impl core::marker::Freeze for hopper_core::manifest::AccountExpectation [auto]
 impl core::marker::Freeze for hopper_core::manifest::AccountLayoutEntry [auto]
 impl core::marker::Freeze for hopper_core::manifest::CostLint [auto]
 impl core::marker::Freeze for hopper_core::manifest::CostProfile [auto]
 impl core::marker::Freeze for hopper_core::manifest::DescriptorIdlNode [auto]
+impl core::marker::Freeze for hopper_core::manifest::GroupValidationError [auto]
 impl core::marker::Freeze for hopper_core::manifest::LayoutChange [auto]
 impl core::marker::Freeze for hopper_core::manifest::LayoutFingerprint [auto]
 impl core::marker::Freeze for hopper_core::manifest::LayoutKind [auto]
@@ -637,11 +659,14 @@ impl core::marker::Send for hopper_core::frame::phase::Unresolved [auto]
 impl core::marker::Send for hopper_core::frame::phase::Validated [auto]
 impl core::marker::Send for hopper_core::invariant::InvariantDescriptor [auto]
 impl core::marker::Send for hopper_core::invariant::InvariantSet [auto]
+impl core::marker::Send for hopper_core::manifest::AccountCheck [auto]
 impl core::marker::Send for hopper_core::manifest::AccountDescriptor [auto]
+impl core::marker::Send for hopper_core::manifest::AccountExpectation [auto]
 impl core::marker::Send for hopper_core::manifest::AccountLayoutEntry [auto]
 impl core::marker::Send for hopper_core::manifest::CostLint [auto]
 impl core::marker::Send for hopper_core::manifest::CostProfile [auto]
 impl core::marker::Send for hopper_core::manifest::DescriptorIdlNode [auto]
+impl core::marker::Send for hopper_core::manifest::GroupValidationError [auto]
 impl core::marker::Send for hopper_core::manifest::LayoutChange [auto]
 impl core::marker::Send for hopper_core::manifest::LayoutFingerprint [auto]
 impl core::marker::Send for hopper_core::manifest::LayoutKind [auto]
@@ -703,11 +728,14 @@ impl core::marker::StructuralPartialEq for hopper_core::account::SegmentRole
 impl core::marker::StructuralPartialEq for hopper_core::accounts::AccountClass
 impl core::marker::StructuralPartialEq for hopper_core::check::FactRole
 impl core::marker::StructuralPartialEq for hopper_core::check::InstructionAccountMeta
+impl core::marker::StructuralPartialEq for hopper_core::manifest::AccountCheck
 impl core::marker::StructuralPartialEq for hopper_core::manifest::AccountDescriptor
+impl core::marker::StructuralPartialEq for hopper_core::manifest::AccountExpectation
 impl core::marker::StructuralPartialEq for hopper_core::manifest::AccountLayoutEntry
 impl core::marker::StructuralPartialEq for hopper_core::manifest::CostLint
 impl core::marker::StructuralPartialEq for hopper_core::manifest::CostProfile
 impl core::marker::StructuralPartialEq for hopper_core::manifest::DescriptorIdlNode
+impl core::marker::StructuralPartialEq for hopper_core::manifest::GroupValidationError
 impl core::marker::StructuralPartialEq for hopper_core::manifest::LayoutChange
 impl core::marker::StructuralPartialEq for hopper_core::manifest::LayoutFingerprint
 impl core::marker::StructuralPartialEq for hopper_core::manifest::LayoutKind
@@ -773,11 +801,14 @@ impl core::marker::Sync for hopper_core::frame::phase::Unresolved [auto]
 impl core::marker::Sync for hopper_core::frame::phase::Validated [auto]
 impl core::marker::Sync for hopper_core::invariant::InvariantDescriptor [auto]
 impl core::marker::Sync for hopper_core::invariant::InvariantSet [auto]
+impl core::marker::Sync for hopper_core::manifest::AccountCheck [auto]
 impl core::marker::Sync for hopper_core::manifest::AccountDescriptor [auto]
+impl core::marker::Sync for hopper_core::manifest::AccountExpectation [auto]
 impl core::marker::Sync for hopper_core::manifest::AccountLayoutEntry [auto]
 impl core::marker::Sync for hopper_core::manifest::CostLint [auto]
 impl core::marker::Sync for hopper_core::manifest::CostProfile [auto]
 impl core::marker::Sync for hopper_core::manifest::DescriptorIdlNode [auto]
+impl core::marker::Sync for hopper_core::manifest::GroupValidationError [auto]
 impl core::marker::Sync for hopper_core::manifest::LayoutChange [auto]
 impl core::marker::Sync for hopper_core::manifest::LayoutFingerprint [auto]
 impl core::marker::Sync for hopper_core::manifest::LayoutKind [auto]
@@ -859,11 +890,14 @@ impl core::marker::Unpin for hopper_core::frame::phase::Unresolved [auto]
 impl core::marker::Unpin for hopper_core::frame::phase::Validated [auto]
 impl core::marker::Unpin for hopper_core::invariant::InvariantDescriptor [auto]
 impl core::marker::Unpin for hopper_core::invariant::InvariantSet [auto]
+impl core::marker::Unpin for hopper_core::manifest::AccountCheck [auto]
 impl core::marker::Unpin for hopper_core::manifest::AccountDescriptor [auto]
+impl core::marker::Unpin for hopper_core::manifest::AccountExpectation [auto]
 impl core::marker::Unpin for hopper_core::manifest::AccountLayoutEntry [auto]
 impl core::marker::Unpin for hopper_core::manifest::CostLint [auto]
 impl core::marker::Unpin for hopper_core::manifest::CostProfile [auto]
 impl core::marker::Unpin for hopper_core::manifest::DescriptorIdlNode [auto]
+impl core::marker::Unpin for hopper_core::manifest::GroupValidationError [auto]
 impl core::marker::Unpin for hopper_core::manifest::LayoutChange [auto]
 impl core::marker::Unpin for hopper_core::manifest::LayoutFingerprint [auto]
 impl core::marker::Unpin for hopper_core::manifest::LayoutKind [auto]
@@ -945,11 +979,14 @@ impl core::marker::UnsafeUnpin for hopper_core::frame::phase::Unresolved [auto]
 impl core::marker::UnsafeUnpin for hopper_core::frame::phase::Validated [auto]
 impl core::marker::UnsafeUnpin for hopper_core::invariant::InvariantDescriptor [auto]
 impl core::marker::UnsafeUnpin for hopper_core::invariant::InvariantSet [auto]
+impl core::marker::UnsafeUnpin for hopper_core::manifest::AccountCheck [auto]
 impl core::marker::UnsafeUnpin for hopper_core::manifest::AccountDescriptor [auto]
+impl core::marker::UnsafeUnpin for hopper_core::manifest::AccountExpectation [auto]
 impl core::marker::UnsafeUnpin for hopper_core::manifest::AccountLayoutEntry [auto]
 impl core::marker::UnsafeUnpin for hopper_core::manifest::CostLint [auto]
 impl core::marker::UnsafeUnpin for hopper_core::manifest::CostProfile [auto]
 impl core::marker::UnsafeUnpin for hopper_core::manifest::DescriptorIdlNode [auto]
+impl core::marker::UnsafeUnpin for hopper_core::manifest::GroupValidationError [auto]
 impl core::marker::UnsafeUnpin for hopper_core::manifest::LayoutChange [auto]
 impl core::marker::UnsafeUnpin for hopper_core::manifest::LayoutFingerprint [auto]
 impl core::marker::UnsafeUnpin for hopper_core::manifest::LayoutKind [auto]
@@ -1127,11 +1164,14 @@ impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::frame::phase::Unre
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::frame::phase::Validated [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::invariant::InvariantDescriptor [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::invariant::InvariantSet [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::manifest::AccountCheck [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::manifest::AccountDescriptor [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::manifest::AccountExpectation [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::manifest::AccountLayoutEntry [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::manifest::CostLint [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::manifest::CostProfile [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::manifest::DescriptorIdlNode [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::manifest::GroupValidationError [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::manifest::LayoutChange [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::manifest::LayoutFingerprint [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::manifest::LayoutKind [auto]
@@ -1213,11 +1253,14 @@ impl core::panic::unwind_safe::UnwindSafe for hopper_core::frame::phase::Unresol
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::frame::phase::Validated [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::invariant::InvariantDescriptor [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::invariant::InvariantSet [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_core::manifest::AccountCheck [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::manifest::AccountDescriptor [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_core::manifest::AccountExpectation [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::manifest::AccountLayoutEntry [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::manifest::CostLint [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::manifest::CostProfile [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::manifest::DescriptorIdlNode [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_core::manifest::GroupValidationError [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::manifest::LayoutChange [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::manifest::LayoutFingerprint [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::manifest::LayoutKind [auto]
@@ -1590,11 +1633,16 @@ impl<'a> !core::panic::unwind_safe::UnwindSafe for hopper_core::frame::FrameAcco
 impl<'a> core::clone::Clone for hopper_core::abi::FieldRef<'a>
 impl<'a> core::clone::Clone for hopper_core::accounts::SignerAccount<'a>
 impl<'a> core::clone::Clone for hopper_core::accounts::UncheckedAccount<'a>
+impl<'a> core::clone::Clone for hopper_core::manifest::DescriptorGroup<'a>
+impl<'a> core::cmp::Eq for hopper_core::manifest::DescriptorGroup<'a>
+impl<'a> core::cmp::PartialEq for hopper_core::manifest::DescriptorGroup<'a>
+impl<'a> core::fmt::Debug for hopper_core::manifest::DescriptorGroup<'a>
 impl<'a> core::iter::traits::iterator::Iterator for hopper_core::account::registry::SegmentIter<'a>
 impl<'a> core::iter::traits::iterator::Iterator for hopper_core::diff::ChangedRegionIter<'a>
 impl<'a> core::marker::Copy for hopper_core::abi::FieldRef<'a>
 impl<'a> core::marker::Copy for hopper_core::accounts::SignerAccount<'a>
 impl<'a> core::marker::Copy for hopper_core::accounts::UncheckedAccount<'a>
+impl<'a> core::marker::Copy for hopper_core::manifest::DescriptorGroup<'a>
 impl<'a> core::marker::Freeze for hopper_core::abi::FieldMut<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_core::abi::FieldRef<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_core::account::AccountReader<'a> [auto]
@@ -1617,6 +1665,7 @@ impl<'a> core::marker::Freeze for hopper_core::diff::StateDiff<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_core::frame::Frame<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_core::frame::FrameAccount<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_core::frame::FrameAccountMut<'a> [auto]
+impl<'a> core::marker::Freeze for hopper_core::manifest::DescriptorGroup<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_core::manifest::ProgramManifestView<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_core::prelude::TrustProfile<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_core::prelude::ValidationContext<'a> [auto]
@@ -1635,8 +1684,10 @@ impl<'a> core::marker::Send for hopper_core::check::IntrospectedInstruction<'a> 
 impl<'a> core::marker::Send for hopper_core::collections::BitSet<'a> [auto]
 impl<'a> core::marker::Send for hopper_core::diff::ChangedRegionIter<'a> [auto]
 impl<'a> core::marker::Send for hopper_core::diff::StateDiff<'a> [auto]
+impl<'a> core::marker::Send for hopper_core::manifest::DescriptorGroup<'a> [auto]
 impl<'a> core::marker::Send for hopper_core::manifest::ProgramManifestView<'a> [auto]
 impl<'a> core::marker::Send for hopper_core::prelude::TrustProfile<'a> [auto]
+impl<'a> core::marker::StructuralPartialEq for hopper_core::manifest::DescriptorGroup<'a>
 impl<'a> core::marker::Sync for hopper_core::abi::FieldMut<'a> [auto]
 impl<'a> core::marker::Sync for hopper_core::abi::FieldRef<'a> [auto]
 impl<'a> core::marker::Sync for hopper_core::account::AccountReader<'a> [auto]
@@ -1652,6 +1703,7 @@ impl<'a> core::marker::Sync for hopper_core::check::IntrospectedInstruction<'a> 
 impl<'a> core::marker::Sync for hopper_core::collections::BitSet<'a> [auto]
 impl<'a> core::marker::Sync for hopper_core::diff::ChangedRegionIter<'a> [auto]
 impl<'a> core::marker::Sync for hopper_core::diff::StateDiff<'a> [auto]
+impl<'a> core::marker::Sync for hopper_core::manifest::DescriptorGroup<'a> [auto]
 impl<'a> core::marker::Sync for hopper_core::manifest::ProgramManifestView<'a> [auto]
 impl<'a> core::marker::Sync for hopper_core::prelude::TrustProfile<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_core::abi::FieldMut<'a> [auto]
@@ -1676,6 +1728,7 @@ impl<'a> core::marker::Unpin for hopper_core::diff::StateDiff<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_core::frame::Frame<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_core::frame::FrameAccount<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_core::frame::FrameAccountMut<'a> [auto]
+impl<'a> core::marker::Unpin for hopper_core::manifest::DescriptorGroup<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_core::manifest::ProgramManifestView<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_core::prelude::TrustProfile<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_core::prelude::ValidationContext<'a> [auto]
@@ -1701,6 +1754,7 @@ impl<'a> core::marker::UnsafeUnpin for hopper_core::diff::StateDiff<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_core::frame::Frame<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_core::frame::FrameAccount<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_core::frame::FrameAccountMut<'a> [auto]
+impl<'a> core::marker::UnsafeUnpin for hopper_core::manifest::DescriptorGroup<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_core::manifest::ProgramManifestView<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_core::prelude::TrustProfile<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_core::prelude::ValidationContext<'a> [auto]
@@ -1727,6 +1781,7 @@ impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_core::diff::StateDif
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_core::frame::Frame<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_core::frame::FrameAccount<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_core::frame::FrameAccountMut<'a> [auto]
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_core::manifest::DescriptorGroup<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_core::manifest::ProgramManifestView<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_core::prelude::TrustProfile<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_core::prelude::ValidationContext<'a> [auto]
@@ -1746,6 +1801,7 @@ impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_core::diff::ChangedRegi
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_core::diff::StateDiff<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_core::frame::Frame<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_core::frame::FrameAccount<'a> [auto]
+impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_core::manifest::DescriptorGroup<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_core::manifest::ProgramManifestView<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_core::prelude::TrustProfile<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_core::prelude::ValidationContext<'a> [auto]
@@ -1997,10 +2053,12 @@ pub const fn hopper_core::collections::SlotMap::required_bytes(capacity: usize) 
 pub const fn hopper_core::collections::bitmap_bytes(capacity: usize) -> usize
 pub const fn hopper_core::collections::slab::bitmap_bytes(capacity: usize) -> usize
 pub const fn hopper_core::invariant::InvariantSet::new() -> Self
+pub const fn hopper_core::manifest::AccountCheck::is_ok(self) -> bool
 pub const fn hopper_core::manifest::AccountDescriptor::compact(name: &'static str, disc: u8, version: u16, body_size: u32, layout_id: [u8; 8]) -> Self
 pub const fn hopper_core::manifest::AccountDescriptor::cost_lint(self, current_data_len: u32) -> hopper_core::manifest::CostLint
 pub const fn hopper_core::manifest::AccountDescriptor::cost_profile(self, current_data_len: u32) -> hopper_core::manifest::CostProfile
 pub const fn hopper_core::manifest::AccountDescriptor::deprecated(self) -> Self
+pub const fn hopper_core::manifest::AccountDescriptor::expect_owned_by(self, owner: [u8; 32]) -> hopper_core::manifest::AccountExpectation
 pub const fn hopper_core::manifest::AccountDescriptor::fingerprint(self) -> hopper_core::manifest::LayoutFingerprint
 pub const fn hopper_core::manifest::AccountDescriptor::has_dynamic_tail(self) -> bool
 pub const fn hopper_core::manifest::AccountDescriptor::headered(name: &'static str, disc: u8, version: u16, body_size: u32, layout_id: [u8; 8]) -> Self
@@ -2008,6 +2066,10 @@ pub const fn hopper_core::manifest::AccountDescriptor::idl_node(self) -> hopper_
 pub const fn hopper_core::manifest::AccountDescriptor::is_compact(self) -> bool
 pub const fn hopper_core::manifest::AccountDescriptor::is_headered(self) -> bool
 pub const fn hopper_core::manifest::AccountDescriptor::with_dynamic_tail(self) -> Self
+pub const fn hopper_core::manifest::DescriptorGroup::fingerprint(&self) -> hopper_core::manifest::LayoutFingerprint
+pub const fn hopper_core::manifest::DescriptorGroup::is_empty(&self) -> bool
+pub const fn hopper_core::manifest::DescriptorGroup::len(&self) -> usize
+pub const fn hopper_core::manifest::DescriptorGroup::new(name: &'a str, members: &'a [hopper_core::manifest::AccountDescriptor]) -> Self
 pub const fn hopper_core::manifest::LayoutChange::compat(self) -> hopper_core::manifest::RegistryCompat
 pub const fn hopper_core::manifest::LayoutFingerprint::as_bytes(self) -> [u8; 16]
 pub const fn hopper_core::manifest::LayoutFingerprint::to_hex(self) -> [u8; 32]
@@ -2310,6 +2372,7 @@ pub enum hopper_core::accounts::explain::AccountClass
 pub enum hopper_core::check::BalanceChanges
 pub enum hopper_core::check::FactRole
 pub enum hopper_core::check::trust::TrustLevel
+pub enum hopper_core::manifest::AccountCheck
 pub enum hopper_core::manifest::CostLint
 pub enum hopper_core::manifest::LayoutChange
 pub enum hopper_core::manifest::LayoutKind
@@ -2912,9 +2975,14 @@ pub fn hopper_core::invariant::check_invariant(condition: bool, invariant_code: 
 pub fn hopper_core::invariant::check_invariant_fn<F: core::ops::function::FnOnce() -> bool>(f: F, invariant_code: u32) -> core::result::Result<(), hopper_runtime::error::ProgramError>
 pub fn hopper_core::manifest::AccountDescriptor::registry_entry(self) -> hopper_core::manifest::AccountLayoutEntry
 pub fn hopper_core::manifest::AccountDescriptor::validate(self, data: &[u8]) -> core::result::Result<(), hopper_runtime::error::ProgramError>
+pub fn hopper_core::manifest::AccountExpectation::check(&self, owner: &[u8; 32], data: &[u8]) -> hopper_core::manifest::AccountCheck
+pub fn hopper_core::manifest::AccountExpectation::check_decodable(&self, owner: &[u8; 32], data: &[u8], advertised: hopper_core::manifest::LayoutFingerprint) -> hopper_core::manifest::AccountCheck
 pub fn hopper_core::manifest::AccountLayoutEntry::as_bytes(&self) -> &[u8; 31]
 pub fn hopper_core::manifest::AccountLayoutEntry::has_flag(&self, flag: u32) -> bool
 pub fn hopper_core::manifest::AccountLayoutEntry::new(disc: u8, version: u16, min_size: u32, fixed_size: u32, layout_id: u64, flags: u32, name_hash: [u8; 8]) -> Self
+pub fn hopper_core::manifest::DescriptorGroup::min_loaded_data_size(&self) -> u64
+pub fn hopper_core::manifest::DescriptorGroup::recommend_loaded_data_limit(&self, tail_headroom: u32, extra: u32) -> u64
+pub fn hopper_core::manifest::DescriptorGroup::validate_all(&self, datas: &[&[u8]]) -> core::result::Result<(), hopper_core::manifest::GroupValidationError>
 pub fn hopper_core::manifest::ManifestProfile::from_str(s: &str) -> core::option::Option<Self>
 pub fn hopper_core::manifest::ManifestProfile::try_parse(s: &str) -> core::result::Result<Self, hopper_runtime::error::ProgramError>
 pub fn hopper_core::manifest::ProgramManifestHeader::as_bytes(&self) -> &[u8; 80]
@@ -3333,6 +3401,10 @@ pub hopper_core::manifest::AccountDescriptor::min_size: u32
 pub hopper_core::manifest::AccountDescriptor::name: &'static str
 pub hopper_core::manifest::AccountDescriptor::name_hash: [u8; 8]
 pub hopper_core::manifest::AccountDescriptor::version: u16
+pub hopper_core::manifest::AccountExpectation::disc: u8
+pub hopper_core::manifest::AccountExpectation::fingerprint: hopper_core::manifest::LayoutFingerprint
+pub hopper_core::manifest::AccountExpectation::min_size: u32
+pub hopper_core::manifest::AccountExpectation::owner: [u8; 32]
 pub hopper_core::manifest::AccountLayoutEntry::disc: u8
 pub hopper_core::manifest::AccountLayoutEntry::fixed_size: hopper_core::abi::WireU32
 pub hopper_core::manifest::AccountLayoutEntry::flags: hopper_core::abi::WireU32
@@ -3343,6 +3415,8 @@ pub hopper_core::manifest::AccountLayoutEntry::version: hopper_core::abi::WireU1
 pub hopper_core::manifest::CostProfile::class: hopper_core::manifest::SizeClass
 pub hopper_core::manifest::CostProfile::cow_copy_bytes: u32
 pub hopper_core::manifest::CostProfile::growable: bool
+pub hopper_core::manifest::DescriptorGroup::members: &'a [hopper_core::manifest::AccountDescriptor]
+pub hopper_core::manifest::DescriptorGroup::name: &'a str
 pub hopper_core::manifest::DescriptorIdlNode::body_offset: u8
 pub hopper_core::manifest::DescriptorIdlNode::body_size: u32
 pub hopper_core::manifest::DescriptorIdlNode::deprecated: bool
@@ -3354,6 +3428,8 @@ pub hopper_core::manifest::DescriptorIdlNode::layout_id: [u8; 8]
 pub hopper_core::manifest::DescriptorIdlNode::min_size: u32
 pub hopper_core::manifest::DescriptorIdlNode::name: &'static str
 pub hopper_core::manifest::DescriptorIdlNode::version: u16
+pub hopper_core::manifest::GroupValidationError::error: hopper_runtime::error::ProgramError
+pub hopper_core::manifest::GroupValidationError::index: usize
 pub hopper_core::manifest::ProgramManifestHeader::account_count: hopper_core::abi::WireU16
 pub hopper_core::manifest::ProgramManifestHeader::flags: hopper_core::abi::WireU32
 pub hopper_core::manifest::ProgramManifestHeader::magic: [u8; 8]
@@ -3660,9 +3736,12 @@ pub struct hopper_core::frame::phase::ValidatedFrame<'a, T> { .. }
 pub struct hopper_core::invariant::InvariantDescriptor {}
 pub struct hopper_core::invariant::InvariantSet { .. }
 pub struct hopper_core::manifest::AccountDescriptor {}
+pub struct hopper_core::manifest::AccountExpectation {}
 pub struct hopper_core::manifest::AccountLayoutEntry {}
 pub struct hopper_core::manifest::CostProfile {}
+pub struct hopper_core::manifest::DescriptorGroup<'a> {}
 pub struct hopper_core::manifest::DescriptorIdlNode {}
+pub struct hopper_core::manifest::GroupValidationError {}
 pub struct hopper_core::manifest::LayoutFingerprint(pub [u8; 16])
 pub struct hopper_core::manifest::ProgramManifestHeader {}
 pub struct hopper_core::manifest::ProgramManifestView<'a> { .. }
