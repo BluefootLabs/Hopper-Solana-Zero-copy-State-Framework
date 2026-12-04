@@ -318,3 +318,93 @@ fn the_vault_refuses_what_it_should() {
     let kept = vault.run(&[3], AUTHORITY, false, &funded);
     assert_eq!(kept.raw_result, Err(InstructionError::InvalidAccountData));
 }
+
+#[test]
+#[ignore = "requires HOPPER_VAULT_SEEDS_BASELINE_SBF and HOPPER_VAULT_FIXTURE_SBF"]
+fn fused_single_seed_reduces_cost_with_full_vault_parity() {
+    let old = Vault::from_env("HOPPER_VAULT_SEEDS_BASELINE_SBF");
+    let new = Vault::new();
+    let before = old.initialize(Account::default());
+    let after = new.initialize(Account::default());
+    assert_eq!(before.raw_result, Ok(()));
+    assert_eq!(after.raw_result, before.raw_result);
+    assert_eq!(after.resulting_accounts, before.resulting_accounts);
+    assert!(after.compute_units_consumed <= before.compute_units_consumed);
+
+    let mut both = [
+        (AUTHORITY, account(&before, &AUTHORITY)),
+        (old.address, account(&before, &old.address)),
+    ];
+    let initialized = both.clone();
+
+    for (name, data, system) in [
+        ("deposit", with_amount(1, AMOUNT), true),
+        ("withdraw", with_amount(2, AMOUNT), false),
+        ("close", vec![3], false),
+    ] {
+        let a = old.run(&data, AUTHORITY, system, &both);
+        let b = new.run(&data, AUTHORITY, system, &both);
+        assert_eq!(a.raw_result, Ok(()), "{name}");
+        assert_eq!(b.raw_result, a.raw_result, "{name}");
+        assert_eq!(b.resulting_accounts, a.resulting_accounts, "{name}");
+        println!(
+            "{name}: {} -> {} CU",
+            a.compute_units_consumed, b.compute_units_consumed
+        );
+        assert!(
+            b.compute_units_consumed < a.compute_units_consumed,
+            "fused single-seed validation must reduce {name} CU"
+        );
+        both = [
+            (AUTHORITY, account(&a, &AUTHORITY)),
+            (old.address, account(&a, &old.address)),
+        ];
+    }
+    assert_eq!(both[0].1.lamports, FUNDS);
+    assert_eq!(both[1].1.lamports, 0);
+    println!("vault ELF: {} -> {} bytes", old.elf_len, new.elf_len);
+    assert!(new.elf_len <= old.elf_len);
+
+    // The authority seed follows the fixed header and two u64 fields.
+    // The nonzero bump is the last byte of this fixture's state.
+    for offset in 32..VAULT_LEN {
+        let mut bad = initialized.clone();
+        if offset == VAULT_LEN - 1 {
+            bad[1].1.data[offset] = 0;
+        } else {
+            bad[1].1.data[offset] ^= 1;
+        }
+        let a = old.run(&[3], AUTHORITY, false, &bad);
+        let b = new.run(&[3], AUTHORITY, false, &bad);
+        assert!(a.raw_result.is_err(), "offset {offset}");
+        assert_eq!(b.raw_result, a.raw_result, "offset {offset}");
+        assert_eq!(b.resulting_accounts, a.resulting_accounts, "offset {offset}");
+    }
+
+    let mut foreign = initialized.clone();
+    foreign[1].1.owner = SYSTEM;
+    let mut wrong_layout = initialized.clone();
+    wrong_layout[1].1.data[4] ^= 1;
+    let mut wrong_version = initialized.clone();
+    wrong_version[1].1.data[1] ^= 1;
+    let mut short = initialized.clone();
+    short[1].1.data.pop();
+    for bad in [foreign, wrong_layout, wrong_version, short] {
+        let a = old.run(&[3], AUTHORITY, false, &bad);
+        let b = new.run(&[3], AUTHORITY, false, &bad);
+        assert!(a.raw_result.is_err());
+        assert_eq!(b.raw_result, a.raw_result);
+        assert_eq!(b.resulting_accounts, a.resulting_accounts);
+    }
+
+    let stranger = Pubkey::new_from_array([9; 32]);
+    let theirs = [
+        (stranger, wallet(FUNDS)),
+        (old.address, initialized[1].1.clone()),
+    ];
+    let a = old.run(&[3], stranger, false, &theirs);
+    let b = new.run(&[3], stranger, false, &theirs);
+    assert!(a.raw_result.is_err());
+    assert_eq!(b.raw_result, a.raw_result);
+    assert_eq!(b.resulting_accounts, a.resulting_accounts);
+}
