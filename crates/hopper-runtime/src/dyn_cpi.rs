@@ -49,8 +49,9 @@ pub struct DynCpi<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> {
     // Per-push (meta) storage: one slot per `push_account`, order and
     // duplicates preserved; this is the ordered meta list the callee sees.
     accounts: [MaybeUninit<&'a AccountView<'a>>; MAX_ACCTS],
-    writable: [bool; MAX_ACCTS],
-    signer: [bool; MAX_ACCTS],
+    // Two privilege bits and the first info's push index in one word.
+    // Only the initialized prefix is read; there is no flag-array clear.
+    meta_plan: [MaybeUninit<u16>; MAX_ACCTS],
     account_count: usize,
     // SIMD-0339 dedup projection (by pubkey): one entry per *unique*
     // account. `info_first[k]` is the push index of the first occurrence of
@@ -63,9 +64,6 @@ pub struct DynCpi<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> {
     info_writable: [bool; MAX_ACCTS],
     info_signer: [bool; MAX_ACCTS],
     info_count: usize,
-    // Each meta remembers the first push of the info it resolves to.
-    // Account keys do not change during a live account view.
-    meta_first: [MaybeUninit<u16>; MAX_ACCTS],
     duplicate_writable: bool,
     data: [MaybeUninit<u8>; MAX_DATA],
     data_len: usize,
@@ -78,14 +76,12 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         Self {
             program_id,
             accounts: [const { MaybeUninit::uninit() }; MAX_ACCTS],
-            writable: [false; MAX_ACCTS],
-            signer: [false; MAX_ACCTS],
+            meta_plan: [const { MaybeUninit::uninit() }; MAX_ACCTS],
             account_count: 0,
             info_first: [0u16; MAX_ACCTS],
             info_writable: [false; MAX_ACCTS],
             info_signer: [false; MAX_ACCTS],
             info_count: 0,
-            meta_first: [const { MaybeUninit::uninit() }; MAX_ACCTS],
             duplicate_writable: false,
             data: [const { MaybeUninit::uninit() }; MAX_DATA],
             data_len: 0,
@@ -104,9 +100,8 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
     /// submit time. See [`Self::info_count`].
     ///
     /// Returns `Err(ProgramError::InvalidArgument)` when the builder
-    /// is already at `MAX_ACCTS` capacity. Users pick the capacity
-    /// at the type parameter; bumping it is a type-system edit, not
-    /// a runtime error.
+    /// is already at `MAX_ACCTS` capacity (or the packed index limit of
+    /// 16,384 metas, well above the runtime's account ceiling).
     #[inline]
     pub fn push_account(
         &mut self,
@@ -114,13 +109,14 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         writable: bool,
         signer: bool,
     ) -> ProgramResult {
-        if self.account_count >= MAX_ACCTS || self.account_count > u16::MAX as usize {
+        // Fourteen index bits suffice well beyond the runtime's CPI
+        // account ceiling. Reject before narrowing or writing a slot.
+        if self.account_count >= MAX_ACCTS || self.account_count > (u16::MAX >> 2) as usize {
             return Err(ProgramError::InvalidArgument);
         }
         let idx = self.account_count;
         self.accounts[idx] = MaybeUninit::new(account);
-        self.writable[idx] = writable;
-        self.signer[idx] = signer;
+        let flags = (writable as u16) | ((signer as u16) << 1);
 
         // Fold into the deduped info projection (match by pubkey).
         let mut k = 0;
@@ -130,7 +126,7 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
             // slot was initialized by an earlier `push_account`.
             let existing = unsafe { self.accounts[self.info_first[k] as usize].assume_init() };
             if address_eq(existing.address(), account.address()) {
-                self.meta_first[idx] = MaybeUninit::new(self.info_first[k]);
+                self.meta_plan[idx] = MaybeUninit::new((self.info_first[k] << 2) | flags);
                 self.duplicate_writable |= self.info_writable[k] && writable;
                 self.info_writable[k] |= writable;
                 self.info_signer[k] |= signer;
@@ -142,7 +138,7 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         if !merged {
             let slot = self.info_count;
             self.info_first[slot] = idx as u16;
-            self.meta_first[idx] = MaybeUninit::new(idx as u16);
+            self.meta_plan[idx] = MaybeUninit::new(((idx as u16) << 2) | flags);
             self.info_writable[slot] = writable;
             self.info_signer[slot] = signer;
             self.info_count = self.info_count.wrapping_add(1);
@@ -293,10 +289,10 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         while i < count {
             // SAFETY: every successful push initializes its mapping before
             // advancing account_count, and the mapped index is <= i.
-            let first = unsafe { self.meta_first[i].assume_init() } as usize;
-            let info = views[first];
-            let writable = self.writable[i];
-            let signer = self.signer[i];
+            let plan = unsafe { self.meta_plan[i].assume_init() };
+            let info = views[(plan >> 2) as usize];
+            let writable = plan & 1 != 0;
+            let signer = plan & 2 != 0;
             if signer && !info.is_signer() && signers.is_empty() {
                 return Err(ProgramError::MissingRequiredSignature);
             }
