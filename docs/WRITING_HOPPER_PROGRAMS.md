@@ -508,7 +508,7 @@ is nothing to show where an account came from.
 
 The counter in
 [`bench/framework-comparison`](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/programs/counter/hopper-seeded/src/lib.rs)
-updates in 185 compute units this way and in 353 by hashing. The account is
+updates in 181 compute units this way and in 350 by hashing. The account is
 57 bytes where the hashed one is 25.
 [The compiled tests](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs)
 run the refusals: another signer, every byte of the stored authority, another
