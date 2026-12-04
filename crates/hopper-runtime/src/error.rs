@@ -269,6 +269,12 @@ impl ProgramError {
     pub fn err_incorrect_program<T>() -> Result<T, Self> {
         Err(ProgramError::IncorrectProgramId)
     }
+
+    #[cold]
+    #[inline(never)]
+    pub fn err_invalid_instruction_data<T>() -> Result<T, Self> {
+        Err(ProgramError::InvalidInstructionData)
+    }
 }
 
 #[cfg(test)]

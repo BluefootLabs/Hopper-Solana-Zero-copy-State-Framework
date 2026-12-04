@@ -192,7 +192,7 @@ a 16-byte header with a layout fingerprint and passes the write gate.
 
 | Multisig treasury, sBPF v3 | Hopper | Pina 0.25.1 | Pinocchio 0.12.0 | Quasar | Anchor v2 rc.4 |
 |---|---:|---:|---:|---:|---:|
-| Program size | 25,688 B | 23,400 B | 24,096 B | 35,024 B | 69,232 B |
+| Program size | 25,648 B | 23,400 B | 24,096 B | 35,024 B | 69,232 B |
 | `init_treasury` | 1,454 CU | 1,423 | 1,437 | 1,838 | 1,937 |
 | `set_guardian` | 92 CU | 275 | 1,677 | 263 | 612 |
 | `set_paused` | 83 CU | 89 | 87 | 65 | 147 |
@@ -219,7 +219,7 @@ and the context compares it. Hopper is behind in three rows and in size:
 - `init_treasury` is 1,454 against 1,423 and 1,437. The account is 100
   bytes, and creation writes the header and the stored admin before the
   handler writes the threshold and the guardian.
-- The binary is 25,688 bytes against 23,400 and 24,096.
+- The binary is 25,648 bytes against 23,400 and 24,096.
 
 The three created accounts are `StateMut` fields: the context creates each
 one and holds it, and the handler writes its first values in place. The
@@ -276,11 +276,11 @@ other check are the same as in the tables above.
 
 | sBPF v3, no write gate | Program size | Initialize | Deposit | Withdraw | Close |
 |---|---:|---:|---:|---:|---:|
-| Hopper SOL vault, any bump | 8,040 B | 1,382 CU | 1,253 CU | 112 CU | 126 CU |
+| Hopper SOL vault, any bump | 8,048 B | 1,382 CU | 1,253 CU | 112 CU | 126 CU |
 
 | Multisig treasury, sBPF v3 | Hopper, no write gate | Hopper |
 |---|---:|---:|
-| Program size | 22,440 B | 25,688 B |
+| Program size | 22,440 B | 25,648 B |
 | `init_treasury` | 1,446 CU | 1,454 |
 | `set_guardian` | 86 CU | 92 |
 | `set_paused` | 77 CU | 83 |
@@ -293,7 +293,7 @@ other check are the same as in the tables above.
 | `execute_proposal` | 241 CU | 264 |
 
 Built this way the treasury is the smallest binary in its table, 960 bytes
-under Pina's. The gate is 3,248 bytes of the default build, most of it the
+under Pina's. The gate is 3,208 bytes of the default build, most of it the
 27 places that would call a policy if one were installed. The three rows
 stay behind. `set_paused` is 77 against Quasar's 65, `deposit` 1,237
 against 1,217 and `init_treasury` 1,446 against 1,423 and 1,437.

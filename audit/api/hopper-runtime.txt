@@ -2988,6 +2988,7 @@ pub fn hopper_runtime::ProgramError::err_immutable<T>() -> core::result::Result<
 pub fn hopper_runtime::ProgramError::err_incorrect_program<T>() -> core::result::Result<T, Self>
 pub fn hopper_runtime::ProgramError::err_invalid_argument<T>() -> core::result::Result<T, Self>
 pub fn hopper_runtime::ProgramError::err_invalid_data<T>() -> core::result::Result<T, Self>
+pub fn hopper_runtime::ProgramError::err_invalid_instruction_data<T>() -> core::result::Result<T, Self>
 pub fn hopper_runtime::ProgramError::err_missing_signer<T>() -> core::result::Result<T, Self>
 pub fn hopper_runtime::ProgramError::err_not_enough_keys<T>() -> core::result::Result<T, Self>
 pub fn hopper_runtime::ProgramError::err_overflow<T>() -> core::result::Result<T, Self>
