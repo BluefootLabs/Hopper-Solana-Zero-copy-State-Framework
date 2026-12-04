@@ -100,7 +100,7 @@ pub fn process_instruction<'info>(
     Ok(())
 }
 
-#[cfg(not(any(feature = "builder-relay", feature = "flagged-relay")))]
+#[cfg(not(any(feature = "builder-relay", feature = "flagged-relay", feature = "repeat-relay")))]
 #[inline(always)]
 fn relay(called: &Address, run: &[AccountView<'_>], bytes: &[u8]) -> ProgramResult {
     hopper::cpi::forward::<MAX_LEG_ACCOUNTS>(called, run, bytes)
