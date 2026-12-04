@@ -59,10 +59,15 @@ fn expect_error(result: ProgramResult, code: u32) -> ProgramResult {
 static TRANSFER_BOTH: WritePolicy = WritePolicy::with_lamports(&[], &[0, 1]);
 static TRANSFER_SOURCE: WritePolicy = WritePolicy::with_lamports(&[], &[0]);
 static TRANSFER_DESTINATION: WritePolicy = WritePolicy::with_lamports(&[], &[1]);
+static TRANSFER_DELEGATED: WritePolicy = WritePolicy::with_lamports(
+    &[WriteRange::whole_account(0), WriteRange::whole_account(1)],
+    &[0, 1],
+);
 
 fn transfer_effect(accounts: &[AccountView], case: u8) -> ProgramResult {
     use hopper::hopper_runtime::{
         cpi,
+        dyn_cpi::{CpiPlan, CpiRole, DynCpi},
         instruction::{InstructionAccount, InstructionView},
         system::{Transfer, SYSTEM_PROGRAM_ID},
     };
@@ -76,6 +81,7 @@ fn transfer_effect(accounts: &[AccountView], case: u8) -> ProgramResult {
     let policy = match case {
         19 => &TRANSFER_SOURCE,
         20 => &TRANSFER_DESTINATION,
+        26 => &TRANSFER_DELEGATED,
         _ => &TRANSFER_BOTH,
     };
     let _gate = install(accounts, policy, &[])?;
@@ -105,6 +111,37 @@ fn transfer_effect(accounts: &[AccountView], case: u8) -> ProgramResult {
             transfer.invoke()?;
             cpi::invoke(&instruction, &[from, to])
         }
+        23 | 26 => {
+            const PLAN: CpiPlan<2> = CpiPlan::new([
+                CpiRole::new(0, true, true),
+                CpiRole::new(1, true, false),
+            ]);
+            PLAN.with_bound(&SYSTEM_PROGRAM_ID, accounts, |call| {
+                if case == 23 {
+                    return call.invoke(&data);
+                }
+                call.invoke(&data)?;
+                {
+                    let _inner = install(accounts, &TRANSFER_BOTH, &[])?;
+                    expect_error(call.invoke(&data), 0xD000)?;
+                    transfer.invoke()?;
+                }
+                call.invoke(&data)
+            })
+        }
+        24 => {
+            let mut call = DynCpi::<2, 0>::new(&SYSTEM_PROGRAM_ID);
+            call.push_account(from, true, true)?;
+            call.push_account(to, true, false)?;
+            call.invoke_with_data(&data)
+        }
+        25 => cpi::forward_with_flags::<2>(
+            &SYSTEM_PROGRAM_ID,
+            &accounts[..2],
+            &[cpi::FORWARD_WRITABLE | cpi::FORWARD_SIGNER, cpi::FORWARD_WRITABLE],
+            &data,
+            &[],
+        ),
         _ => transfer.invoke(),
     }
 }
@@ -114,7 +151,7 @@ pub fn process_instruction(
     accounts: &[AccountView],
     data: &[u8],
 ) -> ProgramResult {
-    if let [case @ 17..=22] = data {
+    if let [case @ 17..=26] = data {
         return transfer_effect(accounts, *case);
     }
     let [state, foreign] = accounts else {

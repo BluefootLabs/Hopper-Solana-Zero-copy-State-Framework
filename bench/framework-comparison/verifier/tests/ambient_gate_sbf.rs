@@ -194,7 +194,7 @@ fn system_transfer_effect_preserves_data_permissions_in_sbf() {
         system.clone(),
     ];
 
-    for case in 17..=22 {
+    for case in 17..=26 {
         let instruction = Instruction::new_with_bytes(
             program_id,
             &[case],
@@ -212,7 +212,12 @@ fn system_transfer_effect_preserves_data_permissions_in_sbf() {
                 expected[0].1.lamports -= 7;
                 expected[1].1.lamports += 7;
             }
-            18 | 20 | 22 => assert_eq!(
+            26 => {
+                assert_eq!(result.raw_result, Ok(()), "case {case}");
+                expected[0].1.lamports -= 21;
+                expected[1].1.lamports += 21;
+            }
+            18 | 20 | 22..=25 => assert_eq!(
                 result.raw_result,
                 Err(InstructionError::Custom(0xD000)),
                 "case {case}"
