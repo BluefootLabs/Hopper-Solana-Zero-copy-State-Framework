@@ -1353,6 +1353,125 @@ mod stored_seeds_tests {
         );
     }
 
+    struct AddressPair;
+
+    impl crate::field_map::FieldMap for AddressPair {
+        const FIELDS: &'static [crate::field_map::FieldInfo] = &[];
+    }
+
+    impl LayoutContract for AddressPair {
+        const DISC: u8 = SEEDED_DISC;
+        const VERSION: u8 = 1;
+        const LAYOUT_ID: [u8; 8] = [0x7b; 8];
+        const SIZE: usize = 81;
+        const SEED_PARTS: &'static [SeedPart] = &[
+            SeedPart::Fixed(b"pair"),
+            SeedPart::Stored { offset: 16, len: 32 },
+            SeedPart::Stored { offset: 48, len: 32 },
+        ];
+        const SEED_BLOCK: (usize, usize) = (16, 65);
+    }
+
+    fn separate_pair(
+        view: &AccountView<'_>,
+        first: &[u8; 32],
+        second: &[u8; 32],
+    ) -> Result<u8, ProgramError> {
+        check_stored_seed::<AddressPair>(view, 1, first)?;
+        check_stored_seed::<AddressPair>(view, 2, second)?;
+        stored_seed_bump::<AddressPair>(view)
+    }
+
+    #[test]
+    fn fused_address_pair_matches_separate_checks_on_every_truncation() {
+        let first = [7u8; 32];
+        let second = [9u8; 32];
+        let mut data = [0u8; 81];
+        data[16..48].copy_from_slice(&first);
+        data[48..80].copy_from_slice(&second);
+        data[80] = 254;
+
+        for len in 0..=data.len() {
+            let mut host = Host::new(&data[..len]);
+            let view = host.view();
+            let fused =
+                check_stored_address_pair::<AddressPair, 1, 2>(&view, &first, &second);
+            assert_eq!(fused, separate_pair(&view, &first, &second), "len={len}");
+            assert_eq!(
+                fused,
+                if len == 81 {
+                    Ok(254)
+                } else {
+                    Err(ProgramError::AccountDataTooSmall)
+                }
+            );
+        }
+
+        // Corrupt any stored address byte, or wipe the bump.
+        for offset in 16..81 {
+            let mut corrupt = data;
+            corrupt[offset] = 0;
+            let mut host = Host::new(&corrupt);
+            let view = host.view();
+            assert_eq!(
+                check_stored_address_pair::<AddressPair, 1, 2>(&view, &first, &second),
+                Err(ProgramError::InvalidSeeds),
+                "offset={offset}"
+            );
+            assert_eq!(
+                separate_pair(&view, &first, &second),
+                Err(ProgramError::InvalidSeeds)
+            );
+        }
+    }
+
+    #[test]
+    fn fused_address_pair_preserves_borrow_and_metadata_refusals() {
+        let first = [7u8; 32];
+        let second = [9u8; 32];
+        let mut data = [0u8; 81];
+        data[16..48].copy_from_slice(&first);
+        data[48..80].copy_from_slice(&second);
+        data[80] = 255;
+        let mut host = Host::new(&data);
+        let view = host.view();
+
+        {
+            let shared = view.try_borrow().unwrap();
+            assert_eq!(
+                check_stored_address_pair::<AddressPair, 1, 2>(&view, &first, &second),
+                Ok(255)
+            );
+            drop(shared);
+        }
+
+        let exclusive = view.try_borrow_mut().unwrap();
+        assert_eq!(
+            check_stored_address_pair::<AddressPair, 1, 2>(&view, &first, &second),
+            Err(ProgramError::AccountBorrowFailed)
+        );
+        // As with the individual helper, invalid first-seed metadata
+        // is refused before reading the account, even under a borrow.
+        assert_eq!(
+            check_stored_address_pair::<AddressPair, 0, 2>(&view, &first, &second),
+            Err(ProgramError::InvalidSeeds)
+        );
+        drop(exclusive);
+        assert_eq!(
+            check_stored_address_pair::<AddressPair, 1, 3>(&view, &first, &second),
+            Err(ProgramError::InvalidSeeds)
+        );
+        assert_eq!(
+            check_stored_address_pair::<Tally, 1, 2>(&view, &first, &second),
+            Err(ProgramError::InvalidSeeds)
+        );
+        assert_eq!(
+            check_stored_address_pair::<AddressPair, 1, 2>(&view, &first, &second),
+            Ok(255)
+        );
+        assert!(view.check_borrow_mut().is_ok());
+    }
+
     #[test]
     fn an_account_too_short_for_the_field_is_refused() {
         let mut host = Host::new(&[7u8; 47]);
