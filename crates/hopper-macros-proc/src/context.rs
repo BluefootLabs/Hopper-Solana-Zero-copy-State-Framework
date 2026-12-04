@@ -2573,6 +2573,28 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                             // account is created at bump 0, and a seed block
                             // that was cut off and grew back reads as zeros.
                             let compared_as = |ty: &Type| {
+                                // Two direct sibling keys are pure reads of
+                                // immutable loader-record addresses. Their
+                                // comparisons and the bump can share one
+                                // read window without moving arbitrary seed
+                                // expressions across a fallible check.
+                                if let [(first_index, first), (second_index, second)] =
+                                    stored.as_slice()
+                                {
+                                    if is_sibling_address_seed(first, &ctx_fields)
+                                        && is_sibling_address_seed(second, &ctx_fields)
+                                    {
+                                        return quote! {
+                                            ::hopper::__runtime::layout::check_stored_address_pair::<
+                                                #ty, #first_index, #second_index,
+                                            >(
+                                                __hopper_pda_view,
+                                                #first,
+                                                #second,
+                                            )?
+                                        };
+                                    }
+                                }
                                 let compares = stored.iter().map(|(index, expr)| {
                                     quote! {
                                         ::hopper::__runtime::layout::check_stored_seed::<#ty>(
@@ -10451,6 +10473,37 @@ fn mentions_any(tokens: TokenStream, names: &[String]) -> bool {
         proc_macro2::TokenTree::Ident(id) => names.iter().any(|name| id == name),
         proc_macro2::TokenTree::Group(group) => mentions_any(group.stream(), names),
         _ => false,
+    })
+}
+
+/// Recognize only the derive's immutable sibling-address expression.
+/// A bare sibling seed is normalized to this form before lowering. Do
+/// not infer purity from arbitrary method names, functions or argument
+/// types, which may execute application code or mutate account state.
+fn is_sibling_address_seed(seed: &Expr, fields: &[ContextField]) -> bool {
+    let Expr::MethodCall(bytes) = seed else {
+        return false;
+    };
+    if bytes.method != "as_array" || bytes.turbofish.is_some() || !bytes.args.is_empty() {
+        return false;
+    }
+    let Expr::MethodCall(address) = &*bytes.receiver else {
+        return false;
+    };
+    if address.method != "address"
+        || address.turbofish.is_some()
+        || !address.args.is_empty()
+    {
+        return false;
+    }
+    let Expr::Path(path) = &*address.receiver else {
+        return false;
+    };
+    if path.qself.is_some() {
+        return false;
+    }
+    path.path.get_ident().is_some_and(|name| {
+        fields.iter().any(|field| !field.attr.composite && &field.name == name)
     })
 }
 
