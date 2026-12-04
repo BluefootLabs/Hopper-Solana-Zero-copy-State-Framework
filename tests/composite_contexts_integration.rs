@@ -943,3 +943,81 @@ fn distinct_layouts_compose_across_group_boundaries() {
     );
     assert_eq!(rejected.resulting_accounts.as_slice(), &same_layout);
 }
+
+#[test]
+fn named_cpi_selectors_rebase_composite_slots_and_preserve_privileges() {
+    use hopper::cpi::{CpiPlan, CpiRole};
+
+    const OUTER: CpiPlan<2> = CpiPlan::new([
+        Operate::CPI_SLOTS.payer.writable_signer(),
+        Operate::CPI_SLOTS.check.vault.writable(),
+    ]);
+    const INNER: CpiPlan<2> = CpiPlan::new([
+        VaultCheck::CPI_SLOTS.authority.writable_signer(),
+        VaultCheck::CPI_SLOTS.vault.writable(),
+    ]);
+    assert_eq!(OUTER.roles()[0].slot(), 0);
+    assert_eq!(OUTER.roles()[1].slot(), 2);
+    assert_eq!(Operate::CPI_SLOTS.check.authority.signer().slot(), 1);
+    assert_eq!(Operate::CPI_SLOTS.tail.writable().slot(), 3);
+    assert_eq!(INNER.roles()[0].slot(), 0);
+    assert_eq!(INNER.roles()[1].slot(), 1);
+
+    let accounts = [
+        signer_fixture(0x41).writable(),
+        signer_fixture(0x42).writable(),
+        vault_fixture(0x43),
+        vault_fixture(0x44),
+        vault_fixture(0x45),
+    ];
+    let result = HopperSvm::new().process_instruction(
+        PROGRAM_ID,
+        &[],
+        &accounts,
+        |program_id, views, data| {
+            let mut context = Context::new(program_id, views, data);
+            let mut bound = Operate::bind(&mut context)?;
+            let system = Address::new_from_array([0; 32]);
+            let transfer = |amount: u64| {
+                let mut bytes = [0; 12];
+                bytes[..4].copy_from_slice(&2u32.to_le_bytes());
+                bytes[4..].copy_from_slice(&amount.to_le_bytes());
+                bytes
+            };
+
+            bound.with_cpi_plan(&system, &OUTER, |call| call.invoke(&transfer(10)))?;
+
+            // A raw selector cannot reach the remaining account through
+            // the context-scoped helper.
+            let remaining = CpiPlan::new([CpiRole::new(4, false, false)]);
+            assert_eq!(
+                bound.with_cpi_plan(&system, &remaining, |_| -> ProgramResult {
+                    panic!("remaining account escaped the context range")
+                }),
+                Err(ProgramError::NotEnoughAccountKeys),
+            );
+
+            let inner = bound.check()?;
+            inner.with_cpi_plan(&system, &INNER, |call| {
+                call.invoke(&transfer(20))?;
+                call.invoke(&transfer(30))
+            })?;
+
+            // The next outer slot is not part of the inner context.
+            let outside = CpiPlan::new([CpiRole::new(2, false, false)]);
+            assert_eq!(
+                inner.with_cpi_plan(&system, &outside, |_| -> ProgramResult {
+                    panic!("outer account escaped the inner context range")
+                }),
+                Err(ProgramError::NotEnoughAccountKeys),
+            );
+            Ok(())
+        },
+    );
+    assert_eq!(result.program_result, Ok(()));
+    assert_eq!(result.resulting_accounts[0].lamports, accounts[0].lamports - 10);
+    assert_eq!(result.resulting_accounts[1].lamports, accounts[1].lamports - 50);
+    assert_eq!(result.resulting_accounts[2].lamports, accounts[2].lamports + 60);
+    assert_eq!(result.resulting_accounts[3].lamports, accounts[3].lamports);
+    assert_eq!(result.resulting_accounts[4].lamports, accounts[4].lamports);
+}
