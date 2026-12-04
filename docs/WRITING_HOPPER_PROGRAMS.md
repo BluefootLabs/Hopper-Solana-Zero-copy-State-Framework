@@ -727,6 +727,75 @@ pub fn price(ctx: Ctx<Ask>, amount: u64) -> Result<u64, ProgramError> {
 - An account this program holds goes through `lend` or `lend_mut`:
   `ctx.accounts.ledger.lend(|ledger, _| desk::cpi::Quote { book: ledger, amount }.invoke())?`
 
+### Reusing CPI account topology
+
+Every generated account context exposes `CPI_SLOTS`, a constant tree
+of source selectors. Composite members use their flattened slot
+offsets; the order of roles in a plan is the order expected by the
+called program, not necessarily the caller's account order.
+
+```rust
+use hopper::cpi::CpiPlan;
+
+const SETTLE: CpiPlan<2> = CpiPlan::new([
+    Settle::CPI_SLOTS.vault.writable(),
+    Settle::CPI_SLOTS.authority.signer(),
+]);
+
+// Inside a handler with Ctx<Settle>:
+ctx.with_cpi_plan(target_program, &SETTLE, |call| {
+    call.invoke(first_payload)?;
+    call.invoke(second_payload)
+})?;
+```
+
+The plan binds to the declared account range of that context. When
+called on an inner bound context, use selectors from the inner context
+type; an outer plan uses the outer type's flattened selector tree.
+The plan does not carry a context type, so the caller must pair it
+with the context for which it was declared.
+
+Optional source selectors require the account to be present. Both
+omission and the caller's program-ID placeholder are rejected. A
+callee's optional account convention is a separate concern and is
+not inferred from the caller's optional roles.
+
+The selected CPI privileges are explicit. Neither a named selector
+nor a prepared plan grants additional privileges, releases held state,
+or bypasses write-policy checks. Live privileges and borrows are
+checked on each invocation, and native account records are rebuilt
+with the current account lengths. Use the existing lending APIs when
+working with held state. Raw CPI construction and remaining-account
+forwarding remain available for dynamic account selection.
+
+### Receiving SOL into held state
+
+A System transfer changes lamports, not account bytes or ownership.
+When the destination is a held `StateMut`, use its specialized
+transfer method instead of an arbitrary writable-CPI closure:
+
+```rust
+let payer = ctx.accounts.payer.as_account();
+ctx.accounts.vault.receive_system_transfer(payer, amount)?;
+ctx.accounts.vault.received.checked_add_assign(amount)?;
+```
+
+For a PDA source, `receive_system_transfer_signed` accepts the signer
+seeds. The call constructs the builtin System instruction internally,
+suspends the destination's exclusive data borrow, checks borrow and
+delegation permissions, invokes the runtime and reclaims the borrow.
+It retains the layout proof on SBF because the builtin Transfer
+instruction cannot change the destination's owner or data. The source
+and destination must be different accounts; the runtime still enforces
+signatures and privileges. Host emulation retains the general reclaim
+checks. This does not grant authority to transfer from an arbitrary
+source: the application must still authorize its own operation.
+
+The ordinary System `Transfer` builder also uses lamports-only CPI
+records. No resize baseline is recorded for either account, because
+the fixed instruction cannot resize either. Arbitrary writable CPIs
+continue to use `lend_mut` and the full reclaim checks.
+
 ### Relaying an instruction
 
 A router leg, a multisig execute and a smart wallet all make the same call:

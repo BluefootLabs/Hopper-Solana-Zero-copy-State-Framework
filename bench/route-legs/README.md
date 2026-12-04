@@ -95,3 +95,78 @@ cargo test -p hopper-framework-verifier --test route_legs_sbf --locked -- --igno
 The Pinocchio router is a standalone crate with its own lockfile, outside
 the Hopper workspace. It was written for this measurement and uses the same
 release profile as the workspace.
+
+## Indexed dynamic builder regression
+
+The dynamic builder retains its meta-to-info correspondence and its
+duplicate-writable result as accounts are inserted. The two privilege bits
+and the representative index occupy one packed word per meta. It still
+deduplicates the account list by pubkey, and checks current privileges,
+borrow state and delegation permission at every invocation.
+
+Compare two builds of the same `builder-relay` router: the baseline at
+`ec9d5210ee659a8bed57de2c8a8acfd6627ed79d`, and the indexed builder. Use
+the same SBF architecture, platform tools, release settings and callee.
+
+```powershell
+git worktree add --detach ../hopper-cpi-baseline ec9d5210ee659a8bed57de2c8a8acfd6627ed79d
+cargo build-sbf --manifest-path ../hopper-cpi-baseline/bench/route-legs/router/Cargo.toml --arch v3 --sbf-out-dir "$PWD/target/hopper/route-legs/baseline" --features builder-relay -- --locked
+$env:HOPPER_DYN_CPI_BASELINE_SBF = 'target/hopper/route-legs/baseline/hopper_route_legs_router.so'
+cargo test -p hopper-framework-verifier --test indexed_dyn_cpi_sbf --locked -- --ignored --nocapture
+```
+
+Set `HOPPER_ROUTE_BUILDER_SBF` and `HOPPER_ROUTE_CALLED_SBF` using the
+current-source builds above. The verifier compares complete resulting
+account snapshots and successful and rejected invocations, including
+repeated read-only accounts and duplicate writable metas. Its performance
+gates require lower compute consumption and a smaller router ELF.
+
+## Reusable account topology
+
+The repeat and prepared variants resolve the same account list once and
+invoke one callee repeatedly with different borrowed eight-byte payloads.
+The first uses `DynCpi::invoke_with_data`, rebuilding native metadata
+each time. The second uses `with_prepared`, retaining the immutable
+metadata while checking current privileges, borrows and write policy on
+every call. Both reconstruct ABI account records before invoking.
+
+```powershell
+$out = 'target/hopper/route-legs'
+cargo build-sbf --manifest-path bench/route-legs/router/Cargo.toml --arch v3 --sbf-out-dir $out/repeat -- --locked --features repeat-relay
+cargo build-sbf --manifest-path bench/route-legs/router/Cargo.toml --arch v3 --sbf-out-dir $out/prepared -- --locked --features prepared-relay
+cargo build-sbf --manifest-path bench/route-legs/venue/Cargo.toml --arch v3 --sbf-out-dir $out/growing -- --locked --features grow-on-call
+$env:HOPPER_REPEAT_CPI_SBF = "$out/repeat/hopper_route_legs_router.so"
+$env:HOPPER_PREPARED_CPI_SBF = "$out/prepared/hopper_route_legs_router.so"
+$env:HOPPER_GROWING_CALLED_SBF = "$out/growing/hopper_route_legs_venue.so"
+$env:HOPPER_ROUTE_CALLED_SBF = "$out/venue/hopper_route_legs_venue.so"
+cargo test -p hopper-framework-verifier --test prepared_cpi_sbf --locked -- --ignored --nocapture
+```
+
+The verifier compares whole account snapshots, checks repeated read-only
+roles and duplicate writable refusals, and verifies failure parity after
+an earlier successful invocation. It measures one, six and twelve calls
+with eight, sixteen and thirty-two accounts. The repeated workloads must
+consume fewer units and the prepared router must not grow in ELF size.
+The growing-callee test checks that each successive invocation receives
+the current account length and that all appended bytes persist.
+
+## Named context selectors
+
+The two context-plan variants validate the same composite context and
+prepare the same eight ordered CPI roles. One declares the roles by name
+through `Route::CPI_SLOTS`; the other declares the equivalent numeric
+indices. Both require the final optional source to be present.
+
+```powershell
+$out = 'target/hopper/route-legs'
+cargo build-sbf --manifest-path bench/route-legs/router/Cargo.toml --arch v3 --sbf-out-dir $out/named -- --locked --features context-plan
+cargo build-sbf --manifest-path bench/route-legs/router/Cargo.toml --arch v3 --sbf-out-dir $out/indices -- --locked --features context-plan-indices
+$env:HOPPER_CONTEXT_NAMED_SBF = "$out/named/hopper_route_legs_router.so"
+$env:HOPPER_CONTEXT_INDEXED_SBF = "$out/indices/hopper_route_legs_router.so"
+$env:HOPPER_ROUTE_CALLED_SBF = "$out/venue/hopper_route_legs_venue.so"
+cargo test -p hopper-framework-verifier --test prepared_cpi_sbf --locked named_context_plans_match_explicit_indices -- --ignored --nocapture
+```
+
+The comparison requires equal CU and ELF size, identical successful
+account effects, and matching refusal behavior for missing optional
+sources, mutable aliases and missing signatures.

@@ -56,10 +56,12 @@ the selected elements in those columns. Neighboring cells, authority,
 delegates, limits, and the header stay outside the consumer's mutable grant.
 Explicit `lamports()` permits no lamport mutation through the governed APIs.
 Supported direct `AccountView` writes are subject to the macro-bound ambient
-gate too. With this explicit lamport dimension, writable delegation through
-validated CPI helpers requires whole-account data permission and a lamport
-grant; these selected-cell contexts provide neither. Bare `strict_writes`
-without the lamport dimension retains legacy ungoverned writable-CPI behavior.
+gate too. With this explicit lamport dimension, arbitrary writable CPI
+delegation requires whole-account data permission and a lamport grant.
+The fixed System Transfer builder requires only a lamport grant on each
+side; it cannot write account data. These selected-cell contexts provide
+neither. Bare `strict_writes` without the lamport dimension retains
+legacy ungoverned writable-CPI behavior.
 
 The handler still owns business rules: who may spend, what a unit means,
 which revision is acceptable, and how much is allowed. `SEALED` rejects unsafe

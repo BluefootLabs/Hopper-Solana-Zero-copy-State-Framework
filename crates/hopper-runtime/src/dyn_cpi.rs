@@ -30,7 +30,8 @@ use core::mem::MaybeUninit;
 use crate::instruction::{InstructionAccount, InstructionView, Signer};
 use crate::{
     account::AccountView,
-    address::{address_eq, Address},
+    address::Address,
+    context::same_record,
     error::ProgramError,
     result::ProgramResult,
 };
@@ -49,20 +50,16 @@ pub struct DynCpi<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> {
     // Per-push (meta) storage: one slot per `push_account`, order and
     // duplicates preserved; this is the ordered meta list the callee sees.
     accounts: [MaybeUninit<&'a AccountView<'a>>; MAX_ACCTS],
-    writable: [bool; MAX_ACCTS],
-    signer: [bool; MAX_ACCTS],
+    // Two privilege bits and the first info's push index in one word.
+    // Only the initialized prefix is read; there is no flag-array clear.
+    meta_plan: [MaybeUninit<u16>; MAX_ACCTS],
     account_count: usize,
-    // SIMD-0339 dedup projection (by pubkey): one entry per *unique*
-    // account. `info_first[k]` is the push index of the first occurrence of
-    // unique account `k` (used to recover its `AccountView`); the writable /
-    // signer flags are the OR across every occurrence, because an account
-    // that is writable (or a signer) in *any* meta must be passed to the
-    // syscall as writable (or signer). `u16` suffices: MAX_ACCTS never
-    // exceeds the 255 SIMD-0339 account ceiling in practice.
-    info_first: [u16; MAX_ACCTS],
-    info_writable: [bool; MAX_ACCTS],
-    info_signer: [bool; MAX_ACCTS],
+    // One word per unique info: the first push index in bits 2..16,
+    // with the OR of its writable and signer flags in the low two bits.
+    // Only the prefix ending at info_count contains live entries.
+    info_plan: [u16; MAX_ACCTS],
     info_count: usize,
+    duplicate_writable: bool,
     data: [MaybeUninit<u8>; MAX_DATA],
     data_len: usize,
 }
@@ -74,13 +71,11 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         Self {
             program_id,
             accounts: [const { MaybeUninit::uninit() }; MAX_ACCTS],
-            writable: [false; MAX_ACCTS],
-            signer: [false; MAX_ACCTS],
+            meta_plan: [const { MaybeUninit::uninit() }; MAX_ACCTS],
             account_count: 0,
-            info_first: [0u16; MAX_ACCTS],
-            info_writable: [false; MAX_ACCTS],
-            info_signer: [false; MAX_ACCTS],
+            info_plan: [0u16; MAX_ACCTS],
             info_count: 0,
+            duplicate_writable: false,
             data: [const { MaybeUninit::uninit() }; MAX_DATA],
             data_len: 0,
         }
@@ -98,9 +93,8 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
     /// submit time. See [`Self::info_count`].
     ///
     /// Returns `Err(ProgramError::InvalidArgument)` when the builder
-    /// is already at `MAX_ACCTS` capacity. Users pick the capacity
-    /// at the type parameter; bumping it is a type-system edit, not
-    /// a runtime error.
+    /// is already at `MAX_ACCTS` capacity (or the packed index limit of
+    /// 16,384 metas, well above the runtime's account ceiling).
     #[inline]
     pub fn push_account(
         &mut self,
@@ -108,24 +102,28 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         writable: bool,
         signer: bool,
     ) -> ProgramResult {
-        if self.account_count >= MAX_ACCTS {
+        // Fourteen index bits suffice well beyond the runtime's CPI
+        // account ceiling. Reject before narrowing or writing a slot.
+        if self.account_count >= MAX_ACCTS || self.account_count > (u16::MAX >> 2) as usize {
             return Err(ProgramError::InvalidArgument);
         }
         let idx = self.account_count;
         self.accounts[idx] = MaybeUninit::new(account);
-        self.writable[idx] = writable;
-        self.signer[idx] = signer;
+        let flags = (writable as u16) | ((signer as u16) << 1);
 
-        // Fold into the deduped info projection (match by pubkey).
+        // Loader aliases share a record. Compare record identity on-chain;
+        // the host path compares public keys, including separate fixtures.
         let mut k = 0;
         let mut merged = false;
         while k < self.info_count {
-            // SAFETY: `info_first[k] < account_count`, so that `accounts`
-            // slot was initialized by an earlier `push_account`.
-            let existing = unsafe { self.accounts[self.info_first[k] as usize].assume_init() };
-            if address_eq(existing.address(), account.address()) {
-                self.info_writable[k] |= writable;
-                self.info_signer[k] |= signer;
+            let word = self.info_plan[k];
+            // SAFETY: the representative index in each live info entry
+            // names an account initialized by an earlier push.
+            let existing = unsafe { self.accounts[(word >> 2) as usize].assume_init() };
+            if same_record(existing, account) {
+                self.meta_plan[idx] = MaybeUninit::new((word & !3) | flags);
+                self.duplicate_writable |= word & flags & 1 != 0;
+                self.info_plan[k] = word | flags;
                 merged = true;
                 break;
             }
@@ -133,9 +131,9 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         }
         if !merged {
             let slot = self.info_count;
-            self.info_first[slot] = idx as u16;
-            self.info_writable[slot] = writable;
-            self.info_signer[slot] = signer;
+            let word = ((idx as u16) << 2) | flags;
+            self.info_plan[slot] = word;
+            self.meta_plan[idx] = MaybeUninit::new(word);
             self.info_count = self.info_count.wrapping_add(1);
         }
 
@@ -210,10 +208,10 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         if k >= self.info_count {
             return None;
         }
-        // SAFETY: `k < info_count`, so `info_first[k] < account_count` names
-        // an initialized `accounts` slot.
-        let view = unsafe { self.accounts[self.info_first[k] as usize].assume_init() };
-        Some((view, self.info_writable[k], self.info_signer[k]))
+        let word = self.info_plan[k];
+        // SAFETY: the live info entry names an initialized account.
+        let view = unsafe { self.accounts[(word >> 2) as usize].assume_init() };
+        Some((view, word & 1 != 0, word & 2 != 0))
     }
 
     /// Program id this dynamic CPI targets.
@@ -251,6 +249,39 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         }
     }
 
+    /// Borrow the original projection when every meta has a distinct info.
+    /// Only the alias case needs a separate list of account references.
+    #[inline(always)]
+    fn with_info_projection<R>(&self, f: impl FnOnce(&[&'a AccountView<'a>]) -> R) -> R {
+        let views = self.account_views();
+        if self.info_count == views.len() {
+            f(views)
+        } else {
+            self.with_dedup_infos(views, f)
+        }
+    }
+
+    #[inline(never)]
+    fn with_dedup_infos<R>(
+        &self,
+        views: &[&'a AccountView<'a>],
+        f: impl FnOnce(&[&'a AccountView<'a>]) -> R,
+    ) -> R {
+        let mut infos = [const { MaybeUninit::<&'a AccountView<'a>>::uninit() }; MAX_ACCTS];
+        for (i, slot) in infos.iter_mut().take(self.info_count).enumerate() {
+            slot.write(views[(self.info_plan[i] >> 2) as usize]);
+        }
+        // SAFETY: the loop initialized exactly the exposed prefix. The
+        // projection remains in this frame until the closure returns.
+        let infos = unsafe {
+            core::slice::from_raw_parts(
+                infos.as_ptr().cast::<&'a AccountView<'a>>(),
+                self.info_count,
+            )
+        };
+        f(infos)
+    }
+
     /// Submit the built CPI (no PDA signers).
     ///
     /// Equivalent to [`invoke_signed`](Self::invoke_signed) with an
@@ -260,33 +291,57 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         self.invoke_signed(&[])
     }
 
+    /// Invoke using borrowed instruction bytes instead of the internal buffer.
+    /// The account topology is reused and no instruction-data copy is needed.
+    /// The SVM enforces its instruction-data limit independently of MAX_DATA.
+    #[inline]
+    pub fn invoke_with_data(&self, data: &[u8]) -> ProgramResult {
+        self.invoke_signed_with_data(data, &[])
+    }
+
     /// Submit the built CPI with the given PDA signer seeds.
     ///
-    /// Assembles the pushed `(account, writable, signer)` metas, preserving the
-    /// full ordered list and duplicates, and the data buffer into an
-    /// [`InstructionView`], then routes it through the **validated,
-    /// dedup-aware** path
-    /// ([`cpi::invoke_signed_deduped`](crate::cpi::invoke_signed_deduped)).
-    /// The metas define what the callee sees positionally; the account-info
-    /// list handed to the syscall is the pubkey-deduplicated set (one info
-    /// per unique account, flags OR-merged). Address/flag agreement, PDA-signer
-    /// resolution, live-borrow checks, and duplicate-writable rejection all
-    /// run over the full meta list before the syscall, so deduplication does not
-    /// skip those validation steps.
+    /// Preserves the full ordered meta list and deduplicated account-info
+    /// list. The builder retains their correspondence and duplicate-writable
+    /// result at insertion. Submission checks current privileges, live
+    /// borrows and delegation permission without another address search.
+    /// The SVM still resolves any supplied PDA signer authority.
     #[inline]
     pub fn invoke_signed(&self, signers: &[Signer<'_, '_>]) -> ProgramResult {
+        self.invoke_signed_with_data(self.data(), signers)
+    }
+
+    /// Invoke the same account topology with borrowed bytes and PDA signers.
+    #[inline]
+    pub fn invoke_signed_with_data(
+        &self,
+        data: &[u8],
+        signers: &[Signer<'_, '_>],
+    ) -> ProgramResult {
+        // Preserve the general deduplicated path's error precedence.
+        if self.duplicate_writable {
+            return Err(ProgramError::AccountBorrowFailed);
+        }
         let count = self.account_count;
         let views = self.account_views();
 
-        // Full ordered meta list, one meta per push, duplicates kept.
+        // Check each ordered meta against its first info. Borrow state and
+        // privileges are current, not cached from insertion.
         let mut metas: [MaybeUninit<InstructionAccount<'a>>; MAX_ACCTS] =
             [const { MaybeUninit::uninit() }; MAX_ACCTS];
         let mut i = 0;
         while i < count {
+            // SAFETY: every successful push initializes its mapping before
+            // advancing account_count, and the mapped index is <= i.
+            let plan = unsafe { self.meta_plan[i].assume_init() };
+            let info = views[(plan >> 2) as usize];
+            let writable = plan & 1 != 0;
+            let signer = plan & 2 != 0;
+            check_live_meta(info, writable, signer, !signers.is_empty())?;
             metas[i] = MaybeUninit::new(InstructionAccount::new(
                 views[i].address(),
-                self.writable[i],
-                self.signer[i],
+                writable,
+                signer,
             ));
             i += 1;
         }
@@ -296,31 +351,325 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         };
         let instruction = InstructionView {
             program_id: self.program_id,
-            data: self.data(),
+            data,
             accounts: metas_slice,
         };
 
-        // Deduplicated account-info list, one AccountView per unique
-        // address, in first-occurrence order.
-        let mut infos: [MaybeUninit<&'a AccountView<'a>>; MAX_ACCTS] =
-            [const { MaybeUninit::uninit() }; MAX_ACCTS];
-        let mut k = 0;
-        while k < self.info_count {
-            // SAFETY: `info_first[k] < account_count` names an initialized
-            // `accounts` slot.
-            let view = unsafe { self.accounts[self.info_first[k] as usize].assume_init() };
-            infos[k] = MaybeUninit::new(view);
-            k += 1;
+        // Run the gate after the complete privilege and borrow pass.
+        check_delegation(metas_slice)?;
+
+        self.with_info_projection(|infos| {
+            // SAFETY: insertion establishes address correspondence and the
+            // deduplicated info set; this call checked each meta against its
+            // representative, refused writable duplicates and checked delegation.
+            // No user code runs between validation and the synchronous syscall.
+            unsafe { crate::cpi::submit_deduped::<MAX_ACCTS>(&instruction, infos, signers) }
+        })
+    }
+
+    /// Materialize immutable CPI metadata once and reuse it inside a closure.
+    ///
+    /// Only live privilege, borrow and delegation checks and the fresh ABI
+    /// account records are needed on each invocation. Keeping the metadata
+    /// in this frame avoids returning or copying a large stack object.
+    #[inline(never)]
+    pub fn with_prepared<R>(
+        &self,
+        f: impl FnOnce(&PreparedCpi<'_, 'a, MAX_ACCTS>) -> Result<R, ProgramError>,
+    ) -> Result<R, ProgramError> {
+        if self.duplicate_writable {
+            return Err(ProgramError::AccountBorrowFailed);
         }
-        // SAFETY: slots `0..info_count` were initialized by the loop above.
-        let infos_slice = unsafe {
-            core::slice::from_raw_parts(
-                infos.as_ptr() as *const &'a AccountView<'a>,
-                self.info_count,
+        let views = self.account_views();
+        let count = views.len();
+        let mut metas = [const { MaybeUninit::<InstructionAccount<'a>>::uninit() }; MAX_ACCTS];
+        for (i, view) in views.iter().enumerate() {
+            // SAFETY: push_account initializes the corresponding plan entry
+            // before extending the exposed view prefix.
+            let plan = unsafe { self.meta_plan[i].assume_init() };
+            metas[i].write(InstructionAccount::new(
+                view.address(),
+                plan & 1 != 0,
+                plan & 2 != 0,
+            ));
+        }
+        // SAFETY: both the meta buffer and the retained plan have the
+        // initialized prefix described by the view count.
+        let (metas, plan) = unsafe {
+            (
+                core::slice::from_raw_parts(metas.as_ptr().cast::<InstructionAccount<'a>>(), count),
+                core::slice::from_raw_parts(self.meta_plan.as_ptr().cast::<u16>(), count),
             )
         };
+        self.with_info_projection(|infos| {
+            f(&PreparedCpi {
+                program_id: self.program_id,
+                views,
+                metas,
+                infos,
+                plan,
+            })
+        })
+    }
+}
 
-        crate::cpi::invoke_signed_deduped::<MAX_ACCTS>(&instruction, infos_slice, signers)
+/// Check current privileges and borrows in the original meta order.
+#[inline(always)]
+fn check_live_meta(
+    info: &AccountView<'_>,
+    writable: bool,
+    signer: bool,
+    pda_signs: bool,
+) -> ProgramResult {
+    if signer && !info.is_signer() && !pda_signs {
+        return Err(ProgramError::MissingRequiredSignature);
+    }
+    if writable {
+        if !info.is_writable() {
+            return Err(ProgramError::Immutable);
+        }
+        info.check_borrow_mut()
+    } else {
+        info.check_borrow()
+    }
+}
+
+#[inline(always)]
+fn check_delegation(metas: &[InstructionAccount<'_>]) -> ProgramResult {
+    if crate::write_policy::lamport_gate_active() {
+        for meta in metas {
+            if meta.is_writable {
+                crate::write_policy::check_lamport_delegation(meta.address)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// One ordered CPI role selected by a slot in the caller's account slice.
+///
+/// The source slot and requested privileges fit in two bytes. This is a
+/// selector, not proof that two different slots refer to different accounts.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CpiRole(u16);
+
+impl CpiRole {
+    /// Select a source slot and the exact privileges to request.
+    #[inline(always)]
+    pub const fn new(slot: u8, writable: bool, signer: bool) -> Self {
+        Self(((slot as u16) << 2) | (writable as u16) | ((signer as u16) << 1))
+    }
+
+    /// Source account index.
+    #[inline(always)]
+    pub const fn slot(self) -> usize {
+        ((self.0 >> 2) & 0xff) as usize
+    }
+
+    /// An optional caller role must be present, rather than contain the
+    /// executing program's absent-account sentinel.
+    #[inline(always)]
+    pub const fn requires_presence(self) -> bool {
+        self.0 & (1 << 10) != 0
+    }
+
+    /// Whether this role requests write access.
+    #[inline(always)]
+    pub const fn is_writable(self) -> bool {
+        self.0 & 1 != 0
+    }
+
+    /// Whether this role requests a signature.
+    #[inline(always)]
+    pub const fn is_signer(self) -> bool {
+        self.0 & 2 != 0
+    }
+}
+
+/// A named source slot generated from an account context.
+///
+/// The slot is relative to the context whose selector set contains it.
+/// Constructing a role does not grant privileges: the live CPI checks
+/// and the instruction's write policy still apply.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CpiSlot {
+    slot: usize,
+    optional: bool,
+}
+
+impl CpiSlot {
+    /// Construct a source selector. Generated contexts supply these from
+    /// their flattened account offsets.
+    #[doc(hidden)]
+    #[inline(always)]
+    pub const fn new(slot: usize, optional: bool) -> Self {
+        Self { slot, optional }
+    }
+
+    /// Select exact callee privileges. The source slot must fit the
+    /// transaction's eight-bit account-index space.
+    #[inline(always)]
+    pub const fn role(self, writable: bool, signer: bool) -> CpiRole {
+        assert!(self.slot <= u8::MAX as usize, "CPI role slot exceeds u8");
+        let role = CpiRole::new(self.slot as u8, writable, signer);
+        CpiRole(role.0 | ((self.optional as u16) << 10))
+    }
+
+    /// Pass this role read-only and unsigned.
+    #[inline(always)]
+    pub const fn readonly(self) -> CpiRole {
+        self.role(false, false)
+    }
+
+    /// Pass this role writable and unsigned.
+    #[inline(always)]
+    pub const fn writable(self) -> CpiRole {
+        self.role(true, false)
+    }
+
+    /// Pass this role read-only with a signature.
+    #[inline(always)]
+    pub const fn signer(self) -> CpiRole {
+        self.role(false, true)
+    }
+
+    /// Pass this role writable with a signature.
+    #[inline(always)]
+    pub const fn writable_signer(self) -> CpiRole {
+        self.role(true, true)
+    }
+}
+
+/// A fixed selection and privilege plan for a CPI.
+///
+/// Can be declared as a Rust constant. Binding resolves the selected slots
+/// against actual account identities, so even aliases across distinct
+/// source slots are caught. The bound topology may then be invoked with
+/// different payloads and signer seeds without rebuilding its metadata.
+pub struct CpiPlan<const N: usize> {
+    roles: [CpiRole; N],
+}
+
+impl<const N: usize> CpiPlan<N> {
+    /// Declare the ordered roles without allocation or runtime setup.
+    #[inline(always)]
+    pub const fn new(roles: [CpiRole; N]) -> Self {
+        Self { roles }
+    }
+
+    /// The declared ordered roles.
+    #[inline(always)]
+    pub const fn roles(&self) -> &[CpiRole; N] {
+        &self.roles
+    }
+
+    /// Bind a plan to the caller's accounts and use it within a closure.
+    /// Missing source slots and duplicate writable accounts are refused
+    /// before the closure runs. Invocation checks live privileges and
+    /// borrow state each time. Roles requiring optional-source presence
+    /// must instead use `with_bound_for_caller` or a generated context.
+    #[inline(never)]
+    pub fn with_bound<'a, R>(
+        &self,
+        program_id: &'a Address,
+        accounts: &'a [AccountView<'a>],
+        f: impl FnOnce(&PreparedCpi<'_, 'a, N>) -> Result<R, ProgramError>,
+    ) -> Result<R, ProgramError> {
+        self.bind_inner(None, program_id, accounts, f)
+    }
+
+    /// Bind context-generated selectors using the executing program's ID
+    /// to recognize absent optional source accounts. The called program
+    /// has its own account roles; absence in the caller is not implicitly
+    /// converted into an absent account of the callee.
+    #[inline(never)]
+    pub fn with_bound_for_caller<'a, R>(
+        &self,
+        caller_id: &Address,
+        program_id: &'a Address,
+        accounts: &'a [AccountView<'a>],
+        f: impl FnOnce(&PreparedCpi<'_, 'a, N>) -> Result<R, ProgramError>,
+    ) -> Result<R, ProgramError> {
+        self.bind_inner(Some(caller_id), program_id, accounts, f)
+    }
+
+    #[inline(always)]
+    fn bind_inner<'a, R>(
+        &self,
+        caller_id: Option<&Address>,
+        program_id: &'a Address,
+        accounts: &'a [AccountView<'a>],
+        f: impl FnOnce(&PreparedCpi<'_, 'a, N>) -> Result<R, ProgramError>,
+    ) -> Result<R, ProgramError> {
+        let mut builder = DynCpi::<N, 0>::new(program_id);
+        for role in self.roles.iter().copied() {
+            let account = accounts
+                .get(role.slot())
+                .ok_or(ProgramError::NotEnoughAccountKeys)?;
+            if role.requires_presence() {
+                let caller = caller_id.ok_or(ProgramError::InvalidArgument)?;
+                if account.address() == caller {
+                    return Err(ProgramError::NotEnoughAccountKeys);
+                }
+            }
+            builder.push_account(account, role.is_writable(), role.is_signer())?;
+        }
+        builder.with_prepared(f)
+    }
+}
+
+/// A reusable account topology bound to this instruction's account views.
+///
+/// Created by [`DynCpi::with_prepared`]. It retains ordered CPI metas and
+/// deduplicated account identities, never a prior invocation's privileges,
+/// borrow state, data lengths or ABI account records.
+pub struct PreparedCpi<'p, 'a, const MAX_ACCTS: usize> {
+    program_id: &'a Address,
+    views: &'p [&'a AccountView<'a>],
+    metas: &'p [InstructionAccount<'a>],
+    infos: &'p [&'a AccountView<'a>],
+    plan: &'p [u16],
+}
+
+impl<const MAX_ACCTS: usize> PreparedCpi<'_, '_, MAX_ACCTS> {
+    /// Number of ordered metas.
+    #[inline(always)]
+    pub fn account_count(&self) -> usize {
+        self.metas.len()
+    }
+
+    /// Number of unique account infos.
+    #[inline(always)]
+    pub fn info_count(&self) -> usize {
+        self.infos.len()
+    }
+
+    /// Invoke with borrowed bytes and no PDA signers.
+    #[inline]
+    pub fn invoke(&self, data: &[u8]) -> ProgramResult {
+        self.invoke_signed(data, &[])
+    }
+
+    /// Invoke with borrowed bytes and PDA signers. Live state is checked
+    /// anew, even if this plan was used earlier in the same instruction.
+    #[inline]
+    pub fn invoke_signed(&self, data: &[u8], signers: &[Signer<'_, '_>]) -> ProgramResult {
+        for &plan in self.plan {
+            let info = self.views[(plan >> 2) as usize];
+            check_live_meta(info, plan & 1 != 0, plan & 2 != 0, !signers.is_empty())?;
+        }
+        check_delegation(self.metas)?;
+        let instruction = InstructionView {
+            program_id: self.program_id,
+            data,
+            accounts: self.metas,
+        };
+        // SAFETY: the private constructor retains the insertion-time
+        // correspondence and refuses duplicate writable metas. Current
+        // privileges, borrows and delegation were checked just above.
+        // Submission builds new ABI account records, including lengths.
+        unsafe { crate::cpi::submit_deduped::<MAX_ACCTS>(&instruction, self.infos, signers) }
     }
 }
 
@@ -337,6 +686,16 @@ mod tests {
         assert_eq!(cpi.data_len(), 1 + 8);
         assert_eq!(cpi.data()[0], 0xA1);
         assert_eq!(&cpi.data()[1..9], &0xCAFEBABE_u64.to_le_bytes());
+    }
+
+    #[test]
+    fn packed_info_projection_bounds_builder_storage() {
+        use core::mem::size_of;
+
+        let base = size_of::<DynCpi<'static, 0, 0>>();
+        let wide = size_of::<DynCpi<'static, 64, 0>>();
+        let per_account = size_of::<&AccountView<'static>>() + 2 * size_of::<u16>();
+        assert!(wide <= base + 64 * per_account);
     }
 
     #[test]
@@ -545,6 +904,222 @@ mod tests {
             // Off-chain the syscall is a no-op; Ok proves the dedup-aware
             // validation pipeline accepted the built instruction.
             assert_eq!(cpi.invoke(), Ok(()));
+        }
+
+        #[test]
+        fn retained_mapping_matches_general_validation_in_meta_order() {
+            let program = Address::from([9u8; 32]);
+            let (_b1, first) = make_account(5, true, true);
+            let (_b2, second) = make_account(6, false, true);
+            let (_b3, alias) = make_account(5, false, false);
+            let views = [&first, &second, &alias];
+
+            // The public deduped API still resolves metas by address.
+            // Compare every three-meta ordering and privilege combination
+            // against it, including host fixtures with different records
+            // for the same key. The first occurrence supplies the info.
+            for a in 0..3 {
+                for b in 0..3 {
+                    for c in 0..3 {
+                        for bits in 0..64u8 {
+                            let mut call: DynCpi<3, 4> = DynCpi::new(&program);
+                            let mut metas = std::vec::Vec::new();
+                            let mut infos: std::vec::Vec<&AccountView<'_>> =
+                                std::vec::Vec::new();
+                            for (position, index) in [a, b, c].into_iter().enumerate() {
+                                let view = views[index];
+                                let writable = bits & (1 << (position * 2)) != 0;
+                                let signer = bits & (2 << (position * 2)) != 0;
+                                call.push_account(view, writable, signer).unwrap();
+                                metas.push(InstructionAccount::new(
+                                    view.address(),
+                                    writable,
+                                    signer,
+                                ));
+                                if !infos.iter().any(|prior| prior.address() == view.address()) {
+                                    infos.push(view);
+                                }
+                            }
+                            let instruction = InstructionView {
+                                program_id: &program,
+                                accounts: &metas,
+                                data: &[],
+                            };
+                            let reference = crate::cpi::invoke_signed_deduped::<3>(
+                                &instruction,
+                                &infos,
+                                &[],
+                            );
+                            assert_eq!(
+                                call.invoke(),
+                                reference,
+                                "meta order {a}/{b}/{c}, flags {bits:06b}",
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        #[test]
+        fn packed_info_flags_preserve_representative_and_meta_order() {
+            let program = Address::from([9u8; 32]);
+            let (_b1, first) = make_account(5, true, true);
+            let (_b2, second) = make_account(6, true, true);
+            let (_b3, alias) = make_account(5, true, true);
+            let views = [&first, &second, &alias];
+
+            for a in 0..3 {
+                for b in 0..3 {
+                    for c in 0..3 {
+                        for bits in 0..64u8 {
+                            let mut call = DynCpi::<3, 0>::new(&program);
+                            let mut expected: std::vec::Vec<(&AccountView<'_>, bool, bool)> =
+                                std::vec::Vec::new();
+                            let mut duplicate_writable = false;
+                            for (position, index) in [a, b, c].into_iter().enumerate() {
+                                let view = views[index];
+                                let writable = bits & (1 << (position * 2)) != 0;
+                                let signer = bits & (2 << (position * 2)) != 0;
+                                call.push_account(view, writable, signer).unwrap();
+                                if let Some(entry) = expected
+                                    .iter_mut()
+                                    .find(|entry| entry.0.address() == view.address())
+                                {
+                                    duplicate_writable |= entry.1 && writable;
+                                    entry.1 |= writable;
+                                    entry.2 |= signer;
+                                } else {
+                                    expected.push((view, writable, signer));
+                                }
+                            }
+                            assert_eq!(call.account_count(), 3);
+                            assert_eq!(call.info_count(), expected.len());
+                            for (k, (view, writable, signer)) in expected.iter().enumerate() {
+                                let actual = call.dedup_info(k).unwrap();
+                                assert!(core::ptr::eq(actual.0, *view));
+                                assert_eq!((actual.1, actual.2), (*writable, *signer));
+                            }
+                            assert!(call.dedup_info(expected.len()).is_none());
+                            let result = if duplicate_writable {
+                                Err(ProgramError::AccountBorrowFailed)
+                            } else {
+                                Ok(())
+                            };
+                            assert_eq!(call.invoke(), result);
+                            assert_eq!(call.with_prepared(|plan| plan.invoke(&[])), result);
+                        }
+                    }
+                }
+            }
+        }
+
+        #[test]
+        fn distinct_infos_borrow_the_existing_account_list() {
+            let program = Address::from([9u8; 32]);
+            let (_b1, first) = make_account(5, true, true);
+            let (_b2, second) = make_account(6, true, true);
+            let (_b3, alias) = make_account(5, true, true);
+            let mut call = DynCpi::<4, 0>::new(&program);
+
+            call.with_info_projection(|infos| assert!(infos.is_empty()));
+            call.push_account(&first, true, false).unwrap();
+            call.push_account(&second, false, true).unwrap();
+            call.with_info_projection(|infos| {
+                assert_eq!(infos.len(), 2);
+                assert_eq!(infos.as_ptr(), call.account_views().as_ptr());
+            });
+            call.with_prepared(|prepared| {
+                assert_eq!(prepared.infos.as_ptr(), call.account_views().as_ptr());
+                prepared.invoke(&[])
+            })
+            .unwrap();
+
+            call.push_account(&alias, false, true).unwrap();
+            call.with_info_projection(|infos| {
+                assert_eq!(infos.len(), 2);
+                assert!(core::ptr::eq(infos[0], &first));
+                assert!(core::ptr::eq(infos[1], &second));
+            });
+            call.with_prepared(|prepared| {
+                assert_eq!(prepared.account_count(), 3);
+                assert_eq!(prepared.info_count(), 2);
+                assert!(core::ptr::eq(prepared.infos[0], &first));
+                assert!(core::ptr::eq(prepared.infos[1], &second));
+                prepared.invoke(&[])
+            })
+            .unwrap();
+            assert_eq!(call.invoke(), Ok(()));
+        }
+
+        #[test]
+        fn capacity_refusal_preserves_packed_info_projection() {
+            let program = Address::from([9u8; 32]);
+            let (_b1, first) = make_account(5, true, true);
+            let (_b2, second) = make_account(6, true, true);
+            let mut empty = DynCpi::<0, 0>::new(&program);
+            assert_eq!(
+                empty.push_account(&first, true, true),
+                Err(ProgramError::InvalidArgument)
+            );
+            assert!(empty.dedup_info(0).is_none());
+
+            let mut call = DynCpi::<2, 0>::new(&program);
+            call.push_account(&first, false, true).unwrap();
+            call.push_account(&second, true, false).unwrap();
+            assert_eq!(
+                call.push_account(&first, true, true),
+                Err(ProgramError::InvalidArgument)
+            );
+            assert_eq!(call.account_count(), 2);
+            assert_eq!(call.info_count(), 2);
+            let actual = call.dedup_info(0).unwrap();
+            assert!(core::ptr::eq(actual.0, &first));
+            assert_eq!((actual.1, actual.2), (false, true));
+            assert_eq!(call.invoke(), Ok(()));
+        }
+
+        #[test]
+        fn indexed_validation_rechecks_borrows_at_each_invocation() {
+            let program = Address::from([9u8; 32]);
+            let (_b1, account) = make_account(5, false, true);
+            let mut call: DynCpi<2, 4> = DynCpi::new(&program);
+            call.push_account(&account, false, false).unwrap();
+            call.push_account(&account, true, false).unwrap();
+            assert_eq!(call.invoke(), Ok(()));
+
+            // A borrow acquired after insertion must be refused.
+            let held = account.try_borrow().unwrap();
+            assert_eq!(call.invoke(), Err(ProgramError::AccountBorrowFailed));
+            drop(held);
+            assert_eq!(call.invoke(), Ok(()));
+        }
+
+        #[test]
+        fn duplicate_writable_still_precedes_missing_signature() {
+            let program = Address::from([9u8; 32]);
+            let (_b1, unsigned) = make_account(5, false, false);
+            let (_b2, writable) = make_account(6, false, true);
+            let mut call: DynCpi<3, 0> = DynCpi::new(&program);
+            call.push_account(&unsigned, false, true).unwrap();
+            call.push_account(&writable, true, false).unwrap();
+            call.push_account(&writable, true, false).unwrap();
+            assert_eq!(call.invoke(), Err(ProgramError::AccountBorrowFailed));
+        }
+
+        #[test]
+        fn indexed_system_transfer_keeps_order_and_readonly_duplicates() {
+            let system = Address::from([0u8; 32]);
+            let (_b1, source) = make_account(5, true, true);
+            let (_b2, destination) = make_account(6, false, true);
+            let mut call: DynCpi<3, 12> = DynCpi::new(&system);
+            call.push_account(&source, true, true).unwrap();
+            call.push_account(&destination, true, false).unwrap();
+            call.push_account(&source, false, false).unwrap();
+            call.push_data(&2u32.to_le_bytes()).unwrap();
+            call.push_u64_le(1).unwrap();
+            assert_eq!(call.invoke(), Ok(()));
+            assert_eq!((source.lamports(), destination.lamports()), (0, 2));
         }
 
         #[test]
