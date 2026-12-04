@@ -265,6 +265,14 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         self.invoke_signed(&[])
     }
 
+    /// Invoke using borrowed instruction bytes instead of the internal buffer.
+    /// The account topology is reused and no instruction-data copy is needed.
+    /// The SVM enforces its instruction-data limit independently of MAX_DATA.
+    #[inline]
+    pub fn invoke_with_data(&self, data: &[u8]) -> ProgramResult {
+        self.invoke_signed_with_data(data, &[])
+    }
+
     /// Submit the built CPI with the given PDA signer seeds.
     ///
     /// Preserves the full ordered meta list and deduplicated account-info
@@ -274,6 +282,16 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
     /// The SVM still resolves any supplied PDA signer authority.
     #[inline]
     pub fn invoke_signed(&self, signers: &[Signer<'_, '_>]) -> ProgramResult {
+        self.invoke_signed_with_data(self.data(), signers)
+    }
+
+    /// Invoke the same account topology with borrowed bytes and PDA signers.
+    #[inline]
+    pub fn invoke_signed_with_data(
+        &self,
+        data: &[u8],
+        signers: &[Signer<'_, '_>],
+    ) -> ProgramResult {
         // Preserve the general deduplicated path's error precedence.
         if self.duplicate_writable {
             return Err(ProgramError::AccountBorrowFailed);
@@ -293,17 +311,7 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
             let info = views[(plan >> 2) as usize];
             let writable = plan & 1 != 0;
             let signer = plan & 2 != 0;
-            if signer && !info.is_signer() && signers.is_empty() {
-                return Err(ProgramError::MissingRequiredSignature);
-            }
-            if writable {
-                if !info.is_writable() {
-                    return Err(ProgramError::Immutable);
-                }
-                info.check_borrow_mut()?;
-            } else {
-                info.check_borrow()?;
-            }
+            check_live_meta(info, writable, signer, !signers.is_empty())?;
             metas[i] = MaybeUninit::new(InstructionAccount::new(
                 views[i].address(),
                 writable,
@@ -317,7 +325,7 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         };
         let instruction = InstructionView {
             program_id: self.program_id,
-            data: self.data(),
+            data,
             accounts: metas_slice,
         };
 
@@ -342,19 +350,149 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         };
 
         // Run the gate after the complete privilege and borrow pass.
-        if crate::write_policy::lamport_gate_active() {
-            for meta in metas_slice {
-                if meta.is_writable {
-                    crate::write_policy::check_lamport_delegation(meta.address)?;
-                }
-            }
-        }
+        check_delegation(metas_slice)?;
 
         // SAFETY: insertion establishes address correspondence and the
         // deduplicated info set; this call checked each meta against its
         // representative, refused writable duplicates and checked delegation.
         // No user code runs between validation and the synchronous syscall.
         unsafe { crate::cpi::submit_deduped::<MAX_ACCTS>(&instruction, infos_slice, signers) }
+    }
+
+    /// Materialize immutable CPI metadata once and reuse it inside a closure.
+    ///
+    /// Only live privilege, borrow and delegation checks and the fresh ABI
+    /// account records are needed on each invocation. Keeping the metadata
+    /// in this frame avoids returning or copying a large stack object.
+    #[inline(never)]
+    pub fn with_prepared<R>(
+        &self,
+        f: impl FnOnce(&PreparedCpi<'_, 'a, MAX_ACCTS>) -> Result<R, ProgramError>,
+    ) -> Result<R, ProgramError> {
+        if self.duplicate_writable {
+            return Err(ProgramError::AccountBorrowFailed);
+        }
+        let views = self.account_views();
+        let count = views.len();
+        let mut metas = [const { MaybeUninit::<InstructionAccount<'a>>::uninit() }; MAX_ACCTS];
+        let mut infos = [const { MaybeUninit::<&'a AccountView<'a>>::uninit() }; MAX_ACCTS];
+        for (i, view) in views.iter().enumerate() {
+            // SAFETY: push_account initializes the corresponding plan entry
+            // before extending the exposed view prefix.
+            let plan = unsafe { self.meta_plan[i].assume_init() };
+            metas[i].write(InstructionAccount::new(
+                view.address(),
+                plan & 1 != 0,
+                plan & 2 != 0,
+            ));
+        }
+        for (i, slot) in infos.iter_mut().take(self.info_count).enumerate() {
+            slot.write(views[self.info_first[i] as usize]);
+        }
+        // SAFETY: both loops initialized exactly the prefixes exposed here.
+        // The packed plan has the same initialized prefix as the views.
+        // All three slices remain in scope for the closure's entire call.
+        let (metas, infos, plan) = unsafe {
+            (
+                core::slice::from_raw_parts(metas.as_ptr().cast::<InstructionAccount<'a>>(), count),
+                core::slice::from_raw_parts(infos.as_ptr().cast::<&'a AccountView<'a>>(), self.info_count),
+                core::slice::from_raw_parts(self.meta_plan.as_ptr().cast::<u16>(), count),
+            )
+        };
+        f(&PreparedCpi {
+            program_id: self.program_id,
+            views,
+            metas,
+            infos,
+            plan,
+        })
+    }
+}
+
+/// Check current privileges and borrows in the original meta order.
+#[inline(always)]
+fn check_live_meta(
+    info: &AccountView<'_>,
+    writable: bool,
+    signer: bool,
+    pda_signs: bool,
+) -> ProgramResult {
+    if signer && !info.is_signer() && !pda_signs {
+        return Err(ProgramError::MissingRequiredSignature);
+    }
+    if writable {
+        if !info.is_writable() {
+            return Err(ProgramError::Immutable);
+        }
+        info.check_borrow_mut()
+    } else {
+        info.check_borrow()
+    }
+}
+
+#[inline(always)]
+fn check_delegation(metas: &[InstructionAccount<'_>]) -> ProgramResult {
+    if crate::write_policy::lamport_gate_active() {
+        for meta in metas {
+            if meta.is_writable {
+                crate::write_policy::check_lamport_delegation(meta.address)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A reusable account topology bound to this instruction's account views.
+///
+/// Created by [`DynCpi::with_prepared`]. It retains ordered CPI metas and
+/// deduplicated account identities, never a prior invocation's privileges,
+/// borrow state, data lengths or ABI account records.
+pub struct PreparedCpi<'p, 'a, const MAX_ACCTS: usize> {
+    program_id: &'a Address,
+    views: &'p [&'a AccountView<'a>],
+    metas: &'p [InstructionAccount<'a>],
+    infos: &'p [&'a AccountView<'a>],
+    plan: &'p [u16],
+}
+
+impl<const MAX_ACCTS: usize> PreparedCpi<'_, '_, MAX_ACCTS> {
+    /// Number of ordered metas.
+    #[inline(always)]
+    pub fn account_count(&self) -> usize {
+        self.metas.len()
+    }
+
+    /// Number of unique account infos.
+    #[inline(always)]
+    pub fn info_count(&self) -> usize {
+        self.infos.len()
+    }
+
+    /// Invoke with borrowed bytes and no PDA signers.
+    #[inline]
+    pub fn invoke(&self, data: &[u8]) -> ProgramResult {
+        self.invoke_signed(data, &[])
+    }
+
+    /// Invoke with borrowed bytes and PDA signers. Live state is checked
+    /// anew, even if this plan was used earlier in the same instruction.
+    #[inline]
+    pub fn invoke_signed(&self, data: &[u8], signers: &[Signer<'_, '_>]) -> ProgramResult {
+        for &plan in self.plan {
+            let info = self.views[(plan >> 2) as usize];
+            check_live_meta(info, plan & 1 != 0, plan & 2 != 0, !signers.is_empty())?;
+        }
+        check_delegation(self.metas)?;
+        let instruction = InstructionView {
+            program_id: self.program_id,
+            data,
+            accounts: self.metas,
+        };
+        // SAFETY: the private constructor retains the insertion-time
+        // correspondence and refuses duplicate writable metas. Current
+        // privileges, borrows and delegation were checked just above.
+        // Submission builds new ABI account records, including lengths.
+        unsafe { crate::cpi::submit_deduped::<MAX_ACCTS>(&instruction, self.infos, signers) }
     }
 }
 
