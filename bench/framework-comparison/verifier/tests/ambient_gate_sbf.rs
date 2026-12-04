@@ -1,5 +1,8 @@
 //! Run explicitly after building bench/runtime-gate/program for SBF.
-use mollusk_svm::{program::loader_keys::LOADER_V3, Mollusk};
+use mollusk_svm::{
+    program::{keyed_account_for_system_program, loader_keys::LOADER_V3},
+    Mollusk,
+};
 use solana_account::Account;
 use solana_instruction::{AccountMeta, Instruction};
 use solana_instruction_error::InstructionError;
@@ -160,6 +163,70 @@ fn ambient_gate_enforces_public_surfaces_in_sbf() {
         );
         println!(
             "case {case}: {} CU, expected typed result verified",
+            result.compute_units_consumed
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires HOPPER_GATE_SBF pointing to the compiled runtime-gate fixture"]
+fn system_transfer_effect_preserves_data_permissions_in_sbf() {
+    let path = std::env::var("HOPPER_GATE_SBF").expect("set HOPPER_GATE_SBF to the fixture ELF");
+    let elf = std::fs::read(path).expect("read gate fixture ELF");
+    let program_id = Pubkey::new_from_array([81; 32]);
+    let source = Pubkey::new_from_array([84; 32]);
+    let destination = Pubkey::new_from_array([85; 32]);
+    let system = keyed_account_for_system_program();
+    let mut svm = Mollusk::default();
+    svm.add_program_with_loader_and_elf(&program_id, &LOADER_V3, &elf);
+    let initial = vec![
+        (source, Account::new(10_000_000, 0, &system.0)),
+        (
+            destination,
+            Account {
+                lamports: 10_000_000,
+                data: (0..32u8).collect(),
+                owner: program_id,
+                executable: false,
+                rent_epoch: 0,
+            },
+        ),
+        system.clone(),
+    ];
+
+    for case in 17..=22 {
+        let instruction = Instruction::new_with_bytes(
+            program_id,
+            &[case],
+            vec![
+                AccountMeta::new(source, true),
+                AccountMeta::new(destination, false),
+                AccountMeta::new_readonly(system.0, false),
+            ],
+        );
+        let result = svm.process_instruction(&instruction, &initial);
+        let mut expected = initial.clone();
+        match case {
+            17 | 21 => {
+                assert_eq!(result.raw_result, Ok(()), "case {case}");
+                expected[0].1.lamports -= 7;
+                expected[1].1.lamports += 7;
+            }
+            18 | 20 | 22 => assert_eq!(
+                result.raw_result,
+                Err(InstructionError::Custom(0xD000)),
+                "case {case}"
+            ),
+            19 => assert_eq!(
+                result.raw_result,
+                Err(InstructionError::Custom(0xD001)),
+                "case {case}"
+            ),
+            _ => unreachable!(),
+        }
+        assert_eq!(result.resulting_accounts, expected, "case {case}");
+        println!(
+            "transfer effect case {case}: {} CU, expected result verified",
             result.compute_units_consumed
         );
     }
