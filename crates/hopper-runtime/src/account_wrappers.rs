@@ -1985,6 +1985,89 @@ mod resolver_tests {
     }
 
     #[test]
+    fn held_system_transfer_preserves_layout_and_reclaims_on_refusal() {
+        let (_backing, account) = stamped_vault(1);
+        let (_source_backing, source) =
+            make_account_at([0x45; 32], 0, crate::system::SYSTEM_PROGRAM_ID, 1);
+        let (_readonly_backing, readonly) =
+            make_account_at([0x46; 32], 0, crate::system::SYSTEM_PROGRAM_ID, 0);
+        let mut held = StateMut::<VaultV1>::try_new(&account, &PROGRAM_A).unwrap();
+        held.balance = 91u64.to_le_bytes();
+
+        held.receive_system_transfer(&source, 7).unwrap();
+        assert_eq!((source.lamports(), held.lamports()), (35, 49));
+        assert_eq!(held.balance, 91u64.to_le_bytes());
+
+        assert_eq!(
+            held.receive_system_transfer(&source, 36),
+            Err(crate::ProgramError::InsufficientFunds)
+        );
+        assert_eq!(
+            held.receive_system_transfer(&readonly, 1),
+            Err(crate::ProgramError::Immutable)
+        );
+        assert_eq!(
+            held.receive_system_transfer(&account, 1),
+            Err(crate::ProgramError::AccountBorrowFailed)
+        );
+        {
+            let _guard = source.try_borrow().unwrap();
+            assert_eq!(
+                held.receive_system_transfer(&source, 1),
+                Err(crate::ProgramError::AccountBorrowFailed)
+            );
+        }
+
+        // All four refusals leave the original borrow and layout intact.
+        assert_eq!((source.lamports(), held.lamports()), (35, 49));
+        assert_eq!(held.balance, 91u64.to_le_bytes());
+        assert_eq!(
+            account.check_borrow_mut(),
+            Err(crate::ProgramError::AccountBorrowFailed)
+        );
+        held.receive_system_transfer(&source, 5).unwrap();
+        held.balance = 103u64.to_le_bytes();
+        drop(held);
+        assert!(account.check_borrow_mut().is_ok());
+        assert_eq!(account.read_owner(), PROGRAM_A);
+        assert_eq!(account.data_len(), VaultV1::SIZE);
+        assert_eq!(
+            account.load::<VaultV1>().unwrap().balance,
+            103u64.to_le_bytes()
+        );
+        assert_eq!((source.lamports(), account.lamports()), (30, 54));
+    }
+
+    #[test]
+    fn held_system_transfer_respects_live_delegation_policy() {
+        use crate::write_policy::{install_lamport_gate, WritePolicy, WriteRange};
+
+        let (_backing, account) = stamped_vault(1);
+        let (_source_backing, source) =
+            make_account_at([0x45; 32], 0, crate::system::SYSTEM_PROGRAM_ID, 1);
+        let views = [source, account];
+        let mut held = StateMut::<VaultV1>::try_new(&views[1], &PROGRAM_A).unwrap();
+
+        // The destination has data authority but not lamport authority.
+        // A specialized transfer must not bypass the existing CPI gate.
+        static POLICY: WritePolicy = WritePolicy::with_lamports(
+            &[WriteRange::whole_account(0), WriteRange::whole_account(1)],
+            &[0],
+        );
+        {
+            let _gate = install_lamport_gate(&views, &POLICY);
+            assert!(held.receive_system_transfer(&views[0], 7).is_err());
+            assert_eq!((views[0].lamports(), held.lamports()), (42, 42));
+            assert_eq!(
+                views[1].check_borrow_mut(),
+                Err(crate::ProgramError::AccountBorrowFailed)
+            );
+        }
+        held.receive_system_transfer(&views[0], 7).unwrap();
+        assert_eq!((views[0].lamports(), held.lamports()), (35, 49));
+    }
+
+    #[test]
     fn lend_mut_releases_for_a_writable_cpi_and_holds_again() {
         let (_backing, account) = stamped_vault(1);
         let mut held = StateMut::<VaultV1>::try_new(&account, &PROGRAM_A).unwrap();
