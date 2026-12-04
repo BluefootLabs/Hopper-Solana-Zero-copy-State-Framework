@@ -1,6 +1,7 @@
 //! Compare the same dynamic router before and after retained meta indexing.
 //! Build both router ELFs from the same toolchain/profile and builder-relay
-//! feature. The baseline is the router at ec9d5210ee659a8bed57de2c8a8acfd6627ed79d.
+//! feature. The indexing baseline is ec9d5210ee659a8bed57de2c8a8acfd6627ed79d.
+//! The packing baseline is 5c617851620df2035b6812be541e56c3dd9745ff.
 
 use mollusk_svm::{program::loader_keys::LOADER_V3, Mollusk};
 use solana_account::Account;
@@ -55,7 +56,17 @@ fn route(legs: u8, width: u8) -> (Instruction, Vec<(Pubkey, Account)>) {
 #[test]
 #[ignore = "requires HOPPER_DYN_CPI_BASELINE_SBF, HOPPER_ROUTE_BUILDER_SBF and HOPPER_ROUTE_CALLED_SBF"]
 fn indexed_builder_reduces_compute_without_changing_callee_state() {
-    let old = read("HOPPER_DYN_CPI_BASELINE_SBF");
+    compare_builder("HOPPER_DYN_CPI_BASELINE_SBF", true);
+}
+
+#[test]
+#[ignore = "requires HOPPER_CPI_PACKED_BASELINE_SBF, HOPPER_ROUTE_BUILDER_SBF and HOPPER_ROUTE_CALLED_SBF"]
+fn packed_info_projection_preserves_effects_and_cost() {
+    compare_builder("HOPPER_CPI_PACKED_BASELINE_SBF", false);
+}
+
+fn compare_builder(baseline_env: &str, strict_improvement: bool) {
+    let old = read(baseline_env);
     let new = read("HOPPER_ROUTE_BUILDER_SBF");
     let called = read("HOPPER_ROUTE_CALLED_SBF");
     let load = |elf: &[u8]| {
@@ -83,7 +94,11 @@ fn indexed_builder_reduces_compute_without_changing_callee_state() {
             "{legs}x{width}: {} -> {} CU",
             before.compute_units_consumed, after.compute_units_consumed
         );
-        assert!(after.compute_units_consumed < before.compute_units_consumed);
+        if strict_improvement {
+            assert!(after.compute_units_consumed < before.compute_units_consumed);
+        } else {
+            assert!(after.compute_units_consumed <= before.compute_units_consumed);
+        }
     }
 
     // Reuse the route authority in a second read-only slot. The ordered
@@ -107,5 +122,9 @@ fn indexed_builder_reduces_compute_without_changing_callee_state() {
     assert_eq!(after.resulting_accounts, before.resulting_accounts);
 
     println!("dynamic router ELF: {} -> {} bytes", old.len(), new.len());
-    assert!(new.len() < old.len(), "the indexed builder must reduce ELF size");
+    if strict_improvement {
+        assert!(new.len() < old.len(), "the indexed builder must reduce ELF size");
+    } else {
+        assert!(new.len() <= old.len(), "packing must not increase ELF size");
+    }
 }
