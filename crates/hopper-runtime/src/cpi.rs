@@ -244,7 +244,7 @@ fn is_host_system_transfer(instruction: &InstructionView<'_, '_, '_, '_>) -> boo
 // emulations index `account_views[..min_views]` directly, so the guard
 // must refuse a shorter hand-built view list before they do.
 #[cfg(not(target_os = "solana"))]
-fn validate_host_system_transfer(
+fn validate_host_system_accounts(
     instruction: &InstructionView<'_, '_, '_, '_>,
     account_views: &[&AccountView<'_>],
     signers_seeds: &[Signer<'_, '_>],
@@ -280,6 +280,17 @@ fn validate_host_system_transfer(
         i += 1;
     }
 
+    Ok(())
+}
+
+#[cfg(not(target_os = "solana"))]
+fn validate_host_system_transfer(
+    instruction: &InstructionView<'_, '_, '_, '_>,
+    account_views: &[&AccountView<'_>],
+    signers_seeds: &[Signer<'_, '_>],
+    min_views: usize,
+) -> ProgramResult {
+    validate_host_system_accounts(instruction, account_views, signers_seeds, min_views)?;
     // Sweep the mutation-completeness hand-off gate after the loop, matching the
     // on-chain tiers' once-per-CPI placement so the host emulation's
     // error surface (including the borrow-before-delegation precedence)
@@ -902,8 +913,8 @@ pub(crate) fn invoke_signed_builder_distinct<const ACCOUNTS: usize>(
 /// and privileges are constructed here. The builtin only moves lamports,
 /// so neither account can be resized by this call. In particular, do not
 /// use the lamports-only record constructor for a caller-selected opcode
-/// or program. Borrow and delegation checks remain the same as for the
-/// general builder tier.
+/// or program. Both accounts need lamport permission, not the whole-data
+/// delegation required by an arbitrary writable CPI.
 #[inline(always)]
 pub(crate) fn invoke_system_transfer(
     from: &AccountView<'_>,
@@ -924,7 +935,9 @@ pub(crate) fn invoke_system_transfer(
 
     #[cfg(not(target_os = "solana"))]
     {
-        validate_host_system_transfer(&instruction, &[from, to], signers, 2)?;
+        validate_host_system_accounts(&instruction, &[from, to], signers, 2)?;
+        crate::write_policy::check_lamport_pair(from.address(), to.address())?;
+        validate_no_duplicate_writable(&instruction, &[from, to])?;
         emulate_host_system_transfer(&instruction, &[from, to])
     }
 
@@ -932,9 +945,7 @@ pub(crate) fn invoke_system_transfer(
     {
         from.check_borrow_mut()?;
         to.check_borrow_mut()?;
-        if crate::write_policy::lamport_gate_active() {
-            check_builder_delegation(&metas, &[from, to])?;
-        }
+        crate::write_policy::check_lamport_pair(from.address(), to.address())?;
         let records = [
             // SAFETY: this function constructs only the builtin System
             // Transfer, which cannot change either account's data length.
@@ -943,8 +954,9 @@ pub(crate) fn invoke_system_transfer(
             unsafe { CpiAccount::lamports_only(to) },
         ];
         // SAFETY: each meta is constructed from the corresponding view
-        // above. Both accounts passed exclusive-borrow and delegation
-        // checks. The runtime verifies signer and writable privileges.
+        // above. Both accounts passed exclusive-borrow and lamport
+        // checks. This fixed builtin cannot exercise data-write authority.
+        // The runtime verifies signer and writable privileges.
         unsafe { invoke_signed_unchecked(&instruction, &records, signers) }
     }
 }

@@ -1617,6 +1617,17 @@ pub(crate) fn check_lamport_mutation(address: &Address) -> ProgramResult {
     gate_store::check(address, GateCheck::Lamports)
 }
 
+/// Check both sides of a fixed lamport-only effect before either balance
+/// can change. Arbitrary writable CPIs must use the delegation gate.
+#[inline(always)]
+pub(crate) fn check_lamport_pair(from: &Address, to: &Address) -> ProgramResult {
+    if !gate_store::any_active() {
+        return Ok(());
+    }
+    gate_store::check(from, GateCheck::Lamports)?;
+    gate_store::check(to, GateCheck::Lamports)
+}
+
 /// Gate a mutable data borrow against the invocation-resolved byte policy.
 /// AccountView-level raw borrows pass the full buffer; segment paths pass the
 /// exact range, so parametric cells remain enforceable outside `Context`.

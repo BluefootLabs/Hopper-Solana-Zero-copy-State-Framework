@@ -273,7 +273,10 @@ impl CreateAccountAllowPrefund<'_, '_> {
 
 // ---------------------------------------------------------------------
 
-/// Builder for the system program's Transfer instruction.
+/// Builder for the System Program's Transfer instruction.
+///
+/// With a lamport policy installed, the fixed transfer requires permission
+/// to change both balances. It does not delegate account-data writes.
 pub struct Transfer<'a> {
     pub from: &'a AccountView<'a>,
     pub to: &'a AccountView<'a>,

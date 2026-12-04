@@ -567,8 +567,9 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
     /// acquired again before returning. The builtin Transfer instruction
     /// cannot change the destination's owner, data bytes or data length,
     /// so the SBF path does not repeat those layout checks. Borrow and
-    /// write-policy checks still run before the CPI. The runtime verifies
-    /// the source's signature and privileges.
+    /// write-policy checks still run before the CPI. Both accounts need
+    /// lamport permission; the fixed transfer does not require full data
+    /// delegation. The runtime verifies the source's signature and privileges.
     ///
     /// The source and destination must be different accounts. Use
     /// `lend_mut` for arbitrary writable CPIs.
@@ -2065,6 +2066,62 @@ mod resolver_tests {
         }
         held.receive_system_transfer(&views[0], 7).unwrap();
         assert_eq!((views[0].lamports(), held.lamports()), (35, 49));
+    }
+
+    #[test]
+    fn system_transfer_requires_only_lamport_permission() {
+        use crate::write_policy::{
+            install_lamport_gate, write_policy_violation, WritePolicy,
+        };
+
+        let (_backing, account) = stamped_vault(1);
+        let (_source_backing, source) =
+            make_account_at([0x45; 32], 0, crate::system::SYSTEM_PROGRAM_ID, 1);
+        let views = [source, account];
+        let mut held = StateMut::<VaultV1>::try_new(&views[1], &PROGRAM_A).unwrap();
+        held.balance = 91u64.to_le_bytes();
+
+        static BOTH: WritePolicy = WritePolicy::with_lamports(&[], &[0, 1]);
+        static SOURCE: WritePolicy = WritePolicy::with_lamports(&[], &[0]);
+        static DESTINATION: WritePolicy = WritePolicy::with_lamports(&[], &[1]);
+
+        {
+            let _gate = install_lamport_gate(&views, &BOTH);
+            held.receive_system_transfer(&views[0], 7).unwrap();
+            assert_eq!((views[0].lamports(), held.lamports()), (35, 49));
+            assert_eq!(held.balance, 91u64.to_le_bytes());
+
+            let metas = [
+                crate::instruction::InstructionAccount::writable_signer(views[0].address()),
+                crate::instruction::InstructionAccount::writable(views[1].address()),
+            ];
+            let data = crate::system::encoders::encode_transfer(1);
+            let instruction = crate::instruction::InstructionView {
+                program_id: &crate::system::SYSTEM_PROGRAM_ID,
+                accounts: &metas,
+                data: &data,
+            };
+            assert_eq!(
+                held.lend_mut(|to| crate::cpi::invoke(&instruction, &[&views[0], to])),
+                Err(write_policy_violation(0))
+            );
+            assert_eq!((views[0].lamports(), held.lamports()), (35, 49));
+        }
+        for (policy, denied) in [(&SOURCE, 1), (&DESTINATION, 0)] {
+            let _gate = install_lamport_gate(&views, policy);
+            assert_eq!(
+                held.receive_system_transfer(&views[0], 1),
+                Err(write_policy_violation(denied))
+            );
+            assert_eq!((views[0].lamports(), held.lamports()), (35, 49));
+            assert_eq!(held.balance, 91u64.to_le_bytes());
+            assert_eq!(
+                views[1].check_borrow_mut(),
+                Err(crate::ProgramError::AccountBorrowFailed)
+            );
+        }
+        drop(held);
+        assert_eq!(views[1].load::<VaultV1>().unwrap().balance, 91u64.to_le_bytes());
     }
 
     #[test]
