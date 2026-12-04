@@ -94,10 +94,10 @@ one, so each authority has one counter.
 
 | PDA counter, sBPF v3 | Program size | Create | Update |
 |---|---:|---:|---:|
-| Hopper, seeds on the account, any bump, balance quoted | 4,432 B | 1,363 CU | 185 CU |
-| Hopper, seeds on the account, any bump | 4,648 B | 1,488 CU | 185 CU |
-| Hopper, seeds on the account, canonical bump | 5,168 B | 3,160 CU | 185 CU |
-| Hopper, address hashed | 4,776 B | 1,479 CU | 353 CU |
+| Hopper, seeds on the account, any bump, balance quoted | 4,448 B | 1,359 CU | 181 CU |
+| Hopper, seeds on the account, any bump | 4,624 B | 1,486 CU | 181 CU |
+| Hopper, seeds on the account, canonical bump | 5,144 B | 3,158 CU | 181 CU |
+| Hopper, address hashed | 4,760 B | 1,477 CU | 350 CU |
 | Hopper raw | 4,880 B | 1,480 CU | 338 CU |
 | Pina 0.25.1, published | 5,384 B | 1,496 CU | 346 CU |
 | Pina 0.25.1 with SIMD-0312, published | 5,056 B | 1,505 CU | 346 CU |
@@ -112,7 +112,7 @@ versions named, built as sBPF v3 with its toolchain.
 
 The update is the instruction a counter runs for the rest of its life, and
 it is the column [seeds stored on the account](docs/WRITING_HOPPER_PROGRAMS.md#seeds-on-the-account)
-change: 185 compute units, where the next lowest row is 338. Every check
+change: 181 compute units, where the next lowest row is 338. Every check
 is still made. The owner, the 16-byte header with its layout fingerprint,
 the borrow and the write gate are tested on that path, and the address is
 proven by comparing the signer with the authority the account has stored
@@ -121,7 +121,7 @@ Hopper's hashed one is 25.
 
 Creation is where the rows promise different things. Quasar and Anchor find
 the canonical bump on chain, and a Hopper layout that declares seeds
-requires it unless it says otherwise: 3,160 compute units here, against
+requires it unless it says otherwise: 3,158 compute units here, against
 3,471 and 3,557. This benchmark's authority has a canonical bump of 250, so
 the five bumps above it are each hashed and tested against the curve. An
 authority whose canonical bump is 255, which is half of them, skips all of
@@ -130,13 +130,13 @@ that: [on devnet](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-
 Pina and the hand-written Pinocchio program take whichever bump they are
 given, and create for 1,496 and 1,489. The three Hopper rows that
 do the same, with the same instruction data, create for less: 1,480 raw,
-1,479 with the framework and a hashed address, and 1,488 with the seeds
+1,477 with the framework and a hashed address, and 1,486 with the seeds
 stored. The framework rows also write the 16-byte header and pass the
 write gate, and the last one writes the 32-byte seed the update then never
 hashes. All three use the System instruction that lamports sent to the
 address beforehand cannot block, and all three are smaller than every
-published program. Told the balance by the caller, creation costs 1,363
-and the program is 4,432 bytes. That row takes eight more bytes of
+published program. Told the balance by the caller, creation costs 1,359
+and the program is 4,448 bytes. That row takes eight more bytes of
 instruction data than the others, so read its create next to the row below
 it.
 
@@ -432,8 +432,8 @@ so the stored bytes are the seeds of the address. `Increment` checks the owner a
 fingerprint, which show your program created the account, then compares the
 signer with the stored authority. No hash runs.
 
-The update costs 185 compute units. The same counter checked by hashing
-costs 353, Pina 0.25.1 costs 346 and Quasar 338. You pay for it with 32 more
+The update costs 181 compute units. The same counter checked by hashing
+costs 350, Pina 0.25.1 costs 346 and Quasar 338. You pay for it with 32 more
 bytes of account.
 
 The authority and the bump are not fields of `Counter`. They sit after its
@@ -617,8 +617,10 @@ covers what these checks prove and what they do not.
 The 0.6 code ran on devnet on December 3, 2026. Fifteen programs were
 deployed from one clean commit and sent **220 finalized transactions**, 109
 of them refusals that were supposed to happen. The seven benchmark binaries
-cost on the cluster what the tables above say: 185 compute units for the
-increment, 1,488 for the creation, 1,363 with the balance quoted. `init`
+cost on the cluster what the local run measured for that build: 185 compute
+units for the increment, 1,488 for the creation, 1,363 with the balance
+quoted. The tables above are from the build a day later, two to four units
+lower. `init`
 created mints, token accounts and associated token accounts under SPL Token
 and Token-2022, and a program called another through the module generated
 from its manifest and read typed values back. Every program was dumped from

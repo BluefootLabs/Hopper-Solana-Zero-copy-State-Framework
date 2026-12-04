@@ -16,12 +16,12 @@ unmodified and rebuilt and measured by the same script,
 `scripts/bench-framework-comparison.py`. Every program logs one line per
 instruction.
 
-| Local Mollusk run, 2026-12-02 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
+| Local Mollusk run, 2026-12-04 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
 |---|---:|---:|---:|
 | Hello world | 111 CU, 3,160 B | 105 CU, 1,232 B | 113 CU, 1,464 B |
-| PDA counter, create | 1,490 CU | 1,480 CU | 1,479 CU |
-| PDA counter, update | 1,720 CU | 338 CU | 353 CU |
-| PDA counter, program size | 6,520 B | 5,936 B | 5,848 B |
+| PDA counter, create | 1,490 CU | 1,480 CU | 1,477 CU |
+| PDA counter, update | 1,720 CU | 338 CU | 350 CU |
+| PDA counter, program size | 6,520 B | 5,936 B | 5,832 B |
 
 Five things changed since the November table, and the numbers are not
 comparable with it row for row.
@@ -54,17 +54,17 @@ comparable with it row for row.
   an account started with is recorded when a resize, a close or a CPI can
   change it. A context that creates one account reads the Rent sysvar once
   and skips the cache, and the funding account of a create goes into the
-  CPI without that record. The framework counter is 353 compute units to
-  update, 1,479 to create and 5,848 bytes. With `account-walk`, which
+  CPI without that record. The framework counter is 350 compute units to
+  update, 1,477 to create and 5,832 bytes. With `account-walk`, which
   turns the table off for a runtime that does not write it, the sBPF v3
-  build is 359 to update and 5,536 bytes against 353 and 4,776. A
+  build is 356 to update and 5,520 bytes against 350 and 4,760. A
   program whose instructions take at most one account walks in every
   build, because its one record sits at a fixed offset.
 
 The framework counter carries a 16-byte header, so its account is 25 bytes.
 Checking that header (discriminator, version, and layout fingerprint), the
 write gate, and the borrow byte that keeps a second slot from aliasing the
-account are the 15 compute units between the two Hopper update rows.
+account are the 12 compute units between the two Hopper update rows.
 
 ### sBPF v3, next to the published frameworks
 
@@ -74,10 +74,10 @@ rows next to pina's published table at pina commit `d09c6f379fbf`.
 
 | PDA counter, sBPF v3 | Program size | Create | Update |
 |---|---:|---:|---:|
-| Hopper, seeds on the account, any bump, balance quoted | 4,432 B | 1,363 CU | 185 CU |
-| Hopper, seeds on the account, any bump | 4,648 B | 1,488 CU | 185 CU |
-| Hopper, seeds on the account, canonical bump | 5,168 B | 3,160 CU | 185 CU |
-| Hopper, address hashed | 4,776 B | 1,479 CU | 353 CU |
+| Hopper, seeds on the account, any bump, balance quoted | 4,448 B | 1,359 CU | 181 CU |
+| Hopper, seeds on the account, any bump | 4,624 B | 1,486 CU | 181 CU |
+| Hopper, seeds on the account, canonical bump | 5,144 B | 3,158 CU | 181 CU |
+| Hopper, address hashed | 4,760 B | 1,477 CU | 350 CU |
 | Hopper raw | 4,880 B | 1,480 CU | 338 CU |
 | Pina 0.25.1, published | 5,384 B | 1,496 CU | 346 CU |
 | Pina 0.25.1 with SIMD-0312, published | 5,056 B | 1,505 CU | 346 CU |
@@ -92,7 +92,7 @@ versions named, built as sBPF v3 with its toolchain.
 
 The update is the instruction a counter runs for the rest of its life, and
 it is the column [seeds stored on the account](docs/WRITING_HOPPER_PROGRAMS.md#seeds-on-the-account)
-change: 185 compute units, where the next lowest row is 338. Every check
+change: 181 compute units, where the next lowest row is 338. Every check
 is still made. The owner, the 16-byte header with its layout fingerprint,
 the borrow and the write gate are tested on that path, and the address is
 proven by comparing the signer with the authority the account has stored
@@ -101,7 +101,7 @@ Hopper's hashed one is 25.
 
 Creation is where the rows promise different things. Quasar and Anchor find
 the canonical bump on chain, and a Hopper layout that declares seeds
-requires it unless it says otherwise: 3,160 compute units here, against
+requires it unless it says otherwise: 3,158 compute units here, against
 3,471 and 3,557. This benchmark's authority has a canonical bump of 250, so
 the five bumps above it are each hashed and tested against the curve. An
 authority whose canonical bump is 255, which is half of them, skips all of
@@ -110,13 +110,13 @@ that: [on devnet](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-
 Pina and the hand-written Pinocchio program take whichever bump they are
 given, and create for 1,496 and 1,489. The three Hopper rows that
 do the same, with the same instruction data, create for less: 1,480 raw,
-1,479 with the framework and a hashed address, and 1,488 with the seeds
+1,477 with the framework and a hashed address, and 1,486 with the seeds
 stored. The framework rows also write the 16-byte header and pass the
 write gate, and the last one writes the 32-byte seed the update then never
 hashes. All three use the System instruction that lamports sent to the
 address beforehand cannot block, and all three are smaller than every
-published program. Told the balance by the caller, creation costs 1,363
-and the program is 4,432 bytes. That row takes eight more bytes of
+published program. Told the balance by the caller, creation costs 1,359
+and the program is 4,448 bytes. That row takes eight more bytes of
 instruction data than the others, so read its create next to the row below
 it.
 
@@ -128,8 +128,8 @@ the stored-seed refusals.
 
 ### The same binaries on devnet, December 3, 2026
 
-The seven Hopper programs in the sBPF v3 table were deployed to devnet and
-run there. The runner refuses to deploy an ELF whose SHA-256 is not the one
+The seven Hopper programs in the sBPF v3 table were deployed to devnet as
+they were built that day and run there. The runner refuses to deploy an ELF whose SHA-256 is not the one
 `results.json` recorded, and dumps each program from the cluster before the
 first transaction and after the last.
 
@@ -142,10 +142,12 @@ first transaction and after the last.
 | Hopper raw | 1,480 CU | 338 CU |
 
 Hello world cost 105 compute units from the raw layer and 113 through
-`#[program]`. Every figure is the one Mollusk measured, except the canonical
-row's creation, which follows the authority: the devnet payer's canonical
-bump under that program is 255, so there was nothing to search. A version 1
-transaction ran the increment for the same 185.
+`#[program]`. Every figure is the one Mollusk measured for that build,
+except the canonical row's creation, which follows the authority: the
+devnet payer's canonical bump under that program is 255, so there was
+nothing to search. A version 1 transaction ran the increment for the same
+185. The table above this section is from the build of December 4, whose
+framework rows are two to four compute units lower.
 
 The run also lands the refusals with real signatures. A stranger's
 increment, a second creation and a bump below the canonical one are refused
