@@ -521,6 +521,65 @@ pub fn check_stored_seed<T: LayoutContract>(
     }
 }
 
+/// Resolve a stored seed whose expected value is an account address.
+#[inline(always)]
+fn stored_address_offset<T: LayoutContract>(index: usize) -> Result<usize, ProgramError> {
+    match T::SEED_PARTS.get(index) {
+        Some(SeedPart::Stored { offset, len: 32 }) => Ok(*offset),
+        _ => Err(ProgramError::InvalidSeeds),
+    }
+}
+
+#[inline(always)]
+fn check_stored_address_at(
+    data: &[u8],
+    offset: usize,
+    expected: &[u8; 32],
+) -> ProgramResult {
+    let end = offset
+        .checked_add(32)
+        .ok_or(ProgramError::AccountDataTooSmall)?;
+    let actual = data
+        .get(offset..end)
+        .ok_or(ProgramError::AccountDataTooSmall)?;
+    if crate::address::keys_eq_bytes(actual, expected) {
+        Ok(())
+    } else {
+        Err(ProgramError::InvalidSeeds)
+    }
+}
+
+/// Compare two stored address seeds and read the nonzero bump in one
+/// account-data read window. The indices are compile-time constants, so
+/// the layout's seed offsets can fold into the field validator.
+///
+/// This is a byte comparison, not an independent proof of PDA provenance.
+/// The caller must establish the account's owner and layout first, just
+/// as for [`check_stored_seed`]. No seed expression or caller callback runs
+/// while the data slice is live.
+#[doc(hidden)]
+#[inline(always)]
+pub fn check_stored_address_pair<T: LayoutContract, const FIRST: usize, const SECOND: usize>(
+    account: &crate::account::AccountView<'_>,
+    first: &[u8; 32],
+    second: &[u8; 32],
+) -> Result<u8, ProgramError> {
+    let first_offset = stored_address_offset::<T>(FIRST)?;
+    account.check_borrow()?;
+    // SAFETY: no exclusive data borrow exists. This function only reads
+    // immutable bytes and constant layout metadata; there is no callback,
+    // mutation or borrow acquisition before the slice's last use.
+    let data = unsafe { account.borrow_unchecked() };
+    check_stored_address_at(data, first_offset, first)?;
+    let second_offset = stored_address_offset::<T>(SECOND)?;
+    check_stored_address_at(data, second_offset, second)?;
+    match data.get(seed_bump_offset::<T>()) {
+        Some(0) => Err(ProgramError::InvalidSeeds),
+        Some(bump) => Ok(*bump),
+        None => Err(ProgramError::AccountDataTooSmall),
+    }
+}
+
 /// Write the seed the creation was just signed with into position `index`
 /// of `T`'s stored seeds.
 #[doc(hidden)]
