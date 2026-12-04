@@ -149,3 +149,24 @@ with eight, sixteen and thirty-two accounts. The repeated workloads must
 consume fewer units and the prepared router must not grow in ELF size.
 The growing-callee test checks that each successive invocation receives
 the current account length and that all appended bytes persist.
+
+## Named context selectors
+
+The two context-plan variants validate the same composite context and
+prepare the same eight ordered CPI roles. One declares the roles by name
+through `Route::CPI_SLOTS`; the other declares the equivalent numeric
+indices. Both require the final optional source to be present.
+
+```powershell
+$out = 'target/hopper/route-legs'
+cargo build-sbf --manifest-path bench/route-legs/router/Cargo.toml --arch v3 --sbf-out-dir $out/named -- --locked --features context-plan
+cargo build-sbf --manifest-path bench/route-legs/router/Cargo.toml --arch v3 --sbf-out-dir $out/indices -- --locked --features context-plan-indices
+$env:HOPPER_CONTEXT_NAMED_SBF = "$out/named/hopper_route_legs_router.so"
+$env:HOPPER_CONTEXT_INDEXED_SBF = "$out/indices/hopper_route_legs_router.so"
+$env:HOPPER_ROUTE_CALLED_SBF = "$out/venue/hopper_route_legs_venue.so"
+cargo test -p hopper-framework-verifier --test prepared_cpi_sbf --locked named_context_plans_match_explicit_indices -- --ignored --nocapture
+```
+
+The comparison requires equal CU and ELF size, identical successful
+account effects, and matching refusal behavior for missing optional
+sources, mutable aliases and missing signatures.
