@@ -14667,6 +14667,61 @@ mod stored_seeds_tests {
         assert!(!constant.contains("OTHER . address ()"), "{constant}");
     }
 
+    #[test]
+    fn direct_sibling_address_seeds_share_one_read_window() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Approve<'info> {
+                pub treasury: Account<'info, Treasury>,
+                pub authority: Signer<'info>,
+                #[account(seeds = [b"member", treasury, authority], seeds::stored)]
+                pub member: Account<'info, Member>,
+            }
+        });
+        let validator = function(&s, "__hopper_validate_member_and_bump");
+        assert!(validator.contains("check_stored_address_pair"), "{validator}");
+        assert!(
+            !validator.contains("check_stored_seed ::")
+                && !validator.contains("stored_seed_bump ::")
+                && !validator.contains("verify_pda_address"),
+            "{validator}"
+        );
+
+        let optional = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Approve<'info> {
+                pub treasury: Account<'info, Treasury>,
+                pub authority: Signer<'info>,
+                #[account(seeds = [b"member", treasury, authority], seeds::stored)]
+                pub member: Option<Account<'info, Member>>,
+            }
+        });
+        let validator = function(&optional, "__hopper_validate_member_and_bump");
+        let presence = validator.find("__hopper_optional . address () != ctx . program_id ()").unwrap();
+        assert!(validator.find("check_stored_address_pair").unwrap() > presence, "{validator}");
+        assert!(validator.contains("Option :: None"), "{validator}");
+    }
+
+    #[test]
+    fn application_seed_expressions_keep_sequential_validation() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Approve<'info> {
+                pub treasury: Account<'info, Treasury>,
+                pub authority: Signer<'info>,
+                #[account(
+                    seeds = [b"member", treasury, derive_seed(authority)],
+                    seeds::stored
+                )]
+                pub member: Account<'info, Member>,
+            }
+        });
+        let validator = function(&s, "__hopper_validate_member_and_bump");
+        assert!(!validator.contains("check_stored_address_pair"), "{validator}");
+        assert!(validator.contains("check_stored_seed"), "{validator}");
+        assert!(validator.contains("stored_seed_bump"), "{validator}");
+    }
+
     /// An instruction argument is a variable seed, the same as an account.
     #[test]
     fn an_instruction_argument_is_a_stored_seed() {
