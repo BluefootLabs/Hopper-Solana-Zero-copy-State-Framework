@@ -2573,11 +2573,10 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                             // account is created at bump 0, and a seed block
                             // that was cut off and grew back reads as zeros.
                             let compared_as = |ty: &Type| {
-                                // Two direct sibling keys are pure reads of
-                                // immutable loader-record addresses. Their
-                                // comparisons and the bump can share one
-                                // read window without moving arbitrary seed
-                                // expressions across a fallible check.
+                                // Direct sibling keys are pure reads of immutable
+                                // loader-record addresses. Their comparisons and
+                                // the bump can share a read window without moving
+                                // application expressions across fallible checks.
                                 if let [(first_index, first), (second_index, second)] =
                                     stored.as_slice()
                                 {
@@ -2594,6 +2593,24 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                                             )?
                                         };
                                     }
+                                }
+                                if !stored.is_empty()
+                                    && stored.iter().all(|(_, expr)| {
+                                        is_sibling_address_seed(expr, &ctx_fields)
+                                    })
+                                {
+                                    let count = stored.len();
+                                    let indices = stored.iter().map(|(index, _)| index);
+                                    let addresses = stored.iter().map(|(_, expr)| expr);
+                                    return quote! {
+                                        ::hopper::__runtime::layout::check_stored_address_set::<
+                                            #ty, #count,
+                                        >(
+                                            __hopper_pda_view,
+                                            [#(#indices),*],
+                                            [#(#addresses),*],
+                                        )?
+                                    };
                                 }
                                 let compares = stored.iter().map(|(index, expr)| {
                                     quote! {
@@ -14387,12 +14404,8 @@ mod stored_seeds_tests {
             "the variable seed has to sit where the layout stores one: {s}"
         );
         assert!(
-            s.contains("check_stored_seed :: < Counter > (__hopper_pda_view , 1usize ,"),
-            "{s}"
-        );
-        assert!(
-            s.contains("layout :: stored_seed_bump :: < Counter > (__hopper_pda_view ,)"),
-            "the bump is the one the account stores, refused when it reads zero: {s}"
+            s.contains("check_stored_address_set :: < Counter , 1usize , >"),
+            "the stored address and bump share one read: {s}"
         );
         assert!(
             !s.contains("verify_pda_address") && !s.contains("find_canonical_bump"),
@@ -14417,8 +14430,7 @@ mod stored_seeds_tests {
         for check in [
             "check_owned_by",
             "check_loadable",
-            "check_stored_seed",
-            "stored_seed_bump",
+            "check_stored_address_set",
         ] {
             assert!(validator.find(check).unwrap() > presence, "{validator}");
         }
@@ -14439,7 +14451,7 @@ mod stored_seeds_tests {
             validator.contains("SEED_PARTS . is_empty ()"),
             "{validator}"
         );
-        assert!(validator.contains("check_stored_seed"), "{validator}");
+        assert!(validator.contains("check_stored_address_set"), "{validator}");
         assert!(validator.contains("verify_pda_address"), "{validator}");
     }
 
@@ -14506,13 +14518,11 @@ mod stored_seeds_tests {
             "{s}"
         );
         assert!(
-            s.contains("check_stored_seed :: < Counter > (__hopper_pda_view , 1usize ,")
-                && s.contains("stored_seed_bump :: < Counter > (__hopper_pda_view ,)"),
+            s.contains("check_stored_address_set :: < Counter , 1usize , >"),
             "{s}"
         );
         assert!(
-            s.contains("check_stored_seed :: < CounterV1 > (__hopper_pda_view , 1usize ,")
-                && s.contains("stored_seed_bump :: < CounterV1 > (__hopper_pda_view ,)"),
+            s.contains("check_stored_address_set :: < CounterV1 , 1usize , >"),
             "{s}"
         );
         assert!(
@@ -14703,6 +14713,31 @@ mod stored_seeds_tests {
     }
 
     #[test]
+    fn three_sibling_addresses_share_one_provenance_read() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Settle<'info> {
+                pub market: Account<'info, Market>,
+                pub maker: Signer<'info>,
+                pub taker: Signer<'info>,
+                #[account(seeds = [b"trade", market, maker, taker], seeds::stored)]
+                pub trade: Account<'info, Trade>,
+            }
+        });
+        let validator = function(&s, "__hopper_validate_trade_and_bump");
+        assert!(
+            validator.contains("check_stored_address_set :: < Trade , 3usize , >"),
+            "{validator}"
+        );
+        assert!(
+            !validator.contains("check_stored_seed ::")
+                && !validator.contains("stored_seed_bump ::")
+                && !validator.contains("verify_pda_address"),
+            "{validator}"
+        );
+    }
+
+    #[test]
     fn application_seed_expressions_keep_sequential_validation() {
         let s = expanded(quote! {
             #[derive(Accounts)]
@@ -14718,6 +14753,7 @@ mod stored_seeds_tests {
         });
         let validator = function(&s, "__hopper_validate_member_and_bump");
         assert!(!validator.contains("check_stored_address_pair"), "{validator}");
+        assert!(!validator.contains("check_stored_address_set"), "{validator}");
         assert!(validator.contains("check_stored_seed"), "{validator}");
         assert!(validator.contains("stored_seed_bump"), "{validator}");
     }
