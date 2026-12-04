@@ -63,6 +63,10 @@ pub struct DynCpi<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> {
     info_writable: [bool; MAX_ACCTS],
     info_signer: [bool; MAX_ACCTS],
     info_count: usize,
+    // Each meta remembers the first push of the info it resolves to.
+    // Account keys do not change during a live account view.
+    meta_first: [MaybeUninit<u16>; MAX_ACCTS],
+    duplicate_writable: bool,
     data: [MaybeUninit<u8>; MAX_DATA],
     data_len: usize,
 }
@@ -81,6 +85,8 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
             info_writable: [false; MAX_ACCTS],
             info_signer: [false; MAX_ACCTS],
             info_count: 0,
+            meta_first: [const { MaybeUninit::uninit() }; MAX_ACCTS],
+            duplicate_writable: false,
             data: [const { MaybeUninit::uninit() }; MAX_DATA],
             data_len: 0,
         }
@@ -108,7 +114,7 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         writable: bool,
         signer: bool,
     ) -> ProgramResult {
-        if self.account_count >= MAX_ACCTS {
+        if self.account_count >= MAX_ACCTS || self.account_count > u16::MAX as usize {
             return Err(ProgramError::InvalidArgument);
         }
         let idx = self.account_count;
@@ -124,6 +130,8 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
             // slot was initialized by an earlier `push_account`.
             let existing = unsafe { self.accounts[self.info_first[k] as usize].assume_init() };
             if address_eq(existing.address(), account.address()) {
+                self.meta_first[idx] = MaybeUninit::new(self.info_first[k]);
+                self.duplicate_writable |= self.info_writable[k] && writable;
                 self.info_writable[k] |= writable;
                 self.info_signer[k] |= signer;
                 merged = true;
@@ -134,6 +142,7 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         if !merged {
             let slot = self.info_count;
             self.info_first[slot] = idx as u16;
+            self.meta_first[idx] = MaybeUninit::new(idx as u16);
             self.info_writable[slot] = writable;
             self.info_signer[slot] = signer;
             self.info_count = self.info_count.wrapping_add(1);
@@ -262,31 +271,47 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
 
     /// Submit the built CPI with the given PDA signer seeds.
     ///
-    /// Assembles the pushed `(account, writable, signer)` metas, preserving the
-    /// full ordered list and duplicates, and the data buffer into an
-    /// [`InstructionView`], then routes it through the **validated,
-    /// dedup-aware** path
-    /// ([`cpi::invoke_signed_deduped`](crate::cpi::invoke_signed_deduped)).
-    /// The metas define what the callee sees positionally; the account-info
-    /// list handed to the syscall is the pubkey-deduplicated set (one info
-    /// per unique account, flags OR-merged). Address/flag agreement, PDA-signer
-    /// resolution, live-borrow checks, and duplicate-writable rejection all
-    /// run over the full meta list before the syscall, so deduplication does not
-    /// skip those validation steps.
+    /// Preserves the full ordered meta list and deduplicated account-info
+    /// list. The builder retains their correspondence and duplicate-writable
+    /// result at insertion. Submission checks current privileges, live
+    /// borrows and delegation permission without another address search.
+    /// The SVM still resolves any supplied PDA signer authority.
     #[inline]
     pub fn invoke_signed(&self, signers: &[Signer<'_, '_>]) -> ProgramResult {
+        // Preserve the general deduplicated path's error precedence.
+        if self.duplicate_writable {
+            return Err(ProgramError::AccountBorrowFailed);
+        }
         let count = self.account_count;
         let views = self.account_views();
 
-        // Full ordered meta list, one meta per push, duplicates kept.
+        // Check each ordered meta against its first info. Borrow state and
+        // privileges are current, not cached from insertion.
         let mut metas: [MaybeUninit<InstructionAccount<'a>>; MAX_ACCTS] =
             [const { MaybeUninit::uninit() }; MAX_ACCTS];
         let mut i = 0;
         while i < count {
+            // SAFETY: every successful push initializes its mapping before
+            // advancing account_count, and the mapped index is <= i.
+            let first = unsafe { self.meta_first[i].assume_init() } as usize;
+            let info = views[first];
+            let writable = self.writable[i];
+            let signer = self.signer[i];
+            if signer && !info.is_signer() && signers.is_empty() {
+                return Err(ProgramError::MissingRequiredSignature);
+            }
+            if writable {
+                if !info.is_writable() {
+                    return Err(ProgramError::Immutable);
+                }
+                info.check_borrow_mut()?;
+            } else {
+                info.check_borrow()?;
+            }
             metas[i] = MaybeUninit::new(InstructionAccount::new(
                 views[i].address(),
-                self.writable[i],
-                self.signer[i],
+                writable,
+                signer,
             ));
             i += 1;
         }
@@ -320,7 +345,20 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
             )
         };
 
-        crate::cpi::invoke_signed_deduped::<MAX_ACCTS>(&instruction, infos_slice, signers)
+        // Run the gate after the complete privilege and borrow pass.
+        if crate::write_policy::lamport_gate_active() {
+            for meta in metas_slice {
+                if meta.is_writable {
+                    crate::write_policy::check_lamport_delegation(meta.address)?;
+                }
+            }
+        }
+
+        // SAFETY: insertion establishes address correspondence and the
+        // deduplicated info set; this call checked each meta against its
+        // representative, refused writable duplicates and checked delegation.
+        // No user code runs between validation and the synchronous syscall.
+        unsafe { crate::cpi::submit_deduped::<MAX_ACCTS>(&instruction, infos_slice, signers) }
     }
 }
 
