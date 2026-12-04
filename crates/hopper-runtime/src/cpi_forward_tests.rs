@@ -285,3 +285,57 @@ fn prepared_plan_rechecks_a_gate_installed_after_binding() {
     .unwrap();
     assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (90, 30));
 }
+
+#[test]
+#[cfg(not(feature = "unguarded-raw-surfaces"))]
+fn reusable_and_forwarded_calls_keep_full_delegation_under_transfer_effect_policy() {
+    use crate::dyn_cpi::{CpiPlan, CpiRole, DynCpi};
+    use crate::write_policy::{
+        try_install_ambient_gate_with_args, write_policy_violation, WritePolicy, WriteRange,
+    };
+
+    static FULL: WritePolicy = WritePolicy::with_lamports(
+        &[WriteRange::whole_account(0), WriteRange::whole_account(1)],
+        &[0, 1],
+    );
+    static LAMPORTS: WritePolicy = WritePolicy::with_lamports(&[], &[0, 1]);
+    const PLAN: CpiPlan<2> =
+        CpiPlan::new([CpiRole::new(0, true, true), CpiRole::new(1, true, false)]);
+    let set = accounts(&[(1, 100, true, true), (2, 20, false, true)]);
+    let from = &set.views[0];
+    let to = &set.views[1];
+    let data = transfer(7);
+    let mut dynamic = DynCpi::<2, 0>::new(&SYSTEM);
+    dynamic.push_account(from, true, true).unwrap();
+    dynamic.push_account(to, true, false).unwrap();
+
+    PLAN.with_bound(&SYSTEM, &set.views, |call| {
+        let _outer = try_install_ambient_gate_with_args(&set.views, &FULL, &[])?;
+        call.invoke(&data)?;
+        assert_eq!((from.lamports(), to.lamports()), (93, 27));
+
+        {
+            let _inner = try_install_ambient_gate_with_args(&set.views, &LAMPORTS, &[])?;
+            let denied = Err(write_policy_violation(0));
+            assert_eq!(call.invoke(&data), denied);
+            assert_eq!(dynamic.invoke_with_data(&data), denied);
+            assert_eq!(dynamic.with_prepared(|call| call.invoke(&data)), denied);
+            assert_eq!(forward::<2>(&SYSTEM, &set.views, &data), denied);
+            assert_eq!(
+                forward_with_flags::<2>(&SYSTEM, &set.views, &[3, 1], &data, &[]),
+                denied
+            );
+            assert_eq!((from.lamports(), to.lamports()), (93, 27));
+            crate::system::Transfer { from, to, lamports: 7 }.invoke()?;
+            assert_eq!((from.lamports(), to.lamports()), (86, 34));
+        }
+
+        call.invoke(&data)?;
+        dynamic.invoke_with_data(&data)?;
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!((from.lamports(), to.lamports()), (72, 48));
+    assert_eq!(&*from.try_borrow().unwrap(), &[0; 8]);
+    assert_eq!(&*to.try_borrow().unwrap(), &[0; 8]);
+}
