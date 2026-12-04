@@ -590,7 +590,7 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
         lamports: u64,
         signers: &[crate::instruction::Signer<'_, '_>],
     ) -> crate::ProgramResult {
-        if crate::address::address_eq(from.address(), self.view.address()) {
+        if crate::context::same_record(from, self.view) {
             return Err(crate::ProgramError::AccountBorrowFailed);
         }
 
