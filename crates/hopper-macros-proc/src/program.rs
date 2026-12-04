@@ -2043,6 +2043,13 @@ fn handler_invocation_form(
     // The length is a constant item, so it is computed when the program
     // compiles whatever the number of arguments. Left to the optimizer, the
     // sum folds for a handful of arguments and stays a loop for sixty.
+    //
+    // The refusal goes through a `#[cold]` constructor. A plain early return
+    // is a branch the compiler weighs as even, and it halves what it thinks
+    // the odds of reaching the handler are. Enough of those and the handler
+    // call counts as cold, is no longer inlined into this function, and the
+    // pair comes out about a kilobyte larger. The cold call tells it which
+    // side is the rare one.
     let arg_types = &handler.arg_types;
     quote! {{
         const __HOPPER_ARGS_LEN: ::core::option::Option<usize> =
@@ -2051,9 +2058,7 @@ fn handler_invocation_form(
             ]);
         if let ::core::option::Option::Some(__hopper_args_len) = __HOPPER_ARGS_LEN {
             if data.len() != #disc_len + __hopper_args_len {
-                return ::core::result::Result::Err(
-                    ::hopper::__runtime::ProgramError::InvalidInstructionData,
-                );
+                return ::hopper::__runtime::ProgramError::err_invalid_instruction_data();
             }
         }
         let mut __hopper_decoder = ::hopper::__macro_support::Decoder::new(&data[#disc_len..]);
