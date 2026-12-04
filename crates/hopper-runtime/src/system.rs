@@ -288,20 +288,7 @@ impl Transfer<'_> {
 
     #[inline]
     pub fn invoke_signed(&self, signers: &[Signer<'_, '_>]) -> ProgramResult {
-        let data = encoders::encode_transfer(self.lamports);
-
-        let accounts = [
-            InstructionAccount::writable_signer(self.from.address()),
-            InstructionAccount::writable(self.to.address()),
-        ];
-        let views = [self.from, self.to];
-        let instruction = InstructionView {
-            program_id: &SYSTEM_PROGRAM_ID,
-            data: &data,
-            accounts: &accounts,
-        };
-
-        crate::cpi::invoke_signed_builder(&instruction, &views, signers)
+        crate::cpi::invoke_system_transfer(self.from, self.to, self.lamports, signers)
     }
 }
 
