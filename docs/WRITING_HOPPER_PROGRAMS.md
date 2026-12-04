@@ -727,6 +727,34 @@ pub fn price(ctx: Ctx<Ask>, amount: u64) -> Result<u64, ProgramError> {
 - An account this program holds goes through `lend` or `lend_mut`:
   `ctx.accounts.ledger.lend(|ledger, _| desk::cpi::Quote { book: ledger, amount }.invoke())?`
 
+### Receiving SOL into held state
+
+A System transfer changes lamports, not account bytes or ownership.
+When the destination is a held `StateMut`, use its specialized
+transfer method instead of an arbitrary writable-CPI closure:
+
+```rust
+let payer = ctx.accounts.payer.as_account();
+ctx.accounts.vault.receive_system_transfer(payer, amount)?;
+ctx.accounts.vault.received.checked_add_assign(amount)?;
+```
+
+For a PDA source, `receive_system_transfer_signed` accepts the signer
+seeds. The call constructs the builtin System instruction internally,
+suspends the destination's exclusive data borrow, checks borrow and
+delegation permissions, invokes the runtime and reclaims the borrow.
+It retains the layout proof on SBF because the builtin Transfer
+instruction cannot change the destination's owner or data. The source
+and destination must be different accounts; the runtime still enforces
+signatures and privileges. Host emulation retains the general reclaim
+checks. This does not grant authority to transfer from an arbitrary
+source: the application must still authorize its own operation.
+
+The ordinary System `Transfer` builder also uses lamports-only CPI
+records. No resize baseline is recorded for either account, because
+the fixed instruction cannot resize either. Arbitrary writable CPIs
+continue to use `lend_mut` and the full reclaim checks.
+
 ### Relaying an instruction
 
 A router leg, a multisig execute and a smart wallet all make the same call:
