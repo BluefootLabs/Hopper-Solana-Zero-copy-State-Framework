@@ -1,5 +1,6 @@
 //! The beacon built with `check-logs`: a refused account check says which
-//! one it was, and an instruction that passes costs what it cost before.
+//! one it was, a refusal the handler or the dispatcher made says where, and
+//! an instruction that passes costs what it cost before.
 //!
 //! Two artifacts of one source. `HOPPER_ARGUMENT_FORMS_CHECK_LOGS_ELF` names
 //! the build with the feature and `HOPPER_ARGUMENT_FORMS_ELF` the one
@@ -7,7 +8,7 @@
 
 use hopper::prelude::Address;
 use hopper_argument_forms_fixture::{beacon_program::ix, RaiseKeys, TuneKeys};
-use hopper_test::{address, pubkey, LiteSvmHarness};
+use hopper_test::{address, pubkey, LiteSvmHarness, ToInstruction};
 use solana_account::Account;
 use solana_pubkey::Pubkey;
 
@@ -134,6 +135,111 @@ fn a_refused_check_logs_its_name() {
         .process_built(&ix::interval(&id, keys, Some(1)), &rig.accounts);
     assert!(result.succeeded(), "{:?}", result.raw().program_result);
     assert!(program_lines(&rig.svm).is_empty());
+}
+
+/// A refusal outside a context's checks is named too: the test a
+/// `require!` made, the argument the dispatcher could not read, data of
+/// the wrong length, data no handler takes and an account list that is
+/// too short.
+#[test]
+fn a_refusal_outside_the_checks_logs_its_name() {
+    let Some(mut rig) = raise("HOPPER_ARGUMENT_FORMS_CHECK_LOGS_ELF") else {
+        return;
+    };
+    let (id, keys) = (rig.id, rig.keys);
+    let mut refused = |instruction| -> Vec<String> {
+        rig.svm.capture_logs();
+        let result = rig.svm.process(instruction, &rig.accounts);
+        assert!(!result.succeeded());
+        program_lines(&rig.svm)
+    };
+
+    // A name longer than the beacon keeps. The handler's `require!` says
+    // where it stands and what it tested.
+    let long = ix::name::<64>(&id, keys, "a name that is longer than thirty bytes")
+        .unwrap()
+        .to_instruction();
+    let lines = refused(&long);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    let (place, test) = lines[0].split_once(" failed: ").unwrap();
+    assert_eq!(test, "text.len() <= NAME_MAX");
+    let (file, line) = place.rsplit_once(':').unwrap();
+    assert!(file.replace('\\', "/").ends_with("src/lib.rs"), "{file}");
+    assert!(line.parse::<u32>().is_ok(), "{line}");
+
+    // An option tag that is neither 0 nor 1.
+    let mut tagged = ix::interval(&id, keys, Some(1)).to_instruction();
+    tagged.data[1] = 2;
+    assert_eq!(refused(&tagged), ["interval failed: argument every"]);
+
+    // One byte too many for a handler whose arguments have a fixed size.
+    let mut padded = ix::interval(&id, keys, Some(1)).to_instruction();
+    padded.data.push(0);
+    assert_eq!(refused(&padded), ["interval failed: data length"]);
+
+    // A discriminator no handler has.
+    let mut unknown = ix::interval(&id, keys, Some(1)).to_instruction();
+    unknown.data[0] = 200;
+    assert_eq!(refused(&unknown), ["dispatch failed: unknown instruction"]);
+
+    // The beacon left out of the account list.
+    let mut short = ix::interval(&id, keys, Some(1)).to_instruction();
+    short.accounts.pop();
+    assert_eq!(refused(&short), ["dispatch failed: not enough accounts"]);
+
+    // A beacon that is raised cannot be raised again. A check of the
+    // context refuses that before anything is created.
+    let again = ix::raise(
+        &id,
+        RaiseKeys {
+            keeper: keys.keeper,
+            beacon: keys.beacon,
+        },
+    );
+    rig.svm.capture_logs();
+    let result = rig.svm.process_built(
+        &again,
+        &[
+            rig.accounts[0].clone(),
+            rig.accounts[1].clone(),
+            LiteSvmHarness::system_program_account(),
+        ],
+    );
+    assert!(!result.succeeded());
+    let lines = program_lines(&rig.svm);
+    assert_eq!(
+        lines,
+        ["Raise.beacon failed: init, the account already holds data"]
+    );
+
+    // A keeper who cannot pay for the account. The System program refuses
+    // the transfer and says so itself. A call that fails ends the
+    // transaction where it stands, so the beacon gets no line in.
+    let (poor, poor_account) = LiteSvmHarness::funded_account(1);
+    let (unfunded, _bump) = RaiseKeys::find_beacon(&id, &address(&poor));
+    rig.svm.capture_logs();
+    let result = rig.svm.process_built(
+        &ix::raise(
+            &id,
+            RaiseKeys {
+                keeper: address(&poor),
+                beacon: unfunded,
+            },
+        ),
+        &[
+            (poor, poor_account),
+            (pubkey(&unfunded), Account::default()),
+            LiteSvmHarness::system_program_account(),
+        ],
+    );
+    assert!(!result.succeeded());
+    let logs = rig.svm.logs();
+    assert!(program_lines(&rig.svm).is_empty(), "{logs:?}");
+    assert!(
+        logs.iter()
+            .any(|line| line.starts_with("Transfer: insufficient lamports")),
+        "{logs:?}"
+    );
 }
 
 #[test]

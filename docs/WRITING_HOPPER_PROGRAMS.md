@@ -799,15 +799,15 @@ instruction that passes runs the same checks and nothing else:
 
 | sBPF v3 | Without names | With `check-logs` |
 |---|---:|---:|
-| Beacon, program size | 9,128 B | 9,888 B |
+| Beacon, program size | 9,128 B | 11,056 B |
 | Beacon, `interval` | 125 CU | 124 CU |
 | Beacon, `name`, 11 bytes | 312 CU | 311 CU |
 | Beacon, refused for a missing signature | 73 CU | 185 CU |
-| Escrow, program size | 46,192 B | 50,064 B |
-| Escrow, `make` | 6,972 CU | 6,969 CU |
-| Escrow, refused for a missing signature | 200 CU | 314 CU |
+| Escrow, program size | 46,192 B | 50,328 B |
+| Escrow, `make` | 6,972 CU | 6,933 CU |
+| Escrow, refused for a missing signature | 200 CU | 310 CU |
 
-You pay bytes, and about 115 compute units on an instruction that is being
+You pay bytes, and about 110 compute units on an instruction that is being
 refused anyway, which is the log call. A program built without the feature
 is the same file it was before the feature existed, byte for byte. So leave
 it on for devnet and decide for mainnet by the size. To turn it on for one
@@ -817,10 +817,47 @@ build without touching `Cargo.toml`:
 cargo build-sbf --features hopper/check-logs
 ```
 
-The names cover the checks `#[derive(Accounts)]` generates when a context is
-validated. A `require!` in a handler returns the error you gave it, and a
-creation that fails inside the System or Token program is logged by that
-program.
+### Where a handler refused
+
+The same feature names what refuses after the account checks.
+
+```text
+Program log: src/lib.rs:68 failed: text.len() <= NAME_MAX
+Program log: interval failed: argument every
+Program log: interval failed: data length
+Program log: dispatch failed: unknown instruction
+```
+
+- **`require!` and its siblings** log the file, the line and the test as you
+  wrote it. `require_eq!(a, b)` reads `a == b`, `require_gte!(a, b)` reads
+  `a >= b`, and `err!(VaultError::Paused)` reads `VaultError::Paused`. The
+  path is the one the compiler was given, so a program built on Windows has
+  backslashes in it.
+- **Arguments.** The dispatcher names the one it could not decode: an option
+  tag that is neither 0 nor 1, a string that is not UTF-8, a vector past its
+  bound. A handler whose arguments all have a fixed size tests the length
+  once, and that refusal is `data length`.
+- **Dispatch.** Data no handler takes is `dispatch failed: unknown
+  instruction`. On the count-exact entry (`profile = "tiny"`) the wrong
+  number of accounts is `dispatch failed: not enough accounts` or
+  `dispatch failed: too many accounts`.
+- **Handler gates** are named by position, counted from zero:
+  `settle failed: access_control #0`, `settle failed: invariant #1`.
+- **What bind does after the checks** runs under the attribute's name:
+  `Raise.beacon failed: init`, `realloc`, `close`. That is for a refusal the
+  context makes itself. A creation the System or Token program refuses is
+  logged by that program, and a failed call ends the transaction where it
+  stands, so the caller gets no line in.
+
+None of it costs a passing instruction. Each line is put together when the
+program compiles and read on the refusing branch only. One name was left out
+for that reason: naming the account-count test of a context cost 4 compute
+units on every instruction, so outside the count-exact entry a short account
+list is still the bare `NotEnoughAccountKeys`.
+
+The beacon's numbers in the table include these names. They are 1,168 of its
+1,928 extra bytes, most of that the text of the lines. The escrow pays 264
+bytes for them.
 
 ## Building Instructions In Rust
 

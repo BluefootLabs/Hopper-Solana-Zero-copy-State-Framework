@@ -175,9 +175,9 @@ with its code.
 | Site | Line | Kind | Justification | Tests |
 |---|---:|---|---|---|
 | `crates/hopper-builtins/src/lib.rs::bcmp#1` | 338 | pub unsafe fn | specific | VM only |
-| `crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1` | 7640 | pub unsafe fn | specific | through `expand` |
+| `crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1` | 7680 | pub unsafe fn | specific | through `expand` |
 | `crates/hopper-macros-proc/src/program.rs::?#1` | 564 | pub unsafe fn | specific | none |
-| `crates/hopper-macros-proc/src/program.rs::__hopper_exact_event_sink#1` | 1258 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-macros-proc/src/program.rs::__hopper_exact_event_sink#1` | 1262 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-native/src/cpi.rs::invoke_unchecked#1` | 145 | pub unsafe fn | specific | through `invoke_signed` |
 | `crates/hopper-native/src/cpi.rs::invoke_signed_unchecked#1` | 189 | pub unsafe fn | specific | through `invoke_signed` |
 | `crates/hopper-native/src/entrypoint.rs::entrypoint#1` | 101 | pub unsafe fn | specific | through `expand_program` |
@@ -189,9 +189,9 @@ with its code.
 | `crates/hopper-runtime/src/cpi.rs::submit_deduped#1` | 1305 | pub unsafe fn | specific | through `invoke_signed` |
 | `crates/hopper-runtime/src/foreign.rs::ExternalOverlay#1` | 171 | pub unsafe trait | specific | none |
 | `crates/hopper-runtime/src/layout.rs::StoredSeeds#1` | 193 | pub unsafe trait | specific | none |
-| `crates/hopper-runtime/src/lib.rs::entrypoint#1` | 700 | pub unsafe fn | specific | through `expand_program` |
-| `crates/hopper-runtime/src/lib.rs::entrypoint#5` | 780 | pub unsafe fn | specific | through `expand_program` |
-| `crates/hopper-runtime/src/lib.rs::entrypoint#15` | 939 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-runtime/src/lib.rs::entrypoint#1` | 794 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-runtime/src/lib.rs::entrypoint#5` | 874 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-runtime/src/lib.rs::entrypoint#15` | 1033 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-runtime/src/native_boundary.rs::entrypoint#1` | 242 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-runtime/src/syscalls.rs::sol_log_data#1` | 69 | pub unsafe fn | specific | through `emit_event` |
 | `crates/hopper-runtime/src/syscalls.rs::sol_secp256k1_recover#1` | 158 | pub unsafe fn | specific | through `secp256k1_recover` |

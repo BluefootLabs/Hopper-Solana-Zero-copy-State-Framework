@@ -74,14 +74,15 @@ one of its eight bytes set. A present zero is stored as present. A signer
 that does not keep the beacon cannot tune it, and neither can the keeper
 without a signature or with the beacon read-only.
 
-## Named account checks
+## Named refusals
 
-The same beacon built with `check-logs` logs the name of the account check
-that refused an instruction. `tests/check_logs.rs` loads both builds.
+The same beacon built with `check-logs` logs the name of whatever refused an
+instruction: an account check, a `require!` in a handler, an argument that
+did not decode. `tests/check_logs.rs` loads both builds.
 
 | | Default | `check-logs` |
 |---|---:|---:|
-| Program size | 9,128 B | 9,888 B |
+| Program size | 9,128 B | 11,056 B |
 | `interval`, set | 125 CU | 124 CU |
 | `name`, 11 bytes | 312 CU | 311 CU |
 | Refused, the keeper did not sign | 73 CU | 185 CU |
@@ -92,6 +93,18 @@ What the suite reads from the log, one line per refusal:
 - the beacon was passed read-only: `Tune.beacon failed: mut`
 - another program owns the account: `Tune.beacon failed: owner and layout`
 - a signer that does not keep this beacon: `Tune.beacon failed: seeds`
+- a beacon that is already raised: `Raise.beacon failed: init, the account already holds data`
+- a name longer than 30 bytes, refused by the handler's `require!`:
+  `bench/argument-forms/program/src/lib.rs:68 failed: text.len() <= NAME_MAX`
+  (the path has backslashes when the program was built on Windows)
+- an option tag of 2: `interval failed: argument every`
+- one byte too many: `interval failed: data length`
+- a discriminator no handler has: `dispatch failed: unknown instruction`
+- the beacon left out of the account list: `dispatch failed: not enough accounts`
+
+A keeper who cannot pay for the beacon gets the System program's own line,
+`Transfer: insufficient lamports 1, need 1510320`, and nothing from the
+beacon: a call that fails ends the transaction where it stands.
 
 An instruction that passes logs nothing and costs no more than it does in
 the default build. A build without `check-logs` is byte for byte the build

@@ -5052,8 +5052,21 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     TokenStream::new()
                 };
                 creator_methods.push(helper);
+                let line = format!(
+                    "{}.{} failed: {}",
+                    name,
+                    field_name,
+                    if cf.attr.init_if_needed {
+                        "init_if_needed"
+                    } else {
+                        "init"
+                    }
+                );
                 held_creation_calls.push(quote! {
-                    __hopper_creator.#real_init_fn(#call_args)?;
+                    ::hopper::__runtime::__hopper_named_try!(
+                        #line,
+                        __hopper_creator.#real_init_fn(#call_args)
+                    );
                 });
             } else {
                 accessors.push(helper);
@@ -5580,8 +5593,12 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             if held_resize {
                 let names = arg_names.clone();
                 creator_methods.push(resize_helper);
+                let line = format!("{}.{} failed: realloc", name, field_name);
                 held_creation_calls.push(quote! {
-                    __hopper_creator.#resize_fn(#(#names),*)?;
+                    ::hopper::__runtime::__hopper_named_try!(
+                        #line,
+                        __hopper_creator.#resize_fn(#(#names),*)
+                    );
                 });
             } else {
                 accessors.push(resize_helper);
@@ -7205,8 +7222,18 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
 
             let field_name = &cf.name;
             let mut calls = Vec::new();
+            // What bind does to this account after its checks passed runs
+            // under a name too, in the words of the attribute. A creation
+            // the System or Token program refused is otherwise an error
+            // from another program with no field beside it.
+            let step = |rule: &str| format!("{}.{} failed: {rule}", name, field_name);
             if creates_at_bind {
                 let init_fn = format_ident!("__hopper_init_{}", field_name);
+                let line = step(if cf.attr.init_if_needed {
+                    "init_if_needed"
+                } else {
+                    "init"
+                });
                 // Seeded init helpers take the declared instruction args
                 // (their seed expressions may reference them); bind's body
                 // has those bindings in scope as parameters.
@@ -7216,20 +7243,33 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         || token_creation(&cf.attr).is_some())
                 {
                     let names = arg_names.clone();
-                    calls.push(quote! { __hopper_bound.#init_fn(#(#names),*)?; });
+                    calls.push(quote! {
+                        ::hopper::__runtime::__hopper_named_try!(
+                            #line,
+                            __hopper_bound.#init_fn(#(#names),*)
+                        );
+                    });
                 } else {
-                    calls.push(quote! { __hopper_bound.#init_fn()?; });
+                    calls.push(quote! {
+                        ::hopper::__runtime::__hopper_named_try!(#line, __hopper_bound.#init_fn());
+                    });
                 }
             }
             // A held field was resized before the bound accounts were
             // built, by the creator.
             if should_auto && cf.attr.realloc.is_some() && !field_is_held(&cf.ty) {
                 let realloc_fn = format_ident!("realloc_{}", field_name);
-                calls.push(quote! { __hopper_bound.#realloc_fn()?; });
+                let line = step("realloc");
+                calls.push(quote! {
+                    ::hopper::__runtime::__hopper_named_try!(#line, __hopper_bound.#realloc_fn());
+                });
             }
             if should_auto && cf.attr.close.is_some() && !field_is_held(&cf.ty) {
                 let close_fn = format_ident!("close_{}", field_name);
-                calls.push(quote! { __hopper_bound.#close_fn()?; });
+                let line = step("close");
+                calls.push(quote! {
+                    ::hopper::__runtime::__hopper_named_try!(#line, __hopper_bound.#close_fn());
+                });
             }
             calls
         })
@@ -12026,8 +12066,10 @@ mod instruction_arg_tests {
             .expect("derive expand ok")
             .to_string();
         assert!(
-            s.contains("__hopper_bound . __hopper_init_auto_state () ?"),
-            "an init field is created at bind: {s}"
+            s.contains(
+                ":: hopper :: __runtime :: __hopper_named_try ! (\"Mixed.auto_state failed: init\" , __hopper_bound . __hopper_init_auto_state ()) ;"
+            ),
+            "an init field is created at bind, under its name: {s}"
         );
         assert!(
             !s.contains("__hopper_bound . __hopper_init_explicit_state"),
@@ -12401,7 +12443,9 @@ mod instruction_arg_tests {
             "{s}"
         );
         let call = s
-            .find("__hopper_creator . __hopper_init_state (bump) ? ;")
+            .find(
+                "__hopper_named_try ! (\"Open.state failed: init\" , __hopper_creator . __hopper_init_state (bump)) ;",
+            )
             .expect("bind creates the account");
         assert!(!s.contains("__hopper_bound . __hopper_init_state"), "{s}");
 
@@ -12567,7 +12611,9 @@ mod instruction_arg_tests {
 
         // Sized first, then held as an account that was resized.
         let call = s
-            .find("__hopper_creator . __hopper_size_state (room) ? ;")
+            .find(
+                "__hopper_named_try ! (\"Reserve.state failed: realloc\" , __hopper_creator . __hopper_size_state (room)) ;",
+            )
             .expect("bind sizes the account");
         assert!(
             s[call..].contains(":: hopper :: prelude :: StateMut :: hold_resized"),
@@ -12613,7 +12659,9 @@ mod instruction_arg_tests {
             "an account that already holds data is not created again: {create}"
         );
         assert!(
-            s.contains("__hopper_creator . __hopper_init_state () ? ;"),
+            s.contains(
+                "__hopper_named_try ! (\"Upsert.state failed: init_if_needed\" , __hopper_creator . __hopper_init_state ()) ;"
+            ),
             "{s}"
         );
         assert!(
@@ -14660,7 +14708,9 @@ mod composite_v2_tests {
         let s = expand(attr, item).expect("expand ok").to_string();
         let bind = fn_window(&s, "bind");
         assert!(
-            bind.contains("__hopper_bound . __hopper_init_vault () ? ;"),
+            bind.contains(
+                "__hopper_named_try ! (\"AutoRun.vault failed: init\" , __hopper_bound . __hopper_init_vault ()) ;"
+            ),
             "auto_lifecycle must call the leaf's init helper from bind: {bind}"
         );
         // The helper's sibling-role lookups are composite-aware: the
