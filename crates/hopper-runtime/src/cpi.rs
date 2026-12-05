@@ -2025,7 +2025,7 @@ pub struct PreparedIndexedCpi<'p, 'a> {
     metas: &'p [InstructionAccount<'a>],
     unique: &'p [[u8; 2]],
     #[cfg(not(target_os = "solana"))]
-    roles: &'a [u8],
+    roles: &'p [u8],
 }
 
 impl<'p, 'a> PreparedIndexedCpi<'p, 'a> {
@@ -2039,7 +2039,7 @@ impl<'p, 'a> PreparedIndexedCpi<'p, 'a> {
     pub fn new(
         program_id: &'a Address,
         accounts: &'a [AccountView<'a>],
-        roles: &'a [u8],
+        roles: &'p [u8],
         metas: &'p mut [MaybeUninit<InstructionAccount<'a>>],
         unique: &'p mut [[u8; 2]],
     ) -> Result<Self, ProgramError> {

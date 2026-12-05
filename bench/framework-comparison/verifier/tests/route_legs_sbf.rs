@@ -531,7 +531,8 @@ fn alias_dense_indexed_route(width: u8) -> (Instruction, Vec<(Pubkey, Account)>)
     let mut data = vec![1, width, width, 9];
     data.extend_from_slice(&[tally, 1, authority, 2, tally, 1]);
     for role in 3..width {
-        data.extend_from_slice(if role % 2 == 0 { &[filler, 0] } else { &[tally, 1] });
+        let pair = if role % 2 == 0 { [filler, 0] } else { [tally, 1] };
+        data.extend_from_slice(&pair);
     }
     data.extend_from_slice(&1u64.to_le_bytes());
     data.push(1);
@@ -585,6 +586,66 @@ fn compact_indexed_roles_match_full_records_with_intentional_aliases() {
             assert_eq!(b.raw_result, a.raw_result);
             assert_eq!(a.resulting_accounts, accounts);
             assert_eq!(b.resulting_accounts, accounts);
+        }
+    }
+}
+
+fn repeated_indexed_route(calls: u8, width: u8) -> (Instruction, Vec<(Pubkey, Account)>) {
+    let (mut ix, mut accounts) = alias_dense_indexed_route(width);
+    let mut data = vec![calls, width];
+    data.extend_from_slice(&ix.data[4..4 + usize::from(width) * 2]);
+    for n in 1..=calls {
+        data.push(9);
+        data.extend_from_slice(&u64::from(n).to_le_bytes());
+        data.push(1);
+    }
+    ix.data = data;
+    accounts.iter_mut().find(|(key, _)| *key == Pubkey::new_from_array([0x10; 32]))
+        .unwrap().1.lamports = 10_000_000;
+    (ix, accounts)
+}
+
+#[test]
+#[ignore = "requires HOPPER_INDEXED_REPEAT_SBF, HOPPER_INDEXED_PREPARED_SBF and HOPPER_WIDE_GROWING_ALIAS_CALLED_SBF"]
+fn prepared_indexed_routes_refresh_lengths_and_preserve_alias_effects() {
+    let called = read("HOPPER_WIDE_GROWING_ALIAS_CALLED_SBF");
+    let load = |name| {
+        let elf = read(name);
+        let mut svm = Mollusk::default();
+        svm.compute_budget.compute_unit_limit = 1_400_000;
+        svm.add_program_with_loader_and_elf(&ROUTER, &LOADER_V3, &elf);
+        svm.add_program_with_loader_and_elf(&CALLED, &LOADER_V3, &called);
+        println!("{name}: {} ELF bytes", elf.len());
+        svm
+    };
+    let rebuilt = load("HOPPER_INDEXED_REPEAT_SBF");
+    let prepared = load("HOPPER_INDEXED_PREPARED_SBF");
+    for (calls, width) in [(1, 8), (2, 32), (6, 32), (6, 96), (12, 96)] {
+        let (ix, accounts) = repeated_indexed_route(calls, width);
+        let a = rebuilt.process_instruction(&ix, &accounts);
+        let b = prepared.process_instruction(&ix, &accounts);
+        assert_eq!(a.raw_result, Ok(()), "rebuilt {calls}x{width}");
+        assert_eq!(b.raw_result, a.raw_result, "prepared {calls}x{width}");
+        let mut expected = accounts.clone();
+        let total: u64 = (1..=u64::from(calls)).sum();
+        let mut bytes = total.to_le_bytes().to_vec();
+        for n in 1..=u64::from(calls) {
+            bytes.extend_from_slice(&n.to_le_bytes());
+        }
+        expected.iter_mut().find(|(key, _)| *key == Pubkey::new_from_array([0x10; 32]))
+            .unwrap().1.data = bytes;
+        assert_eq!(a.resulting_accounts, expected);
+        assert_eq!(b.resulting_accounts, expected);
+        println!("{calls} x {width}: rebuilt {} CU, prepared {} CU",
+            a.compute_units_consumed, b.compute_units_consumed);
+
+        // A truncated final payload must roll back prior calls and their reallocations.
+        let mut short = ix;
+        short.data.pop();
+        for svm in [&rebuilt, &prepared] {
+            let result = svm.process_instruction(&short, &accounts);
+            assert!(result.raw_result.is_err());
+            assert_eq!(result.resulting_accounts, accounts);
         }
     }
 }

@@ -202,7 +202,7 @@ fn relay<'a>(called: &Address, run: &'a [AccountView<'a>], bytes: &[u8]) -> Prog
 // Indexed routes keep one table for the whole instruction. A leg carries
 // ordered (table slot, flags) bytes instead of repeating account views.
 // The capacity byte sizes the two caller-owned buffers once for all legs.
-#[cfg(all(feature = "indexed-forward", not(feature = "repeat-relay")))]
+#[cfg(all(feature = "indexed-forward", not(any(feature = "repeat-relay", feature = "indexed-repeat"))))]
 pub fn process_instruction<'info>(
     _program: &Address,
     accounts: &'info [AccountView<'info>],
@@ -251,6 +251,57 @@ pub fn process_instruction<'info>(
         data = rest;
     }
     if !data.is_empty() {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+    Ok(())
+}
+
+// The repeated-route format carries one role tape and a list of length-
+// prefixed payloads. Both variants read the exact same instruction bytes;
+// only the prepared variant retains the topology between invocations.
+#[cfg(all(feature = "indexed-repeat", not(feature = "repeat-relay")))]
+pub fn process_instruction<'info>(
+    _program: &Address,
+    accounts: &'info [AccountView<'info>],
+    data: &[u8],
+) -> ProgramResult {
+    use core::mem::MaybeUninit;
+    use hopper::cpi::{CpiAccount, InstructionAccount};
+    #[cfg(feature = "indexed-prepared")]
+    use hopper::cpi::PreparedIndexedCpi;
+    #[cfg(not(feature = "indexed-prepared"))]
+    use hopper::cpi::forward_indexed_compact_in;
+
+    let (called, table) = accounts
+        .split_first()
+        .ok_or(ProgramError::NotEnoughAccountKeys)?;
+    let [calls, width, rest @ ..] = data else {
+        return Err(ProgramError::InvalidInstructionData);
+    };
+    let width = usize::from(*width);
+    let (roles, mut payloads) = rest
+        .split_at_checked(width * 2)
+        .ok_or(ProgramError::InvalidInstructionData)?;
+    let capacity = core::cmp::min(width, table.len());
+    let mut metas = alloc::vec![MaybeUninit::<InstructionAccount<'info>>::uninit(); width];
+    let mut records = alloc::vec![MaybeUninit::<CpiAccount<'info>>::uninit(); capacity];
+    #[cfg(feature = "indexed-prepared")]
+    let mut unique = alloc::vec![[0u8; 2]; capacity];
+    #[cfg(feature = "indexed-prepared")]
+    let plan = PreparedIndexedCpi::new(called.address(), table, roles, &mut metas, &mut unique)?;
+
+    for _ in 0..*calls {
+        let (&length, rest) = payloads.split_first()
+            .ok_or(ProgramError::InvalidInstructionData)?;
+        let (bytes, rest) = rest.split_at_checked(usize::from(length))
+            .ok_or(ProgramError::InvalidInstructionData)?;
+        #[cfg(feature = "indexed-prepared")]
+        plan.invoke_signed_in(bytes, &[], &mut records)?;
+        #[cfg(not(feature = "indexed-prepared"))]
+        forward_indexed_compact_in(called.address(), table, roles, bytes, &[], &mut metas, &mut records)?;
+        payloads = rest;
+    }
+    if !payloads.is_empty() {
         return Err(ProgramError::InvalidInstructionData);
     }
     Ok(())

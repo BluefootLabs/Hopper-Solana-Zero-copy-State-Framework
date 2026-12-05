@@ -299,3 +299,19 @@ with `HOPPER_INDEXED_FORWARD_ROUTER_SBF`,
 `HOPPER_WIDE_ALIAS_CALLED_SBF` set to the three corresponding ELF paths.
 The verifier reports both costs and compares full account snapshots;
 the compact path is not presumed faster for mostly distinct roles.
+
+### Repeated indexed topology
+
+Build the router with `--features indexed-repeat` and
+`--features indexed-prepared` for the rebuilding and prepared variants
+respectively. Both consume the same bytes: call count, role count, the
+ordered index/flag pairs, then each length-prefixed payload. The latter
+binds the topology once, retaining union privileges per selected slot.
+Each call rebuilds the native records and checks live state.
+
+The ignored `prepared_indexed_routes_refresh_lengths_and_preserve_alias_effects`
+test takes `HOPPER_INDEXED_REPEAT_SBF`, `HOPPER_INDEXED_PREPARED_SBF`,
+and `HOPPER_WIDE_GROWING_ALIAS_CALLED_SBF` (venue built with
+`wide-scratch,check-alias,grow-on-call`). It measures identical calls and
+asserts signer propagation, alias behavior, account growth, and rollback
+on a truncated final payload.

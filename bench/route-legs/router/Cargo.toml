@@ -27,6 +27,8 @@ wide-scratch = []
 wide-forward = ["wide-scratch"]
 indexed-forward = ["wide-scratch"]
 indexed-compact = ["indexed-forward"]
+indexed-repeat = ["indexed-compact"]
+indexed-prepared = ["indexed-repeat"]
 
 [dependencies]
 hopper = { workspace = true }
