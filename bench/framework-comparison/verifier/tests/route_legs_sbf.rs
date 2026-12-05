@@ -263,3 +263,108 @@ fn a_flagged_leg_signs_as_the_router_address_and_nothing_more() {
         Err(InstructionError::InvalidArgument)
     );
 }
+
+#[test]
+#[ignore = "requires HOPPER_WIDE_SCRATCH_ROUTER_SBF and HOPPER_WIDE_SCRATCH_CALLED_SBF"]
+fn wide_caller_scratch_routes_more_accounts_than_one_stack_frame() {
+    let mut svm = Mollusk::default();
+    svm.add_program_with_loader_and_elf(
+        &ROUTER,
+        &LOADER_V3,
+        &read("HOPPER_WIDE_SCRATCH_ROUTER_SBF"),
+    );
+    svm.add_program_with_loader_and_elf(
+        &CALLED,
+        &LOADER_V3,
+        &read("HOPPER_WIDE_SCRATCH_CALLED_SBF"),
+    );
+    // The account-info records alone are 56 * 80 = 4,480 bytes,
+    // larger than one sBPF stack frame.
+    for width in [8, 64, 80, 96] {
+        let (instruction, accounts) = route(1, width);
+        let result = svm.process_instruction(&instruction, &accounts);
+        assert_eq!(result.raw_result, Ok(()), "width {width}");
+        let tally = Pubkey::new_from_array([0x10; 32]);
+        let mut expected = accounts.clone();
+        expected.iter_mut().find(|(key, _)| *key == tally).unwrap().1.data =
+            1u64.to_le_bytes().to_vec();
+        assert_eq!(result.resulting_accounts, expected);
+        println!("caller scratch, {width} accounts: {} CU", result.compute_units_consumed);
+    }
+}
+
+#[test]
+#[ignore = "requires HOPPER_WIDE_SCRATCH_ROUTER_SBF, HOPPER_WIDE_FORWARD_ROUTER_SBF and HOPPER_WIDE_SCRATCH_CALLED_SBF"]
+fn direct_wide_forwarding_matches_checked_routes() {
+    let called = read("HOPPER_WIDE_SCRATCH_CALLED_SBF");
+    let load = |name| {
+        let mut svm = Mollusk::default();
+        svm.compute_budget.compute_unit_limit = 1_400_000;
+        let elf = read(name);
+        svm.add_program_with_loader_and_elf(&ROUTER, &LOADER_V3, &elf);
+        svm.add_program_with_loader_and_elf(&CALLED, &LOADER_V3, &called);
+        println!("{name}: {} ELF bytes", elf.len());
+        svm
+    };
+    let checked = load("HOPPER_WIDE_SCRATCH_ROUTER_SBF");
+    let direct = load("HOPPER_WIDE_FORWARD_ROUTER_SBF");
+
+    for (legs, width) in [(1, 8), (1, 64), (1, 80), (1, 96), (2, 48), (3, 32), (6, 8)] {
+        let (instruction, accounts) = route(legs, width);
+        let before = checked.process_instruction(&instruction, &accounts);
+        let after = direct.process_instruction(&instruction, &accounts);
+        assert_eq!(before.raw_result, Ok(()), "{legs} x {width}");
+        assert_eq!(after.raw_result, before.raw_result);
+        assert_eq!(after.resulting_accounts, before.resulting_accounts);
+        for leg in 0..legs {
+            let tally = Pubkey::new_from_array([0x10 + leg; 32]);
+            let result = after.resulting_accounts.iter().find(|(key, _)| *key == tally).unwrap();
+            assert_eq!(result.1.data, u64::from(leg + 1).to_le_bytes());
+        }
+        println!(
+            "{legs} x {width}: checked {} CU, direct {} CU",
+            before.compute_units_consumed, after.compute_units_consumed,
+        );
+        if width >= 64 {
+            assert!(after.compute_units_consumed < before.compute_units_consumed,
+                "the linear forwarding path must remove the wide address-search overhead");
+        }
+    }
+
+    // A later malformed leg must not leave the preceding tally updated.
+    let (mut instruction, accounts) = route(2, 32);
+    instruction.accounts.pop();
+    let before = checked.process_instruction(&instruction, &accounts);
+    let after = direct.process_instruction(&instruction, &accounts);
+    assert!(before.raw_result.is_err());
+    assert_eq!(after.raw_result, before.raw_result);
+    assert_eq!(after.resulting_accounts, before.resulting_accounts);
+    assert_eq!(after.resulting_accounts, accounts);
+}
+
+#[test]
+#[ignore = "requires HOPPER_WIDE_FORWARD_ROUTER_SBF and HOPPER_ALIAS_CALLED_SBF"]
+fn wide_forward_preserves_intentional_writable_roles() {
+    let mut svm = Mollusk::default();
+    svm.add_program_with_loader_and_elf(
+        &ROUTER, &LOADER_V3, &read("HOPPER_WIDE_FORWARD_ROUTER_SBF"),
+    );
+    svm.add_program_with_loader_and_elf(
+        &CALLED, &LOADER_V3, &read("HOPPER_ALIAS_CALLED_SBF"),
+    );
+    let (mut instruction, accounts) = route(1, 8);
+    // The called program requires its third role to alias its first and
+    // tests that their borrow state is shared.
+    instruction.accounts[3] = instruction.accounts[1].clone();
+    let accepted = svm.process_instruction(&instruction, &accounts);
+    assert_eq!(accepted.raw_result, Ok(()));
+    let mut expected = accounts.clone();
+    expected.iter_mut().find(|(key, _)| *key == Pubkey::new_from_array([0x10; 32]))
+        .unwrap().1.data = 1u64.to_le_bytes().to_vec();
+    assert_eq!(accepted.resulting_accounts, expected);
+
+    let (instruction, accounts) = route(1, 8);
+    let refused = svm.process_instruction(&instruction, &accounts);
+    assert!(refused.raw_result.is_err());
+    assert_eq!(refused.resulting_accounts, accounts);
+}

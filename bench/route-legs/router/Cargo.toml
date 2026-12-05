@@ -23,6 +23,8 @@ prepared-relay = ["repeat-relay"]
 alias-relay = ["prepared-relay"]
 context-plan = ["prepared-relay", "hopper/proc-macros"]
 context-plan-indices = ["context-plan"]
+wide-scratch = []
+wide-forward = ["wide-scratch"]
 
 [dependencies]
 hopper = { workspace = true }

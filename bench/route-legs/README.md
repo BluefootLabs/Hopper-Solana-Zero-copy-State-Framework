@@ -232,3 +232,23 @@ $env:HOPPER_ALIAS_CPI_SBF = "$out/alias/hopper_route_legs_router.so"
 $env:HOPPER_ALIAS_CALLED_SBF = "$out/alias-venue/hopper_route_legs_venue.so"
 cargo test -p hopper-framework-verifier --test prepared_cpi_sbf --locked intentional_writable_aliases -- --ignored --nocapture
 ```
+
+### Caller-owned direct forwarding
+
+The `wide-scratch` router uses the checked deduplicated CPI API with
+caller-owned ABI records. The `wide-forward` router instead allocates its
+meta and record buffers once per instruction, then forwards each leg
+directly into their active prefixes. Both use the same route payload and
+called program. The direct path preserves intentional repeated roles;
+use deduplicated plans when collapsing repeated infos is more important.
+
+Build the router with `--features wide-scratch` and
+`--features wide-forward`, saving each ELF separately, and the venue with
+`--features wide-scratch`. Run the ignored
+`direct_wide_forwarding_matches_checked_routes` verifier test with
+`HOPPER_WIDE_SCRATCH_ROUTER_SBF`, `HOPPER_WIDE_FORWARD_ROUTER_SBF` and
+`HOPPER_WIDE_SCRATCH_CALLED_SBF` pointing to those files. It compares the
+entire resulting account set for seven route shapes and a later-leg
+refusal, and checks the wide-call compute gate. The
+`wide_forward_preserves_intentional_writable_roles` test additionally uses
+the venue built with `check-alias` as `HOPPER_ALIAS_CALLED_SBF`.
