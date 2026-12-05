@@ -2324,6 +2324,7 @@
     "crates/hopper-core/src/collections/mod.rs (test module)",
     "crates/hopper-core/src/collections/slot_map.rs (test module)",
     "crates/hopper-core/tests/trust_tests.rs",
+    "crates/hopper-macros-proc/src/declare_program/anchor.rs (test module)",
     "crates/hopper-runtime/src/write_policy.rs (test module)",
     "crates/hopper-topology/src/footprint.rs (test module)",
     "crates/hopper-topology/src/index_fit.rs (test module)",
@@ -2436,6 +2437,7 @@
     "crates/hopper-core/src/collections/mod.rs (test module)",
     "crates/hopper-core/src/collections/slot_map.rs (test module)",
     "crates/hopper-core/tests/trust_tests.rs",
+    "crates/hopper-macros-proc/src/declare_program/anchor.rs (test module)",
     "crates/hopper-runtime/src/write_policy.rs (test module)",
     "crates/hopper-topology/src/footprint.rs (test module)",
     "crates/hopper-topology/src/index_fit.rs (test module)",
@@ -2482,6 +2484,7 @@
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
     "crates/hopper-runtime/tests/competitor_bug_classes.rs",
+    "tests/declare_program_anchor.rs",
     "tests/held_accounts_integration.rs",
     "tests/hopper-trybuild/tests/ui/pass/held_state.rs"
    ],
@@ -2508,6 +2511,7 @@
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
     "crates/hopper-runtime/tests/competitor_bug_classes.rs",
+    "tests/declare_program_anchor.rs",
     "tests/held_accounts_integration.rs",
     "tests/hopper-trybuild/tests/ui/pass/held_state.rs"
    ],
@@ -2534,6 +2538,7 @@
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
     "crates/hopper-runtime/tests/competitor_bug_classes.rs",
+    "tests/declare_program_anchor.rs",
     "tests/held_accounts_integration.rs",
     "tests/hopper-trybuild/tests/ui/pass/held_state.rs"
    ],
@@ -2577,6 +2582,7 @@
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
     "crates/hopper-runtime/tests/competitor_bug_classes.rs",
+    "tests/declare_program_anchor.rs",
     "tests/held_accounts_integration.rs",
     "tests/hopper-trybuild/tests/ui/pass/held_state.rs"
    ],
@@ -2603,6 +2609,7 @@
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
     "crates/hopper-runtime/tests/competitor_bug_classes.rs",
+    "tests/declare_program_anchor.rs",
     "tests/held_accounts_integration.rs",
     "tests/hopper-trybuild/tests/ui/pass/held_state.rs"
    ],
@@ -2629,6 +2636,7 @@
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
     "crates/hopper-runtime/tests/competitor_bug_classes.rs",
+    "tests/declare_program_anchor.rs",
     "tests/held_accounts_integration.rs",
     "tests/hopper-trybuild/tests/ui/pass/held_state.rs"
    ],
@@ -2891,18 +2899,18 @@
    "justification": "`AccountLayoutEntry` is `Pod`, size `SIZE`, alignment 1.",
    "justification_class": "specific",
    "tests": [
+    "bench/anchor-idl/caller/src/lib.rs",
+    "bench/anchor-idl/reference/src/fold.rs",
     "bench/argument-forms/program/src/lib.rs",
     "bench/argument-forms/program/tests/cu.rs",
+    "bench/framework-comparison/verifier/tests/anchor_idl_sbf.rs",
     "bench/framework-comparison/verifier/tests/function_lab_sbf.rs",
     "bench/framework-comparison/verifier/tests/governance_sbf.rs",
     "bench/framework-comparison/verifier/tests/typed_sized_calls_sbf.rs",
     "bench/typed-calls/journal/src/fold.rs",
     "bench/typed-calls/scribe/src/lib.rs",
     "crates/hopper-core/src/manifest.rs (test module)",
-    "crates/hopper-core/tests/overlay_equivalence_tests.rs",
-    "crates/hopper-core/tests/property_tests.rs",
-    "crates/hopper-core/tests/unsafe_boundary_tests.rs",
-    "crates/hopper-macros-proc/src/context.rs (test module)"
+    "crates/hopper-core/tests/overlay_equivalence_tests.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -2955,18 +2963,18 @@
    "justification": "`ProgramManifestHeader` is `Pod`, size `SIZE`, alignment 1.",
    "justification_class": "specific",
    "tests": [
+    "bench/anchor-idl/caller/src/lib.rs",
+    "bench/anchor-idl/reference/src/fold.rs",
     "bench/argument-forms/program/src/lib.rs",
     "bench/argument-forms/program/tests/cu.rs",
+    "bench/framework-comparison/verifier/tests/anchor_idl_sbf.rs",
     "bench/framework-comparison/verifier/tests/function_lab_sbf.rs",
     "bench/framework-comparison/verifier/tests/governance_sbf.rs",
     "bench/framework-comparison/verifier/tests/typed_sized_calls_sbf.rs",
     "bench/typed-calls/journal/src/fold.rs",
     "bench/typed-calls/scribe/src/lib.rs",
     "crates/hopper-core/src/manifest.rs (test module)",
-    "crates/hopper-core/tests/overlay_equivalence_tests.rs",
-    "crates/hopper-core/tests/property_tests.rs",
-    "crates/hopper-core/tests/unsafe_boundary_tests.rs",
-    "crates/hopper-macros-proc/src/context.rs (test module)"
+    "crates/hopper-core/tests/overlay_equivalence_tests.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -3445,18 +3453,18 @@
    "justification": "the compile-time fence above proves Self is #[repr(C)], alignment-1, padding-free, and Pod in every field, so the byte view covers exactly the initialized wire representation.",
    "justification_class": "specific",
    "tests": [
+    "bench/anchor-idl/caller/src/lib.rs",
+    "bench/anchor-idl/reference/src/fold.rs",
     "bench/argument-forms/program/src/lib.rs",
     "bench/argument-forms/program/tests/cu.rs",
+    "bench/framework-comparison/verifier/tests/anchor_idl_sbf.rs",
     "bench/framework-comparison/verifier/tests/function_lab_sbf.rs",
     "bench/framework-comparison/verifier/tests/governance_sbf.rs",
     "bench/framework-comparison/verifier/tests/typed_sized_calls_sbf.rs",
     "bench/typed-calls/journal/src/fold.rs",
     "bench/typed-calls/scribe/src/lib.rs",
     "crates/hopper-core/src/manifest.rs (test module)",
-    "crates/hopper-core/tests/overlay_equivalence_tests.rs",
-    "crates/hopper-core/tests/property_tests.rs",
-    "crates/hopper-core/tests/unsafe_boundary_tests.rs",
-    "crates/hopper-macros-proc/src/context.rs (test module)"
+    "crates/hopper-core/tests/overlay_equivalence_tests.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -3933,6 +3941,7 @@
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
     "crates/hopper-runtime/tests/competitor_bug_classes.rs",
+    "tests/declare_program_anchor.rs",
     "tests/held_accounts_integration.rs",
     "tests/hopper-trybuild/tests/ui/pass/held_state.rs"
    ],
@@ -5792,6 +5801,7 @@
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
     "crates/hopper-runtime/tests/competitor_bug_classes.rs",
+    "tests/declare_program_anchor.rs",
     "tests/held_accounts_integration.rs",
     "tests/hopper-trybuild/tests/ui/pass/held_state.rs"
    ],
@@ -5818,6 +5828,7 @@
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
     "crates/hopper-runtime/tests/competitor_bug_classes.rs",
+    "tests/declare_program_anchor.rs",
     "tests/held_accounts_integration.rs",
     "tests/hopper-trybuild/tests/ui/pass/held_state.rs"
    ],
@@ -5844,6 +5855,7 @@
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
     "crates/hopper-runtime/tests/competitor_bug_classes.rs",
+    "tests/declare_program_anchor.rs",
     "tests/held_accounts_integration.rs",
     "tests/hopper-trybuild/tests/ui/pass/held_state.rs"
    ],
@@ -7567,6 +7579,7 @@
    "justification": "every byte in `buf[..pos]` was copied from a `&str` by `write_str`, which copies whole strings or cuts on a character boundary and then accepts nothing more, so the prefix is a concatenation of valid UTF-8 strings.",
    "justification_class": "specific",
    "tests": [
+    "bench/anchor-idl/caller/src/lib.rs",
     "bench/argument-forms/program/src/lib.rs",
     "bench/argument-forms/program/tests/cu.rs",
     "bench/borrowed-slices/program/src/lib.rs",
@@ -7577,8 +7590,7 @@
     "bench/framework-comparison/verifier/tests/record_quote_sbf.rs",
     "bench/framework-comparison/verifier/tests/support/escrow_cpi_trace.rs",
     "bench/typed-calls/journal/src/lib.rs",
-    "bench/typed-calls/scribe/src/lib.rs",
-    "crates/grillo-manifest/tests/effect_v2_contract.rs"
+    "bench/typed-calls/scribe/src/lib.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -13696,6 +13708,7 @@
    "justification": "the field is private and every constructor refuses a string longer than `N` bytes, so the length is at most `N`.",
    "justification_class": "specific",
    "tests": [
+    "bench/anchor-idl/caller/src/lib.rs",
     "bench/argument-forms/program/src/lib.rs",
     "bench/argument-forms/program/tests/cu.rs",
     "bench/borrowed-slices/program/src/lib.rs",
@@ -13706,8 +13719,7 @@
     "bench/framework-comparison/verifier/tests/record_quote_sbf.rs",
     "bench/framework-comparison/verifier/tests/support/escrow_cpi_trace.rs",
     "bench/typed-calls/journal/src/lib.rs",
-    "bench/typed-calls/scribe/src/lib.rs",
-    "crates/grillo-manifest/tests/effect_v2_contract.rs"
+    "bench/typed-calls/scribe/src/lib.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -14842,7 +14854,7 @@
    "justification": "every successful push initializes its mapping before advancing account_count, and the mapped index is <= i.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "invoke_signed_with_data",
+   "reached_through": "invoke_signed_with_data_allow_aliases",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -14859,7 +14871,7 @@
    "justification": "slots `0..count` were initialized by the loop above.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "invoke_signed_with_data",
+   "reached_through": "invoke_signed_with_data_allow_aliases",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 3,
@@ -14876,7 +14888,7 @@
    "justification": "insertion establishes address correspondence and the deduplicated info set; this call checked each meta against its representative and checked delegation. Repeated writable roles are either refused or explicitly permitted by the caller. No user code runs between validation and the synchronous syscall.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "invoke_signed_with_data",
+   "reached_through": "invoke_signed_with_data_allow_aliases",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -14933,6 +14945,7 @@
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
     "crates/hopper-runtime/tests/competitor_bug_classes.rs",
+    "tests/declare_program_anchor.rs",
     "tests/held_accounts_integration.rs",
     "tests/hopper-trybuild/tests/ui/pass/held_state.rs"
    ],
@@ -16015,6 +16028,7 @@
    "justification": "every byte in `buf[..pos]` was copied from a `&str` by `write_str`, which copies whole strings or cuts on a character boundary and then accepts nothing more, so the prefix is a concatenation of valid UTF-8 strings.",
    "justification_class": "specific",
    "tests": [
+    "bench/anchor-idl/caller/src/lib.rs",
     "bench/argument-forms/program/src/lib.rs",
     "bench/argument-forms/program/tests/cu.rs",
     "bench/borrowed-slices/program/src/lib.rs",
@@ -16025,8 +16039,7 @@
     "bench/framework-comparison/verifier/tests/record_quote_sbf.rs",
     "bench/framework-comparison/verifier/tests/support/escrow_cpi_trace.rs",
     "bench/typed-calls/journal/src/lib.rs",
-    "bench/typed-calls/scribe/src/lib.rs",
-    "crates/grillo-manifest/tests/effect_v2_contract.rs"
+    "bench/typed-calls/scribe/src/lib.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,

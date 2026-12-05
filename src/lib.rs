@@ -221,6 +221,27 @@ pub mod cpi {
     pub use hopper_runtime::{
         InstructionAccount, InstructionView, Seed, Signer, StoredAccountMeta, StoredInstruction,
     };
+
+    /// One argument of a call into a program written with Anchor, already
+    /// encoded by the caller.
+    ///
+    /// `declare_program!` gives every argument in an Anchor IDL a type: an
+    /// integer, a `&str`, a slice, an `Option`. A type it does not write,
+    /// an enum whose variants carry values or a vector of strings, becomes
+    /// a field of this type. It holds the bytes Borsh writes for that one
+    /// argument, and the call sends them as they are, between the
+    /// arguments before and after.
+    ///
+    /// ```ignore
+    /// // enum Class { Car, Truck { axles: u8 } }, and this is a truck.
+    /// desk::cpi::Admit { lane, class: Encoded(&[1, 3]), fee: 40 }.invoke_in(&mut scratch)?;
+    /// ```
+    ///
+    /// The wrapper is there so the two kinds of byte slice read apart at
+    /// the call: a `&[u8]` field is a `Vec<u8>` and the call writes its
+    /// count, and an `Encoded` is written with nothing added.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct Encoded<'a>(pub &'a [u8]);
 }
 
 /// Instructions built from a program's own handlers: what the functions in

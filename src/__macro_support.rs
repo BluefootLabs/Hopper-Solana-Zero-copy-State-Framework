@@ -923,6 +923,60 @@ pub fn encode_elements<T: hopper_runtime::Pod>(
     encoder.write(hopper_runtime::bytes_of_slice(elements))
 }
 
+/// A count as Borsh writes one: four bytes, little-endian.
+#[inline]
+fn encode_borsh_count(count: usize, encoder: &mut Encoder<'_>) -> Result<(), ProgramError> {
+    let count = u32::try_from(count).map_err(|_| ProgramError::InvalidInstructionData)?;
+    encoder.write(&count.to_le_bytes())
+}
+
+/// A string as Borsh writes one, which is how a program written with
+/// Anchor reads a `String` argument: a four-byte count, then the text.
+/// Borsh sets no bound, so the buffer is the only limit.
+#[inline]
+pub fn encode_borsh_str(value: &str, encoder: &mut Encoder<'_>) -> Result<(), ProgramError> {
+    encode_borsh_count(value.len(), encoder)?;
+    encoder.write(value.as_bytes())
+}
+
+/// A `Vec<u8>` as Borsh writes one: a four-byte count, then the bytes.
+#[inline]
+pub fn encode_borsh_bytes(bytes: &[u8], encoder: &mut Encoder<'_>) -> Result<(), ProgramError> {
+    encode_borsh_count(bytes.len(), encoder)?;
+    encoder.write(bytes)
+}
+
+/// A vector of fixed-size values as Borsh writes one: a four-byte count,
+/// then the elements with nothing between them. A `Pod` type has alignment
+/// 1 and no padding, and the wire integers it is built from are stored
+/// little-endian. So the bytes of one are the bytes Borsh writes for a
+/// struct with the same fields in the same order.
+#[inline]
+pub fn encode_borsh_elements<T: hopper_runtime::Pod>(
+    elements: &[T],
+    encoder: &mut Encoder<'_>,
+) -> Result<(), ProgramError> {
+    encode_borsh_count(elements.len(), encoder)?;
+    encoder.write(hopper_runtime::bytes_of_slice(elements))
+}
+
+/// An optional fixed-size value as Borsh writes one: a byte that is 0, or
+/// a byte that is 1 and then the value. An absent value takes one byte,
+/// where a Hopper handler's `Option<T>` keeps the value's width in zeros.
+#[inline]
+pub fn encode_borsh_option<T: EncodeInstructionArg>(
+    value: &Option<T>,
+    encoder: &mut Encoder<'_>,
+) -> Result<(), ProgramError> {
+    match value {
+        None => encoder.write(&[0]),
+        Some(value) => {
+            encoder.write(&[1])?;
+            value.encode(encoder)
+        }
+    }
+}
+
 impl EncodeInstructionArg for &str {
     #[inline]
     fn encode(&self, encoder: &mut Encoder<'_>) -> Result<(), ProgramError> {

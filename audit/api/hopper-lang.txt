@@ -31,6 +31,19 @@ impl<'a, const N: usize> core::marker::UnsafeUnpin for hopper::prelude::HopperAu
 impl<'a, const N: usize> core::panic::unwind_safe::RefUnwindSafe for hopper::prelude::HopperAuthoringString<'a, N> [auto]
 impl<'a, const N: usize> core::panic::unwind_safe::UnwindSafe for hopper::prelude::HopperAuthoringString<'a, N> [auto]
 impl<'a, const N: usize> hopper_runtime::tail::TailCodec for hopper::prelude::HopperAuthoringString<'a, N>
+impl<'a> core::clone::Clone for hopper::cpi::Encoded<'a>
+impl<'a> core::cmp::Eq for hopper::cpi::Encoded<'a>
+impl<'a> core::cmp::PartialEq for hopper::cpi::Encoded<'a>
+impl<'a> core::fmt::Debug for hopper::cpi::Encoded<'a>
+impl<'a> core::marker::Copy for hopper::cpi::Encoded<'a>
+impl<'a> core::marker::Freeze for hopper::cpi::Encoded<'a> [auto]
+impl<'a> core::marker::Send for hopper::cpi::Encoded<'a> [auto]
+impl<'a> core::marker::StructuralPartialEq for hopper::cpi::Encoded<'a>
+impl<'a> core::marker::Sync for hopper::cpi::Encoded<'a> [auto]
+impl<'a> core::marker::Unpin for hopper::cpi::Encoded<'a> [auto]
+impl<'a> core::marker::UnsafeUnpin for hopper::cpi::Encoded<'a> [auto]
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper::cpi::Encoded<'a> [auto]
+impl<'a> core::panic::unwind_safe::UnwindSafe for hopper::cpi::Encoded<'a> [auto]
 macro hopper::hopper_dynamic_fields! macro_rules! hopper_dynamic_fields { ( $(#[$meta:meta])* $vis:vis struct $name:ident { $($body:tt)* } ) => { ... }; }
 macro hopper::hopper_dynamic_tail! macro_rules! hopper_dynamic_tail { ( $(#[$meta:meta])* $vis:vis struct $name:ident { $( $field:ident : $ty:ty ),* $(,)? } ) => { ... }; }
 macro hopper::hopper_load! macro_rules! hopper_load { ( $slice:expr => [ $($binding:ident),+ $(, ..)? $(,)? ] ) => { ... }; }
@@ -149,6 +162,7 @@ pub mod hopper::systems::segment
 pub mod hopper::sysvar
 pub mod hopper::token
 pub mod hopper::token_2022
+pub struct hopper::cpi::Encoded<'a>(pub &'a [u8])
 pub struct hopper::prelude::HopperAuthoringString<'a, const N: usize> { .. }
 pub struct hopper::prelude::HopperAuthoringVec<'a, T, const N: usize> where T: hopper_runtime::tail::TailCodec + core::marker::Copy + core::default::Default { .. }
 pub trait hopper::events::Receipt

@@ -1,0 +1,33 @@
+[package]
+name = "weighbridge"
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "A program written with Anchor. The caller fixture reaches it through declare_program! and the IDL Anchor builds for it."
+
+# A crate of its own, with its own lockfile: it depends on Anchor, and the
+# Hopper workspace does not.
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build"]
+
+[dependencies]
+anchor-lang = "=1.2.0"
+
+[profile.release]
+overflow-checks = true
+lto = "fat"
+codegen-units = 1
+
+[lints.rust]
+unexpected_cfgs = { level = "allow" }

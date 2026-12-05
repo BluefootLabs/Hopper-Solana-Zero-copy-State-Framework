@@ -397,11 +397,13 @@ not.
 The file can also be an Anchor IDL. Then the same call reaches a program
 written with Anchor, with the IDL's `address` as the `id`:
 `hopper::declare_program!(gate, "idl/gate.json");` and
-`gate::cpi::QuotePrice { lane, amount, floor }.invoke()?`. An instruction
-with a string or a vector among its arguments takes the data you encoded
-through `invoke_with_data`. The
+`gate::cpi::QuotePrice { lane, amount, floor }.invoke()?`. Strings,
+vectors and options are typed too, and written as Borsh writes them:
+`bridge::cpi::Weigh { lane, plate: "KX-4471", loads: &loads, limit: Some(26_000) }.invoke_in(&mut scratch)?`.
+The
 [calling fixture](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/anchor-idl/caller/src/lib.rs)
-runs against a compiled program that speaks Anchor's wire format.
+runs against a compiled program written with Anchor, through the IDL
+Anchor builds for it.
 
 `id` is the address your program calls the desk at.
 `Program<'info, desk::Id>` admits only that program's account, and `invoke`
