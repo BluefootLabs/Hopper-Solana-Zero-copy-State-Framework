@@ -205,7 +205,10 @@ pub mod context {
 /// Cross-program invocation helpers and generated instruction parts.
 pub mod cpi {
     pub use hopper_core::cpi::*;
-    pub use hopper_runtime::cpi::{forward, forward_with_flags, FORWARD_SIGNER, FORWARD_WRITABLE};
+    pub use hopper_runtime::cpi::{
+        forward, forward_in, forward_with_flags, forward_with_flags_in, FORWARD_SIGNER,
+        FORWARD_WRITABLE,
+    };
     pub use hopper_runtime::cpi::{
         invoke, invoke_borrow_checked, invoke_checked, invoke_signed, invoke_signed_borrow_checked,
         invoke_signed_checked, MAX_CPI_ACCOUNTS, MAX_STATIC_CPI_ACCOUNTS,

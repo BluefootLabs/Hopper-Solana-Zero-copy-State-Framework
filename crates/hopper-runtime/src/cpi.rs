@@ -1742,6 +1742,94 @@ pub fn forward_with_flags<const MAX_ACCOUNTS: usize>(
     forward_call::<MAX_ACCOUNTS>(program_id, accounts, Some(flags), data, signers_seeds)
 }
 
+/// Forward a run of accounts using caller-owned meta and ABI scratch.
+///
+/// Like [`forward`], this mirrors the account privileges and retains the
+/// ordered roles, including intentional repeats. Unlike the stack-sized
+/// path, neither array is allocated by the framework. Scratch may be
+/// reused for a shorter or wider call, or provided from heap memory.
+/// Both slices must cover the current account count; only that prefix is
+/// written. The cluster's CPI account-info ceiling still applies.
+///
+/// This is a linear pass, not the address-matching deduplicated path.
+/// Choose the latter when collapsing repeated infos is more valuable.
+#[inline]
+pub fn forward_in<'a>(
+    program_id: &Address,
+    accounts: &'a [AccountView<'a>],
+    data: &[u8],
+    metas: &mut [MaybeUninit<InstructionAccount<'a>>],
+    records: &mut [MaybeUninit<CpiAccount<'a>>],
+) -> ProgramResult {
+    forward_call_in(program_id, accounts, None, data, &[], metas, records)
+}
+
+/// Caller-owned scratch variant of [`forward_with_flags`].
+///
+/// Each requested privilege and live borrow is checked, followed by the
+/// ambient delegation gate. The runtime resolves PDA signer authority.
+/// Neither scratch slice is a proof of authorization for a later call.
+#[inline]
+pub fn forward_with_flags_in<'a>(
+    program_id: &Address,
+    accounts: &'a [AccountView<'a>],
+    flags: &[u8],
+    data: &[u8],
+    signers_seeds: &[Signer<'_, '_>],
+    metas: &mut [MaybeUninit<InstructionAccount<'a>>],
+    records: &mut [MaybeUninit<CpiAccount<'a>>],
+) -> ProgramResult {
+    forward_call_in(program_id, accounts, Some(flags), data, signers_seeds, metas, records)
+}
+
+#[inline(always)]
+fn forward_call_in<'a>(
+    program_id: &Address,
+    accounts: &'a [AccountView<'a>],
+    flags: Option<&[u8]>,
+    data: &[u8],
+    signers_seeds: &[Signer<'_, '_>],
+    metas: &mut [MaybeUninit<InstructionAccount<'a>>],
+    records: &mut [MaybeUninit<CpiAccount<'a>>],
+) -> ProgramResult {
+    let count = accounts.len();
+    if count > MAX_CPI_ACCOUNTS || flags.is_some_and(|flags| flags.len() != count) {
+        return Err(ProgramError::InvalidArgument);
+    }
+    let metas = metas.get_mut(..count).ok_or(ProgramError::InvalidArgument)?;
+    let records = records.get_mut(..count).ok_or(ProgramError::InvalidArgument)?;
+    let pda_signs = signer_authority_supplied(signers_seeds);
+    let mut requests = flags.unwrap_or(&[]).iter().copied();
+    for ((account, meta), record) in accounts.iter().zip(metas.iter_mut()).zip(records.iter_mut()) {
+        forward_meta(account, requests.next(), pda_signs, meta)?;
+        record.write(CpiAccount::from(account));
+    }
+    // SAFETY: the loop wrote every slot in both exact-length prefixes.
+    // MaybeUninit has the same layout as the corresponding ABI type.
+    let (metas, records) = unsafe {
+        (
+            core::slice::from_raw_parts(metas.as_ptr().cast::<InstructionAccount<'a>>(), count),
+            core::slice::from_raw_parts(records.as_ptr().cast::<CpiAccount<'a>>(), count),
+        )
+    };
+    if crate::write_policy::lamport_gate_active() {
+        forward_gate(metas)?;
+    }
+    let instruction = InstructionView {
+        program_id,
+        data,
+        accounts: metas,
+    };
+    #[cfg(not(target_os = "solana"))]
+    if let Some(result) = forward_emulate::<MAX_CPI_ACCOUNTS>(&instruction, accounts, signers_seeds) {
+        return result;
+    }
+    // SAFETY: each meta and ABI record comes from the same account, all
+    // live borrows and requested privileges were checked, and the gate
+    // has authorized every writable hand-off.
+    unsafe { invoke_signed_unchecked(&instruction, records, signers_seeds) }
+}
+
 /// Explicit alias for Hopper's validated CPI path.
 #[inline]
 pub fn invoke_checked<const ACCOUNTS: usize>(
