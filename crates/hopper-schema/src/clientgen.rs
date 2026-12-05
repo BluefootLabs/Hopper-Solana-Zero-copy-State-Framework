@@ -216,6 +216,96 @@ pub(crate) static VECTOR_INSTRUCTIONS: [InstructionDescriptor; 1] = {
     }]
 };
 
+/// Four instructions that take accounts after their own, for every
+/// generator's tests. `pay_titles` takes up to six `Title` groups and
+/// nothing after them. `sign_off` takes exactly three, then one or two
+/// witnesses that sign, then up to four accounts the caller passes, and has
+/// a compute estimate. `route` has no groups. `reprint` has a group that
+/// shares the name `Title` with other accounts, and one whose keys give no
+/// name.
+#[cfg(test)]
+pub(crate) static GROUP_INSTRUCTIONS: [InstructionDescriptor; 4] = {
+    const fn account(
+        name: &'static str,
+        writable: bool,
+        signer: bool,
+    ) -> crate::GroupAccountDescriptor {
+        crate::GroupAccountDescriptor {
+            name,
+            writable,
+            signer,
+        }
+    }
+    const fn group(
+        name: &'static str,
+        group: &'static str,
+        accounts: &'static [crate::GroupAccountDescriptor],
+        min: u16,
+        max: u16,
+    ) -> crate::AccountGroupDescriptor {
+        crate::AccountGroupDescriptor {
+            name,
+            group,
+            accounts,
+            min,
+            max,
+        }
+    }
+    const fn takes(
+        name: &'static str,
+        discriminator: &'static [u8],
+        max: u16,
+        groups: &'static [crate::AccountGroupDescriptor],
+        cu_estimate: u32,
+    ) -> InstructionDescriptor {
+        InstructionDescriptor {
+            returns: None,
+            name,
+            tag: discriminator[0],
+            discriminator,
+            args: &[],
+            accounts: &PRESS,
+            remaining_accounts: Some(crate::RemainingAccountsDescriptor { max, groups }),
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate,
+        }
+    }
+    static PRESS: [crate::AccountEntry; 1] = [crate::AccountEntry {
+        name: "press",
+        writable: true,
+        signer: false,
+        layout_ref: "",
+        seeds: &[],
+    }];
+    static TITLE: [crate::GroupAccountDescriptor; 2] = [
+        account("book", true, false),
+        account("author_wallet", true, false),
+    ];
+    static WITNESS: [crate::GroupAccountDescriptor; 1] = [account("witness", false, true)];
+    static PAY: [crate::AccountGroupDescriptor; 1] = [group("titles", "Title", &TITLE, 0, 6)];
+    static SIGN_OFF: [crate::AccountGroupDescriptor; 2] = [
+        group("titles", "Title", &TITLE, 3, 3),
+        group("witnesses", "Witness", &WITNESS, 1, 2),
+    ];
+    static REPRINT: [crate::AccountGroupDescriptor; 2] = [
+        group("titles", "Title", &WITNESS, 0, 2),
+        group("proofs", "", &TITLE, 1, 1),
+    ];
+    [
+        takes("pay_titles", &[9], 12, &PAY, 0),
+        takes("sign_off", &[10], 12, &SIGN_OFF, 4_000),
+        takes("route", &[11], 8, &[], 0),
+        takes("reprint", &[12], 4, &REPRINT, 0),
+    ]
+};
+
 /// One instruction whose addresses are seeded by its arguments, for every
 /// generator's tests. `leaf`, `tray` and `rack` are derived: a text, an
 /// account and an integer of each width, either end first, and `tray` names
@@ -517,7 +607,7 @@ pub(crate) fn account_is_auto_pda(ix: &InstructionDescriptor, acc: &crate::Accou
 /// Whether a group's keys go by the group's own name: it has one, and the
 /// first group of that name in the program has the same accounts. Two
 /// groups that share a name and differ are told apart by where they sit.
-fn group_keys_take_group_name(
+pub(crate) fn group_keys_take_group_name(
     prog: &ProgramManifest,
     group: &crate::AccountGroupDescriptor,
 ) -> bool {
@@ -533,7 +623,7 @@ fn group_keys_take_group_name(
 
 /// Whether `group`, a typed group of `ix`, is the first in the program to
 /// go by its keys' name, which is where the interface is written.
-fn group_keys_are_new(
+pub(crate) fn group_keys_are_new(
     prog: &ProgramManifest,
     ix: &InstructionDescriptor,
     group: &crate::AccountGroupDescriptor,
@@ -553,6 +643,21 @@ fn group_keys_are_new(
         .is_none_or(|(first_ix, first)| first_ix.name == ix.name && first.name == group.name)
 }
 
+/// What a group's keys are named after, for a generator to spell in its
+/// own case in front of `Keys`: the group, or the instruction and the
+/// field when the group's name cannot be used.
+pub(crate) fn group_keys_name_parts(
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+    group: &crate::AccountGroupDescriptor,
+) -> (&'static str, &'static str) {
+    if group_keys_take_group_name(prog, group) {
+        (group.group, "")
+    } else {
+        (ix.name, group.name)
+    }
+}
+
 /// `TitleKeys` for a group named `Title`, and the instruction and field in
 /// its place when the group's name cannot be used: `ReprintTitlesKeys`.
 fn write_group_keys_name(
@@ -561,12 +666,9 @@ fn write_group_keys_name(
     ix: &InstructionDescriptor,
     group: &crate::AccountGroupDescriptor,
 ) -> fmt::Result {
-    if group_keys_take_group_name(prog, group) {
-        write_pascal(f, group.group)?;
-    } else {
-        write_pascal(f, ix.name)?;
-        write_pascal(f, group.name)?;
-    }
+    let (first, second) = group_keys_name_parts(prog, ix, group);
+    write_pascal(f, first)?;
+    write_pascal(f, second)?;
     write!(f, "Keys")
 }
 
@@ -3393,6 +3495,46 @@ impl<'a> fmt::Display for KtAccounts<'a> {
 // Kotlin Instructions
 // ---------------------------------------------------------------------------
 
+/// `TitleKeys`: the class that holds one group's addresses in Kotlin.
+fn write_kt_group_keys_name(
+    f: &mut fmt::Formatter<'_>,
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+    group: &crate::AccountGroupDescriptor,
+) -> fmt::Result {
+    let (first, second) = group_keys_name_parts(prog, ix, group);
+    write_kt_pascal(f, first)?;
+    write_kt_pascal(f, second)?;
+    write!(f, "Keys")
+}
+
+/// Refuse a wrong number of groups where the instruction is built, in the
+/// words the TypeScript builders use.
+fn write_kt_group_count_check(
+    f: &mut fmt::Formatter<'_>,
+    ix: &InstructionDescriptor,
+    group: &crate::AccountGroupDescriptor,
+) -> fmt::Result {
+    let check = |f: &mut fmt::Formatter<'_>, test: &str, words: &str, count: u16| {
+        write!(f, "    require(accounts.")?;
+        write_kt_camel(f, group.name)?;
+        write!(
+            f,
+            ".size {test} {count}) {{ \"{} accepts {words} {count} ",
+            ix.name
+        )?;
+        write_kt_camel(f, group.name)?;
+        writeln!(f, "\" }}")
+    };
+    if group.min == group.max {
+        return check(f, "==", "exactly", group.max);
+    }
+    if group.min > 0 {
+        check(f, ">=", "at least", group.min)?;
+    }
+    check(f, "<=", "at most", group.max)
+}
+
 /// Generates Kotlin instruction builders from a `ProgramManifest`.
 pub struct KtInstructions<'a>(pub &'a ProgramManifest);
 
@@ -3458,9 +3600,41 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                 writeln!(f)?;
             }
 
+            // The account groups a caller passes by name, and the remaining
+            // accounts left for it to pass one by one.
+            let groups = ix.typed_groups();
+            let free = ix.free_remaining();
+
+            // The keys of each group, written once for a group several
+            // instructions take.
+            for group in groups {
+                if !group_keys_are_new(prog, ix, group) {
+                    continue;
+                }
+                writeln!(
+                    f,
+                    "/** The accounts of one group of `{}`, in the order the program takes them. */",
+                    if group.group.is_empty() {
+                        group.name
+                    } else {
+                        group.group
+                    }
+                )?;
+                write!(f, "data class ")?;
+                write_kt_group_keys_name(f, prog, ix, group)?;
+                writeln!(f, "(")?;
+                for account in group.accounts {
+                    write!(f, "    val ")?;
+                    write_kt_camel(f, account.name)?;
+                    writeln!(f, ": PublicKey,")?;
+                }
+                writeln!(f, ")")?;
+                writeln!(f)?;
+            }
+
             // Accounts data class: only caller-provided accounts. PDAs are
             // derived in the builder, so callers never pass (or mis-derive) them.
-            if ix.accounts.iter().any(|acc| !account_is_derived(ix, acc)) {
+            if !groups.is_empty() || ix.accounts.iter().any(|acc| !account_is_derived(ix, acc)) {
                 write!(f, "data ")?;
             }
             write!(f, "class ")?;
@@ -3473,11 +3647,18 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                 write!(f, "    val ")?;
                 write_kt_camel(f, acc.name)?;
                 write!(f, ": PublicKey")?;
-                if i + 1 < ix.accounts.len() {
+                if i + 1 < ix.accounts.len() || !groups.is_empty() {
                     writeln!(f, ",")?;
                 } else {
                     writeln!(f)?;
                 }
+            }
+            for group in groups {
+                write!(f, "    val ")?;
+                write_kt_camel(f, group.name)?;
+                write!(f, ": List<")?;
+                write_kt_group_keys_name(f, prog, ix, group)?;
+                writeln!(f, ">,")?;
             }
             writeln!(f, ")")?;
             writeln!(f)?;
@@ -3495,7 +3676,22 @@ impl<'a> fmt::Display for KtInstructions<'a> {
             write_kt_pascal(f, ix.name)?;
             writeln!(f, "Accounts,")?;
             writeln!(f, "    programId: PublicKey,")?;
+            if free.is_some() {
+                writeln!(f, "    remainingAccounts: List<AccountMeta> = emptyList(),")?;
+            }
             writeln!(f, "): Instruction {{")?;
+
+            // A count the program would refuse is refused here.
+            for group in groups {
+                write_kt_group_count_check(f, ix, group)?;
+            }
+            if let Some(free) = free {
+                writeln!(
+                    f,
+                    "    require(remainingAccounts.size <= {free}) {{ \"{} accepts at most {free} remaining accounts\" }}",
+                    ix.name
+                )?;
+            }
 
             // Resolve program-derived addresses from their on-chain seeds.
             if ix.accounts.iter().any(|acc| account_is_derived(ix, acc)) {
@@ -3576,7 +3772,15 @@ impl<'a> fmt::Display for KtInstructions<'a> {
             }
 
             writeln!(f)?;
-            writeln!(f, "    val keys = listOf<AccountMeta>(")?;
+            writeln!(
+                f,
+                "    val keys = {}<AccountMeta>(",
+                if groups.is_empty() && free.is_none() {
+                    "listOf"
+                } else {
+                    "mutableListOf"
+                }
+            )?;
             for acc in ix.accounts.iter() {
                 if account_is_derived(ix, acc) {
                     write!(f, "        AccountMeta(")?;
@@ -3592,6 +3796,27 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                 )?;
             }
             writeln!(f, "    )")?;
+            // Groups first, in the order the context declares them, each
+            // account with the flags its group declares. Then what the
+            // caller passes by hand.
+            for group in groups {
+                write!(f, "    for (group in accounts.")?;
+                write_kt_camel(f, group.name)?;
+                writeln!(f, ") {{")?;
+                for account in group.accounts {
+                    write!(f, "        keys.add(AccountMeta(group.")?;
+                    write_kt_camel(f, account.name)?;
+                    writeln!(
+                        f,
+                        ", signer = {}, writable = {}))",
+                        account.signer, account.writable
+                    )?;
+                }
+                writeln!(f, "    }}")?;
+            }
+            if free.is_some() {
+                writeln!(f, "    keys.addAll(remainingAccounts)")?;
+            }
             writeln!(f)?;
             writeln!(f, "    return BaseInstruction(data, keys, programId)")?;
             writeln!(f, "}}")?;
@@ -5894,6 +6119,89 @@ mod tests {
         // The PDA key uses the derived local, not accounts.vault.
         assert!(output.contains("AccountMeta(vault, signer = false, writable = true)"));
         assert!(!output.contains("accounts.vault"));
+    }
+
+    #[test]
+    fn kt_account_groups_are_asked_for_by_name() {
+        let mut manifest = test_manifest();
+        manifest.instructions = &GROUP_INSTRUCTIONS;
+        let output = KtInstructions(&manifest).to_string();
+
+        // One class for a group two instructions take.
+        assert_eq!(
+            output.matches("data class TitleKeys(").count(),
+            1,
+            "{output}"
+        );
+        assert!(
+            output.contains(
+                "data class TitleKeys(\n    val book: PublicKey,\n    val authorWallet: PublicKey,\n)\n"
+            ),
+            "{output}"
+        );
+        assert!(
+            output.contains(
+                "data class PayTitlesAccounts(\n    val press: PublicKey,\n    val titles: List<TitleKeys>,\n)\n"
+            ),
+            "{output}"
+        );
+        // The groups take every remaining account, so none is left to pass
+        // by hand.
+        assert!(
+            output.contains(
+                "fun createPayTitlesInstruction(\n    accounts: PayTitlesAccounts,\n    programId: PublicKey,\n): Instruction {\n    require(accounts.titles.size <= 6) { \"pay_titles accepts at most 6 titles\" }\n"
+            ),
+            "{output}"
+        );
+        assert!(
+            output.contains(
+                "    val keys = mutableListOf<AccountMeta>(\n        AccountMeta(accounts.press, signer = false, writable = true),\n    )\n    for (group in accounts.titles) {\n        keys.add(AccountMeta(group.book, signer = false, writable = true))\n        keys.add(AccountMeta(group.authorWallet, signer = false, writable = true))\n    }\n"
+            ),
+            "{output}"
+        );
+        // An exact count, a range, and four accounts after both.
+        assert!(
+            output.contains(
+                "    programId: PublicKey,\n    remainingAccounts: List<AccountMeta> = emptyList(),\n): Instruction {\n    require(accounts.titles.size == 3) { \"sign_off accepts exactly 3 titles\" }\n    require(accounts.witnesses.size >= 1) { \"sign_off accepts at least 1 witnesses\" }\n    require(accounts.witnesses.size <= 2) { \"sign_off accepts at most 2 witnesses\" }\n    require(remainingAccounts.size <= 4) { \"sign_off accepts at most 4 remaining accounts\" }\n"
+            ),
+            "{output}"
+        );
+        assert!(
+            output.contains(
+                "        keys.add(AccountMeta(group.witness, signer = true, writable = false))\n    }\n    keys.addAll(remainingAccounts)\n"
+            ),
+            "{output}"
+        );
+        // Remaining accounts with no groups in front of them.
+        assert!(
+            output.contains(
+                "    require(remainingAccounts.size <= 8) { \"route accepts at most 8 remaining accounts\" }\n"
+            ),
+            "{output}"
+        );
+        // A name that cannot be the group's is where the group sits.
+        assert!(
+            output.contains("data class ReprintTitlesKeys(\n    val witness: PublicKey,\n)\n"),
+            "{output}"
+        );
+        assert!(
+            output.contains(
+                "    val titles: List<ReprintTitlesKeys>,\n    val proofs: List<ReprintProofsKeys>,\n)\n"
+            ),
+            "{output}"
+        );
+    }
+
+    #[test]
+    fn kt_builder_with_no_remaining_accounts_is_what_it_was() {
+        let output = KtInstructions(&test_manifest()).to_string();
+        assert!(
+            output.contains("    val keys = listOf<AccountMeta>(\n"),
+            "{output}"
+        );
+        assert!(!output.contains("mutableListOf"), "{output}");
+        assert!(!output.contains("remainingAccounts"), "{output}");
+        assert!(!output.contains("require("), "{output}");
     }
 
     #[test]

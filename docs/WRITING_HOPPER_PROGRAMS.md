@@ -659,6 +659,34 @@ const run = createPayInstruction(
 A count the program would refuse is refused there, and each account goes
 out with the flags its group declares.
 
+The Rust, Kotlin, C and Python clients take the same groups, each in its
+own terms. The Rust client has a `TitleKeys` struct and a field for it in
+the instruction's accounts: `[TitleKeys; 3]` for an exact count and
+`Vec<TitleKeys>` for a range.
+
+```rust
+let run = pay_ix(
+    &program_id,
+    &PayAccounts {
+        publisher,
+        press,
+        titles: vec![
+            TitleKeys { book: first_book, author: first_author },
+            TitleKeys { book: second_book, author: second_author },
+        ],
+    },
+    &PayArgs { cap },
+)?;
+```
+
+Kotlin takes a `List<TitleKeys>`. C takes a pointer and a count, or an
+array for an exact count, and its metas function says how many accounts
+it wrote. Python has `account_metas(builder, accounts)`, which lays out a
+call's accounts from the tables each builder carries. All four refuse a
+count the program would refuse. Rust, Kotlin and Python take the remaining
+accounts a handler leaves to the caller as a last argument. In C the
+caller appends them, and two constants say how much room that takes.
+
 Things to know:
 
 - A context with groups declares every account of its own as a wrapper,
@@ -669,14 +697,14 @@ Things to know:
 - A group's rules see the group. They do not see the instruction's
   arguments or the context's other accounts. Check those in the handler.
 - The manifest has a row for each group field: the group's name, how many
-  the context takes and the flags of each account. The TypeScript clients
-  are built from it. The Kotlin, Python, Go, C and standalone Rust clients
-  do not write group accounts yet, and the Anchor IDL cannot say that an
-  account repeats. A caller there appends them in order after the
-  context's own, with the flags the group declares.
+  the context takes and the flags of each account. The TypeScript, Rust,
+  Kotlin, C and Python clients are built from it. The Go client does not
+  write group accounts yet, and the Anchor IDL cannot say that an account
+  repeats. A caller there appends them in order after the context's own,
+  with the flags the group declares.
 - A `OneOf` field of a group is published with the flags the field
-  declares. The Rust key marks a variant that signs. A TypeScript caller
-  sets that signer flag itself.
+  declares. The program's own key marks a variant that signs. The caller
+  of a generated client sets that signer flag itself.
 
 What it costs, on the press in
 [`bench/account-groups`](../bench/account-groups/README.md), where a title

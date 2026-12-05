@@ -304,9 +304,60 @@ impl<'a> fmt::Display for PyInstructions<'a> {
             fmt_instruction(f, ix)?;
             writeln!(f)?;
         }
+        // The order of an instruction's accounts is a table until it takes
+        // accounts after its own. From there it depends on what is passed,
+        // so the module that has such an instruction can lay them out.
+        if self
+            .0
+            .instructions
+            .iter()
+            .any(|ix| ix.remaining_accounts.is_some())
+        {
+            for line in ACCOUNT_METAS {
+                writeln!(f, "{line}")?;
+            }
+        }
         Ok(())
     }
 }
+
+/// `account_metas`: every account of one call in the order the program
+/// takes them, from the tables the builders carry. The client names no
+/// transport, so an account is `(address, signer, writable)`.
+const ACCOUNT_METAS: &[&str] = &[
+    "",
+    "def account_metas(builder, accounts, remaining_accounts=()):",
+    "    \"\"\"The accounts of one call, in the order the program takes them.",
+    "",
+    "    `builder` is one of the `build_` functions. `accounts` maps each name",
+    "    in its `ACCOUNT_ORDER` to an address, and each name in its",
+    "    `ACCOUNT_GROUPS` to a list of groups, each a mapping from the group's",
+    "    account names to addresses. Returns `(address, signer, writable)` for",
+    "    each account. `remaining_accounts` are tuples of that shape and come",
+    "    last. A count the program would refuse raises `ValueError`.",
+    "    \"\"\"",
+    "    metas = []",
+    "    for name, flags in _hopper_builtins.getattr(builder, \"ACCOUNT_ORDER\", ()):",
+    "        metas.append((accounts[name], flags[\"signer\"], flags[\"writable\"]))",
+    "    for name, group in _hopper_builtins.getattr(builder, \"ACCOUNT_GROUPS\", ()):",
+    "        passed = accounts[name]",
+    "        count = _hopper_builtins.len(passed)",
+    "        if count < group[\"min\"] or count > group[\"max\"]:",
+    "            raise _hopper_builtins.ValueError(",
+    "                \"%s takes %d to %d, got %d\" % (name, group[\"min\"], group[\"max\"], count)",
+    "            )",
+    "        for keys in passed:",
+    "            for account, flags in group[\"accounts\"]:",
+    "                metas.append((keys[account], flags[\"signer\"], flags[\"writable\"]))",
+    "    most = _hopper_builtins.getattr(builder, \"REMAINING_ACCOUNTS_MAX\", 0)",
+    "    if _hopper_builtins.len(remaining_accounts) > most:",
+    "        raise _hopper_builtins.ValueError(",
+    "            \"takes at most %d remaining accounts, got %d\"",
+    "            % (most, _hopper_builtins.len(remaining_accounts))",
+    "        )",
+    "    metas.extend(remaining_accounts)",
+    "    return metas",
+];
 
 /// The element of a vector argument that Python takes as a list of values:
 /// `list[int]` or `list[bool]`. A `u8` element makes a byte string, and an
@@ -540,6 +591,46 @@ fn fmt_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fm
             )?;
         }
         writeln!(f, ")")?;
+    }
+
+    // What comes after them: the groups a caller passes by name, and how
+    // many accounts are left for it to pass one by one.
+    let py_bool = |flag: bool| if flag { "True" } else { "False" };
+    let groups = ix.typed_groups();
+    if ix.remaining_accounts.is_some() && ix.accounts.is_empty() {
+        writeln!(f)?;
+    }
+    if !groups.is_empty() {
+        write!(f, "build_")?;
+        write_snake(f, ix.name)?;
+        writeln!(f, ".ACCOUNT_GROUPS = (")?;
+        for group in groups {
+            writeln!(
+                f,
+                "    (\"{}\", {{\"group\": \"{}\", \"min\": {}, \"max\": {}, \"accounts\": (",
+                group.name, group.group, group.min, group.max
+            )?;
+            for account in group.accounts {
+                writeln!(
+                    f,
+                    "        (\"{}\", {{\"writable\": {}, \"signer\": {}}}),",
+                    account.name,
+                    py_bool(account.writable),
+                    py_bool(account.signer),
+                )?;
+            }
+            writeln!(f, "    )}}),")?;
+        }
+        writeln!(f, ")")?;
+    }
+    if ix.remaining_accounts.is_some() {
+        write!(f, "build_")?;
+        write_snake(f, ix.name)?;
+        writeln!(
+            f,
+            ".REMAINING_ACCOUNTS_MAX = {}",
+            ix.free_remaining().unwrap_or(0)
+        )?;
     }
     Ok(())
 }
@@ -1191,5 +1282,57 @@ mod tests {
         assert!(out.contains("schema_epoch=int.from_bytes(buf[12:16], \"little\")"));
         assert!(!out.contains("HEADER_LEN = 12"));
         assert!(!out.contains("layout_id=bytes(buf[4:12])"));
+    }
+
+    #[test]
+    fn account_groups_are_tables_the_module_can_lay_out() {
+        let mut m = sample_manifest();
+        m.instructions = &crate::clientgen::GROUP_INSTRUCTIONS;
+        let out = alloc::format!("{}", PyInstructions(&m));
+
+        // The groups take every remaining account, so none is left.
+        assert!(
+            out.contains(
+                "build_pay_titles.ACCOUNT_ORDER = (\n    (\"press\", {\"writable\": True, \"signer\": False, \"layout\": \"\"}),\n)\nbuild_pay_titles.ACCOUNT_GROUPS = (\n    (\"titles\", {\"group\": \"Title\", \"min\": 0, \"max\": 6, \"accounts\": (\n        (\"book\", {\"writable\": True, \"signer\": False}),\n        (\"author_wallet\", {\"writable\": True, \"signer\": False}),\n    )}),\n)\nbuild_pay_titles.REMAINING_ACCOUNTS_MAX = 0\n"
+            ),
+            "{out}"
+        );
+        // Two groups, in the order the program takes them, and four
+        // accounts after both.
+        assert!(
+            out.contains(
+                "    (\"titles\", {\"group\": \"Title\", \"min\": 3, \"max\": 3, \"accounts\": (\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    (\"witnesses\", {\"group\": \"Witness\", \"min\": 1, \"max\": 2, \"accounts\": (\n        (\"witness\", {\"writable\": False, \"signer\": True}),\n    )}),\n)\nbuild_sign_off.REMAINING_ACCOUNTS_MAX = 4\n"
+            ),
+            "{out}"
+        );
+        // Remaining accounts with no groups in front of them.
+        assert!(
+            out.contains(
+                "build_route.ACCOUNT_ORDER = (\n    (\"press\", {\"writable\": True, \"signer\": False, \"layout\": \"\"}),\n)\nbuild_route.REMAINING_ACCOUNTS_MAX = 8\n"
+            ),
+            "{out}"
+        );
+        assert!(!out.contains("build_route.ACCOUNT_GROUPS"), "{out}");
+        // One function lays out any of them.
+        assert_eq!(
+            out.matches("def account_metas(builder, accounts, remaining_accounts=()):")
+                .count(),
+            1,
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn a_module_with_no_remaining_accounts_is_what_it_was() {
+        let out = alloc::format!("{}", PyInstructions(&sample_manifest()));
+        assert!(!out.contains("account_metas"), "{out}");
+        assert!(!out.contains("ACCOUNT_GROUPS"), "{out}");
+        assert!(!out.contains("REMAINING_ACCOUNTS_MAX"), "{out}");
     }
 }
