@@ -99,6 +99,16 @@ pub mod pubkey { pub use solana_pubkey::*; }
         *malformed.last_mut().unwrap() = 255;
         assert!(decode_bytes_args(&malformed).is_err());
         assert!(encode_bytes_data(&BytesArgs { bytes: vec![], note: "é".repeat(9) }).is_err());
+        // A fixed argument, then the rest of the data with no count.
+        let attach = AttachArgs { nonce: 513, body: vec![9, 0, 255] };
+        assert_eq!(encode_attach_data(&attach).unwrap(), [3, 1, 2, 9, 0, 255]);
+        let decoded = decode_attach_args(&[3, 1, 2, 9, 0, 255]).unwrap();
+        assert_eq!((decoded.nonce, &decoded.body), (513, &attach.body));
+        assert_eq!(encode_attach_data(&AttachArgs { nonce: 513, body: vec![] }).unwrap(), [3, 1, 2]);
+        assert!(decode_attach_args(&[3, 1, 2]).unwrap().body.is_empty());
+        assert!(decode_attach_args(&[3, 1]).is_err());
+        assert_eq!(encode_attach_data(&AttachArgs { nonce: 1, body: vec![7; 300] }).unwrap().len(), 303);
+        assert_eq!(attach_ix(&program, &AttachAccounts { authority }, &attach).unwrap().data, [3, 1, 2, 9, 0, 255]);
     }
 }
 ''', encoding='utf-8')
@@ -130,6 +140,10 @@ assert(fixed.keys[1].pubkey.equals(ticket));
 assert.deepEqual([...createBytesInstruction({bytes:Uint8Array.from([42,99]),note:'ok'},{authority},program).data],[1,254,0,127,31,32,128,255,2,0,42,99,2,0,111,107]);
 assert.throws(()=>createBytesInstruction({bytes:new Uint8Array(9),note:''},{authority},program),/capacity/);
 assert.throws(()=>createBytesInstruction({bytes:new Uint8Array(0),note:'é'.repeat(9)},{authority},program),/UTF-8/);
+const {createAttachInstruction} = m.exports;
+assert.deepEqual([...createAttachInstruction({nonce:513,body:Uint8Array.from([9,0,255])},{authority},program).data],[3,1,2,9,0,255]);
+assert.deepEqual([...createAttachInstruction({nonce:513,body:new Uint8Array(0)},{authority},program).data],[3,1,2]);
+assert.equal(createAttachInstruction({nonce:513,body:new Uint8Array(300)},{authority},program).data.length,303);
 console.log('Generated TypeScript client wire, capacity, element width, UTF-8, and privilege checks passed.');
 ''', encoding='utf-8')
     run(['node', str(out / 'check.cjs'), str(args.typescript.resolve()), str(args.web3.resolve())])
@@ -163,6 +177,10 @@ refused(lambda: client.build_bytes([], 'é' * 9))
 refused(lambda: client.build_bytes([], '\ud800'))
 refused(lambda: client.build_aliases([], '', b'\x01', b'\x01\x02\x03'))
 refused(lambda: client.build_aliases([], '', b'\x01\x02', b'\x01\x02\x03\x04'))
+assert client.build_attach(513, bytes([9, 0, 255])) == bytes([3, 1, 2, 9, 0, 255])
+assert client.build_attach(513, bytearray()) == bytes([3, 1, 2])
+assert len(client.build_attach(513, bytes(300))) == 303
+refused(lambda: client.build_attach(513, 'text'))
 assert client.build_submit.ACCOUNT_ORDER == (('authority', {'writable': False, 'signer': True, 'layout': ''}),)
 print('Generated Python client wire, alias, bounds, UTF-8, and privilege checks passed.')
 ''', encoding='utf-8')
@@ -208,6 +226,21 @@ int main(void) {
     bytes.note = "\\xff";
     bytes.note_len = 1;
     assert(hopper_build_bytes_data(&bytes, wide, sizeof(wide), &length) == HOPPER_CLIENT_INVALID_UTF8);
+
+    /* A fixed argument, then the rest of the data with no count. */
+    const uint8_t body[3] = {9, 0, 255};
+    const uint8_t attach_expected[] = {3,1,2,9,0,255};
+    HopperAttachArgs attach = { .nonce = 513, .body = body, .body_len = 3 };
+    assert(hopper_build_attach_data(&attach, wide, sizeof(attach_expected)-1, &length) == HOPPER_CLIENT_BUFFER_TOO_SMALL);
+    assert(hopper_build_attach_data(&attach, wide, HOPPER_ATTACH_DATA_LEN + attach.body_len, &length) == HOPPER_CLIENT_OK);
+    assert(length == sizeof(attach_expected) && memcmp(wide, attach_expected, length) == 0);
+    attach.body = NULL;
+    attach.body_len = 0;
+    assert(hopper_build_attach_data(&attach, wide, HOPPER_ATTACH_DATA_LEN, &length) == HOPPER_CLIENT_OK && length == 3);
+    /* A length that would wrap the sum is a buffer that is too small. */
+    attach.body = body;
+    attach.body_len = (size_t)-1;
+    assert(hopper_build_attach_data(&attach, wide, sizeof(wide), &length) == HOPPER_CLIENT_BUFFER_TOO_SMALL);
     return 0;
 }
 ''', encoding='utf-8')
@@ -246,6 +279,14 @@ func TestVectorsAndStrings(t *testing.T) {
     _, err = BuildBytesInstruction(Pubkey{}, BytesAccounts{}, BytesArgs{Note: "\\xff"})
     if !errors.Is(err, ErrInvalidString) { t.Fatalf("a note that is not UTF-8 was taken: %v", err) }
 }
+func TestRestOfTheData(t *testing.T) {
+    ix, err := BuildAttachInstruction(Pubkey{}, AttachAccounts{}, AttachArgs{Nonce: 513, Body: []byte{9, 0, 255}})
+    if err != nil || !bytes.Equal(ix.Data, []byte{3,1,2,9,0,255}) { t.Fatalf("wrong attach: %x, %v", ix.Data, err) }
+    ix, err = BuildAttachInstruction(Pubkey{}, AttachAccounts{}, AttachArgs{Nonce: 513})
+    if err != nil || !bytes.Equal(ix.Data, []byte{3,1,2}) { t.Fatalf("wrong empty attach: %x, %v", ix.Data, err) }
+    ix, err = BuildAttachInstruction(Pubkey{}, AttachAccounts{}, AttachArgs{Nonce: 513, Body: make([]byte, 300)})
+    if err != nil || len(ix.Data) != AttachDataLen + 300 { t.Fatalf("wrong long attach: %d, %v", len(ix.Data), err) }
+}
 ''', encoding='utf-8')
         run([args.go, 'test', str(out / 'client.go'), str(go_test)])
     if args.kotlinc:
@@ -280,6 +321,12 @@ fun main() {
     check(bytes.data.contentEquals(byteArrayOf(1,-2,0,127,31,32,-128,-1,2,0,42,99,2,0,111,107)))
     check(runCatching { createBytesInstruction(BytesArgs(ByteArray(9), ""), BytesAccounts(authority), program) }.isFailure)
     check(runCatching { createBytesInstruction(BytesArgs(ByteArray(0), "\u00e9".repeat(9)), BytesAccounts(authority), program) }.isFailure)
+
+    // A fixed argument, then the rest of the data with no count.
+    val attach = createAttachInstruction(AttachArgs(513u, byteArrayOf(9, 0, -1)), AttachAccounts(authority), program)
+    check(attach.data.contentEquals(byteArrayOf(3,1,2,9,0,-1)))
+    check(createAttachInstruction(AttachArgs(513u, ByteArray(0)), AttachAccounts(authority), program).data.contentEquals(byteArrayOf(3,1,2)))
+    check(createAttachInstruction(AttachArgs(513u, ByteArray(300)), AttachAccounts(authority), program).data.size == 303)
 }
 ''', encoding='utf-8')
         jar = out / 'prefix.jar'

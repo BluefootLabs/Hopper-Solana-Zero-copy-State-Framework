@@ -589,6 +589,17 @@ fn decode_selector_values(
                     });
                 }
             }
+            ArgEncodingContract::Rest => {
+                // Raw bytes of any length are not a selector, and nothing
+                // follows them.
+                if selected {
+                    return Err(ResolveError::UnsupportedSelectorType {
+                        argument: arg.name.clone(),
+                        ty: arg.canonical_type.clone(),
+                    });
+                }
+                cursor = payload.len();
+            }
         }
     }
     Ok(decoded)

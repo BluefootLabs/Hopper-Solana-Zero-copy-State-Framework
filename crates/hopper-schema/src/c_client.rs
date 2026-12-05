@@ -244,6 +244,13 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
     let data_len = crate::clientgen::instruction_data_size(ix);
 
     writeln!(f, "#define HOPPER_{}_DISC {}u", upper, ix.tag)?;
+    if let Some(rest) = ix.args.iter().find(|arg| arg.encoding == ArgEncoding::Rest) {
+        writeln!(
+            f,
+            "/* The length before `{name}`. Add {name}_len for the buffer to hold it. */",
+            name = snake_case(rest.name)
+        )?;
+    }
     writeln!(f, "#define HOPPER_{}_DATA_LEN {}u", upper, data_len)?;
     writeln!(
         f,
@@ -289,6 +296,14 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
                         )?;
                     }
                     writeln!(f, "    size_t {name}_count;")?;
+                    continue;
+                }
+                ArgEncoding::Rest => {
+                    writeln!(
+                        f,
+                        "    const uint8_t *{name}; /* {name}_len bytes, the rest of the instruction data */"
+                    )?;
+                    writeln!(f, "    size_t {name}_len;")?;
                     continue;
                 }
                 ArgEncoding::Fixed => {}
@@ -446,9 +461,9 @@ fn vec_bytes(field: &str, element_size: u16) -> String {
     }
 }
 
-/// The data of an instruction that carries a string or a vector. The bounds
-/// are checked first, the length is worked out from the arguments, and `at`
-/// is the next byte to write.
+/// The data of an instruction that carries a string, a vector or the rest of
+/// the data as bytes. The bounds are checked first, the length is worked out
+/// from the arguments, and `at` is the next byte to write.
 fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fmt::Result {
     // The bytes that are there whatever the arguments hold: the
     // discriminator, the fixed arguments and each two-byte count.
@@ -480,6 +495,15 @@ fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) ->
                     "    if (args->{field}_count > {max_len}u) return HOPPER_CLIENT_ARGUMENT_TOO_LONG;"
                 )?;
                 sized.push_str(&format!(" + {}", vec_bytes(&field, element_size)));
+            }
+            ArgEncoding::Rest => {
+                // Nothing bounds this length but the caller's buffer, so it
+                // is tested alone first: added to the rest it could wrap.
+                writeln!(
+                    f,
+                    "    if (args->{field}_len > out_len) return HOPPER_CLIENT_BUFFER_TOO_SMALL;"
+                )?;
+                sized.push_str(&format!(" + args->{field}_len"));
             }
         }
     }
@@ -527,6 +551,13 @@ fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) ->
                     "    if (args->{field}_count != 0u) memcpy(at + 2, args->{field}, {bytes});"
                 )?;
                 format!("2u + {bytes}")
+            }
+            ArgEncoding::Rest => {
+                writeln!(
+                    f,
+                    "    if (args->{field}_len != 0u) memcpy(at, args->{field}, args->{field}_len);"
+                )?;
+                format!("args->{field}_len")
             }
         };
         if index != last {
@@ -960,6 +991,55 @@ mod tests {
             !out.contains("return HOPPER_CLIENT_UNSUPPORTED_ENCODING"),
             "{out}"
         );
+    }
+
+    /// A trailing `&[u8]` is the rest of the data: a pointer and a length,
+    /// copied in with no count before it. The length is tested against the
+    /// buffer on its own first, because nothing else bounds it.
+    #[test]
+    fn the_rest_of_the_data_is_appended() {
+        let mut m = manifest();
+        m.instructions = &crate::clientgen::REST_INSTRUCTIONS;
+        let out = CClientGen(&m).to_string();
+        assert!(
+            out.contains(
+                "    const uint8_t *rest; /* rest_len bytes, the rest of the instruction data */\n    \
+                 size_t rest_len;\n} HopperNoteArgs;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "/* The length before `rest`. Add rest_len for the buffer to hold it. */\n\
+                 #define HOPPER_NOTE_DATA_LEN 1u\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    if (args->rest_len > out_len) return HOPPER_CLIENT_BUFFER_TOO_SMALL;\n    \
+                 const size_t need = 1u + args->rest_len;\n    \
+                 if (out_len < need) return HOPPER_CLIENT_BUFFER_TOO_SMALL;\n    \
+                 out[0] = 3u;\n    \
+                 uint8_t *const at = out + 1;\n    \
+                 if (args->rest_len != 0u) memcpy(at, args->rest, args->rest_len);\n    \
+                 if (written != NULL) *written = need;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("    const size_t need = 11u + args->name_len + args->memo_len;\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    at += 2u + args->name_len;\n    \
+                 if (args->memo_len != 0u) memcpy(at, args->memo, args->memo_len);\n"
+            ),
+            "{out}"
+        );
+        // The old output: an array of no elements, which ISO C forbids.
+        assert!(!out.contains("rest[0]"), "{out}");
     }
 
     /// Hopper's wire integers and addresses are typed, not byte arrays.

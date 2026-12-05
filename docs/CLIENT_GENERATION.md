@@ -15,7 +15,7 @@ The optional `hopper.address-recipes.v1` manifest section describes canonical PD
 > - `hopper client gen --c <manifest.json>` -> C header-only client
 > - `hopper compile --emit rust-client <manifest.json>` -> Rust off-chain SDK
 
-In the unreleased 0.6 workspace, instruction builders use the complete one- to eight-byte discriminator from the manifest. This lets two handlers share a first byte and still produce distinct messages. Rust checks the full prefix when decoding. Every generated client writes strings, vectors and optional values after that prefix: TypeScript, Python, Rust, Kotlin, Go and C.
+In the unreleased 0.6 workspace, instruction builders use the complete one- to eight-byte discriminator from the manifest. This lets two handlers share a first byte and still produce distinct messages. Rust checks the full prefix when decoding. Every generated client writes strings, vectors, optional values and a trailing byte slice after that prefix: TypeScript, Python, Rust, Kotlin, Go and C.
 
 Hopper `0.3.1` generates TypeScript, Kotlin, Python,
 Go, C header-only, and off-chain Rust clients, plus Hopper public IDL, Codama
@@ -232,6 +232,7 @@ be missing.
 | `&str`, `BoundedStr<'_, N>` | `string` | `str` | `String` | `String` | `string` | `const char *` and `<name>_len` |
 | vector of bytes | `Uint8Array` | `bytes` | `Vec<u8>` | `ByteArray` | `[]byte` | `const uint8_t *` and `<name>_count` |
 | vector of wider elements | `readonly T[]` | `list[bytes]` | `Vec<[u8; N]>` | `List<ByteArray>` | `[][N]byte` | `const uint8_t *` and `<name>_count` |
+| `&[u8]`, the last argument | `Uint8Array` | `bytes` | `Vec<u8>` | `ByteArray` | `[]byte` | `const uint8_t *` and `<name>_len` |
 | `Address` | `PublicKey` | `bytes` | `Pubkey` | `PublicKey` | `Pubkey` | `HopperPubkey` |
 | `WireU64` | `bigint` | `int` | `u64` | `ULong` | `uint64` | `uint64_t` |
 
@@ -251,6 +252,15 @@ The length of an instruction with a string or a vector depends on its
 arguments. In C the builder stores the length it used in `written`, and
 `HOPPER_<NAME>_DATA_LEN` is the longest the data can be, so a buffer of that
 size always fits.
+
+A handler's last argument can be `&[u8]`: every byte that is left, with no
+count before it. The manifest calls that encoding `rest`, and each client
+appends the bytes it is given. The transaction is the only bound, so no
+client checks the length. The data-length constant of such an instruction is
+the length before those bytes: `HOPPER_<NAME>_DATA_LEN` in C,
+`<Name>DataLen` in Go and `<NAME>_DATA_LEN` in Rust. Add the number of bytes
+you send. The C builder tests that number against the buffer on its own
+first, so a length that would wrap the sum is a buffer that is too small.
 
 [`scripts/test-borrowed-slice-clients.py`](../scripts/test-borrowed-slice-clients.py)
 builds one fixture's instructions with each client and compares them with

@@ -317,6 +317,8 @@ fn selectors(ix: &InstructionDescriptor, data: &[u8]) -> Result<Vec<u32>, Contra
                 }
                 2 + usize::from(len)
             }
+            // Everything that is left, whatever its length.
+            ArgEncoding::Rest => rest.len(),
         };
         let (field, tail) = rest.split_at_checked(size).ok_or(invalid.clone())?;
         fields.push((arg, field));
@@ -897,6 +899,23 @@ mod tests {
             ]
         );
         assert_eq!(selectors(&IX, &[5, 2]).unwrap(), [2]);
+
+        // A trailing byte slice is the rest of the data: any number of
+        // bytes after the selector, and none of them is a count.
+        let args: &'static [ArgDescriptor] = Box::leak(Box::new([
+            ARGS[0],
+            ArgDescriptor {
+                name: "body",
+                canonical_type: "&[u8]",
+                size: 0,
+                encoding: ArgEncoding::Rest,
+            },
+        ]));
+        let with_rest = InstructionDescriptor { args, ..IX };
+        assert_eq!(selectors(&with_rest, &[5, 2]).unwrap(), [2]);
+        assert_eq!(selectors(&with_rest, &[5, 2, 9, 0, 255]).unwrap(), [2]);
+        // The same bytes with no such argument are trailing data.
+        assert!(selectors(&IX, &[5, 2, 9, 0, 255]).is_err());
     }
 
     #[test]

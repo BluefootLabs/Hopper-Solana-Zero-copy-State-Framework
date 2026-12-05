@@ -1385,6 +1385,12 @@ pub(crate) fn expand_program(
     Ok(expanded)
 }
 
+/// Whether an argument is `&[u8]`: the rest of the instruction data, with no
+/// length before it.
+fn is_rest_arg(ty: &Type) -> bool {
+    matches!(ty, Type::Reference(reference) if matches!(&*reference.elem, Type::Slice(_)))
+}
+
 /// Whether an argument can be any length: the rest of the instruction data
 /// as `&[u8]`, or a `&str` bounded only by its length prefix. The builder
 /// of a handler that takes one lets the caller say how much room to keep.
@@ -1824,6 +1830,13 @@ fn arg_wire_metadata(ty: &Type) -> (TokenStream, TokenStream) {
     };
     let encoding = if matches!(unwrapped, Type::Array(_) | Type::Path(_)) {
         quote! { <#ty as ::hopper::__macro_support::DecodeInstructionArg>::ENCODING }
+    } else if is_rest_arg(ty) {
+        // The rest of the data. A client has to know that to send it
+        // anything: published as a fixed argument of no bytes, every
+        // generated builder refused a slice that was not empty. An alias of
+        // the slice type is a path, and reaches the same answer through its
+        // decoder above.
+        quote! { ::hopper::hopper_schema::ArgEncoding::Rest }
     } else {
         quote! { ::hopper::hopper_schema::ArgEncoding::Fixed }
     };
@@ -1937,6 +1950,17 @@ fn prepare_handler(function: &mut ItemFn, tiny_profile: bool) -> Result<Option<H
                 ));
             }
         }
+    }
+
+    // A byte slice takes every byte that is left, so an argument after it
+    // would always find the data empty. Say so here, where the handler is
+    // written, and not as a refusal on chain.
+    if let Some(early) = arg_types.iter().rev().skip(1).find(|ty| is_rest_arg(ty)) {
+        return Err(syn::Error::new_spanned(
+            early,
+            "`&[u8]` takes the rest of the instruction data, so it has to be the handler's last \
+             argument. Move it to the end, or give it a length: `&[u8; N]` or a bounded vector",
+        ));
     }
 
     // `ctx_args = K` is only valid when the handler's leading arg is a
@@ -4195,14 +4219,49 @@ mod manifest_statics_tests {
             out.contains("assert!(size<=u16::MAXasusize,"),
             "manifest sizes must reject overflow before narrowing: {out}",
         );
-        // Variable-length args are UNKNOWN: size 0, never fabricated.
+        // A byte slice has no size to publish. It publishes what it is, the
+        // rest of the data, so a client knows to append what it is given.
         assert!(
             out.contains(
                 "name:\"blob\",canonical_type:\"&[u8]\",size:0u16,\
-                 encoding:::hopper::hopper_schema::ArgEncoding::Fixed"
+                 encoding:::hopper::hopper_schema::ArgEncoding::Rest"
             ),
-            "variable-length arg must publish size 0: {out}",
+            "a byte slice must publish size 0 and the rest encoding: {out}",
         );
+    }
+
+    /// A byte slice takes everything that is left, so nothing can follow it.
+    #[test]
+    fn a_byte_slice_has_to_be_the_last_argument() {
+        let refused = expand(
+            quote!(entrypoint = false),
+            quote! {
+                mod vault {
+                    #[instruction(0)]
+                    fn swap(ctx: Ctx<Swap>, blob: &[u8], amount: u64) -> ProgramResult { Ok(()) }
+                }
+            },
+        )
+        .expect_err("an argument after a byte slice can never be decoded")
+        .to_string();
+        assert!(
+            refused.contains("has to be the handler's last argument"),
+            "{refused}"
+        );
+
+        // Last is fine, with or without a lifetime, and after other arguments.
+        for tail in [quote!(&[u8]), quote!(&'_ [u8])] {
+            expand(
+                quote!(entrypoint = false),
+                quote! {
+                    mod vault {
+                        #[instruction(0)]
+                        fn swap(ctx: Ctx<Swap>, amount: u64, blob: #tail) -> ProgramResult { Ok(()) }
+                    }
+                },
+            )
+            .expect("a trailing byte slice is the rest of the data");
+        }
     }
 
     #[test]

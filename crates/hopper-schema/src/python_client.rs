@@ -356,6 +356,8 @@ fn fmt_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fm
             } => "bytes",
             ArgEncoding::BoundedVec { .. } => "list[bytes]",
             ArgEncoding::BoundedString { .. } => "str",
+            // The rest of the data, as many bytes as there are.
+            ArgEncoding::Rest => "bytes",
             ArgEncoding::Fixed => py_type(optional.unwrap_or(a.canonical_type)),
         };
         if optional.is_some() {
@@ -437,6 +439,16 @@ fn fmt_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fm
                     "    parts.append(struct.pack(\"<H\", _hopper_builtins.len(encoded)))"
                 )?;
                 writeln!(f, "    parts.append(encoded)")?;
+            }
+            // No count before it: the bytes run to the end of the data.
+            ArgEncoding::Rest => {
+                writeln!(f, "    if not _hopper_builtins.isinstance(value, (_hopper_builtins.bytes, _hopper_builtins.bytearray)):")?;
+                writeln!(
+                    f,
+                    "        raise _hopper_builtins.ValueError(\"{} must be bytes\")",
+                    a.name
+                )?;
+                writeln!(f, "    parts.append(_hopper_builtins.bytes(value))")?;
             }
             ArgEncoding::Fixed => match crate::clientgen::option_value_type(a) {
                 // One tag byte, then the value's bytes, which are zero when
@@ -970,6 +982,29 @@ mod tests {
             ),
             "{out}"
         );
+    }
+
+    /// A trailing `&[u8]` is the rest of the data: `bytes` of any length,
+    /// appended with no count before them.
+    #[test]
+    fn the_rest_of_the_data_is_appended() {
+        let mut m = sample_manifest();
+        m.instructions = &crate::clientgen::REST_INSTRUCTIONS;
+        let out = PyInstructions(&m).to_string();
+        assert!(
+            out.contains("def build_note(rest: bytes) -> bytes:"),
+            "{out}"
+        );
+        assert!(
+            out.contains("def build_label(amount: int, name: str, memo: bytes) -> bytes:"),
+            "{out}"
+        );
+        assert!(
+            out.contains("        raise _hopper_builtins.ValueError(\"rest must be bytes\")\n    parts.append(_hopper_builtins.bytes(value))\n"),
+            "{out}"
+        );
+        // The old output: a fixed argument of no bytes.
+        assert!(!out.contains("rest width mismatch"), "{out}");
     }
 
     #[test]

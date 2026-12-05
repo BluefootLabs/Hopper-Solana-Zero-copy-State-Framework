@@ -16,15 +16,18 @@
 //!   for a slot whose `layout_ref` names a layout in the manifest, the
 //!   builder can validate on construction that the passed-in account bytes
 //!   match the expected fingerprint.
-//! - **Zero serde**: args are written to a byte vec using the `ArgDescriptor`
-//!   size declarations in the manifest.
+//! - **Zero serde**: args are written to a byte vec and tested against the
+//!   `ArgDescriptor` size and encoding declarations in the manifest. A fixed
+//!   argument has to be its size exactly. A string or a vector is its
+//!   two-byte count and then its elements, within the bound. A trailing
+//!   `&[u8]` is the rest of the data, any number of bytes.
 
 #![cfg(feature = "builder")]
 
 extern crate alloc;
 
 use alloc::vec::Vec;
-use hopper_schema::{InstructionDescriptor, ProgramManifest};
+use hopper_schema::{ArgDescriptor, ArgEncoding, InstructionDescriptor, ProgramManifest};
 
 /// A Solana-compatible account meta. Re-defined locally so this crate does
 /// not pull in `solana-program` or `solana-sdk`. Consumers downshift to their
@@ -71,6 +74,14 @@ pub enum BuildError {
         /// Actual size from caller.
         got: usize,
     },
+    /// One of the caller's arg byte slices is not what its encoding says:
+    /// a string or a vector whose two-byte count is missing, is past the
+    /// manifest's bound or does not match the bytes after it, a string that
+    /// is not UTF-8, or bytes after an argument that takes the rest.
+    ArgEncodingMismatch {
+        /// Which arg index.
+        index: usize,
+    },
     /// Caller supplied a different number of accounts than the manifest
     /// declares for this instruction.
     AccountCountMismatch {
@@ -91,8 +102,7 @@ pub struct InstructionBuilder<'a> {
 }
 
 impl<'a> InstructionBuilder<'a> {
-    /// Locate `ix_name` in the manifest and return a builder seeded with the
-    /// instruction tag.
+    /// Locate `ix_name` in the manifest and return a builder for it.
     pub fn new(
         manifest: &'a ProgramManifest,
         program_id: [u8; 32],
@@ -107,7 +117,9 @@ impl<'a> InstructionBuilder<'a> {
         })
     }
 
-    /// Add one arg's raw bytes. Order must match the manifest.
+    /// Add one arg's encoded bytes. Order must match the manifest. A string
+    /// or a vector includes its two-byte little-endian count. A trailing
+    /// `&[u8]` is the bytes alone.
     pub fn arg(mut self, bytes: &'a [u8]) -> Self {
         self.args.push(bytes);
         self
@@ -134,24 +146,20 @@ impl<'a> InstructionBuilder<'a> {
             });
         }
 
-        // Data layout: [tag_byte, arg0_bytes..., arg1_bytes..., ...]
-        let mut data_len: usize = 1;
+        // Data layout: the discriminator, which can be longer than one
+        // byte, then each argument's bytes in order.
+        let discriminator = self.ix.discriminator_bytes();
+        let mut data_len: usize = discriminator.len();
         let mut i = 0;
         while i < self.args.len() {
-            let want = self.ix.args[i].size as usize;
-            if self.args[i].len() != want {
-                return Err(BuildError::ArgSizeMismatch {
-                    index: i,
-                    expected: self.ix.args[i].size,
-                    got: self.args[i].len(),
-                });
-            }
-            data_len += want;
+            let last = i + 1 == self.args.len();
+            check_arg(i, &self.ix.args[i], self.args[i], last)?;
+            data_len += self.args[i].len();
             i += 1;
         }
 
         let mut data = Vec::with_capacity(data_len);
-        data.push(self.ix.tag);
+        data.extend_from_slice(discriminator);
         for a in &self.args {
             data.extend_from_slice(a);
         }
@@ -174,6 +182,59 @@ impl<'a> InstructionBuilder<'a> {
             accounts: metas,
         })
     }
+}
+
+/// Test one argument's bytes against what the manifest says it is.
+fn check_arg(
+    index: usize,
+    arg: &ArgDescriptor,
+    bytes: &[u8],
+    last: bool,
+) -> Result<(), BuildError> {
+    let mismatch = BuildError::ArgEncodingMismatch { index };
+    // A bounded argument starts with its count.
+    let counted = || match bytes {
+        [low, high, elements @ ..] => Ok((u16::from_le_bytes([*low, *high]), elements)),
+        _ => Err(mismatch),
+    };
+    match arg.encoding {
+        ArgEncoding::Fixed => {
+            if bytes.len() != arg.size as usize {
+                return Err(BuildError::ArgSizeMismatch {
+                    index,
+                    expected: arg.size,
+                    got: bytes.len(),
+                });
+            }
+        }
+        ArgEncoding::BoundedString { max_len } => {
+            let (count, text) = counted()?;
+            if count > max_len
+                || text.len() != count as usize
+                || core::str::from_utf8(text).is_err()
+            {
+                return Err(mismatch);
+            }
+        }
+        ArgEncoding::BoundedVec {
+            max_len,
+            element_size,
+        } => {
+            let (count, elements) = counted()?;
+            // `element_size` is the most one element takes. An element with
+            // a length of its own can take less, so it is a ceiling here.
+            if count > max_len || elements.len() > count as usize * element_size as usize {
+                return Err(mismatch);
+            }
+        }
+        // Every byte that is left: any number of them, and nothing after.
+        ArgEncoding::Rest => {
+            if !last {
+                return Err(mismatch);
+            }
+        }
+    }
+    Ok(())
 }
 
 fn find_instruction<'a>(m: &'a ProgramManifest, name: &str) -> Option<&'a InstructionDescriptor> {
@@ -301,6 +362,107 @@ mod tests {
                 got: 4
             }
         ));
+    }
+
+    /// A string, a vector and a trailing byte slice behind an eight-byte
+    /// discriminator: the whole discriminator goes in, a string shorter than
+    /// its bound is taken, and the rest is any number of bytes.
+    #[test]
+    fn builds_every_encoding_behind_a_long_discriminator() {
+        static ARGS: [ArgDescriptor; 4] = [
+            ArgDescriptor {
+                name: "nonce",
+                canonical_type: "u16",
+                size: 2,
+                encoding: hopper_schema::ArgEncoding::Fixed,
+            },
+            ArgDescriptor {
+                name: "name",
+                canonical_type: "BoundedStr<'_,12>",
+                size: 14,
+                encoding: hopper_schema::ArgEncoding::BoundedString { max_len: 12 },
+            },
+            ArgDescriptor {
+                name: "marks",
+                canonical_type: "HopperVec<u64,4>",
+                size: 34,
+                encoding: hopper_schema::ArgEncoding::BoundedVec {
+                    max_len: 4,
+                    element_size: 8,
+                },
+            },
+            ArgDescriptor {
+                name: "body",
+                canonical_type: "&[u8]",
+                size: 0,
+                encoding: hopper_schema::ArgEncoding::Rest,
+            },
+        ];
+        static IX: [InstructionDescriptor; 1] = [InstructionDescriptor {
+            returns: None,
+            name: "attach",
+            tag: 1,
+            discriminator: &[1, 254, 0, 127, 31, 32, 128, 255],
+            args: &ARGS,
+            accounts: &[],
+            remaining_accounts: None,
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate: 0,
+        }];
+        let mut m = sample_manifest();
+        m.instructions = &IX;
+        let build = |name: &[u8], marks: &[u8], body: &[u8]| {
+            InstructionBuilder::new(&m, [9u8; 32], "attach")
+                .unwrap()
+                .arg(&[1, 2])
+                .arg(name)
+                .arg(marks)
+                .arg(body)
+                .build()
+        };
+
+        let mut one_mark = vec![1, 0];
+        one_mark.extend_from_slice(&7u64.to_le_bytes());
+        let ix = build(&[2, 0, b'o', b'k'], &one_mark, &[9, 0, 255]).unwrap();
+        let mut expected = vec![1, 254, 0, 127, 31, 32, 128, 255, 1, 2, 2, 0, b'o', b'k'];
+        expected.extend_from_slice(&one_mark);
+        expected.extend_from_slice(&[9, 0, 255]);
+        assert_eq!(ix.data, expected);
+
+        // Empty values: two counts of zero and no rest.
+        let ix = build(&[0, 0], &[0, 0], &[]).unwrap();
+        assert_eq!(ix.data.len(), 8 + 2 + 2 + 2);
+        // The rest has no bound of its own.
+        assert_eq!(build(&[0, 0], &[0, 0], &[7; 300]).unwrap().data.len(), 314);
+
+        let refused = |index| Err(BuildError::ArgEncodingMismatch { index });
+        // No count, a count past the bound, a count that is not the length,
+        // and bytes that are not UTF-8.
+        assert_eq!(build(&[2], &[0, 0], &[]).map(|_| ()), refused(1));
+        assert_eq!(
+            build(
+                &[13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                &[0, 0],
+                &[]
+            )
+            .map(|_| ()),
+            refused(1)
+        );
+        assert_eq!(
+            build(&[3, 0, b'o', b'k'], &[0, 0], &[]).map(|_| ()),
+            refused(1)
+        );
+        assert_eq!(build(&[1, 0, 0xff], &[0, 0], &[]).map(|_| ()), refused(1));
+        // Five elements where four fit, and more bytes than the count holds.
+        assert_eq!(build(&[0, 0], &[5, 0], &[]).map(|_| ()), refused(2));
+        assert_eq!(build(&[0, 0], &[0, 0, 1], &[]).map(|_| ()), refused(2));
     }
 
     #[test]

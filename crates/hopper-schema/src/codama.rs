@@ -150,6 +150,7 @@ fn write_args_json(
                 ", \"encoding\": \"boundedString\", \"maxLen\": {}",
                 max_len
             )?,
+            crate::ArgEncoding::Rest => write!(f, ", \"encoding\": \"rest\"")?,
         }
         write!(f, " }}")?;
         if i + 1 < args.len() {

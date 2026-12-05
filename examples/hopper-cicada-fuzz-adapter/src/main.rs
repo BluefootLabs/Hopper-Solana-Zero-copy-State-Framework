@@ -384,6 +384,11 @@ fn validate_bounded_argument(case: &FuzzCase, manifest: &ProgramManifest) -> Res
         } => (u64::from(max_len), Some(u64::from(element_size))),
         ArgEncoding::BoundedString { max_len } => (u64::from(max_len), None),
         ArgEncoding::Fixed => return Err("bounded probe targets a fixed argument".to_string()),
+        ArgEncoding::Rest => {
+            return Err(
+                "bounded probe targets the rest of the data, which has no bound".to_string(),
+            )
+        }
     };
     require(
         max == published_max,

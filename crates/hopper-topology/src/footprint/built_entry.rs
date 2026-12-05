@@ -77,6 +77,8 @@ fn payload(mut bytes: &[u8], args: &[Argument]) -> Result<(), String> {
                     .checked_mul(stride)
                     .ok_or("bounded argument length overflow")?
             }
+            // The rest of the data, with no count before it.
+            "rest" => bytes.len(),
             other => return Err(format!("unsupported argument encoding {other}")),
         };
         let (value, rest) = bytes
@@ -251,6 +253,22 @@ mod tests {
     fn compile(r: &Value, m: &Value) -> Result<CallFootprint, String> {
         let caller = address(r["caller"].as_str().unwrap()).unwrap();
         plan(&r.to_string(), &BTreeMap::from([(caller, m.to_string())]))
+    }
+
+    /// A trailing byte slice is the rest of the data: any number of bytes,
+    /// none of them a count.
+    #[test]
+    fn the_rest_of_the_data_is_any_length() {
+        let (mut r, mut m) = fixture();
+        m["instructions"][0]["args"] =
+            json!([{"encoding":"fixed","size":2},{"encoding":"rest","size":0}]);
+        for data in ["0acbffff", "0acbffffdeadbeef"] {
+            r["entryInstruction"]["dataHex"] = json!(data);
+            assert_eq!(compile(&r, &m).unwrap().entry.unwrap().instruction, "read");
+        }
+        // The fixed argument before it still has to be whole.
+        r["entryInstruction"]["dataHex"] = json!("0acbff");
+        assert!(compile(&r, &m).is_err());
     }
 
     #[test]

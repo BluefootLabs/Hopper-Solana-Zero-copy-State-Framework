@@ -89,6 +89,16 @@ mod batches {
             Err(ProgramError::InvalidInstructionData)
         }
     }
+
+    /// A fixed argument, then every byte that is left, with no count.
+    #[instruction(3)]
+    pub fn attach(_ctx: Ctx<Authorized>, nonce: u16, body: &[u8]) -> ProgramResult {
+        if nonce == 513 && body == [9, 0, 255] {
+            Ok(())
+        } else {
+            Err(ProgramError::Custom(7003))
+        }
+    }
 }
 
 hopper::program_manifest! { program = batches }
@@ -243,6 +253,34 @@ fn sequence_metadata_follows_aliases_and_clients_keep_variable_width() {
         aliases[1].encoding,
         ArgEncoding::BoundedString { max_len: 16 }
     );
+    // A trailing `&[u8]` is published as the rest of the data, with no
+    // size, and every client takes bytes for it. It used to be a fixed
+    // argument of no bytes, which no client could send anything in.
+    let attach = args("attach");
+    assert_eq!(attach[1].canonical_type, "&[u8]");
+    assert_eq!(attach[1].encoding, ArgEncoding::Rest);
+    assert_eq!((attach[1].size, attach[1].fixed_size()), (0, None));
+    assert!(ts.contains("  body: Uint8Array;"));
+    assert!(ts.contains("  const data = new Uint8Array(1 + 2 + args.body.length);\n"));
+    assert!(rust.contains("    pub body: Vec<u8>,\n"));
+    assert!(python.contains("def build_attach(nonce: int, body: bytes) -> bytes:"));
+    assert!(go.contains("\tNonce uint16\n\tBody []byte\n"));
+    assert!(go.contains("\tdata := make([]byte, 3 + len(args.Body))\n"));
+    assert!(c.contains("    const uint8_t *body; /* body_len bytes, the rest of the instruction data */\n    size_t body_len;\n"));
+    assert!(c.contains("    const size_t need = 3u + args->body_len;\n"));
+    assert!(kotlin.contains("    val nonce: UShort,\n    val body: ByteArray\n"));
+    assert!(kotlin.contains("    val data = ByteArray(3 + args.body.size)\n"));
+    for projection in [
+        CodamaJsonFromManifest(&PROGRAM_MANIFEST).to_string(),
+        IdlJsonFromManifest(&PROGRAM_MANIFEST).to_string(),
+    ] {
+        assert!(
+            projection.contains(
+                "{ \"name\": \"body\", \"type\": \"&[u8]\", \"size\": 0, \"encoding\": \"rest\" }"
+            ),
+            "{projection}"
+        );
+    }
     // A vector of one-byte elements is a byte string in every client.
     assert!(rust.contains("bytes: Vec<u8>"));
     assert!(python.contains("def build_bytes(bytes: bytes, note: str)"));
@@ -287,6 +325,36 @@ fn sequence_metadata_follows_aliases_and_clients_keep_variable_width() {
         )
         .unwrap();
     }
+}
+
+/// The handler gets every byte after the fixed argument, whatever their
+/// number, and none of them is a count.
+#[test]
+fn the_rest_of_the_data_reaches_the_handler() {
+    let program = Address::new([9; 32]);
+    let signer = AccountFixture::new(Address::new([8; 32]), Address::new([0; 32]), 1, 0).signer();
+    fn drive<'info>(
+        id: &'info Address,
+        accounts: &'info [AccountView<'info>],
+        data: &'info [u8],
+    ) -> ProgramResult {
+        batches::process_instruction(&mut Context::new(id, accounts, data))
+    }
+    let run = |data: &[u8]| {
+        HopperSvm::new()
+            .process_instruction(program, data, std::slice::from_ref(&signer), drive)
+            .program_result
+    };
+    assert_eq!(run(&[3, 1, 2, 9, 0, 255]), Ok(()));
+    // An empty body and a longer one both decode. The handler is what
+    // refuses them, with its own error.
+    assert_eq!(run(&[3, 1, 2]), Err(ProgramError::Custom(7003)));
+    assert_eq!(
+        run(&[3, 1, 2, 9, 0, 255, 0]),
+        Err(ProgramError::Custom(7003))
+    );
+    // The fixed argument before it still has to be whole.
+    assert_eq!(run(&[3, 1]), Err(ProgramError::InvalidInstructionData));
 }
 
 #[test]

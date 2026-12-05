@@ -3952,6 +3952,7 @@ enum OwnedArgEncoding {
     Fixed,
     BoundedVec,
     BoundedString,
+    Rest,
 }
 
 struct OwnedAccount {
@@ -4171,11 +4172,26 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
         };
         Ok(intent)
     }
+    /// `&[u8]`, with or without a lifetime: the type of a handler's
+    /// rest-of-the-data argument as the program macro spells it.
+    fn is_byte_slice_type(canonical: &str) -> bool {
+        let spelled: String = canonical.chars().filter(|c| !c.is_whitespace()).collect();
+        let Some(rest) = spelled.strip_prefix('&') else {
+            return false;
+        };
+        let rest = match rest.strip_prefix('\'') {
+            Some(named) => named.trim_start_matches(|c: char| c.is_alphanumeric() || c == '_'),
+            None => rest,
+        };
+        rest == "[u8]"
+    }
+
     fn arg_encoding(value: &str) -> Result<OwnedArgEncoding, String> {
         match value {
             "fixed" => Ok(OwnedArgEncoding::Fixed),
             "boundedVec" => Ok(OwnedArgEncoding::BoundedVec),
             "boundedString" => Ok(OwnedArgEncoding::BoundedString),
+            "rest" => Ok(OwnedArgEncoding::Rest),
             _ => Err(format!("unknown argument encoding `{value}`")),
         }
     }
@@ -4310,6 +4326,17 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
                     "elementSize",
                 )?,
             });
+        }
+        // A manifest written before the `rest` encoding had a name
+        // describes a trailing `&[u8]` as a fixed argument of no bytes.
+        // Nothing else is spelled that way, so read it as what it is.
+        if let Some(last) = args.last_mut() {
+            if matches!(last.encoding, OwnedArgEncoding::Fixed)
+                && last.size == 0
+                && is_byte_slice_type(&last.canonical_type)
+            {
+                last.encoding = OwnedArgEncoding::Rest;
+            }
         }
         let returns = value_for(instruction, &["returns"])
             .map(|value| {
@@ -4578,6 +4605,7 @@ fn to_program_manifest(m: &OwnedProgramManifest) -> ProgramManifest {
                         OwnedArgEncoding::BoundedString => {
                             hopper_schema::ArgEncoding::BoundedString { max_len: a.max_len }
                         }
+                        OwnedArgEncoding::Rest => hopper_schema::ArgEncoding::Rest,
                     },
                 })
                 .collect();
@@ -6860,7 +6888,14 @@ mod loader_write_set_tests {
             "args": [
               { "name": "fixed", "type": "u8", "size": 1, "encoding": "fixed" },
               { "name": "items", "type": "Vec<u16>", "encoding": "boundedVec", "maxLen": 7, "elementSize": 2 },
-              { "name": "label", "type": "String", "encoding": "boundedString", "maxLen": 19 }
+              { "name": "label", "type": "String", "encoding": "boundedString", "maxLen": 19 },
+              { "name": "tail", "type": "&[u8]", "size": 0, "encoding": "rest" }
+            ]
+          }, {
+            "name": "written_before_rest",
+            "args": [
+              { "name": "zero", "type": "[u8;0]", "size": 0, "encoding": "fixed" },
+              { "name": "tail", "type": "&'a [u8]", "size": 0, "encoding": "fixed" }
             ]
           }],
           "events": [{
@@ -6901,6 +6936,20 @@ mod loader_write_set_tests {
         assert_eq!(
             manifest.instructions[0].args[2].encoding,
             hopper_schema::ArgEncoding::BoundedString { max_len: 19 }
+        );
+        assert_eq!(
+            manifest.instructions[0].args[3].encoding,
+            hopper_schema::ArgEncoding::Rest
+        );
+        // An older manifest's trailing byte slice is read as the rest of
+        // the data. An empty array before it stays a fixed argument.
+        assert_eq!(
+            manifest.instructions[1].args[0].encoding,
+            hopper_schema::ArgEncoding::Fixed
+        );
+        assert_eq!(
+            manifest.instructions[1].args[1].encoding,
+            hopper_schema::ArgEncoding::Rest
         );
         assert_eq!(manifest.events[0].fields[0].intent, FieldIntent::Authority);
         assert_eq!(manifest.events[0].fields[1].intent, FieldIntent::Custom);

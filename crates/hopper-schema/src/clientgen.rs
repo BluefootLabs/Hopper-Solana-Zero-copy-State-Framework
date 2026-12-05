@@ -86,6 +86,68 @@ fn bounded_vec_element_type(canonical: &str) -> Option<&str> {
     None
 }
 
+/// Two instructions that end in a `&[u8]`, for every generator's tests: one
+/// that is only the rest of the data, and one with a fixed argument and a
+/// string before it.
+#[cfg(test)]
+pub(crate) static REST_INSTRUCTIONS: [InstructionDescriptor; 2] = {
+    const fn instruction(
+        name: &'static str,
+        tag: u8,
+        discriminator: &'static [u8],
+        args: &'static [ArgDescriptor],
+    ) -> InstructionDescriptor {
+        InstructionDescriptor {
+            returns: None,
+            name,
+            tag,
+            discriminator,
+            args,
+            accounts: &[],
+            remaining_accounts: None,
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate: 0,
+        }
+    }
+    static NOTE: [ArgDescriptor; 1] = [ArgDescriptor {
+        name: "rest",
+        canonical_type: "&[u8]",
+        size: 0,
+        encoding: ArgEncoding::Rest,
+    }];
+    static LABEL: [ArgDescriptor; 3] = [
+        ArgDescriptor {
+            name: "amount",
+            canonical_type: "u64",
+            size: 8,
+            encoding: ArgEncoding::Fixed,
+        },
+        ArgDescriptor {
+            name: "name",
+            canonical_type: "BoundedStr<'_,12>",
+            size: 14,
+            encoding: ArgEncoding::BoundedString { max_len: 12 },
+        },
+        ArgDescriptor {
+            name: "memo",
+            canonical_type: "&[u8]",
+            size: 0,
+            encoding: ArgEncoding::Rest,
+        },
+    ];
+    [
+        instruction("note", 3, &[3], &NOTE),
+        instruction("label", 7, &[7], &LABEL),
+    ]
+};
+
 /// The value type of an `Option<T>` instruction argument, when `arg` is one.
 ///
 /// An optional argument has a fixed size: one byte that is 0 or 1, then the
@@ -208,6 +270,8 @@ fn write_ts_arg_type(f: &mut fmt::Formatter<'_>, arg: &ArgDescriptor, kit: bool)
             }
         }
         ArgEncoding::Fixed => write!(f, "{}", mapped(arg.canonical_type)),
+        // The rest of the data: bytes, as many as the caller has.
+        ArgEncoding::Rest => write!(f, "Uint8Array"),
     }
 }
 
@@ -1890,7 +1954,7 @@ fn write_ts_instruction_data(
                     write_camel(f, arg.name)?;
                     writeln!(f, "Bytes.length > {}) throw new Error(\"{} exceeds its bounded UTF-8 capacity of {} bytes\");", max_len, arg.name, max_len)?;
                 }
-                ArgEncoding::Fixed => {}
+                ArgEncoding::Fixed | ArgEncoding::Rest => {}
             }
         }
         write!(
@@ -1910,6 +1974,11 @@ fn write_ts_instruction_data(
                     write!(f, " + 2 + ")?;
                     write_camel(f, arg.name)?;
                     write!(f, "Bytes.length")?;
+                }
+                ArgEncoding::Rest => {
+                    write!(f, " + args.")?;
+                    write_camel(f, arg.name)?;
+                    write!(f, ".length")?;
                 }
             }
         }
@@ -2098,6 +2167,11 @@ fn write_encode_dynamic_expr(
             }
             writeln!(f, "    offset += {};", element_size)?;
             writeln!(f, "  }}")
+        }
+        // No count: the bytes run to the end of the data.
+        ArgEncoding::Rest => {
+            writeln!(f, "  data.set({arg_ref}, offset);")?;
+            writeln!(f, "  offset += {arg_ref}.length;")
         }
         ArgEncoding::Fixed => {
             if let Some(value) = option_value_type(arg) {
@@ -2361,9 +2435,10 @@ fn write_kt_fixed_arg(
     writeln!(f, "    }}")
 }
 
-/// The data of an instruction that carries a string or a vector. Its length
-/// depends on the arguments, so the bounds are checked first, the array is
-/// sized from them, and every argument is written at a running `offset`.
+/// The data of an instruction that carries a string, a vector or the rest
+/// of the data as bytes. Its length depends on the arguments, so the bounds
+/// are checked first, the array is sized from them, and every argument is
+/// written at a running `offset`.
 fn write_kt_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fmt::Result {
     let camel = |name: &str| {
         alloc::format!(
@@ -2413,6 +2488,8 @@ fn write_kt_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor)
                 )?;
                 sized.push_str(&alloc::format!(" + args.{name}.size * {element_size}"));
             }
+            // No count and no bound: the bytes themselves.
+            ArgEncoding::Rest => sized.push_str(&alloc::format!(" + args.{name}.size")),
         }
     }
     writeln!(f, "    val data = ByteArray({fixed}{sized})")?;
@@ -2460,6 +2537,10 @@ fn write_kt_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor)
                     )?;
                     alloc::format!("2 + args.{name}.size * {element_size}")
                 }
+            }
+            ArgEncoding::Rest => {
+                writeln!(f, "    args.{name}.copyInto(data, offset)")?;
+                alloc::format!("args.{name}.size")
             }
         };
         if index != last {
@@ -2810,6 +2891,8 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                             element_size: 1, ..
                         } => write!(f, ": ByteArray")?,
                         ArgEncoding::BoundedVec { .. } => write!(f, ": List<ByteArray>")?,
+                        // The rest of the data, as many bytes as there are.
+                        ArgEncoding::Rest => write!(f, ": ByteArray")?,
                         ArgEncoding::Fixed => match option_value_type(arg) {
                             // Nullable: `null` is the absent value.
                             Some(value) => write!(f, ": {}?", kt_type(value))?,
@@ -4335,6 +4418,68 @@ mod tests {
         );
         assert!(
             !output.contains("UnsupportedOperationException"),
+            "{output}"
+        );
+    }
+
+    /// A trailing `&[u8]` is the rest of the data: bytes of any length,
+    /// appended with no count. Both TypeScript clients size the buffer from
+    /// it and write it at the cursor.
+    #[test]
+    fn ts_the_rest_of_the_data_is_appended() {
+        let mut m = test_manifest();
+        m.instructions = &REST_INSTRUCTIONS;
+        for output in [TsInstructions(&m).to_string(), TsKitClient(&m).to_string()] {
+            assert!(output.contains("  rest: Uint8Array;"), "{output}");
+            assert!(output.contains("  memo: Uint8Array;"), "{output}");
+            assert!(
+                output.contains("  const data = new Uint8Array(1 + args.rest.length);\n"),
+                "{output}"
+            );
+            assert!(
+                output.contains("  let offset = 1;\n  data.set(args.rest, offset);\n"),
+                "{output}"
+            );
+            assert!(
+                output.contains(
+                    "  const data = new Uint8Array(1 + 8 + 2 + nameBytes.length + args.memo.length);\n"
+                ),
+                "{output}"
+            );
+            assert!(
+                output.contains("  offset += nameBytes.length;\n  data.set(args.memo, offset);\n"),
+                "{output}"
+            );
+            // The old output: a fixed argument of no bytes.
+            assert!(!output.contains("must encode exactly 0 bytes"), "{output}");
+        }
+    }
+
+    /// The same two instructions in Kotlin. One argument needs no moving
+    /// cursor, and the bytes go in with no count before them.
+    #[test]
+    fn kt_the_rest_of_the_data_is_appended() {
+        let mut m = test_manifest();
+        m.instructions = &REST_INSTRUCTIONS;
+        let output = KtInstructions(&m).to_string();
+        assert!(output.contains("    val rest: ByteArray\n"), "{output}");
+        assert!(output.contains("    val memo: ByteArray\n"), "{output}");
+        assert!(
+            output.contains(
+                "    val data = ByteArray(1 + args.rest.size)\n    \
+                 data[0] = 3.toByte() // instruction discriminator\n    \
+                 val offset = 1\n    args.rest.copyInto(data, offset)\n\n"
+            ),
+            "{output}"
+        );
+        assert!(
+            output.contains("    val data = ByteArray(11 + nameBytes.size + args.memo.size)\n"),
+            "{output}"
+        );
+        assert!(
+            output.contains(
+                "    offset += 2 + nameBytes.size\n    args.memo.copyInto(data, offset)\n\n"
+            ),
             "{output}"
         );
     }
