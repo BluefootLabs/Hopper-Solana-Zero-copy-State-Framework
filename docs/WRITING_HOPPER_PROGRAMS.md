@@ -637,6 +637,28 @@ a `RestKeys`, from an array as above or from a slice with
 `RestKeys::from_slice`, which fails when there are more groups than the
 context takes. The signer and writable flags come from the group's fields.
 
+The TypeScript clients take the same keys. The manifest says what each
+group is, so the web3.js and Kit builders ask for it by its fields, next to
+the context's own accounts:
+
+```typescript
+const run = createPayInstruction(
+  { cap },
+  {
+    publisher,
+    press,
+    titles: [
+      { book: firstBook, author: firstAuthor },
+      { book: secondBook, author: secondAuthor },
+    ],
+  },
+  programId,
+);
+```
+
+A count the program would refuse is refused there, and each account goes
+out with the flags its group declares.
+
 Things to know:
 
 - A context with groups declares every account of its own as a wrapper,
@@ -646,10 +668,15 @@ Things to know:
   is the program's own id, as it is in the middle of any context.
 - A group's rules see the group. They do not see the instruction's
   arguments or the context's other accounts. Check those in the handler.
-- The IDL has no row for a group. A handler's group accounts are published
-  as remaining accounts, with the most the context takes, so a TypeScript
-  or Kotlin caller passes them in order after the context's own and sets
-  their flags itself. The Rust keys get both right.
+- The manifest has a row for each group field: the group's name, how many
+  the context takes and the flags of each account. The TypeScript clients
+  are built from it. The Kotlin, Python, Go, C and standalone Rust clients
+  do not write group accounts yet, and the Anchor IDL cannot say that an
+  account repeats. A caller there appends them in order after the
+  context's own, with the flags the group declares.
+- A `OneOf` field of a group is published with the flags the field
+  declares. The Rust key marks a variant that signs. A TypeScript caller
+  sets that signer flag itself.
 
 What it costs, on the press in
 [`bench/account-groups`](../bench/account-groups/README.md), where a title

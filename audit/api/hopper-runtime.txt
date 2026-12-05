@@ -28,7 +28,9 @@ const hopper_runtime::ExternalZeroCopy::DISCRIMINATOR: core::option::Option<&'st
 const hopper_runtime::ExternalZeroCopy::MIN_LEN: usize = 0
 const hopper_runtime::ExternalZeroCopy::OWNER: core::option::Option<hopper_runtime::Address> = None
 const hopper_runtime::FieldMap::FIELDS: &'static [hopper_runtime::FieldInfo]
+const hopper_runtime::GroupKeys::ACCOUNTS: &'static [hopper_runtime::GroupAccount]
 const hopper_runtime::GroupKeys::COUNT: usize
+const hopper_runtime::GroupKeys::NAME: &'static str = ""
 const hopper_runtime::HopperBehavior::REQUIRES_MUT: bool
 const hopper_runtime::HopperBehavior::RUN_CHECK: bool = true
 const hopper_runtime::HopperBehavior::RUN_EXIT: bool = false
@@ -200,6 +202,7 @@ impl core::clone::Clone for hopper_runtime::DuplicateAccount
 impl core::clone::Clone for hopper_runtime::ExecutableChecked
 impl core::clone::Clone for hopper_runtime::FieldInfo
 impl core::clone::Clone for hopper_runtime::ForeignManifest
+impl core::clone::Clone for hopper_runtime::GroupAccount
 impl core::clone::Clone for hopper_runtime::HasOneChecked
 impl core::clone::Clone for hopper_runtime::HopperHeader
 impl core::clone::Clone for hopper_runtime::HopperInstructionPolicy
@@ -239,6 +242,7 @@ impl core::cmp::Eq for hopper_runtime::DuplicateAccount
 impl core::cmp::Eq for hopper_runtime::ExecutableChecked
 impl core::cmp::Eq for hopper_runtime::FieldInfo
 impl core::cmp::Eq for hopper_runtime::ForeignManifest
+impl core::cmp::Eq for hopper_runtime::GroupAccount
 impl core::cmp::Eq for hopper_runtime::HasOneChecked
 impl core::cmp::Eq for hopper_runtime::HopperHeader
 impl core::cmp::Eq for hopper_runtime::HopperInstructionPolicy
@@ -274,6 +278,7 @@ impl core::cmp::PartialEq for hopper_runtime::DuplicateAccount
 impl core::cmp::PartialEq for hopper_runtime::ExecutableChecked
 impl core::cmp::PartialEq for hopper_runtime::FieldInfo
 impl core::cmp::PartialEq for hopper_runtime::ForeignManifest
+impl core::cmp::PartialEq for hopper_runtime::GroupAccount
 impl core::cmp::PartialEq for hopper_runtime::HasOneChecked
 impl core::cmp::PartialEq for hopper_runtime::HopperHeader
 impl core::cmp::PartialEq for hopper_runtime::HopperInstructionPolicy
@@ -333,6 +338,7 @@ impl core::fmt::Debug for hopper_runtime::DuplicateAccount
 impl core::fmt::Debug for hopper_runtime::ExecutableChecked
 impl core::fmt::Debug for hopper_runtime::FieldInfo
 impl core::fmt::Debug for hopper_runtime::ForeignManifest
+impl core::fmt::Debug for hopper_runtime::GroupAccount
 impl core::fmt::Debug for hopper_runtime::HasOneChecked
 impl core::fmt::Debug for hopper_runtime::HopperHeader
 impl core::fmt::Debug for hopper_runtime::HopperInstructionPolicy
@@ -376,6 +382,7 @@ impl core::marker::Copy for hopper_runtime::BehaviorWrite
 impl core::marker::Copy for hopper_runtime::DuplicateAccount
 impl core::marker::Copy for hopper_runtime::ExecutableChecked
 impl core::marker::Copy for hopper_runtime::FieldInfo
+impl core::marker::Copy for hopper_runtime::GroupAccount
 impl core::marker::Copy for hopper_runtime::HasOneChecked
 impl core::marker::Copy for hopper_runtime::HopperHeader
 impl core::marker::Copy for hopper_runtime::HopperInstructionPolicy
@@ -412,6 +419,7 @@ impl core::marker::Freeze for hopper_runtime::DuplicateAccount [auto]
 impl core::marker::Freeze for hopper_runtime::ExecutableChecked [auto]
 impl core::marker::Freeze for hopper_runtime::FieldInfo [auto]
 impl core::marker::Freeze for hopper_runtime::ForeignManifest [auto]
+impl core::marker::Freeze for hopper_runtime::GroupAccount [auto]
 impl core::marker::Freeze for hopper_runtime::HasOneChecked [auto]
 impl core::marker::Freeze for hopper_runtime::HopperHeader [auto]
 impl core::marker::Freeze for hopper_runtime::HopperInstructionPolicy [auto]
@@ -461,6 +469,7 @@ impl core::marker::Send for hopper_runtime::DuplicateAccount [auto]
 impl core::marker::Send for hopper_runtime::ExecutableChecked [auto]
 impl core::marker::Send for hopper_runtime::FieldInfo [auto]
 impl core::marker::Send for hopper_runtime::ForeignManifest [auto]
+impl core::marker::Send for hopper_runtime::GroupAccount [auto]
 impl core::marker::Send for hopper_runtime::HasOneChecked [auto]
 impl core::marker::Send for hopper_runtime::HopperHeader [auto]
 impl core::marker::Send for hopper_runtime::HopperInstructionPolicy [auto]
@@ -509,6 +518,7 @@ impl core::marker::StructuralPartialEq for hopper_runtime::DuplicateAccount
 impl core::marker::StructuralPartialEq for hopper_runtime::ExecutableChecked
 impl core::marker::StructuralPartialEq for hopper_runtime::FieldInfo
 impl core::marker::StructuralPartialEq for hopper_runtime::ForeignManifest
+impl core::marker::StructuralPartialEq for hopper_runtime::GroupAccount
 impl core::marker::StructuralPartialEq for hopper_runtime::HasOneChecked
 impl core::marker::StructuralPartialEq for hopper_runtime::HopperHeader
 impl core::marker::StructuralPartialEq for hopper_runtime::HopperInstructionPolicy
@@ -543,6 +553,7 @@ impl core::marker::Sync for hopper_runtime::DuplicateAccount [auto]
 impl core::marker::Sync for hopper_runtime::ExecutableChecked [auto]
 impl core::marker::Sync for hopper_runtime::FieldInfo [auto]
 impl core::marker::Sync for hopper_runtime::ForeignManifest [auto]
+impl core::marker::Sync for hopper_runtime::GroupAccount [auto]
 impl core::marker::Sync for hopper_runtime::HasOneChecked [auto]
 impl core::marker::Sync for hopper_runtime::HopperHeader [auto]
 impl core::marker::Sync for hopper_runtime::HopperInstructionPolicy [auto]
@@ -592,6 +603,7 @@ impl core::marker::Unpin for hopper_runtime::DuplicateAccount [auto]
 impl core::marker::Unpin for hopper_runtime::ExecutableChecked [auto]
 impl core::marker::Unpin for hopper_runtime::FieldInfo [auto]
 impl core::marker::Unpin for hopper_runtime::ForeignManifest [auto]
+impl core::marker::Unpin for hopper_runtime::GroupAccount [auto]
 impl core::marker::Unpin for hopper_runtime::HasOneChecked [auto]
 impl core::marker::Unpin for hopper_runtime::HopperHeader [auto]
 impl core::marker::Unpin for hopper_runtime::HopperInstructionPolicy [auto]
@@ -641,6 +653,7 @@ impl core::marker::UnsafeUnpin for hopper_runtime::DuplicateAccount [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::ExecutableChecked [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::FieldInfo [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::ForeignManifest [auto]
+impl core::marker::UnsafeUnpin for hopper_runtime::GroupAccount [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::HasOneChecked [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::HopperHeader [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::HopperInstructionPolicy [auto]
@@ -693,6 +706,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::DuplicateAccoun
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::ExecutableChecked [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::FieldInfo [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::ForeignManifest [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::GroupAccount [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::HasOneChecked [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::HopperHeader [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::HopperInstructionPolicy [auto]
@@ -742,6 +756,7 @@ impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::DuplicateAccount [
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::ExecutableChecked [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::FieldInfo [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::ForeignManifest [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::GroupAccount [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::HasOneChecked [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::HopperHeader [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::HopperInstructionPolicy [auto]
@@ -3999,6 +4014,9 @@ pub hopper_runtime::ForeignManifest::expected_disc: u8
 pub hopper_runtime::ForeignManifest::expected_wire_fp: u64
 pub hopper_runtime::ForeignManifest::program_id: hopper_runtime::Address
 pub hopper_runtime::ForeignManifest::supported_epochs: core::ops::range::RangeInclusive<u32>
+pub hopper_runtime::GroupAccount::name: &'static str
+pub hopper_runtime::GroupAccount::signer: bool
+pub hopper_runtime::GroupAccount::writable: bool
 pub hopper_runtime::HopperHeader::disc: u8
 pub hopper_runtime::HopperHeader::flags: u16
 pub hopper_runtime::HopperHeader::layout_id: [u8; 8]
@@ -4522,6 +4540,7 @@ pub struct hopper_runtime::FieldCapability<T: hopper_native::pod::Pod, const OFF
 pub struct hopper_runtime::FieldInfo {}
 pub struct hopper_runtime::ForeignLens<'a, T: hopper_runtime::AccountLayout + hopper_runtime::LayoutContract> { .. }
 pub struct hopper_runtime::ForeignManifest {}
+pub struct hopper_runtime::GroupAccount {}
 pub struct hopper_runtime::HasOneChecked;
 pub struct hopper_runtime::HopperHeader {}
 pub struct hopper_runtime::HopperInstructionPolicy {}
@@ -4637,6 +4656,7 @@ pub struct hopper_runtime::foreign::ExternalChecked<'info, T, P> where T: hopper
 pub struct hopper_runtime::foreign::ExternalLens<'a, V: hopper_runtime::ExternalLensValue, const OFFSET: usize> { .. }
 pub struct hopper_runtime::foreign::ForeignLens<'a, T: hopper_runtime::AccountLayout + hopper_runtime::LayoutContract> { .. }
 pub struct hopper_runtime::foreign::ForeignManifest {}
+pub struct hopper_runtime::group::GroupAccount {}
 pub struct hopper_runtime::group::InTurn<'info, G, const MAX: usize> { .. }
 pub struct hopper_runtime::group::Rest<G, const MAX: usize> { .. }
 pub struct hopper_runtime::group::RestKeys<K, const MAX: usize> { .. }

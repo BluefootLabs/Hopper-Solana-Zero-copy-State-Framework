@@ -2564,7 +2564,10 @@ mod tests {
                 discriminator: &[6],
                 args: &[],
                 accounts: &[],
-                remaining_accounts: Some(crate::RemainingAccountsDescriptor { max: 32 }),
+                remaining_accounts: Some(crate::RemainingAccountsDescriptor {
+                    max: 32,
+                    groups: &[],
+                }),
                 capabilities: &[],
                 policy_pack: "",
                 receipt_expected: false,

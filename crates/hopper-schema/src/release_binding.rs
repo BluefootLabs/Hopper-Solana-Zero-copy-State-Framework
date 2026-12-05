@@ -245,6 +245,42 @@ const fn feed_instruction(
         Some(remaining) => {
             state = field_bool(state, b"instruction.remaining.present", true);
             state = field_u16(state, b"instruction.remaining.max", remaining.max);
+            // Only an instruction with groups feeds them, so every other
+            // manifest commits to the bytes it always did.
+            if !remaining.groups.is_empty() {
+                state = field_u64(
+                    state,
+                    b"instruction.remaining.groups.len",
+                    remaining.groups.len() as u64,
+                );
+                let mut g = 0;
+                while g < remaining.groups.len() {
+                    let group = &remaining.groups[g];
+                    state = field_str(state, b"instruction.group.name", group.name);
+                    state = field_str(state, b"instruction.group.type", group.group);
+                    state = field_u16(state, b"instruction.group.min", group.min);
+                    state = field_u16(state, b"instruction.group.max", group.max);
+                    state = field_u64(
+                        state,
+                        b"instruction.group.accounts.len",
+                        group.accounts.len() as u64,
+                    );
+                    let mut a = 0;
+                    while a < group.accounts.len() {
+                        let account = &group.accounts[a];
+                        state = field_str(state, b"instruction.group.account.name", account.name);
+                        state = field_bool(
+                            state,
+                            b"instruction.group.account.writable",
+                            account.writable,
+                        );
+                        state =
+                            field_bool(state, b"instruction.group.account.signer", account.signer);
+                        a += 1;
+                    }
+                    g += 1;
+                }
+            }
         }
         None => {
             state = field_bool(state, b"instruction.remaining.present", false);
@@ -643,7 +679,10 @@ mod tests {
         discriminator: &[3, 4],
         args: ARGS,
         accounts: ACCOUNTS,
-        remaining_accounts: Some(RemainingAccountsDescriptor { max: 2 }),
+        remaining_accounts: Some(RemainingAccountsDescriptor {
+            max: 2,
+            groups: &[],
+        }),
         capabilities: &[],
         policy_pack: "",
         receipt_expected: false,
@@ -702,6 +741,56 @@ mod tests {
                 148, 80, 147, 171, 36, 224, 41, 239, 68, 82, 67, 21, 3, 184, 229,
             ]
         );
+    }
+
+    #[test]
+    fn account_groups_are_part_of_the_commitment() {
+        use crate::{AccountGroupDescriptor, GroupAccountDescriptor};
+
+        static HAND: &[GroupAccountDescriptor] = &[GroupAccountDescriptor {
+            name: "sheet",
+            writable: true,
+            signer: false,
+        }];
+        static SIGNED_HAND: &[GroupAccountDescriptor] = &[GroupAccountDescriptor {
+            name: "sheet",
+            writable: true,
+            signer: true,
+        }];
+        fn with(groups: &'static [AccountGroupDescriptor]) -> [u8; 32] {
+            let instruction = InstructionDescriptor {
+                remaining_accounts: Some(RemainingAccountsDescriptor { max: 2, groups }),
+                ..INSTRUCTIONS[0]
+            };
+            let mut manifest = MANIFEST;
+            manifest.instructions = alloc::boxed::Box::leak(alloc::boxed::Box::new([instruction]));
+            interface_commitment(&manifest)
+        }
+        static CREW: &[AccountGroupDescriptor] = &[AccountGroupDescriptor {
+            name: "crew",
+            group: "Hand",
+            accounts: HAND,
+            min: 0,
+            max: 2,
+        }];
+        static EXACT_CREW: &[AccountGroupDescriptor] =
+            &[AccountGroupDescriptor { min: 2, ..CREW[0] }];
+        static SIGNED_CREW: &[AccountGroupDescriptor] = &[AccountGroupDescriptor {
+            accounts: SIGNED_HAND,
+            ..CREW[0]
+        }];
+        static RENAMED_CREW: &[AccountGroupDescriptor] = &[AccountGroupDescriptor {
+            group: "Deckhand",
+            ..CREW[0]
+        }];
+
+        // No groups is the manifest every earlier release committed to.
+        assert_eq!(with(&[]), interface_commitment(&MANIFEST));
+        let crew = with(CREW);
+        assert_ne!(crew, with(&[]));
+        assert_ne!(crew, with(EXACT_CREW));
+        assert_ne!(crew, with(SIGNED_CREW));
+        assert_ne!(crew, with(RENAMED_CREW));
     }
 
     #[test]

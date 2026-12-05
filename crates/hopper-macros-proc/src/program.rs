@@ -1046,16 +1046,19 @@ pub(crate) fn expand_program(
             })
             .collect();
 
-        // A context's account groups are passed after its own accounts.
-        // The manifest has no row for a group, so their room is published
-        // as remaining accounts: a client that knows nothing of groups
-        // passes them in order where it passes those. `GROUP_ROOM` is `0`
-        // for every other context and leaves the descriptor as it was.
+        // A context's account groups are passed after its own accounts,
+        // so the manifest publishes them as the front of the remaining
+        // accounts: their room in `max`, and what each group is in
+        // `groups`. A client that knows nothing of groups passes them in
+        // order where it passes remaining accounts. `GROUP_ROOM` is `0`
+        // and the groups are empty for every other context, which leaves
+        // the descriptor as it was.
         let remaining_accounts = match (&handler.remaining_accounts_max, &handler.binding) {
             (Some(max), ContextBinding::Typed { spec }) => quote! {
                 ::core::option::Option::Some(
                     ::hopper::hopper_schema::RemainingAccountsDescriptor {
                         max: (<#spec>::GROUP_ROOM + (#max)) as u16,
+                        groups: <#spec>::__HOPPER_GROUP_SCHEMA,
                     }
                 )
             },
@@ -1063,6 +1066,7 @@ pub(crate) fn expand_program(
                 ::core::option::Option::Some(
                     ::hopper::hopper_schema::RemainingAccountsDescriptor {
                         max: (#max) as u16,
+                        groups: &[],
                     }
                 )
             },
@@ -1072,6 +1076,7 @@ pub(crate) fn expand_program(
                     room => ::core::option::Option::Some(
                         ::hopper::hopper_schema::RemainingAccountsDescriptor {
                             max: room as u16,
+                            groups: <#spec>::__HOPPER_GROUP_SCHEMA,
                         }
                     ),
                 }

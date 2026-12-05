@@ -269,6 +269,14 @@ mod payroll {
     }
 }
 
+hopper::program_manifest! {
+    program = payroll,
+    name = "payroll",
+    version = "0.1.0",
+    layouts = [Timesheet, Payroll, Roster],
+    errors = [PayrollError],
+}
+
 const PROGRAM_ID: Address = Address::new([9; 32]);
 const SYSTEM: Address = Address::new([0; 32]);
 const PAYMASTER: Address = Address::new([1; 32]);
@@ -1094,6 +1102,113 @@ fn validate_in_turn_only<'info>(
         drop(account.try_borrow_mut()?);
     }
     Ok(())
+}
+
+/// The manifest says what each group is, so a client built from it asks
+/// for the keys the Rust side asks for.
+#[test]
+fn the_manifest_says_what_each_group_is() {
+    use hopper::hopper_schema::clientgen::{TsInstructions, TsKitClient};
+    use hopper::hopper_schema::codama::ManifestJson;
+    use hopper::hopper_schema::GroupAccountDescriptor;
+
+    let remaining = |name: &str| {
+        PROGRAM_MANIFEST
+            .instructions
+            .iter()
+            .find(|instruction| instruction.name == name)
+            .and_then(|instruction| instruction.remaining_accounts)
+            .unwrap()
+    };
+    let account = |name, writable, signer| GroupAccountDescriptor {
+        name,
+        writable,
+        signer,
+    };
+    let hand = [
+        account("sheet", true, false),
+        account("wallet", true, false),
+    ];
+
+    // A `Rest`: none to four hands, and nothing after them.
+    let pay = remaining("pay_crew");
+    assert_eq!(pay.max, 8);
+    assert_eq!(pay.groups.len(), 1);
+    assert_eq!(pay.groups[0].name, "crew");
+    assert_eq!(pay.groups[0].group, "Hand");
+    assert_eq!(pay.groups[0].accounts, &hand);
+    assert_eq!((pay.groups[0].min, pay.groups[0].max), (0, 4));
+    assert_eq!(pay.group_room(), 8);
+    // An `InTurn` is the same accounts to a caller.
+    assert_eq!(remaining("pay_in_turn").groups, pay.groups);
+
+    // An array is exactly its count, and the handler's remaining accounts
+    // come after it.
+    let swap = remaining("swap_and_count");
+    assert_eq!(swap.max, 4);
+    assert_eq!(swap.groups[0].name, "pair");
+    assert_eq!((swap.groups[0].min, swap.groups[0].max), (2, 2));
+    assert_eq!(swap.group_room(), 2);
+
+    // An array and a `Rest`, in the order the context declares them. A
+    // choice is published with the flags its field declares: which
+    // variant signs is the caller's to say.
+    let muster = remaining("muster");
+    assert_eq!(muster.max, 10);
+    assert_eq!(muster.groups[0].name, "watches");
+    assert_eq!(muster.groups[0].group, "Watch");
+    assert_eq!(
+        muster.groups[0].accounts,
+        &[
+            account("sheet", false, false),
+            account("signoff", false, false),
+            account("dock", false, false),
+        ]
+    );
+    assert_eq!((muster.groups[1].name, muster.groups[1].max), ("crew", 2));
+    assert_eq!(muster.groups[1].accounts, &hand);
+    assert!(muster.groups_are_typed());
+
+    let json = ManifestJson(&PROGRAM_MANIFEST).to_string();
+    assert!(
+        json.contains(
+            "{ \"name\": \"crew\", \"group\": \"Hand\", \"min\": 0, \"max\": 4, \
+             \"accounts\": [{ \"name\": \"sheet\", \"writable\": true, \"signer\": false }, \
+             { \"name\": \"wallet\", \"writable\": true, \"signer\": false }] }"
+        ),
+        "{json}"
+    );
+
+    // Both TypeScript clients ask for a group by its fields, once for a
+    // group several instructions take.
+    let web3 = TsInstructions(&PROGRAM_MANIFEST).to_string();
+    assert_eq!(web3.matches("export interface HandKeys {").count(), 1);
+    assert!(
+        web3.contains(
+            "export interface HandKeys {\n  sheet: PublicKey;\n  wallet: PublicKey;\n}\n"
+        ),
+        "{web3}"
+    );
+    assert!(
+        web3.contains(
+            "export interface MusterAccounts {\n  payroll: PublicKey;\n  \
+             watches: readonly WatchKeys[];\n  crew: readonly HandKeys[];\n}\n"
+        ),
+        "{web3}"
+    );
+    assert!(web3.contains("accounts.pair.length !== 2"), "{web3}");
+    assert!(web3.contains("accounts.crew.length > 4"), "{web3}");
+    // `swap_and_count` takes two more accounts after its pair.
+    assert!(web3.contains("remainingAccounts.length > 2"), "{web3}");
+
+    let kit = TsKitClient(&PROGRAM_MANIFEST).to_string();
+    assert_eq!(kit.matches("export interface HandKeys {").count(), 1);
+    assert!(
+        kit.contains("export interface CountAccounts {\n  sheets: readonly SheetKeys[];\n}\n"),
+        "{kit}"
+    );
+    // A context that is nothing but groups still has accounts to pass.
+    assert!(kit.contains("  accounts: CountAccounts,\n"), "{kit}");
 }
 
 #[test]

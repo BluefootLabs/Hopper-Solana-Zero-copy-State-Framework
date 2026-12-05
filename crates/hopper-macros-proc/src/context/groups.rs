@@ -339,6 +339,33 @@ pub(super) fn validate_stmts(
 }
 
 /// What the group fields add to a context's keys struct.
+/// One manifest row for each group field: what the field is called, the
+/// accounts of one group, and how few and how many groups an instruction
+/// passes. The accounts are the ones the group's keys declare.
+pub(super) fn schema_items(groups: &[GroupField]) -> Result<Vec<TokenStream>> {
+    groups
+        .iter()
+        .map(|field| {
+            let name = field.name.to_string();
+            let keys = field.keys_ty()?;
+            let most = field.most();
+            let least = match &field.count {
+                GroupCount::Exactly(count) => quote! { (#count) },
+                GroupCount::UpTo(_) | GroupCount::InTurn(_) => quote! { 0usize },
+            };
+            Ok(quote! {
+                ::hopper::hopper_schema::AccountGroupDescriptor {
+                    name: #name,
+                    group: <#keys as ::hopper::__runtime::group::GroupKeys>::NAME,
+                    accounts: <#keys as ::hopper::__runtime::group::GroupKeys>::ACCOUNTS,
+                    min: (#least) as u16,
+                    max: (#most) as u16,
+                }
+            })
+        })
+        .collect()
+}
+
 pub(super) struct GroupKeyItems {
     /// The fields of the keys struct, one per group field.
     pub(super) declarations: Vec<TokenStream>,

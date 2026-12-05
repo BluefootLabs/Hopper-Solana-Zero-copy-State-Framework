@@ -3907,6 +3907,10 @@ struct OwnedInstruction {
     returns: Option<OwnedArg>,
     accounts: Vec<OwnedAccount>,
     remaining_accounts_max: Option<u16>,
+    /// The account groups at the front of the remaining accounts. Empty
+    /// for an instruction without them and for a manifest written before
+    /// groups had a row.
+    account_groups: Vec<OwnedAccountGroup>,
     capabilities: Vec<String>,
     policy_pack: String,
     receipt_expected: bool,
@@ -3970,6 +3974,22 @@ struct OwnedAccount {
     signer: bool,
     layout_ref: String,
     seeds: Vec<String>,
+}
+
+/// One `accountGroups` entry of a manifest instruction.
+struct OwnedAccountGroup {
+    name: String,
+    group: String,
+    min: u16,
+    max: u16,
+    accounts: Vec<OwnedGroupAccount>,
+}
+
+/// One account of an account group.
+struct OwnedGroupAccount {
+    name: String,
+    writable: bool,
+    signer: bool,
 }
 
 struct OwnedEvent {
@@ -4436,6 +4456,46 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
         .transpose()?
         .map(|value| as_u16(value, "remainingAccountsMax"))
         .transpose()?;
+        let mut account_groups = Vec::new();
+        for value in array(instruction, &["accountGroups", "account_groups"])? {
+            let group = object(value, "account group")?;
+            let name = required_string(group, &["name"])?;
+            let mut group_accounts = Vec::new();
+            for value in array(group, &["accounts"])? {
+                let account = object(value, "account group account")?;
+                group_accounts.push(OwnedGroupAccount {
+                    name: required_string(account, &["name"])?,
+                    writable: boolean(account, &["writable"], false)?,
+                    signer: boolean(account, &["signer"], false)?,
+                });
+            }
+            let min = as_u16(number(group, &["min"], 0)?, "account group min")?;
+            let max = as_u16(number(group, &["max"], 0)?, "account group max")?;
+            if min > max {
+                return Err(format!(
+                    "account group `{name}` of `{ix_name}` takes at least {min} groups and at most {max}"
+                ));
+            }
+            account_groups.push(OwnedAccountGroup {
+                name,
+                group: string(group, &["group"], "")?,
+                min,
+                max,
+                accounts: group_accounts,
+            });
+        }
+        // The groups are the front of the remaining accounts, so their
+        // room is part of that ceiling. A file that says more contradicts
+        // itself.
+        let group_room: u64 = account_groups
+            .iter()
+            .map(|group| u64::from(group.max) * group.accounts.len() as u64)
+            .sum();
+        if group_room > u64::from(remaining_accounts_max.unwrap_or(0)) {
+            return Err(format!(
+                "instruction `{ix_name}` has account groups of up to {group_room} accounts, more than its remainingAccountsMax"
+            ));
+        }
         instructions.push(OwnedInstruction {
             name: ix_name,
             tag,
@@ -4444,6 +4504,7 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
             returns,
             accounts,
             remaining_accounts_max,
+            account_groups,
             capabilities: strings(instruction, &["capabilities"])?,
             policy_pack: string(instruction, &["policyPack", "policy_pack"], "")?,
             receipt_expected: boolean(
@@ -4730,9 +4791,34 @@ fn to_program_manifest(m: &OwnedProgramManifest) -> ProgramManifest {
                 discriminator: Box::leak(ix.discriminator.clone().into_boxed_slice()),
                 args: Box::leak(args.into_boxed_slice()),
                 accounts: Box::leak(accounts.into_boxed_slice()),
-                remaining_accounts: ix
-                    .remaining_accounts_max
-                    .map(|max| hopper_schema::RemainingAccountsDescriptor { max }),
+                remaining_accounts: ix.remaining_accounts_max.map(|max| {
+                    let groups: Vec<hopper_schema::AccountGroupDescriptor> = ix
+                        .account_groups
+                        .iter()
+                        .map(|group| {
+                            let accounts: Vec<hopper_schema::GroupAccountDescriptor> = group
+                                .accounts
+                                .iter()
+                                .map(|account| hopper_schema::GroupAccountDescriptor {
+                                    name: leak_str(&account.name),
+                                    writable: account.writable,
+                                    signer: account.signer,
+                                })
+                                .collect();
+                            hopper_schema::AccountGroupDescriptor {
+                                name: leak_str(&group.name),
+                                group: leak_str(&group.group),
+                                accounts: Box::leak(accounts.into_boxed_slice()),
+                                min: group.min,
+                                max: group.max,
+                            }
+                        })
+                        .collect();
+                    hopper_schema::RemainingAccountsDescriptor {
+                        max,
+                        groups: Box::leak(groups.into_boxed_slice()),
+                    }
+                }),
                 capabilities: Box::leak(capabilities.into_boxed_slice()),
                 policy_pack: leak_str(&ix.policy_pack),
                 receipt_expected: ix.receipt_expected,
@@ -6745,6 +6831,113 @@ mod loader_write_set_tests {
         assert_eq!(loaded.tooling_hints, &["lossless"]);
         assert_eq!(loaded.events[0].fields[0].intent, FieldIntent::Authority);
         assert_eq!(loaded.events[0].fields[1].intent, FieldIntent::Custom);
+    }
+
+    #[test]
+    fn account_groups_survive_the_manifest_and_stay_in_the_commitment() {
+        use hopper_schema::codama::ManifestJson;
+        use hopper_schema::{AccountGroupDescriptor, GroupAccountDescriptor};
+
+        static WATCH: &[GroupAccountDescriptor] = &[GroupAccountDescriptor {
+            name: "signoff",
+            writable: false,
+            signer: true,
+        }];
+        static HAND: &[GroupAccountDescriptor] = &[
+            GroupAccountDescriptor {
+                name: "sheet",
+                writable: true,
+                signer: false,
+            },
+            GroupAccountDescriptor {
+                name: "wallet",
+                writable: true,
+                signer: false,
+            },
+        ];
+        static GROUPS: &[AccountGroupDescriptor] = &[
+            AccountGroupDescriptor {
+                name: "watches",
+                group: "Watch",
+                accounts: WATCH,
+                min: 2,
+                max: 2,
+            },
+            AccountGroupDescriptor {
+                name: "crew",
+                group: "Hand",
+                accounts: HAND,
+                min: 0,
+                max: 3,
+            },
+        ];
+        static INSTRUCTIONS: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
+            name: "muster",
+            tag: 4,
+            discriminator: &[4],
+            args: &[],
+            accounts: &[],
+            remaining_accounts: Some(hopper_schema::RemainingAccountsDescriptor {
+                max: 8,
+                groups: GROUPS,
+            }),
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate: 0,
+        }];
+        let source = ProgramManifest {
+            errors: &[],
+            name: "payroll",
+            version: "0.1.0",
+            description: "groups",
+            layouts: &[],
+            layout_metadata: &[],
+            instructions: INSTRUCTIONS,
+            events: &[],
+            policies: &[],
+            compatibility_pairs: &[],
+            tooling_hints: &[],
+            contexts: &[],
+        };
+
+        let json = format!("{}", ManifestJson(&source));
+        let owned = parse_program_manifest_json(&json).expect("emitted manifest parses");
+        let loaded = to_program_manifest(&owned);
+        assert_eq!(
+            loaded.instructions[0].remaining_accounts,
+            source.instructions[0].remaining_accounts
+        );
+        // A client generated from the file names what the program names.
+        assert_eq!(
+            hopper_schema::release_binding::interface_commitment(&loaded),
+            hopper_schema::release_binding::interface_commitment(&source)
+        );
+
+        // Groups that take more accounts than the ceiling contradict it.
+        let crowded = json.replace("\"remainingAccountsMax\": 8", "\"remainingAccountsMax\": 7");
+        assert_ne!(crowded, json);
+        let error = parse_program_manifest_json(&crowded)
+            .err()
+            .expect("groups past the ceiling are refused");
+        assert!(
+            error.contains("more than its remainingAccountsMax"),
+            "{error}"
+        );
+
+        // So does a group that takes at least more than it takes at most.
+        let backwards = json.replace("\"min\": 0, \"max\": 3", "\"min\": 4, \"max\": 3");
+        assert_ne!(backwards, json);
+        let error = parse_program_manifest_json(&backwards)
+            .err()
+            .expect("a group with its bounds crossed is refused");
+        assert!(error.contains("at least 4 groups and at most 3"), "{error}");
     }
 
     #[test]

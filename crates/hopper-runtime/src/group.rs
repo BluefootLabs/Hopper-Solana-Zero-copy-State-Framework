@@ -109,12 +109,35 @@ pub trait AccountGroup<'info>: Sized {
     ) -> Result<Self, ProgramError>;
 }
 
+/// One account of a group as a caller passes it: the field's name and the
+/// flags the group declares for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GroupAccount {
+    /// The field's name.
+    pub name: &'static str,
+    /// Whether the account is passed writable.
+    pub writable: bool,
+    /// Whether the account signs. A `OneOf` field also signs when the
+    /// variant passed does, which is the caller's to say.
+    pub signer: bool,
+}
+
 /// The caller's side of a group: the addresses one group is made of.
 /// `#[derive(AccountGroup)]` writes the type, named after the group with
 /// `Keys` appended, and implements this for it.
 pub trait GroupKeys {
     /// How many accounts one group takes.
     const COUNT: usize;
+
+    /// The group's name, as its struct spells it. Empty for keys written
+    /// by hand that do not say.
+    const NAME: &'static str = "";
+
+    /// The accounts of one group, in order: what a program's manifest
+    /// publishes, and what a generated client asks its caller for. Empty
+    /// for keys written by hand that do not say, and a client then passes
+    /// the group's accounts one by one.
+    const ACCOUNTS: &'static [GroupAccount] = &[];
 
     /// Write one [`Meta`] per account of the group, in the order the group
     /// declares them. `out` holds exactly [`COUNT`](Self::COUNT) entries.

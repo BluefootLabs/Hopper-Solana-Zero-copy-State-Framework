@@ -133,6 +133,7 @@ hopper_schema::cost_model::SlotTimeRegime::Ms300
 hopper_schema::cost_model::SlotTimeRegime::Ms350
 hopper_schema::cost_model::SlotTimeRegime::Ms400
 impl core::clone::Clone for hopper_schema::AccountEntry
+impl core::clone::Clone for hopper_schema::AccountGroupDescriptor
 impl core::clone::Clone for hopper_schema::AccountResolverDescriptor
 impl core::clone::Clone for hopper_schema::AccountResolverKind
 impl core::clone::Clone for hopper_schema::ArgDescriptor
@@ -195,6 +196,7 @@ impl core::clone::Clone for hopper_schema::accounts::ContextAccountDescriptor
 impl core::clone::Clone for hopper_schema::accounts::ContextDescriptor
 impl core::clone::Clone for hopper_schema::anchor_idl::AnchorIdlProjectionError
 impl core::clone::Clone for hopper_schema::cost_model::SlotTimeRegime
+impl core::cmp::Eq for hopper_schema::AccountGroupDescriptor
 impl core::cmp::Eq for hopper_schema::AccountResolverKind
 impl core::cmp::Eq for hopper_schema::ArgEncoding
 impl core::cmp::Eq for hopper_schema::ArgKind
@@ -219,6 +221,7 @@ impl core::cmp::Eq for hopper_schema::SegmentRoleHint
 impl core::cmp::Eq for hopper_schema::accounts::AccountLifecycle
 impl core::cmp::Eq for hopper_schema::anchor_idl::AnchorIdlProjectionError
 impl core::cmp::Eq for hopper_schema::cost_model::SlotTimeRegime
+impl core::cmp::PartialEq for hopper_schema::AccountGroupDescriptor
 impl core::cmp::PartialEq for hopper_schema::AccountResolverKind
 impl core::cmp::PartialEq for hopper_schema::ArgEncoding
 impl core::cmp::PartialEq for hopper_schema::ArgKind
@@ -244,6 +247,7 @@ impl core::cmp::PartialEq for hopper_schema::accounts::AccountLifecycle
 impl core::cmp::PartialEq for hopper_schema::anchor_idl::AnchorIdlProjectionError
 impl core::cmp::PartialEq for hopper_schema::cost_model::SlotTimeRegime
 impl core::fmt::Debug for hopper_schema::AccountEntry
+impl core::fmt::Debug for hopper_schema::AccountGroupDescriptor
 impl core::fmt::Debug for hopper_schema::AccountResolverDescriptor
 impl core::fmt::Debug for hopper_schema::AccountResolverKind
 impl core::fmt::Debug for hopper_schema::ArgDescriptor
@@ -322,6 +326,7 @@ impl core::fmt::Display for hopper_schema::clientgen::TsIdentifier<'_>
 impl core::fmt::Display for hopper_schema::clientgen::TsKitClient<'_>
 impl core::fmt::Display for hopper_schema::codama::ManifestJsonWithIndexes<'_>
 impl core::marker::Copy for hopper_schema::AccountEntry
+impl core::marker::Copy for hopper_schema::AccountGroupDescriptor
 impl core::marker::Copy for hopper_schema::AccountResolverDescriptor
 impl core::marker::Copy for hopper_schema::AccountResolverKind
 impl core::marker::Copy for hopper_schema::ArgDescriptor
@@ -385,6 +390,7 @@ impl core::marker::Copy for hopper_schema::accounts::ContextDescriptor
 impl core::marker::Copy for hopper_schema::anchor_idl::AnchorIdlProjectionError
 impl core::marker::Copy for hopper_schema::cost_model::SlotTimeRegime
 impl core::marker::Freeze for hopper_schema::AccountEntry [auto]
+impl core::marker::Freeze for hopper_schema::AccountGroupDescriptor [auto]
 impl core::marker::Freeze for hopper_schema::AccountResolverDescriptor [auto]
 impl core::marker::Freeze for hopper_schema::AccountResolverKind [auto]
 impl core::marker::Freeze for hopper_schema::ArgDescriptor [auto]
@@ -451,6 +457,7 @@ impl core::marker::Freeze for hopper_schema::accounts::ContextDescriptor [auto]
 impl core::marker::Freeze for hopper_schema::anchor_idl::AnchorIdlProjectionError [auto]
 impl core::marker::Freeze for hopper_schema::cost_model::SlotTimeRegime [auto]
 impl core::marker::Send for hopper_schema::AccountEntry [auto]
+impl core::marker::Send for hopper_schema::AccountGroupDescriptor [auto]
 impl core::marker::Send for hopper_schema::AccountResolverDescriptor [auto]
 impl core::marker::Send for hopper_schema::AccountResolverKind [auto]
 impl core::marker::Send for hopper_schema::ArgDescriptor [auto]
@@ -516,6 +523,7 @@ impl core::marker::Send for hopper_schema::accounts::ContextAccountDescriptor [a
 impl core::marker::Send for hopper_schema::accounts::ContextDescriptor [auto]
 impl core::marker::Send for hopper_schema::anchor_idl::AnchorIdlProjectionError [auto]
 impl core::marker::Send for hopper_schema::cost_model::SlotTimeRegime [auto]
+impl core::marker::StructuralPartialEq for hopper_schema::AccountGroupDescriptor
 impl core::marker::StructuralPartialEq for hopper_schema::AccountResolverKind
 impl core::marker::StructuralPartialEq for hopper_schema::ArgEncoding
 impl core::marker::StructuralPartialEq for hopper_schema::ArgKind
@@ -541,6 +549,7 @@ impl core::marker::StructuralPartialEq for hopper_schema::accounts::AccountLifec
 impl core::marker::StructuralPartialEq for hopper_schema::anchor_idl::AnchorIdlProjectionError
 impl core::marker::StructuralPartialEq for hopper_schema::cost_model::SlotTimeRegime
 impl core::marker::Sync for hopper_schema::AccountEntry [auto]
+impl core::marker::Sync for hopper_schema::AccountGroupDescriptor [auto]
 impl core::marker::Sync for hopper_schema::AccountResolverDescriptor [auto]
 impl core::marker::Sync for hopper_schema::AccountResolverKind [auto]
 impl core::marker::Sync for hopper_schema::ArgDescriptor [auto]
@@ -607,6 +616,7 @@ impl core::marker::Sync for hopper_schema::accounts::ContextDescriptor [auto]
 impl core::marker::Sync for hopper_schema::anchor_idl::AnchorIdlProjectionError [auto]
 impl core::marker::Sync for hopper_schema::cost_model::SlotTimeRegime [auto]
 impl core::marker::Unpin for hopper_schema::AccountEntry [auto]
+impl core::marker::Unpin for hopper_schema::AccountGroupDescriptor [auto]
 impl core::marker::Unpin for hopper_schema::AccountResolverDescriptor [auto]
 impl core::marker::Unpin for hopper_schema::AccountResolverKind [auto]
 impl core::marker::Unpin for hopper_schema::ArgDescriptor [auto]
@@ -673,6 +683,7 @@ impl core::marker::Unpin for hopper_schema::accounts::ContextDescriptor [auto]
 impl core::marker::Unpin for hopper_schema::anchor_idl::AnchorIdlProjectionError [auto]
 impl core::marker::Unpin for hopper_schema::cost_model::SlotTimeRegime [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::AccountEntry [auto]
+impl core::marker::UnsafeUnpin for hopper_schema::AccountGroupDescriptor [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::AccountResolverDescriptor [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::AccountResolverKind [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::ArgDescriptor [auto]
@@ -739,6 +750,7 @@ impl core::marker::UnsafeUnpin for hopper_schema::accounts::ContextDescriptor [a
 impl core::marker::UnsafeUnpin for hopper_schema::anchor_idl::AnchorIdlProjectionError [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::cost_model::SlotTimeRegime [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::AccountEntry [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::AccountGroupDescriptor [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::AccountResolverDescriptor [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::AccountResolverKind [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::ArgDescriptor [auto]
@@ -805,6 +817,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::accounts::Contex
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::anchor_idl::AnchorIdlProjectionError [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::cost_model::SlotTimeRegime [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::AccountEntry [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_schema::AccountGroupDescriptor [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::AccountResolverDescriptor [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::AccountResolverKind [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::ArgDescriptor [auto]
@@ -1252,6 +1265,8 @@ pub const fn hopper_schema::HopperIdl::empty() -> Self
 pub const fn hopper_schema::InstructionDescriptor::cu_budget_with_margin(&self) -> core::option::Option<u32>
 pub const fn hopper_schema::InstructionDescriptor::cu_budget_with_request(&self) -> core::option::Option<u32>
 pub const fn hopper_schema::InstructionDescriptor::discriminator_bytes(&self) -> &'static [u8]
+pub const fn hopper_schema::InstructionDescriptor::free_remaining(&self) -> core::option::Option<u16>
+pub const fn hopper_schema::InstructionDescriptor::typed_groups(&self) -> &'static [hopper_schema::AccountGroupDescriptor]
 pub const fn hopper_schema::InstructionEffectKind::as_str(self) -> &'static str
 pub const fn hopper_schema::LayoutFingerprint::from_manifest(manifest: &hopper_schema::LayoutManifest) -> Self
 pub const fn hopper_schema::LayoutFingerprint::is_identical(&self, other: &Self) -> bool
@@ -1273,6 +1288,8 @@ pub const fn hopper_schema::ProgramIdl::instruction_count(&self) -> usize
 pub const fn hopper_schema::ProgramManifest::empty() -> Self
 pub const fn hopper_schema::ProgramManifest::instruction_count(&self) -> usize
 pub const fn hopper_schema::ProgramManifest::layout_count(&self) -> usize
+pub const fn hopper_schema::RemainingAccountsDescriptor::group_room(&self) -> u16
+pub const fn hopper_schema::RemainingAccountsDescriptor::groups_are_typed(&self) -> bool
 pub const fn hopper_schema::Scalar::is_integer(self) -> bool
 pub const fn hopper_schema::Scalar::is_signed(self) -> bool
 pub const fn hopper_schema::Scalar::name(self) -> &'static str
@@ -1473,6 +1490,11 @@ pub hopper_schema::AccountEntry::name: &'static str
 pub hopper_schema::AccountEntry::seeds: &'static [&'static str]
 pub hopper_schema::AccountEntry::signer: bool
 pub hopper_schema::AccountEntry::writable: bool
+pub hopper_schema::AccountGroupDescriptor::accounts: &'static [hopper_runtime::group::GroupAccount]
+pub hopper_schema::AccountGroupDescriptor::group: &'static str
+pub hopper_schema::AccountGroupDescriptor::max: u16
+pub hopper_schema::AccountGroupDescriptor::min: u16
+pub hopper_schema::AccountGroupDescriptor::name: &'static str
 pub hopper_schema::AccountResolverDescriptor::account: &'static str
 pub hopper_schema::AccountResolverDescriptor::expected_address: &'static str
 pub hopper_schema::AccountResolverDescriptor::expected_owner: &'static str
@@ -1711,6 +1733,7 @@ pub hopper_schema::ReceiptProfile::expects_balance_change: bool
 pub hopper_schema::ReceiptProfile::expects_journal_append: bool
 pub hopper_schema::ReceiptProfile::min_changed_fields: u8
 pub hopper_schema::ReceiptProfile::name: &'static str
+pub hopper_schema::RemainingAccountsDescriptor::groups: &'static [hopper_schema::AccountGroupDescriptor]
 pub hopper_schema::RemainingAccountsDescriptor::max: u16
 pub hopper_schema::SchemaBundle::manager: hopper_schema::ManagerMetadata
 pub hopper_schema::SchemaBundle::manifest: hopper_schema::LayoutManifest
@@ -1779,6 +1802,7 @@ pub mod hopper_schema::python_client
 pub mod hopper_schema::release_binding
 pub mod hopper_schema::rust_client
 pub struct hopper_schema::AccountEntry {}
+pub struct hopper_schema::AccountGroupDescriptor {}
 pub struct hopper_schema::AccountResolverDescriptor {}
 pub struct hopper_schema::ArgDescriptor {}
 pub struct hopper_schema::BankedLayoutIndex {}
@@ -1879,6 +1903,7 @@ pub use hopper_schema::CostProfile = hopper_core::manifest::CostProfile
 pub use hopper_schema::DecodedReceipt = hopper_core::receipt::DecodedReceipt
 pub use hopper_schema::DescriptorGroup = hopper_core::manifest::DescriptorGroup
 pub use hopper_schema::DescriptorIdlNode = hopper_core::manifest::DescriptorIdlNode
+pub use hopper_schema::GroupAccountDescriptor = hopper_runtime::group::GroupAccount
 pub use hopper_schema::GroupValidationError = hopper_core::manifest::GroupValidationError
 pub use hopper_schema::LayoutKind = hopper_core::manifest::LayoutKind
 pub use hopper_schema::NarrativeRisk = hopper_core::receipt::NarrativeRisk
