@@ -287,6 +287,7 @@ pub fn verify_required_signatures(
 /// succeed. The other requirements of `verify_and_consume_borrowed_intent`
 /// apply here, including a runtime slot and rollback on action failure.
 #[inline]
+#[allow(clippy::too_many_arguments)]
 pub fn verify_and_consume_required_intent(
     domain: &IntentDomain<'_>,
     window: IntentWindow,
@@ -302,6 +303,48 @@ pub fn verify_and_consume_required_intent(
         domain, window, action, current_slot, next_nonce, message,
         |_, message| verify_required_signatures(requirements, signatures, message, verify),
     )
+}
+
+/// Borrowed inputs for authorizing one exact instruction.
+///
+/// The domain and signature requirements must come from the same validated
+/// authority policy; the proof and window can come from an untrusted caller.
+/// The nonce is the persistent counter of that authority, held exclusively.
+/// The current slot must come from the runtime Clock. Keep the message, keys
+/// and signatures immutable until verification and dispatch have finished.
+///
+/// This is an input bundle, not evidence that verification has succeeded.
+/// It neither grants Solana signer privileges nor authenticates the policy.
+pub struct IntentAuthorization<'a, 'nonce> {
+    pub domain: &'a IntentDomain<'a>,
+    pub window: IntentWindow,
+    pub current_slot: u64,
+    pub next_nonce: &'nonce mut [u8; 8],
+    pub message: &'a [u8],
+    pub requirements: &'a [RequiredSignature<'a>],
+    pub signatures: &'a [&'a [u8]],
+}
+
+impl IntentAuthorization<'_, '_> {
+    /// Verify the complete policy and consume its nonce for this action.
+    #[inline]
+    pub fn verify_and_consume(
+        &mut self,
+        action: &InstructionView<'_, '_, '_, '_>,
+        verify: impl FnMut(u16, &[u8], &[u8], &[u8]) -> ProgramResult,
+    ) -> ProgramResult {
+        verify_and_consume_required_intent(
+            self.domain,
+            self.window,
+            action,
+            self.current_slot,
+            self.next_nonce,
+            self.message,
+            self.requirements,
+            self.signatures,
+            verify,
+        )
+    }
 }
 
 #[cfg(test)]

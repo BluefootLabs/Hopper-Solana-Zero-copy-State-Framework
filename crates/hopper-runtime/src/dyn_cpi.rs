@@ -741,6 +741,44 @@ impl<const MAX_ACCTS: usize> PreparedCpi<'_, '_, MAX_ACCTS> {
         // Submission builds new ABI account records, including lengths.
         unsafe { crate::cpi::submit_deduped::<MAX_ACCTS>(&instruction, self.infos, signers) }
     }
+
+    /// Verify a signed intent against this prepared topology and invoke it.
+    ///
+    /// The target program and ordered metas come from this plan, never from
+    /// a separate instruction supplied to the verifier. The payload is the
+    /// same borrowed slice passed to the CPI. After verification, invocation
+    /// still checks live privileges, borrows and delegation. Signer seeds
+    /// remain subject to the runtime's normal signer derivation checks.
+    ///
+    /// The caller must use a trusted verifier and a validated authority
+    /// policy, with an exclusive borrow of its persistent nonce. The nonce
+    /// account cannot be handed off while that exclusive borrow is live.
+    /// Keep the proof bytes immutable, and do not let the verifier perform
+    /// unrelated state changes. The nonce is advanced before dispatch;
+    /// a returned CPI error restores it. A runtime abort rolls back the
+    /// transaction. Propagate errors to preserve the application's atomic
+    /// state transition.
+    #[inline]
+    pub fn invoke_authorized(
+        &self,
+        data: &[u8],
+        signers: &[Signer<'_, '_>],
+        mut authorization: crate::crypto::intent::IntentAuthorization<'_, '_>,
+        verify: impl FnMut(u16, &[u8], &[u8], &[u8]) -> ProgramResult,
+    ) -> ProgramResult {
+        let instruction = InstructionView {
+            program_id: self.program_id,
+            data,
+            accounts: self.metas,
+        };
+        let previous = *authorization.next_nonce;
+        authorization.verify_and_consume(&instruction, verify)?;
+        let result = self.invoke_signed(data, signers);
+        if result.is_err() {
+            *authorization.next_nonce = previous;
+        }
+        result
+    }
 }
 
 #[cfg(test)]

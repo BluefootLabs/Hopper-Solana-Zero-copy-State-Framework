@@ -584,3 +584,187 @@ fn only_the_fixed_system_transfer_is_tested_against_the_lamport_list_alone() {
     .unwrap();
     assert_eq!((from.lamports(), to.lamports()), (90, 30));
 }
+
+#[test]
+fn signed_intent_executes_only_the_prepared_action() {
+    use crate::crypto::intent::{
+        encode_intent, IntentAuthorization, IntentDomain, IntentWindow, RequiredSignature,
+    };
+    use crate::dyn_cpi::{CpiPlan, CpiRole};
+    use crate::instruction::InstructionView;
+
+    const PLAN: CpiPlan<2> =
+        CpiPlan::new([CpiRole::new(0, true, true), CpiRole::new(1, true, false)]);
+    const SWAPPED: CpiPlan<2> =
+        CpiPlan::new([CpiRole::new(1, true, true), CpiRole::new(0, true, false)]);
+    let set = accounts(&[(71, 100, true, true), (72, 20, true, true), (73, 0, false, true)]);
+    let (from, to, authority) = (&set.views[0], &set.views[1], &set.views[2]);
+    let authorizing_program = Address::new_from_array([74; 32]);
+    let domain = IntentDomain {
+        deployment: &[75; 32],
+        authorizing_program: &authorizing_program,
+        authority_account: authority.address(),
+        suite: 7,
+        key_epoch: 1,
+    };
+    let window = IntentWindow { nonce: 0, valid_from_slot: 1, valid_until_slot: 3 };
+    let data = transfer(7);
+    let metas = [
+        InstructionAccount::writable_signer(from.address()),
+        InstructionAccount::writable(to.address()),
+    ];
+    let mut scratch = [0u8; 262];
+    let message = encode_intent(
+        &domain,
+        window,
+        &InstructionView { program_id: &SYSTEM, data: &data, accounts: &metas },
+        &mut scratch,
+    ).unwrap();
+    let requirements = [RequiredSignature {
+        scheme: 1, public_key: &[76; 32], min_signature_len: 64, max_signature_len: 64,
+    }];
+    let signature = [77; 64];
+    let signatures = [&signature[..]];
+    let mut guard = authority.try_borrow_mut().unwrap();
+    let nonce: &mut [u8; 8] = (&mut guard[..]).try_into().unwrap();
+
+    // Even a backend that would accept these test signatures must not
+    // be called for a different target, privilege set, order or payload.
+    let changed_program = Address::new_from_array([78; 32]);
+    const DEMOTED: CpiPlan<2> =
+        CpiPlan::new([CpiRole::new(0, true, false), CpiRole::new(1, true, false)]);
+    for (plan, target, payload) in [
+        (&PLAN, &changed_program, data),
+        (&SWAPPED, &SYSTEM, data),
+        (&DEMOTED, &SYSTEM, data),
+        (&PLAN, &SYSTEM, transfer(8)),
+    ] {
+        assert_eq!(
+            plan.with_bound(target, &set.views, |call| {
+                call.invoke_authorized(
+                    &payload, &[],
+                    IntentAuthorization {
+                        domain: &domain, window, current_slot: 2, next_nonce: nonce,
+                        message, requirements: &requirements, signatures: &signatures,
+                    },
+                    |_, _, _, _| panic!("different action reached verifier"),
+                )
+            }),
+            Err(ProgramError::InvalidInstructionData)
+        );
+        assert_eq!(*nonce, [0; 8]);
+        assert_eq!((from.lamports(), to.lamports()), (100, 20));
+    }
+
+    PLAN.with_bound(&SYSTEM, &set.views, |call| {
+        for refusal in [true, false] {
+            let result = call.invoke_authorized(
+                &data, &[],
+                IntentAuthorization {
+                    domain: &domain, window, current_slot: 2, next_nonce: nonce,
+                    message, requirements: &requirements, signatures: &signatures,
+                },
+                |scheme, key, bytes, sig| {
+                    assert_eq!(scheme, 1);
+                    assert_eq!(key, requirements[0].public_key);
+                    assert_eq!(bytes.as_ptr(), message.as_ptr());
+                    assert_eq!(sig.as_ptr(), signature.as_ptr());
+                    // Exercise dispatch binding, not signature cryptography.
+                    if refusal { Err(ProgramError::MissingRequiredSignature) } else { Ok(()) }
+                },
+            );
+            if refusal {
+                assert_eq!(result, Err(ProgramError::MissingRequiredSignature));
+                assert_eq!(*nonce, [0; 8]);
+                assert_eq!((from.lamports(), to.lamports()), (100, 20));
+            } else {
+                result?;
+            }
+        }
+        assert_eq!(*nonce, 1u64.to_le_bytes());
+        assert_eq!((from.lamports(), to.lamports()), (93, 27));
+        assert_eq!(
+            call.invoke_authorized(
+                &data, &[],
+                IntentAuthorization {
+                    domain: &domain, window, current_slot: 2, next_nonce: nonce,
+                    message, requirements: &requirements, signatures: &signatures,
+                },
+                |_, _, _, _| panic!("replay reached verifier"),
+            ),
+            Err(ProgramError::InvalidInstructionData)
+        );
+        Ok(())
+    }).unwrap();
+    assert_eq!(*nonce, 1u64.to_le_bytes());
+    assert_eq!((from.lamports(), to.lamports()), (93, 27));
+}
+
+#[test]
+fn signed_intent_dispatch_refusal_restores_nonce() {
+    use crate::crypto::intent::{
+        encode_intent, IntentAuthorization, IntentDomain, IntentWindow, RequiredSignature,
+    };
+    use crate::dyn_cpi::{CpiPlan, CpiRole};
+    use crate::instruction::InstructionView;
+    const PLAN: CpiPlan<2> =
+        CpiPlan::new([CpiRole::new(0, true, true), CpiRole::new(1, true, false)]);
+    let set = accounts(&[(81, 100, true, true), (82, 20, false, true), (83, 0, false, true)]);
+    let (from, to, authority) = (&set.views[0], &set.views[1], &set.views[2]);
+    let domain = IntentDomain {
+        deployment: &[84; 32], authorizing_program: &SYSTEM,
+        authority_account: authority.address(), suite: 7, key_epoch: 1,
+    };
+    let window = IntentWindow { nonce: 0, valid_from_slot: 1, valid_until_slot: 3 };
+    let data = transfer(7);
+    let metas = [
+        InstructionAccount::writable_signer(from.address()),
+        InstructionAccount::writable(to.address()),
+    ];
+    let requirements = [RequiredSignature {
+        scheme: 1, public_key: &[85; 32], min_signature_len: 64, max_signature_len: 64,
+    }];
+    let signature = [86; 64];
+    let signatures = [&signature[..]];
+    let mut scratch = [0u8; 262];
+    let message = encode_intent(
+        &domain, window,
+        &InstructionView { program_id: &SYSTEM, data: &data, accounts: &metas },
+        &mut scratch,
+    ).unwrap();
+    let mut guard = authority.try_borrow_mut().unwrap();
+    let nonce: &mut [u8; 8] = (&mut guard[..]).try_into().unwrap();
+
+    PLAN.with_bound(&SYSTEM, &set.views, |call| {
+        // The verifier may run while a live borrow exists, but successful
+        // verification does not entitle a CPI to bypass that borrow.
+        let mut held = None;
+        assert_eq!(
+            call.invoke_authorized(
+                &data, &[],
+                IntentAuthorization {
+                    domain: &domain, window, current_slot: 2, next_nonce: nonce,
+                    message, requirements: &requirements, signatures: &signatures,
+                },
+                |_, _, _, _| {
+                    held = Some(to.try_borrow()?);
+                    Ok(())
+                },
+            ),
+            Err(ProgramError::AccountBorrowFailed)
+        );
+        assert_eq!(*nonce, [0; 8]);
+        assert_eq!((from.lamports(), to.lamports()), (100, 20));
+        drop(held);
+        call.invoke_authorized(
+            &data, &[],
+            IntentAuthorization {
+                domain: &domain, window, current_slot: 2, next_nonce: nonce,
+                message, requirements: &requirements, signatures: &signatures,
+            },
+            |_, _, _, _| Ok(()),
+        )
+    }).unwrap();
+    assert_eq!(*nonce, 1u64.to_le_bytes());
+    assert_eq!((from.lamports(), to.lamports()), (93, 27));
+}
