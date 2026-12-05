@@ -284,3 +284,18 @@ comparison prints CU, ELF size, outer meta counts and instruction-data
 bytes. The indexed format trades role bytes for account-table reuse; these
 counts are not signed transaction sizes. No CU advantage is assumed before
 the fixtures are compiled and measured.
+
+### Compact indexed account records
+
+Build the indexed router with `--features indexed-compact` for one ABI
+account record per distinct selected table slot, instead of per ordered
+role. The two variants consume identical route bytes; the compact
+variant allocates record scratch for at most the account table width.
+Build the venue with `--features wide-scratch,check-alias` for the
+wide intentional-alias workload. Run the ignored
+`compact_indexed_roles_match_full_records_with_intentional_aliases` test
+with `HOPPER_INDEXED_FORWARD_ROUTER_SBF`,
+`HOPPER_INDEXED_COMPACT_ROUTER_SBF`, and
+`HOPPER_WIDE_ALIAS_CALLED_SBF` set to the three corresponding ELF paths.
+The verifier reports both costs and compares full account snapshots;
+the compact path is not presumed faster for mostly distinct roles.

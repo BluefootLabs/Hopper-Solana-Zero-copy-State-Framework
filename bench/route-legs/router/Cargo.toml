@@ -26,6 +26,7 @@ context-plan-indices = ["context-plan"]
 wide-scratch = []
 wide-forward = ["wide-scratch"]
 indexed-forward = ["wide-scratch"]
+indexed-compact = ["indexed-forward"]
 
 [dependencies]
 hopper = { workspace = true }

@@ -518,3 +518,73 @@ fn indexed_routes_check_signer_downgrades_and_reject_malformed_role_streams() {
     assert!(result.raw_result.is_err());
     assert_eq!(result.resulting_accounts, accounts);
 }
+
+// A large ordered role list selects just three account table slots. The
+// venue checks that role two aliases the writable tally at role zero,
+// that the alias shares borrow state, and that role one is a signer.
+fn alias_dense_indexed_route(width: u8) -> (Instruction, Vec<(Pubkey, Account)>) {
+    assert!(width >= 4);
+    let (mut ix, accounts) = indexed_route(1, 3);
+    let tally = ix.data[4];
+    let authority = ix.data[6];
+    let filler = ix.data[8];
+    let mut data = vec![1, width, width, 9];
+    data.extend_from_slice(&[tally, 1, authority, 2, tally, 1]);
+    for role in 3..width {
+        data.extend_from_slice(if role % 2 == 0 { &[filler, 0] } else { &[tally, 1] });
+    }
+    data.extend_from_slice(&1u64.to_le_bytes());
+    data.push(1);
+    ix.data = data;
+    (ix, accounts)
+}
+
+#[test]
+#[ignore = "requires HOPPER_INDEXED_FORWARD_ROUTER_SBF, HOPPER_INDEXED_COMPACT_ROUTER_SBF and HOPPER_WIDE_ALIAS_CALLED_SBF"]
+fn compact_indexed_roles_match_full_records_with_intentional_aliases() {
+    let called = read("HOPPER_WIDE_ALIAS_CALLED_SBF");
+    let load = |name| {
+        let elf = read(name);
+        let mut svm = Mollusk::default();
+        svm.compute_budget.compute_unit_limit = 1_400_000;
+        svm.add_program_with_loader_and_elf(&ROUTER, &LOADER_V3, &elf);
+        svm.add_program_with_loader_and_elf(&CALLED, &LOADER_V3, &called);
+        println!("{name}: {} ELF bytes", elf.len());
+        svm
+    };
+    let full = load("HOPPER_INDEXED_FORWARD_ROUTER_SBF");
+    let compact = load("HOPPER_INDEXED_COMPACT_ROUTER_SBF");
+    for width in [8, 32, 64, 96] {
+        let (ix, accounts) = alias_dense_indexed_route(width);
+        let a = full.process_instruction(&ix, &accounts);
+        let b = compact.process_instruction(&ix, &accounts);
+        assert_eq!(a.raw_result, Ok(()), "full {width}");
+        assert_eq!(b.raw_result, a.raw_result, "compact {width}");
+        let mut expected = accounts.clone();
+        expected.iter_mut().find(|(key, _)| *key == Pubkey::new_from_array([0x10; 32]))
+            .unwrap().1.data = 1u64.to_le_bytes().to_vec();
+        assert_eq!(a.resulting_accounts, expected);
+        assert_eq!(b.resulting_accounts, expected);
+        println!(
+            "{width} roles, three slots: full {} CU, compact {} CU, {} fewer ABI record bytes",
+            a.compute_units_consumed, b.compute_units_consumed, (usize::from(width) - 3) * 56,
+        );
+
+        // Refuse late invalid roles, not just the first occurrence.
+        for invalid in [4, u8::MAX] {
+            let mut bad = ix.clone();
+            let last_role = 4 + 2 * (usize::from(width) - 1);
+            if invalid == 4 {
+                bad.data[last_role + 1] = invalid;
+            } else {
+                bad.data[last_role] = invalid;
+            }
+            let a = full.process_instruction(&bad, &accounts);
+            let b = compact.process_instruction(&bad, &accounts);
+            assert!(a.raw_result.is_err());
+            assert_eq!(b.raw_result, a.raw_result);
+            assert_eq!(a.resulting_accounts, accounts);
+            assert_eq!(b.resulting_accounts, accounts);
+        }
+    }
+}

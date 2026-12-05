@@ -209,7 +209,11 @@ pub fn process_instruction<'info>(
     data: &[u8],
 ) -> ProgramResult {
     use core::mem::MaybeUninit;
-    use hopper::cpi::{forward_indexed_in, CpiAccount, InstructionAccount};
+    #[cfg(feature = "indexed-compact")]
+    use hopper::cpi::forward_indexed_compact_in as forward_indexed_in;
+    #[cfg(not(feature = "indexed-compact"))]
+    use hopper::cpi::forward_indexed_in;
+    use hopper::cpi::{CpiAccount, InstructionAccount};
 
     let (called, table) = accounts
         .split_first()
@@ -219,7 +223,11 @@ pub fn process_instruction<'info>(
     };
     let capacity = usize::from(*capacity);
     let mut metas = alloc::vec![MaybeUninit::<InstructionAccount<'info>>::uninit(); capacity];
-    let mut records = alloc::vec![MaybeUninit::<CpiAccount<'info>>::uninit(); capacity];
+    #[cfg(feature = "indexed-compact")]
+    let record_capacity = core::cmp::min(capacity, table.len());
+    #[cfg(not(feature = "indexed-compact"))]
+    let record_capacity = capacity;
+    let mut records = alloc::vec![MaybeUninit::<CpiAccount<'info>>::uninit(); record_capacity];
     let mut data = rest;
     for _ in 0..*legs {
         let [width, len, rest @ ..] = data else {
