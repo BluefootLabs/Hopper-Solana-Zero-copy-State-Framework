@@ -1255,9 +1255,9 @@ pub fn append(ctx: Ctx<Write>, page: u16, body: &[u8]) -> Result<u64, ProgramErr
 
 The fixtures in `bench/typed-calls` send each form from one compiled
 program to another and check what arrived. The generated `Title` call
-costs 1,587 CU for the whole instruction with an empty name, and 1,602
-with the same bytes written by hand. `Append` with 64 bytes costs 1,935
-and 1,945.
+costs 1,563 CU for the whole instruction with an empty name, and 1,578
+with the same bytes written by hand. `Append` with 64 bytes costs 1,911
+and 1,921.
 
 ### Calling a program written with Anchor
 

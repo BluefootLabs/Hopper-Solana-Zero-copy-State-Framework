@@ -417,7 +417,7 @@ written by hand cost 325.
 `id` is the address your program calls the desk at.
 `Program<'info, desk::Id>` admits only that program's account, and `invoke`
 calls only that address. An account your program holds goes into the call
-through `lend` or `lend_mut`. The round trip above costs 1,609 compute units.
+through `lend` or `lend_mut`. The round trip above costs 1,580 compute units.
 [The tests](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/verifier/tests/typed_calls_sbf.rs)
 run it between two compiled programs.
 
