@@ -119,6 +119,18 @@ fn compile_fail_one_of() {
 }
 
 #[test]
+fn compile_fail_account_groups() {
+    install_sol_callback_check_cfg();
+    let t = trybuild::TestCases::new();
+    t.compile_fail("tests/compile_fail/account_group_writing_field_needs_mut.rs");
+    t.compile_fail("tests/compile_fail/account_group_choice_that_writes_needs_mut.rs");
+    t.compile_fail("tests/compile_fail/account_group_rule_belongs_on_the_context.rs");
+    t.compile_fail("tests/compile_fail/account_group_field_after_groups.rs");
+    t.compile_fail("tests/compile_fail/account_group_in_turn_takes_what_is_left.rs");
+    t.compile_fail("tests/compile_fail/account_group_rest_leaves_no_remaining.rs");
+}
+
+#[test]
 fn compile_fail_dynamic_tails() {
     install_sol_callback_check_cfg();
     let t = trybuild::TestCases::new();

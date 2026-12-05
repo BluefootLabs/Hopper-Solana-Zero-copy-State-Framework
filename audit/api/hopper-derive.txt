@@ -1,6 +1,7 @@
 # Public API of hopper-derive, rendered from rustdoc JSON by
 # scripts/api-lock.py with default features. Do not edit by hand: run the
 # script. A line that changes or disappears is a breaking change.
+proc_macro #[derive(hopper_derive::AccountGroup)] helpers(account)
 proc_macro #[derive(hopper_derive::Accounts)] helpers(account, accounts, signer, instruction, validate, composite)
 proc_macro #[derive(hopper_derive::HopperInitSpace)]
 proc_macro #[derive(hopper_derive::OneOf)]

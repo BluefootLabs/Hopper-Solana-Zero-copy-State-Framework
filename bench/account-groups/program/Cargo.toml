@@ -1,0 +1,24 @@
+[package]
+name = "hopper-account-groups-fixture"
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "A press paying its authors: one royalty run that takes however many titles it is handed, next to the same run with three titles as an array, as six fields, and walked by hand."
+
+# `lib` next to `cdylib` so the crate's own tests can call the builders
+# `#[program]` writes into `press::ix`.
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+hopper = { workspace = true, features = ["proc-macros"] }
+
+[dev-dependencies]
+hopper-test = { path = "../../../crates/hopper-test" }
+solana-account = "=4.3.1"
+solana-instruction = "=3.4.0"
+solana-pubkey = "=4.2.1"
+
+[lints]
+workspace = true

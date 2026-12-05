@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: `Title.payee` binds as one of the account types its `OneOf` declares, and one of them takes the account for writing (a `StateMut` variant): declare the field `#[account(mut)]`
+  --> tests/compile_fail/account_group_choice_that_writes_needs_mut.rs:20:10
+   |
+20 | #[derive(AccountGroup)]
+   |          ^^^^^^^^^^^^ evaluation of `<Title<'info> as hopper::prelude::AccountGroup<'info>>::bind_group::_` failed here

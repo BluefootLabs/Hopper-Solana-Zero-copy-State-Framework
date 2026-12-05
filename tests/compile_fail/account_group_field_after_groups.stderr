@@ -1,0 +1,5 @@
+error: `publisher` is declared after the account groups in `titles`. Groups are bound from the accounts after the context's own, so they are its last fields
+  --> tests/compile_fail/account_group_field_after_groups.rs:16:9
+   |
+16 |     pub publisher: Signer<'info>,
+   |         ^^^^^^^^^

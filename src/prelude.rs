@@ -6,11 +6,11 @@
 //! `hopper::systems::*` or explicit modules such as `hopper::segment`.
 
 pub use crate::account::{
-    Account, AccountChoice, ExplainExternal, ExternalAccount, ExternalBytes, ExternalChecked,
-    ExternalExplainSink, ExternalLens, ExternalLensValue, ExternalProof, ExternalResolve,
-    ExternalZeroCopy, InitAccount, Interface, InterfaceAccount, InterfaceAccountLayout,
-    InterfaceAccountResolve, InterfaceSpec, OneOf, Program, ProgramId, Signer, State, StateMut,
-    System, SystemAccount, SystemId, UncheckedAccount,
+    Account, AccountChoice, AccountGroup, ExplainExternal, ExternalAccount, ExternalBytes,
+    ExternalChecked, ExternalExplainSink, ExternalLens, ExternalLensValue, ExternalProof,
+    ExternalResolve, ExternalZeroCopy, GroupKeys, InTurn, InitAccount, Interface, InterfaceAccount,
+    InterfaceAccountLayout, InterfaceAccountResolve, InterfaceSpec, OneOf, Program, ProgramId,
+    Rest, RestKeys, Signer, State, StateMut, System, SystemAccount, SystemId, UncheckedAccount,
 };
 pub use crate::account::{AssociatedTokenId, Token2022Id, TokenId, TokenPrograms};
 pub use crate::context::Context;
@@ -282,5 +282,6 @@ pub use hopper_runtime::{
 
 #[cfg(feature = "proc-macros")]
 pub use crate::{
-    account, accounts, args, error_code, event, program, Accounts, HopperInitSpace, OneOf,
+    account, accounts, args, error_code, event, program, AccountGroup, Accounts, HopperInitSpace,
+    OneOf,
 };

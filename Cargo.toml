@@ -93,6 +93,7 @@ members = [
     "bench/argument-forms/program",
     "bench/held-growth/program",
     "bench/one-of/program",
+    "bench/account-groups/program",
     "bench/borrowed-slices/program",
     "bench/record-borrows/program",
     "bench/function-lab/program",

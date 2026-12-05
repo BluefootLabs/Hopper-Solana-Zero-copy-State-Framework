@@ -7,6 +7,7 @@
 //! disagree. A field whose address is a derived one also gets a
 //! `find_<field>` function that evaluates the context's own seed list.
 
+use super::groups::{self, GroupField};
 use super::{
     classify_wrapper, composite_spec_ty, field_choice, option_inner_type, token_creation,
     AccountAttr, ContextField, InstructionArgDecl, SyntheticFieldRole, TokenCreation, WrapperKind,
@@ -345,11 +346,13 @@ fn finder(
 }
 
 /// The `<Context>Keys` struct, its `IxKeys` implementation and its finders.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn generate(
     name: &Ident,
     vis: &syn::Visibility,
     generics: &syn::Generics,
     fields: &[ContextField],
+    group_fields: &[GroupField],
     arguments: &[InstructionArgDecl],
     offsets: &[TokenStream],
     count: &TokenStream,
@@ -491,6 +494,14 @@ pub(super) fn generate(
         }
     }
 
+    // The account groups come after the context's own accounts, a field
+    // of keys for each group field. Nothing is added when there are none.
+    let group_keys = groups::key_items(group_fields, count)?;
+    declarations.extend(group_keys.declarations);
+    let group_metas = group_keys.metas;
+    let group_count = group_keys.count;
+    let group_count_fn = group_keys.count_fn;
+
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
     let doc = format!(
         "The addresses an instruction with the accounts of [`{name}`] is built from.\n\n\
@@ -514,7 +525,9 @@ pub(super) fn generate(
         }
 
         impl ::hopper::__runtime::ix::IxKeys for #keys_ty {
-            const COUNT: usize = #count;
+            const COUNT: usize = #count #group_count;
+
+            #group_count_fn
 
             #[inline]
             fn metas(
@@ -524,6 +537,7 @@ pub(super) fn generate(
             ) {
                 let _ = program_id;
                 #( #metas )*
+                #group_metas
             }
         }
 

@@ -16,7 +16,7 @@ struct Arm<'a> {
 }
 
 /// `tokens` with every use of the lifetime `from` written `'static`.
-fn with_static(tokens: TokenStream, from: &Lifetime) -> TokenStream {
+pub(crate) fn with_static(tokens: TokenStream, from: &Lifetime) -> TokenStream {
     let mut out = Vec::new();
     let mut after_tick = false;
     for token in tokens {

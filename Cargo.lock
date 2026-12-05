@@ -2165,6 +2165,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "hopper-account-groups-fixture"
+version = "0.0.0"
+dependencies = [
+ "hopper-lang",
+ "hopper-test",
+ "solana-account 4.3.1",
+ "solana-instruction",
+ "solana-pubkey 4.2.1",
+]
+
+[[package]]
 name = "hopper-account-observation"
 version = "0.1.0"
 dependencies = [

@@ -13,6 +13,7 @@ use proc_macro2::TokenStream;
 mod address_recipes;
 mod alias_plan;
 mod cpi_slots;
+mod groups;
 mod ix_keys;
 use quote::{format_ident, quote, quote_spanned, ToTokens};
 use syn::{
@@ -452,6 +453,9 @@ struct AccountsBindingFragments {
     field_decl: TokenStream,
     init_stmt: TokenStream,
     bound_field: TokenStream,
+    /// What runs once the bound context is built. Empty unless a group
+    /// field is a `Rest`.
+    fill_stmt: TokenStream,
 }
 
 /// A single `name: Type` binding inside a struct-level
@@ -926,10 +930,53 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     };
 
     let mut ctx_fields = Vec::new();
+    // The account groups the context takes after its own accounts: fields
+    // typed `[G; N]`, `Rest<G, MAX>` or `InTurn<'info, G, MAX>`. They are
+    // not account slots, so they never enter `ctx_fields`.
+    let mut group_fields: Vec<groups::GroupField> = Vec::new();
     for (i, field) in fields.iter_mut().enumerate() {
         let field_name = field.ident.as_ref().unwrap().clone();
         let field_ty = field.ty.clone();
         reject_reference_wrapped_account(&field_name, &field_ty)?;
+        if let Some(group) = groups::classify(&field_name, &field_ty)? {
+            if let Some(attr) = field.attrs.iter().find(|attr| {
+                attr.path().is_ident("account")
+                    || attr.path().is_ident("signer")
+                    || attr.path().is_ident("composite")
+            }) {
+                return Err(syn::Error::new_spanned(
+                    attr,
+                    format!(
+                        "`{field_name}` is a field of account groups. What an account of a \
+                         group has to be is declared on the group: put `#[account(..)]` on the \
+                         fields of the struct that derives `AccountGroup`"
+                    ),
+                ));
+            }
+            if let Some(rest) = group_fields.iter().find(|group| group.takes_the_rest()) {
+                return Err(syn::Error::new_spanned(
+                    &field_name,
+                    format!(
+                        "`{}` takes every account the transaction has left, so `{field_name}` \
+                         cannot come after it. Declare `{}` last",
+                        rest.name, rest.name
+                    ),
+                ));
+            }
+            group_fields.push(group);
+            continue;
+        }
+        if let Some(first) = group_fields.first() {
+            return Err(syn::Error::new_spanned(
+                &field_name,
+                format!(
+                    "`{field_name}` is declared after the account groups in `{}`. Groups are \
+                     bound from the accounts after the context's own, so they are its last \
+                     fields",
+                    first.name
+                ),
+            ));
+        }
         let mut attr = parse_account_attr(&field.attrs)?;
         if let Some((namespace, id)) = attr.indexed_page.take() {
             if attr.seeds.is_some()
@@ -1163,13 +1210,62 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         });
     }
 
-    let accounts_binding = accounts_binding_fragments(name, &input.generics, &ctx_fields);
+    let has_groups = !group_fields.is_empty();
+    if let Some(first) = group_fields.first() {
+        if let Some(cf) = ctx_fields.iter().find(|cf| cf.attr.composite) {
+            return Err(syn::Error::new_spanned(
+                &cf.name,
+                format!(
+                    "a context with account groups (`{}`) does not also nest a context: the \
+                     groups are found after the context's own accounts, and a nested context \
+                     is bound at an offset fixed when the program compiles. Declare the \
+                     accounts of `{}` here",
+                    first.name, cf.name
+                ),
+            ));
+        }
+        if context_options.strict_writes || context_options.lamports.is_some() {
+            return Err(syn::Error::new_spanned(
+                &first.name,
+                format!(
+                    "`strict_writes` and `lamports(..)` declare what may be written account \
+                     by account, and the accounts of `{}` are not known until the transaction \
+                     arrives. A context with account groups leaves both out",
+                    first.name
+                ),
+            ));
+        }
+    }
+
+    let accounts_binding =
+        accounts_binding_fragments(name, &input.generics, &ctx_fields, &group_fields);
     let accounts_field_decl = accounts_binding.field_decl;
     let accounts_init_stmt = accounts_binding.init_stmt;
     let accounts_bound_field = accounts_binding.bound_field;
+    // A `Rest` binds its groups after the bound context is built, into the
+    // field it is. Empty for every other context, which is then written as
+    // it always was.
+    let accounts_fill_stmt = accounts_binding.fill_stmt;
+    let accounts_bound_mut = if accounts_fill_stmt.is_empty() {
+        TokenStream::new()
+    } else {
+        quote! { mut }
+    };
     // Whether the bound context carries the typed accounts: every declared
     // field a wrapper. A choice field binds its variant there.
     let binds_typed_accounts = !accounts_init_stmt.is_empty();
+    if let (false, Some(first)) = (binds_typed_accounts, group_fields.first()) {
+        return Err(syn::Error::new_spanned(
+            &first.name,
+            format!(
+                "the groups of `{}` are bound into `ctx.accounts`, which a context has when \
+                 every account it declares is an account wrapper (`Signer<'info>`, \
+                 `StateMut<'info, T>`, `UncheckedAccount<'info>` and the rest) and its only \
+                 parameters are lifetimes",
+                first.name
+            ),
+        ));
+    }
 
     // ── Flattened slot offsets (composite / nested contexts) ──────────
     //
@@ -1195,11 +1291,19 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     // program-id filler. Only the trailing run can be omitted, because a
     // missing middle slot would shift every later binding; the required
     // count below is what `bind` and `validate` demand.
-    let trailing_optional_count: usize = ctx_fields
-        .iter()
-        .rev()
-        .take_while(|cf| option_inner_type(&cf.ty).is_some())
-        .count();
+    let trailing_optional_count: usize = if has_groups {
+        // The groups are read from where the context's own accounts end,
+        // so every one of those is passed. An optional account that is
+        // absent is the program's own id, as it is in the middle of any
+        // context.
+        0
+    } else {
+        ctx_fields
+            .iter()
+            .rev()
+            .take_while(|cf| option_inner_type(&cf.ty).is_some())
+            .count()
+    };
 
     let (local_offsets, account_count_expr): (Vec<TokenStream>, TokenStream) = if !has_composite {
         let offsets = ctx_fields
@@ -1245,6 +1349,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         vis,
         &input.generics,
         &ctx_fields,
+        &group_fields,
         &instruction_args,
         &local_offsets,
         &account_count_expr,
@@ -7635,6 +7740,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         .iter()
         .any(|cf| !cf.attr.composite && field_choice(&cf.ty).is_some());
     let embeddable = !has_composite
+        && !has_groups
         && !has_held_field
         && !has_choice_field
         && !has_instruction_args
@@ -7703,6 +7809,47 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             const _: () = ::core::assert!(#inner_spec::__HOPPER_EMBEDDABLE, #msg);
         });
     }
+
+    // What the account groups add. Each fragment is empty, or the tokens a
+    // context without groups always had, when there are none.
+    let group_room_expr: TokenStream = if has_groups {
+        groups::room(&group_fields)
+    } else {
+        quote! { 0usize }
+    };
+    let group_required_term: TokenStream = if has_groups {
+        let required = groups::required(&group_fields);
+        quote! { + (#required) }
+    } else {
+        TokenStream::new()
+    };
+    let groups_take_the_rest = group_fields.iter().any(|group| group.takes_the_rest());
+    // Read inside the bound context's own `impl`, where `Self` is the
+    // bound type and the room is the declared context's.
+    let remaining_from_expr: TokenStream = if has_groups {
+        quote! { #name::ACCOUNT_ROOM }
+    } else {
+        account_count_expr.clone()
+    };
+    let top_validate_body: TokenStream = if has_groups {
+        let writable: Vec<TokenStream> = ctx_fields
+            .iter()
+            .filter(|field| field.synthetic.is_none() && ix_keys::leaf_privileges(field).0)
+            .map(|field| {
+                let idx = field.index;
+                quote! { ctx.account(#idx)? }
+            })
+            .collect();
+        let group_checks =
+            groups::validate_stmts(&group_fields, &quote! { Self::ACCOUNT_COUNT }, &writable);
+        quote! {
+            Self::__hopper_validate_sited::<0>(ctx #top_arg_name_fragment)?;
+            #group_checks
+            ::core::result::Result::Ok(())
+        }
+    } else {
+        quote! { Self::__hopper_validate_sited::<0>(ctx #top_arg_name_fragment) }
+    };
 
     // The top-level validate/bind surface. Composite-free contexts expose
     // a base-parametric `validate_at` / `bind_at` (real logic) plus zero-cost
@@ -7943,7 +8090,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 ctx: &::hopper::prelude::Context<'_>
                 #top_arg_param_fragment
             ) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
-                Self::__hopper_validate_sited::<0>(ctx #top_arg_name_fragment)
+                #top_validate_body
             }
 
             /// The checks `validate` runs, as one copy for each place that
@@ -8003,13 +8150,14 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 #( #bumps_gather_stmts )*
                 #held_creation_stmt
                 #accounts_init_stmt
-                let __hopper_bound = #bound_name {
+                let #accounts_bound_mut __hopper_bound = #bound_name {
                     ctx,
                     #accounts_bound_field
                     #lamport_gate_bound_field
                     #cell_selectors_bound_field
                     bumps: __hopper_bumps,
                 };
+                #accounts_fill_stmt
                 #(#auto_lifecycle_stmts)*
                 #user_validate_call
                 Ok(__hopper_bound)
@@ -8098,7 +8246,23 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             /// trailing run of `Option<W>` fields, which bind `None` when
             /// they are not passed at all (or carry the program-id filler).
             pub const REQUIRED_ACCOUNT_COUNT: usize =
-                (#account_count_expr) - #trailing_optional_count;
+                (#account_count_expr) - #trailing_optional_count #group_required_term;
+
+            /// The most accounts the context's account groups take: each
+            /// `[G; N]` field in full, and a `Rest<G, MAX>` or an
+            /// `InTurn<'info, G, MAX>` at its bound. `0` for a context
+            /// without groups.
+            pub const GROUP_ROOM: usize = #group_room_expr;
+
+            /// The most accounts the context itself takes: its own and its
+            /// groups'. A handler's remaining accounts come after these.
+            pub const ACCOUNT_ROOM: usize = Self::ACCOUNT_COUNT + Self::GROUP_ROOM;
+
+            /// Whether a `Rest<..>` or `InTurn<..>` field takes every
+            /// account after the context's own, which leaves a handler no
+            /// remaining accounts.
+            #[doc(hidden)]
+            pub const __HOPPER_GROUPS_TAKE_THE_REST: bool = #groups_take_the_rest;
             pub const RECEIPT_EXPECTED: bool = #receipt_expected;
             pub const MUTABLE_ACCOUNT_COUNT: usize = #mutable_account_count;
 
@@ -8426,33 +8590,33 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             #vis fn remaining_accounts(
                 &self,
             ) -> ::hopper::hopper_runtime::remaining::RemainingAccounts<'_> {
-                self.ctx.remaining_accounts_strict(#account_count_expr)
+                self.ctx.remaining_accounts_strict(#remaining_from_expr)
             }
 
             #[inline(always)]
             #vis fn remaining_accounts_passthrough(
                 &self,
             ) -> ::hopper::hopper_runtime::remaining::RemainingAccounts<'_> {
-                self.ctx.remaining_accounts_passthrough(#account_count_expr)
+                self.ctx.remaining_accounts_passthrough(#remaining_from_expr)
             }
 
             #[inline(always)]
             #vis fn remaining_typed(
                 &self,
             ) -> ::hopper::hopper_runtime::remaining::RemainingTyped<'_> {
-                self.ctx.remaining_accounts_typed(#account_count_expr)
+                self.ctx.remaining_accounts_typed(#remaining_from_expr)
             }
 
             #[inline(always)]
             #vis fn remaining_lazy(
                 &self,
             ) -> ::hopper::hopper_runtime::remaining::RemainingLazy<'_> {
-                self.ctx.remaining_accounts_lazy(#account_count_expr)
+                self.ctx.remaining_accounts_lazy(#remaining_from_expr)
             }
 
             #[inline(always)]
             #vis fn remaining_accounts_raw(&self) -> &[::hopper::prelude::AccountView<'_>] {
-                self.ctx.remaining_accounts(#account_count_expr)
+                self.ctx.remaining_accounts(#remaining_from_expr)
             }
 
             #cpi_slot_bound_items
@@ -11059,6 +11223,7 @@ fn accounts_binding_fragments(
     name: &Ident,
     generics: &syn::Generics,
     ctx_fields: &[ContextField],
+    group_fields: &[groups::GroupField],
 ) -> AccountsBindingFragments {
     let has_only_lifetime_generics = generics
         .params
@@ -11078,11 +11243,15 @@ fn accounts_binding_fragments(
         .iter()
         .all(|field| classify_wrapper(&field.ty).is_some());
 
-    if user_fields.is_empty() || !has_only_lifetime_generics || !all_fields_are_wrappers {
+    if (user_fields.is_empty() && group_fields.is_empty())
+        || !has_only_lifetime_generics
+        || !all_fields_are_wrappers
+    {
         return AccountsBindingFragments {
             field_decl: TokenStream::new(),
             init_stmt: TokenStream::new(),
             bound_field: TokenStream::new(),
+            fill_stmt: TokenStream::new(),
         };
     }
 
@@ -11132,14 +11301,44 @@ fn accounts_binding_fragments(
         quote! { #field_name: #expr }
     });
 
-    AccountsBindingFragments {
-        field_decl: quote! { pub accounts: #accounts_ty, },
-        init_stmt: quote! {
+    let init_stmt = if group_fields.is_empty() {
+        quote! {
             let __hopper_accounts: #accounts_ty = #name {
                 #(#field_inits),*
             };
-        },
+        }
+    } else {
+        // The groups are bound after the context's own fields, in the
+        // order they are declared, from the accounts after the context's
+        // own. A field that fails lets go of everything bound before it.
+        let writable: Vec<TokenStream> = user_fields
+            .iter()
+            .filter(|field| ix_keys::leaf_privileges(field).0)
+            .map(|field| {
+                let idx = field.index;
+                quote! { ctx.account(__HOPPER_BASE + #idx)? }
+            })
+            .collect();
+        let group_accounts = groups::accounts_stmts(
+            group_fields,
+            &quote! { __HOPPER_BASE + Self::ACCOUNT_COUNT },
+            &writable,
+        );
+        let group_inits = group_fields.iter().map(groups::field_init);
+        quote! {
+            #group_accounts
+            let __hopper_accounts: #accounts_ty = #name {
+                #(#field_inits,)*
+                #(#group_inits),*
+            };
+        }
+    };
+
+    AccountsBindingFragments {
+        field_decl: quote! { pub accounts: #accounts_ty, },
+        init_stmt,
         bound_field: quote! { accounts: __hopper_accounts, },
+        fill_stmt: groups::fill_stmts(group_fields),
     }
 }
 
