@@ -503,10 +503,16 @@ pub trait DefaultLayoutIndex {
 }
 impl<T> DefaultLayoutIndex for T {}
 
+/// What a context hands each of its address recipes to: the recipe, the
+/// accounts it names, and the bytes of the constant seeds it names by their
+/// place.
+#[doc(hidden)]
+pub type AddressRecipeSink<'a> = dyn FnMut(&'static str, &[&str], &[&[u8]]) + 'a;
+
 /// Fallback for manually implemented context specifications without client PDA recipes.
 #[doc(hidden)]
 pub trait DefaultAddressRecipes {
-    fn __hopper_visit_address_recipes(_: &mut dyn FnMut(&'static str, &[&str])) {}
+    fn __hopper_visit_address_recipes(_: &mut AddressRecipeSink<'_>) {}
 }
 impl<T> DefaultAddressRecipes for T {}
 
@@ -2407,6 +2413,11 @@ pub enum SeedPart<'a> {
     /// A byte-string literal (`b"vault"` / `"vault"`). Carries the inner text;
     /// generators encode it as UTF-8 bytes.
     Literal(&'a str),
+    /// Bytes written in hexadecimal (`0x626561636f6e`). No program source
+    /// spells a seed this way. A tool that has read a constant's value
+    /// writes it so, and a generator derives from it. Carries the digits,
+    /// two for each byte; [`seed_hex_bytes`] reads them.
+    Bytes(&'a str),
     /// A reference to one of the instruction's accounts
     /// (`authority`, `authority.key()`, `authority.as_ref()`). Carries the
     /// account name; generators use that account's address bytes.
@@ -2450,6 +2461,7 @@ fn is_seed_const_ident(s: &str) -> bool {
 /// Recognizes the seed spellings Hopper and Anchor programs use in practice:
 ///
 /// - `b"vault"` / `"vault"` -> [`SeedPart::Literal`]
+/// - `0x7661756c74`, one to thirty-two bytes -> [`SeedPart::Bytes`]
 /// - `authority`, `authority.key()`, `authority.as_ref()`,
 ///   `authority.key().as_ref()` -> [`SeedPart::Account`]
 /// - `nonce.to_le_bytes()`, `nonce.to_be_bytes()` (optionally `.as_ref()`) ->
@@ -2465,6 +2477,19 @@ pub fn classify_seed(seed: &str) -> SeedPart<'_> {
     }
     if let Some(inner) = s.strip_prefix('"').and_then(|r| r.strip_suffix('"')) {
         return SeedPart::Literal(inner);
+    }
+
+    // Bytes already read out of the program. A seed is at most 32 bytes.
+    if let Some(digits) = s.strip_prefix("0x") {
+        let whole = !digits.is_empty()
+            && digits.len() % 2 == 0
+            && digits.len() <= 64
+            && digits.bytes().all(|b| b.is_ascii_hexdigit());
+        return if whole {
+            SeedPart::Bytes(digits)
+        } else {
+            SeedPart::Unknown(s)
+        };
     }
 
     // Strip a trailing byte-view wrapper.
@@ -2504,6 +2529,26 @@ pub fn classify_seed(seed: &str) -> SeedPart<'_> {
     } else {
         SeedPart::Unknown(s)
     }
+}
+
+/// The bytes a [`SeedPart::Bytes`] carries.
+///
+/// [`classify_seed`] only returns digits that are hexadecimal and even in
+/// number. Any other character reads as zero and a last odd digit is left
+/// out.
+pub fn seed_hex_bytes(digits: &str) -> impl Iterator<Item = u8> + '_ {
+    fn nibble(digit: u8) -> u8 {
+        match digit {
+            b'0'..=b'9' => digit - b'0',
+            b'a'..=b'f' => digit - b'a' + 10,
+            b'A'..=b'F' => digit - b'A' + 10,
+            _ => 0,
+        }
+    }
+    digits
+        .as_bytes()
+        .chunks_exact(2)
+        .map(|pair| (nibble(pair[0]) << 4) | nibble(pair[1]))
 }
 
 /// Semantic effect an instruction has on accounts or emitted artifacts.
@@ -6775,6 +6820,31 @@ mod tests {
             SeedPart::Unknown(_)
         ));
         assert!(matches!(classify_seed("1 + 2"), SeedPart::Unknown(_)));
+    }
+
+    #[test]
+    fn classify_seed_reads_bytes_written_in_hexadecimal() {
+        assert_eq!(
+            classify_seed("0x626561636f6e"),
+            SeedPart::Bytes("626561636f6e")
+        );
+        assert!(seed_hex_bytes("626561636f6e").eq(b"beacon".iter().copied()));
+        assert!(seed_hex_bytes("00fF7f").eq([0x00, 0xff, 0x7f].iter().copied()));
+
+        // Thirty-two bytes is the longest seed there is.
+        let longest = "0x0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20";
+        assert!(matches!(classify_seed(longest), SeedPart::Bytes(_)));
+        assert_eq!(seed_hex_bytes(&longest[2..]).count(), 32);
+
+        // No digits, half a byte, a letter past f, thirty-three bytes.
+        for text in [
+            "0x",
+            "0x6",
+            "0x6g",
+            "0x000000000000000000000000000000000000000000000000000000000000000000",
+        ] {
+            assert_eq!(classify_seed(text), SeedPart::Unknown(text));
+        }
     }
 
     #[test]

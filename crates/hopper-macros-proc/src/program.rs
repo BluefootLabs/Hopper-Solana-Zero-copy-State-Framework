@@ -852,8 +852,13 @@ pub(crate) fn expand_program(
         let fn_name_str = fn_name.to_string();
         let accounts_arr_ident = format_ident!("__HOPPER_IX_{}_ACCOUNTS", fn_name);
         address_visitors.push(quote! {
-            #spec::__hopper_visit_address_recipes(&mut |recipe, roles| {
-                if roles.iter().all(|role| #accounts_arr_ident.iter().filter(|a| a.name == *role).count() == 1) {
+            #spec::__hopper_visit_address_recipes(&mut |recipe, roles, constants| {
+                let resolved = if roles.iter().all(|role| #accounts_arr_ident.iter().filter(|a| a.name == *role).count() == 1) {
+                    resolve(recipe, constants)
+                } else {
+                    None
+                };
+                if let Some(recipe) = resolved {
                     emit(#fn_name_str, recipe);
                 }
             });
@@ -1092,9 +1097,37 @@ pub(crate) fn expand_program(
         #[cfg(test)]
         #[doc(hidden)]
         pub fn __hopper_visit_address_recipes(emit: &mut dyn FnMut(&'static str, &'static str)) {
+            extern crate std;
             #[allow(unused_imports)]
             use ::hopper::hopper_schema::DefaultAddressRecipes as _;
             let _ = &emit;
+            // A recipe names a constant seed by its place. Its bytes are
+            // written in here, where the constant has a value. A seed
+            // longer than an address can hold derives nothing, and its
+            // recipe is left out.
+            let resolve = |recipe: &'static str, constants: &[&[u8]]| -> Option<&'static str> {
+                if constants.is_empty() {
+                    return Some(recipe);
+                }
+                let mut text = std::string::String::from(recipe);
+                for (place, bytes) in constants.iter().enumerate() {
+                    if bytes.len() > 32 {
+                        return None;
+                    }
+                    let list = bytes
+                        .iter()
+                        .map(|byte| std::format!("{byte}"))
+                        .collect::<std::vec::Vec<_>>()
+                        .join(",");
+                    text = text.replace(
+                        &std::format!("{{\"constant\":{place}}}"),
+                        &std::format!("{{\"bytes\":[{list}]}}"),
+                    );
+                }
+                let kept: &'static str = std::boxed::Box::leak(text.into_boxed_str());
+                Some(kept)
+            };
+            let _ = &resolve;
             #(#address_visitors)*
         }
     });

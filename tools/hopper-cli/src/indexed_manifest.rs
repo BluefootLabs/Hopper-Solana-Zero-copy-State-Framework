@@ -213,6 +213,17 @@ impl ManifestDocument {
         document.to_string()
     }
 
+    /// The program as the generators that read seed text should see it:
+    /// a constant seed, which the text names and the address recipes
+    /// resolve, is written out as its bytes. The TypeScript clients read
+    /// the recipes themselves and take `program`.
+    pub fn client_program(&self) -> ProgramManifest {
+        match &self.address_recipes {
+            Some(recipes) => recipes.written_into(&self.program),
+            None => self.program,
+        }
+    }
+
     pub fn kit_client(&self) -> String {
         let mut output = hopper_schema::clientgen::TsKitClient(&self.program).to_string();
         output.push_str(&address_recipes::kit_typescript(
@@ -599,6 +610,187 @@ mod tests {
                 "{path}"
             );
         }
+    }
+
+    /// A manifest whose seeds name constants, with the recipes the export
+    /// resolved them into.
+    fn beacon_manifest() -> serde_json::Value {
+        use serde_json::json;
+        json!({"name":"beacon","version":"1","layouts":[],
+        "instructions":[{"name":"light","tag":0,"discriminatorBytes":[0],
+            "args":[{"name":"round","type":"u64","size":8,"encoding":"fixed"}],
+            "accounts":[
+                {"name":"keeper","signer":true,"writable":true},
+                {"name":"beacon","writable":true,"seeds":["BEACON","keeper"]},
+                {"name":"ward","seeds":["& WARD","keeper"]},
+                {"name":"log","seeds":["BEACON","round.to_le_bytes()"]},
+                {"name":"mark","seeds":["b\"ext\\0\"","keeper"]},
+                {"name":"plain","seeds":["b\"plain\"","keeper"]},
+                {"name":"other","seeds":["OTHER"]}
+            ]}],
+        "addressRecipes":{"schema":"hopper.address-recipes.v1","entries":[
+            {"instruction":"light","pda":{"role":"beacon","program":{"executingProgram":true},
+                "seeds":[{"bytes":[98,101,97,99,111,110]},{"account":"keeper"}]}},
+            {"instruction":"light","pda":{"role":"ward","program":{"executingProgram":true},
+                "seeds":[{"bytes":[255,0,127]},{"account":"keeper"}]}},
+            {"instruction":"light","pda":{"role":"log","program":{"executingProgram":true},
+                "seeds":[{"bytes":[98,101,97,99,111,110]},{"argument":0,"type":"u64","endian":"le"}]}},
+            {"instruction":"light","pda":{"role":"mark","program":{"executingProgram":true},
+                "seeds":[{"bytes":[101,120,116,0]},{"account":"keeper"}]}}
+        ]}})
+    }
+
+    #[test]
+    fn a_constant_seed_is_written_as_its_bytes_for_the_clients_that_read_seed_text() {
+        let doc = ManifestDocument::parse(&beacon_manifest().to_string()).unwrap();
+        let seeds = |program: &ProgramManifest, role: &str| -> Vec<&'static str> {
+            let account = program.instructions[0]
+                .accounts
+                .iter()
+                .find(|account| account.name == role)
+                .unwrap();
+            account.seeds.to_vec()
+        };
+
+        // The document keeps what the program wrote, and so does the
+        // manifest it writes back out.
+        assert_eq!(seeds(&doc.program, "beacon"), ["BEACON", "keeper"]);
+        let again = ManifestDocument::parse(&doc.normalized()).unwrap();
+        assert_eq!(seeds(&again.program, "beacon"), ["BEACON", "keeper"]);
+        assert_eq!(seeds(&again.program, "ward"), ["& WARD", "keeper"]);
+
+        let resolved = doc.client_program();
+        // Bytes spelled the same in every language are a literal.
+        assert_eq!(seeds(&resolved, "beacon"), ["b\"beacon\"", "keeper"]);
+        // Any others are hexadecimal.
+        assert_eq!(seeds(&resolved, "ward"), ["0xff007f", "keeper"]);
+        // A seed the text already says is left as written.
+        assert_eq!(
+            seeds(&resolved, "log"),
+            ["b\"beacon\"", "round.to_le_bytes()"]
+        );
+        // A literal with an escape is its bytes, not its spelling.
+        assert_eq!(seeds(&resolved, "mark"), ["0x65787400", "keeper"]);
+        assert_eq!(seeds(&resolved, "plain"), ["b\"plain\"", "keeper"]);
+        // A constant with no recipe stays a name, and its account stays one
+        // the caller passes.
+        assert_eq!(seeds(&resolved, "other"), ["OTHER"]);
+        assert_eq!(
+            seeds(&again.client_program(), "ward"),
+            ["0xff007f", "keeper"]
+        );
+
+        let kotlin = hopper_schema::clientgen::KtClientGen(&resolved).to_string();
+        assert!(
+            kotlin.contains("PublicKey(\"beacon\".toByteArray(Charsets.UTF_8)),"),
+            "{kotlin}"
+        );
+        assert!(
+            kotlin.contains("PublicKey(byteArrayOf(0xff.toByte(), 0x00.toByte(), 0x7f.toByte())),"),
+            "{kotlin}"
+        );
+        assert!(
+            kotlin.contains(
+                "PublicKey(byteArrayOf(0x65.toByte(), 0x78.toByte(), 0x74.toByte(), 0x00.toByte())),"
+            ),
+            "{kotlin}"
+        );
+
+        let rust = hopper_schema::rust_client::RsClientGen(&resolved).to_string();
+        assert!(
+            rust.contains("&[&b\"beacon\"[..], accounts.keeper.as_ref()],"),
+            "{rust}"
+        );
+        assert!(
+            rust.contains("&[&[0xffu8, 0x00u8, 0x7fu8][..], accounts.keeper.as_ref()],"),
+            "{rust}"
+        );
+        // Before the constants were written in, the Rust client asked the
+        // caller for these accounts.
+        let unresolved = hopper_schema::rust_client::RsClientGen(&doc.program).to_string();
+        assert!(!unresolved.contains("let (beacon, _)"), "{unresolved}");
+        assert!(rust.contains("let (beacon, _)"), "{rust}");
+        assert!(rust.contains("let (ward, _)"), "{rust}");
+        assert!(rust.contains("let (mark, _)"), "{rust}");
+        // An argument seed is not one the Rust client derives.
+        assert!(!rust.contains("let (log, _)"), "{rust}");
+        assert!(!rust.contains("let (other, _)"), "{rust}");
+
+        for plan in [
+            hopper_schema::python_client::PyClientGen(&resolved).to_string(),
+            hopper_schema::go_client::GoClientGen(&resolved).to_string(),
+            hopper_schema::c_client::CClientGen(&resolved).to_string(),
+        ] {
+            assert!(
+                plan.contains("beacon: literal \"beacon\", account keeper"),
+                "{plan}"
+            );
+            assert!(
+                plan.contains("ward: bytes 0xff007f, account keeper"),
+                "{plan}"
+            );
+        }
+
+        // The TypeScript clients read the recipes and need no rewriting.
+        let typescript = doc.typescript();
+        assert!(
+            typescript.contains(
+                "PublicKey.findProgramAddressSync([Uint8Array.from([98, 101, 97, 99, 111, 110]), keys[\"keeper\"].toBytes()], programId)"
+            ),
+            "{typescript}"
+        );
+        assert!(doc.kit_client().contains("\"bytes\":[255,0,127]"));
+    }
+
+    #[test]
+    fn a_program_with_a_constant_seed_exports_a_solana_idl() {
+        let mut manifest = beacon_manifest();
+        // An account with no recipe keeps a seed no IDL can carry.
+        manifest["instructions"][0]["accounts"]
+            .as_array_mut()
+            .unwrap()
+            .pop();
+        let doc = ManifestDocument::parse(&manifest.to_string()).unwrap();
+        let address = "11111111111111111111111111111111";
+        let written = hopper_schema::anchor_idl::AnchorIdlFromManifest {
+            manifest: &doc.program,
+            address,
+        };
+        assert!(written.validate().is_err());
+
+        let resolved = doc.client_program();
+        let projection = hopper_schema::anchor_idl::AnchorIdlFromManifest {
+            manifest: &resolved,
+            address,
+        };
+        projection.validate().unwrap();
+        let idl: serde_json::Value = serde_json::from_str(&projection.to_string()).unwrap();
+        let pda = |role: &str| {
+            idl["instructions"][0]["accounts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|account| account["name"] == role)
+                .unwrap()["pda"]["seeds"]
+                .clone()
+        };
+        use serde_json::json;
+        assert_eq!(
+            pda("beacon"),
+            json!([{"kind":"const","value":[98,101,97,99,111,110]},{"kind":"account","path":"keeper"}])
+        );
+        assert_eq!(
+            pda("ward"),
+            json!([{"kind":"const","value":[255,0,127]},{"kind":"account","path":"keeper"}])
+        );
+        assert_eq!(
+            pda("log"),
+            json!([{"kind":"const","value":[98,101,97,99,111,110]},{"kind":"arg","path":"round"}])
+        );
+        assert_eq!(
+            pda("mark"),
+            json!([{"kind":"const","value":[101,120,116,0]},{"kind":"account","path":"keeper"}])
+        );
     }
 
     #[test]

@@ -838,6 +838,16 @@ fn write_instruction_builder(
                     }
                     write!(f, "\"[..]")?;
                 }
+                crate::SeedPart::Bytes(digits) => {
+                    write!(f, "&[")?;
+                    for (n, byte) in crate::seed_hex_bytes(digits).enumerate() {
+                        if n > 0 {
+                            write!(f, ", ")?;
+                        }
+                        write!(f, "0x{:02x}u8", byte)?;
+                    }
+                    write!(f, "][..]")?;
+                }
                 crate::SeedPart::Account(name) => {
                     let refs_pda = ix
                         .accounts

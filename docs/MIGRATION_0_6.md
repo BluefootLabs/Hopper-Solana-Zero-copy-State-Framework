@@ -59,6 +59,21 @@ commitment of a program with such an argument change with that row. A
 `&[u8]` that is not the handler's last argument is a compile error: the
 slice takes every byte, so an argument after it never decoded.
 
+A seed that is a constant of the program is derived by the generated
+clients. An account with `seeds = [SEED, owner]` was one the caller passed.
+After regenerating, the Kotlin and Rust builders derive it and their
+`<Instruction>Accounts` no longer has that field. The TypeScript builder
+exported from the SDK's index takes the account as optional, and the one in
+`instructions.ts` still takes every account. The same holds for an account
+whose seeds take an integer argument, under `seeds = [..]` with no `bump` or
+under `bump = <expr>`: TypeScript and Kit derive it now, where they did only
+under a bare `bump`. The address derived is the canonical one.
+
+Code that matches on `hopper_schema::SeedPart` needs an arm for `Bytes`,
+seed text written as `0x` and hexadecimal. No program's source spells a
+seed that way. The CLI writes it for a constant whose bytes are not plain
+text. `hopper_schema::seed_hex_bytes` reads the digits.
+
 `hopper_sdk::builder::InstructionBuilder` writes the whole discriminator. It
 wrote the first byte. It takes a string or a vector shorter than its bound,
 where it wanted the largest size exactly, and it reports a count that does

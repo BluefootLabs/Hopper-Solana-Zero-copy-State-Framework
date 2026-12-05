@@ -1,4 +1,4 @@
-use super::{composite_spec_ty, option_inner_type, BumpSpec, ContextField, InstructionArgDecl};
+use super::{composite_spec_ty, option_inner_type, ContextField, InstructionArgDecl};
 use proc_macro2::TokenStream;
 use quote::quote;
 use serde_json::{json, Value};
@@ -17,18 +17,26 @@ fn inner(expr: &Expr) -> &Expr {
     }
 }
 
+/// The account of the context that `name` is, when it is one a client
+/// passes on its own: not a nested context and not optional.
+fn role(name: &syn::Ident, fields: &[ContextField]) -> Option<Value> {
+    fields
+        .iter()
+        .any(|f| f.name == *name && !f.attr.composite && option_inner_type(&f.ty).is_none())
+        .then(|| json!({"account":name.to_string()}))
+}
+
 fn key(expr: &Expr, fields: &[ContextField]) -> Option<Value> {
     match inner(expr) {
         Expr::MethodCall(m) if m.args.is_empty() && m.method == "address" => {
             let Expr::Path(p) = inner(&m.receiver) else {
                 return None;
             };
-            let role = p.path.get_ident()?;
-            fields
-                .iter()
-                .any(|f| f.name == *role && !f.attr.composite && option_inner_type(&f.ty).is_none())
-                .then(|| json!({"account":role.to_string()}))
+            role(p.path.get_ident()?, fields)
         }
+        // A bare account name is that account's address, as it is where
+        // the context binds.
+        Expr::Path(p) => role(p.path.get_ident()?, fields),
         Expr::Macro(m)
             if m.mac
                 .path
@@ -45,18 +53,56 @@ fn key(expr: &Expr, fields: &[ContextField]) -> Option<Value> {
     }
 }
 
-fn seed(expr: &Expr, fields: &[ContextField], arguments: &[InstructionArgDecl]) -> Option<Value> {
+/// What a seed is, to a client that derives the address.
+enum Seed {
+    /// A value the recipe spells out.
+    Operand(Value),
+    /// A constant of the program. The macro sees its name and not its
+    /// value, so the bytes are read when the manifest is exported.
+    Constant,
+}
+
+/// Whether `path` names a constant: its last segment is spelled like one,
+/// and it is not an account of the context or an argument.
+fn names_constant(
+    path: &syn::ExprPath,
+    fields: &[ContextField],
+    arguments: &[InstructionArgDecl],
+) -> bool {
+    let segments = &path.path.segments;
+    let (Some(first), Some(last)) = (segments.first(), segments.last()) else {
+        return false;
+    };
+    let name = last.ident.to_string();
+    let spelled = name.chars().any(|c| c.is_ascii_uppercase())
+        && !name.chars().any(|c| c.is_ascii_lowercase());
+    let local = segments.len() == 1
+        && (fields.iter().any(|f| f.name == last.ident)
+            || arguments.iter().any(|a| a.name == last.ident));
+    // `Self` is another type where the recipe is emitted.
+    path.qself.is_none() && spelled && !local && first.ident != "Self"
+}
+
+fn seed(expr: &Expr, fields: &[ContextField], arguments: &[InstructionArgDecl]) -> Option<Seed> {
     match inner(expr) {
         Expr::Lit(l) => match &l.lit {
-            Lit::ByteStr(b) if b.value().len() <= 32 => Some(json!({"bytes":b.value()})),
+            Lit::ByteStr(b) if b.value().len() <= 32 => {
+                Some(Seed::Operand(json!({"bytes":b.value()})))
+            }
             _ => None,
+        },
+        Expr::Path(p) => match p.path.get_ident().and_then(|name| role(name, fields)) {
+            Some(account) => Some(Seed::Operand(account)),
+            None => names_constant(p, fields, arguments).then_some(Seed::Constant),
         },
         Expr::MethodCall(m) if m.args.is_empty() => {
             if ["as_ref", "as_array", "as_bytes"]
                 .iter()
                 .any(|s| m.method == *s)
             {
-                return key(&m.receiver, fields).or_else(|| seed(&m.receiver, fields, arguments));
+                return key(&m.receiver, fields)
+                    .map(Seed::Operand)
+                    .or_else(|| seed(&m.receiver, fields, arguments));
             }
             let endian = if m.method == "to_le_bytes" {
                 "le"
@@ -68,11 +114,14 @@ fn seed(expr: &Expr, fields: &[ContextField], arguments: &[InstructionArgDecl]) 
             let Expr::Path(p) = inner(&m.receiver) else {
                 return None;
             };
-            let name = p.path.get_ident()?;
-            let (index, arg) = arguments
-                .iter()
-                .enumerate()
-                .find(|(_, a)| a.name == *name)?;
+            let argument = p
+                .path
+                .get_ident()
+                .and_then(|name| arguments.iter().enumerate().find(|(_, a)| a.name == *name));
+            let Some((index, arg)) = argument else {
+                // The bytes of a constant integer.
+                return names_constant(p, fields, arguments).then_some(Seed::Constant);
+            };
             let syn::Type::Path(ty) = &arg.ty else {
                 return None;
             };
@@ -81,20 +130,23 @@ fn seed(expr: &Expr, fields: &[ContextField], arguments: &[InstructionArgDecl]) 
                 kind.as_str(),
                 "u8" | "u16" | "u32" | "u64" | "u128" | "i8" | "i16" | "i32" | "i64" | "i128"
             )
-            .then(|| json!({"argument":index, "type":kind, "endian":endian}))
+            .then(|| Seed::Operand(json!({"argument":index, "type":kind, "endian":endian})))
         }
         _ => None,
     }
 }
 
+/// The recipe for `field`'s address, and the constant seeds it names by
+/// their place: `{"constant": 0}` is the first of them.
 fn recipe(
     field: &ContextField,
     fields: &[ContextField],
     arguments: &[InstructionArgDecl],
-) -> Option<Value> {
+) -> Option<(Value, Vec<Expr>)> {
     if option_inner_type(&field.ty).is_some() {
         return None;
     }
+    let mut constants = Vec::new();
     let a = &field.attr;
     let (program, seeds) = if let (Some(wallet), Some(mint)) =
         (&a.associated_token_authority, &a.associated_token_mint)
@@ -111,19 +163,31 @@ fn recipe(
             vec![key(wallet, fields)?, token, key(mint, fields)?],
         )
     } else {
-        if !matches!(a.bump, Some(BumpSpec::Inferred)) {
-            return None;
-        }
+        // Whatever the bump form: the recipe is the canonical address,
+        // which is where `init` puts an account. A context that checks no
+        // bump checks no address, and gets no recipe.
+        a.bump.as_ref()?;
         let expressions = a.seeds.as_ref()?;
         let seeds = expressions
             .iter()
-            .map(|e| seed(e, fields, arguments))
+            .map(|e| {
+                Some(match seed(e, fields, arguments)? {
+                    Seed::Operand(value) => value,
+                    Seed::Constant => {
+                        // The whole seed as it is written, so the export
+                        // evaluates what the context does when it binds.
+                        constants.push(e.clone());
+                        json!({"constant":constants.len() - 1})
+                    }
+                })
+            })
             .collect::<Option<Vec<_>>>()?;
         let program = match &a.seeds_program {
             Some(expr) => key(expr, fields)?,
-            None if seeds
-                .iter()
-                .any(|s| s.get("argument").is_some() || s.get("address").is_some())
+            None if !constants.is_empty()
+                || seeds
+                    .iter()
+                    .any(|s| s.get("argument").is_some() || s.get("address").is_some())
                 || expressions
                     .iter()
                     .any(|e| quote!(#e).to_string().contains('\\')) =>
@@ -134,7 +198,10 @@ fn recipe(
         };
         (program, seeds)
     };
-    Some(json!({"role":field.name.to_string(), "program":program, "seeds":seeds}))
+    Some((
+        json!({"role":field.name.to_string(), "program":program, "seeds":seeds}),
+        constants,
+    ))
 }
 
 pub(super) fn visitors(
@@ -146,7 +213,7 @@ pub(super) fn visitors(
         if field.attr.composite {
             let spec = composite_spec_ty(&field.ty)?;
             calls.push(quote!(#spec::__hopper_visit_address_recipes(emit);));
-        } else if let Some(recipe) = recipe(field, fields, arguments) {
+        } else if let Some((recipe, constants)) = recipe(field, fields, arguments) {
             let role = field.name.to_string();
             let named = recipe["program"]
                 .get("account")
@@ -160,8 +227,202 @@ pub(super) fn visitors(
                 )
                 .filter_map(Value::as_str);
             let serialized = recipe.to_string();
-            calls.push(quote!(emit(#serialized, &[#role, #(#named),*]);));
+            calls.push(quote!(emit(
+                #serialized,
+                &[#role, #(#named),*],
+                &[#( ::core::convert::AsRef::<[u8]>::as_ref(&(#constants)) ),*],
+            );));
         }
     }
     Ok(calls)
+}
+
+#[cfg(test)]
+mod tests {
+    use proc_macro2::TokenStream;
+    use quote::quote;
+
+    /// The generated visitor for `item`, with no whitespace, so a test reads
+    /// the same whatever spacing the token printer picks.
+    fn visitor(item: TokenStream) -> String {
+        let text = super::super::expand(TokenStream::new(), item)
+            .expect("the context expands")
+            .to_string();
+        let start = text
+            .find("fn __hopper_visit_address_recipes")
+            .expect("every context has a visitor");
+        let tail = &text[start + 3..];
+        let end = tail.find("fn ").unwrap_or(tail.len());
+        tail[..end].split_whitespace().collect()
+    }
+
+    /// How many recipes the visitor hands over.
+    fn recipes(visitor: &str) -> usize {
+        visitor.matches("emit(\"").count()
+    }
+
+    #[test]
+    fn a_constant_seed_is_named_by_its_place_and_read_at_export() {
+        let v = visitor(quote! {
+            pub struct Light<'info> {
+                #[account(mut)]
+                pub keeper: Signer<'info>,
+                #[account(init, payer = keeper, seeds = [BEACON, keeper], bump)]
+                pub beacon: Account<'info, Beacon>,
+                pub system_program: Program<'info, System>,
+            }
+        });
+        assert_eq!(recipes(&v), 1, "{v}");
+        assert!(v.contains(r#"\"role\":\"beacon\""#), "{v}");
+        assert!(
+            v.contains(r#"\"program\":{\"executingProgram\":true}"#),
+            "{v}"
+        );
+        assert!(
+            v.contains(r#"\"seeds\":[{\"constant\":0},{\"account\":\"keeper\"}]"#),
+            "{v}"
+        );
+        // The roles a client must hold, then the constant as the context
+        // itself evaluates it.
+        assert!(v.contains(r#"&["beacon","keeper"]"#), "{v}");
+        assert!(
+            v.contains("&[::core::convert::AsRef::<[u8]>::as_ref(&(BEACON))]"),
+            "{v}"
+        );
+    }
+
+    #[test]
+    fn each_constant_keeps_the_whole_seed_as_written() {
+        let v = visitor(quote! {
+            #[instruction(round: u64)]
+            pub struct Open<'info> {
+                pub keeper: Signer<'info>,
+                #[account(
+                    seeds = [
+                        PREFIX.as_bytes(),
+                        &crate::seeds::REALM,
+                        keeper.address().as_ref(),
+                        &round.to_le_bytes(),
+                        VERSION.to_be_bytes().as_ref(),
+                    ],
+                    bump
+                )]
+                pub ledger: UncheckedAccount<'info>,
+            }
+        });
+        assert_eq!(recipes(&v), 1, "{v}");
+        assert!(
+            v.contains(concat!(
+                r#"\"seeds\":[{\"constant\":0},{\"constant\":1},{\"account\":\"keeper\"},"#,
+                r#"{\"argument\":0,\"endian\":\"le\",\"type\":\"u64\"},{\"constant\":2}]"#
+            )),
+            "{v}"
+        );
+        assert!(
+            v.contains(concat!(
+                "&[::core::convert::AsRef::<[u8]>::as_ref(&(PREFIX.as_bytes())),",
+                "::core::convert::AsRef::<[u8]>::as_ref(&(&crate::seeds::REALM)),",
+                "::core::convert::AsRef::<[u8]>::as_ref(&(VERSION.to_be_bytes().as_ref()))",
+            )),
+            "{v}"
+        );
+    }
+
+    #[test]
+    fn a_recipe_is_written_whatever_the_bump_form() {
+        // No `bump` on a typed account: the address is checked against what
+        // the account stores, and a client still derives it.
+        let stored = visitor(quote! {
+            pub struct Tune<'info> {
+                pub keeper: Signer<'info>,
+                #[account(seeds = [BEACON, keeper])]
+                pub beacon: Account<'info, Beacon>,
+            }
+        });
+        assert_eq!(recipes(&stored), 1, "{stored}");
+        assert!(stored.contains(r#"{\"constant\":0}"#), "{stored}");
+
+        let supplied = visitor(quote! {
+            #[instruction(bump: u8)]
+            pub struct Read<'info> {
+                pub keeper: Signer<'info>,
+                #[account(seeds = [BEACON, keeper], bump = bump)]
+                pub beacon: UncheckedAccount<'info>,
+            }
+        });
+        assert_eq!(recipes(&supplied), 1, "{supplied}");
+
+        // The same for a seed that was always readable, an argument.
+        let argument = visitor(quote! {
+            #[instruction(round: u64, bump: u8)]
+            pub struct Count<'info> {
+                #[account(seeds = [b"round", &round.to_le_bytes()], bump = bump)]
+                pub ledger: UncheckedAccount<'info>,
+            }
+        });
+        assert_eq!(recipes(&argument), 1, "{argument}");
+        assert!(
+            argument.contains(r#"{\"argument\":0,\"endian\":\"le\",\"type\":\"u64\"}"#),
+            "{argument}"
+        );
+    }
+
+    #[test]
+    fn what_is_not_a_constant_gets_no_recipe() {
+        for seeds in [
+            // An associated constant is another type's where the visitor
+            // is generated.
+            quote!([Self::SEED, keeper]),
+            // A call can read anything.
+            quote!([seed_of(), keeper]),
+            // A lower-case name is not spelled like a constant.
+            quote!([beacon_seed, keeper]),
+            // A method the compiler does not know.
+            quote!([BEACON.reversed(), keeper]),
+        ] {
+            let v = visitor(quote! {
+                pub struct Light<'info> {
+                    pub keeper: Signer<'info>,
+                    #[account(seeds = #seeds, bump)]
+                    pub beacon: UncheckedAccount<'info>,
+                }
+            });
+            assert_eq!(recipes(&v), 0, "{seeds}: {v}");
+        }
+    }
+
+    #[test]
+    fn seeds_the_text_already_carries_are_left_to_the_base_builder() {
+        let v = visitor(quote! {
+            pub struct Light<'info> {
+                pub keeper: Signer<'info>,
+                #[account(seeds = [b"beacon", keeper], bump)]
+                pub beacon: UncheckedAccount<'info>,
+            }
+        });
+        assert_eq!(recipes(&v), 0, "{v}");
+    }
+
+    #[test]
+    fn a_bare_account_name_is_that_account_in_a_token_address() {
+        let v = visitor(quote! {
+            pub struct Hold<'info> {
+                pub wallet: Signer<'info>,
+                pub mint: UncheckedAccount<'info>,
+                #[account(associated_token::mint = mint, associated_token::authority = wallet)]
+                pub holding: UncheckedAccount<'info>,
+            }
+        });
+        assert_eq!(recipes(&v), 1, "{v}");
+        assert!(
+            v.contains(concat!(
+                r#"\"seeds\":[{\"account\":\"wallet\"},"#,
+                r#"{\"address\":\"TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA\"},"#,
+                r#"{\"account\":\"mint\"}]"#
+            )),
+            "{v}"
+        );
+        // No constant, so nothing to read at export.
+        assert!(v.contains(r#"&["holding","wallet","mint"],&[],"#), "{v}");
+    }
 }

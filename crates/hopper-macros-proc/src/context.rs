@@ -7845,7 +7845,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
 
             #[cfg(not(target_os = "solana"))]
             #[doc(hidden)]
-            pub fn __hopper_visit_address_recipes(emit: &mut dyn FnMut(&'static str, &[&str])) {
+            pub fn __hopper_visit_address_recipes(
+                emit: &mut ::hopper::hopper_schema::AddressRecipeSink<'_>,
+            ) {
                 #[allow(unused_imports)]
                 use ::hopper::hopper_schema::DefaultAddressRecipes as _;
                 let _ = &emit;
