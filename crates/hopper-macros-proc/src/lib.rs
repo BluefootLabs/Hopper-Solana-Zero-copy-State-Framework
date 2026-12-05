@@ -32,6 +32,7 @@ mod init_space;
 mod key_argument;
 mod migrate;
 mod observation;
+mod one_of;
 mod outcomes;
 mod pda;
 mod pod;
@@ -124,6 +125,47 @@ pub fn state(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_derive(HopperInitSpace)]
 pub fn derive_hopper_init_space(input: TokenStream) -> TokenStream {
     init_space::expand(input.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// One account slot that binds as one of several account types.
+///
+/// The derive goes on an enum whose variants each hold one account wrapper.
+/// A context field typed `OneOf<TheEnum<'info>>` then binds as the first
+/// variant that admits the account in its slot, in the order the variants
+/// are written, and the handler matches on the field.
+///
+/// ```ignore
+/// #[derive(OneOf)]
+/// pub enum Authority<'info> {
+///     Wallet(Signer<'info>),
+///     Council(State<'info, Council>),
+/// }
+///
+/// #[derive(Accounts)]
+/// pub struct Approve<'info> {
+///     pub authority: OneOf<Authority<'info>>,
+///     #[account(mut)]
+///     pub order: StateMut<'info, Order>,
+/// }
+///
+/// match &ctx.accounts.authority {
+///     Authority::Wallet(wallet) => check_key(wallet.address())?,
+///     Authority::Council(council) => check_quorum(council)?,
+/// }
+/// ```
+///
+/// A variant is the wrapper a field of that type would be, with the checks
+/// that field would make. The variants need not be layouts of one program
+/// or layouts at all, so the role of the slot can vary and not only the
+/// bytes behind it. When no variant admits the account the error is the
+/// last variant's. A variant that admits every account (`UncheckedAccount`)
+/// has to be last, and a choice with a `StateMut` variant has to sit on a
+/// field declared `#[account(mut)]`. Both are compile errors.
+#[proc_macro_derive(OneOf)]
+pub fn derive_one_of(input: TokenStream) -> TokenStream {
+    one_of::expand(input.into())
         .unwrap_or_else(|e| e.to_compile_error())
         .into()
 }

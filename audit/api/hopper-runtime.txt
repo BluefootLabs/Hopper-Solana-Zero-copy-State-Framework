@@ -2,11 +2,16 @@
 # scripts/api-lock.py with default features. Do not edit by hand: run the
 # script. A line that changes or disappears is a breaking change.
 #[non_exhaustive] pub enum hopper_runtime::token_mint::MintExtension<'a>
+const hopper_runtime::AccountChoice::EVERY_ARM_WRITES: bool = false
+const hopper_runtime::AccountChoice::WRITES: bool
 const hopper_runtime::AccountLayout::DISC: u8
 const hopper_runtime::AccountLayout::SCHEMA_EPOCH: u32 = 1
 const hopper_runtime::AccountLayout::TYPE_OFFSET: usize
 const hopper_runtime::AccountLayout::VERSION: u8
 const hopper_runtime::AccountLayout::WIRE_FINGERPRINT: u64
+const hopper_runtime::ChoiceArm::ADMITS_ANY: bool = false
+const hopper_runtime::ChoiceArm::SIGNS: bool = false
+const hopper_runtime::ChoiceArm::WRITES: bool
 const hopper_runtime::CompactDynamicLayout::DISC: u8
 const hopper_runtime::CompactDynamicLayout::FIXED_HEAD_SIZE: usize
 const hopper_runtime::CompactDynamicLayout::MIN_LEN: usize
@@ -55,7 +60,18 @@ const hopper_runtime::layout::StoredSeeds::CANONICAL_BUMP: bool
 const hopper_runtime::layout::StoredSeeds::PARTS: &'static [hopper_runtime::layout::SeedPart]
 const hopper_runtime::layout::StoredSeeds::SEEDS_OFFSET: usize
 const hopper_runtime::write_policy::ExactCellSelector::WIRE_SIZE: u16
+fn hopper_runtime::AccountChoice::account(&self) -> &'info hopper_runtime::AccountView<'info>;
+fn hopper_runtime::AccountChoice::address(&self) -> &'info hopper_runtime::Address { .. }
+fn hopper_runtime::AccountChoice::admit(account: &'info hopper_runtime::AccountView<'info>, program_id: &hopper_runtime::Address) -> hopper_runtime::ProgramResult;
+fn hopper_runtime::AccountChoice::choose(account: &'info hopper_runtime::AccountView<'info>, program_id: &hopper_runtime::Address) -> core::result::Result<Self, hopper_runtime::ProgramError>;
 fn hopper_runtime::AccountLayout::required_len() -> usize { .. }
+fn hopper_runtime::ChoiceArm::admits(account: &'info hopper_runtime::AccountView<'info>, program_id: &hopper_runtime::Address) -> hopper_runtime::ProgramResult;
+fn hopper_runtime::ChoiceArm::bind(account: &'info hopper_runtime::AccountView<'info>, program_id: &hopper_runtime::Address, rules: impl core::ops::function::FnOnce(&Self) -> hopper_runtime::ProgramResult) -> core::result::Result<Self, hopper_runtime::ProgramError> { .. }
+fn hopper_runtime::ChoiceArm::bind_if_admitted(account: &'info hopper_runtime::AccountView<'info>, program_id: &hopper_runtime::Address, rules: impl core::ops::function::FnOnce(&Self) -> hopper_runtime::ProgramResult) -> core::result::Result<core::option::Option<Self>, hopper_runtime::ProgramError> { .. }
+fn hopper_runtime::ChoiceArm::is_admitted(account: &'info hopper_runtime::AccountView<'info>, program_id: &hopper_runtime::Address) -> core::result::Result<bool, hopper_runtime::ProgramError> { .. }
+fn hopper_runtime::ChoiceArm::view(&self) -> &'info hopper_runtime::AccountView<'info>;
+fn hopper_runtime::ChoiceKey::address(&self) -> &hopper_runtime::Address;
+fn hopper_runtime::ChoiceKey::signs(&self) -> bool;
 fn hopper_runtime::CompactDynamicLayout::validate_compact_dynamic(data: &[u8]) -> hopper_runtime::ProgramResult { .. }
 fn hopper_runtime::CompactLayout::validate_compact(data: &[u8]) -> hopper_runtime::ProgramResult { .. }
 fn hopper_runtime::ExplainExternal::explain<S: hopper_runtime::ExternalExplainSink>(account: &hopper_runtime::AccountView<'_>, sink: &mut S) -> hopper_runtime::ProgramResult;
@@ -2039,6 +2055,7 @@ impl<'ctx, 'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::Scope
 impl<'info, I: hopper_runtime::InterfaceSpec> core::clone::Clone for hopper_runtime::Interface<'info, I>
 impl<'info, I: hopper_runtime::InterfaceSpec> core::marker::Copy for hopper_runtime::Interface<'info, I>
 impl<'info, I: hopper_runtime::InterfaceSpec> core::ops::deref::Deref for hopper_runtime::Interface<'info, I>
+impl<'info, I: hopper_runtime::InterfaceSpec> hopper_runtime::ChoiceArm<'info> for hopper_runtime::Interface<'info, I>
 impl<'info, I> !core::marker::Send for hopper_runtime::Interface<'info, I> [auto]
 impl<'info, I> !core::marker::Sync for hopper_runtime::Interface<'info, I> [auto]
 impl<'info, I> core::marker::Freeze for hopper_runtime::Interface<'info, I> [auto]
@@ -2049,6 +2066,7 @@ impl<'info, I> core::panic::unwind_safe::UnwindSafe for hopper_runtime::Interfac
 impl<'info, P: hopper_runtime::ProgramId> core::clone::Clone for hopper_runtime::Program<'info, P>
 impl<'info, P: hopper_runtime::ProgramId> core::marker::Copy for hopper_runtime::Program<'info, P>
 impl<'info, P: hopper_runtime::ProgramId> core::ops::deref::Deref for hopper_runtime::Program<'info, P>
+impl<'info, P: hopper_runtime::ProgramId> hopper_runtime::ChoiceArm<'info> for hopper_runtime::Program<'info, P>
 impl<'info, P> !core::marker::Send for hopper_runtime::Program<'info, P> [auto]
 impl<'info, P> !core::marker::Sync for hopper_runtime::Program<'info, P> [auto]
 impl<'info, P> core::marker::Freeze for hopper_runtime::Program<'info, P> [auto]
@@ -2066,9 +2084,11 @@ impl<'info, T, P> core::panic::unwind_safe::UnwindSafe for hopper_runtime::Exter
 impl<'info, T: hopper_runtime::ExternalZeroCopy + ?core::marker::Sized> core::clone::Clone for hopper_runtime::ExternalAccount<'info, T>
 impl<'info, T: hopper_runtime::ExternalZeroCopy + ?core::marker::Sized> core::marker::Copy for hopper_runtime::ExternalAccount<'info, T>
 impl<'info, T: hopper_runtime::ExternalZeroCopy + ?core::marker::Sized> core::ops::deref::Deref for hopper_runtime::ExternalAccount<'info, T>
+impl<'info, T: hopper_runtime::ExternalZeroCopy + ?core::marker::Sized> hopper_runtime::ChoiceArm<'info> for hopper_runtime::ExternalAccount<'info, T>
 impl<'info, T: hopper_runtime::InterfaceAccountLayout> core::clone::Clone for hopper_runtime::InterfaceAccount<'info, T>
 impl<'info, T: hopper_runtime::InterfaceAccountLayout> core::marker::Copy for hopper_runtime::InterfaceAccount<'info, T>
 impl<'info, T: hopper_runtime::InterfaceAccountLayout> core::ops::deref::Deref for hopper_runtime::InterfaceAccount<'info, T>
+impl<'info, T: hopper_runtime::InterfaceAccountLayout> hopper_runtime::ChoiceArm<'info> for hopper_runtime::InterfaceAccount<'info, T>
 impl<'info, T: hopper_runtime::LayoutContract + hopper_native::pod::Pod> core::clone::Clone for hopper_runtime::Account<'info, T>
 impl<'info, T: hopper_runtime::LayoutContract + hopper_native::pod::Pod> core::clone::Clone for hopper_runtime::InitAccount<'info, T>
 impl<'info, T: hopper_runtime::LayoutContract + hopper_native::pod::Pod> core::marker::Copy for hopper_runtime::Account<'info, T>
@@ -2078,6 +2098,9 @@ impl<'info, T: hopper_runtime::LayoutContract + hopper_native::pod::Pod> core::o
 impl<'info, T: hopper_runtime::LayoutContract + hopper_native::pod::Pod> core::ops::deref::Deref for hopper_runtime::State<'info, T>
 impl<'info, T: hopper_runtime::LayoutContract + hopper_native::pod::Pod> core::ops::deref::Deref for hopper_runtime::StateMut<'info, T>
 impl<'info, T: hopper_runtime::LayoutContract + hopper_native::pod::Pod> core::ops::deref::DerefMut for hopper_runtime::StateMut<'info, T>
+impl<'info, T: hopper_runtime::LayoutContract + hopper_native::pod::Pod> hopper_runtime::ChoiceArm<'info> for hopper_runtime::Account<'info, T>
+impl<'info, T: hopper_runtime::LayoutContract + hopper_native::pod::Pod> hopper_runtime::ChoiceArm<'info> for hopper_runtime::State<'info, T>
+impl<'info, T: hopper_runtime::LayoutContract + hopper_native::pod::Pod> hopper_runtime::ChoiceArm<'info> for hopper_runtime::StateMut<'info, T>
 impl<'info, T> !core::marker::Send for hopper_runtime::Account<'info, T> [auto]
 impl<'info, T> !core::marker::Send for hopper_runtime::ExternalAccount<'info, T> [auto]
 impl<'info, T> !core::marker::Send for hopper_runtime::InitAccount<'info, T> [auto]
@@ -2185,6 +2208,9 @@ impl<'info> core::panic::unwind_safe::UnwindSafe for hopper_runtime::UncheckedAc
 impl<'info> core::panic::unwind_safe::UnwindSafe for hopper_runtime::token::CheckedMintDecimals<'info> [auto]
 impl<'info> core::panic::unwind_safe::UnwindSafe for hopper_runtime::token::CheckedTokenAuthority<'info> [auto]
 impl<'info> core::panic::unwind_safe::UnwindSafe for hopper_runtime::token::CheckedTokenMint<'info> [auto]
+impl<'info> hopper_runtime::ChoiceArm<'info> for hopper_runtime::HopperSigner<'info>
+impl<'info> hopper_runtime::ChoiceArm<'info> for hopper_runtime::SystemAccount<'info>
+impl<'info> hopper_runtime::ChoiceArm<'info> for hopper_runtime::UncheckedAccount<'info>
 impl<'p, 'a, const MAX_ACCTS: usize> !core::marker::Send for hopper_runtime::dyn_cpi::PreparedCpi<'p, 'a, MAX_ACCTS> [auto]
 impl<'p, 'a, const MAX_ACCTS: usize> !core::marker::Sync for hopper_runtime::dyn_cpi::PreparedCpi<'p, 'a, MAX_ACCTS> [auto]
 impl<'p, 'a, const MAX_ACCTS: usize> core::marker::Freeze for hopper_runtime::dyn_cpi::PreparedCpi<'p, 'a, MAX_ACCTS> [auto]
@@ -3277,7 +3303,13 @@ pub fn hopper_runtime::bounded_str::parse_str_exact(input: &[u8], max: usize) ->
 pub fn hopper_runtime::bounded_str::parse_str_prefix(input: &[u8], max: usize) -> core::result::Result<(&str, &[u8]), hopper_runtime::ProgramError>
 pub fn hopper_runtime::bytes_of<T: hopper_native::pod::Pod>(value: &T) -> &[u8]
 pub fn hopper_runtime::bytes_of_slice<T: hopper_native::pod::Pod>(values: &[T]) -> &[u8]
+pub fn hopper_runtime::check_choice_flags<'c, C: hopper_runtime::AccountChoice<'c>, const SIGNER: bool, const MUT: bool>(account: &hopper_runtime::AccountView<'_>) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::check_compute_units(minimum: u64) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::choice::check_choice_flags<'c, C: hopper_runtime::AccountChoice<'c>, const SIGNER: bool, const MUT: bool>(account: &hopper_runtime::AccountView<'_>) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::choice::choice_meta<K: hopper_runtime::ChoiceKey>(key: &K, signer: bool, writable: bool) -> hopper_runtime::ix::Meta
+pub fn hopper_runtime::choice::choose_for_field<'info, C: hopper_runtime::AccountChoice<'info>, const MUT: bool>(account: &'info hopper_runtime::AccountView<'info>, program_id: &hopper_runtime::Address) -> core::result::Result<C, hopper_runtime::ProgramError>
+pub fn hopper_runtime::choice_meta<K: hopper_runtime::ChoiceKey>(key: &K, signer: bool, writable: bool) -> hopper_runtime::ix::Meta
+pub fn hopper_runtime::choose_for_field<'info, C: hopper_runtime::AccountChoice<'info>, const MUT: bool>(account: &'info hopper_runtime::AccountView<'info>, program_id: &hopper_runtime::Address) -> core::result::Result<C, hopper_runtime::ProgramError>
 pub fn hopper_runtime::compute::check_compute_units(minimum: u64) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::compute::remaining_compute_units() -> u64
 pub fn hopper_runtime::compute::require_compute_units(minimum: u64) -> core::result::Result<u64, hopper_runtime::ProgramError>
@@ -4351,6 +4383,7 @@ pub mod hopper_runtime::borrow
 pub mod hopper_runtime::borsh
 pub mod hopper_runtime::bounded_slice
 pub mod hopper_runtime::bounded_str
+pub mod hopper_runtime::choice
 pub mod hopper_runtime::compact
 pub mod hopper_runtime::compute
 pub mod hopper_runtime::context
@@ -4768,7 +4801,10 @@ pub struct hopper_runtime::write_policy::LamportGateGuard<'accounts> { .. }
 pub struct hopper_runtime::write_policy::ParametricWriteRange {}
 pub struct hopper_runtime::write_policy::WritePolicy {}
 pub struct hopper_runtime::write_policy::WriteRange {}
+pub trait hopper_runtime::AccountChoice<'info>: core::marker::Sized
 pub trait hopper_runtime::AccountLayout: hopper_runtime::WireLayout
+pub trait hopper_runtime::ChoiceArm<'info>: core::marker::Sized
+pub trait hopper_runtime::ChoiceKey [dyn compatible]
 pub trait hopper_runtime::CompactDynamicLayout: core::marker::Sized + core::marker::Copy + hopper_native::pod::Pod
 pub trait hopper_runtime::CompactLayout: core::marker::Sized + core::marker::Copy + hopper_native::pod::Pod
 pub trait hopper_runtime::ExplainExternal: hopper_runtime::ExternalZeroCopy
@@ -4796,6 +4832,9 @@ pub trait hopper_runtime::account_wrappers::InterfaceAccountResolve: hopper_runt
 pub trait hopper_runtime::account_wrappers::InterfaceSpec: 'static
 pub trait hopper_runtime::account_wrappers::ProgramId: 'static
 pub trait hopper_runtime::behavior::HopperBehavior<T: hopper_runtime::LayoutContract>
+pub trait hopper_runtime::choice::AccountChoice<'info>: core::marker::Sized
+pub trait hopper_runtime::choice::ChoiceArm<'info>: core::marker::Sized
+pub trait hopper_runtime::choice::ChoiceKey [dyn compatible]
 pub trait hopper_runtime::compact::CompactDynamicLayout: core::marker::Sized + core::marker::Copy + hopper_native::pod::Pod
 pub trait hopper_runtime::compact::CompactLayout: core::marker::Sized + core::marker::Copy + hopper_native::pod::Pod
 pub trait hopper_runtime::cpi_event::CpiEvent
@@ -4828,7 +4867,9 @@ pub trait hopper_runtime::zerocopy::AccountLayout: hopper_runtime::WireLayout
 pub trait hopper_runtime::zerocopy::WireLayout: hopper_runtime::ZeroCopy
 pub type hopper_runtime::HopperString<const N: usize> = hopper_runtime::BoundedString<N>
 pub type hopper_runtime::HopperVec<T, const N: usize> = hopper_runtime::BoundedVec<T, N>
+pub type hopper_runtime::OneOf<C> = C
 pub type hopper_runtime::ProgramResult = core::result::Result<(), hopper_runtime::ProgramError>
+pub type hopper_runtime::choice::OneOf<C> = C
 pub type hopper_runtime::crypto::AltBn128G1 = [u8; 64]
 pub type hopper_runtime::crypto::AltBn128G1Compressed = [u8; 32]
 pub type hopper_runtime::crypto::AltBn128G2 = [u8; 128]
@@ -4943,3 +4984,4 @@ type hopper_runtime::InterfaceAccountResolve::Resolved
 type hopper_runtime::ix::IxAccounts::Keys: hopper_runtime::ix::IxKeys
 type hopper_runtime::layout::AccountFields::Layout
 type hopper_runtime::layout::StoredSeeds::Seeds: hopper_native::pod::Pod
+unsafe fn hopper_runtime::ChoiceArm::bind_admitted(account: &'info hopper_runtime::AccountView<'info>) -> core::result::Result<Self, hopper_runtime::ProgramError>;

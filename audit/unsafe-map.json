@@ -3124,7 +3124,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 2191,
+   "line": 2239,
    "kind": "block",
    "function": "expand_inner",
    "type": null,
@@ -3141,7 +3141,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#2",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 4217,
+   "line": 4368,
    "kind": "block",
    "function": "expand_inner",
    "type": null,
@@ -3158,7 +3158,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#3",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 4254,
+   "line": 4405,
    "kind": "block",
    "function": "expand_inner",
    "type": null,
@@ -3175,7 +3175,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#4",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 7513,
+   "line": 7672,
    "kind": "block",
    "function": "expand_inner",
    "type": null,
@@ -3192,7 +3192,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 7681,
+   "line": 7840,
    "kind": "fn",
    "function": "__hopper_view_at",
    "type": null,
@@ -3209,7 +3209,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::raw_unchecked#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 8106,
+   "line": 8265,
    "kind": "fn",
    "function": "raw_unchecked",
    "type": null,
@@ -3226,7 +3226,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::accounts_binding_fragments#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10668,
+   "line": 11004,
    "kind": "block",
    "function": "accounts_binding_fragments",
    "type": null,
@@ -3243,7 +3243,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::accounts_binding_fragments#2",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10680,
+   "line": 11016,
    "kind": "block",
    "function": "accounts_binding_fragments",
    "type": null,
@@ -3260,7 +3260,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10712,
+   "line": 11053,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3277,7 +3277,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#2",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10719,
+   "line": 11060,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3294,7 +3294,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#3",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10726,
+   "line": 11067,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3311,7 +3311,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#4",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10734,
+   "line": 11075,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3328,7 +3328,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#5",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10741,
+   "line": 11082,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3345,7 +3345,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#6",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10752,
+   "line": 11093,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3362,7 +3362,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#7",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10762,
+   "line": 11103,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3379,7 +3379,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#8",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10773,
+   "line": 11114,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3396,7 +3396,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#9",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10781,
+   "line": 11122,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3413,7 +3413,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#10",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10789,
+   "line": 11130,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3430,7 +3430,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#11",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 10796,
+   "line": 11137,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -4101,13 +4101,13 @@
     "bench/checked-cpi/program/src/lib.rs",
     "bench/framework-comparison/reference/counter/src/lib.rs",
     "bench/lazy-dispatch/pinocchio/src/lib.rs",
+    "bench/one-of/program/src/lib.rs",
     "bench/route-legs/reference/src/lib.rs",
     "bench/route-legs/router/src/lib.rs",
     "bench/route-legs/router/src/repeated.rs",
     "bench/route-legs/venue/src/lib.rs",
     "crates/hopper-core/tests/trust_tests.rs",
-    "crates/hopper-native/src/lazy.rs (test module)",
-    "crates/hopper-native/src/raw_input.rs (test module)"
+    "crates/hopper-native/src/lazy.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -5397,6 +5397,7 @@
    "justification": "the data region holds at least one byte and no exclusive borrow is live (both checked above). The byte is copied out.",
    "justification_class": "specific",
    "tests": [
+    "bench/one-of/program/src/lib.rs",
     "crates/hopper-native/tests/borrow_aware_readers.rs"
    ],
    "reached_through": null,
@@ -6974,6 +6975,7 @@
    "tests": [
     "bench/account-observation/src/lib.rs",
     "bench/held-growth/program/src/lib.rs",
+    "bench/one-of/program/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
     "crates/hopper-core/tests/competitor_bug_classes.rs",
     "crates/hopper-core/tests/trust_tests.rs",
@@ -6982,8 +6984,7 @@
     "crates/hopper-runtime/src/ix.rs (test module)",
     "crates/hopper-runtime/src/lazy.rs (test module)",
     "crates/hopper-solana/src/interface.rs (test module)",
-    "examples/hopper-compact-vault/tests/devnet.rs",
-    "src/__macro_support.rs (test module)"
+    "examples/hopper-compact-vault/tests/devnet.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -11706,6 +11707,7 @@
    "justification_class": "specific",
    "tests": [
     "bench/held-growth/program/src/lib.rs",
+    "bench/one-of/program/src/lib.rs",
     "crates/hopper-runtime/src/account.rs (test module)",
     "crates/hopper-runtime/src/account_wrappers.rs (test module)",
     "crates/hopper-runtime/src/context.rs (test module)",
@@ -11731,6 +11733,7 @@
    "justification_class": "specific",
    "tests": [
     "bench/held-growth/program/src/lib.rs",
+    "bench/one-of/program/src/lib.rs",
     "crates/hopper-runtime/src/account.rs (test module)",
     "crates/hopper-runtime/src/account_wrappers.rs (test module)",
     "crates/hopper-runtime/src/context.rs (test module)",
@@ -13793,6 +13796,473 @@
    "sha256": "460f4fb701b9533c16fd9ae8c8c179818c36062e65414d5b5e6843634e414549"
   },
   {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#1",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 101,
+   "kind": "fn",
+   "function": "bind_admitted",
+   "type": null,
+   "public": false,
+   "justification": "[`admits`](Self::admits) returned `Ok` for `account` earlier in this instruction, and nothing has written, resized, closed or reassigned the account since.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "ba4caf05ecdf32bff4e97b11809b7e0dfcb23b8c1fa3cf4ce33f72490ef83050"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind#1",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 139,
+   "kind": "block",
+   "function": "bind",
+   "type": "Result",
+   "public": null,
+   "justification": "`admits` returned `Ok` for this account on the line above and nothing has run since.",
+   "justification_class": "specific",
+   "tests": [
+    "bench/canonical-pda/program/src/aliases.rs",
+    "bench/canonical-pda/program/src/composite_aliases.rs",
+    "bench/canonical-pda/program/src/layout_aliases.rs",
+    "bench/canonical-pda/program/src/lib.rs",
+    "bench/mint-plan/program/src/lib.rs",
+    "bench/route-legs/router/src/context_plan.rs",
+    "crates/hopper-runtime/src/choice.rs (test module)",
+    "examples/hopper-sentinel/tests/flagship_host.rs",
+    "examples/hopper-sentinel/tests/grillo_e2e.rs",
+    "tests/composite_contexts_integration.rs",
+    "tests/composite_options_integration.rs",
+    "tests/epoch_migrate_context_integration.rs"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "c85fc5220c1a25efcc3c3ad5a4f870c099032d2946f6fd84caabe5e16554d280"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_if_admitted#1",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 161,
+   "kind": "block",
+   "function": "bind_if_admitted",
+   "type": "Result",
+   "public": null,
+   "justification": "`is_admitted` returned `Ok(true)` for this account just above, which is `admits` returning `Ok`, and nothing has run since.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "c85fc5220c1a25efcc3c3ad5a4f870c099032d2946f6fd84caabe5e16554d280"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#2",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 369,
+   "kind": "fn",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": false,
+   "justification": "by this function's contract `admits` found the signer flag set, and a flag does not change during an instruction.",
+   "justification_class": "shared",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 5,
+   "sha256": "ea9e3265059425cab050c1c7e90cc7495f79db95b61d75dc4690b438070644fd"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#3",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 372,
+   "kind": "block",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": null,
+   "justification": "by this function's contract `admits` found the signer flag set, and a flag does not change during an instruction.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "f86f60fee713aba6de4f0f1eaa2c59b52aea2759730551a9ec3e9380845f782f"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#4",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 399,
+   "kind": "fn",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": false,
+   "justification": "by this function's contract `admits` found the System Program as owner and the account has not been reassigned since.",
+   "justification_class": "shared",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 5,
+   "sha256": "b91043c43ecdd787da2ff629854219ccc9a678977b9f110a28d9411d1ce4d50a"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#5",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 402,
+   "kind": "block",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": null,
+   "justification": "by this function's contract `admits` found the System Program as owner and the account has not been reassigned since.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "def0a222d2fc07a193a6e628adad6d718b0b201b5b091792fa99b6db3329b3db"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#6",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 429,
+   "kind": "fn",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": false,
+   "justification": "this wrapper promises no role, owner or layout, so there is nothing for the account to have kept.",
+   "justification_class": "shared",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 5,
+   "sha256": "64cf9de7935ce33845acb0d8ae4b40fb5d3c1d955bf80d87b01863b9482aaa51"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#7",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 432,
+   "kind": "block",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": null,
+   "justification": "this wrapper promises no role, owner or layout, so there is nothing for the account to have kept.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "c7782affd0bcba4267ae78cc8695f38c1f79b31369a35806c9eed5d26898b337"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#8",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 451,
+   "kind": "fn",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": false,
+   "justification": "by this function's contract `admits` checked the owner and the layout and the account is unchanged. Every later access through the wrapper checks the layout again.",
+   "justification_class": "shared",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 6,
+   "sha256": "0203a90e5a9c9efd2ad64b2dc3ac75eee710a29da70f0a9782390ea6e087edf1"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#9",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 455,
+   "kind": "block",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": null,
+   "justification": "by this function's contract `admits` checked the owner and the layout and the account is unchanged. Every later access through the wrapper checks the layout again.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "fe1de65f9341342ac3939bd3a313801e5e4ccd2bc6e6e36f28bd22d633e3e61b"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#10",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 474,
+   "kind": "fn",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": false,
+   "justification": "by this function's contract `admits` ran `check_loadable::<T>` for this account and nothing has written, resized, closed or reassigned it since, which is the contract of `hold_validated`.",
+   "justification_class": "shared",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 7,
+   "sha256": "ecd964f8c74843f76a4b93edcf4fbdd1b5af5629bc7bda39e598eb440861f765"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#11",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 479,
+   "kind": "block",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": null,
+   "justification": "by this function's contract `admits` ran `check_loadable::<T>` for this account and nothing has written, resized, closed or reassigned it since, which is the contract of `hold_validated`.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "b4050f2226d9c89ccd80ef53d92a9c6ead891c30b8c21c735853cb71a9d14c27"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::admits#1",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 502,
+   "kind": "block",
+   "function": "admits",
+   "type": "ChoiceArm",
+   "public": null,
+   "justification": "`check_writable_unborrowed` found no borrow of this account's data two lines up, and only an owner compare has run since.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "19cc6c1aef14e3a59c7b4de938b30387140edd9678fe5b13ebb39a081f1554e0"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#12",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 506,
+   "kind": "fn",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": false,
+   "justification": "by this function's contract `admits` ran `check_loadable::<T>` for this account and nothing has written, resized, closed or reassigned it since, which is the contract of `hold_validated`. The hold itself refuses an account that is already borrowed.",
+   "justification_class": "shared",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 8,
+   "sha256": "ef826eba9d001000a331e17d0135cb76db31fac04ae11ceb940091fccab890c2"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#13",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 512,
+   "kind": "block",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": null,
+   "justification": "by this function's contract `admits` ran `check_loadable::<T>` for this account and nothing has written, resized, closed or reassigned it since, which is the contract of `hold_validated`. The hold itself refuses an account that is already borrowed.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "aaa557036abd6f3119a7b40f5d5dabf0e5d2bdd2eecd469b18d37a2534b5c66f"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#14",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 530,
+   "kind": "fn",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": false,
+   "justification": "by this function's contract `admits` ran `try_new`, which checks the owner against the interface and the layout, and the account is unchanged. Every load through the wrapper checks again.",
+   "justification_class": "shared",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 6,
+   "sha256": "49b7a6500c96a79004eace20145c695d69aaf3bdb092f3b40460626d5bcf9c26"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#15",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 534,
+   "kind": "block",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": null,
+   "justification": "by this function's contract `admits` ran `try_new`, which checks the owner against the interface and the layout, and the account is unchanged. Every load through the wrapper checks again.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "dad410ec97693568ff61c9f7d18a8f08aa7099f020c337232394834e5ae3d75b"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#16",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 552,
+   "kind": "fn",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": false,
+   "justification": "by this function's contract `admits` ran `try_new`, the adapter's own validation, and the account is unchanged.",
+   "justification_class": "shared",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 5,
+   "sha256": "fa46005b0e6a02b621e81b4d9ba073a6615dda8ae990e686267fb40d2dc08baf"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#17",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 555,
+   "kind": "block",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": null,
+   "justification": "by this function's contract `admits` ran `try_new`, the adapter's own validation, and the account is unchanged.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "b66fbda2a79aed0c5d715fe73c3d71dce4333c7aa0d84965cf5a50463a9e29cb"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#18",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 573,
+   "kind": "fn",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": false,
+   "justification": "by this function's contract `admits` ran `try_new`, which compares the address with `P::ID` and requires the executable flag. Neither changes during an instruction.",
+   "justification_class": "shared",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 6,
+   "sha256": "e2efb7050b6362e4a00860c5714cfc9264d52862d4862e43121a3bd9fb292b61"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#19",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 577,
+   "kind": "block",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": null,
+   "justification": "by this function's contract `admits` ran `try_new`, which compares the address with `P::ID` and requires the executable flag. Neither changes during an instruction.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "f831f41a184608a324d643a2018088a17bb01687dbefede23755238f54cc2917"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#20",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 595,
+   "kind": "fn",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": false,
+   "justification": "by this function's contract `admits` ran `try_new`, which requires the address to be one of the interface's programs and the executable flag. Neither changes during an instruction.",
+   "justification_class": "shared",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 6,
+   "sha256": "3dcebff3a27e2161a79bfd36d6e06f275d468e888dc7b4bbf7b9afc0434904f4"
+  },
+  {
+   "id": "crates/hopper-runtime/src/choice.rs::bind_admitted#21",
+   "file": "crates/hopper-runtime/src/choice.rs",
+   "line": 599,
+   "kind": "block",
+   "function": "bind_admitted",
+   "type": "ChoiceArm",
+   "public": null,
+   "justification": "by this function's contract `admits` ran `try_new`, which requires the address to be one of the interface's programs and the executable flag. Neither changes during an instruction.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/src/choice.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "95858ca0647cf12f2508ce49e69b4faf577acf87f6db6b87b6077d892124b32c"
+  },
+  {
    "id": "crates/hopper-runtime/src/context.rs::parametric_write_args#1",
    "file": "crates/hopper-runtime/src/context.rs",
    "line": 108,
@@ -15762,6 +16232,7 @@
    "tests": [
     "bench/account-observation/src/lib.rs",
     "bench/held-growth/program/src/lib.rs",
+    "bench/one-of/program/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
     "crates/hopper-core/tests/competitor_bug_classes.rs",
     "crates/hopper-core/tests/trust_tests.rs",
@@ -15770,8 +16241,7 @@
     "crates/hopper-runtime/src/ix.rs (test module)",
     "crates/hopper-runtime/src/lazy.rs (test module)",
     "crates/hopper-solana/src/interface.rs (test module)",
-    "examples/hopper-compact-vault/tests/devnet.rs",
-    "src/__macro_support.rs (test module)"
+    "examples/hopper-compact-vault/tests/devnet.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -15838,7 +16308,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::hopper_unsafe_region!#1",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 620,
+   "line": 624,
    "kind": "block",
    "function": "hopper_unsafe_region!",
    "type": null,
@@ -15857,7 +16327,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#1",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 794,
+   "line": 798,
    "kind": "fn",
    "function": "entrypoint",
    "type": null,
@@ -15874,7 +16344,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#2",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 802,
+   "line": 806,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -15891,7 +16361,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#3",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 811,
+   "line": 815,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -15908,7 +16378,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#4",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 817,
+   "line": 821,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -15925,7 +16395,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#5",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 874,
+   "line": 878,
    "kind": "fn",
    "function": "entrypoint",
    "type": null,
@@ -15942,7 +16412,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#6",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 884,
+   "line": 888,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -15959,7 +16429,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#7",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 895,
+   "line": 899,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -15976,7 +16446,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#8",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 897,
+   "line": 901,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -15993,7 +16463,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#9",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 903,
+   "line": 907,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -16010,7 +16480,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#10",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 912,
+   "line": 916,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -16027,7 +16497,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#11",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 919,
+   "line": 923,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -16044,7 +16514,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#12",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 932,
+   "line": 936,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -16061,7 +16531,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#13",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 944,
+   "line": 948,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -16078,7 +16548,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#14",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 955,
+   "line": 959,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -16095,7 +16565,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#15",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1033,
+   "line": 1037,
    "kind": "fn",
    "function": "entrypoint",
    "type": null,
@@ -16112,7 +16582,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#16",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1041,
+   "line": 1045,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -16129,7 +16599,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#17",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1045,
+   "line": 1049,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -16146,7 +16616,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#18",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1049,
+   "line": 1053,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -16163,7 +16633,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#19",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1060,
+   "line": 1064,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -16180,7 +16650,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#20",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1113,
+   "line": 1117,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -16197,7 +16667,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#21",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1128,
+   "line": 1132,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -16214,7 +16684,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#22",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1138,
+   "line": 1142,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -16231,7 +16701,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#23",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1154,
+   "line": 1158,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -16248,7 +16718,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::assume_entry_checked#1",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1212,
+   "line": 1216,
    "kind": "fn",
    "function": "assume_entry_checked",
    "type": null,
@@ -16265,7 +16735,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::assume_entry_checked#2",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1215,
+   "line": 1219,
    "kind": "block",
    "function": "assume_entry_checked",
    "type": null,
@@ -19058,5 +19528,5 @@
    "sha256": "b2be3fe13ad7863c60b09b58bb7484622b3f79da474339544241017fa130553f"
   }
  ],
- "test_code_sites": 319
+ "test_code_sites": 324
 }

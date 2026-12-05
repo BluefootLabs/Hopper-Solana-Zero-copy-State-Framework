@@ -1,0 +1,5 @@
+error: a `OneOf` variant holds one account wrapper: `Open(StateMut<'info, Position>)`
+ --> tests/compile_fail/one_of_variant_holds_one_wrapper.rs:9:5
+  |
+9 |     Nobody,
+  |     ^^^^^^

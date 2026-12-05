@@ -41,6 +41,7 @@ pub mod bounded_slice;
 pub mod bounded_str;
 #[cfg(any(test, feature = "check-logs"))]
 pub mod check_log;
+pub mod choice;
 pub mod compact;
 #[cfg(any(not(target_os = "solana"), feature = "remaining-compute-units-syscall"))]
 pub mod compute;
@@ -120,6 +121,9 @@ pub use borrow::{Ref, RefMut};
 pub use borsh::BorshReader;
 pub use bounded_slice::BoundedSlice;
 pub use bounded_str::{parse_str_exact, parse_str_prefix, BoundedStr, MAX_STR_ARG_LEN};
+pub use choice::{
+    check_choice_flags, choice_meta, choose_for_field, AccountChoice, ChoiceArm, ChoiceKey, OneOf,
+};
 pub use compact::{CompactDynamicLayout, CompactLayout, COMPACT_BODY_OFFSET};
 #[cfg(any(not(target_os = "solana"), feature = "remaining-compute-units-syscall"))]
 pub use compute::{check_compute_units, remaining_compute_units, require_compute_units};

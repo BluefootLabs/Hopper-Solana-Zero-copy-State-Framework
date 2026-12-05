@@ -164,12 +164,13 @@ pub mod account {
         SegmentedAccount, SignerAccount, ValidateAccount,
     };
     pub use hopper_runtime::{
-        Account, AccountView, CompactDynamicLayout, CompactLayout, ExplainExternal,
-        ExternalAccount, ExternalBytes, ExternalChecked, ExternalExplainSink, ExternalLens,
-        ExternalLensValue, ExternalOverlay, ExternalProof, ExternalResolve, ExternalZeroCopy,
-        HopperSigner as Signer, InitAccount, Interface, InterfaceAccount, InterfaceAccountLayout,
-        InterfaceAccountResolve, InterfaceSpec, Program, ProgramId, State, StateMut, SystemAccount,
-        SystemId, Token2022Id, TokenId, TokenPrograms, UncheckedAccount, COMPACT_BODY_OFFSET,
+        Account, AccountChoice, AccountView, ChoiceArm, ChoiceKey, CompactDynamicLayout,
+        CompactLayout, ExplainExternal, ExternalAccount, ExternalBytes, ExternalChecked,
+        ExternalExplainSink, ExternalLens, ExternalLensValue, ExternalOverlay, ExternalProof,
+        ExternalResolve, ExternalZeroCopy, HopperSigner as Signer, InitAccount, Interface,
+        InterfaceAccount, InterfaceAccountLayout, InterfaceAccountResolve, InterfaceSpec, OneOf,
+        Program, ProgramId, State, StateMut, SystemAccount, SystemId, Token2022Id, TokenId,
+        TokenPrograms, UncheckedAccount, COMPACT_BODY_OFFSET,
     };
 
     /// Anchor-style spelling for the System Program marker.
@@ -1217,6 +1218,7 @@ pub use hopper_macros_proc::{
     dynamic_account, error as error_code, event, hopper_args, hopper_constant, hopper_context,
     hopper_crank, hopper_dynamic, hopper_dynamic_account, hopper_event, hopper_migrate, hopper_pod,
     hopper_state, hopper_unit_enum, migrate, pod, state, unit_enum, Accounts, HopperInitSpace,
+    OneOf,
 };
 
 /// Generate a Hopper program's instruction dispatcher from its annotated handlers.
@@ -1242,6 +1244,7 @@ pub mod __runtime {
     pub use hopper_runtime::__hopper_named_try;
     pub use hopper_runtime::__hopper_named_value;
     pub use hopper_runtime::__hopper_note;
+    pub use hopper_runtime::choice;
     pub use hopper_runtime::ix;
     pub use hopper_runtime::layout;
     pub use hopper_runtime::layout::AccountFields;
@@ -1253,17 +1256,18 @@ pub mod __runtime {
         apply_pending_migrations, borrow_address_slice, borrow_bounded_str, read_tail,
         read_tail_len, replace_tail_field, seq_capacity_for, seq_region_bytes_for, tail_capacity,
         tail_payload, transfer_lamports, vec_field_extent, write_tail, write_tail_payload, Account,
-        AccountLayout, AccountView, Address, BorshReader, BoundedString, BoundedVec, Context,
-        ExternalOverlay, ExternalZeroCopy, FieldInfo, FieldMap, HopperHeader,
-        HopperInstructionPolicy, HopperProgramPolicy, HopperProgramProfile, HopperSigner,
-        HopperString, HopperVec, InitAccount, InstructionAccount, InstructionView, Interface,
-        InterfaceAccount, InterfaceAccountLayout, InterfaceAccountResolve, InterfaceSpec,
-        LayoutContract, LayoutInfo, LayoutMigration, MigrationEdge, Pod, Program, ProgramError,
-        ProgramId, Ref, RefMut, Seed, SegRef, SegRefMut, SegmentLease, SegmentsMut, SeqElement,
-        SeqTailRead, SeqTailWrite, Signer, SystemAccount, SystemId, TailBytes, TailCodec,
-        TailElement, TailSeq, TailSeqIter, TailSeqMut, TailStr, UncheckedAccount, Zeroable,
-        MAX_TX_ACCOUNTS, SEQ_LEN_PREFIX,
+        AccountChoice, AccountLayout, AccountView, Address, BorshReader, BoundedString, BoundedVec,
+        ChoiceArm, ChoiceKey, Context, ExternalOverlay, ExternalZeroCopy, FieldInfo, FieldMap,
+        HopperHeader, HopperInstructionPolicy, HopperProgramPolicy, HopperProgramProfile,
+        HopperSigner, HopperString, HopperVec, InitAccount, InstructionAccount, InstructionView,
+        Interface, InterfaceAccount, InterfaceAccountLayout, InterfaceAccountResolve,
+        InterfaceSpec, LayoutContract, LayoutInfo, LayoutMigration, MigrationEdge, Pod, Program,
+        ProgramError, ProgramId, Ref, RefMut, Seed, SegRef, SegRefMut, SegmentLease, SegmentsMut,
+        SeqElement, SeqTailRead, SeqTailWrite, Signer, SystemAccount, SystemId, TailBytes,
+        TailCodec, TailElement, TailSeq, TailSeqIter, TailSeqMut, TailStr, UncheckedAccount,
+        Zeroable, MAX_TX_ACCOUNTS, SEQ_LEN_PREFIX,
     };
+    pub use hopper_runtime::{check_choice_flags, choice_meta, choose_for_field};
     pub use hopper_runtime::{EnumByte, OptionByte, UnitEnum};
 
     // Crank marker type plus dynamic-CPI builder, emitted by

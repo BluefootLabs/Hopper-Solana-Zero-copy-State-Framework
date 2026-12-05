@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: `slip` binds as one of the account types `Slip<'_>` declares, and one of them takes the account for writing (a `StateMut` variant): declare the field `#[account(mut)]`
+  --> tests/compile_fail/one_of_writing_variant_needs_mut.rs:21:10
+   |
+21 | #[derive(Accounts)]
+   |          ^^^^^^^^ evaluation of `Settle::<'info>::validate_slip::{closure#0}::_` failed here

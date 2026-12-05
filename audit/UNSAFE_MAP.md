@@ -11,13 +11,13 @@ one, with a SHA-256 of its code.
 
 ## Totals
 
-- Sites: 985 (319 more inside test and proof modules are not listed)
-- `specific`: a `SAFETY` comment or `# Safety` section written for the site: 917
-- `shared`: the `SAFETY` comment of a neighbouring site within three lines: 68
+- Sites: 1,009 (324 more inside test and proof modules are not listed)
+- `specific`: a `SAFETY` comment or `# Safety` section written for the site: 931
+- `shared`: the `SAFETY` comment of a neighbouring site within three lines: 78
 - `unlabelled`: a comment directly above with no `SAFETY` label: 0
 - `boilerplate`: the sentence every unreasoned site carries: 0
 - `none`: no comment next to the site: 0
-- Enclosing function called by name from a test, proof, or fuzz target: 531 of 781 attributable
+- Enclosing function called by name from a test, proof, or fuzz target: 555 of 805 attributable
 - Not called by name, reached through a function a test calls: 233
 - Compiled for the VM only, so covered by the compiled-program suites and devnet, not by host tests: 29
 - Attributable, on the host, and not reached from any test: 0
@@ -39,7 +39,7 @@ names too common to attribute (`new`, `get`, `load`).
 
 | Crate | Sites | Specific | Shared | Unlabelled | Boilerplate | None | Public unsafe fn | Called from a test |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `hopper-runtime` | 393 | 385 | 8 | 0 | 0 | 0 | 71 | 193 |
+| `hopper-runtime` | 417 | 399 | 18 | 0 | 0 | 0 | 71 | 217 |
 | `hopper-native` | 373 | 324 | 49 | 0 | 0 | 0 | 41 | 241 |
 | `hopper-core` | 126 | 117 | 9 | 0 | 0 | 0 | 6 | 60 |
 | `hopper-macros-proc` | 38 | 38 | 0 | 0 | 0 | 0 | 3 | 2 |
@@ -67,6 +67,7 @@ names too common to attribute (`new`, `get`, `load`).
 | `crates/hopper-native/src/project.rs` | 27 | 0 | 15 |
 | `crates/hopper-native/src/pda.rs` | 26 | 0 | 6 |
 | `crates/hopper-runtime/src/lib.rs` | 26 | 0 | 25 |
+| `crates/hopper-runtime/src/choice.rs` | 24 | 0 | 0 |
 | `crates/hopper-runtime/src/borrow.rs` | 21 | 0 | 9 |
 | `crates/hopper-macros-proc/src/context.rs` | 19 | 0 | 19 |
 | `crates/hopper-native/src/lazy.rs` | 19 | 0 | 6 |
@@ -175,7 +176,7 @@ with its code.
 | Site | Line | Kind | Justification | Tests |
 |---|---:|---|---|---|
 | `crates/hopper-builtins/src/lib.rs::bcmp#1` | 338 | pub unsafe fn | specific | VM only |
-| `crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1` | 7681 | pub unsafe fn | specific | through `expand` |
+| `crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1` | 7840 | pub unsafe fn | specific | through `expand` |
 | `crates/hopper-macros-proc/src/program.rs::?#1` | 564 | pub unsafe fn | specific | none |
 | `crates/hopper-macros-proc/src/program.rs::__hopper_exact_event_sink#1` | 1262 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-native/src/cpi.rs::invoke_unchecked#1` | 145 | pub unsafe fn | specific | through `invoke_signed` |
@@ -189,9 +190,9 @@ with its code.
 | `crates/hopper-runtime/src/cpi.rs::submit_deduped#1` | 1317 | pub unsafe fn | specific | through `invoke_signed` |
 | `crates/hopper-runtime/src/foreign.rs::ExternalOverlay#1` | 171 | pub unsafe trait | specific | none |
 | `crates/hopper-runtime/src/layout.rs::StoredSeeds#1` | 193 | pub unsafe trait | specific | none |
-| `crates/hopper-runtime/src/lib.rs::entrypoint#1` | 794 | pub unsafe fn | specific | through `expand_program` |
-| `crates/hopper-runtime/src/lib.rs::entrypoint#5` | 874 | pub unsafe fn | specific | through `expand_program` |
-| `crates/hopper-runtime/src/lib.rs::entrypoint#15` | 1033 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-runtime/src/lib.rs::entrypoint#1` | 798 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-runtime/src/lib.rs::entrypoint#5` | 878 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-runtime/src/lib.rs::entrypoint#15` | 1037 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-runtime/src/native_boundary.rs::entrypoint#1` | 242 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-runtime/src/syscalls.rs::sol_log_data#1` | 69 | pub unsafe fn | specific | through `emit_event` |
 | `crates/hopper-runtime/src/syscalls.rs::sol_secp256k1_recover#1` | 158 | pub unsafe fn | specific | through `secp256k1_recover` |

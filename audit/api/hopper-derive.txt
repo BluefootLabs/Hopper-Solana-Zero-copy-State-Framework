@@ -3,6 +3,7 @@
 # script. A line that changes or disappears is a breaking change.
 proc_macro #[derive(hopper_derive::Accounts)] helpers(account, accounts, signer, instruction, validate, composite)
 proc_macro #[derive(hopper_derive::HopperInitSpace)]
+proc_macro #[derive(hopper_derive::OneOf)]
 proc_macro #[hopper_derive::account]
 proc_macro #[hopper_derive::accounts]
 proc_macro #[hopper_derive::args]

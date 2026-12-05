@@ -1,0 +1,5 @@
+error: `slip` binds as one of several account types, and `init`, `init_if_needed` and `zero` cannot be declared on it: an account that is still to be created is none of the variants yet. Declare what holds for every variant here, and do the rest in the handler, in the variant it belongs to.
+  --> tests/compile_fail/one_of_field_is_not_created.rs:27:9
+   |
+27 |     pub slip: OneOf<Slip<'info>>,
+   |         ^^^^
