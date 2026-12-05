@@ -90,7 +90,13 @@ What the typed forms buy over the loop:
 - No remaining accounts and no `UncheckedAccount` walk in the handler.
 
 These rows compare five ways to write one Hopper program. No other
-framework was built for them.
+framework was built for them, and the press is why. The nearest type
+elsewhere is Quasar's
+[`AccountsArray<T, N>`](https://github.com/blueshift-gg/quasar/blob/b0de7db4cd271654a2dcf78807dd865e98e0b339/lang/src/accounts/array.rs),
+on its master branch at `b0de7db4`. It takes a fixed count, and the handler
+reaches its groups by shared reference: there is no `DerefMut` and no
+`iter_mut`, so a book in one cannot be written through its typed fields.
+Quasar's 0.2 release does not have the type.
 
 ## What the suite checks
 
