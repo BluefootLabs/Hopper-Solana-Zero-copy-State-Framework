@@ -226,8 +226,8 @@ fn aliased_self_close_is_rejected_before_any_mutation() {
 /// Bug class: `Migration::migrate` leaves old fields untouched, so a
 /// grown layout exposes stale bytes through the new version's view
 /// (Quasar issue #239, open 2026-07). Hopper guard:
-/// `hopper-core/src/migrate/mod.rs::migrate_append`, after the realloc
-/// it rewrites the header and explicitly zeroes the appended region.
+/// `hopper-core/src/migrate/mod.rs::migrate_append` grows the account
+/// with a resize that zeroes every byte it adds, then rewrites the header.
 /// This test pins: a V1→V2 append migration that grows the account
 /// leaves the surviving V1 payload intact, stamps the new version and
 /// layout_id, and serves all-zero bytes in the appended region even when

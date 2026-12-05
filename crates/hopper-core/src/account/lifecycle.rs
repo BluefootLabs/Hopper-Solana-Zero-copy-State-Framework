@@ -1,7 +1,8 @@
 //! Account lifecycle operations: init, close, realloc.
 //!
 //! Every lamport movement in this module (close drain/credit, realloc
-//! rent top-up) flows through `AccountView::try_set_lamports`, i.e. the
+//! rent top-up and refund) flows through `AccountView::try_set_lamports`
+//! or `transfer_lamports`, i.e. the
 //! `hopper-runtime` `native_boundary` funnel. Under a `strict_writes`
 //! context that declared its lamport dimension with `lamports(...)`, that
 //! funnel refuses mutation on any undeclared account. The macro's implied
@@ -140,11 +141,19 @@ pub fn safe_close_with_sentinel_unchecked(
 ///
 /// Handles the rent-exemption delta and transfers lamports from `payer` after
 /// preflighting rent and balance checks. The order is intentional: the function
-/// does all arithmetic and funding validation before the account data length is
-/// changed, then performs the resize, then applies the lamport movement.
+/// does all arithmetic and validates a top-up before the account data length
+/// is changed, then performs the resize, then applies the lamport movement.
 ///
 /// The resized account must be writable and owned by `program_id`. When a rent
 /// top-up is required, `payer` must be writable and a signer.
+///
+/// A shorter length sends the rent the dropped bytes needed back to `payer`,
+/// which then has to be writable and does not have to sign. The refund is
+/// never more than the account holds above its new minimum, and lamports it
+/// holds beyond its rent stay where they are. The refund is settled after
+/// the length changed, so a payer that cannot take it is refused with the
+/// account already shorter. Return the error, as `?` does, and the runtime
+/// undoes the resize with the rest of the instruction.
 #[inline]
 pub fn safe_realloc(
     account: &AccountView<'_>,
@@ -152,9 +161,7 @@ pub fn safe_realloc(
     payer: &AccountView<'_>,
     program_id: &Address,
 ) -> ProgramResult {
-    check_writable(account)?;
-    check_owner(account, program_id)?;
-    safe_realloc_unchecked(account, new_size, payer, true)
+    resize_settling_rent(account, new_size, payer, true, Some(program_id))
 }
 
 /// [`safe_realloc`] with a lower bound on the new length.
@@ -179,6 +186,33 @@ pub fn safe_realloc_bounded(
     safe_realloc(account, new_size, payer, program_id)
 }
 
+/// [`safe_realloc_bounded`] with the checks on the account made in the
+/// caller.
+///
+/// A context's `realloc` calls this one. The context has just checked that
+/// the account is writable and owned by the program, and with the same two
+/// tests inlined beside those the compiler keeps one copy of each. Behind
+/// the call, where [`safe_realloc`] makes them, they run a second time: 18
+/// compute units on a resize at bind. A handler that resizes behind a
+/// branch wants the opposite, the smallest call site, and `safe_realloc`
+/// gives it that.
+#[doc(hidden)]
+#[inline(always)]
+pub fn safe_realloc_bounded_inline(
+    account: &AccountView<'_>,
+    new_size: usize,
+    min_size: usize,
+    payer: &AccountView<'_>,
+    program_id: &Address,
+) -> ProgramResult {
+    if new_size < min_size {
+        return Err(ProgramError::InvalidRealloc);
+    }
+    check_writable(account)?;
+    check_owner(account, program_id)?;
+    resize_settling_rent(account, new_size, payer, true, None)
+}
+
 /// Explicitly unchecked variant of [`safe_realloc`].
 ///
 /// This does not verify the resized account's writability or ownership. When
@@ -191,6 +225,93 @@ pub fn safe_realloc_unchecked(
     payer: &AccountView<'_>,
     require_payer_signature_for_top_up: bool,
 ) -> ProgramResult {
+    resize_settling_rent(
+        account,
+        new_size,
+        payer,
+        require_payer_signature_for_top_up,
+        None,
+    )
+}
+
+/// The one decision a caller inlines: shorter or not. Everything else,
+/// the checks on the account included, is behind one of two calls with the
+/// same arguments, so a handler that resizes behind a branch carries a
+/// comparison and two call sites.
+///
+/// It is asked before anything else is computed, so an account that grows
+/// pays one comparison for the refund it does not get.
+#[inline(always)]
+fn resize_settling_rent(
+    account: &AccountView<'_>,
+    new_size: usize,
+    payer: &AccountView<'_>,
+    require_payer_signature_for_top_up: bool,
+    owner: Option<&Address>,
+) -> ProgramResult {
+    if new_size < account.data_len() {
+        return shrink_returning_rent(
+            account,
+            new_size,
+            payer,
+            require_payer_signature_for_top_up,
+            owner,
+        );
+    }
+    resize_topping_up(
+        account,
+        new_size,
+        payer,
+        require_payer_signature_for_top_up,
+        owner,
+    )
+}
+
+/// A shorter account needs less rent, and what it no longer needs goes back
+/// to the payer.
+///
+/// The resize is the one every length takes, so an account that is short
+/// of its rent even at the smaller length is still topped up. It then holds
+/// exactly its minimum and there is nothing to send back.
+#[inline(never)]
+fn shrink_returning_rent(
+    account: &AccountView<'_>,
+    new_size: usize,
+    payer: &AccountView<'_>,
+    require_payer_signature_for_top_up: bool,
+    owner: Option<&Address>,
+) -> ProgramResult {
+    let old_size = account.data_len();
+    // The resize asked for the new minimum first, so the rent is cached.
+    resize_topping_up(
+        account,
+        new_size,
+        payer,
+        require_payer_signature_for_top_up,
+        owner,
+    )?;
+    hopper_runtime::rent::return_freed_rent_cached(account, payer, old_size)
+}
+
+/// Set the length and bring the balance up to its rent.
+///
+/// With an `owner`, the account has to be writable and owned by it, and
+/// that is asked here, before anything is read or changed.
+///
+/// Out of line on purpose: growing and shrinking both call it, and one copy
+/// is what a program should carry.
+#[inline(never)]
+fn resize_topping_up(
+    account: &AccountView<'_>,
+    new_size: usize,
+    payer: &AccountView<'_>,
+    require_payer_signature_for_top_up: bool,
+    owner: Option<&Address>,
+) -> ProgramResult {
+    if let Some(program_id) = owner {
+        check_writable(account)?;
+        check_owner(account, program_id)?;
+    }
     let rent_needed = rent_exempt_min_internal(new_size)?;
     let current_lamports = account.lamports();
     let deficit = rent_needed.saturating_sub(current_lamports);
@@ -487,6 +608,107 @@ mod tests {
     }
 
     #[test]
+    fn a_shrink_returns_the_rent_of_the_bytes_dropped() {
+        let (rent_64, rent_32) = (
+            rent_exempt_min_internal(64).unwrap(),
+            rent_exempt_min_internal(32).unwrap(),
+        );
+        let (_account_backing, account) = make_account(64, rent_64, 30);
+        // Writable, and it did not sign: a credit asks for no signature.
+        let (_payer_backing, payer) =
+            make_account_with_flags(0, 7, 31, OTHER_OWNER_BYTES, true, false);
+
+        safe_realloc(&account, 32, &payer, &program_id()).unwrap();
+
+        assert_eq!(account.data_len(), 32);
+        assert_eq!(account.lamports(), rent_32);
+        assert_eq!(payer.lamports(), 7 + rent_64 - rent_32);
+    }
+
+    #[test]
+    fn a_shrink_leaves_lamports_beyond_the_rent_with_the_account() {
+        let (rent_64, rent_32) = (
+            rent_exempt_min_internal(64).unwrap(),
+            rent_exempt_min_internal(32).unwrap(),
+        );
+        let (_account_backing, account) = make_account(64, rent_64 + 5_000, 32);
+        let (_payer_backing, payer) = make_account(0, 0, 33);
+
+        safe_realloc(&account, 32, &payer, &program_id()).unwrap();
+
+        assert_eq!(account.lamports(), rent_32 + 5_000);
+        assert_eq!(payer.lamports(), rent_64 - rent_32);
+    }
+
+    #[test]
+    fn a_shrink_never_takes_an_account_below_its_new_minimum() {
+        let rent_32 = rent_exempt_min_internal(32).unwrap();
+        // Short of what 64 bytes need, and ten lamports above what 32 need.
+        let (_account_backing, account) = make_account(64, rent_32 + 10, 34);
+        let (_payer_backing, payer) = make_account(0, 0, 35);
+
+        safe_realloc(&account, 32, &payer, &program_id()).unwrap();
+
+        assert_eq!(account.lamports(), rent_32);
+        assert_eq!(payer.lamports(), 10);
+    }
+
+    #[test]
+    fn a_shrink_is_refused_when_the_payer_cannot_take_the_refund() {
+        let rent_64 = rent_exempt_min_internal(64).unwrap();
+        let (_account_backing, account) = make_account(64, rent_64, 36);
+        let (_payer_backing, payer) =
+            make_account_with_flags(0, 0, 37, OTHER_OWNER_BYTES, false, true);
+
+        let result = safe_realloc(&account, 32, &payer, &program_id());
+
+        // No lamports moved. The length did: the refund is settled after
+        // the resize, and on chain the error undoes that too.
+        assert_eq!(result, Err(ProgramError::Immutable));
+        assert_eq!(account.data_len(), 32);
+        assert_eq!(account.lamports(), rent_64);
+        assert_eq!(payer.lamports(), 0);
+    }
+
+    #[test]
+    fn a_shrink_with_nothing_to_return_asks_nothing_of_the_payer() {
+        let rent_32 = rent_exempt_min_internal(32).unwrap();
+        let (_account_backing, account) = make_account(64, rent_32, 38);
+        let (_payer_backing, payer) =
+            make_account_with_flags(0, 0, 39, OTHER_OWNER_BYTES, false, false);
+
+        safe_realloc(&account, 32, &payer, &program_id()).unwrap();
+
+        assert_eq!(account.data_len(), 32);
+        assert_eq!(account.lamports(), rent_32);
+        assert_eq!(payer.lamports(), 0);
+    }
+
+    #[test]
+    fn a_shrink_paid_to_the_account_itself_moves_nothing() {
+        let rent_64 = rent_exempt_min_internal(64).unwrap();
+        let (_account_backing, account) = make_account(64, rent_64, 40);
+
+        safe_realloc(&account, 32, &account, &program_id()).unwrap();
+
+        assert_eq!(account.data_len(), 32);
+        assert_eq!(account.lamports(), rent_64);
+    }
+
+    #[test]
+    fn a_shrink_below_the_new_minimum_is_still_topped_up() {
+        let rent_32 = rent_exempt_min_internal(32).unwrap();
+        let (_account_backing, account) = make_account(64, rent_32 - 3, 41);
+        let (_payer_backing, payer) = make_account(0, 3, 42);
+
+        safe_realloc(&account, 32, &payer, &program_id()).unwrap();
+
+        assert_eq!(account.data_len(), 32);
+        assert_eq!(account.lamports(), rent_32);
+        assert_eq!(payer.lamports(), 0);
+    }
+
+    #[test]
     fn safe_realloc_moves_lamports_after_successful_resize() {
         let needed = rent_exempt_min_internal(32).unwrap();
         let (_account_backing, account) = make_account(16, 0, 23);
@@ -497,6 +719,33 @@ mod tests {
         assert_eq!(account.data_len(), 32);
         assert_eq!(account.lamports(), needed);
         assert_eq!(payer.lamports(), 0);
+    }
+
+    /// Growth leaves the added bytes zero even when the room behind the
+    /// account is not: the resize clears what it adds. A context's
+    /// `realloc` rests on this and clears nothing itself.
+    #[test]
+    fn a_grow_zeroes_the_bytes_it_adds_over_a_dirty_reserve() {
+        let needed = rent_exempt_min_internal(48).unwrap();
+        let (_account_backing, account) = make_account(48, needed, 60);
+        let (_payer_backing, payer) = make_account(0, 0, 61);
+        {
+            let mut data = account.try_borrow_mut().unwrap();
+            for byte in data.iter_mut() {
+                *byte = 0xAA;
+            }
+        }
+        // SAFETY: the account is writable and unborrowed and the length
+        // only drops. The bytes cut off stay as they are, which is the
+        // state under test, and nothing reads them before the grow.
+        unsafe { account.resize_unchecked(16) };
+
+        safe_realloc_bounded(&account, 48, 16, &payer, &program_id()).unwrap();
+
+        let data = account.try_borrow().unwrap();
+        assert_eq!(data.len(), 48);
+        assert!(data[..16].iter().all(|byte| *byte == 0xAA));
+        assert!(data[16..].iter().all(|byte| *byte == 0));
     }
 
     // Lifecycle lamport moves cross the gated funnel.
@@ -554,6 +803,22 @@ mod tests {
         assert_eq!(result, Err(write_policy_violation(1)));
         assert_eq!(accounts[0].lamports(), 0);
         assert_eq!(accounts[1].lamports(), needed);
+    }
+
+    #[test]
+    fn a_shrink_refund_is_refused_when_the_payer_lacks_lamport_permission() {
+        let rent_64 = rent_exempt_min_internal(64).unwrap();
+        let (_account_backing, account) = make_account(64, rent_64, 58);
+        let (_payer_backing, payer) = make_account(0, 0, 59);
+        let accounts = [account, payer];
+
+        static P: WritePolicy = WritePolicy::with_lamports(&[WriteRange::whole_account(0)], &[0]);
+        let _gate = install_lamport_gate(&accounts, &P);
+
+        let result = safe_realloc(&accounts[0], 32, &accounts[1], &program_id());
+        assert_eq!(result, Err(write_policy_violation(1)));
+        assert_eq!(accounts[0].lamports(), rent_64);
+        assert_eq!(accounts[1].lamports(), 0);
     }
 
     #[test]

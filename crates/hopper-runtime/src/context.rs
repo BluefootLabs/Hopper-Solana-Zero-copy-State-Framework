@@ -376,8 +376,10 @@ impl<'a> Context<'a> {
                 _ => skipped = true,
             }
         });
+        // `n` counts the slots filled above and cannot pass the array.
+        // `get` says so without a panic the count would have to print.
         crate::segment_borrow::encode_touch_map(
-            &records[..n],
+            records.get(..n).unwrap_or(&records),
             self.segment_borrows.touch_map_overflowed(),
             skipped,
         )
@@ -397,7 +399,8 @@ impl<'a> Context<'a> {
     #[cfg(feature = "touch-map")]
     pub fn emit_touch_map(&self) {
         let (buf, len) = self.encode_touch_map();
-        hopper_native::log::log_data(&[&buf[..len]]);
+        // The encoder returns how much of the buffer it filled.
+        hopper_native::log::log_data(&[buf.get(..len).unwrap_or(&buf)]);
     }
 
     /// Opt-in post-handler epilogue: finalize a successful instruction by
@@ -779,6 +782,14 @@ impl<'a> Context<'a> {
                 return Err(e);
             }
         };
+        // `region_len` came from the account's length field. This is the
+        // same test on the borrowed slice, the one `slice_from` indexes.
+        // With it in view the compiler drops the index check, and with the
+        // check goes the panic that would print the offset.
+        if data.len() < body_end as usize {
+            self.segment_borrows.release(&borrow);
+            return Err(ProgramError::AccountDataTooSmall);
+        }
         let region = data.slice_from(body_end as usize);
         // SAFETY: `borrow` was just registered in `self.segment_borrows`;
         // the lease releases exactly that entry on drop.
@@ -815,6 +826,11 @@ impl<'a> Context<'a> {
                 return Err(e);
             }
         };
+        // The length test on the borrowed slice, as in `tail_seq_mut`.
+        if data.len() < body_end as usize {
+            self.segment_borrows.release(&borrow);
+            return Err(ProgramError::AccountDataTooSmall);
+        }
         let region = data.slice_from(body_end as usize);
         // SAFETY: `borrow` was just registered in `self.segment_borrows`;
         // the lease releases exactly that entry on drop.

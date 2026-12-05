@@ -22,6 +22,25 @@ use solana_pubkey::Pubkey;
 const MARKS: usize = 16;
 const TOTAL: usize = 20;
 
+/// The artifact under test, and whether the caller named it. One that
+/// was named has to be there; the default one may not be built yet.
+fn artifact() -> (String, bool) {
+    let requested = std::env::var("HOPPER_HELD_GROWTH_ELF");
+    let required = requested.is_ok();
+    let path = requested
+        .unwrap_or_else(|_| "../../../target/deploy/hopper_held_growth_fixture.so".to_string());
+    (path, required)
+}
+
+/// Put a rate and a threshold in the harness's Rent sysvar. The account
+/// stores the threshold as the eight bytes of an `f64`, and so does this.
+#[allow(deprecated)]
+fn store_rent(svm: &mut LiteSvmHarness, rate: u64, threshold: f64) {
+    let rent = &mut svm.mollusk_mut().sysvars.rent;
+    rent.lamports_per_byte = rate;
+    rent.exemption_threshold = threshold.to_le_bytes();
+}
+
 struct Rig {
     svm: LiteSvmHarness,
     id: Address,
@@ -35,17 +54,23 @@ struct Rig {
 impl Rig {
     /// Load the program and open one tally with the generated builder.
     fn open() -> Option<Self> {
-        let requested = std::env::var("HOPPER_HELD_GROWTH_ELF");
-        let required = requested.is_ok();
-        let path = requested
-            .unwrap_or_else(|_| "../../../target/deploy/hopper_held_growth_fixture.so".to_string());
+        Self::open_under(None)
+    }
+
+    /// The same on a cluster whose Rent sysvar holds this rate and
+    /// threshold. Without one it is the harness default, 3,480 at 2.0.
+    fn open_under(rent: Option<(u64, f64)>) -> Option<Self> {
+        let (path, required) = artifact();
         let stem = path.strip_suffix(".so").unwrap_or(&path);
         let program_id = Pubkey::new_unique();
-        let Some(svm) = LiteSvmHarness::load(&program_id, stem) else {
+        let Some(mut svm) = LiteSvmHarness::load(&program_id, stem) else {
             assert!(!required, "could not load requested ELF {path}");
             eprintln!("SKIPPED: build {path} first");
             return None;
         };
+        if let Some((rate, threshold)) = rent {
+            store_rent(&mut svm, rate, threshold);
+        }
 
         let id = address(&program_id);
         let (keeper_key, keeper_account) = LiteSvmHarness::funded_account(10_000_000_000);
@@ -224,6 +249,113 @@ fn room_reserved_at_bind_is_there_when_the_handler_runs() {
 }
 
 #[test]
+fn room_given_back_at_bind_returns_its_rent() {
+    let Some(mut rig) = Rig::open() else { return };
+    let id = rig.id;
+    rig.run(&ix::reserve(&id, rig.reserve_keys(), 32));
+    for value in [4u64, 6] {
+        rig.run(&ix::mark(&id, rig.mark_keys(), value));
+    }
+
+    // The same `realloc` that grew the tally, asked for less.
+    let keeper = rig.keeper_lamports();
+    let cost = rig.run(&ix::reserve(&id, rig.reserve_keys(), 8));
+    assert_eq!(rig.len(), Tally::space_for(8));
+    let rent = rig.rent(Tally::space_for(8));
+    assert_eq!(rig.tally_lamports(), rent);
+    assert_eq!(
+        rig.keeper_lamports() - keeper,
+        rig.rent(Tally::space_for(32)) - rent
+    );
+    assert_eq!(rig.marks(), [4, 6]);
+    assert_eq!(rig.total(), 10);
+    println!("give back 24 marks of room at bind: {cost} CU");
+
+    // Lamports the tally holds beyond its rent are not the keeper's refund.
+    rig.accounts[1].1.lamports += 5_000;
+    let keeper = rig.keeper_lamports();
+    rig.run(&ix::reserve(&id, rig.reserve_keys(), 2));
+    assert_eq!(
+        rig.keeper_lamports() - keeper,
+        rent - rig.rent(Tally::space_for(2))
+    );
+    assert_eq!(rig.tally_lamports(), rig.rent(Tally::space_for(2)) + 5_000);
+    assert_eq!(rig.marks(), [4, 6]);
+
+    // A tally short of its old rent is never taken below its new one.
+    rig.run(&ix::reserve(&id, rig.reserve_keys(), 16));
+    let floor = rig.rent(Tally::space_for(2));
+    rig.accounts[1].1.lamports = floor + 9;
+    let keeper = rig.keeper_lamports();
+    rig.run(&ix::reserve(&id, rig.reserve_keys(), 2));
+    assert_eq!(rig.keeper_lamports() - keeper, 9);
+    assert_eq!(rig.tally_lamports(), floor);
+}
+
+/// What every public cluster stores today: the whole price in the rate,
+/// at threshold 1.0. The compiled refund has a path of its own for it, and
+/// the harness default never takes it.
+#[test]
+fn the_refund_is_exact_under_the_live_rent() {
+    const RATE: u64 = 5_080;
+    let Some(mut rig) = Rig::open_under(Some((RATE, 1.0))) else {
+        return;
+    };
+    let id = rig.id;
+    assert_eq!(rig.tally_lamports(), (128 + Tally::LEN as u64) * RATE);
+    rig.run(&ix::reserve(&id, rig.reserve_keys(), 32));
+    rig.run(&ix::mark(&id, rig.mark_keys(), 4));
+
+    // Through the context's `realloc`.
+    let keeper = rig.keeper_lamports();
+    rig.run(&ix::reserve(&id, rig.reserve_keys(), 8));
+    assert_eq!(rig.keeper_lamports() - keeper, 24 * MARK as u64 * RATE);
+    assert_eq!(rig.tally_lamports(), rig.rent(Tally::space_for(8)));
+
+    // Through `resize_paid_by`, with a deposit that stays where it is.
+    rig.accounts[1].1.lamports += 5_000;
+    let keeper = rig.keeper_lamports();
+    rig.run(&ix::trim(&id, rig.mark_keys()));
+    assert_eq!(rig.keeper_lamports() - keeper, 7 * MARK as u64 * RATE);
+    assert_eq!(rig.tally_lamports(), rig.rent(Tally::space_for(1)) + 5_000);
+
+    // A tally short of its old rent is never taken below its new one.
+    rig.run(&ix::reserve(&id, rig.reserve_keys(), 16));
+    let floor = rig.rent(Tally::space_for(1));
+    rig.accounts[1].1.lamports = floor + 9;
+    let keeper = rig.keeper_lamports();
+    rig.run(&ix::trim(&id, rig.mark_keys()));
+    assert_eq!(rig.keeper_lamports() - keeper, 9);
+    assert_eq!(rig.tally_lamports(), floor);
+    assert_eq!(rig.marks(), [4]);
+}
+
+/// A threshold above 2.0 is one no cluster has stored, and under it the
+/// minimum is a balance no account holds. Nothing is spare, so a shrink
+/// returns nothing, and a `realloc` is refused whole.
+#[test]
+fn a_threshold_no_cluster_stores_moves_no_rent() {
+    let Some(mut rig) = Rig::open() else { return };
+    let id = rig.id;
+    rig.run(&ix::reserve(&id, rig.reserve_keys(), 8));
+    rig.run(&ix::mark(&id, rig.mark_keys(), 9));
+    let rate = rig.svm.mollusk_mut().sysvars.rent.lamports_per_byte;
+    store_rent(&mut rig.svm, rate, 3.0);
+
+    rig.refuse(
+        &ix::reserve(&id, rig.reserve_keys(), 2),
+        "a realloc under a rent that cannot be met",
+    );
+
+    let (keeper, tally) = (rig.keeper_lamports(), rig.tally_lamports());
+    rig.run(&ix::trim(&id, rig.mark_keys()));
+    assert_eq!(rig.len(), Tally::space_for(1));
+    assert_eq!(rig.keeper_lamports(), keeper);
+    assert_eq!(rig.tally_lamports(), tally);
+    assert_eq!(rig.marks(), [9]);
+}
+
+#[test]
 fn trimming_returns_the_rent_of_the_room_dropped() {
     let Some(mut rig) = Rig::open() else { return };
     let id = rig.id;
@@ -306,6 +438,29 @@ fn growing_held_costs_less_than_growing_between_borrows() {
         held_cost <= unheld_cost,
         "held {held_cost} > between borrows {unheld_cost}"
     );
+}
+
+/// A program's panic handler prints nothing. An index the compiler cannot
+/// prove in range still links the code that would print it, because the
+/// panic builds its message first: about 5 KB of number formatting, paid
+/// once, by any program with one such index. `mark` wrote its slot as
+/// `tail[at]` and this program was 24,184 bytes. With `tail.get_mut(at)` it
+/// is under 18,000. The table the formatter reads its digits from is how
+/// to tell which one was built.
+#[test]
+fn the_program_links_no_number_formatting() {
+    const DIGITS: &[u8] = b"0001020304050607080910111213";
+    let (path, required) = artifact();
+    let Ok(elf) = std::fs::read(&path) else {
+        assert!(!required, "could not read requested ELF {path}");
+        eprintln!("SKIPPED: build {path} first");
+        return;
+    };
+    assert!(
+        !elf.windows(DIGITS.len()).any(|window| window == DIGITS),
+        "{path} links the integer formatter: an index or a range in it can panic with a number"
+    );
+    println!("program: {} bytes, no number formatting", elf.len());
 }
 
 #[test]

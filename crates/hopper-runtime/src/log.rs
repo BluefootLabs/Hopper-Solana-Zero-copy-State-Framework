@@ -85,11 +85,14 @@ impl<'a> StackWriter<'a> {
     /// last whole character that did.
     #[inline(always)]
     pub fn as_str(&self) -> &str {
+        // `pos` never passes the buffer. `get` says so without a panic
+        // that would have to print it.
+        let written = self.buf.get(..self.pos).unwrap_or(&[]);
         // SAFETY: every byte in `buf[..pos]` was copied from a `&str` by
         // `write_str`, which copies whole strings or cuts on a character
         // boundary and then accepts nothing more, so the prefix is a
         // concatenation of valid UTF-8 strings.
-        unsafe { core::str::from_utf8_unchecked(&self.buf[..self.pos]) }
+        unsafe { core::str::from_utf8_unchecked(written) }
     }
 }
 
@@ -100,19 +103,26 @@ impl core::fmt::Write for StackWriter<'_> {
         if self.truncated {
             return Ok(());
         }
-        let remaining = self.buf.len().saturating_sub(self.pos);
+        // The room that is left. `pos` never passes the buffer.
+        let Some(room) = self.buf.get_mut(self.pos..) else {
+            return Ok(());
+        };
         let mut to_write = s.len();
-        if to_write > remaining {
+        if to_write > room.len() {
             // Cut on a character boundary: the log syscall refuses bytes
             // that are not UTF-8 and fails the transaction.
-            to_write = remaining;
+            to_write = room.len();
             while !s.is_char_boundary(to_write) {
                 to_write -= 1;
             }
             self.truncated = true;
         }
-        self.buf[self.pos..self.pos + to_write].copy_from_slice(&s.as_bytes()[..to_write]);
-        self.pos += to_write;
+        // Both sides are cut to `to_write`, so the copy has no length left
+        // to compare and no mismatch to report.
+        if let (Some(dst), Some(src)) = (room.get_mut(..to_write), s.as_bytes().get(..to_write)) {
+            dst.copy_from_slice(src);
+            self.pos += to_write;
+        }
         Ok(())
     }
 }

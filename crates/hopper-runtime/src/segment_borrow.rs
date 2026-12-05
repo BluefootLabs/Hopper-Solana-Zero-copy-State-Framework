@@ -261,7 +261,12 @@ pub fn encode_touch_map(
         flags |= TOUCH_MAP_FLAG_SKIPPED;
     }
     let mut count = 0usize;
-    let mut pos = TOUCH_MAP_HEADER_LEN;
+    // The header, then one row per record. The rows are cut to their
+    // length up front, so a write into one has no index that can miss:
+    // an index the compiler cannot prove in range keeps a panic that
+    // prints it, and that message links about 5 KB of number formatting.
+    let (header, body) = buf.split_at_mut(TOUCH_MAP_HEADER_LEN);
+    let mut rows = body.chunks_exact_mut(TOUCH_MAP_RECORD_LEN);
     for rec in records {
         if count >= MAX_TOUCH_RECORDS {
             flags |= TOUCH_MAP_FLAG_OVERFLOWED;
@@ -271,18 +276,28 @@ pub fn encode_touch_map(
             flags |= TOUCH_MAP_FLAG_SKIPPED;
             continue;
         }
+        // The buffer has a row for every record the map may hold, so
+        // there is one here. Running out is the same overflow.
+        let Some(row) = rows.next() else {
+            flags |= TOUCH_MAP_FLAG_OVERFLOWED;
+            break;
+        };
         let packed = rec.offset | if rec.write { 0x8000_0000 } else { 0 };
-        buf[pos] = rec.slot;
-        buf[pos + 1..pos + 5].copy_from_slice(&packed.to_le_bytes());
-        buf[pos + 5..pos + 9].copy_from_slice(&rec.size.to_le_bytes());
-        pos += TOUCH_MAP_RECORD_LEN;
+        if let Some((slot, rest)) = row.split_first_mut() {
+            *slot = rec.slot;
+            if let Some((offset, size)) = rest.split_first_chunk_mut::<4>() {
+                *offset = packed.to_le_bytes();
+                if let Some(size) = size.first_chunk_mut::<4>() {
+                    *size = rec.size.to_le_bytes();
+                }
+            }
+        }
         count += 1;
     }
-    buf[0] = TOUCH_MAP_MAGIC;
-    buf[1] = TOUCH_MAP_VERSION;
-    buf[2] = flags;
-    buf[3] = count as u8;
-    (buf, pos)
+    if let Some(head) = header.first_chunk_mut::<4>() {
+        *head = [TOUCH_MAP_MAGIC, TOUCH_MAP_VERSION, flags, count as u8];
+    }
+    (buf, TOUCH_MAP_HEADER_LEN + count * TOUCH_MAP_RECORD_LEN)
 }
 
 /// Instruction-ambient touch log (`touch-map` feature).
@@ -426,8 +441,21 @@ pub(crate) mod touch_log {
             }
         }
 
-        fn record(&mut self, borrow: &SegmentBorrow) {
+        /// How many slots hold a record. `len` never passes the capacity,
+        /// and the cap here is what shows the compiler that, so an index
+        /// below this count needs no bounds check and keeps no panic.
+        #[inline(always)]
+        fn live(&self) -> usize {
             let len = self.len as usize;
+            if len > MAX_TOUCH_RECORDS {
+                MAX_TOUCH_RECORDS
+            } else {
+                len
+            }
+        }
+
+        fn record(&mut self, borrow: &SegmentBorrow) {
+            let len = self.live();
             let mut i = 0;
             while i < len {
                 // Slots below `len` were written by this method.
@@ -462,7 +490,7 @@ pub(crate) mod touch_log {
         /// absorb (coverage keeps improving for free) but the
         /// quadratic compaction is not retried.
         fn record_under_pressure(&mut self, borrow: &SegmentBorrow) {
-            let len = self.len as usize;
+            let len = self.live();
             let mut i = len;
             while i > 0 {
                 i -= 1;
@@ -475,10 +503,13 @@ pub(crate) mod touch_log {
                 return;
             }
             if self.compact() {
-                let len = self.len as usize;
-                self.entries[len] = *borrow;
-                self.len = (len + 1) as u8;
-                return;
+                let len = self.live();
+                // Compaction freed a slot, so there is one at `len`.
+                if let Some(slot) = self.entries.get_mut(len) {
+                    *slot = *borrow;
+                    self.len = (len + 1) as u8;
+                    return;
+                }
             }
             self.overflow = 1;
         }
@@ -494,9 +525,9 @@ pub(crate) mod touch_log {
             loop {
                 let mut merged_any = false;
                 let mut i = 0;
-                while i < self.len as usize {
+                while i < self.live() {
                     let mut j = i + 1;
-                    while j < self.len as usize {
+                    while j < self.live() {
                         if let Some(merged) = merge_exact(&self.entries[i], &self.entries[j]) {
                             self.entries[i] = merged;
                             self.remove_at(j);
@@ -518,17 +549,17 @@ pub(crate) mod touch_log {
         /// Remove `entries[idx]`, shifting the tail left so first-touch
         /// order survives (a swap-remove would not preserve it).
         fn remove_at(&mut self, idx: usize) {
-            let len = self.len as usize;
+            let len = self.live();
             let mut k = idx;
             while k + 1 < len {
                 self.entries[k] = self.entries[k + 1];
                 k += 1;
             }
-            self.len = (len - 1) as u8;
+            self.len = len.saturating_sub(1) as u8;
         }
 
         fn for_each<F: FnMut(&SegmentBorrow)>(&self, mut f: F) {
-            let len = self.len as usize;
+            let len = self.live();
             let mut i = 0;
             while i < len {
                 f(&self.entries[i]);

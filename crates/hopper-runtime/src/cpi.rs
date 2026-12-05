@@ -131,14 +131,23 @@ pub(crate) fn validate_no_duplicate_writable(
     instruction: &InstructionView<'_, '_, '_, '_>,
     account_views: &[&AccountView<'_>],
 ) -> ProgramResult {
+    let metas = instruction.accounts;
+    // One view per meta. Cutting the views to the metas' length gives both
+    // lists one length, so the loop tests below cover every index. A list
+    // of views that is too short is refused here, where it used to be
+    // indexed: an index that can miss keeps a panic that prints the index
+    // and the length, and that message links about 5 KB of number
+    // formatting into any program where this is compiled as a function of
+    // its own, with no caller's lengths in view.
+    let Some(views) = account_views.get(..metas.len()) else {
+        return Err(ProgramError::NotEnoughAccountKeys);
+    };
     let mut i = 0;
-    while i < instruction.accounts.len() {
-        if instruction.accounts[i].is_writable {
+    while i < metas.len() {
+        if metas[i].is_writable {
             let mut j = i + 1;
-            while j < instruction.accounts.len() {
-                if instruction.accounts[j].is_writable
-                    && address_eq(account_views[i].address(), account_views[j].address())
-                {
+            while j < metas.len() {
+                if metas[j].is_writable && address_eq(views[i].address(), views[j].address()) {
                     return Err(ProgramError::AccountBorrowFailed);
                 }
                 j += 1;

@@ -1,9 +1,9 @@
-//! `#[account(realloc = ...)]` without an explicit `realloc_zero`
-//! policy must be rejected. Newly-appended bytes contain whatever
-//! was in the allocator's memory; leaving the policy implicit is a
-//! subtle way to leak cross-instruction state. Hopper requires the
-//! caller to opt-in to zeroing (or explicitly declare that leaving
-//! garbage is acceptable for their protocol).
+//! `#[account(realloc = ...)]` without `realloc_zero` must be rejected.
+//! The resize zero-fills the bytes it adds on every path, so the
+//! attribute emits no code. It stays required so that a context says in
+//! its own source what happens to the bytes a grow adds, the way a ported
+//! Anchor context does with `realloc::zero`. `realloc_zero = false` is
+//! refused the same way: no safe resize leaves those bytes unwritten.
 
 use hopper::prelude::*;
 use hopper::{context, state};
