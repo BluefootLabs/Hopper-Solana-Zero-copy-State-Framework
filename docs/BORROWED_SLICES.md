@@ -78,11 +78,13 @@ Generated manifests retain the capacity and element width even when the
 handler uses a type alias. Declared maximum wire length must fit the manifest's
 `u16` size field; oversized declarations fail compilation instead of truncating.
 
-TypeScript clients encode named `u8` elements as a `Uint8Array`; custom wire
-elements and aliases use arrays of exact-width `Uint8Array` values. Generated
-Rust clients represent sequence elements as `Vec<[u8; WIDTH]>`. Neither client
-infers nested application encoders from opaque bytes. The program validates
-their representations and application rules.
+Generated clients take named `u8` elements as a byte string. An element the
+handler spells as an integer, a wire integer, a boolean or an address is that
+type: `BoundedSlice<'_, WireU64, 8>` is `readonly bigint[]` in TypeScript and
+`Vec<u64>` in Rust. Custom wire elements and aliases stay arrays of
+exact-width bytes, `Uint8Array` values in TypeScript and `Vec<[u8; WIDTH]>`
+in Rust. No client infers nested application encoders from opaque bytes. The
+program validates their representations and application rules.
 
 Rust instruction builders containing bounded arguments now return `Result`.
 They check capacities before encoding; their decoders use checked offsets and
@@ -92,8 +94,8 @@ Their `*_DATA_LEN` constants are maximum lengths for dynamic instructions.
 Fixed-only instruction builders retain their existing signatures.
 
 Python builders accept a list of exact-width byte elements and encode bounded
-strings as UTF-8, checking byte capacity. C, Go and Kotlin builders explicitly
-refuse bounded encodings before producing instruction data. See the
+strings as UTF-8, checking byte capacity. C, Go and Kotlin builders check the
+same bounds and build the same bytes. See the
 [0.6 migration guide](MIGRATION_0_6.md) for the client support matrix and custom
 owned element codec requirements.
 

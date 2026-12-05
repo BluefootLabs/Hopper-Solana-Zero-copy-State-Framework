@@ -284,7 +284,21 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
                     max_len,
                     element_size,
                 } => {
-                    if element_size == 1 {
+                    if let Some(element) = c_vec_element(arg) {
+                        // An array of the element's own type.
+                        let inner = FieldDescriptor {
+                            name: arg.name,
+                            canonical_type: element,
+                            size: element_size,
+                            offset: 0,
+                            intent: crate::FieldIntent::Custom,
+                        };
+                        writeln!(
+                            f,
+                            "    const {} *{name}; /* {name}_count elements, at most {max_len} */",
+                            c_type(&inner)
+                        )?;
+                    } else if element_size == 1 {
                         writeln!(
                             f,
                             "    const uint8_t *{name}; /* {name}_count bytes, at most {max_len} */"
@@ -452,6 +466,15 @@ fn write_fixed_arg(
     writeln!(f, "    }}")
 }
 
+/// The element of a vector argument that C takes as an array of values:
+/// `const uint64_t *`, `const bool *`, `const HopperPubkey *`. A `u8`
+/// element makes a byte string, and an element C has no type for stays its
+/// encoded bytes.
+fn c_vec_element(arg: &crate::ArgDescriptor) -> Option<&'static str> {
+    crate::clientgen::vec_element_type(arg)
+        .filter(|element| !matches!(*element, "u8" | "u128" | "i128"))
+}
+
 /// The byte length of a vector argument as a C expression.
 fn vec_bytes(field: &str, element_size: u16) -> String {
     if element_size == 1 {
@@ -546,10 +569,38 @@ fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) ->
                     "    hopper_write_le_u16(at, (uint16_t)args->{field}_count);"
                 )?;
                 let bytes = vec_bytes(&field, element_size);
-                writeln!(
-                    f,
-                    "    if (args->{field}_count != 0u) memcpy(at + 2, args->{field}, {bytes});"
-                )?;
+                if let Some(element) = c_vec_element(arg) {
+                    // Each element in its own slot, written the way a fixed
+                    // argument of the type is, whatever the host's byte
+                    // order.
+                    let slot = if element_size == 1 {
+                        String::from("at + 2 + i")
+                    } else {
+                        format!("at + 2 + i * {element_size}u")
+                    };
+                    let write = format!(
+                        "{}",
+                        crate::clientgen::Rendered(|f: &mut fmt::Formatter<'_>| write_arg_encode(
+                            f,
+                            element,
+                            &format!("args->{field}[i]"),
+                            "slot",
+                            0,
+                            element_size as usize,
+                        ))
+                    );
+                    writeln!(f, "    for (size_t i = 0; i < args->{field}_count; i++) {{")?;
+                    writeln!(f, "        uint8_t *const slot = {slot};")?;
+                    for line in write.lines() {
+                        writeln!(f, "    {line}")?;
+                    }
+                    writeln!(f, "    }}")?;
+                } else {
+                    writeln!(
+                        f,
+                        "    if (args->{field}_count != 0u) memcpy(at + 2, args->{field}, {bytes});"
+                    )?;
+                }
                 format!("2u + {bytes}")
             }
             ArgEncoding::Rest => {
@@ -898,7 +949,8 @@ mod tests {
             },
             ArgDescriptor {
                 name: "marks",
-                canonical_type: "HopperVec<u64,4>",
+                // An element of the program's own: its encoded bytes.
+                canonical_type: "HopperVec<Mark,4>",
                 size: 34,
                 encoding: crate::ArgEncoding::BoundedVec {
                     max_len: 4,
@@ -989,6 +1041,73 @@ mod tests {
         );
         assert!(
             !out.contains("return HOPPER_CLIENT_UNSUPPORTED_ENCODING"),
+            "{out}"
+        );
+    }
+
+    /// A vector whose element the manifest spells is an array of the type a
+    /// fixed argument of the kind has, each element written in its own slot
+    /// in little-endian order. Bytes, a 16-byte integer and the program's
+    /// own element stay bytes.
+    #[test]
+    fn vector_elements_are_typed() {
+        let mut m = manifest();
+        m.instructions = &crate::clientgen::VECTOR_INSTRUCTIONS;
+        let out = CClientGen(&m).to_string();
+        for line in [
+            "    const uint64_t *weights; /* weights_count elements, at most 3 */\n    size_t weights_count;\n",
+            "    const int32_t *deltas; /* deltas_count elements, at most 3 */\n",
+            "    const bool *flags; /* flags_count elements, at most 3 */\n",
+            "    const HopperPubkey *members; /* members_count elements, at most 2 */\n",
+            "    const uint8_t *totals; /* totals_count elements of 16 bytes, at most 2 */\n",
+            "    const uint16_t *steps; /* steps_count elements, at most 4 */\n",
+            "    const int8_t *nudges; /* nudges_count elements, at most 4 */\n",
+            "    const uint8_t *route; /* route_count bytes, at most 8 */\n",
+            "    const uint8_t *orders; /* orders_count elements of 10 bytes, at most 2 */\n",
+        ] {
+            assert!(out.contains(line), "{line}\n{out}");
+        }
+        assert!(
+            out.contains(
+                "    const size_t need = 19u + args->weights_count * 8u + args->deltas_count * 4u + \
+                 args->flags_count + args->members_count * 32u + args->totals_count * 16u + \
+                 args->steps_count * 2u + args->nudges_count + args->route_count + args->orders_count * 10u;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    hopper_write_le_u16(at, (uint16_t)args->weights_count);\n    \
+                 for (size_t i = 0; i < args->weights_count; i++) {\n        \
+                 uint8_t *const slot = at + 2 + i * 8u;\n        \
+                 hopper_write_le_u64(slot + 0, args->weights[i]);\n    }\n    \
+                 at += 2u + args->weights_count * 8u;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("        hopper_write_le_u32(slot + 0, (uint32_t)args->deltas[i]);\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "        uint8_t *const slot = at + 2 + i;\n        \
+                 slot[0] = args->flags[i] ? 1u : 0u;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("        memcpy(slot + 0, args->members[i].bytes, 32u);\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("        slot[0] = (uint8_t)args->nudges[i];\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    if (args->totals_count != 0u) memcpy(at + 2, args->totals, args->totals_count * 16u);\n"
+            ),
             "{out}"
         );
     }

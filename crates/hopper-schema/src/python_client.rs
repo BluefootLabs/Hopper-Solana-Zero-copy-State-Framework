@@ -308,19 +308,30 @@ impl<'a> fmt::Display for PyInstructions<'a> {
     }
 }
 
-/// The statements that append `value`, one argument of a fixed size.
+/// The element of a vector argument that Python takes as a list of values:
+/// `list[int]` or `list[bool]`. A `u8` element makes a byte string, and an
+/// address or an element of the program's own type stays its encoded bytes,
+/// as a fixed argument of the kind does.
+fn py_vec_element(arg: &crate::ArgDescriptor) -> Option<&'static str> {
+    crate::clientgen::vec_element_type(arg)
+        .filter(|element| *element != "u8" && py_type(element) != "bytes")
+}
+
+/// The statements that append the variable `value`, one value of a fixed
+/// size: a fixed argument, or one element of a vector.
 fn fmt_fixed_value(
     f: &mut fmt::Formatter<'_>,
     name: &str,
     canonical: &str,
     size: u16,
     indent: &str,
+    value: &str,
 ) -> fmt::Result {
     let canonical = crate::clientgen::canonical_wire_type(canonical);
     if py_type(canonical) == "bytes" {
         writeln!(
             f,
-            "{indent}if not _hopper_builtins.isinstance(value, (_hopper_builtins.bytes, _hopper_builtins.bytearray)) or _hopper_builtins.len(value) != {size}:"
+            "{indent}if not _hopper_builtins.isinstance({value}, (_hopper_builtins.bytes, _hopper_builtins.bytearray)) or _hopper_builtins.len({value}) != {size}:"
         )?;
         writeln!(
             f,
@@ -330,12 +341,12 @@ fn fmt_fixed_value(
     if matches!(canonical, "u128" | "i128") {
         writeln!(
             f,
-            "{indent}parts.append(value.to_bytes(16, \"little\", signed={}))",
+            "{indent}parts.append({value}.to_bytes(16, \"little\", signed={}))",
             if canonical == "i128" { "True" } else { "False" }
         )
     } else {
         let fmt = struct_format(canonical, size);
-        writeln!(f, "{indent}parts.append(struct.pack(\"{fmt}\", value))")
+        writeln!(f, "{indent}parts.append(struct.pack(\"{fmt}\", {value}))")
     }
 }
 
@@ -350,11 +361,16 @@ fn fmt_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fm
         write_snake(f, a.name)?;
         let optional = crate::clientgen::option_value_type(a);
         let ty = match a.encoding {
-            // One-byte elements are a byte string.
-            ArgEncoding::BoundedVec {
-                element_size: 1, ..
-            } => "bytes",
-            ArgEncoding::BoundedVec { .. } => "list[bytes]",
+            // A list of numbers or booleans when the manifest spells the
+            // element. Otherwise one-byte elements are a byte string and
+            // wider ones a list, each element its encoded bytes.
+            ArgEncoding::BoundedVec { element_size, .. } => match (py_vec_element(a), element_size)
+            {
+                (Some("bool"), _) => "list[bool]",
+                (Some(_), _) => "list[int]",
+                (None, 1) => "bytes",
+                (None, _) => "list[bytes]",
+            },
             ArgEncoding::BoundedString { .. } => "str",
             // The rest of the data, as many bytes as there are.
             ArgEncoding::Rest => "bytes",
@@ -407,6 +423,30 @@ fn fmt_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fm
                         f,
                         "        value = [_hopper_builtins.bytes(value[i:i + 1]) for i in _hopper_builtins.range(_hopper_builtins.len(value))]"
                     )?;
+                }
+                if let Some(element) = py_vec_element(a) {
+                    // Each value packed the way a fixed argument of the
+                    // type is. An element already given as its encoded
+                    // bytes, of the right width, goes in as it is.
+                    writeln!(
+                        f,
+                        "    parts.append(struct.pack(\"<H\", _hopper_builtins.len(value)))"
+                    )?;
+                    writeln!(f, "    for item in value:")?;
+                    writeln!(f, "        if _hopper_builtins.isinstance(item, (_hopper_builtins.bytes, _hopper_builtins.bytearray)):")?;
+                    writeln!(
+                        f,
+                        "            if _hopper_builtins.len(item) != {element_size}:"
+                    )?;
+                    writeln!(
+                        f,
+                        "                raise _hopper_builtins.ValueError(\"{} element width mismatch\")",
+                        a.name
+                    )?;
+                    writeln!(f, "            parts.append(_hopper_builtins.bytes(item))")?;
+                    writeln!(f, "            continue")?;
+                    fmt_fixed_value(f, a.name, element, element_size, "        ", "item")?;
+                    continue;
                 }
                 writeln!(f, "    if _hopper_builtins.any(not _hopper_builtins.isinstance(item, (_hopper_builtins.bytes, _hopper_builtins.bytearray)) or _hopper_builtins.len(item) != {} for item in value):", element_size)?;
                 writeln!(
@@ -463,9 +503,9 @@ fn fmt_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fm
                     )?;
                     writeln!(f, "    else:")?;
                     writeln!(f, "        parts.append(b\"\\x01\")")?;
-                    fmt_fixed_value(f, a.name, inner, a.size - 1, "        ")?;
+                    fmt_fixed_value(f, a.name, inner, a.size - 1, "        ", "value")?;
                 }
-                None => fmt_fixed_value(f, a.name, a.canonical_type, a.size, "    ")?,
+                None => fmt_fixed_value(f, a.name, a.canonical_type, a.size, "    ", "value")?,
             },
         }
     }
@@ -1005,6 +1045,74 @@ mod tests {
         );
         // The old output: a fixed argument of no bytes.
         assert!(!out.contains("rest width mismatch"), "{out}");
+    }
+
+    /// A vector whose element the manifest spells as a number or a boolean
+    /// is a list of them, each packed the way a fixed argument of the type
+    /// is. An address stays `bytes`, as a fixed one does.
+    #[test]
+    fn vector_elements_are_typed() {
+        let mut m = sample_manifest();
+        m.instructions = &crate::clientgen::VECTOR_INSTRUCTIONS;
+        let out = PyInstructions(&m).to_string();
+        assert!(
+            out.contains(
+                "def build_tally(weights: list[int], deltas: list[int], flags: list[bool], \
+                 members: list[bytes], totals: list[int], steps: list[int], nudges: list[int], route: bytes, \
+                 orders: list[bytes]) -> bytes:"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    parts.append(struct.pack(\"<H\", _hopper_builtins.len(value)))\n    \
+                 for item in value:\n        \
+                 if _hopper_builtins.isinstance(item, (_hopper_builtins.bytes, _hopper_builtins.bytearray)):\n            \
+                 if _hopper_builtins.len(item) != 8:\n                \
+                 raise _hopper_builtins.ValueError(\"weights element width mismatch\")\n            \
+                 parts.append(_hopper_builtins.bytes(item))\n            \
+                 continue\n        \
+                 parts.append(struct.pack(\"<Q\", item))\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("        parts.append(struct.pack(\"<i\", item))\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("        parts.append(struct.pack(\"<?\", item))\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("        parts.append(item.to_bytes(16, \"little\", signed=False))\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("        parts.append(struct.pack(\"<H\", item))\n"),
+            "{out}"
+        );
+        // Signed bytes are numbers too, and a byte string is still taken for
+        // them: it becomes one-byte elements, which go in as they are.
+        assert!(
+            out.contains("        parts.append(struct.pack(\"<b\", item))\n"),
+            "{out}"
+        );
+        assert_eq!(
+            out.matches("        value = [_hopper_builtins.bytes(value[i:i + 1]) for i in")
+                .count(),
+            3,
+            "{out}"
+        );
+        // The bytes forms are measured as they were.
+        assert!(
+            out.contains("_hopper_builtins.len(item) != 32 for item in value):"),
+            "{out}"
+        );
+        assert!(
+            out.contains("_hopper_builtins.len(item) != 10 for item in value):"),
+            "{out}"
+        );
     }
 
     #[test]

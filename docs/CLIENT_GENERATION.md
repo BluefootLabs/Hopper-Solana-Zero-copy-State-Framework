@@ -260,7 +260,11 @@ be missing.
 | `Option<T>` | `T \| null` | `T \| None` | `Option<T>` | `T?` | `*T` | `const T *` |
 | `&str`, `BoundedStr<'_, N>` | `string` | `str` | `String` | `String` | `string` | `const char *` and `<name>_len` |
 | vector of bytes | `Uint8Array` | `bytes` | `Vec<u8>` | `ByteArray` | `[]byte` | `const uint8_t *` and `<name>_count` |
-| vector of wider elements | `readonly T[]` | `list[bytes]` | `Vec<[u8; N]>` | `List<ByteArray>` | `[][N]byte` | `const uint8_t *` and `<name>_count` |
+| `HopperVec<u64, N>` | `readonly bigint[]` | `list[int]` | `Vec<u64>` | `List<ULong>` | `[]uint64` | `const uint64_t *` and `<name>_count` |
+| `HopperVec<bool, N>` | `readonly boolean[]` | `list[bool]` | `Vec<bool>` | `List<Boolean>` | `[]bool` | `const bool *` and `<name>_count` |
+| `HopperVec<Address, N>` | `readonly PublicKey[]` | `list[bytes]` | `Vec<Pubkey>` | `List<PublicKey>` | `[]Pubkey` | `const HopperPubkey *` and `<name>_count` |
+| `HopperVec<u128, N>` | `readonly bigint[]` | `list[int]` | `Vec<u128>` | `List<ByteArray>` | `[][16]byte` | `const uint8_t *` and `<name>_count` |
+| vector of any other element | `readonly Uint8Array[]` | `list[bytes]` | `Vec<[u8; N]>` | `List<ByteArray>` | `[][N]byte` | `const uint8_t *` and `<name>_count` |
 | `&[u8]`, the last argument | `Uint8Array` | `bytes` | `Vec<u8>` | `ByteArray` | `[]byte` | `const uint8_t *` and `<name>_len` |
 | `Address` | `PublicKey` | `bytes` | `Pubkey` | `PublicKey` | `Pubkey` | `HopperPubkey` |
 | `WireU64` | `bigint` | `int` | `u64` | `ULong` | `uint64` | `uint64_t` |
@@ -268,6 +272,20 @@ be missing.
 The Kit client types an address `Address`. The rest of it matches the
 TypeScript column. The other wire integers follow `WireU64`: each is the
 integer it holds.
+
+A vector's element is typed when the handler spells it: `HopperVec<u64, 8>`,
+`BoundedVec<Address, 4>`, `BoundedSlice<'_, WireU16, 16>`. Each client takes
+the type it gives a fixed argument of that kind and writes one value at a
+time, little-endian. The other integers follow `u64`. Where a language has
+no type for the element it stays bytes of the element's width: a 16-byte
+integer in Kotlin, Go and C, an address in Python. Kotlin takes `i8`
+elements as a `ByteArray`, whose bytes are signed. Python still takes an
+element you already hold as bytes of the right width.
+
+Two things hide the element, and then every client takes bytes. A type
+alias does: `type Quantities = BoundedVec<u16, 4>` reaches the manifest as
+`Quantities`. So does an element that is a `Pod` type of your own. Write the
+vector type in the handler's signature to get typed elements.
 
 A string is checked against its bound in bytes before anything is built, and
 a vector against its element count. Go and C also check that the string is
