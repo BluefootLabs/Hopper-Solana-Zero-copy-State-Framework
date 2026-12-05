@@ -1,0 +1,36 @@
+[package]
+name = "hopper-intent-mldsa-fixture"
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+resolver = "2"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+hopper = { package = "hopper-lang", path = "../.." }
+solana-ml-dsa = "=0.1.0"
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ['cfg(target_os, values("solana"))'] }
+
+[profile.release]
+overflow-checks = true
+lto = "fat"
+codegen-units = 1
+
+[profile.release.package.hopper-native]
+overflow-checks = false
+
+[profile.release.package.hopper-runtime]
+overflow-checks = false
+
+[profile.release.package.hopper-systems]
+overflow-checks = false
+
+[profile.release.package.hopper-lang]
+overflow-checks = false
