@@ -1450,6 +1450,7 @@ pub fn hopper_schema::anchor_idl::AnchorIdlWithConstants::validate(&self) -> cor
 pub fn hopper_schema::anchor_idl::validate_program_idl_projection(idl: &hopper_schema::ProgramIdl) -> core::result::Result<(), hopper_schema::anchor_idl::AnchorIdlProjectionError>
 pub fn hopper_schema::anchor_idl::validate_program_manifest_projection(manifest: &hopper_schema::ProgramManifest) -> core::result::Result<(), hopper_schema::anchor_idl::AnchorIdlProjectionError>
 pub fn hopper_schema::classify_seed(seed: &str) -> hopper_schema::SeedPart<'_>
+pub fn hopper_schema::clientgen::ts_intents_module() -> &'static str
 pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_contracts(self, calls: core::option::Option<&'a str>, recipes: core::option::Option<&'a str>, masks: &'a [core::option::Option<hopper_schema::MaskedLayoutIndex>], banks: &'a [core::option::Option<hopper_schema::BankedLayoutIndex>], facts: core::option::Option<&'a str>) -> impl core::fmt::Display + 'a
 pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_extensions(self, calls: core::option::Option<&'a str>, recipes: core::option::Option<&'a str>) -> impl core::fmt::Display + 'a
 pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_index_tables(self, calls: core::option::Option<&'a str>, recipes: core::option::Option<&'a str>, masks: &'a [core::option::Option<hopper_schema::MaskedLayoutIndex>], banks: &'a [core::option::Option<hopper_schema::BankedLayoutIndex>]) -> impl core::fmt::Display + 'a

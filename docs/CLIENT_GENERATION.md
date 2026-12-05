@@ -430,6 +430,38 @@ profiles one message of each kind through `transactions.ts`: legacy, version
 0, the version 1 message web3.js has from 1.99.0, and Kit's compiled version
 1 message. `profileMessage` and the scheduling built on it take any of them.
 
+### Signed intents
+
+The SDK's `hopperIntents` namespace encodes the canonical signed-intent
+message, authority policies, and proof envelopes, and reads persistent
+authority state. It accepts the generated web3.js instruction directly.
+For Kit or other clients, pass the same ordered account roles with raw
+32-byte addresses. It adds no signing or cryptography dependency.
+
+```ts
+import { hopperIntents } from "./sdk";
+
+const state = hopperIntents.decodeIntentAuthority(authorityData);
+const message = hopperIntents.encodeAuthorityIntent(
+  deploymentId, authorizingProgram, authorityAddress,
+  state, firstSlot, lastSlot, instruction,
+);
+// Sign message with every key required by the authenticated state policy.
+const proof = hopperIntents.encodeIntentProof(message, signatures);
+```
+
+Verify the authority account address, owner and deployment before using
+its state. All nonce, epoch and slot arguments are `bigint`. The codec
+preserves account ordering, duplicates and exact signer/writable flags.
+Proof and policy decoders borrow byte regions through `subarray`; they
+check framing, not signature validity. `intentRotation` constructs the
+self-targeted action that binds the full replacement policy.
+
+Run `node scripts/test-intent-client.cjs` for wire-format regression
+tests, or append `--crypto` with OpenSSL 3.5+ to exercise real hybrid
+Ed25519 and ML-DSA-44 signatures. The test accepts a generated
+`intents.ts` path as well as the default source module.
+
 ### Account decoders
 
 Each account type gets:
