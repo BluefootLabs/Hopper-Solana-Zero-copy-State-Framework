@@ -10,6 +10,7 @@ const STATE_TAG: &[u8; 8] = b"HOPAUT01";
 const POLICY_TAG: &[u8; 8] = b"HOPPOL01";
 const ROTATE_TAG: &[u8; 8] = b"HOPROT01";
 const STATE_HEADER: usize = 32;
+const POLICY_HEADER: usize = 12;
 const NONCE_OFFSET: usize = 16;
 
 #[inline(always)]
@@ -132,13 +133,45 @@ impl<'a> AuthorityPolicy<'a> {
     }
 }
 
-struct State<'a> {
+#[derive(Clone, Copy)]
+struct State {
     epoch: u64,
     nonce: u64,
-    policy: AuthorityPolicy<'a>,
+    policy_len: usize,
+    suite: u16,
+    count: u16,
 }
 
-fn read_state(bytes: &[u8]) -> Result<State<'_>, ProgramError> {
+impl State {
+    fn with_policy(epoch: u64, nonce: u64, policy: AuthorityPolicy<'_>) -> Self {
+        Self {
+            epoch,
+            nonce,
+            policy_len: policy.encoded.len(),
+            suite: policy.suite,
+            count: policy.count,
+        }
+    }
+
+    // The authority's exclusive guard keeps these validated ranges and
+    // key records stable. Rotation replaces the state together with the
+    // bytes; advancing a nonce does not change the policy.
+    fn policy<'a>(&self, bytes: &'a [u8]) -> Result<AuthorityPolicy<'a>, ProgramError> {
+        let encoded = bytes.get(STATE_HEADER..)
+            .and_then(|body| body.get(..self.policy_len))
+            .ok_or(ProgramError::InvalidAccountData)?;
+        let records = encoded.get(POLICY_HEADER..)
+            .ok_or(ProgramError::InvalidAccountData)?;
+        Ok(AuthorityPolicy {
+            encoded,
+            records,
+            suite: self.suite,
+            count: self.count,
+        })
+    }
+}
+
+fn read_state(bytes: &[u8]) -> Result<State, ProgramError> {
     let rest = bytes.strip_prefix(STATE_TAG).ok_or(ProgramError::InvalidAccountData)?;
     let (epoch, rest) = take_u64(rest)?;
     let (nonce, rest) = take_u64(rest)?;
@@ -148,7 +181,7 @@ fn read_state(bytes: &[u8]) -> Result<State<'_>, ProgramError> {
         return Err(ProgramError::InvalidAccountData);
     }
     let (encoded, _) = take_bytes(rest, len as usize).map_err(invalid)?;
-    Ok(State { epoch, nonce, policy: AuthorityPolicy::parse(encoded)? })
+    Ok(State::with_policy(epoch, nonce, AuthorityPolicy::parse(encoded)?))
 }
 
 fn check_capacity(bytes: &[u8], policy: AuthorityPolicy<'_>) -> ProgramResult {
@@ -205,6 +238,7 @@ pub struct AuthorityAccount<'a> {
     bytes: RefMut<'a, [u8]>,
     address: Address,
     owner: Address,
+    state: State,
 }
 
 impl<'a> AuthorityAccount<'a> {
@@ -246,17 +280,23 @@ impl<'a> AuthorityAccount<'a> {
         account.check_owned_by(owner)?;
         account.check_writable()?;
         let bytes = account.try_borrow_mut()?;
-        read_state(&bytes)?;
-        Ok(Self { bytes, address: *expected_address, owner: *owner })
+        let state = read_state(&bytes)?;
+        Ok(Self { bytes, address: *expected_address, owner: *owner, state })
     }
 
     pub fn policy(&self) -> Result<AuthorityPolicy<'_>, ProgramError> {
-        Ok(read_state(&self.bytes)?.policy)
+        self.state.policy(&self.bytes)
     }
 
     pub fn epoch_and_nonce(&self) -> Result<(u64, u64), ProgramError> {
-        let state = read_state(&self.bytes)?;
-        Ok((state.epoch, state.nonce))
+        Ok((self.state.epoch, self.state.nonce))
+    }
+
+    #[inline(always)]
+    fn advance_nonce(&mut self, nonce: u64) -> ProgramResult {
+        set_nonce(&mut self.bytes, nonce)?;
+        self.state.nonce = nonce;
+        Ok(())
     }
 
     fn verified_next(
@@ -267,18 +307,19 @@ impl<'a> AuthorityAccount<'a> {
         proof: &IntentProof<'_, '_>,
         backend: impl FnMut(u16, &[u8], &[u8], &[u8]) -> ProgramResult,
     ) -> Result<(u64, u64), ProgramError> {
-        let state = read_state(&self.bytes)?;
+        let state = self.state;
+        let policy = self.policy()?;
         let slot = hopper_native::sysvar::get_clock().map_err(ProgramError::from)?.slot;
         let next = next_intent_nonce(window, slot, &state.nonce.to_le_bytes())?;
         let domain = IntentDomain {
             deployment,
             authorizing_program: &self.owner,
             authority_account: &self.address,
-            suite: state.policy.suite,
+            suite: state.suite,
             key_epoch: state.epoch,
         };
         check_intent_message(&domain, window, action, proof.message)?;
-        state.policy.verify(proof, backend)?;
+        policy.verify(proof, backend)?;
         Ok((state.nonce, next))
     }
 
@@ -295,7 +336,7 @@ impl<'a> AuthorityAccount<'a> {
         backend: impl FnMut(u16, &[u8], &[u8], &[u8]) -> ProgramResult,
     ) -> ProgramResult {
         let (_, next) = self.verified_next(deployment, window, action, proof, backend)?;
-        set_nonce(&mut self.bytes, next)
+        self.advance_nonce(next)
     }
 
     // Only the framework's exact-action dispatchers use this path. The
@@ -311,10 +352,10 @@ impl<'a> AuthorityAccount<'a> {
         dispatch: impl FnOnce() -> ProgramResult,
     ) -> ProgramResult {
         let (previous, next) = self.verified_next(deployment, window, action, proof, backend)?;
-        set_nonce(&mut self.bytes, next)?;
+        self.advance_nonce(next)?;
         let result = dispatch();
         if result.is_err() {
-            set_nonce(&mut self.bytes, previous)?;
+            self.advance_nonce(previous)?;
         }
         result
     }
@@ -342,9 +383,8 @@ impl<'a> AuthorityAccount<'a> {
         let encoded = rotation_data.strip_prefix(ROTATE_TAG).ok_or(ProgramError::InvalidInstructionData)?;
         let policy = AuthorityPolicy::parse(encoded)?;
         check_capacity(&self.bytes, policy)?;
-        let state = read_state(&self.bytes)?;
-        let epoch = state.epoch.checked_add(1).ok_or(ProgramError::ArithmeticOverflow)?;
-        let old_len = state.policy.encoded.len();
+        let epoch = self.state.epoch.checked_add(1).ok_or(ProgramError::ArithmeticOverflow)?;
+        let old_len = self.state.policy_len;
         let metas = [InstructionAccount::writable(&self.address)];
         let action = InstructionView {
             program_id: &self.owner,
@@ -353,6 +393,8 @@ impl<'a> AuthorityAccount<'a> {
         };
         let (_, next) = self.verified_next(deployment, window, &action, proof, backend)?;
         validate_new(policy)?;
-        write_state(&mut self.bytes, epoch, next, policy, old_len)
+        write_state(&mut self.bytes, epoch, next, policy, old_len)?;
+        self.state = State::with_policy(epoch, next, policy);
+        Ok(())
     }
 }
