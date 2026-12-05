@@ -344,9 +344,9 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
     // Program-derived accounts: this dependency-free client carries no PDA
     // crypto, so document the seed plan for host-side derivation.
     for account in ix.accounts.iter() {
-        if crate::clientgen::account_is_auto_pda(account) {
+        if crate::clientgen::account_is_derived(ix, account) {
             write!(f, "/* PDA ")?;
-            crate::clientgen::write_seed_plan(f, account)?;
+            crate::clientgen::write_seed_plan(f, ix, account)?;
             writeln!(f, " (derive host-side) */")?;
         }
     }
@@ -1043,6 +1043,28 @@ mod tests {
             !out.contains("return HOPPER_CLIENT_UNSUPPORTED_ENCODING"),
             "{out}"
         );
+    }
+
+    /// This client derives nothing itself. It prints the seeds of an
+    /// address seeded by integer arguments for a host that does: which
+    /// argument, the integer it is and which end comes first. An address
+    /// with a seed the client cannot name prints no plan.
+    #[test]
+    fn the_seed_plan_names_integer_arguments() {
+        let mut m = manifest();
+        m.instructions = &crate::clientgen::SEEDED_INSTRUCTIONS;
+        let out = CClientGen(&m).to_string();
+        for line in [
+            "leaf: literal \"leaf\", account clerk, arg aisle as u16 little-endian, arg serial as u64 big-endian (derive host-side",
+            "tray: account leaf, arg tilt as i32 little-endian, arg mass as u128 big-endian, arg grade as u8 little-endian (derive host-side",
+            "rack: arg nudge as i8 big-endian, arg drift as i16 big-endian, arg count as u32 little-endian, arg delta as i64 little-endian, arg debt as i128 little-endian (derive host-side",
+        ] {
+            assert!(out.contains(line), "{line}\n{out}");
+        }
+        for absent in ["PDA chit:", "PDA stub:", "PDA slip:"] {
+            assert!(!out.contains(absent), "{absent}\n{out}");
+        }
+        assert_eq!(out.matches("/* PDA ").count(), 3, "{out}");
     }
 
     /// A vector whose element the manifest spells is an array of the type a

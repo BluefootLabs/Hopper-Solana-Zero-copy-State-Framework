@@ -232,6 +232,105 @@ pub(crate) static VECTOR_INSTRUCTIONS: [InstructionDescriptor; 1] = {
     }]
 };
 
+/// One instruction whose addresses are seeded by its arguments, for every
+/// generator's tests. `leaf`, `tray` and `rack` are derived: a text, an
+/// account and an integer of each width, either end first, and `tray` names
+/// `leaf`. The last three are not: an integer behind a type alias, a name
+/// that is no account of the instruction, and a name that is an account
+/// where an argument is called for.
+#[cfg(test)]
+pub(crate) static SEEDED_INSTRUCTIONS: [InstructionDescriptor; 1] = {
+    const fn fixed(name: &'static str, canonical_type: &'static str, size: u16) -> ArgDescriptor {
+        ArgDescriptor {
+            name,
+            canonical_type,
+            size,
+            encoding: ArgEncoding::Fixed,
+        }
+    }
+    const fn account(
+        name: &'static str,
+        signer: bool,
+        seeds: &'static [&'static str],
+    ) -> crate::AccountEntry {
+        crate::AccountEntry {
+            name,
+            writable: !signer,
+            signer,
+            layout_ref: "",
+            seeds,
+        }
+    }
+    static SHELVE: [ArgDescriptor; 11] = [
+        fixed("aisle", "u16", 2),
+        fixed("serial", "u64", 8),
+        fixed("tilt", "i32", 4),
+        fixed("mass", "u128", 16),
+        fixed("grade", "u8", 1),
+        fixed("nudge", "i8", 1),
+        fixed("drift", "i16", 2),
+        fixed("count", "u32", 4),
+        fixed("delta", "i64", 8),
+        fixed("debt", "i128", 16),
+        fixed("nonce", "Nonce", 2),
+    ];
+    static ACCOUNTS: [crate::AccountEntry; 7] = [
+        account("clerk", true, &[]),
+        account(
+            "leaf",
+            false,
+            &[
+                "b\"leaf\"",
+                "clerk.address().as_array()",
+                "& aisle.to_le_bytes()",
+                "& serial.to_be_bytes()",
+            ],
+        ),
+        account(
+            "tray",
+            false,
+            &[
+                "leaf",
+                "& tilt.to_le_bytes()",
+                "& mass.to_be_bytes()",
+                "grade.to_le_bytes().as_ref()",
+            ],
+        ),
+        account(
+            "rack",
+            false,
+            &[
+                "& nudge.to_be_bytes()",
+                "& drift.to_be_bytes()",
+                "& count.to_le_bytes()",
+                "& delta.to_le_bytes()",
+                "& debt.to_le_bytes()",
+            ],
+        ),
+        account("chit", false, &["& nonce.to_le_bytes()"]),
+        account("stub", false, &["b\"stub\"", "owner"]),
+        account("slip", false, &["& clerk.to_le_bytes()"]),
+    ];
+    [InstructionDescriptor {
+        returns: None,
+        name: "shelve",
+        tag: 6,
+        discriminator: &[6],
+        args: &SHELVE,
+        accounts: &ACCOUNTS,
+        remaining_accounts: None,
+        capabilities: &[],
+        policy_pack: "",
+        receipt_expected: false,
+        strict_writes: false,
+        write_ranges: &[],
+        parametric_write_ranges: &[],
+        mutation_complete: false,
+        lamport_accounts: &[],
+        cu_estimate: 0,
+    }]
+};
+
 /// The value type of an `Option<T>` instruction argument, when `arg` is one.
 ///
 /// An optional argument has a fixed size: one byte that is 0 or 1, then the
@@ -407,31 +506,116 @@ fn write_kt_string(f: &mut fmt::Formatter<'_>, text: &str) -> fmt::Result {
     write!(f, "\"")
 }
 
-/// Whether a generated client should auto-resolve `acc` as a program-derived
-/// address. True only when the account has seeds and *every* seed is a byte
-/// literal, bytes written in hexadecimal or another account reference,
-/// anything an arg/unknown seed would require encoding is left
-/// caller-provided so a client never derives a wrong address. Shared by every
-/// language generator.
+/// Whether a seed is one every client writes with no argument: a byte
+/// literal, bytes written in hexadecimal, or an account of the instruction.
 ///
-/// A literal whose source spelling contains an escape (`b"a\x01"`) is also
-/// left caller-provided: `classify_seed` keeps the source text, and copying
-/// it verbatim would derive from the bytes `a\x01` instead of `a` + `0x01`.
-pub(crate) fn account_is_auto_pda(acc: &crate::AccountEntry) -> bool {
+/// A literal whose source spelling contains an escape (`b"a\x01"`) is not:
+/// `classify_seed` keeps the source text, and copying it verbatim would
+/// derive from the bytes `a\x01` instead of `a` + `0x01`.
+///
+/// A name has to be an account of this instruction. A bare `owner` reads as
+/// an account whatever it is, and a handler may take an address as an
+/// argument and seed with it: `seeds = [b"stub", owner]`. A builder that
+/// wrote `accounts.owner` for that would not compile.
+fn seed_is_plain(ix: &InstructionDescriptor, seed: &str) -> bool {
+    match crate::classify_seed(seed) {
+        crate::SeedPart::Literal(text) => !text.contains('\\'),
+        crate::SeedPart::Bytes(_) => true,
+        crate::SeedPart::Account(name) => ix.accounts.iter().any(|account| account.name == name),
+        crate::SeedPart::Arg(_) | crate::SeedPart::Unknown(_) => false,
+    }
+}
+
+/// Whether the TypeScript builder resolves `acc` as a program-derived
+/// address. True only when the account has seeds and *every* seed is a byte
+/// literal, bytes written in hexadecimal or another account of the
+/// instruction ([`seed_is_plain`]). An argument or unknown seed leaves the
+/// account caller-provided, so the builder never derives a wrong address.
+/// The SDK above the builder derives an argument seed from the address
+/// recipe and hands the builder the address. The other generators ask
+/// [`account_is_derived`].
+pub(crate) fn account_is_auto_pda(ix: &InstructionDescriptor, acc: &crate::AccountEntry) -> bool {
+    acc.is_pda() && acc.seeds.iter().all(|seed| seed_is_plain(ix, seed))
+}
+
+/// An integer argument of an instruction that is a seed of one of its
+/// addresses.
+pub(crate) struct IntegerSeed<'a> {
+    /// The argument.
+    pub arg: &'a ArgDescriptor,
+    /// The integer it is, as Rust spells it: `u16`, `i64`.
+    pub kind: &'static str,
+    /// Its width in bytes.
+    pub width: usize,
+    /// Whether the seed is its big-endian bytes. The wire is little-endian
+    /// either way.
+    pub big_endian: bool,
+}
+
+/// The integer argument behind a seed spelled `round.to_le_bytes()` or
+/// `&round.to_be_bytes()`, when a client can encode it.
+///
+/// The seed names the argument, and the program macro refuses a context
+/// whose arguments differ from the handler's in name or order, so the name
+/// finds it. A client only knows the bytes when the handler spells a
+/// primitive integer of the argument's width: behind a type alias the
+/// manifest has the alias and not the integer. A name that is also an
+/// account of the instruction is not read as either.
+pub(crate) fn integer_seed<'a>(
+    ix: &'a InstructionDescriptor,
+    seed: &str,
+) -> Option<IntegerSeed<'a>> {
+    let crate::SeedPart::Arg(name) = crate::classify_seed(seed) else {
+        return None;
+    };
+    if ix.accounts.iter().any(|account| account.name == name) {
+        return None;
+    }
+    let arg = ix.args.iter().find(|arg| arg.name == name)?;
+    let (kind, width) = match arg.canonical_type {
+        "u8" => ("u8", 1),
+        "i8" => ("i8", 1),
+        "u16" => ("u16", 2),
+        "i16" => ("i16", 2),
+        "u32" => ("u32", 4),
+        "i32" => ("i32", 4),
+        "u64" => ("u64", 8),
+        "i64" => ("i64", 8),
+        "u128" => ("u128", 16),
+        "i128" => ("i128", 16),
+        _ => return None,
+    };
+    (arg.fixed_size() == Some(width as u16)).then_some(IntegerSeed {
+        arg,
+        kind,
+        width,
+        big_endian: crate::seed_is_big_endian(seed),
+    })
+}
+
+/// Whether a generated builder derives `acc` itself: every seed is plain
+/// ([`seed_is_plain`]) or an integer argument of the instruction
+/// ([`integer_seed`]).
+///
+/// The Rust and Kotlin builders derive these, and the Python, Go and C
+/// clients print the seeds for a host that does. The TypeScript builder
+/// stays on [`account_is_auto_pda`].
+pub(crate) fn account_is_derived(ix: &InstructionDescriptor, acc: &crate::AccountEntry) -> bool {
     acc.is_pda()
-        && acc.seeds.iter().all(|s| match crate::classify_seed(s) {
-            crate::SeedPart::Literal(text) => !text.contains('\\'),
-            crate::SeedPart::Bytes(_) | crate::SeedPart::Account(_) => true,
-            crate::SeedPart::Arg(_) | crate::SeedPart::Unknown(_) => false,
-        })
+        && acc
+            .seeds
+            .iter()
+            .all(|seed| seed_is_plain(ix, seed) || integer_seed(ix, seed).is_some())
 }
 
 /// Write a human-readable summary of an account's classified PDA seeds, e.g.
-/// `vault: literal "vault", account authority`. The dependency-free generators
-/// (Go / Python / C, which carry no PDA-derivation crypto) emit this as a
-/// comment so a host using a real Solana SDK knows exactly what to derive.
+/// `vault: literal "vault", account authority, arg round as u64
+/// little-endian`. The dependency-free generators (Go / Python / C, which
+/// carry no PDA-derivation crypto) emit this as a comment so a host using a
+/// real Solana SDK knows exactly what to derive.
 pub(crate) fn write_seed_plan(
     f: &mut fmt::Formatter<'_>,
+    ix: &InstructionDescriptor,
     acc: &crate::AccountEntry,
 ) -> fmt::Result {
     write!(f, "{}:", acc.name)?;
@@ -441,7 +625,16 @@ pub(crate) fn write_seed_plan(
             crate::SeedPart::Literal(text) => write!(f, "literal \"{}\"", text)?,
             crate::SeedPart::Bytes(digits) => write!(f, "bytes 0x{}", digits)?,
             crate::SeedPart::Account(name) => write!(f, "account {}", name)?,
-            crate::SeedPart::Arg(name) => write!(f, "arg {}", name)?,
+            crate::SeedPart::Arg(name) => match integer_seed(ix, seed) {
+                Some(integer) => write!(
+                    f,
+                    "arg {} as {} {}-endian",
+                    name,
+                    integer.kind,
+                    if integer.big_endian { "big" } else { "little" }
+                )?,
+                None => write!(f, "arg {}", name)?,
+            },
             crate::SeedPart::Unknown(expr) => write!(f, "expr {}", expr)?,
         }
     }
@@ -863,7 +1056,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             // byte literal or another account reference. Any arg/unknown seed
             // falls back to caller-provided so the client never derives a wrong
             // address from a seed it cannot encode.
-            let is_auto_pda = |acc: &crate::AccountEntry| account_is_auto_pda(acc);
+            let is_auto_pda = |acc: &crate::AccountEntry| account_is_auto_pda(ix, acc);
 
             // Accounts interface: only caller-provided accounts. PDAs are
             // derived in the builder, so callers never pass (or mis-derive) them.
@@ -2341,6 +2534,51 @@ fn kt_type(canonical: &str) -> &str {
     }
 }
 
+/// An integer argument as a seed, for sol4k, which takes each seed as a
+/// `PublicKey` over its bytes. A 16-byte integer is already its
+/// little-endian bytes in this client.
+fn write_kt_integer_seed(f: &mut fmt::Formatter<'_>, seed: &IntegerSeed<'_>) -> fmt::Result {
+    let (put, cast) = match seed.kind {
+        "u8" | "i8" => {
+            write!(f, "PublicKey(byteArrayOf(args.")?;
+            write_kt_camel(f, seed.arg.name)?;
+            return write!(f, "{}))", if seed.kind == "u8" { ".toByte()" } else { "" });
+        }
+        "u16" => ("putShort", ".toShort()"),
+        "i16" => ("putShort", ""),
+        "u32" => ("putInt", ".toInt()"),
+        "i32" => ("putInt", ""),
+        "u64" => ("putLong", ".toLong()"),
+        "i64" => ("putLong", ""),
+        _ => {
+            write!(f, "PublicKey(args.")?;
+            write_kt_camel(f, seed.arg.name)?;
+            return write!(
+                f,
+                "{})",
+                if seed.big_endian {
+                    ".reversedArray()"
+                } else {
+                    ""
+                }
+            );
+        }
+    };
+    write!(
+        f,
+        "PublicKey(ByteBuffer.allocate({}).order(ByteOrder.{}).{}(args.",
+        seed.width,
+        if seed.big_endian {
+            "BIG_ENDIAN"
+        } else {
+            "LITTLE_ENDIAN"
+        },
+        put
+    )?;
+    write_kt_camel(f, seed.arg.name)?;
+    write!(f, "{}).array())", cast)
+}
+
 /// Write PascalCase (used for Kotlin classes/interfaces).
 fn write_kt_pascal(f: &mut fmt::Formatter<'_>, name: &str) -> fmt::Result {
     write_pascal(f, name)
@@ -3044,14 +3282,14 @@ impl<'a> fmt::Display for KtInstructions<'a> {
 
             // Accounts data class: only caller-provided accounts. PDAs are
             // derived in the builder, so callers never pass (or mis-derive) them.
-            if ix.accounts.iter().any(|acc| !account_is_auto_pda(acc)) {
+            if ix.accounts.iter().any(|acc| !account_is_derived(ix, acc)) {
                 write!(f, "data ")?;
             }
             write!(f, "class ")?;
             write_kt_pascal(f, ix.name)?;
             writeln!(f, "Accounts(")?;
             for (i, acc) in ix.accounts.iter().enumerate() {
-                if account_is_auto_pda(acc) {
+                if account_is_derived(ix, acc) {
                     continue;
                 }
                 write!(f, "    val ")?;
@@ -3082,13 +3320,13 @@ impl<'a> fmt::Display for KtInstructions<'a> {
             writeln!(f, "): Instruction {{")?;
 
             // Resolve program-derived addresses from their on-chain seeds.
-            if ix.accounts.iter().any(account_is_auto_pda) {
+            if ix.accounts.iter().any(|acc| account_is_derived(ix, acc)) {
                 writeln!(
                     f,
                     "    // Program-derived addresses, resolved from on-chain seeds."
                 )?;
                 for acc in ix.accounts.iter() {
-                    if !account_is_auto_pda(acc) {
+                    if !account_is_derived(ix, acc) {
                         continue;
                     }
                     write!(f, "    val ")?;
@@ -3118,13 +3356,18 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                                 let refs_pda = ix
                                     .accounts
                                     .iter()
-                                    .any(|a| a.name == name && account_is_auto_pda(a));
+                                    .any(|a| a.name == name && account_is_derived(ix, a));
                                 if !refs_pda {
                                     write!(f, "accounts.")?;
                                 }
                                 write_kt_camel(f, name)?;
                             }
-                            crate::SeedPart::Arg(_) | crate::SeedPart::Unknown(_) => {}
+                            crate::SeedPart::Arg(_) => {
+                                if let Some(integer) = integer_seed(ix, seed) {
+                                    write_kt_integer_seed(f, &integer)?;
+                                }
+                            }
+                            crate::SeedPart::Unknown(_) => {}
                         }
                         writeln!(f, "{}", comma)?;
                     }
@@ -3157,7 +3400,7 @@ impl<'a> fmt::Display for KtInstructions<'a> {
             writeln!(f)?;
             writeln!(f, "    val keys = listOf<AccountMeta>(")?;
             for acc in ix.accounts.iter() {
-                if account_is_auto_pda(acc) {
+                if account_is_derived(ix, acc) {
                     write!(f, "        AccountMeta(")?;
                     write_kt_camel(f, acc.name)?;
                 } else {
@@ -3436,12 +3679,27 @@ mod tests {
 
     #[test]
     fn escaped_literal_seeds_stay_caller_provided() {
+        // The instruction of the test manifest has an `authority`.
+        let m = test_manifest();
+        let ix = &m.instructions[0];
+        assert!(ix.accounts.iter().any(|a| a.name == "authority"));
         let plain = AccountEntry {
             name: "vault",
             seeds: &["b\"vault\"", "authority"],
             ..AccountEntry::PROVIDED
         };
-        assert!(account_is_auto_pda(&plain));
+        assert!(account_is_auto_pda(ix, &plain));
+        assert!(account_is_derived(ix, &plain));
+
+        // A name that is no account of the instruction is not one a client
+        // can write, whatever the text makes it look like.
+        let stranger = AccountEntry {
+            name: "vault",
+            seeds: &["b\"vault\"", "owner"],
+            ..AccountEntry::PROVIDED
+        };
+        assert!(!account_is_auto_pda(ix, &stranger));
+        assert!(!account_is_derived(ix, &stranger));
 
         // Source text `b"a\x01"` is two bytes on chain; copying the spelling
         // would derive from four.
@@ -3450,7 +3708,8 @@ mod tests {
             seeds: &["b\"a\\x01\""],
             ..AccountEntry::PROVIDED
         };
-        assert!(!account_is_auto_pda(&escaped));
+        assert!(!account_is_auto_pda(ix, &escaped));
+        assert!(!account_is_derived(ix, &escaped));
     }
 
     fn test_manifest() -> ProgramManifest {
@@ -4641,6 +4900,152 @@ mod tests {
             ),
             "{output}"
         );
+    }
+
+    /// An address is derived when every seed is one a client can write: a
+    /// text, bytes, an account of the instruction, or an integer argument
+    /// the handler spells. Anything else leaves the account to the caller.
+    #[test]
+    fn an_address_seeded_by_an_integer_argument_is_derived() {
+        let ix = &SEEDED_INSTRUCTIONS[0];
+        let derived = |name: &str| {
+            let account = ix.accounts.iter().find(|a| a.name == name).unwrap();
+            account_is_derived(ix, account)
+        };
+        assert!(derived("leaf"));
+        assert!(derived("tray"));
+        assert!(derived("rack"));
+        // `Nonce` is an alias. The manifest has the name and not the
+        // integer behind it.
+        assert!(!derived("chit"));
+        // `owner` is no account of this instruction.
+        assert!(!derived("stub"));
+        // `clerk` is an account. Its bytes as an integer mean nothing here.
+        assert!(!derived("slip"));
+        // A signer with no seeds is passed, as ever.
+        assert!(!derived("clerk"));
+
+        // The rule the TypeScript builder keeps takes no argument seed.
+        for name in ["leaf", "tray", "rack"] {
+            let account = ix.accounts.iter().find(|a| a.name == name).unwrap();
+            assert!(!account_is_auto_pda(ix, account), "{name}");
+        }
+
+        let seed = integer_seed(ix, "& serial.to_be_bytes()").unwrap();
+        assert_eq!(
+            (seed.arg.name, seed.kind, seed.width, seed.big_endian),
+            ("serial", "u64", 8, true)
+        );
+        let seed = integer_seed(ix, "grade.to_le_bytes().as_ref()").unwrap();
+        assert_eq!(
+            (seed.arg.name, seed.kind, seed.width, seed.big_endian),
+            ("grade", "u8", 1, false)
+        );
+        assert!(integer_seed(ix, "& nonce.to_le_bytes()").is_none());
+        assert!(integer_seed(ix, "& absent.to_le_bytes()").is_none());
+        assert!(integer_seed(ix, "& clerk.to_le_bytes()").is_none());
+        assert!(integer_seed(ix, "clerk").is_none());
+
+        // A spelling that disagrees with the argument's size is not trusted.
+        static WIDE: [ArgDescriptor; 1] = [ArgDescriptor {
+            name: "aisle",
+            canonical_type: "u16",
+            size: 4,
+            encoding: ArgEncoding::Fixed,
+        }];
+        let mut wide = SEEDED_INSTRUCTIONS[0];
+        wide.args = &WIDE;
+        assert!(integer_seed(&wide, "& aisle.to_le_bytes()").is_none());
+    }
+
+    /// Kotlin writes each integer seed in the byte order the program does.
+    /// sol4k takes a seed as a `PublicKey` over its bytes.
+    #[test]
+    fn kt_derives_an_address_seeded_by_integer_arguments() {
+        let mut m = test_manifest();
+        m.instructions = &SEEDED_INSTRUCTIONS;
+        let output = KtInstructions(&m).to_string();
+        assert!(
+            output.contains(
+                "    val leaf = PublicKey.findProgramAddress(\n        \
+                 listOf(\n            \
+                 PublicKey(\"leaf\".toByteArray(Charsets.UTF_8)),\n            \
+                 accounts.clerk,\n            \
+                 PublicKey(ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN).putShort(args.aisle.toShort()).array()),\n            \
+                 PublicKey(ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN).putLong(args.serial.toLong()).array())\n        \
+                 ),\n        \
+                 programId,\n    \
+                 ).publicKey\n"
+            ),
+            "{output}"
+        );
+        assert!(
+            output.contains(
+                "    val tray = PublicKey.findProgramAddress(\n        \
+                 listOf(\n            \
+                 leaf,\n            \
+                 PublicKey(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(args.tilt).array()),\n            \
+                 PublicKey(args.mass.reversedArray()),\n            \
+                 PublicKey(byteArrayOf(args.grade.toByte()))\n        \
+                 ),\n"
+            ),
+            "{output}"
+        );
+        assert!(
+            output.contains(
+                "    val rack = PublicKey.findProgramAddress(\n        \
+                 listOf(\n            \
+                 PublicKey(byteArrayOf(args.nudge)),\n            \
+                 PublicKey(ByteBuffer.allocate(2).order(ByteOrder.BIG_ENDIAN).putShort(args.drift).array()),\n            \
+                 PublicKey(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(args.count.toInt()).array()),\n            \
+                 PublicKey(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(args.delta).array()),\n            \
+                 PublicKey(args.debt)\n        \
+                 ),\n"
+            ),
+            "{output}"
+        );
+        // The caller passes what is left, and nothing that is derived.
+        assert!(
+            output.contains(
+                "data class ShelveAccounts(\n    \
+                 val clerk: PublicKey,\n    \
+                 val chit: PublicKey,\n    \
+                 val stub: PublicKey,\n    \
+                 val slip: PublicKey\n\
+                 )\n"
+            ),
+            "{output}"
+        );
+        for line in [
+            "        AccountMeta(leaf, signer = false, writable = true),\n",
+            "        AccountMeta(tray, signer = false, writable = true),\n",
+            "        AccountMeta(rack, signer = false, writable = true),\n",
+            "        AccountMeta(accounts.chit, signer = false, writable = true),\n",
+        ] {
+            assert!(output.contains(line), "{line}\n{output}");
+        }
+        assert!(!output.contains("val chit = PublicKey.findProgramAddress("));
+        assert!(!output.contains("val stub = PublicKey.findProgramAddress("));
+        assert!(!output.contains("val slip = PublicKey.findProgramAddress("));
+    }
+
+    /// The TypeScript builder takes an address seeded by an argument from
+    /// its caller. The SDK above it derives the address from the recipe.
+    #[test]
+    fn ts_builder_takes_an_argument_seeded_address() {
+        let mut m = test_manifest();
+        m.instructions = &SEEDED_INSTRUCTIONS;
+        let output = TsInstructions(&m).to_string();
+        for line in [
+            "  leaf: PublicKey;",
+            "  tray: PublicKey;",
+            "  rack: PublicKey;",
+            // A seed that names no account of the instruction.
+            "  stub: PublicKey;",
+        ] {
+            assert!(output.contains(line), "{line}\n{output}");
+        }
+        assert!(!output.contains("findProgramAddressSync"), "{output}");
     }
 
     /// A vector's element is typed when the manifest spells a primitive or

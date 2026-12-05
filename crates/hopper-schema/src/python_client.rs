@@ -517,9 +517,9 @@ fn fmt_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fm
         // Program-derived accounts: this dependency-free client carries no PDA
         // crypto, so document the seed plan for host-side derivation.
         for ae in ix.accounts {
-            if crate::clientgen::account_is_auto_pda(ae) {
+            if crate::clientgen::account_is_derived(ix, ae) {
                 write!(f, "\n# PDA ")?;
-                crate::clientgen::write_seed_plan(f, ae)?;
+                crate::clientgen::write_seed_plan(f, ix, ae)?;
                 write!(
                     f,
                     " (derive host-side via solders Pubkey.find_program_address)"
@@ -756,13 +756,23 @@ mod tests {
 
     fn sample_manifest() -> ProgramManifest {
         static LAYOUTS: [LayoutManifest; 1] = [sample_layout_static()];
-        static ACCTS: [AccountEntry; 1] = [AccountEntry {
-            name: "vault",
-            writable: true,
-            signer: false,
-            layout_ref: "vault",
-            seeds: &["b\"vault\"", "authority.key().as_ref()"],
-        }];
+        static ACCTS: [AccountEntry; 2] = [
+            AccountEntry {
+                name: "vault",
+                writable: true,
+                signer: false,
+                layout_ref: "vault",
+                seeds: &["b\"vault\"", "authority.key().as_ref()"],
+            },
+            // The account the vault's seed names.
+            AccountEntry {
+                name: "authority",
+                writable: false,
+                signer: true,
+                layout_ref: "",
+                seeds: &[],
+            },
+        ];
         static ARGS: [ArgDescriptor; 1] = [ArgDescriptor {
             name: "amount",
             canonical_type: "u64",
@@ -1045,6 +1055,28 @@ mod tests {
         );
         // The old output: a fixed argument of no bytes.
         assert!(!out.contains("rest width mismatch"), "{out}");
+    }
+
+    /// This client derives nothing itself. It prints the seeds of an
+    /// address seeded by integer arguments for a host that does: which
+    /// argument, the integer it is and which end comes first. An address
+    /// with a seed the client cannot name prints no plan.
+    #[test]
+    fn the_seed_plan_names_integer_arguments() {
+        let mut m = sample_manifest();
+        m.instructions = &crate::clientgen::SEEDED_INSTRUCTIONS;
+        let out = PyClientGen(&m).to_string();
+        for line in [
+            "leaf: literal \"leaf\", account clerk, arg aisle as u16 little-endian, arg serial as u64 big-endian (derive host-side",
+            "tray: account leaf, arg tilt as i32 little-endian, arg mass as u128 big-endian, arg grade as u8 little-endian (derive host-side",
+            "rack: arg nudge as i8 big-endian, arg drift as i16 big-endian, arg count as u32 little-endian, arg delta as i64 little-endian, arg debt as i128 little-endian (derive host-side",
+        ] {
+            assert!(out.contains(line), "{line}\n{out}");
+        }
+        for absent in ["PDA chit:", "PDA stub:", "PDA slip:"] {
+            assert!(!out.contains(absent), "{absent}\n{out}");
+        }
+        assert_eq!(out.matches("# PDA ").count(), 3, "{out}");
     }
 
     /// A vector whose element the manifest spells as a number or a boolean

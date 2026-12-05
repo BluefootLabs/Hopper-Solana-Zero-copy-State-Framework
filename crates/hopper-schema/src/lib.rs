@@ -2423,8 +2423,9 @@ pub enum SeedPart<'a> {
     /// account name; generators use that account's address bytes.
     Account(&'a str),
     /// A reference to one of the instruction's arguments encoded as bytes
-    /// (`nonce.to_le_bytes()`). Carries the argument name; generators encode
-    /// that argument.
+    /// (`nonce.to_le_bytes()`, `&nonce.to_be_bytes()`). Carries the argument
+    /// name. The seed text says which end comes first, and
+    /// [`seed_is_big_endian`] reads it.
     Arg(&'a str),
     /// An expression the classifier could not resolve. Carried verbatim so a
     /// generator can surface it (e.g. emit a `TODO`) rather than silently
@@ -2464,10 +2465,12 @@ fn is_seed_const_ident(s: &str) -> bool {
 /// - `0x7661756c74`, one to thirty-two bytes -> [`SeedPart::Bytes`]
 /// - `authority`, `authority.key()`, `authority.as_ref()`,
 ///   `authority.key().as_ref()` -> [`SeedPart::Account`]
-/// - `nonce.to_le_bytes()`, `nonce.to_be_bytes()` (optionally `.as_ref()`) ->
-///   [`SeedPart::Arg`]
+/// - `nonce.to_le_bytes()`, `nonce.to_be_bytes()` (optionally `.as_ref()`,
+///   optionally borrowed: `&nonce.to_le_bytes()`) -> [`SeedPart::Arg`]
 ///
-/// Anything else becomes [`SeedPart::Unknown`] so generators fail loud.
+/// Anything else becomes [`SeedPart::Unknown`] so generators fail loud. That
+/// includes the bytes of a constant integer (`SERIES.to_be_bytes()`): its
+/// value is not in the text, and no argument is spelled like a constant.
 pub fn classify_seed(seed: &str) -> SeedPart<'_> {
     let s = seed.trim();
 
@@ -2502,13 +2505,15 @@ pub fn classify_seed(seed: &str) -> SeedPart<'_> {
         base = stripped.trim();
     }
 
-    // An argument encoded as little/big-endian bytes.
+    // An argument encoded as little/big-endian bytes. A context usually
+    // borrows the array the call makes: `&round.to_le_bytes()`.
     if let Some(arg) = base
         .strip_suffix(".to_le_bytes()")
         .or_else(|| base.strip_suffix(".to_be_bytes()"))
     {
         let arg = arg.trim();
-        return if is_seed_ident(arg) {
+        let arg = arg.strip_prefix('&').map_or(arg, str::trim);
+        return if is_seed_ident(arg) && !is_seed_const_ident(arg) {
             SeedPart::Arg(arg)
         } else {
             SeedPart::Unknown(s)
@@ -2529,6 +2534,15 @@ pub fn classify_seed(seed: &str) -> SeedPart<'_> {
     } else {
         SeedPart::Unknown(s)
     }
+}
+
+/// Whether a seed [`classify_seed`] reads as [`SeedPart::Arg`] is the
+/// argument's big-endian bytes. Little-endian otherwise.
+pub fn seed_is_big_endian(seed: &str) -> bool {
+    let s = seed.trim();
+    s.strip_suffix(".as_ref()")
+        .map_or(s, str::trim)
+        .ends_with(".to_be_bytes()")
 }
 
 /// The bytes a [`SeedPart::Bytes`] carries.
@@ -6795,6 +6809,32 @@ mod tests {
             SeedPart::Arg("nonce")
         );
         assert_eq!(classify_seed("id.to_be_bytes()"), SeedPart::Arg("id"));
+        // A context borrows the array, and the macro's text may put a space
+        // after the `&`.
+        assert_eq!(
+            classify_seed("&nonce.to_le_bytes()"),
+            SeedPart::Arg("nonce")
+        );
+        assert_eq!(
+            classify_seed("& round.to_be_bytes()"),
+            SeedPart::Arg("round")
+        );
+        assert!(!seed_is_big_endian("&nonce.to_le_bytes()"));
+        assert!(!seed_is_big_endian("nonce.to_le_bytes().as_ref()"));
+        assert!(seed_is_big_endian("& round.to_be_bytes()"));
+        assert!(seed_is_big_endian("id.to_be_bytes().as_ref()"));
+        // The bytes of a constant integer are not an argument's. The text
+        // has the constant's name and not its value.
+        assert_eq!(
+            classify_seed("SERIES.to_be_bytes()"),
+            SeedPart::Unknown("SERIES.to_be_bytes()")
+        );
+        assert_eq!(
+            classify_seed("& SERIES.to_le_bytes()"),
+            SeedPart::Unknown("& SERIES.to_le_bytes()")
+        );
+        // A borrow of anything else is still not read.
+        assert_eq!(classify_seed("&authority"), SeedPart::Unknown("&authority"));
 
         // A manifest preserves only source spelling, not a constant's value.
         // Never misclassify a Rust constant as an account and derive a wrong PDA.

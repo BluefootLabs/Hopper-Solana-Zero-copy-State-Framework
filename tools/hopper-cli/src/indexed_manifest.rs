@@ -624,6 +624,7 @@ mod tests {
                 {"name":"beacon","writable":true,"seeds":["BEACON","keeper"]},
                 {"name":"ward","seeds":["& WARD","keeper"]},
                 {"name":"log","seeds":["BEACON","round.to_le_bytes()"]},
+                {"name":"gauge","seeds":["& SERIES.to_be_bytes()","& round.to_le_bytes()"]},
                 {"name":"mark","seeds":["b\"ext\\0\"","keeper"]},
                 {"name":"plain","seeds":["b\"plain\"","keeper"]},
                 {"name":"other","seeds":["OTHER"]}
@@ -635,6 +636,8 @@ mod tests {
                 "seeds":[{"bytes":[255,0,127]},{"account":"keeper"}]}},
             {"instruction":"light","pda":{"role":"log","program":{"executingProgram":true},
                 "seeds":[{"bytes":[98,101,97,99,111,110]},{"argument":0,"type":"u64","endian":"le"}]}},
+            {"instruction":"light","pda":{"role":"gauge","program":{"executingProgram":true},
+                "seeds":[{"bytes":[1,2]},{"argument":0,"type":"u64","endian":"le"}]}},
             {"instruction":"light","pda":{"role":"mark","program":{"executingProgram":true},
                 "seeds":[{"bytes":[101,120,116,0]},{"account":"keeper"}]}}
         ]}})
@@ -668,6 +671,16 @@ mod tests {
         assert_eq!(
             seeds(&resolved, "log"),
             ["b\"beacon\"", "round.to_le_bytes()"]
+        );
+        // The bytes of a constant integer are written in, and the argument
+        // beside them stays as the context spelled it.
+        assert_eq!(
+            seeds(&again.program, "gauge"),
+            ["& SERIES.to_be_bytes()", "& round.to_le_bytes()"]
+        );
+        assert_eq!(
+            seeds(&resolved, "gauge"),
+            ["0x0102", "& round.to_le_bytes()"]
         );
         // A literal with an escape is its bytes, not its spelling.
         assert_eq!(seeds(&resolved, "mark"), ["0x65787400", "keeper"]);
@@ -712,9 +725,27 @@ mod tests {
         assert!(rust.contains("let (beacon, _)"), "{rust}");
         assert!(rust.contains("let (ward, _)"), "{rust}");
         assert!(rust.contains("let (mark, _)"), "{rust}");
-        // An argument seed is not one the Rust client derives.
-        assert!(!rust.contains("let (log, _)"), "{rust}");
+        // An integer argument is a seed the Rust client writes itself.
+        assert!(
+            rust.contains("&[&b\"beacon\"[..], &args.round.to_le_bytes()[..]],"),
+            "{rust}"
+        );
+        assert!(
+            rust.contains("&[&[0x01u8, 0x02u8][..], &args.round.to_le_bytes()[..]],"),
+            "{rust}"
+        );
+        assert!(rust.contains("let (log, _)"), "{rust}");
+        assert!(rust.contains("let (gauge, _)"), "{rust}");
+        // With the constant still a name, the address is the caller's.
+        assert!(!unresolved.contains("let (gauge, _)"), "{unresolved}");
         assert!(!rust.contains("let (other, _)"), "{rust}");
+        assert!(
+            kotlin.contains(
+                "PublicKey(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)\
+                 .putLong(args.round.toLong()).array())"
+            ),
+            "{kotlin}"
+        );
 
         for plan in [
             hopper_schema::python_client::PyClientGen(&resolved).to_string(),
@@ -727,6 +758,14 @@ mod tests {
             );
             assert!(
                 plan.contains("ward: bytes 0xff007f, account keeper"),
+                "{plan}"
+            );
+            assert!(
+                plan.contains("log: literal \"beacon\", arg round as u64 little-endian"),
+                "{plan}"
+            );
+            assert!(
+                plan.contains("gauge: bytes 0x0102, arg round as u64 little-endian"),
                 "{plan}"
             );
         }
@@ -786,6 +825,12 @@ mod tests {
         assert_eq!(
             pda("log"),
             json!([{"kind":"const","value":[98,101,97,99,111,110]},{"kind":"arg","path":"round"}])
+        );
+        // A borrowed argument seed is the argument's own encoding, which
+        // is little-endian, as the seed is.
+        assert_eq!(
+            pda("gauge"),
+            json!([{"kind":"const","value":[1,2]},{"kind":"arg","path":"round"}])
         );
         assert_eq!(
             pda("mark"),
