@@ -6,6 +6,8 @@ use crate::{Address, InstructionView, ProgramError, ProgramResult};
 const TAG: &[u8; 16] = b"HOPPER-INTENT-V1";
 const HEADER_LEN: usize = 184;
 const META_LEN: usize = 33;
+const PROOF_TAG: &[u8; 8] = b"HOPPRF01";
+const PROOF_HEADER_LEN: usize = 16;
 
 /// The trusted authorization policy. Obtain these fields from program
 /// configuration and validated authority state, never from an unsigned
@@ -303,6 +305,132 @@ pub fn verify_and_consume_required_intent(
         domain, window, action, current_slot, next_nonce, message,
         |_, message| verify_required_signatures(requirements, signatures, message, verify),
     )
+}
+
+/// An account-backed intent message and ordered signature slices.
+/// The envelope itself is transport, not authorization: verify the
+/// message and every signature against a trusted policy before dispatch.
+pub struct IntentProof<'a, 'scratch> {
+    pub message: &'a [u8],
+    pub signatures: &'scratch [&'a [u8]],
+}
+
+#[inline(always)]
+fn take_bytes(data: &[u8], len: usize) -> Result<(&[u8], &[u8]), ProgramError> {
+    data.split_at_checked(len)
+        .ok_or(ProgramError::InvalidInstructionData)
+}
+
+#[inline(always)]
+fn take_u32(data: &[u8]) -> Result<(u32, &[u8]), ProgramError> {
+    let (head, remaining) = take_bytes(data, 4)?;
+    let value = head.try_into().map_err(|_| ProgramError::InvalidInstructionData)?;
+    Ok((u32::from_le_bytes(value), remaining))
+}
+
+#[inline(always)]
+fn take_signature(data: &[u8]) -> Result<(&[u8], &[u8]), ProgramError> {
+    let (len, remaining) = take_u32(data)?;
+    if len == 0 {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+    take_bytes(remaining, len as usize)
+}
+
+/// Borrow a message and its ordered signatures from a proof envelope.
+///
+/// Wire format: tag[8], message length u32 LE, signature count u16 LE,
+/// reserved u16 (zero), message bytes, then one u32 LE length and byte
+/// slice per signature. No trailing bytes are allowed. The expected
+/// count comes from the trusted policy, not the envelope. Scratch holds
+/// only references, not copies of any message or signature bytes.
+/// Malformed envelopes do not change scratch.
+#[inline]
+pub fn decode_intent_proof<'a, 'scratch>(
+    bytes: &'a [u8],
+    expected_signatures: usize,
+    scratch: &'scratch mut [&'a [u8]],
+) -> Result<IntentProof<'a, 'scratch>, ProgramError> {
+    if expected_signatures == 0 || u16::try_from(expected_signatures).is_err() {
+        return Err(ProgramError::InvalidArgument);
+    }
+    let slots = scratch
+        .get_mut(..expected_signatures)
+        .ok_or(ProgramError::AccountDataTooSmall)?;
+    let tail = match_prefix(bytes, PROOF_TAG)?;
+    let (message_len, tail) = take_u32(tail)?;
+    let tail = match_prefix(tail, &(expected_signatures as u16).to_le_bytes())?;
+    let tail = match_prefix(tail, &[0, 0])?;
+    let (message, signatures) = take_bytes(tail, message_len as usize)?;
+    if message.len() < HEADER_LEN || !message.starts_with(TAG) {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+
+    // Check the complete framing before publishing any borrowed slices.
+    let mut tail = signatures;
+    for _ in 0..expected_signatures {
+        (_, tail) = take_signature(tail)?;
+    }
+    if !tail.is_empty() {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+
+    tail = signatures;
+    for slot in slots.iter_mut() {
+        let (signature, rest) = take_signature(tail)?;
+        *slot = signature;
+        tail = rest;
+    }
+    Ok(IntentProof { message, signatures: slots })
+}
+
+/// Required wire size for an intent proof envelope.
+#[inline]
+pub fn intent_proof_len(message: &[u8], signatures: &[&[u8]]) -> Result<usize, ProgramError> {
+    if message.len() < HEADER_LEN
+        || !message.starts_with(TAG)
+        || signatures.is_empty()
+        || u16::try_from(signatures.len()).is_err()
+        || u32::try_from(message.len()).is_err()
+    {
+        return Err(ProgramError::InvalidArgument);
+    }
+    let mut len = PROOF_HEADER_LEN
+        .checked_add(message.len())
+        .ok_or(ProgramError::InvalidArgument)?;
+    for signature in signatures {
+        if signature.is_empty() || u32::try_from(signature.len()).is_err() {
+            return Err(ProgramError::InvalidArgument);
+        }
+        len = len
+            .checked_add(4)
+            .and_then(|n| n.checked_add(signature.len()))
+            .ok_or(ProgramError::InvalidArgument)?;
+    }
+    Ok(len)
+}
+
+/// Write the canonical transport envelope into a caller-owned buffer.
+/// The complete size is checked before writing. The signed message
+/// itself is unchanged; framing bytes do not enter the signature scheme.
+#[inline]
+pub fn encode_intent_proof<'out>(
+    message: &[u8],
+    signatures: &[&[u8]],
+    scratch: &'out mut [u8],
+) -> Result<&'out [u8], ProgramError> {
+    let len = intent_proof_len(message, signatures)?;
+    let output = scratch.get_mut(..len).ok_or(ProgramError::AccountDataTooSmall)?;
+    let mut tail = append(output, PROOF_TAG)?;
+    tail = append(tail, &(message.len() as u32).to_le_bytes())?;
+    tail = append(tail, &(signatures.len() as u16).to_le_bytes())?;
+    tail = append(tail, &[0, 0])?;
+    tail = append(tail, message)?;
+    for signature in signatures {
+        tail = append(tail, &(signature.len() as u32).to_le_bytes())?;
+        tail = append(tail, signature)?;
+    }
+    Ok(&scratch[..len])
 }
 
 /// Borrowed inputs for authorizing one exact instruction.
@@ -650,6 +778,80 @@ mod tests {
         ).unwrap();
         assert_eq!(seen, 2);
         assert_eq!(nonce, 14u64.to_le_bytes());
+    }
+
+    #[test]
+    fn large_proof_envelope_borrows_the_original_message_and_signatures() {
+        let mut canonical = [0u8; 256];
+        let message = encode_intent(&DOMAIN, WINDOW, &action(), &mut canonical).unwrap();
+        let classical = [3; 64];
+        let quantum = [4; 2420];
+        let signatures = [&classical[..], &quantum[..]];
+        let len = intent_proof_len(message, &signatures).unwrap();
+        assert_eq!(len, 2761);
+
+        // The transport fits in account data, even though it cannot fit
+        // in one ordinary Solana transaction packet.
+        let mut wire = [0u8; 2761];
+        let encoded = encode_intent_proof(message, &signatures, &mut wire).unwrap();
+        let mut scratch = [&[][..]; 2];
+        let proof = decode_intent_proof(encoded, 2, &mut scratch).unwrap();
+        assert_eq!(proof.message, message);
+        assert_eq!(proof.message.as_ptr(), encoded[16..].as_ptr());
+        assert_eq!(proof.signatures, &signatures);
+        let first = 16 + message.len() + 4;
+        assert_eq!(proof.signatures[0].as_ptr(), encoded[first..].as_ptr());
+        assert_eq!(proof.signatures[1].as_ptr(), encoded[first + 64 + 4..].as_ptr());
+
+        let mut nonce = WINDOW.nonce.to_le_bytes();
+        let mut authorization = IntentAuthorization {
+            domain: &DOMAIN, window: WINDOW, current_slot: 18, next_nonce: &mut nonce,
+            message: proof.message, requirements: &[CLASSICAL, QUANTUM],
+            signatures: proof.signatures,
+        };
+        authorization.verify_and_consume(&action(), |scheme, _, bytes, signature| {
+            assert_eq!(bytes.as_ptr(), proof.message.as_ptr());
+            assert_eq!(signature.as_ptr(), proof.signatures[usize::from(scheme - 1)].as_ptr());
+            Ok(())
+        }).unwrap();
+        assert_eq!(nonce, 14u64.to_le_bytes());
+    }
+
+    #[test]
+    fn malformed_proof_envelopes_leave_reference_scratch_untouched() {
+        let mut canonical = [0u8; 256];
+        let message = encode_intent(&DOMAIN, WINDOW, &action(), &mut canonical).unwrap();
+        let signatures = [&[3u8; 4][..], &[4u8; 7][..]];
+        let mut wire = [0u8; 288];
+        let len = encode_intent_proof(message, &signatures, &mut wire).unwrap().len();
+        assert_eq!(len, 288);
+        let sentinel: &[u8] = b"unchanged";
+        let mut scratch = [sentinel; 2];
+
+        for end in 0..len {
+            assert!(decode_intent_proof(&wire[..end], 2, &mut scratch).is_err());
+            assert_eq!(scratch, [sentinel; 2]);
+        }
+        for offset in [0, 8, 12, 14, 16, 16 + message.len(), 16 + message.len() + 8] {
+            let mut corrupt = wire;
+            corrupt[offset] ^= 0x80;
+            let mut local = [sentinel; 2];
+            assert!(decode_intent_proof(&corrupt, 2, &mut local).is_err(), "offset {offset}");
+            assert_eq!(local, [sentinel; 2]);
+        }
+        let mut extended = [0u8; 289];
+        extended[..len].copy_from_slice(&wire);
+        assert!(decode_intent_proof(&extended, 2, &mut scratch).is_err());
+        assert!(decode_intent_proof(&wire, 1, &mut scratch).is_err());
+        assert!(decode_intent_proof(&wire, 2, &mut scratch[..1]).is_err());
+        assert_eq!(scratch, [sentinel; 2]);
+
+        let mut too_small = [0x55; 287];
+        assert_eq!(
+            encode_intent_proof(message, &signatures, &mut too_small),
+            Err(ProgramError::AccountDataTooSmall)
+        );
+        assert_eq!(too_small, [0x55; 287]);
     }
 
     #[test]
