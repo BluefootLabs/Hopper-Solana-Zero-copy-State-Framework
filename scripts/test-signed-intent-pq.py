@@ -39,6 +39,76 @@ def encode(**overrides):
     ))
 
 
+def encode_proof(message, signatures):
+    return b"".join((
+        b"HOPPRF01", struct.pack("<IHH", len(message), len(signatures), 0),
+        message,
+        *(struct.pack("<I", len(signature)) + signature for signature in signatures),
+    ))
+
+
+def decode_proof(wire, expected_count):
+    view = memoryview(wire)
+    if len(view) < 16 or view[:8] != b"HOPPRF01":
+        raise ValueError("header")
+    length, count, reserved = struct.unpack_from("<IHH", view, 8)
+    if not expected_count or count != expected_count or reserved:
+        raise ValueError("policy")
+    end = 16 + length
+    if length < 184 or end > len(view) or view[16:32] != b"HOPPER-INTENT-V1":
+        raise ValueError("message")
+    message = view[16:end]
+    signatures = []
+    for _ in range(count):
+        if end + 4 > len(view):
+            raise ValueError("signature length")
+        size, = struct.unpack_from("<I", view, end)
+        end += 4
+        if not size or end + size > len(view):
+            raise ValueError("signature bytes")
+        signatures.append(view[end:end + size])
+        end += size
+    if end != len(view):
+        raise ValueError("trailing bytes")
+    return message, signatures
+
+
+def check_proof_envelope(message, a, b, hybrid):
+    wire = encode_proof(message, [a, b])
+    assert len(wire) == 2761
+    parsed, signatures = decode_proof(wire, 2)
+    assert parsed.obj is wire and all(signature.obj is wire for signature in signatures)
+    assert hybrid(*signatures, parsed)
+
+    def refuse(candidate, count=2):
+        try:
+            decode_proof(candidate, count)
+        except ValueError:
+            return
+        raise AssertionError("malformed envelope accepted")
+
+    for end in range(len(wire)):
+        refuse(wire[:end])
+    for offset in (0, 8, 12, 14, 16, 16 + len(message), 16 + len(message) + 4 + len(a)):
+        corrupt = bytearray(wire)
+        corrupt[offset] ^= 0x80
+        refuse(corrupt)
+    refuse(wire + b"\x00")
+    refuse(wire, 1)
+    refuse(wire, 0)
+    print(f"Proof framing: {len(wire) + 10} malformed envelopes refused")
+
+    for changed in (
+        encode_proof(message[:-1] + bytes([message[-1] ^ 1]), [a, b]),
+        encode_proof(message, [bytes([a[0] ^ 1]) + a[1:], b]),
+        encode_proof(message, [a, bytes([b[0] ^ 1]) + b[1:]]),
+        encode_proof(message, [b, a]),
+    ):
+        parsed, signatures = decode_proof(changed, 2)
+        assert not hybrid(*signatures, parsed)
+    print("Proof signatures: 4 well-framed tampered proofs refused")
+
+
 def openssl(*args, check=True):
     result = subprocess.run(["openssl", *map(str, args)], capture_output=True)
     if check and result.returncode:
@@ -126,6 +196,7 @@ def main():
         assert not hybrid(a, b, encode(suite=5, nonce=14))
         assert not hybrid(a, b, encode(suite=1))
         print("Ed25519 + ML-DSA-44: both signatures required; 4 refusal cases passed")
+        check_proof_envelope(message, a, b, hybrid)
 
 
 if __name__ == "__main__":
