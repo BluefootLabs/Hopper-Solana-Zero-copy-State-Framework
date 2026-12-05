@@ -952,3 +952,88 @@ fn compact_indexed_forwarding_rechecks_delegation_on_repeated_roles() {
     );
     assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (100, 20));
 }
+
+#[test]
+fn prepared_indexed_topology_keeps_roles_and_rechecks_union_privileges() {
+    use crate::cpi::PreparedIndexedCpi;
+    use crate::instruction::CpiAccount;
+    let set = accounts(&[(1, 20, false, true), (2, 0, false, false), (3, 100, true, true)]);
+    let target = Address::new_from_array([42; 32]);
+    let roles = [2, 3, 0, 1, 2, 1, 1, 0, 0, 0];
+    let mut metas = [MaybeUninit::<InstructionAccount<'_>>::uninit(); 5];
+    let mut unique = [[0u8; 2]; 3];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 3];
+    let plan = PreparedIndexedCpi::new(&target, &set.views, &roles, &mut metas, &mut unique).unwrap();
+    assert_eq!(plan.account_count(), 5);
+    assert_eq!(plan.info_count(), 3);
+    let ix = plan.instruction(b"payload");
+    assert_eq!(ix.program_id, &target);
+    assert_eq!(ix.data, b"payload");
+    for (meta, role) in ix.accounts.iter().zip(roles.chunks_exact(2)) {
+        assert_eq!(meta.address, set.views[usize::from(role[0])].address());
+        assert_eq!(meta.is_writable, role[1] & 1 != 0);
+        assert_eq!(meta.is_signer, role[1] & 2 != 0);
+    }
+    plan.invoke_signed_in(b"first", &[], &mut records).unwrap();
+    {
+        let _held = set.views[0].try_borrow().unwrap();
+        assert_eq!(plan.invoke_signed_in(b"second", &[], &mut records), Err(ProgramError::AccountBorrowFailed));
+    }
+    assert_eq!(
+        plan.invoke_signed_in(b"second", &[], &mut records[..2]),
+        Err(ProgramError::InvalidArgument)
+    );
+    plan.invoke_signed_in(b"third", &[], &mut records).unwrap();
+    assert_eq!(unique, [[2, 3], [0, 1], [1, 0]]);
+
+    // A valid topology can still ask for a signer or writable role the
+    // current account does not possess. Binding never authorizes it.
+    for (roles, error) in [
+        (&[0, 0, 0, 2][..], ProgramError::MissingRequiredSignature),
+        (&[1, 0, 1, 1][..], ProgramError::Immutable),
+    ] {
+        let plan = PreparedIndexedCpi::new(&target, &set.views, roles, &mut metas, &mut unique).unwrap();
+        assert_eq!(plan.invoke_signed_in(b"", &[], &mut records), Err(error));
+    }
+    for roles in [&[0][..], &[0, 4][..], &[3, 0][..]] {
+        assert!(PreparedIndexedCpi::new(&target, &set.views, roles, &mut metas, &mut unique).is_err());
+    }
+}
+
+#[test]
+fn prepared_indexed_topology_reuses_memory_and_refreshes_each_transfer() {
+    use crate::cpi::PreparedIndexedCpi;
+    use crate::instruction::CpiAccount;
+    let set = accounts(&[(1, 20, false, true), (2, 100, true, true)]);
+    let roles = [1, 3, 0, 1];
+    let mut metas = [MaybeUninit::<InstructionAccount<'_>>::uninit(); 2];
+    let mut unique = [[0u8; 2]; 2];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 2];
+    let plan = PreparedIndexedCpi::new(&SYSTEM, &set.views, &roles, &mut metas, &mut unique).unwrap();
+    for amount in [7, 11, 3] {
+        plan.invoke_signed_in(&transfer(amount), &[], &mut records).unwrap();
+    }
+    assert_eq!((set.views[1].lamports(), set.views[0].lamports()), (79, 41));
+}
+
+#[test]
+#[cfg(not(feature = "unguarded-raw-surfaces"))]
+fn prepared_indexed_topology_does_not_retain_delegation_between_calls() {
+    use crate::cpi::PreparedIndexedCpi;
+    use crate::instruction::CpiAccount;
+    use crate::write_policy::{try_install_ambient_gate_with_args, write_policy_violation, WritePolicy};
+    static POLICY: WritePolicy = WritePolicy::with_lamports(&[], &[0, 1]);
+    let set = accounts(&[(1, 100, true, true), (2, 20, false, true)]);
+    let roles = [0, 3, 1, 1];
+    let mut metas = [MaybeUninit::<InstructionAccount<'_>>::uninit(); 2];
+    let mut unique = [[0u8; 2]; 2];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 2];
+    let plan = PreparedIndexedCpi::new(&SYSTEM, &set.views, &roles, &mut metas, &mut unique).unwrap();
+    plan.invoke_signed_in(&transfer(7), &[], &mut records).unwrap();
+    {
+        let _gate = try_install_ambient_gate_with_args(&set.views, &POLICY, &[]).unwrap();
+        assert_eq!(plan.invoke_signed_in(&transfer(7), &[], &mut records), Err(write_policy_violation(0)));
+    }
+    plan.invoke_signed_in(&transfer(7), &[], &mut records).unwrap();
+    assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (86, 34));
+}

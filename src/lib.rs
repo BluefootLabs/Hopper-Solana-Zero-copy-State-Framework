@@ -207,8 +207,7 @@ pub mod cpi {
     pub use hopper_core::cpi::*;
     pub use hopper_runtime::cpi::{
         forward, forward_in, forward_indexed_compact_in, forward_indexed_in, forward_with_flags,
-        forward_with_flags_in,
-        FORWARD_SIGNER, FORWARD_WRITABLE,
+        forward_with_flags_in, PreparedIndexedCpi, FORWARD_SIGNER, FORWARD_WRITABLE,
     };
     pub use hopper_runtime::cpi::{
         invoke, invoke_borrow_checked, invoke_checked, invoke_signed, invoke_signed_borrow_checked,
