@@ -77,6 +77,25 @@ whose seeds take an integer argument, under `seeds = [..]` with no `bump` or
 under `bump = <expr>`: TypeScript and Kit derive it now, where they did only
 under a bare `bump`. The address derived is the canonical one.
 
+The Kotlin and Rust builders derive that account too. With
+`seeds = [b"leaf", &shelf.to_le_bytes()]` and `shelf: u16` in the handler,
+`<Instruction>Accounts` loses `leaf` after regenerating, and a call that
+passed it drops the field. The integer has to be spelled in the handler. An
+argument behind a type alias leaves the account with the caller, as before.
+Python, Go and C still take the address and print what to derive.
+
+A seed that names something other than an account of the instruction, such
+as `seeds = [b"stub", owner]` for an `owner: Address` argument, no longer
+makes the account a derived one. The Rust, Kotlin and TypeScript builders
+emitted `accounts.owner` for it and did not compile. They now take the
+account from the caller.
+
+Code that matches on `hopper_schema::SeedPart::Arg` sees it for
+`&round.to_le_bytes()` as well as `round.to_le_bytes()`.
+`hopper_schema::seed_is_big_endian` says which end the seed puts first. The
+bytes of a constant integer, `SERIES.to_be_bytes()`, read as `Unknown`,
+where they read as `Arg("SERIES")`.
+
 Code that matches on `hopper_schema::SeedPart` needs an arm for `Bytes`,
 seed text written as `0x` and hexadecimal. No program's source spells a
 seed that way. The CLI writes it for a constant whose bytes are not plain

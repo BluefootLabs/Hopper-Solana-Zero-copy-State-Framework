@@ -36,6 +36,48 @@ pub struct WithTicket<'info> {
     pub ticket: UncheckedAccount<'info>,
 }
 
+/// Two addresses seeded by what the call carries. A leaf is the
+/// authority's, on a shelf, under a serial. The tray under it is seeded by
+/// the leaf and three more integers. Between them the seeds take a 16-bit
+/// and a 64-bit integer, a signed one, a 16-byte one and a single byte,
+/// some little-endian and some big-endian.
+#[derive(Accounts)]
+#[instruction(shelf: u16, serial: u64, tilt: i32, mass: u128, grade: u8)]
+pub struct Shelved<'info> {
+    pub authority: Signer<'info>,
+    #[account(
+        seeds = [
+            b"leaf",
+            authority.address().as_array(),
+            &shelf.to_le_bytes(),
+            &serial.to_be_bytes(),
+        ],
+        bump
+    )]
+    pub leaf: UncheckedAccount<'info>,
+    #[account(
+        seeds = [
+            leaf.address().as_array(),
+            &tilt.to_le_bytes(),
+            &mass.to_be_bytes(),
+            &grade.to_le_bytes(),
+        ],
+        bump
+    )]
+    pub tray: UncheckedAccount<'info>,
+}
+
+/// A stub seeded by an address the call carries. `owner` is an argument
+/// and no account of this context, though the seed is spelled the way an
+/// account's address is.
+#[derive(Accounts)]
+#[instruction(owner: Address)]
+pub struct Claimed<'info> {
+    pub authority: Signer<'info>,
+    #[account(seeds = [b"stub", owner], bump)]
+    pub stub: UncheckedAccount<'info>,
+}
+
 #[hopper::program(entrypoint = false)]
 mod batches {
     use super::*;
@@ -132,9 +174,53 @@ mod batches {
             Err(ProgramError::Custom(7004))
         }
     }
+
+    /// Addresses seeded by the arguments. The context has refused any
+    /// other pair of accounts by the time this runs.
+    #[instruction(5, ctx_args = 5)]
+    pub fn shelve(
+        _ctx: Ctx<Shelved>,
+        shelf: u16,
+        serial: u64,
+        tilt: i32,
+        mass: u128,
+        grade: u8,
+    ) -> ProgramResult {
+        if (shelf, serial, tilt, mass, grade) == SHELVED {
+            Ok(())
+        } else {
+            Err(ProgramError::Custom(7005))
+        }
+    }
+
+    /// An address seeded by an address argument.
+    #[instruction(6, ctx_args = 1)]
+    pub fn claim(_ctx: Ctx<Claimed>, owner: Address) -> ProgramResult {
+        if owner == Address::new([7; 32]) {
+            Ok(())
+        } else {
+            Err(ProgramError::Custom(7006))
+        }
+    }
 }
 
 hopper::program_manifest! { program = batches }
+
+/// The arguments of the one `shelve` call the handler accepts.
+const SHELVED: (u16, u64, i32, u128, u8) = (513, 0x0102_0304_0506_0708, -2, 1 << 100, 7);
+
+/// The data of that call: the tag, then each argument little-endian, as
+/// every argument is on the wire whichever end its seed puts first.
+fn shelve_payload() -> std::vec::Vec<u8> {
+    let (shelf, serial, tilt, mass, grade) = SHELVED;
+    let mut input = vec![5];
+    input.extend_from_slice(&shelf.to_le_bytes());
+    input.extend_from_slice(&serial.to_le_bytes());
+    input.extend_from_slice(&tilt.to_le_bytes());
+    input.extend_from_slice(&mass.to_le_bytes());
+    input.push(grade);
+    input
+}
 
 fn payload() -> std::vec::Vec<u8> {
     let mut input = vec![0, 2, 0, 1, 1];
@@ -532,3 +618,358 @@ fn aliased_owned_arguments_follow_the_same_dispatch_contract() {
         Err(ProgramError::InvalidInstructionData)
     );
 }
+
+/// An address seeded by an integer argument is one the generated clients
+/// derive. The program accepts the pair of addresses pinned here and no
+/// other, and `scripts/test-borrowed-slice-clients.py` requires the same
+/// two from the Rust and Kotlin builders.
+#[test]
+fn addresses_seeded_by_integer_arguments_are_derived_by_the_clients() {
+    let program = Address::new([9; 32]);
+    let authority = Address::new([8; 32]);
+    let (shelf, serial, tilt, mass, grade) = SHELVED;
+    let find = |seeds: &[&[u8]]| {
+        hopper::hopper_runtime::pda::try_find_program_address(seeds, &program)
+            .unwrap()
+            .0
+    };
+    let leaf = find(&[
+        b"leaf",
+        authority.as_array(),
+        &shelf.to_le_bytes(),
+        &serial.to_be_bytes(),
+    ]);
+    let tray = find(&[
+        leaf.as_array(),
+        &tilt.to_le_bytes(),
+        &mass.to_be_bytes(),
+        &grade.to_le_bytes(),
+    ]);
+    assert_eq!(base58(leaf.as_array()), LEAF, "leaf");
+    assert_eq!(base58(tray.as_array()), TRAY, "tray");
+    // The ticket the client checks have always pinned, printed the same way.
+    let ticket = find(&[b"ticket", authority.as_array()]);
+    assert_eq!(
+        base58(ticket.as_array()),
+        "F4LuPk6qNxetWSjwpqmr6KXhNjqxTHDj15JMHGGo58gv"
+    );
+
+    fn drive<'info>(
+        id: &'info Address,
+        accounts: &'info [AccountView<'info>],
+        data: &'info [u8],
+    ) -> ProgramResult {
+        batches::process_instruction(&mut Context::new(id, accounts, data))
+    }
+    let run = |data: &[u8], leaf: Address, tray: Address| {
+        let signer = AccountFixture::new(authority, Address::new([0; 32]), 1_000_000, 0).signer();
+        let plain = |address| AccountFixture::new(address, Address::new([0; 32]), 1, 0);
+        HopperSvm::new()
+            .process_instruction(program, data, &[signer, plain(leaf), plain(tray)], drive)
+            .program_result
+    };
+    let valid = shelve_payload();
+    assert_eq!(valid.len(), 32);
+    assert_eq!(run(&valid, leaf, tray), Ok(()));
+    // Either address anywhere else is refused, and so is the pair swapped.
+    let elsewhere = Address::new([4; 32]);
+    assert_eq!(
+        run(&valid, elsewhere, tray),
+        Err(ProgramError::InvalidSeeds)
+    );
+    assert_eq!(
+        run(&valid, leaf, elsewhere),
+        Err(ProgramError::InvalidSeeds)
+    );
+    assert_eq!(run(&valid, tray, leaf), Err(ProgramError::InvalidSeeds));
+    // The seeds are the arguments: another shelf is another leaf, and the
+    // leaf that was right for 513 is refused for 514.
+    let mut moved = valid.clone();
+    moved[1] = 2;
+    assert_eq!(run(&moved, leaf, tray), Err(ProgramError::InvalidSeeds));
+    let other_leaf = find(&[
+        b"leaf",
+        authority.as_array(),
+        &514u16.to_le_bytes(),
+        &serial.to_be_bytes(),
+    ]);
+    let other_tray = find(&[
+        other_leaf.as_array(),
+        &tilt.to_le_bytes(),
+        &mass.to_be_bytes(),
+        &grade.to_le_bytes(),
+    ]);
+    // Derived for the call that was sent, so the context lets it through
+    // and the handler turns down the shelf.
+    assert_eq!(
+        run(&moved, other_leaf, other_tray),
+        Err(ProgramError::Custom(7005))
+    );
+    // A seed is the bytes in the order the program wrote them. The serial
+    // little-endian is another address.
+    let wrong_end = find(&[
+        b"leaf",
+        authority.as_array(),
+        &shelf.to_le_bytes(),
+        &serial.to_le_bytes(),
+    ]);
+    assert_ne!(wrong_end, leaf);
+    assert_eq!(
+        run(&valid, wrong_end, tray),
+        Err(ProgramError::InvalidSeeds)
+    );
+    for end in 0..valid.len() {
+        assert_eq!(
+            run(&valid[..end], leaf, tray),
+            Err(ProgramError::InvalidInstructionData),
+            "{end}"
+        );
+    }
+
+    // What the manifest carries: the seeds as the context spells them.
+    let ix = PROGRAM_MANIFEST
+        .instructions
+        .iter()
+        .find(|ix| ix.name == "shelve")
+        .unwrap();
+    let seed_text = |name: &str| {
+        ix.accounts
+            .iter()
+            .find(|account| account.name == name)
+            .unwrap()
+            .seeds
+    };
+    use hopper::hopper_schema::{classify_seed, seed_is_big_endian, SeedPart};
+    assert_eq!(
+        seed_text("leaf")
+            .iter()
+            .map(|seed| (classify_seed(seed), seed_is_big_endian(seed)))
+            .collect::<std::vec::Vec<_>>(),
+        [
+            (SeedPart::Literal("leaf"), false),
+            (SeedPart::Account("authority"), false),
+            (SeedPart::Arg("shelf"), false),
+            (SeedPart::Arg("serial"), true),
+        ],
+        "{:?}",
+        seed_text("leaf")
+    );
+    assert_eq!(
+        seed_text("tray")
+            .iter()
+            .map(|seed| (classify_seed(seed), seed_is_big_endian(seed)))
+            .collect::<std::vec::Vec<_>>(),
+        [
+            (SeedPart::Account("leaf"), false),
+            (SeedPart::Arg("tilt"), false),
+            (SeedPart::Arg("mass"), true),
+            (SeedPart::Arg("grade"), false),
+        ],
+        "{:?}",
+        seed_text("tray")
+    );
+
+    // The Rust builder derives both and asks the caller for the signer.
+    let rust = hopper::hopper_schema::rust_client::RsClientGen(&PROGRAM_MANIFEST).to_string();
+    assert!(
+        rust.contains("pub struct ShelveAccounts {\n    pub authority: Pubkey,\n}\n"),
+        "{rust}"
+    );
+    assert!(
+        rust.contains(
+            "&[&b\"leaf\"[..], accounts.authority.as_ref(), \
+             &args.shelf.to_le_bytes()[..], &args.serial.to_be_bytes()[..]],"
+        ),
+        "{rust}"
+    );
+    assert!(
+        rust.contains(
+            "&[leaf.as_ref(), &args.tilt.to_le_bytes()[..], \
+             &args.mass.to_be_bytes()[..], &args.grade.to_le_bytes()[..]],"
+        ),
+        "{rust}"
+    );
+    // So does the Kotlin builder.
+    let kotlin = hopper::hopper_schema::clientgen::KtInstructions(&PROGRAM_MANIFEST).to_string();
+    assert!(
+        kotlin.contains("data class ShelveAccounts(\n    val authority: PublicKey,\n)\n"),
+        "{kotlin}"
+    );
+    assert!(
+        kotlin.contains(
+            "PublicKey(ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN)\
+             .putLong(args.serial.toLong()).array())"
+        ),
+        "{kotlin}"
+    );
+    assert!(
+        kotlin.contains("PublicKey(args.mass.reversedArray()),"),
+        "{kotlin}"
+    );
+    // Python, Go and C carry no derivation. They say what to derive.
+    let python =
+        hopper::hopper_schema::python_client::PyInstructions(&PROGRAM_MANIFEST).to_string();
+    let go = hopper::hopper_schema::go_client::GoClientGen(&PROGRAM_MANIFEST).to_string();
+    let c = hopper::hopper_schema::c_client::CClientGen(&PROGRAM_MANIFEST).to_string();
+    for plan in [&python, &go, &c] {
+        assert!(
+            plan.contains(
+                "PDA leaf: literal \"leaf\", account authority, \
+                 arg shelf as u16 little-endian, arg serial as u64 big-endian"
+            ),
+            "{plan}"
+        );
+        assert!(
+            plan.contains(
+                "PDA tray: account leaf, arg tilt as i32 little-endian, \
+                 arg mass as u128 big-endian, arg grade as u8 little-endian"
+            ),
+            "{plan}"
+        );
+    }
+    // The TypeScript builder takes both from its caller. The SDK above it
+    // derives them from the address recipes.
+    let ts = hopper::hopper_schema::clientgen::TsInstructions(&PROGRAM_MANIFEST).to_string();
+    assert!(
+        ts.contains(
+            "export interface ShelveAccounts {\n  authority: PublicKey;\n  \
+             leaf: PublicKey;\n  tray: PublicKey;\n}\n"
+        ),
+        "{ts}"
+    );
+    let mut recipes = std::vec::Vec::new();
+    batches::__hopper_visit_address_recipes(&mut |instruction, recipe| {
+        if instruction == "shelve" {
+            recipes.push(recipe.to_owned());
+        }
+    });
+    assert_eq!(recipes.len(), 2, "{recipes:?}");
+    assert!(
+        recipes[0].contains("{\"argument\":1,\"endian\":\"be\",\"type\":\"u64\"}")
+            || recipes[0].contains("{\"argument\":1,\"type\":\"u64\",\"endian\":\"be\"}"),
+        "{recipes:?}"
+    );
+}
+
+/// A seed can name an argument that is an address. No client derives that
+/// account: the manifest's seed text reads as an account, and the
+/// instruction has no account of that name. Each builder takes it from the
+/// caller. `scripts/test-borrowed-slice-clients.py` compiles the Rust and
+/// Kotlin clients with this instruction in them.
+#[test]
+fn a_seed_that_names_an_argument_leaves_the_account_to_the_caller() {
+    let program = Address::new([9; 32]);
+    let authority = Address::new([8; 32]);
+    let owner = [7u8; 32];
+    let (stub, _) =
+        hopper::hopper_runtime::pda::try_find_program_address(&[b"stub", &owner], &program)
+            .unwrap();
+    fn drive<'info>(
+        id: &'info Address,
+        accounts: &'info [AccountView<'info>],
+        data: &'info [u8],
+    ) -> ProgramResult {
+        batches::process_instruction(&mut Context::new(id, accounts, data))
+    }
+    let run = |data: &[u8], stub: Address| {
+        let signer = AccountFixture::new(authority, Address::new([0; 32]), 1_000_000, 0).signer();
+        let stub = AccountFixture::new(stub, Address::new([0; 32]), 1, 0);
+        HopperSvm::new()
+            .process_instruction(program, data, &[signer, stub], drive)
+            .program_result
+    };
+    let valid = [&[6][..], &owner].concat();
+    assert_eq!(run(&valid, stub), Ok(()));
+    assert_eq!(
+        run(&valid, Address::new([4; 32])),
+        Err(ProgramError::InvalidSeeds)
+    );
+    // The stub of another owner is that owner's, and the handler says no.
+    let other = [&[6][..], &[5u8; 32]].concat();
+    assert_eq!(run(&other, stub), Err(ProgramError::InvalidSeeds));
+
+    let ix = PROGRAM_MANIFEST
+        .instructions
+        .iter()
+        .find(|ix| ix.name == "claim")
+        .unwrap();
+    use hopper::hopper_schema::{classify_seed, SeedPart};
+    assert_eq!(
+        ix.accounts[1]
+            .seeds
+            .iter()
+            .map(|seed| classify_seed(seed))
+            .collect::<std::vec::Vec<_>>(),
+        [SeedPart::Literal("stub"), SeedPart::Account("owner")],
+        "{:?}",
+        ix.accounts[1].seeds
+    );
+    assert!(ix.accounts.iter().all(|account| account.name != "owner"));
+
+    let rust = hopper::hopper_schema::rust_client::RsClientGen(&PROGRAM_MANIFEST).to_string();
+    assert!(
+        rust.contains(
+            "pub struct ClaimAccounts {\n    pub authority: Pubkey,\n    pub stub: Pubkey,\n}\n"
+        ),
+        "{rust}"
+    );
+    assert!(!rust.contains("let (stub, _)"), "{rust}");
+    assert!(!rust.contains("accounts.owner"), "{rust}");
+    let kotlin = hopper::hopper_schema::clientgen::KtInstructions(&PROGRAM_MANIFEST).to_string();
+    assert!(
+        kotlin.contains(
+            "data class ClaimAccounts(\n    val authority: PublicKey,\n    val stub: PublicKey\n)\n"
+        ),
+        "{kotlin}"
+    );
+    assert!(!kotlin.contains("accounts.owner"), "{kotlin}");
+    let ts = hopper::hopper_schema::clientgen::TsInstructions(&PROGRAM_MANIFEST).to_string();
+    assert!(
+        ts.contains(
+            "export interface ClaimAccounts {\n  authority: PublicKey;\n  stub: PublicKey;\n}\n"
+        ),
+        "{ts}"
+    );
+    assert!(!ts.contains("accounts.owner"), "{ts}");
+    // Nothing to print for a host either.
+    for plan in [
+        hopper::hopper_schema::python_client::PyInstructions(&PROGRAM_MANIFEST).to_string(),
+        hopper::hopper_schema::go_client::GoClientGen(&PROGRAM_MANIFEST).to_string(),
+        hopper::hopper_schema::c_client::CClientGen(&PROGRAM_MANIFEST).to_string(),
+    ] {
+        assert!(!plan.contains("PDA stub"), "{plan}");
+    }
+}
+
+/// An address the way every client prints one.
+fn base58(bytes: &[u8; 32]) -> std::string::String {
+    const ALPHABET: &[u8; 58] = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+    // The digits, least significant first.
+    let mut digits: std::vec::Vec<u8> = std::vec::Vec::new();
+    for &byte in bytes {
+        let mut carry = u32::from(byte);
+        for digit in digits.iter_mut() {
+            carry += u32::from(*digit) << 8;
+            *digit = (carry % 58) as u8;
+            carry /= 58;
+        }
+        while carry > 0 {
+            digits.push((carry % 58) as u8);
+            carry /= 58;
+        }
+    }
+    let zeros = bytes.iter().take_while(|&&byte| byte == 0).count();
+    core::iter::repeat_n('1', zeros)
+        .chain(
+            digits
+                .iter()
+                .rev()
+                .map(|&digit| char::from(ALPHABET[usize::from(digit)])),
+        )
+        .collect()
+}
+
+/// The two addresses of the `shelve` call, under the program and authority
+/// every check of this fixture uses.
+const LEAF: &str = "3N57yy7wTA8ZcwsEGvx2jAHxveVzWUGwkzccJZ8rCs8n";
+const TRAY: &str = "Gu3QvPSFsryc5tYu5GXpgsnR9Pzmdmo2C8YM4En1w636";

@@ -37,6 +37,46 @@ A constant counts when its name is spelled like one: `BEACON`, `crate::seeds::RE
 
 The manifest keeps the source spelling, `BEACON`, so the program's interface commitment does not move. `hopper schema export --anchor-idl` refused a program with a constant seed. It now writes the seed as `{"kind": "const", "value": [..]}`.
 
+An address seeded by an integer argument is derived as well. Take a context with `#[instruction(shelf: u16, serial: u64)]` and
+
+```rust
+#[account(seeds = [b"leaf", authority.address().as_array(), &shelf.to_le_bytes(), &serial.to_be_bytes()], bump)]
+pub leaf: UncheckedAccount<'info>,
+```
+
+The Rust and Kotlin builders asked the caller for `leaf`. They now write each integer in the byte order the context wrote it, and `leaf` is gone from `ShelveAccounts`:
+
+```rust
+let (leaf, _) = Pubkey::find_program_address(
+    &[&b"leaf"[..], accounts.authority.as_ref(), &args.shelf.to_le_bytes()[..], &args.serial.to_be_bytes()[..]],
+    program_id,
+);
+```
+
+```kotlin
+val leaf = PublicKey.findProgramAddress(
+    listOf(
+        PublicKey("leaf".toByteArray(Charsets.UTF_8)),
+        accounts.authority,
+        PublicKey(ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN).putShort(args.shelf.toShort()).array()),
+        PublicKey(ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN).putLong(args.serial.toLong()).array())
+    ),
+    programId,
+).publicKey
+```
+
+Python, Go and C carry no derivation. They print the plan beside the builder, and it now says which argument, what integer and which end comes first: `PDA leaf: literal "leaf", account authority, arg shelf as u16 little-endian, arg serial as u64 big-endian`. The TypeScript SDK and the Kit client derived these from the address recipe already. The builder in `instructions.ts` still takes the address.
+
+What a client needs to do this:
+
+- The handler spells the integer: `u8` to `u128` or `i8` to `i128`. Behind a type alias (`type Nonce = u16`) the manifest has `Nonce`, and the account stays one the caller passes.
+- The seed is the argument's bytes and nothing more: `shelf.to_le_bytes()` or `shelf.to_be_bytes()`, borrowed or not. A seed computed from an argument, or read out of an account, stays with the caller.
+- A seed that names an account names one of this instruction's. A handler can take `owner: Address` as an argument and write `seeds = [b"stub", owner]`. The manifest has the text `owner`, which reads as an account, and the Rust, Kotlin and TypeScript builders wrote `accounts.owner`, which did not compile. That account is now one the caller passes.
+
+The address is the canonical one, as for every derived account. A context that checks `bump = <an argument>` still needs that argument from the caller.
+
+`hopper schema export --anchor-idl` writes a little-endian argument seed as `{"kind": "arg", "path": "shelf"}`, which is the argument's own encoding. It did not read the borrowed spelling `&shelf.to_le_bytes()` and refused the program. A big-endian argument seed has no form in that IDL and is still refused.
+
 > - `hopper client gen --ts <manifest.json>` -> TypeScript SDK
 > - `hopper client gen --kt <manifest.json>` -> Kotlin SDK (`org.sol4k`)
 > - `hopper client gen --py <manifest.json>` -> Python SDK (stdlib-only)
@@ -434,8 +474,8 @@ bundle targeting `org.sol4k` primitives:
 Encoding and decoding use explicit little-endian `ByteBuffer` operations, so
 the generated Kotlin stays close to Hopper's wire model. A field declared
 `WireU64` is a `ULong` and an `Address` is a sol4k `PublicKey`. An account
-with literal and account seeds is derived in the builder with
-`PublicKey.findProgramAddress`, so the caller does not pass it.
+whose seeds are literals, accounts and integer arguments is derived in the
+builder with `PublicKey.findProgramAddress`, so the caller does not pass it.
 
 ## Python Generation
 

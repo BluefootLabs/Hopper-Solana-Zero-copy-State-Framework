@@ -1406,6 +1406,7 @@ pub fn hopper_schema::lint_layout<const N: usize>(manifest: &hopper_schema::Layo
 pub fn hopper_schema::lint_policy<const N: usize>(behavior: &hopper_schema::LayoutBehavior, policy: hopper_core::policy::PolicyClass) -> (usize, [hopper_schema::SemanticLint; N])
 pub fn hopper_schema::requires_migration(older: &hopper_schema::LayoutManifest, newer: &hopper_schema::LayoutManifest) -> bool
 pub fn hopper_schema::seed_hex_bytes(digits: &str) -> impl core::iter::traits::iterator::Iterator<Item = u8> + '_
+pub fn hopper_schema::seed_is_big_endian(seed: &str) -> bool
 pub hopper_schema::AccountEntry::layout_ref: &'static str
 pub hopper_schema::AccountEntry::name: &'static str
 pub hopper_schema::AccountEntry::seeds: &'static [&'static str]

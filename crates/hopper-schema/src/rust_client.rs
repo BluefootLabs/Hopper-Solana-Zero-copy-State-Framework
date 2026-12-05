@@ -762,7 +762,7 @@ fn write_instruction_builder(
     writeln!(f, "pub struct {}Accounts {{", pascal)?;
     for acc in ix.accounts.iter() {
         // PDA accounts are derived in the builder, not supplied by the caller.
-        if crate::clientgen::account_is_auto_pda(acc) {
+        if crate::clientgen::account_is_derived(ix, acc) {
             continue;
         }
         writeln!(f, "    pub {}: Pubkey,", snake_case(acc.name))?;
@@ -809,7 +809,7 @@ fn write_instruction_builder(
     // Resolve program-derived addresses from their on-chain seeds, so the
     // caller passes only the accounts it actually owns.
     for acc in ix.accounts.iter() {
-        if !crate::clientgen::account_is_auto_pda(acc) {
+        if !crate::clientgen::account_is_derived(ix, acc) {
             continue;
         }
         writeln!(
@@ -848,14 +848,25 @@ fn write_instruction_builder(
                     let refs_pda = ix
                         .accounts
                         .iter()
-                        .any(|a| a.name == name && crate::clientgen::account_is_auto_pda(a));
+                        .any(|a| a.name == name && crate::clientgen::account_is_derived(ix, a));
                     if refs_pda {
                         write!(f, "{}.as_ref()", snake_case(name))?;
                     } else {
                         write!(f, "accounts.{}.as_ref()", snake_case(name))?;
                     }
                 }
-                crate::SeedPart::Arg(_) | crate::SeedPart::Unknown(_) => {}
+                crate::SeedPart::Arg(_) => {
+                    // The array is a temporary of the call it is passed to.
+                    if let Some(integer) = crate::clientgen::integer_seed(ix, seed) {
+                        write!(
+                            f,
+                            "&args.{}.to_{}_bytes()[..]",
+                            snake_case(integer.arg.name),
+                            if integer.big_endian { "be" } else { "le" }
+                        )?;
+                    }
+                }
+                crate::SeedPart::Unknown(_) => {}
             }
         }
         writeln!(f, "],")?;
@@ -868,7 +879,7 @@ fn write_instruction_builder(
         let signer_bool = if acc.signer { "true" } else { "false" };
         // PDA accounts use the derived local; provided accounts come from the
         // `accounts` struct.
-        let pubkey_expr = if crate::clientgen::account_is_auto_pda(acc) {
+        let pubkey_expr = if crate::clientgen::account_is_derived(ix, acc) {
             snake_case(acc.name)
         } else {
             format!("accounts.{}", snake_case(acc.name))
@@ -1582,6 +1593,64 @@ mod tests {
         assert!(!out.contains("args.memo.len() >"), "{out}");
         // The old output: a fixed argument of no bytes.
         assert!(!out.contains("[u8; 0]"), "{out}");
+    }
+
+    /// An address seeded by integer arguments is derived in the builder,
+    /// each integer in the byte order the program wrote. An address the
+    /// client cannot derive stays in the accounts struct.
+    #[test]
+    fn an_address_seeded_by_integer_arguments_is_derived() {
+        let mut m = test_manifest();
+        m.instructions = &crate::clientgen::SEEDED_INSTRUCTIONS;
+        let out = RsClientGen(&m).to_string();
+        assert!(
+            out.contains(
+                "    let (leaf, _) = Pubkey::find_program_address(\n        \
+                 &[&b\"leaf\"[..], accounts.clerk.as_ref(), \
+                 &args.aisle.to_le_bytes()[..], &args.serial.to_be_bytes()[..]],\n        \
+                 program_id,\n    );\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    let (tray, _) = Pubkey::find_program_address(\n        \
+                 &[leaf.as_ref(), &args.tilt.to_le_bytes()[..], \
+                 &args.mass.to_be_bytes()[..], &args.grade.to_le_bytes()[..]],\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    let (rack, _) = Pubkey::find_program_address(\n        \
+                 &[&args.nudge.to_be_bytes()[..], &args.drift.to_be_bytes()[..], \
+                 &args.count.to_le_bytes()[..], &args.delta.to_le_bytes()[..], \
+                 &args.debt.to_le_bytes()[..]],\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "pub struct ShelveAccounts {\n    \
+                 pub clerk: Pubkey,\n    \
+                 pub chit: Pubkey,\n    \
+                 pub stub: Pubkey,\n    \
+                 pub slip: Pubkey,\n\
+                 }\n"
+            ),
+            "{out}"
+        );
+        for line in [
+            "        AccountMeta::new(leaf, false),\n",
+            "        AccountMeta::new(tray, false),\n",
+            "        AccountMeta::new(rack, false),\n",
+            "        AccountMeta::new(accounts.chit, false),\n",
+        ] {
+            assert!(out.contains(line), "{line}\n{out}");
+        }
+        for absent in ["let (chit, _)", "let (stub, _)", "let (slip, _)"] {
+            assert!(!out.contains(absent), "{absent}\n{out}");
+        }
     }
 
     /// A vector whose element the manifest spells is a `Vec` of that type,

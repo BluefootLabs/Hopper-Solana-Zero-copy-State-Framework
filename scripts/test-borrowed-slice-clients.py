@@ -122,6 +122,21 @@ pub mod pubkey { pub use solana_pubkey::*; }
         for end in 0..wire.len() { assert!(decode_tally_args(&wire[..end]).is_err()); }
         let mut crowded = tally.clone(); crowded.weights = vec![0; 4]; assert!(encode_tally_data(&crowded).is_err());
         assert_eq!(tally_ix(&program, &TallyAccounts { authority }, &tally).unwrap().data, wire);
+        // Two addresses seeded by the arguments. The builder derives both, each integer in the byte order the program wrote.
+        let shelved = shelve_ix(&program, &ShelveAccounts { authority }, &ShelveArgs { shelf: 513, serial: 0x0102_0304_0506_0708, tilt: -2, mass: 1u128 << 100, grade: 7 });
+        assert_eq!(shelved.data, [5, 1,2, 8,7,6,5,4,3,2,1, 254,255,255,255, 0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0, 7]);
+        assert_eq!(shelved.accounts.len(), 3);
+        assert_eq!(shelved.accounts[1].pubkey.to_string(), "3N57yy7wTA8ZcwsEGvx2jAHxveVzWUGwkzccJZ8rCs8n");
+        assert_eq!(shelved.accounts[2].pubkey.to_string(), "Gu3QvPSFsryc5tYu5GXpgsnR9Pzmdmo2C8YM4En1w636");
+        assert!(shelved.accounts[1..].iter().all(|meta| !meta.is_signer && !meta.is_writable));
+        assert_eq!(decode_shelve_args(&shelved.data).unwrap().mass, 1u128 << 100);
+        // Another shelf is another leaf, and another tray under it.
+        let moved = shelve_ix(&program, &ShelveAccounts { authority }, &ShelveArgs { shelf: 514, serial: 0x0102_0304_0506_0708, tilt: -2, mass: 1u128 << 100, grade: 7 });
+        assert_ne!(moved.accounts[1].pubkey, shelved.accounts[1].pubkey);
+        assert_ne!(moved.accounts[2].pubkey, shelved.accounts[2].pubkey);
+        // A seed that names an address argument: the caller passes the account.
+        let claimed = claim_ix(&program, &ClaimAccounts { authority, stub: program }, &ClaimArgs { owner: authority });
+        assert_eq!(claimed.accounts[1].pubkey, program); assert_eq!(claimed.data[0], 6); assert_eq!(&claimed.data[1..], &[8u8; 32][..]);
         // An alias hides the type behind it: the vector's elements and the nonce stay bytes.
         let aliases = AliasesArgs { quantities: vec![[7, 0], [11, 0]], label: "é".into(), nonce: [1, 2], salt: [1, 2, 3] };
         assert_eq!(encode_aliases_data(&aliases).unwrap(), [2, 2, 0, 7, 0, 11, 0, 2, 0, 0xc3, 0xa9, 1, 2, 1, 2, 3]);
@@ -165,6 +180,18 @@ const tallyWire = [4, 2,0, 1,0,0,0,0,0,0,0, 255,255,255,255,255,255,255,255, 2,0
 const tally = {weights:[1n,0xffffffffffffffffn],deltas:[-2,2147483647],flags:[true,false,true],members:[authority,program],totals:[1n<<100n],steps:[513,7],nudges:[-1,127]};
 assert.deepEqual([...createTallyInstruction(tally,{authority},program).data],tallyWire);
 assert.throws(()=>createTallyInstruction({...tally,weights:[0n,0n,0n,0n]},{authority},program),/capacity/);
+const {createShelveInstruction} = m.exports;
+const serialSeed = Buffer.alloc(8); serialSeed.writeBigUInt64BE(0x0102030405060708n);
+const [leaf] = sdk.PublicKey.findProgramAddressSync([Buffer.from('leaf'), authority.toBuffer(), Buffer.from([1,2]), serialSeed], program);
+assert.equal(leaf.toBase58(), '3N57yy7wTA8ZcwsEGvx2jAHxveVzWUGwkzccJZ8rCs8n');
+const massSeed = Buffer.alloc(16); massSeed[3] = 16;
+const [tray] = sdk.PublicKey.findProgramAddressSync([leaf.toBuffer(), Buffer.from([254,255,255,255]), massSeed, Buffer.from([7])], program);
+assert.equal(tray.toBase58(), 'Gu3QvPSFsryc5tYu5GXpgsnR9Pzmdmo2C8YM4En1w636');
+const shelved = createShelveInstruction({shelf:513,serial:0x0102030405060708n,tilt:-2,mass:1n<<100n,grade:7},{authority,leaf,tray},program);
+assert.deepEqual([...shelved.data],[5, 1,2, 8,7,6,5,4,3,2,1, 254,255,255,255, 0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0, 7]);
+assert(shelved.keys[1].pubkey.equals(leaf) && shelved.keys[2].pubkey.equals(tray));
+const claimed = m.exports.createClaimInstruction({owner:authority},{authority,stub:program},program);
+assert(claimed.keys[1].pubkey.equals(program)); assert.deepEqual([...claimed.data],[6,...Array(32).fill(8)]);
 console.log('Generated TypeScript client wire, capacity, element width, UTF-8, and privilege checks passed.');
 ''', encoding='utf-8')
     run(['node', str(out / 'check.cjs'), str(args.typescript.resolve()), str(args.web3.resolve())])
@@ -215,6 +242,12 @@ refused(lambda: client.build_tally(tally[0], tally[1], tally[2], [bytes(31)], ta
 # Signed bytes are numbers, and a byte string is still taken for them.
 assert client.build_tally(*tally[:6], bytes([255, 127])) == tally_wire
 refused(lambda: client.build_tally(*tally[:6], [128]))
+# Arguments that are seeds go on the wire like any others, and the client says what to derive.
+assert client.build_shelve(513, 0x0102030405060708, -2, 1 << 100, 7) == bytes([5, 1,2, 8,7,6,5,4,3,2,1, 254,255,255,255, 0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0, 7])
+source = Path(__file__).with_name("instructions.py").read_text(encoding="utf-8")
+assert '# PDA leaf: literal "leaf", account authority, arg shelf as u16 little-endian, arg serial as u64 big-endian' in source
+assert '# PDA tray: account leaf, arg tilt as i32 little-endian, arg mass as u128 big-endian, arg grade as u8 little-endian' in source
+assert [name for name, _ in client.build_shelve.ACCOUNT_ORDER] == ['authority', 'leaf', 'tray']
 assert client.build_submit.ACCOUNT_ORDER == (('authority', {'writable': False, 'signer': True, 'layout': ''}),)
 print('Generated Python client wire, alias, bounds, UTF-8, and privilege checks passed.')
 ''', encoding='utf-8')
@@ -307,6 +340,12 @@ int main(void) {
     tally.weights_count = 0;
     assert(hopper_build_tally_data(&tally, tally_data, sizeof(tally_data), &length) == HOPPER_CLIENT_OK);
     assert(length == sizeof(tally_expected) - 16);
+    /* Arguments that are seeds go on the wire like any others. */
+    const uint8_t shelve_expected[] = {5, 1,2, 8,7,6,5,4,3,2,1, 254,255,255,255, 0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0, 7};
+    HopperShelveArgs shelve = { .shelf = 513, .serial = 0x0102030405060708ULL, .tilt = -2, .mass = {0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0}, .grade = 7 };
+    uint8_t shelve_data[sizeof(shelve_expected)];
+    assert(hopper_build_shelve_data(&shelve, shelve_data, sizeof(shelve_data), &length) == HOPPER_CLIENT_OK);
+    assert(length == sizeof(shelve_expected) && memcmp(shelve_data, shelve_expected, length) == 0);
     return 0;
 }
 ''', encoding='utf-8')
@@ -369,6 +408,13 @@ func TestTypedVectors(t *testing.T) {
     _, err = BuildTallyInstruction(Pubkey{}, TallyAccounts{}, args)
     if !errors.Is(err, ErrArgumentTooLong) { t.Fatalf("four weights were taken: %v", err) }
 }
+func TestArgumentSeeds(t *testing.T) {
+    var mass [16]byte
+    mass[12] = 16
+    ix, err := BuildShelveInstruction(Pubkey{}, ShelveAccounts{}, ShelveArgs{Shelf: 513, Serial: 0x0102030405060708, Tilt: -2, Mass: mass, Grade: 7})
+    expected := []byte{5, 1,2, 8,7,6,5,4,3,2,1, 254,255,255,255, 0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0, 7}
+    if err != nil || !bytes.Equal(ix.Data, expected) { t.Fatalf("wrong shelve: %x, %v", ix.Data, err) }
+}
 ''', encoding='utf-8')
         run([args.go, 'test', str(out / 'client.go'), str(go_test)])
     if args.kotlinc:
@@ -420,6 +466,23 @@ fun main() {
     check(createTallyInstruction(tally, TallyAccounts(authority), program).data.contentEquals(wire))
     check(runCatching { createTallyInstruction(tally.copy(weights = List(4) { 0uL }), TallyAccounts(authority), program) }.isFailure)
     check(runCatching { createTallyInstruction(tally.copy(totals = listOf(ByteArray(15))), TallyAccounts(authority), program) }.isFailure)
+
+    // Two addresses seeded by the arguments. The builder derives both.
+    val mass = ByteArray(16).also { it[12] = 16 }
+    val shelved = createShelveInstruction(ShelveArgs(513u, 0x0102030405060708uL, -2, mass, 7u), ShelveAccounts(authority), program)
+    check(shelved.data.contentEquals(byteArrayOf(5, 1,2, 8,7,6,5,4,3,2,1, -2,-1,-1,-1, 0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0, 7)))
+    check(shelved.keys.size == 3)
+    check(shelved.keys[1].publicKey.toBase58() == "3N57yy7wTA8ZcwsEGvx2jAHxveVzWUGwkzccJZ8rCs8n")
+    check(shelved.keys[2].publicKey.toBase58() == "Gu3QvPSFsryc5tYu5GXpgsnR9Pzmdmo2C8YM4En1w636")
+    check(shelved.keys.drop(1).all { !it.signer && !it.writable })
+    // The big-endian seed is a copy. The caller's bytes are as they were.
+    check(mass.contentEquals(ByteArray(16).also { it[12] = 16 }))
+    val moved = createShelveInstruction(ShelveArgs(514u, 0x0102030405060708uL, -2, mass, 7u), ShelveAccounts(authority), program)
+    check(moved.keys[1].publicKey != shelved.keys[1].publicKey)
+    check(moved.keys[2].publicKey != shelved.keys[2].publicKey)
+    // A seed that names an address argument: the caller passes the account.
+    val claimed = createClaimInstruction(ClaimArgs(authority), ClaimAccounts(authority, program), program)
+    check(claimed.keys[1].publicKey == program && claimed.data.contentEquals(byteArrayOf(6) + ByteArray(32) { 8 }))
 }
 ''', encoding='utf-8')
         jar = out / 'prefix.jar'
