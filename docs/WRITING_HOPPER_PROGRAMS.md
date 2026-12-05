@@ -821,8 +821,8 @@ instruction that passes runs the same checks and nothing else:
 | Beacon, `interval` | 125 CU | 124 CU |
 | Beacon, `name`, 11 bytes | 312 CU | 311 CU |
 | Beacon, refused for a missing signature | 73 CU | 185 CU |
-| Escrow, program size | 46,192 B | 50,328 B |
-| Escrow, `make` | 6,972 CU | 6,933 CU |
+| Escrow, program size | 41,384 B | 45,408 B |
+| Escrow, `make` | 6,972 CU | 6,925 CU |
 | Escrow, refused for a missing signature | 200 CU | 310 CU |
 
 You pay bytes, and about 110 compute units on an instruction that is being
