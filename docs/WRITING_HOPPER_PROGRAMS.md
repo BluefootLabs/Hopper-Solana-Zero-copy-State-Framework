@@ -1176,11 +1176,13 @@ pub fn weigh(
 - A Borsh option is one byte when the value is absent. A Hopper handler's
   `Option<T>` keeps the value's width either way. You pass an `Option` to
   both, and the call writes the one the called program reads.
-- The elements of a vector are a type of yours of the right size:
-  `WireU32` for a `Vec<u32>`, a `#[hopper::pod]` struct for a vector of
-  structs. Borsh writes a struct's fields in order with nothing between
-  them, which is what a pod struct of wire integers is in memory. Declare
-  the fields in the IDL's order.
+- The elements of a vector are any `Pod` type of the element's size:
+  `WireU32` for a `Vec<u32>`. For a vector of structs the macro generates
+  the IDL's own struct in `types` when it is of fixed size, so the call
+  takes `&[bridge::types::Seal]`. Borsh writes a struct's fields in order
+  with nothing between them, which is what a pod struct of wire integers
+  is in memory. A struct of your own with the same fields in the IDL's
+  order goes in as well.
 - A struct argument is one argument for each field, named
   `<argument>_<field>`: `stop: Stop { town, km, toll }` is `stop_town`,
   `stop_km` and `stop_toll`. An enum whose variants carry nothing is its
@@ -1217,15 +1219,115 @@ written with Anchor 1.2.0, and its IDL is the one Anchor builds for it. It
 answers each call with a number folded from what Anchor decoded, and
 `anchor_idl_sbf` checks that answer for strings, byte vectors, vectors of
 integers and of structs, options of each, a struct that holds a string and
-an encoded enum. `weigh` costs 2,821 CU for the whole instruction with a
-7-byte plate and three loads, and 2,844 with the same bytes written by
-hand. With a 12-byte plate and six loads it is 3,021 against 3,069. With
-nothing in either it is 2,299 against 2,284. The call copies the loads in
+an encoded enum. `weigh` costs 2,908 CU for the whole instruction with a
+7-byte plate and three loads, and 2,925 with the same bytes written by
+hand. With a 12-byte plate and six loads it is 3,143 against 3,185. With
+nothing in either it is 2,324 against 2,303. The call copies the loads in
 one piece, and a copy of nothing still costs a call into the runtime, where
 the loop written by hand does not run.
 
 `<NAME>_DISCRIMINATOR` is generated for every instruction, of a Hopper
 manifest too.
+
+### Reading an account an Anchor program owns
+
+The same `declare_program!` line generates a type for every account the
+IDL declares. Bind it as an `ExternalAccount` and read its fields:
+
+```rust
+hopper::declare_program!(bridge, "idl/weighbridge.json");
+
+#[derive(Accounts)]
+pub struct Books<'info> {
+    pub ledger: ExternalAccount<'info, bridge::accounts::Ledger>,
+}
+
+#[instruction(9)]
+pub fn peek(ctx: Ctx<Books>) -> Result<u64, ProgramError> {
+    let ledger = ctx.accounts.ledger.view()?;
+    let fee = ledger.fee.get(); // a u32 at a fixed place
+    let hours = ledger.window.hours.get(); // a field of a struct field
+    let plate = ledger.plate()?; // a String, read as &str
+    let total = ledger.total()?; // a u64 after every string and vector
+    Ok(total + u64::from(fee) + u64::from(hours) + plate.len() as u64)
+}
+```
+
+Binding checks that the weighbridge owns the account, that the data starts
+with the account's discriminator, and that it is long enough for the fixed
+part. Nothing is decoded and nothing is copied. The view is the account's
+own bytes, held under a borrow.
+
+Borsh writes fields one after the other. So every field before the first
+string, vector or option is at a fixed place, and those are fields of a
+generated `LedgerFixed` struct that the account type dereferences to. They
+are Hopper's wire types, read with `.get()`. A field after that point
+starts where the ones before it end, and is a method that walks there:
+
+| The IDL says | At a fixed place | After a string or a vector |
+| --- | --- | --- |
+| `u8`, `i8` | `u8`, `i8` | `u8`, `i8` |
+| a wider integer | `WireU64` and the like | the integer |
+| `bool` | `WireBool` | `bool` |
+| `pubkey` | `Address` | `&Address` |
+| an enum whose variants carry nothing | `u8`, the variant's index | `u8` |
+| an array | an array of the element's type | a reference to one |
+| a struct of fixed size | `types::<Name>` | `&types::<Name>` |
+| `f32`, `f64`, `u256` | `[u8; N]` | `&[u8; N]` |
+| `string` | | `&str` |
+| `bytes`, `Vec<u8>` | | `&[u8]` |
+| a `vec` of fixed-size values | | a slice of them |
+| an `option` of any of these | | `Option<..>` |
+| a struct that holds a string or a vector | | a method for each of its fields, `<field>_<its field>` |
+| anything else | | `hopper::cpi::Encoded`, the value's bytes |
+
+- A walk passes a string or a vector by its count. It reads only the field
+  you asked for and checks only that field. Text is checked as UTF-8 when
+  it is returned, not when it is passed.
+- Each method starts at the end of the fixed part. For most of the fields
+  at once, `ledger.rest()?` walks one time and returns them all in a
+  `LedgerRest` struct.
+- A read that would run past the data is `AccountDataTooSmall`. An option
+  tag or a `bool` that is not 0 or 1, and text that is not UTF-8, are
+  `InvalidAccountData`.
+- `bridge::types` has every struct of fixed size the IDL declares, as a
+  `#[hopper::pod]` struct. A field of that type is read as one, a vector
+  of them is a slice of them, and a call that takes a vector of them
+  accepts the same slice: `seals: &[bridge::types::Seal]`.
+- A zero-copy account (`#[account(zero_copy)]`) is the struct as the
+  program keeps it in memory. The IDL records how it is laid out, and the
+  generated struct follows it: fields at their C alignment with the gaps
+  as private padding fields, or one after the other when it is packed. A
+  128-bit integer aligns to eight bytes, as it does in a program built for
+  Solana.
+- An enum whose variants carry values, a vector of strings, a vector of
+  structs that hold strings: the field is `Encoded`, the bytes of that one
+  value. `hopper::interface::BorshReader` reads them in place: `u32()`,
+  `str()`, `option()`, `pods::<T>()` and the rest, each moving past what
+  it read.
+- A type whose end the macro cannot find stops the list: a generic type, a
+  map. The fields before it are generated, the ones after it are not, and
+  `as_bytes()` always has the whole account.
+- Off chain, or over bytes from anywhere, `Ledger::from_bytes(&data)?`
+  checks the discriminator and the length and gives the same type.
+  `Ledger::DISCRIMINATOR` and `Ledger::FIXED_LEN` are constants.
+- With no address in the IDL and no `id = ".."`, the types are still
+  generated. They cannot be bound as an `ExternalAccount`, because binding
+  checks the owner. Check the owner yourself and use `from_bytes`.
+- A tuple struct's fields are `_0`, `_1` and so on. A field named `rest`,
+  `as_bytes` or `from_bytes` gets a trailing underscore as a method.
+
+`bench/anchor-idl` measures this against the weighbridge reading its own
+accounts. Four fixed fields of a 301-byte ledger cost 355 CU for the whole
+instruction. The Anchor program's own handler takes 3,395, because
+`Account<'info, Ledger>` decodes the whole account first. The same four
+fields with the offsets written by hand cost 325. The 30 between them is
+the account being checked when it is bound and again at `view()`, so a
+view taken after a CPI is still a checked one. The last field, past every
+string and vector, costs 474 against 3,301. All nineteen fields cost 3,134
+through `rest()`, 4,088 through a method per field, and 5,455 in Anchor.
+An 80-byte zero-copy account costs 739 against 1,299 through
+`AccountLoader`.
 
 ### Calling one program several times
 

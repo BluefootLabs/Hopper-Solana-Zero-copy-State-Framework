@@ -14,5 +14,33 @@
         { "name": "keeper", "type": "publicKey" }
       ]
     }
+  ],
+  "accounts": [
+    {
+      "name": "Desk",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "deskOwner", "type": "publicKey" },
+          { "name": "openingFloat", "type": "u64" },
+          { "name": "bump", "type": "u8" },
+          { "name": "lastEntry", "type": { "defined": "Entry" } },
+          { "name": "memo", "type": "string" },
+          { "name": "entries", "type": { "vec": { "defined": "Entry" } } }
+        ]
+      }
+    }
+  ],
+  "types": [
+    {
+      "name": "Entry",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "paidIn", "type": "u64" },
+          { "name": "byKeeper", "type": "bool" }
+        ]
+      }
+    }
   ]
 }

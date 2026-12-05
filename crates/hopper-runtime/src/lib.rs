@@ -36,6 +36,7 @@ pub mod audit;
 pub mod behavior;
 pub mod borrow;
 pub(crate) mod borrow_registry;
+pub mod borsh;
 pub mod bounded_slice;
 pub mod bounded_str;
 #[cfg(any(test, feature = "check-logs"))]
@@ -116,6 +117,7 @@ pub use address::Address;
 pub use audit::{AccountAudit, DuplicateAccount};
 pub use behavior::{BehaviorChecked, BehaviorWrite, HopperBehavior};
 pub use borrow::{Ref, RefMut};
+pub use borsh::BorshReader;
 pub use bounded_slice::BoundedSlice;
 pub use bounded_str::{parse_str_exact, parse_str_prefix, BoundedStr, MAX_STR_ARG_LEN};
 pub use compact::{CompactDynamicLayout, CompactLayout, COMPACT_BODY_OFFSET};
@@ -143,8 +145,8 @@ pub use error::ProgramError;
 pub use field_map::{FieldInfo, FieldMap};
 pub use foreign::{
     ExplainExternal, ExternalAccount, ExternalBytes, ExternalChecked, ExternalExplainSink,
-    ExternalLens, ExternalLensValue, ExternalProof, ExternalResolve, ExternalZeroCopy, ForeignLens,
-    ForeignManifest,
+    ExternalLens, ExternalLensValue, ExternalOverlay, ExternalProof, ExternalResolve,
+    ExternalZeroCopy, ForeignLens, ForeignManifest,
 };
 pub use interop::TransparentAddress;
 pub use lamports::transfer_lamports;

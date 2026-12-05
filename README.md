@@ -405,6 +405,15 @@ The
 runs against a compiled program written with Anchor, through the IDL
 Anchor builds for it.
 
+The IDL's accounts come with it.
+`ExternalAccount<'info, bridge::accounts::Ledger>` in a context checks the
+owner, the discriminator and the length. Then `ledger.fee.get()` and
+`ledger.plate()?` read the fields out of the account's own bytes. Four
+fields of a 301-byte account that Anchor wrote cost 355 compute units for
+the whole instruction. The Anchor program reading its own account takes
+3,395, because it decodes all of it first. The same fields with offsets
+written by hand cost 325.
+
 `id` is the address your program calls the desk at.
 `Program<'info, desk::Id>` admits only that program's account, and `invoke`
 calls only that address. An account your program holds goes into the call

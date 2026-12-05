@@ -66,6 +66,26 @@
 //! enum whose variants carry values for one, is a `hopper::cpi::Encoded`:
 //! the caller encodes that argument and the call writes the rest. See
 //! [`anchor`] for what is read and how arguments are named.
+//!
+//! The accounts an Anchor IDL declares are generated too, each as a type
+//! laid over the account's data:
+//!
+//! ```ignore
+//! #[derive(Accounts)]
+//! pub struct Quote<'info> {
+//!     pub pool: ExternalAccount<'info, amm::accounts::Pool>,
+//! }
+//!
+//! let pool = ctx.accounts.pool.view()?;
+//! let reserves = (pool.reserve_a.get(), pool.reserve_b.get());
+//! let label = pool.label()?;
+//! ```
+//!
+//! Binding one checks the owner, the discriminator and the length. A field
+//! before the first string or vector is a field of a struct over the bytes.
+//! A field after it is a method that walks to it. Nothing is decoded and
+//! nothing is copied. The structs of fixed size among the IDL's types are
+//! in `types`. See [`accounts`] for the type each field is read as.
 
 use std::path::PathBuf;
 
@@ -73,6 +93,7 @@ use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use sha2::{Digest, Sha256};
 use syn::{parse2, Ident, LitStr, Token};
+mod accounts;
 mod anchor;
 mod facts;
 
@@ -186,6 +207,7 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
     // An Anchor IDL says what a manifest's instruction rows say, in other
     // words. It is rewritten into those rows here, and everything below
     // reads one shape. `FINGERPRINT` stays the hash of the file as given.
+    let mut anchor_idl = None;
     let manifest_json = if anchor::is_anchor_idl(&manifest_json) {
         if !facts.is_empty() {
             return Err(syn::Error::new_spanned(
@@ -194,7 +216,9 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
                  declares, and this file is an Anchor IDL, which declares none",
             ));
         }
-        anchor::to_manifest(&manifest_json, &manifest_path)?
+        let rewritten = anchor::to_manifest(&manifest_json, &manifest_path)?;
+        anchor_idl = Some(manifest_json);
+        rewritten
     } else {
         manifest_json
     };
@@ -263,6 +287,14 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
         None => TokenStream::new(),
     };
 
+    // The accounts an Anchor IDL declares, and the structs of fixed size
+    // among its types, each laid over bytes. A Hopper manifest's accounts
+    // are read through `facts { .. }`.
+    let account_items = match &anchor_idl {
+        Some(idl) => accounts::generate(idl, &manifest_path, program_id_bytes.is_some())?,
+        None => TokenStream::new(),
+    };
+
     let mut instruction_items: Vec<TokenStream> = Vec::new();
     let mut role_modules = Vec::new();
     let mut calls = Vec::new();
@@ -319,6 +351,8 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
             pub const PROGRAM_ID_STR: &str = #program_id_str;
 
             #id_item
+
+            #account_items
 
             /// One call per instruction: accounts, arguments, the CPI, and
             /// the value the instruction returns.

@@ -290,7 +290,7 @@ impl Row {
 }
 
 /// An IDL type the way a Rust signature would spell it, for documentation.
-fn spelled(ty: &Value) -> String {
+pub(super) fn spelled(ty: &Value) -> String {
     if let Some(name) = ty.as_str() {
         return match name {
             "string" => "String".to_string(),
@@ -490,7 +490,7 @@ fn arg_rows(name: &str, ty: &Value, types: &[Value], depth: usize) -> Vec<Row> {
 }
 
 /// A name that is a Rust keyword cannot be a field. It gets an underscore.
-fn field_name(name: &str) -> String {
+pub(super) fn field_name(name: &str) -> String {
     const KEYWORDS: [&str; 36] = [
         "as", "break", "const", "continue", "crate", "else", "enum", "extern", "false", "fn",
         "for", "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref",

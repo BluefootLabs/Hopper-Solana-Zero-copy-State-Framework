@@ -166,7 +166,7 @@ pub mod account {
     pub use hopper_runtime::{
         Account, AccountView, CompactDynamicLayout, CompactLayout, ExplainExternal,
         ExternalAccount, ExternalBytes, ExternalChecked, ExternalExplainSink, ExternalLens,
-        ExternalLensValue, ExternalProof, ExternalResolve, ExternalZeroCopy,
+        ExternalLensValue, ExternalOverlay, ExternalProof, ExternalResolve, ExternalZeroCopy,
         HopperSigner as Signer, InitAccount, Interface, InterfaceAccount, InterfaceAccountLayout,
         InterfaceAccountResolve, InterfaceSpec, Program, ProgramId, State, StateMut, SystemAccount,
         SystemId, Token2022Id, TokenId, TokenPrograms, UncheckedAccount, COMPACT_BODY_OFFSET,
@@ -421,10 +421,11 @@ pub mod migration {
 /// Cross-program layout/interface pinning helpers.
 pub mod interface {
     pub use hopper_runtime::{
-        ExplainExternal, ExternalAccount, ExternalBytes, ExternalChecked, ExternalExplainSink,
-        ExternalLens, ExternalLensValue, ExternalProof, ExternalResolve, ExternalZeroCopy,
-        ForeignLens, ForeignManifest, Interface, InterfaceAccount, InterfaceAccountLayout,
-        InterfaceAccountResolve, InterfaceSpec, TransparentAddress,
+        BorshReader, ExplainExternal, ExternalAccount, ExternalBytes, ExternalChecked,
+        ExternalExplainSink, ExternalLens, ExternalLensValue, ExternalOverlay, ExternalProof,
+        ExternalResolve, ExternalZeroCopy, ForeignLens, ForeignManifest, Interface,
+        InterfaceAccount, InterfaceAccountLayout, InterfaceAccountResolve, InterfaceSpec,
+        TransparentAddress,
     };
     pub use hopper_solana::interface::*;
 }
@@ -1249,15 +1250,16 @@ pub mod __runtime {
         apply_pending_migrations, borrow_address_slice, borrow_bounded_str, read_tail,
         read_tail_len, replace_tail_field, seq_capacity_for, seq_region_bytes_for, tail_capacity,
         tail_payload, transfer_lamports, vec_field_extent, write_tail, write_tail_payload, Account,
-        AccountLayout, AccountView, Address, BoundedString, BoundedVec, Context, FieldInfo,
-        FieldMap, HopperHeader, HopperInstructionPolicy, HopperProgramPolicy, HopperProgramProfile,
-        HopperSigner, HopperString, HopperVec, InitAccount, InstructionAccount, InstructionView,
-        Interface, InterfaceAccount, InterfaceAccountLayout, InterfaceAccountResolve,
-        InterfaceSpec, LayoutContract, LayoutInfo, LayoutMigration, MigrationEdge, Pod, Program,
-        ProgramError, ProgramId, Ref, RefMut, Seed, SegRef, SegRefMut, SegmentLease, SegmentsMut,
-        SeqElement, SeqTailRead, SeqTailWrite, Signer, SystemAccount, SystemId, TailBytes,
-        TailCodec, TailElement, TailSeq, TailSeqIter, TailSeqMut, TailStr, UncheckedAccount,
-        Zeroable, MAX_TX_ACCOUNTS, SEQ_LEN_PREFIX,
+        AccountLayout, AccountView, Address, BorshReader, BoundedString, BoundedVec, Context,
+        ExternalOverlay, ExternalZeroCopy, FieldInfo, FieldMap, HopperHeader,
+        HopperInstructionPolicy, HopperProgramPolicy, HopperProgramProfile, HopperSigner,
+        HopperString, HopperVec, InitAccount, InstructionAccount, InstructionView, Interface,
+        InterfaceAccount, InterfaceAccountLayout, InterfaceAccountResolve, InterfaceSpec,
+        LayoutContract, LayoutInfo, LayoutMigration, MigrationEdge, Pod, Program, ProgramError,
+        ProgramId, Ref, RefMut, Seed, SegRef, SegRefMut, SegmentLease, SegmentsMut, SeqElement,
+        SeqTailRead, SeqTailWrite, Signer, SystemAccount, SystemId, TailBytes, TailCodec,
+        TailElement, TailSeq, TailSeqIter, TailSeqMut, TailStr, UncheckedAccount, Zeroable,
+        MAX_TX_ACCOUNTS, SEQ_LEN_PREFIX,
     };
     pub use hopper_runtime::{EnumByte, OptionByte, UnitEnum};
 
