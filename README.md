@@ -387,6 +387,13 @@ pub fn price(ctx: Ctx<Ask>, amount: u64) -> Result<u64, ProgramError> {
 were, with `IncorrectProgramId` if a program the desk called set it, and
 with `AccountDataTooSmall` if fewer than eight bytes were set.
 
+A string, a vector, an optional value or a trailing `&[u8]` is a `&str`, a
+slice, an `Option` or a `&[u8]` in the call:
+`journal::cpi::Title { book, name: "north" }.invoke()?`. The call keeps the
+data on its own stack when the manifest bounds it at 1,024 bytes or fewer,
+and takes a buffer of yours through `invoke_in(&mut scratch)` when it does
+not.
+
 The file can also be an Anchor IDL. Then the same call reaches a program
 written with Anchor, with the IDL's `address` as the `id`:
 `hopper::declare_program!(gate, "idl/gate.json");` and

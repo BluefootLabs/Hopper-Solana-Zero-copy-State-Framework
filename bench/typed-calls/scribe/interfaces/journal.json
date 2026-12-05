@@ -1,0 +1,215 @@
+{
+  "name": "hopper-typed-calls-journal",
+  "version": "0.0.0",
+  "description": "",
+  "layouts": [],
+  "instructions": [
+    {
+      "name": "title",
+      "tag": 0,
+      "discriminatorBytes": [0],
+      "args": [
+        { "name": "name", "type": "BoundedStr<'_,TITLE_MAX>", "size": 26, "encoding": "boundedString", "maxLen": 24 }
+      ],
+      "returns": { "type": "u64", "size": 8, "encoding": "fixed" },
+      "accounts": [
+        { "name": "book", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "describe",
+      "tag": 1,
+      "discriminatorBytes": [1],
+      "args": [
+        { "name": "text", "type": "&str", "size": 65535, "encoding": "boundedString", "maxLen": 65533 }
+      ],
+      "returns": { "type": "u64", "size": 8, "encoding": "fixed" },
+      "accounts": [
+        { "name": "book", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "tally",
+      "tag": 2,
+      "discriminatorBytes": [2],
+      "args": [
+        { "name": "marks", "type": "BoundedSlice<'_,WireU64,MARKS_MAX>", "size": 34, "encoding": "boundedVec", "maxLen": 4, "elementSize": 8 }
+      ],
+      "returns": { "type": "u64", "size": 8, "encoding": "fixed" },
+      "accounts": [
+        { "name": "book", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "tag",
+      "tag": 3,
+      "discriminatorBytes": [3],
+      "args": [
+        { "name": "tags", "type": "BoundedSlice<'_,u8,TAGS_MAX>", "size": 8, "encoding": "boundedVec", "maxLen": 6, "elementSize": 1 }
+      ],
+      "returns": { "type": "u64", "size": 8, "encoding": "fixed" },
+      "accounts": [
+        { "name": "book", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "pace",
+      "tag": 4,
+      "discriminatorBytes": [4],
+      "args": [
+        { "name": "every", "type": "Option<u64>", "size": 9, "encoding": "fixed" },
+        { "name": "keeper", "type": "Option<Address>", "size": 33, "encoding": "fixed" }
+      ],
+      "returns": { "type": "u64", "size": 8, "encoding": "fixed" },
+      "accounts": [
+        { "name": "book", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "append",
+      "tag": 5,
+      "discriminatorBytes": [5],
+      "args": [
+        { "name": "page", "type": "u16", "size": 2, "encoding": "fixed" },
+        { "name": "body", "type": "&[u8]", "size": 0, "encoding": "rest" }
+      ],
+      "returns": { "type": "u64", "size": 8, "encoding": "fixed" },
+      "accounts": [
+        { "name": "book", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "entry",
+      "tag": 6,
+      "discriminatorBytes": [6],
+      "args": [
+        { "name": "page", "type": "u16", "size": 2, "encoding": "fixed" },
+        { "name": "limit", "type": "Option<u64>", "size": 9, "encoding": "fixed" },
+        { "name": "title", "type": "BoundedStr<'_,TITLE_MAX>", "size": 26, "encoding": "boundedString", "maxLen": 24 },
+        { "name": "marks", "type": "BoundedSlice<'_,WireU64,MARKS_MAX>", "size": 34, "encoding": "boundedVec", "maxLen": 4, "elementSize": 8 },
+        { "name": "body", "type": "&[u8]", "size": 0, "encoding": "rest" }
+      ],
+      "returns": { "type": "u64", "size": 8, "encoding": "fixed" },
+      "accounts": [
+        { "name": "book", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    },
+    {
+      "name": "chapter",
+      "tag": 7,
+      "discriminatorBytes": [7],
+      "args": [
+        { "name": "text", "type": "BoundedStr<'_,CHAPTER_MAX>", "size": 1002, "encoding": "boundedString", "maxLen": 1000 }
+      ],
+      "returns": { "type": "u64", "size": 8, "encoding": "fixed" },
+      "accounts": [
+        { "name": "book", "writable": false, "signer": false }
+      ],
+      "capabilities": [],
+      "policyPack": "",
+      "receiptExpected": false,
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "events": [],
+  "policies": [],
+  "layoutMetadata": [],
+  "contexts": [
+    {
+      "name": "Page",
+      "accounts": [
+        { "name": "book", "kind": "UncheckedAccount", "writable": false, "signer": false, "seeds": [], "optional": false, "lifecycle": "existing", "hasOne": [] }
+      ],
+      "instructions": [
+        "title",
+        "describe",
+        "tally",
+        "tag",
+        "pace",
+        "append",
+        "entry",
+        "chapter"
+      ],
+      "policies": [],
+      "receiptsExpected": false,
+      "mutationClasses": [],
+      "strictWrites": false,
+      "writeRanges": [],
+      "parametricWriteRanges": []
+    }
+  ],
+  "compatRules": [],
+  "receiptSchema": {
+    "size": 72,
+    "legacySize": 64,
+    "fields": [
+      { "name": "layout_id", "type": "bytes", "offset": 0, "size": 8 },
+      { "name": "changed_fields", "type": "u64", "offset": 8, "size": 8 },
+      { "name": "changed_bytes", "type": "u32", "offset": 16, "size": 4 },
+      { "name": "changed_regions", "type": "u16", "offset": 20, "size": 2 },
+      { "name": "old_size", "type": "u32", "offset": 22, "size": 4 },
+      { "name": "new_size", "type": "u32", "offset": 26, "size": 4 },
+      { "name": "invariants_checked", "type": "u16", "offset": 30, "size": 2 },
+      { "name": "flags", "type": "u8", "offset": 32, "size": 1 },
+      { "name": "before_fingerprint", "type": "bytes", "offset": 33, "size": 8 },
+      { "name": "after_fingerprint", "type": "bytes", "offset": 41, "size": 8 },
+      { "name": "segment_changed_mask", "type": "u16", "offset": 49, "size": 2 },
+      { "name": "policy_flags", "type": "u32", "offset": 51, "size": 4 },
+      { "name": "journal_appends", "type": "u16", "offset": 55, "size": 2 },
+      { "name": "cpi_count", "type": "u8", "offset": 57, "size": 1 },
+      { "name": "phase", "type": "u8", "offset": 58, "size": 1 },
+      { "name": "validation_bundle_id", "type": "u16", "offset": 59, "size": 2 },
+      { "name": "compat_impact", "type": "u8", "offset": 61, "size": 1 },
+      { "name": "migration_flags", "type": "u8", "offset": 62, "size": 1 },
+      { "name": "failed_invariant_idx", "type": "u8", "offset": 63, "size": 1 },
+      { "name": "failed_error_code", "type": "u32", "offset": 64, "size": 4 },
+      { "name": "failure_stage", "type": "u8", "offset": 68, "size": 1 },
+      { "name": "reserved", "type": "bytes", "offset": 69, "size": 3 }
+    ]
+  },
+  "toolingHints": []
+}

@@ -1031,6 +1031,76 @@ pub fn price(ctx: Ctx<Ask>, amount: u64) -> Result<u64, ProgramError> {
 - An account this program holds goes through `lend` or `lend_mut`:
   `ctx.accounts.ledger.lend(|ledger, _| desk::cpi::Quote { book: ledger, amount }.invoke())?`
 
+#### Strings, vectors, optional values and trailing bytes
+
+Every argument a handler can take has a type in the call:
+
+| The handler takes | The call takes |
+| --- | --- |
+| `&str`, `BoundedStr<'_, N>`, `BoundedString<N>` | `&str` |
+| a vector of bytes | `&[u8]` |
+| a vector of wider elements | `&[T]`, where `T` is any `Pod` type of the element's size |
+| `Option<T>` | `Option<T>` |
+| `&[u8]`, as the last argument | `&[u8]` |
+
+```rust
+#[instruction(0)]
+pub fn title(ctx: Ctx<Write>, name: &str) -> Result<u64, ProgramError> {
+    journal::cpi::Title {
+        book: ctx.accounts.book.as_account(),
+        name,
+    }
+    .invoke()
+}
+```
+
+The data of an instruction with a string, a vector or trailing bytes has
+no one length. The call writes it into a buffer and sends what it wrote.
+Where the buffer lives depends on what the manifest says:
+
+- Bounded at 1,024 bytes or fewer: `invoke()`, `invoke_signed(signers)` and
+  `invoke_on(address, signers)` keep a buffer of the bound on their own
+  stack. `journal::TITLE_DATA_LEN` is that bound.
+- Longer, or not bounded: a `&str` argument can be 65,533 bytes, and a
+  trailing `&[u8]` has no bound at all. You hand the call a buffer with
+  `invoke_in(&mut scratch)`, `invoke_signed_in(&mut scratch, signers)` or
+  `invoke_on_in(address, &mut scratch, signers)`. The bounded calls have
+  these too.
+
+```rust
+#[instruction(6)]
+pub fn append(ctx: Ctx<Write>, page: u16, body: &[u8]) -> Result<u64, ProgramError> {
+    let mut scratch = [0u8; journal::APPEND_DATA_LEN + 64];
+    journal::cpi::Append {
+        book: ctx.accounts.book.as_account(),
+        page,
+        body,
+    }
+    .invoke_in(&mut scratch)
+}
+```
+
+- `<NAME>_DATA_LEN` is the longest the data can be. With a trailing `&[u8]`
+  it is the length before the slice, which adds the bytes it carries.
+- A string or a vector past the manifest's bound is
+  `InvalidInstructionData` before any call is made. So is a buffer too
+  short for the data.
+- `encode(&mut out)` writes the data, makes no call and returns the bytes
+  it wrote.
+- The elements of a wider vector are a type of yours. A slice of
+  `WireU64`, of `[u8; 8]` or of an eight-byte `#[hopper::pod]` struct all
+  fit an eight-byte element, and a type of another size does not compile.
+  The call copies the elements once, into the data. An empty slice still
+  has to say what its elements are: `&[[0u8; 8]; 0]`.
+- These instructions have no fixed-size builder (`journal::title(..)` with
+  its `Args` struct), because their data has no fixed size.
+
+The fixtures in `bench/typed-calls` send each form from one compiled
+program to another and check what arrived. The generated `Title` call
+costs 1,587 CU for the whole instruction with an empty name, and 1,602
+with the same bytes written by hand. `Append` with 64 bytes costs 1,935
+and 1,945.
+
 ### Calling a program written with Anchor
 
 The file can be the program's Anchor IDL. Nothing else changes:

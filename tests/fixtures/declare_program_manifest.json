@@ -47,6 +47,54 @@
       "discriminatorBytes": [171, 205],
       "accounts": [],
       "args": [{ "name": "value", "type": "u16", "size": 2 }]
+    },
+    {
+      "name": "Annotate",
+      "tag": 9,
+      "accounts": [],
+      "args": [
+        { "name": "page", "type": "u16", "size": 2, "encoding": "fixed" },
+        { "name": "limit", "type": "Option<u64>", "size": 9, "encoding": "fixed" },
+        { "name": "title", "type": "BoundedStr<'_,12>", "size": 14, "encoding": "boundedString", "maxLen": 12 },
+        { "name": "tags", "type": "BoundedSlice<'_,u8,4>", "size": 6, "encoding": "boundedVec", "maxLen": 4, "elementSize": 1 },
+        { "name": "marks", "type": "BoundedSlice<'_,WireU64,3>", "size": 26, "encoding": "boundedVec", "maxLen": 3, "elementSize": 8 },
+        { "name": "body", "type": "&[u8]", "size": 0, "encoding": "rest" }
+      ]
+    },
+    {
+      "name": "Rename",
+      "tag": 10,
+      "accounts": [],
+      "args": [
+        { "name": "name", "type": "BoundedStr<'_,12>", "size": 14, "encoding": "boundedString", "maxLen": 12 }
+      ]
+    },
+    {
+      "name": "Describe",
+      "tag": 11,
+      "accounts": [],
+      "args": [
+        { "name": "text", "type": "&str", "size": 65535, "encoding": "boundedString", "maxLen": 65533 }
+      ]
+    },
+    {
+      "name": "Pace",
+      "tag": 12,
+      "accounts": [],
+      "args": [
+        { "name": "every", "type": "Option<u64>", "size": 9, "encoding": "fixed" },
+        { "name": "keeper", "type": "Option<Address>", "size": 33, "encoding": "fixed" },
+        { "name": "armed", "type": "Option<bool>", "size": 2, "encoding": "fixed" },
+        { "name": "code", "type": "Option<[u8;4]>", "size": 5, "encoding": "fixed" }
+      ]
+    },
+    {
+      "name": "Trail",
+      "tag": 13,
+      "accounts": [],
+      "args": [
+        { "name": "tail", "type": "&'a [u8]", "size": 0, "encoding": "fixed" }
+      ]
     }
   ]
 }

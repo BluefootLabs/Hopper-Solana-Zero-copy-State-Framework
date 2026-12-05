@@ -195,6 +195,27 @@ impl<T, const N: usize> ReturnSize<T, N> {
     );
 }
 
+/// Compile-time proof that the element type a caller passes for a vector
+/// argument is as large as the manifest says one element is.
+/// `declare_program!` names `MATCHES` where it writes the elements, so a
+/// call with elements of another size does not compile.
+///
+/// ```
+/// let () = hopper::__macro_support::ElementSize::<[u8; 8], 8>::MATCHES;
+/// ```
+///
+/// ```compile_fail
+/// let () = hopper::__macro_support::ElementSize::<[u8; 4], 8>::MATCHES;
+/// ```
+pub struct ElementSize<T, const N: usize>(core::marker::PhantomData<T>);
+
+impl<T, const N: usize> ElementSize<T, N> {
+    pub const MATCHES: () = assert!(
+        core::mem::size_of::<T>() == N,
+        "the elements passed for this vector argument are not the size the manifest gives"
+    );
+}
+
 /// The leading values of a handler's arguments, copied out for the context
 /// that declared them with `#[instruction(..)]`.
 ///
@@ -657,6 +678,17 @@ impl<'a> Encoder<'a> {
         self.len == 0
     }
 
+    /// The bytes written, for as long as the buffer is borrowed.
+    #[inline(always)]
+    pub fn into_written(self) -> &'a [u8] {
+        let Self { out, len } = self;
+        // `len` never passes the buffer, so this is always the first arm.
+        match out.get(..len) {
+            Some(written) => written,
+            None => &[],
+        }
+    }
+
     /// Append `bytes`. `InvalidInstructionData` when they do not fit.
     #[inline]
     pub fn write(&mut self, bytes: &[u8]) -> Result<(), ProgramError> {
@@ -846,13 +878,49 @@ impl EncodeInstructionArg for &[u8] {
     }
 }
 
+/// A string as the dispatcher reads it: a two-byte count, then the text.
+/// `max` is the bound of the argument it is written for, in bytes. A call
+/// `declare_program!` generates passes the bound the called program's
+/// manifest gives.
 #[inline]
-fn encode_str(value: &str, max: usize, encoder: &mut Encoder<'_>) -> Result<(), ProgramError> {
-    if value.len() > max {
+pub fn encode_str(value: &str, max: usize, encoder: &mut Encoder<'_>) -> Result<(), ProgramError> {
+    if value.len() > max || value.len() > MAX_STR_ARG_LEN {
         return Err(ProgramError::InvalidInstructionData);
     }
     encoder.write(&(value.len() as u16).to_le_bytes())?;
     encoder.write(value.as_bytes())
+}
+
+/// A vector of bytes as the dispatcher reads it: a two-byte count, then the
+/// bytes. `max` is the most elements the argument takes.
+#[inline]
+pub fn encode_bytes(
+    elements: &[u8],
+    max: usize,
+    encoder: &mut Encoder<'_>,
+) -> Result<(), ProgramError> {
+    if elements.len() > max || elements.len() > u16::MAX as usize {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+    encoder.write(&(elements.len() as u16).to_le_bytes())?;
+    encoder.write(elements)
+}
+
+/// A vector of wider elements as the dispatcher reads it: a two-byte
+/// count, then the elements with nothing between them. `max` is the most
+/// elements the argument takes. The elements are any `Pod` type, so a
+/// caller passes the slice it already holds.
+#[inline]
+pub fn encode_elements<T: hopper_runtime::Pod>(
+    elements: &[T],
+    max: usize,
+    encoder: &mut Encoder<'_>,
+) -> Result<(), ProgramError> {
+    if elements.len() > max || elements.len() > u16::MAX as usize {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+    encoder.write(&(elements.len() as u16).to_le_bytes())?;
+    encoder.write(hopper_runtime::bytes_of_slice(elements))
 }
 
 impl EncodeInstructionArg for &str {
@@ -1008,6 +1076,59 @@ mod tests {
         let decoded = T::decode(&mut decoder).unwrap();
         decoder.finish().unwrap();
         (decoded, written)
+    }
+
+    /// A call `declare_program!` generates writes a string and a vector
+    /// from a plain `&str` and a slice. The handler's own argument types
+    /// read them back.
+    #[test]
+    fn what_a_call_writes_is_what_the_handlers_types_read() {
+        let mut buffer = [0xff_u8; 64];
+        let mut encoder = Encoder::new(&mut buffer);
+        encode_str("north", 12, &mut encoder).unwrap();
+        encode_bytes(&[1, 2, 3], 4, &mut encoder).unwrap();
+        encode_elements(&[WireU64::new(7), WireU64::new(9)], 3, &mut encoder).unwrap();
+        // Byte arrays of the element's size are the same bytes.
+        encode_elements(&[7u64.to_le_bytes()], 3, &mut encoder).unwrap();
+        let written = encoder.into_written();
+        assert_eq!(written.len(), 7 + 5 + 18 + 10);
+
+        let mut decoder = Decoder::new(written);
+        let name = <BoundedStr<'_, 12> as DecodeInstructionArg>::decode(&mut decoder).unwrap();
+        assert_eq!(name.as_str(), "north");
+        let bytes =
+            <BoundedSlice<'_, u8, 4> as DecodeInstructionArg>::decode(&mut decoder).unwrap();
+        assert_eq!(bytes.as_slice(), [1, 2, 3]);
+        let marks =
+            <BoundedSlice<'_, WireU64, 3> as DecodeInstructionArg>::decode(&mut decoder).unwrap();
+        assert_eq!(marks.as_slice().len(), 2);
+        assert_eq!(marks.as_slice()[0].get(), 7);
+        assert_eq!(marks.as_slice()[1].get(), 9);
+        let again =
+            <BoundedSlice<'_, WireU64, 3> as DecodeInstructionArg>::decode(&mut decoder).unwrap();
+        assert_eq!(again.as_slice()[0].get(), 7);
+        decoder.finish().unwrap();
+
+        // Past its bound, each is refused and writes nothing.
+        let mut buffer = [0u8; 64];
+        let mut encoder = Encoder::new(&mut buffer);
+        let refused = Err(ProgramError::InvalidInstructionData);
+        assert_eq!(encode_str("thirteen byte", 12, &mut encoder), refused);
+        assert_eq!(encode_bytes(&[0; 5], 4, &mut encoder), refused);
+        assert_eq!(
+            encode_elements(&[WireU64::new(0); 4], 3, &mut encoder),
+            refused
+        );
+        assert!(encoder.is_empty());
+        assert!(encoder.into_written().is_empty());
+
+        // At the bound, each fits. A buffer too short for the bytes is
+        // refused too.
+        let mut buffer = [0u8; 14];
+        let mut encoder = Encoder::new(&mut buffer);
+        encode_str("twelve bytes", 12, &mut encoder).unwrap();
+        assert_eq!(encode_bytes(&[], 4, &mut encoder), refused);
+        assert_eq!(encoder.into_written().len(), 14);
     }
 
     #[test]

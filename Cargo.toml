@@ -103,6 +103,8 @@ members = [
     "bench/token-init/program",
     "bench/typed-calls/desk",
     "bench/typed-calls/client",
+    "bench/typed-calls/journal",
+    "bench/typed-calls/scribe",
     "bench/anchor-idl/gate",
     "bench/anchor-idl/caller",
     "bench/sibling-introspection/program",
