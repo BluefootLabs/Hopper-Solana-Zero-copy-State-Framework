@@ -1,0 +1,303 @@
+//! Canonical signed instruction intents. This module does not implement a
+//! signature algorithm: the caller supplies a trusted verification backend.
+
+use crate::{Address, InstructionView, ProgramError, ProgramResult};
+
+const TAG: &[u8; 16] = b"HOPPER-INTENT-V1";
+const HEADER_LEN: usize = 184;
+const META_LEN: usize = 33;
+
+/// The trusted authorization policy. Obtain these fields from program
+/// configuration and validated authority state, never from an unsigned
+/// request. A deployment identifies a chain or application instance.
+/// Suite identifiers are application-defined, including hybrid suites.
+/// Advance the key epoch when the set of authorized keys or suites changes;
+/// do not reuse the same epoch and nonce space after account recreation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IntentDomain<'a> {
+    pub deployment: &'a [u8; 32],
+    pub authorizing_program: &'a Address,
+    pub authority_account: &'a Address,
+    pub suite: u16,
+    pub key_epoch: u64,
+}
+
+/// Signed replay counter and inclusive slot interval.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IntentWindow {
+    pub nonce: u64,
+    pub valid_from_slot: u64,
+    pub valid_until_slot: u64,
+}
+
+/// Size of the canonical message, without allocating or copying anything.
+/// The wire format holds a u16 meta count and a u32 payload length.
+#[inline]
+pub fn intent_message_len(account_count: usize, data_len: usize) -> Result<usize, ProgramError> {
+    u16::try_from(account_count).map_err(|_| ProgramError::InvalidArgument)?;
+    u32::try_from(data_len).map_err(|_| ProgramError::InvalidArgument)?;
+    account_count
+        .checked_mul(META_LEN)
+        .and_then(|metas| HEADER_LEN.checked_add(metas))
+        .and_then(|prefix| prefix.checked_add(data_len))
+        .ok_or(ProgramError::InvalidArgument)
+}
+
+#[inline(always)]
+fn append<'a>(out: &'a mut [u8], bytes: &[u8]) -> Result<&'a mut [u8], ProgramError> {
+    let (head, tail) = out
+        .split_at_mut_checked(bytes.len())
+        .ok_or(ProgramError::AccountDataTooSmall)?;
+    head.copy_from_slice(bytes);
+    Ok(tail)
+}
+
+/// Encode the exact bytes to be signed, into caller-owned scratch.
+///
+/// Wire order (integers little-endian):
+/// tag[16], deployment[32], authorizing program[32], authority[32],
+/// target program[32], suite u16, key epoch u64, nonce u64,
+/// first slot u64, last slot u64, meta count u16, data length u32,
+/// then each ordered meta (address[32], writable bit 0, signer bit 1),
+/// then the exact instruction bytes. Repeated metas are not collapsed.
+///
+/// This commits to one instruction, not its surrounding transaction.
+/// The application must execute the exact authorized action and enforce
+/// any state-dependent constraints. The backend chooses the standard
+/// signature algorithm and its message/prehash mode; no implicit hash,
+/// truncation, or fallback signature scheme is applied here.
+#[inline]
+pub fn encode_intent<'out>(
+    domain: &IntentDomain<'_>,
+    window: IntentWindow,
+    action: &InstructionView<'_, '_, '_, '_>,
+    scratch: &'out mut [u8],
+) -> Result<&'out [u8], ProgramError> {
+    if domain.suite == 0 || window.valid_from_slot > window.valid_until_slot {
+        return Err(ProgramError::InvalidArgument);
+    }
+    let length = intent_message_len(action.accounts.len(), action.data.len())?;
+    let out = scratch
+        .get_mut(..length)
+        .ok_or(ProgramError::AccountDataTooSmall)?;
+
+    let mut tail = append(out, TAG)?;
+    tail = append(tail, domain.deployment)?;
+    tail = append(tail, domain.authorizing_program.as_array())?;
+    tail = append(tail, domain.authority_account.as_array())?;
+    tail = append(tail, action.program_id.as_array())?;
+    tail = append(tail, &domain.suite.to_le_bytes())?;
+    tail = append(tail, &domain.key_epoch.to_le_bytes())?;
+    tail = append(tail, &window.nonce.to_le_bytes())?;
+    tail = append(tail, &window.valid_from_slot.to_le_bytes())?;
+    tail = append(tail, &window.valid_until_slot.to_le_bytes())?;
+    tail = append(tail, &(action.accounts.len() as u16).to_le_bytes())?;
+    tail = append(tail, &(action.data.len() as u32).to_le_bytes())?;
+    for meta in action.accounts {
+        tail = append(tail, meta.address.as_array())?;
+        let flags = u8::from(meta.is_writable) | (u8::from(meta.is_signer) << 1);
+        tail = append(tail, &[flags])?;
+    }
+    append(tail, action.data)?;
+    Ok(&scratch[..length])
+}
+
+/// Verify and consume one intent under a trusted authority policy.
+///
+/// `next_nonce` must be the persistent little-endian counter of the
+/// validated authority account, held exclusively for the entire call.
+/// `current_slot` must come from the runtime Clock, not instruction data.
+/// The trusted verifier must authenticate the exact message using the
+/// configured suite and authorized key(s). It must return an error on
+/// failure, unsupported suites, and invalid encodings, and must not
+/// perform unrelated state changes. A hybrid policy verifies every
+/// required signature, not just the first that succeeds.
+///
+/// Rejections do not advance the counter. Counter exhaustion fails closed
+/// before verification. The application must propagate any subsequent
+/// action failure so the transaction rolls back the nonce consumption.
+/// This helper does not change transaction signer privileges.
+#[inline]
+pub fn verify_and_consume_intent(
+    domain: &IntentDomain<'_>,
+    window: IntentWindow,
+    action: &InstructionView<'_, '_, '_, '_>,
+    current_slot: u64,
+    next_nonce: &mut [u8; 8],
+    scratch: &mut [u8],
+    verify: impl FnOnce(u16, &[u8]) -> ProgramResult,
+) -> ProgramResult {
+    if window.nonce != u64::from_le_bytes(*next_nonce) {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+    if current_slot < window.valid_from_slot || current_slot > window.valid_until_slot {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+    let next = window
+        .nonce
+        .checked_add(1)
+        .ok_or(ProgramError::ArithmeticOverflow)?;
+    let message = encode_intent(domain, window, action, scratch)?;
+    verify(domain.suite, message)?;
+    *next_nonce = next.to_le_bytes();
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::InstructionAccount;
+
+    const DEPLOYMENT: [u8; 32] = [1; 32];
+    const PROGRAM: Address = Address::new_from_array([2; 32]);
+    const AUTHORITY: Address = Address::new_from_array([3; 32]);
+    const TARGET: Address = Address::new_from_array([4; 32]);
+    const FIRST: Address = Address::new_from_array([5; 32]);
+    const SECOND: Address = Address::new_from_array([6; 32]);
+    const DOMAIN: IntentDomain<'static> = IntentDomain {
+        deployment: &DEPLOYMENT,
+        authorizing_program: &PROGRAM,
+        authority_account: &AUTHORITY,
+        suite: 7,
+        key_epoch: 11,
+    };
+    const WINDOW: IntentWindow = IntentWindow {
+        nonce: 13,
+        valid_from_slot: 17,
+        valid_until_slot: 19,
+    };
+    const METAS: [InstructionAccount<'static>; 2] = [
+        InstructionAccount::writable(&FIRST),
+        InstructionAccount::readonly_signer(&SECOND),
+    ];
+
+    fn action() -> InstructionView<'static, 'static, 'static, 'static> {
+        InstructionView {
+            program_id: &TARGET,
+            accounts: &METAS,
+            data: &[1, 2, 3],
+        }
+    }
+
+    #[test]
+    fn canonical_message_has_stable_wire_bytes() {
+        let mut scratch = [0u8; 256];
+        let bytes = encode_intent(&DOMAIN, WINDOW, &action(), &mut scratch).unwrap();
+        assert_eq!(bytes.len(), 253);
+        assert_eq!(&bytes[..16], TAG);
+        // Independent little-endian wire encoding, hashed only as a
+        // compact regression vector, not as the signing algorithm.
+        assert_eq!(
+            crate::crypto::sha256_single(bytes).unwrap(),
+            [
+                0xa0, 0x98, 0xe6, 0xe0, 0xc1, 0x6d, 0xd6, 0x4c,
+                0x1c, 0x41, 0xcb, 0xf8, 0xfa, 0xbe, 0xcb, 0x92,
+                0x64, 0x2c, 0x46, 0x61, 0x41, 0xcc, 0xbf, 0x49,
+                0x39, 0xd2, 0x80, 0x19, 0xc6, 0x70, 0x88, 0x6d,
+            ]
+        );
+    }
+
+    #[test]
+    fn message_binds_the_domain_action_and_ordered_privileges() {
+        let mut original = [0u8; 256];
+        let reference = encode_intent(&DOMAIN, WINDOW, &action(), &mut original).unwrap();
+        let mut scratch = [0u8; 256];
+        let other_deployment = [9; 32];
+        let other = Address::new_from_array([9; 32]);
+        for domain in [
+            IntentDomain { deployment: &other_deployment, ..DOMAIN },
+            IntentDomain { authorizing_program: &other, ..DOMAIN },
+            IntentDomain { authority_account: &other, ..DOMAIN },
+            IntentDomain { suite: 8, ..DOMAIN },
+            IntentDomain { key_epoch: 12, ..DOMAIN },
+        ] {
+            assert_ne!(encode_intent(&domain, WINDOW, &action(), &mut scratch).unwrap(), reference);
+        }
+        for window in [
+            IntentWindow { nonce: 14, ..WINDOW },
+            IntentWindow { valid_from_slot: 18, ..WINDOW },
+            IntentWindow { valid_until_slot: 20, ..WINDOW },
+        ] {
+            assert_ne!(encode_intent(&DOMAIN, window, &action(), &mut scratch).unwrap(), reference);
+        }
+        let swapped = [METAS[1], METAS[0]];
+        let repeated = [METAS[0], METAS[0]];
+        let changed_flags = [
+            InstructionAccount::readonly(&FIRST),
+            METAS[1],
+        ];
+        for metas in [&swapped[..], &repeated[..], &changed_flags[..], &METAS[..1]] {
+            let changed = InstructionView { accounts: metas, ..action() };
+            assert_ne!(encode_intent(&DOMAIN, WINDOW, &changed, &mut scratch).unwrap(), reference);
+        }
+        let changed_target = InstructionView { program_id: &other, ..action() };
+        assert_ne!(encode_intent(&DOMAIN, WINDOW, &changed_target, &mut scratch).unwrap(), reference);
+        let changed_data = InstructionView { data: &[1, 2, 4], ..action() };
+        assert_ne!(encode_intent(&DOMAIN, WINDOW, &changed_data, &mut scratch).unwrap(), reference);
+    }
+
+    #[test]
+    fn malformed_inputs_refuse_before_touching_scratch() {
+        let mut scratch = [0x55u8; 252];
+        assert_eq!(
+            encode_intent(&DOMAIN, WINDOW, &action(), &mut scratch),
+            Err(ProgramError::AccountDataTooSmall)
+        );
+        assert_eq!(scratch, [0x55; 252]);
+        assert_eq!(intent_message_len(usize::MAX, 0), Err(ProgramError::InvalidArgument));
+        assert_eq!(intent_message_len(0, usize::MAX), Err(ProgramError::InvalidArgument));
+        let bad_window = IntentWindow { valid_until_slot: 16, ..WINDOW };
+        assert_eq!(
+            encode_intent(&DOMAIN, bad_window, &action(), &mut scratch),
+            Err(ProgramError::InvalidArgument)
+        );
+        assert_eq!(scratch, [0x55; 252]);
+    }
+
+    #[test]
+    fn nonce_advances_only_on_backend_success() {
+        let mut nonce = WINDOW.nonce.to_le_bytes();
+        let mut scratch = [0u8; 256];
+        for slot in [16, 20] {
+            assert_eq!(
+                verify_and_consume_intent(&DOMAIN, WINDOW, &action(), slot, &mut nonce, &mut scratch, |_, _| {
+                    panic!("expired or premature intent reached verifier")
+                }),
+                Err(ProgramError::InvalidInstructionData)
+            );
+        }
+        assert_eq!(
+            verify_and_consume_intent(&DOMAIN, WINDOW, &action(), 18, &mut nonce, &mut scratch, |_, _| {
+                Err(ProgramError::MissingRequiredSignature)
+            }),
+            Err(ProgramError::MissingRequiredSignature)
+        );
+        assert_eq!(u64::from_le_bytes(nonce), 13);
+
+        // This closure exercises the backend contract, not cryptography.
+        let mut signed = [0u8; 256];
+        let expected = encode_intent(&DOMAIN, WINDOW, &action(), &mut signed).unwrap();
+        verify_and_consume_intent(&DOMAIN, WINDOW, &action(), 18, &mut nonce, &mut scratch, |suite, message| {
+            assert_eq!(suite, DOMAIN.suite);
+            assert_eq!(message, expected);
+            Ok(())
+        }).unwrap();
+        assert_eq!(u64::from_le_bytes(nonce), 14);
+        assert_eq!(
+            verify_and_consume_intent(&DOMAIN, WINDOW, &action(), 18, &mut nonce, &mut scratch, |_, _| {
+                panic!("replay reached verifier")
+            }),
+            Err(ProgramError::InvalidInstructionData)
+        );
+
+        let mut exhausted = u64::MAX.to_le_bytes();
+        let last = IntentWindow { nonce: u64::MAX, ..WINDOW };
+        assert_eq!(
+            verify_and_consume_intent(&DOMAIN, last, &action(), 18, &mut exhausted, &mut scratch, |_, _| {
+                panic!("exhausted nonce reached verifier")
+            }),
+            Err(ProgramError::ArithmeticOverflow)
+        );
+    }
+}
