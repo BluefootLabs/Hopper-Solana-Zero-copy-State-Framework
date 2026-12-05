@@ -48,6 +48,40 @@
         { "name": "operator", "signer": true }
       ],
       "args": [{ "name": "label", "type": "string" }]
+    },
+    {
+      "name": "post_rates",
+      "discriminator": [61, 180, 22, 9, 147, 3, 250, 76],
+      "accounts": [],
+      "args": [
+        { "name": "lane_id", "type": "u64" },
+        { "name": "rates", "type": { "vec": "u32" } },
+        { "name": "memo", "type": { "option": "string" } },
+        { "name": "valid_until", "type": { "option": "i64" } },
+        { "name": "codes", "type": "bytes" },
+        { "name": "flags", "type": { "option": { "vec": "bool" } } }
+      ]
+    },
+    {
+      "name": "file_report",
+      "discriminator": [118, 40, 211, 5, 93, 162, 17, 204],
+      "accounts": [],
+      "args": [
+        { "name": "report", "type": { "defined": { "name": "Report" } } },
+        { "name": "severity", "type": { "defined": { "name": "Severity" } } },
+        { "name": "reviewed", "type": "bool" }
+      ]
+    },
+    {
+      "name": "tune",
+      "discriminator": [29, 77, 141, 208, 6, 190, 55, 131],
+      "accounts": [],
+      "args": [
+        { "name": "fee_bps", "type": { "option": "u16" } },
+        { "name": "operator", "type": { "option": "pubkey" } },
+        { "name": "window", "type": { "option": { "defined": { "name": "Limit" } } } },
+        { "name": "paused", "type": "bool" }
+      ]
     }
   ],
   "types": [
@@ -71,6 +105,38 @@
     {
       "name": "Limit",
       "type": { "kind": "struct", "fields": ["u64", "bool"] }
+    },
+    {
+      "name": "Report",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "title", "type": "string" },
+          { "name": "readings", "type": { "vec": { "defined": { "name": "Reading" } } } },
+          { "name": "signed_by", "type": { "option": "pubkey" } }
+        ]
+      }
+    },
+    {
+      "name": "Reading",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "at", "type": "i64" },
+          { "name": "count", "type": "u32" }
+        ]
+      }
+    },
+    {
+      "name": "Severity",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          { "name": "Note" },
+          { "name": "Fault", "fields": [{ "name": "code", "type": "u16" }] },
+          { "name": "Closed", "fields": ["string"] }
+        ]
+      }
     }
   ]
 }

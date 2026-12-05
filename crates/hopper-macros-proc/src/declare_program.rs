@@ -53,11 +53,18 @@
 //! let out: u64 = amm::cpi::Swap { pool, user, amount_in, minimum_out }.invoke()?;
 //! ```
 //!
-//! An instruction whose arguments all have a fixed size gets the same
-//! typed call a Hopper manifest gives. One with a string, a vector or an
-//! option among them gets a call with its accounts and
-//! `invoke_with_data(data)`, where the caller encodes the data and the call
-//! checks that it starts with the instruction's discriminator. See
+//! Every instruction gets a typed call, and the call writes what Borsh
+//! writes. A `string` is a `&str`, `bytes` and a `vec` are slices, an
+//! `option` is an `Option`:
+//!
+//! ```ignore
+//! amm::cpi::SetLabel { pool, admin, label: "north" }.invoke_in(&mut scratch)?;
+//! ```
+//!
+//! Borsh sets no bound on a string or a vector, so a call with one takes
+//! the caller's buffer. An argument of a type the macro does not write, an
+//! enum whose variants carry values for one, is a `hopper::cpi::Encoded`:
+//! the caller encodes that argument and the call writes the rest. See
 //! [`anchor`] for what is read and how arguments are named.
 
 use std::path::PathBuf;
@@ -329,11 +336,14 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
             /// the manifest bounds the data at 1,024 bytes or fewer.
             /// `encode` writes the data and makes no call.
             ///
-            /// An instruction read from an Anchor IDL with a string, a
-            /// vector or an option among its arguments has a call with its
-            /// accounts and `invoke_with_data`: the caller encodes the
-            /// data, and the call refuses data that does not start with
-            /// the instruction's discriminator.
+            /// An instruction read from an Anchor IDL takes the same
+            /// types, and the call writes them as Borsh does: a four-byte
+            /// count before a string or a vector, one byte before an
+            /// optional value and the value only when there is one. A
+            /// string or a vector there has no bound, so such a call has
+            /// the `_in` forms. An argument of a type the call does not
+            /// write is a `hopper::cpi::Encoded`: the bytes Borsh writes
+            /// for that one argument, encoded by the caller.
             pub mod cpi {
                 #( #calls )*
             }
@@ -487,14 +497,6 @@ fn build_instruction(
         .cloned()
         .unwrap_or_default();
 
-    // An instruction from an Anchor IDL whose arguments do not all have a
-    // fixed size: the caller encodes its data. It gets its accounts, its
-    // discriminator and a call that takes the data, and no builder that
-    // would write a fixed-size buffer.
-    let caller_encoded = ix
-        .get("callerEncodedArgs")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false);
     let discriminator_ident = format_ident!("{}_DISCRIMINATOR", upper_snake(name));
 
     let mut args_fields: Vec<TokenStream> = Vec::new();
@@ -549,13 +551,18 @@ fn build_instruction(
             name: aname.to_string(),
             size,
             canonical: canonical_type.map(str::to_string),
+            idl_type: a
+                .get("idlType")
+                .and_then(|v| v.as_str())
+                .map(str::to_string),
             shape,
         });
     }
-    // An argument with a length the caller chooses: a string, a vector or
-    // a trailing byte slice. The call writes it into a buffer and sends
-    // what it wrote. The fixed-size builder below cannot, so an instruction
-    // with one has no builder.
+    // An argument with a length the caller chooses: a string, a vector, a
+    // trailing byte slice, or a Borsh option, which is a byte longer when
+    // the value is there. The call writes it into a buffer and sends what
+    // it wrote. The fixed-size builder below cannot, so an instruction with
+    // one has no builder.
     let sized_by_caller = callable && arg_rows.iter().any(|row| row.shape != ArgShape::Fixed);
 
     let mut account_fields: Vec<TokenStream> = Vec::new();
@@ -618,7 +625,7 @@ fn build_instruction(
     }
 
     let effect_specs = instruction_effect_specs(ix, &accounts);
-    let call = if callable || caller_encoded {
+    let call = if callable {
         build_call(
             ix,
             manifest_span,
@@ -627,7 +634,6 @@ fn build_instruction(
             &account_rows,
             &arg_rows,
             has_program_id,
-            caller_encoded,
         )?
     } else {
         TokenStream::new()
@@ -642,15 +648,17 @@ fn build_instruction(
         .sum();
     let data_size = prefix_len + args_size;
 
-    // How long the data gets. An instruction whose data the caller encodes
-    // has rows for none of its arguments, so there is nothing to add up.
-    let data_len_item = if caller_encoded {
-        TokenStream::new()
-    } else {
+    // How long the data gets.
+    let data_len_item = {
         let data_len_ident = format_ident!("{}_DATA_LEN", upper_snake(name));
         let doc = if arg_rows.iter().any(|row| row.shape == ArgShape::Rest) {
             "The longest this instruction's data can be before its trailing byte slice, \
              which adds the bytes it carries."
+        } else if arg_rows.iter().any(|row| row.shape.is_unbounded_borsh()) {
+            "The length of this instruction's data before what its strings, vectors and \
+             encoded arguments carry: the discriminator, the arguments of fixed size, and \
+             each count and option tag. A buffer this long plus the bytes you send holds \
+             the data."
         } else if sized_by_caller {
             "The longest this instruction's data can be: the discriminator and every \
              argument at its bound."
@@ -665,7 +673,7 @@ fn build_instruction(
 
     // The fixed-size builder and the two structs it takes. An instruction
     // whose data has no one size has none of the three.
-    let builder = if caller_encoded || sized_by_caller {
+    let builder = if sized_by_caller {
         TokenStream::new()
     } else {
         quote! {
@@ -818,16 +826,55 @@ enum ArgShape {
     List { max: usize, width: usize },
     /// Every byte that is left. Always the last argument.
     Rest,
+    /// An argument of a program written with Anchor, laid out as Borsh
+    /// writes it and not of one fixed size. With `optional`, one byte comes
+    /// first, and the value follows only when that byte is 1.
+    Borsh { form: BorshForm, optional: bool },
     /// A shape this macro does not write. The instruction gets no call.
     Unknown,
+}
+
+/// What Borsh writes for an argument that is not of one fixed size.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BorshForm {
+    /// A value of fixed size, which is only here behind an option tag.
+    Value,
+    /// A four-byte count, then that many bytes of UTF-8.
+    Text,
+    /// A four-byte count, then that many bytes.
+    Bytes,
+    /// A four-byte count, then that many elements of `width` bytes.
+    List { width: usize },
+    /// Bytes the caller encoded, written as they are.
+    Encoded,
+}
+
+impl ArgShape {
+    /// Whether this is a Borsh argument with no longest length.
+    fn is_unbounded_borsh(self) -> bool {
+        matches!(self, ArgShape::Borsh { form, .. } if form != BorshForm::Value)
+    }
+
+    /// Whether the call's field for it borrows.
+    fn borrows(self) -> bool {
+        match self {
+            ArgShape::Fixed | ArgShape::Unknown => false,
+            ArgShape::Text { .. } | ArgShape::List { .. } | ArgShape::Rest => true,
+            ArgShape::Borsh { form, .. } => form != BorshForm::Value,
+        }
+    }
 }
 
 /// One argument of an instruction, as its call and its builder read it.
 struct ArgRow {
     name: String,
-    /// The most bytes the argument takes. Zero for [`ArgShape::Rest`].
+    /// The most bytes the argument takes. Zero for [`ArgShape::Rest`]. For
+    /// a Borsh argument, the bytes it takes before what a string, a vector
+    /// or an encoded value carries.
     size: usize,
     canonical: Option<String>,
+    /// The type as an Anchor IDL spells it, for the field's documentation.
+    idl_type: Option<String>,
     shape: ArgShape,
 }
 
@@ -902,6 +949,57 @@ fn arg_shape(
         }
         return Ok(ArgShape::Rest);
     }
+    if encoding.eq_ignore_ascii_case("borsh") {
+        let optional = arg
+            .get("optional")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        let tag = usize::from(optional);
+        let spelled = arg.get("borsh").and_then(|v| v.as_str()).unwrap_or("");
+        let (form, expected) = match spelled {
+            // A fixed-size value is a Borsh argument only behind an option
+            // tag. Its type has to be one this macro knows the width of,
+            // because the field is that type.
+            "value" => {
+                let width = canonical
+                    .map(str::trim)
+                    .and_then(option_inner)
+                    .and_then(known_width);
+                match width {
+                    Some(width) if optional => (BorshForm::Value, 1 + width),
+                    _ => {
+                        return Err(refuse(
+                            "is a Borsh value that is not an `Option` of a type with a known \
+                             width"
+                                .into(),
+                        ))
+                    }
+                }
+            }
+            "string" => (BorshForm::Text, 4 + tag),
+            "bytes" => (BorshForm::Bytes, 4 + tag),
+            "vec" => {
+                let width = number("elementSize")
+                    .filter(|width| *width != 0)
+                    .ok_or_else(|| refuse("is a vector with no `elementSize`".into()))?;
+                let form = if width == 1 {
+                    BorshForm::Bytes
+                } else {
+                    BorshForm::List { width }
+                };
+                (form, 4 + tag)
+            }
+            "encoded" if !optional => (BorshForm::Encoded, 0),
+            _ => return Ok(ArgShape::Unknown),
+        };
+        if size != expected {
+            return Err(refuse(format!(
+                "is a Borsh {spelled} that takes {expected} bytes before what it carries, \
+                 and the manifest gives its size as {size}"
+            )));
+        }
+        return Ok(ArgShape::Borsh { form, optional });
+    }
     Ok(ArgShape::Unknown)
 }
 
@@ -948,7 +1046,6 @@ fn build_call(
     accounts: &[(String, bool, bool, bool)],
     args: &[ArgRow],
     has_program_id: bool,
-    caller_encoded: bool,
 ) -> syn::Result<TokenStream> {
     let call_ident = format_ident!("{}", snake_to_pascal(name));
     let prefix_len = discriminator.len();
@@ -1078,6 +1175,107 @@ fn build_call(
                 ),
                 quote! { __encoder.write(self.#field)?; },
             ),
+            ArgShape::Borsh { form, optional } => {
+                let named = match row.idl_type.as_deref() {
+                    Some(idl) if !idl.is_empty() => format!("Argument `{arg}` (`{idl}`)"),
+                    _ => format!("Argument `{arg}`"),
+                };
+                // The value's type, how it is described, and what writes
+                // `__value`, which is the field or what its `Some` holds.
+                let (value_ty, what, write_value) = match form {
+                    // `ty` is the `Option<T>` the row's type spells. The
+                    // helper writes the tag and, when there is one, the
+                    // value: never the zeros a Hopper option keeps.
+                    BorshForm::Value => (ty, String::new(), TokenStream::new()),
+                    BorshForm::Text => (
+                        quote!(&'a str),
+                        "text, written after a four-byte count".to_string(),
+                        quote! {
+                            ::hopper::__macro_support::encode_borsh_str(__value, &mut __encoder)?;
+                        },
+                    ),
+                    BorshForm::Bytes => (
+                        quote!(&'a [u8]),
+                        "bytes, written after a four-byte count".to_string(),
+                        quote! {
+                            ::hopper::__macro_support::encode_borsh_bytes(__value, &mut __encoder)?;
+                        },
+                    ),
+                    BorshForm::List { width } => {
+                        let mut element = format_ident!("__{}Item", snake_to_pascal(arg));
+                        if elements.contains(&element) {
+                            element = format_ident!("{}{}", element, elements.len());
+                        }
+                        let written = (
+                            quote!(&'a [#element]),
+                            format!(
+                                "elements of {width} bytes each, written after a four-byte \
+                                 count. The element type is yours: any `Pod` type of that \
+                                 size, which is checked when the call is compiled. Its bytes \
+                                 are sent as they are, so its fields are in the order the \
+                                 called program declares them"
+                            ),
+                            quote! {
+                                let () = ::hopper::__macro_support::ElementSize::<#element, #width>::MATCHES;
+                                ::hopper::__macro_support::encode_borsh_elements(
+                                    __value,
+                                    &mut __encoder,
+                                )?;
+                            },
+                        );
+                        elements.push(element);
+                        written
+                    }
+                    BorshForm::Encoded => (
+                        quote!(::hopper::cpi::Encoded<'a>),
+                        "a type this call does not write. Pass the bytes Borsh writes for \
+                         it, which the call sends as they are"
+                            .to_string(),
+                        quote! { __encoder.write(__value.0)?; },
+                    ),
+                };
+                match (form, optional) {
+                    (BorshForm::Value, _) => (
+                        value_ty,
+                        format!(
+                            "{named}: one byte that says whether it is there, then the value \
+                             when it is."
+                        ),
+                        quote! {
+                            ::hopper::__macro_support::encode_borsh_option(
+                                &self.#field,
+                                &mut __encoder,
+                            )?;
+                        },
+                    ),
+                    (_, false) => (
+                        value_ty,
+                        format!("{named}: {what}."),
+                        quote! {
+                            {
+                                let __value = self.#field;
+                                #write_value
+                            }
+                        },
+                    ),
+                    (_, true) => (
+                        quote!(::core::option::Option<#value_ty>),
+                        format!(
+                            "{named}: one byte that says whether it is there, then, when it \
+                             is, {what}."
+                        ),
+                        quote! {
+                            match self.#field {
+                                ::core::option::Option::Some(__value) => {
+                                    __encoder.write(&[1])?;
+                                    #write_value
+                                }
+                                ::core::option::Option::None => __encoder.write(&[0])?,
+                            }
+                        },
+                    ),
+                }
+            }
         };
         fields.push(quote! {
             #[doc = #doc]
@@ -1123,19 +1321,6 @@ fn build_call(
         ),
     };
 
-    if caller_encoded {
-        return Ok(caller_encoded_call(
-            name,
-            &call_ident,
-            discriminator,
-            &fields,
-            &metas,
-            &views,
-            (&generics, &bound, &returned, &read),
-            has_program_id,
-        ));
-    }
-
     if sized_by_caller {
         return Ok(sized_call(
             name,
@@ -1150,7 +1335,14 @@ fn build_call(
             has_program_id,
             SizedData {
                 longest: data_size,
-                open_ended: args.iter().any(|row| row.shape == ArgShape::Rest),
+                open: if args.iter().any(|row| row.shape == ArgShape::Rest) {
+                    Open::Rest
+                } else if args.iter().any(|row| row.shape.is_unbounded_borsh()) {
+                    Open::Counted
+                } else {
+                    Open::No
+                },
+                borrows: !accounts.is_empty() || args.iter().any(|row| row.shape.borrows()),
             },
         ));
     }
@@ -1236,10 +1428,26 @@ const STACK_DATA_MAX: usize = 1024;
 /// slice can get.
 struct SizedData {
     /// The discriminator and every argument at its longest. A trailing byte
-    /// slice adds nothing to it.
+    /// slice adds nothing to it, and a Borsh string or vector adds its
+    /// count alone.
     longest: usize,
-    /// Whether the last argument takes the rest of the data.
-    open_ended: bool,
+    /// Whether the data has a longest length, and what takes it away.
+    open: Open,
+    /// Whether the call holds a reference: an account, or an argument that
+    /// is a slice. A call that holds none has no lifetime.
+    borrows: bool,
+}
+
+/// What leaves a call's data without a longest length.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Open {
+    /// Nothing: every argument has a bound.
+    No,
+    /// The last argument takes the rest of the data.
+    Rest,
+    /// A Borsh string or vector, which has a count and no bound, or an
+    /// argument the caller encodes.
+    Counted,
 }
 
 /// The call of an instruction with a string, a vector or a trailing byte
@@ -1263,7 +1471,29 @@ fn sized_call(
 ) -> TokenStream {
     let account_count = metas.len();
     let longest = data.longest;
-    let on_stack = !data.open_ended && longest <= STACK_DATA_MAX;
+    let on_stack = data.open == Open::No && longest <= STACK_DATA_MAX;
+    // `'a` first, when the call holds a reference, then one parameter for
+    // each vector's element type.
+    let lifetime = data.borrows.then(|| quote!('a));
+    let declared: Vec<TokenStream> = lifetime
+        .iter()
+        .cloned()
+        .chain(
+            elements
+                .iter()
+                .map(|element| quote!(#element: ::hopper::__runtime::Pod)),
+        )
+        .collect();
+    let named: Vec<TokenStream> = lifetime
+        .iter()
+        .cloned()
+        .chain(elements.iter().map(|element| quote!(#element)))
+        .collect();
+    let (declared, named) = if declared.is_empty() {
+        (TokenStream::new(), TokenStream::new())
+    } else {
+        (quote!(< #( #declared ),* >), quote!(< #( #named ),* >))
+    };
 
     let pinned_in = if has_program_id {
         quote! {
@@ -1345,11 +1575,17 @@ fn sized_call(
              invoke. Its data is at most {longest} bytes, which `invoke` keeps on its own \
              stack. The `_in` forms build it in a buffer of yours instead."
         )
-    } else if data.open_ended {
+    } else if data.open == Open::Rest {
         format!(
             "The `{name}` instruction as a call. Its last argument takes the rest of the \
              instruction data, so the data has no longest length: fill in the accounts and \
              arguments, then `invoke_in` with a buffer that holds what you send."
+        )
+    } else if data.open == Open::Counted {
+        format!(
+            "The `{name}` instruction as a call. Borsh sets no bound on a string or a \
+             vector, so the data has no longest length: fill in the accounts and arguments, \
+             then `invoke_in` with a buffer that holds what you send."
         )
     } else {
         format!(
@@ -1361,11 +1597,11 @@ fn sized_call(
     quote! {
         #[doc = #doc]
         #[derive(Clone, Copy)]
-        pub struct #call_ident <'a #(, #elements: ::hopper::__runtime::Pod)*> {
+        pub struct #call_ident #declared {
             #( #fields )*
         }
 
-        impl<'a #(, #elements: ::hopper::__runtime::Pod)*> #call_ident <'a #(, #elements)*> {
+        impl #declared #call_ident #named {
             /// Write the instruction data into `out`: the discriminator,
             /// then each argument as the program reads it. Returns what was
             /// written. `InvalidInstructionData` when a string or a vector
@@ -1403,103 +1639,6 @@ fn sized_call(
                         program_id: __program,
                         accounts: &__accounts,
                         data: __data,
-                    },
-                    &[ #( #views ),* ],
-                    signers,
-                )?;
-                #read
-            }
-        }
-    }
-}
-
-/// The call of an instruction whose data the caller encodes: its accounts,
-/// and `invoke_with_data` in the three forms `invoke` has. The data has to
-/// start with the instruction's discriminator, which is the one thing about
-/// it this call can check.
-#[allow(clippy::too_many_arguments)]
-fn caller_encoded_call(
-    name: &str,
-    call_ident: &Ident,
-    discriminator: &[u8],
-    fields: &[TokenStream],
-    metas: &[TokenStream],
-    views: &[TokenStream],
-    (generics, bound, returned, read): (&TokenStream, &TokenStream, &TokenStream, &TokenStream),
-    has_program_id: bool,
-) -> TokenStream {
-    let account_count = metas.len();
-    let pinned = if has_program_id {
-        quote! {
-            /// Call the program at the address the interface names, with
-            /// instruction data the caller encoded.
-            #[inline]
-            pub fn invoke_with_data #generics (&self, data: &[u8])
-                -> ::core::result::Result<#returned, ::hopper::__runtime::ProgramError>
-            {
-                self.invoke_on_with_data #bound (&super::ID, data, &[])
-            }
-
-            /// Call the program at the address the interface names, with
-            /// instruction data the caller encoded, signing for
-            /// program-derived accounts with `signers`.
-            #[inline]
-            pub fn invoke_signed_with_data #generics (
-                &self,
-                data: &[u8],
-                signers: &[::hopper::__runtime::Signer<'_, '_>],
-            ) -> ::core::result::Result<#returned, ::hopper::__runtime::ProgramError>
-            {
-                self.invoke_on_with_data #bound (&super::ID, data, signers)
-            }
-        }
-    } else {
-        TokenStream::new()
-    };
-    let doc = format!(
-        "The `{name}` instruction as a call. Its arguments do not all have a fixed size, so \
-         the caller encodes the instruction data: the discriminator, then the arguments as \
-         the program reads them. Fill in the accounts, then `invoke_with_data`."
-    );
-    let lifetime = if metas.is_empty() {
-        TokenStream::new()
-    } else {
-        quote! { <'a> }
-    };
-    quote! {
-        #[doc = #doc]
-        #[derive(Clone, Copy)]
-        pub struct #call_ident #lifetime {
-            #( #fields )*
-        }
-
-        impl #lifetime #call_ident #lifetime {
-            #pinned
-
-            /// Call the program deployed at `program` with instruction data
-            /// the caller encoded. Data that does not start with this
-            /// instruction's discriminator is refused with
-            /// `InvalidInstructionData` before the call. A value the
-            /// instruction returns is accepted only when that same program
-            /// set it, with exactly the expected length.
-            pub fn invoke_on_with_data #generics (
-                &self,
-                __program: &::hopper::__runtime::Address,
-                data: &[u8],
-                signers: &[::hopper::__runtime::Signer<'_, '_>],
-            ) -> ::core::result::Result<#returned, ::hopper::__runtime::ProgramError>
-            {
-                if !data.starts_with(&[#(#discriminator),*]) {
-                    return ::core::result::Result::Err(
-                        ::hopper::__runtime::ProgramError::InvalidInstructionData,
-                    );
-                }
-                let __accounts = [ #( #metas ),* ];
-                ::hopper::cpi::invoke_signed::<#account_count>(
-                    &::hopper::__runtime::InstructionView {
-                        program_id: __program,
-                        accounts: &__accounts,
-                        data,
                     },
                     &[ #( #views ),* ],
                     signers,
@@ -2253,5 +2392,147 @@ mod tests {
         // The builder and the spec are still there, as before.
         assert!(items.contains("fnchart"));
         assert!(items.contains("CHART_SPEC"));
+    }
+
+    /// A row as the Anchor reader writes one for an argument that is not
+    /// of one fixed size.
+    fn borsh(name: &str, form: &str, size: usize, optional: bool) -> serde_json::Value {
+        json!({
+            "name": name, "canonical_type": "", "idlType": "", "size": size,
+            "encoding": "borsh", "borsh": form, "optional": optional
+        })
+    }
+
+    #[test]
+    fn a_borsh_row_says_how_its_bytes_are_laid_out() {
+        let read = |row, last| shape(row, last).unwrap();
+        let is = |form, optional| ArgShape::Borsh { form, optional };
+        assert!(read(borsh("a", "string", 4, false), false) == is(BorshForm::Text, false));
+        assert!(read(borsh("a", "string", 5, true), false) == is(BorshForm::Text, true));
+        assert!(read(borsh("a", "bytes", 4, false), true) == is(BorshForm::Bytes, false));
+        assert!(read(borsh("a", "encoded", 0, false), false) == is(BorshForm::Encoded, false));
+        let mut wide = borsh("a", "vec", 5, true);
+        wide["elementSize"] = json!(34);
+        assert!(read(wide.clone(), false) == is(BorshForm::List { width: 34 }, true));
+        // Elements of one byte are bytes.
+        wide["elementSize"] = json!(1);
+        assert!(read(wide, false) == is(BorshForm::Bytes, true));
+        let value = json!({
+            "name": "a", "type": "Option<Pubkey>", "size": 33,
+            "encoding": "borsh", "borsh": "value", "optional": true
+        });
+        assert!(read(value, false) == is(BorshForm::Value, true));
+        // A form this macro has not heard of gets no call.
+        assert!(read(borsh("a", "map", 4, false), false) == ArgShape::Unknown);
+        // An encoded argument has no tag of the macro's: the caller wrote
+        // every byte of it.
+        assert!(read(borsh("a", "encoded", 1, true), false) == ArgShape::Unknown);
+
+        // A size that is not the count and the tag.
+        assert!(refusal(borsh("a", "string", 6, false), false).contains("takes 4 bytes"));
+        assert!(refusal(borsh("a", "bytes", 4, true), false).contains("takes 5 bytes"));
+        assert!(refusal(borsh("a", "encoded", 2, false), false).contains("takes 0 bytes"));
+        assert!(refusal(borsh("a", "vec", 4, false), false).contains("no `elementSize`"));
+        // A fixed-size value is only a Borsh row as an option of a type
+        // the macro can spell.
+        for wrong in [
+            json!({ "type": "u64", "size": 8, "encoding": "borsh", "borsh": "value", "optional": true }),
+            json!({ "type": "Option<u64>", "size": 9, "encoding": "borsh", "borsh": "value" }),
+            json!({ "type": "Option<Seal>", "size": 10, "encoding": "borsh", "borsh": "value", "optional": true }),
+        ] {
+            assert!(
+                refusal(wrong.clone(), false).contains("not an `Option` of a type"),
+                "{wrong}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_borsh_string_or_vector_takes_the_callers_buffer() {
+        let mut loads = borsh("loads", "vec", 4, false);
+        loads["elementSize"] = json!(4);
+        loads["idlType"] = json!("Vec<u32>");
+        let weigh = json!({
+            "name": "weigh",
+            "tag": 9,
+            "discriminatorBytes": [9, 8, 7, 6, 5, 4, 3, 2],
+            "accounts": [{ "name": "lane" }],
+            "args": [
+                borsh("plate", "string", 4, false),
+                loads,
+                { "name": "limit", "type": "Option<u32>", "size": 5,
+                  "encoding": "borsh", "borsh": "value", "optional": true },
+                borsh("cargo", "bytes", 5, true),
+                borsh("class", "encoded", 0, false),
+                { "name": "fee", "type": "u64", "size": 8, "encoding": "fixed" }
+            ]
+        });
+        let (items, call) = generated(weigh, true);
+        // Borsh sets no bound, so no call keeps the buffer itself.
+        for method in STACK {
+            assert!(!call.contains(method), "{method}");
+        }
+        for method in SCRATCH {
+            assert!(call.contains(method), "{method}");
+        }
+        assert!(call.contains("fnencode<'b>("));
+        // The discriminator, both counts, the two tags, a present `u32`,
+        // the count behind the second tag, and the `u64`.
+        assert!(items.contains("pubconstWEIGH_DATA_LEN:usize=34usize;"));
+        assert!(items.contains("args_size:26usize"));
+        assert!(!items.contains("WeighArgs"));
+
+        assert!(call.contains("pubstructWeigh<'a,__LoadsItem:::hopper::__runtime::Pod>"));
+        assert!(call.contains("pubplate:&'astr"));
+        assert!(call.contains("publoads:&'a[__LoadsItem]"));
+        assert!(call.contains("publimit:::core::option::Option<u32>"));
+        assert!(call.contains("pubcargo:::core::option::Option<&'a[u8]>"));
+        assert!(call.contains("pubclass:::hopper::cpi::Encoded<'a>"));
+        assert!(call.contains("pubfee:u64"));
+
+        assert!(call.contains("encode_borsh_str(__value,&mut__encoder)"));
+        assert!(call.contains("ElementSize::<__LoadsItem,4usize>::MATCHES"));
+        assert!(call.contains("encode_borsh_elements(__value,&mut__encoder"));
+        assert!(call.contains("encode_borsh_option(&self.limit,&mut__encoder"));
+        assert!(call.contains("encode_borsh_bytes(__value,&mut__encoder)"));
+        assert!(call.contains("__encoder.write(__value.0)?"));
+        // An optional slice writes its own tag, and nothing after a 0.
+        assert!(call.contains(
+            "matchself.cargo{::core::option::Option::Some(__value)=>{__encoder.write(&[1])?;"
+        ));
+        assert!(call.contains("::core::option::Option::None=>__encoder.write(&[0])?"));
+        // The documentation names the type the IDL gave.
+        assert!(call.contains("Argument`loads`(`Vec<u32>`)"));
+    }
+
+    #[test]
+    fn borsh_options_of_fixed_values_keep_the_stack_buffer() {
+        let adjust = json!({
+            "name": "adjust",
+            "tag": 4,
+            "discriminatorBytes": [4, 4, 4, 4, 4, 4, 4, 4],
+            "accounts": [],
+            "args": [
+                { "name": "fee", "type": "Option<u64>", "size": 9,
+                  "encoding": "borsh", "borsh": "value", "optional": true },
+                { "name": "keeper", "type": "Option<Pubkey>", "size": 33,
+                  "encoding": "borsh", "borsh": "value", "optional": true },
+                { "name": "open", "type": "bool", "size": 1, "encoding": "fixed" }
+            ]
+        });
+        let (items, call) = generated(adjust, true);
+        // Both present is the longest the data gets: 8 + 9 + 33 + 1.
+        for method in STACK.iter().chain(&SCRATCH) {
+            assert!(call.contains(method), "{method}");
+        }
+        assert!(call.contains("letmut__scratch=[0u8;51usize];"));
+        assert!(items.contains("pubconstADJUST_DATA_LEN:usize=51usize;"));
+        // Nothing in it borrows, so the call has no lifetime.
+        assert!(call.contains("pubstructAdjust{"));
+        assert!(call.contains("implAdjust{"));
+        assert!(call.contains("pubkeeper:::core::option::Option<::hopper::__runtime::Address>"));
+        // The length depends on which are there, so there is no builder
+        // that writes one fixed length.
+        assert!(!items.contains("AdjustArgs"));
     }
 }

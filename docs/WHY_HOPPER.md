@@ -30,7 +30,7 @@ Also on `main` for 0.6.
 
 `declare_program!` turns another program's manifest into calls. `desk::cpi::Quote { book, amount }.invoke()?` makes the CPI and returns the `u64` the instruction returns, after checking that the program you called is the one that set the return data and that the length is exact. One round trip costs 1,609 compute units. [Fixture](../bench/typed-calls/client/src/lib.rs) · [Guide](WRITING_HOPPER_PROGRAMS.md#calling-another-program)
 
-The file can be an Anchor IDL, so a program written with Anchor is called the same way: `gate::cpi::QuotePrice { lane, amount, floor }.invoke()?`. Arguments of fixed size are written as Borsh writes them, and an instruction with a string or a vector takes data you encode. One round trip through a call read from an IDL costs 1,557 compute units. [Fixture](../bench/anchor-idl/caller/src/lib.rs) · [Guide](WRITING_HOPPER_PROGRAMS.md#calling-a-program-written-with-anchor)
+The file can be an Anchor IDL, so a program written with Anchor is called the same way: `gate::cpi::QuotePrice { lane, amount, floor }.invoke()?`. Every argument is typed and written as Borsh writes it: a `string` is a `&str`, a `vec` is a slice, an `option` is an `Option`. One round trip through a call read from an IDL costs 1,554 compute units. Into a program written with Anchor, a string, three integers and an option cost 2,821 through the generated call and 2,844 with the same bytes written by hand. [Fixture](../bench/anchor-idl/caller/src/lib.rs) · [Guide](WRITING_HOPPER_PROGRAMS.md#calling-a-program-written-with-anchor)
 
 ## What it costs
 

@@ -1126,28 +1126,103 @@ without one. Both IDL generations are read: the one Anchor 0.30 introduced,
 and the older one with `isMut` and `isSigner`, whose discriminators are
 derived from the instruction names.
 
-- Anchor encodes arguments with Borsh. For a value of fixed size that is
-  its little-endian bytes, and the call writes it: integers, `bool`,
-  `pubkey`, arrays of those.
-- A struct argument made of such values is one argument for each field,
-  named `<argument>_<field>`: `params: SwapParams { amount_in, limit }` is
-  `params_amount_in` and `params_limit`. An enum whose variants carry
-  nothing is its variant index, a `u8`.
-- A group of accounts is passed in place, each named `<group>_<account>`.
-- A string, a vector or an option has a length that depends on its value.
-  An instruction with one gets a call with its accounts and
-  `invoke_with_data(data)`. You encode the data, starting with
-  `gate::<NAME>_DISCRIMINATOR`, and the call refuses data that starts with
-  anything else:
+Anchor encodes arguments with Borsh, and the call writes what Borsh
+writes. Every argument of every instruction gets a field:
+
+| The IDL says | The call takes | What is written |
+| --- | --- | --- |
+| an integer, `bool`, `pubkey` | that type | its little-endian bytes |
+| an array, `f32`, `f64`, `u256` | `[u8; N]` | the bytes |
+| an enum whose variants carry nothing | `u8` | the variant's index |
+| `string` | `&str` | a four-byte count, then the text |
+| `bytes`, a `vec` of one-byte values | `&[u8]` | a four-byte count, then the bytes |
+| a `vec` of wider values of fixed size | `&[T]` | a four-byte count, then the elements |
+| an `option` of any of those | `Option<..>` | one byte, then the value when there is one |
+| a struct | a field for each of its fields | the fields in order |
+| anything else | `hopper::cpi::Encoded` | your bytes, as they are |
 
 ```rust
-let mut data = [0u8; 8 + 4 + MAX_LABEL];
-let end = 12 + text.len();
-data[..8].copy_from_slice(&gate::LABEL_LEN_DISCRIMINATOR);
-data[8..12].copy_from_slice(&(text.len() as u32).to_le_bytes());
-data[12..end].copy_from_slice(text);
-gate::cpi::LabelLen { lane }.invoke_with_data(&data[..end])
+hopper::declare_program!(bridge, "idl/weighbridge.json");
+
+// The Anchor program declares:
+// pub fn weigh(ctx, plate: String, loads: Vec<u32>, limit: Option<u32>) -> Result<u64>
+#[instruction(3)]
+pub fn weigh(
+    ctx: Ctx<Across>,
+    limit: Option<u32>,
+    plate: BoundedStr<'_, PLATE_MAX>,
+    loads: BoundedSlice<'_, WireU32, LOADS_MAX>,
+) -> Result<u64, ProgramError> {
+    let mut scratch = [0u8; bridge::WEIGH_DATA_LEN + PLATE_MAX + 4 * LOADS_MAX];
+    bridge::cpi::Weigh {
+        lane: ctx.accounts.lane.as_account(),
+        plate: plate.as_str(),
+        loads: loads.as_slice(),
+        limit,
+    }
+    .invoke_in(&mut scratch)
+}
 ```
+
+- Borsh sets no bound on a string or a vector. A call with one has
+  `invoke_in`, `invoke_signed_in`, `invoke_on_in` and `encode`, and you
+  size the buffer. `<NAME>_DATA_LEN` is what the data takes before the
+  text and the elements: the discriminator, the arguments of fixed size,
+  each count and each option tag. That constant plus the most you send is
+  always enough.
+- A call whose arguments are of fixed size, or options of fixed size, has
+  a longest length. `invoke()` keeps the buffer, as it does for a Hopper
+  program.
+- A Borsh option is one byte when the value is absent. A Hopper handler's
+  `Option<T>` keeps the value's width either way. You pass an `Option` to
+  both, and the call writes the one the called program reads.
+- The elements of a vector are a type of yours of the right size:
+  `WireU32` for a `Vec<u32>`, a `#[hopper::pod]` struct for a vector of
+  structs. Borsh writes a struct's fields in order with nothing between
+  them, which is what a pod struct of wire integers is in memory. Declare
+  the fields in the IDL's order.
+- A struct argument is one argument for each field, named
+  `<argument>_<field>`: `stop: Stop { town, km, toll }` is `stop_town`,
+  `stop_km` and `stop_toll`. An enum whose variants carry nothing is its
+  variant index, a `u8`. A struct of fixed size behind an option is not
+  taken apart. It is `Option<[u8; N]>`, the bytes of its fields.
+- A group of accounts is passed in place, each named `<group>_<account>`.
+- `Encoded` is for a type the call does not write: an enum whose variants
+  carry values, a vector of strings, an option of a struct that holds a
+  string, a generic type. You encode that one argument. The call writes
+  the discriminator and everything around it:
+
+```rust
+use hopper::cpi::Encoded;
+
+// enum Class { Car, Truck { axles: u8 }, Convoy(u16, String) }
+// A truck with five axles: the variant's index, then its field.
+bridge::cpi::Admit {
+    lane,
+    stop_town: "Northgate",
+    stop_km: 140,
+    stop_toll: None,
+    class: Encoded(&[1, 5]),
+    fee: 90,
+}
+.invoke_in(&mut scratch)?;
+```
+
+The wrapper keeps the two kinds of byte slice apart where you write the
+call. A `&[u8]` field is a `Vec<u8>`, and the call writes its count. An
+`Encoded` is sent with nothing added.
+
+`bench/anchor-idl` has both sides compiled. The weighbridge there is
+written with Anchor 1.2.0, and its IDL is the one Anchor builds for it. It
+answers each call with a number folded from what Anchor decoded, and
+`anchor_idl_sbf` checks that answer for strings, byte vectors, vectors of
+integers and of structs, options of each, a struct that holds a string and
+an encoded enum. `weigh` costs 2,821 CU for the whole instruction with a
+7-byte plate and three loads, and 2,844 with the same bytes written by
+hand. With a 12-byte plate and six loads it is 3,021 against 3,069. With
+nothing in either it is 2,299 against 2,284. The call copies the loads in
+one piece, and a copy of nothing still costs a call into the runtime, where
+the loop written by hand does not run.
 
 `<NAME>_DISCRIMINATOR` is generated for every instruction, of a Hopper
 manifest too.

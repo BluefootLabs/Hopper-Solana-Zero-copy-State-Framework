@@ -349,9 +349,13 @@ and in the call, where it was the raw tag and value bytes (`[u8; 9]` for an
 its discriminator.
 
 The file it reads can now be an Anchor IDL, so a program written with
-Anchor is called the same way. Instructions with fixed-size arguments get
-the typed call. One with a string, a vector or an option gets its accounts
-and `invoke_with_data`. Every instruction also gets a
+Anchor is called the same way. Every instruction gets a typed call that
+writes its arguments as Borsh does: a `string` is a `&str`, `bytes` and a
+`vec` are slices, an `option` is an `Option`. Borsh sets no bound on a
+string or a vector, so those calls take a buffer of yours through
+`invoke_in(&mut scratch)`. An argument of a type the call does not write,
+an enum whose variants carry values for one, is a `hopper::cpi::Encoded`
+holding the bytes you encoded for it. Every instruction also gets a
 `<NAME>_DISCRIMINATOR` constant.
 
 ### Compute limits

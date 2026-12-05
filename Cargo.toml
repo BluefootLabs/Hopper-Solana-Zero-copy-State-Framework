@@ -185,6 +185,9 @@ exclude = [
     # The Pinocchio router the route-leg measurement compares against: a
     # standalone crate with its own lockfile.
     "bench/route-legs/reference",
+    # A program written with Anchor, which the anchor-idl caller reaches
+    # through its IDL: a standalone crate with its own lockfile.
+    "bench/anchor-idl/reference",
 ]
 
 [lib]

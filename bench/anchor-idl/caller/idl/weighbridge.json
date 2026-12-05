@@ -1,0 +1,331 @@
+{
+  "address": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD",
+  "metadata": {
+    "name": "weighbridge",
+    "version": "0.0.0",
+    "spec": "0.1.0",
+    "description": "A program written with Anchor. The caller fixture reaches it through declare_program! and the IDL Anchor builds for it."
+  },
+  "instructions": [
+    {
+      "name": "adjust",
+      "docs": [
+        "Optional values of fixed size and nothing else that varies."
+      ],
+      "discriminator": [
+        70,
+        130,
+        148,
+        158,
+        151,
+        90,
+        117,
+        115
+      ],
+      "accounts": [
+        {
+          "name": "lane"
+        }
+      ],
+      "args": [
+        {
+          "name": "fee",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "keeper",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "window",
+          "type": {
+            "option": {
+              "defined": {
+                "name": "Window"
+              }
+            }
+          }
+        },
+        {
+          "name": "open",
+          "type": "bool"
+        }
+      ],
+      "returns": "u64"
+    },
+    {
+      "name": "admit",
+      "docs": [
+        "A struct that holds a string, an enum whose variants carry values,",
+        "and an integer after both."
+      ],
+      "discriminator": [
+        192,
+        169,
+        4,
+        138,
+        248,
+        90,
+        184,
+        47
+      ],
+      "accounts": [
+        {
+          "name": "lane"
+        }
+      ],
+      "args": [
+        {
+          "name": "stop",
+          "type": {
+            "defined": {
+              "name": "Stop"
+            }
+          }
+        },
+        {
+          "name": "class",
+          "type": {
+            "defined": {
+              "name": "Class"
+            }
+          }
+        },
+        {
+          "name": "fee",
+          "type": "u64"
+        }
+      ],
+      "returns": "u64"
+    },
+    {
+      "name": "declare",
+      "docs": [
+        "Bytes, an optional key, an optional string and an optional vector."
+      ],
+      "discriminator": [
+        255,
+        117,
+        104,
+        245,
+        147,
+        158,
+        160,
+        131
+      ],
+      "accounts": [
+        {
+          "name": "lane"
+        }
+      ],
+      "args": [
+        {
+          "name": "cargo",
+          "type": "bytes"
+        },
+        {
+          "name": "consignee",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "note",
+          "type": {
+            "option": "string"
+          }
+        },
+        {
+          "name": "hazards",
+          "type": {
+            "option": {
+              "vec": "u16"
+            }
+          }
+        }
+      ],
+      "returns": "u64"
+    },
+    {
+      "name": "inspect",
+      "docs": [
+        "A vector of structs, then two values of fixed size after it."
+      ],
+      "discriminator": [
+        192,
+        136,
+        142,
+        164,
+        69,
+        6,
+        243,
+        119
+      ],
+      "accounts": [
+        {
+          "name": "lane"
+        }
+      ],
+      "args": [
+        {
+          "name": "seals",
+          "type": {
+            "vec": {
+              "defined": {
+                "name": "Seal"
+              }
+            }
+          }
+        },
+        {
+          "name": "inspector",
+          "type": "pubkey"
+        },
+        {
+          "name": "passed",
+          "type": "bool"
+        }
+      ],
+      "returns": "u64"
+    },
+    {
+      "name": "weigh",
+      "docs": [
+        "A string, a vector of integers and an optional integer."
+      ],
+      "discriminator": [
+        231,
+        96,
+        240,
+        107,
+        1,
+        19,
+        253,
+        77
+      ],
+      "accounts": [
+        {
+          "name": "lane"
+        }
+      ],
+      "args": [
+        {
+          "name": "plate",
+          "type": "string"
+        },
+        {
+          "name": "loads",
+          "type": {
+            "vec": "u32"
+          }
+        },
+        {
+          "name": "limit",
+          "type": {
+            "option": "u32"
+          }
+        }
+      ],
+      "returns": "u64"
+    }
+  ],
+  "types": [
+    {
+      "name": "Class",
+      "docs": [
+        "What kind of vehicle is at the gate."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Car"
+          },
+          {
+            "name": "Truck",
+            "fields": [
+              {
+                "name": "axles",
+                "type": "u8"
+              }
+            ]
+          },
+          {
+            "name": "Convoy",
+            "fields": [
+              "u16",
+              "string"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Seal",
+      "docs": [
+        "One seal on a load."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "intact",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Stop",
+      "docs": [
+        "Where a vehicle stops next."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "town",
+            "type": "string"
+          },
+          {
+            "name": "km",
+            "type": "u32"
+          },
+          {
+            "name": "toll",
+            "type": {
+              "option": "u64"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Window",
+      "docs": [
+        "The hours the bridge is open: a start time and a length."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "from",
+            "type": "i64"
+          },
+          {
+            "name": "hours",
+            "type": "u16"
+          }
+        ]
+      }
+    }
+  ]
+}
