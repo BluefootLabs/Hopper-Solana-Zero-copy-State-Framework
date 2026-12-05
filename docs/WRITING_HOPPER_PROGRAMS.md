@@ -238,6 +238,7 @@ InitAccount<'info, T>
 Signer<'info>
 Program<'info, P>
 UncheckedAccount
+OneOf<Choice<'info>>
 ```
 
 Keep handlers boring: validate authority, load typed state, mutate, return.
@@ -286,6 +287,184 @@ Optional roles are checked only when present. This includes whole-account
 A composite with no unresolved cross-group pairs emits no cross-group
 alias comparisons. The existing single-level composite restriction
 still applies; this does not make nested composite containers embeddable.
+
+## Rules Between Accounts
+
+`has_one = keeper` says a field of the layout holds another account's
+address. Anything else is a `constraint`:
+
+```rust
+#[derive(Accounts)]
+#[instruction(toll: u64)]
+pub struct Pass<'info> {
+    pub keeper: Signer<'info>,
+
+    #[account(
+        mut,
+        constraint = purse.lamports() >= toll @ CanalError::CannotPayTheToll,
+        constraint = purse.address() != &till.load::<Till>()?.keeper @ CanalError::TheKeeperPays,
+    )]
+    pub purse: UncheckedAccount<'info>,
+
+    pub till: StateMut<'info, Till>,
+}
+```
+
+The expression is Rust and has to come out `true`. A field name in it is
+that account: the field the rule is written on or any other field of the
+context, declared before it or after. It is the account as the runtime
+passed it, before any wrapper, so it answers `address()`, `lamports()`,
+`owned_by(..)` and `is_signer()` whatever the field's type. A layout is
+read through it with `load::<T>()?`, and the borrow ends with the
+expression. An instruction argument goes by its own name.
+
+The rules run when the context binds, in the order they are written, after
+the field's other checks. `@ Error` names what a broken rule returns.
+Without it the error is `Custom(0xC000 | n)`, where `n` is the field's
+place in the context.
+
+A seed list reads names the same way. In both, a name after a `.` is a
+member of something else and is left alone: `.keeper` above is the till's
+field, not the `keeper` account.
+
+## One Slot, Several Account Types
+
+A context field has one type. Most of the time that is right. Sometimes the
+instruction is the same whichever account shows up: a delivery into either
+of two store layouts, an approval that is a wallet's signature or an account
+the program owns, a position that is open or not created yet. With fixed
+types you ship one instruction per pairing, or you declare the field
+`UncheckedAccount` and sort it out in the handler.
+
+`OneOf` lets the field say it. Write an enum whose variants each hold one
+account wrapper, and type the field with it:
+
+```rust
+/// Where a delivery goes.
+#[derive(OneOf)]
+pub enum Store<'info> {
+    Silo(StateMut<'info, Silo>),
+    Loft(StateMut<'info, Loft>),
+}
+
+/// Who lets a delivery in.
+#[derive(OneOf)]
+pub enum Approval<'info> {
+    /// The keeper's own wallet. It signs.
+    Warden(Signer<'info>),
+    /// The growers' council, an account of this program.
+    Council(State<'info, Council>),
+}
+
+#[derive(Accounts)]
+pub struct Deliver<'info> {
+    pub approval: OneOf<Approval<'info>>,
+
+    #[account(mut)]
+    pub store: OneOf<Store<'info>>,
+}
+
+#[instruction(0)]
+pub fn deliver(ctx: Ctx<Deliver>, sacks: u64) -> ProgramResult {
+    let approved_by = ctx.accounts.approval.address();
+    match &mut ctx.accounts.store {
+        Store::Silo(silo) => {
+            require_keys_eq!(silo.keeper, *approved_by, ProgramError::IncorrectAuthority);
+            silo.sacks.checked_add_assign(sacks)
+        }
+        Store::Loft(loft) => {
+            require_keys_eq!(loft.keeper, *approved_by, ProgramError::IncorrectAuthority);
+            loft.deliveries.checked_add_assign(1)?;
+            loft.sacks.checked_add_assign(sacks)
+        }
+    }
+}
+```
+
+One instruction takes all four pairings. The handler gets the wrapper each
+variant names: a `StateMut` it writes through, a `Signer`, a held `State`.
+`address()` and `account()` work on the choice without a match.
+
+A variant is the wrapper a field of that type would be, and it makes the
+checks that field would make. The variants do not have to be layouts of one
+program, or layouts at all. `Signer`, `SystemAccount`, `UncheckedAccount`,
+`Account`, `State`, `StateMut`, `InterfaceAccount`, `ExternalAccount`,
+`Program` and `Interface` can each be one. So the role of the slot varies,
+not just the bytes behind it. An enum holds up to 16 variants.
+
+How the account is sorted:
+
+- The variants are tried in the order they are written. The first one that
+  admits the account binds.
+- What admits an account is what it is: its owner and header for a layout,
+  the signer flag for a `Signer`, the System program as owner for a
+  `SystemAccount`. A `StateMut` also wants the account writable and not
+  borrowed.
+- Once a variant admits the account, its layout's `#[check]` rules decide.
+  A council with two seats is refused with the council's own error. It is
+  not passed on to the next variant.
+- When no variant admits the account, the error is the last variant's.
+- An account that is already borrowed is refused. It is never taken for a
+  miss.
+
+The program decides the variant. The caller cannot pick one: a loft passed
+where the caller says silo binds as the loft it is.
+
+Two mistakes are compile errors. `UncheckedAccount` admits every account, so
+a variant after it could never bind, and it has to be last. And a choice
+with a `StateMut` variant has to sit on a field declared `#[account(mut)]`.
+
+The caller's side knows the variants too. The derive writes a key enum
+beside each choice, and the keys struct takes it:
+
+```rust
+let delivery = ix::deliver(
+    &program_id,
+    DeliverKeys {
+        approval: ApprovalKey::Warden(wallet),
+        store: StoreKey::Silo(silo),
+    },
+    12,
+);
+```
+
+`ApprovalKey::Warden` marks the account a signer and `ApprovalKey::Council`
+does not, so the flag is right without the caller thinking about it.
+
+The field takes what holds for every variant: `mut`, `signer`, `address`,
+`constraint`, and `seeds` with `bump` or `bump = <expression>`. A constraint
+reads the account, not the variant: `slip.lamports() > 0`. The field can be
+optional. What is written for one account type is refused on it with a
+message that says why: `init`, `init_if_needed`, `zero`, `close`, `realloc`,
+`sweep`, a migration, `has_one`, `owner`, `seeds::stored`, `dup`, segment
+lists and the token constraints. Do those in the handler, in the variant
+they belong to. A context with a choice field cannot be embedded in a
+composite context yet.
+
+Two things to know:
+
+- A `SystemAccount` variant admits any account the System program owns. That
+  is a wallet as well as an account nobody has created.
+- The IDL and the clients generated from it carry one account entry per
+  field, with the flags the field declares. A variant that signs is not in
+  them, so a TypeScript or Kotlin caller sets that signer flag itself. The
+  Rust keys get it right.
+
+The choice works by hand as well. `Store::choose(account, program_id)` binds
+any account the handler has, and `Store::admit` makes the checks without
+binding.
+
+What it costs, on the granary in
+[`bench/one-of`](../bench/one-of/README.md): a wallet delivering to its silo
+is 138 compute units through the two choices, 82 with both types fixed and
+123 sorted out by hand on `UncheckedAccount`. The council delivering to its
+loft is 191, 125 and 165. That fixture builds a library next to the program,
+which costs every form its link-time optimization. Built as a program alone
+the same rows are 99, 81 and 90, and 150, 115 and 129. The hand-written form
+is the cheapest way to take either account in every row. It holds nothing
+and reads one discriminator byte. The choice keeps each account bound as its
+wrapper, enforces the layout's rules for you and gives the caller typed
+keys.
 
 ## Seeds On The Account
 

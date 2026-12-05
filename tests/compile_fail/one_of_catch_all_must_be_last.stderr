@@ -1,0 +1,13 @@
+error[E0080]: evaluation panicked: `Sighting::Other` admits every account, so no variant after it could bind: move it to the end
+  --> tests/compile_fail/one_of_catch_all_must_be_last.rs:15:10
+   |
+15 | #[derive(OneOf)]
+   |          ^^^^^ evaluation of `<Sighting<'_> as hopper::prelude::AccountChoice<'_>>::WRITES` failed here
+
+note: erroneous constant encountered
+  --> tests/compile_fail/one_of_catch_all_must_be_last.rs:15:10
+   |
+15 | #[derive(OneOf)]
+   |          ^^^^^
+   |
+   = note: this note originates in the derive macro `OneOf` (in Nightly builds, run with -Z macro-backtrace for more info)

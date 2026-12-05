@@ -8,8 +8,8 @@
 //! `find_<field>` function that evaluates the context's own seed list.
 
 use super::{
-    classify_wrapper, composite_spec_ty, option_inner_type, token_creation, AccountAttr,
-    ContextField, InstructionArgDecl, SyntheticFieldRole, TokenCreation, WrapperKind,
+    classify_wrapper, composite_spec_ty, field_choice, option_inner_type, token_creation,
+    AccountAttr, ContextField, InstructionArgDecl, SyntheticFieldRole, TokenCreation, WrapperKind,
 };
 use proc_macro2::{TokenStream, TokenTree};
 use quote::{format_ident, quote};
@@ -59,6 +59,19 @@ fn composite_keys_ty(ty: &Type) -> Result<TokenStream> {
             "composite context type must be a named path",
         )),
     }
+}
+
+/// `Authority<'info>` to `AuthorityKey`, module path kept: the caller's side
+/// of a choice, which `#[derive(OneOf)]` writes next to the enum.
+fn choice_key_ty(choice: &Type) -> Option<TokenStream> {
+    let Type::Path(TypePath { qself: None, path }) = choice else {
+        return None;
+    };
+    let mut path = path.clone();
+    let last = path.segments.last_mut()?;
+    last.ident = format_ident!("{}Key", last.ident);
+    last.arguments = PathArguments::None;
+    Some(quote! { #path })
 }
 
 /// `P` of a required `Program<'info, P>` field with nothing that overrides
@@ -407,6 +420,45 @@ pub(super) fn generate(
             (false, true) => "Written.",
             (false, false) => "Read.",
         };
+        // A choice: the caller names the variant it passes, and a variant
+        // that signs adds the signer flag to what the field declares.
+        if let Some(key_ty) = field_choice(&cf.ty).as_ref().and_then(choice_key_ty) {
+            if option_inner_type(&cf.ty).is_some() {
+                let doc = format!(
+                    "{asks} The variant passed and its address; a variant that signs is marked                      a signer. `None` leaves the account out: its place takes the program's                      own id."
+                );
+                declarations.push(quote! {
+                    #[doc = #doc]
+                    pub #field: ::core::option::Option<#key_ty>
+                });
+                metas.push(quote! {
+                    out[#offset] = match &self.#field {
+                        ::core::option::Option::Some(key) => {
+                            ::hopper::__runtime::choice_meta(key, #signer, #writable)
+                        }
+                        ::core::option::Option::None => {
+                            ::hopper::__runtime::ix::Meta::readonly(*program_id)
+                        }
+                    };
+                });
+            } else {
+                let doc = format!(
+                    "{asks} The variant passed and its address; a variant that signs is marked                      a signer."
+                );
+                declarations.push(quote! {
+                    #[doc = #doc]
+                    pub #field: #key_ty
+                });
+                metas.push(quote! {
+                    out[#offset] =
+                        ::hopper::__runtime::choice_meta(&self.#field, #signer, #writable);
+                });
+            }
+            if let Some(finder) = finder(cf, fields, arguments) {
+                finders.push(finder);
+            }
+            continue;
+        }
         if option_inner_type(&cf.ty).is_some() {
             let doc = format!(
                 "{asks} `None` leaves the account out: its place takes the program's own id."

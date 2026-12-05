@@ -109,6 +109,16 @@ fn compile_fail_stored_seeds() {
 }
 
 #[test]
+fn compile_fail_one_of() {
+    install_sol_callback_check_cfg();
+    let t = trybuild::TestCases::new();
+    t.compile_fail("tests/compile_fail/one_of_writing_variant_needs_mut.rs");
+    t.compile_fail("tests/compile_fail/one_of_catch_all_must_be_last.rs");
+    t.compile_fail("tests/compile_fail/one_of_field_is_not_created.rs");
+    t.compile_fail("tests/compile_fail/one_of_variant_holds_one_wrapper.rs");
+}
+
+#[test]
 fn compile_fail_dynamic_tails() {
     install_sol_callback_check_cfg();
     let t = trybuild::TestCases::new();

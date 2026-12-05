@@ -148,7 +148,7 @@ The two programs are measured side by side in
 | `Account<'info, T>` | `StateMut<'info, T>` held for the handler, `State<'info, T>` read only, or `Account<'info, T>` borrowed per use with `get()` and `get_mut()` |
 | `#[account(init, payer, space, seeds, bump)]` | `#[account(init, payer, seeds, bump)]`, created when the context binds |
 | `ctx.bumps.counter` | `ctx.bumps.counter` |
-| `has_one`, `constraint = expr @ Err` | the same |
+| `has_one`, `constraint = expr @ Err` | the same. A field name in a constraint is the account: `vault.lamports()`, and `vault.load::<Vault>()?.cap` for a field of its layout |
 | `require!`, `#[error_code]` with `#[msg("..")]` | `require!`, `#[hopper::error_code]` with `#[msg("..")]` |
 | `#[event]` | `#[hopper::event]` |
 | The IDL | The manifest, with an Anchor IDL projection and generated clients |

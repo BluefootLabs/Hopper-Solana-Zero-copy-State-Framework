@@ -789,21 +789,44 @@ pub fn expand_for_derive(item: TokenStream) -> Result<TokenStream> {
 /// expression name a sibling account the Anchor way (`vault.address()`,
 /// `config.load::<T>()?.bump`) instead of hand-writing `ctx.account(i)`.
 /// Each hit is returned once as `(ident, field_index)`.
+///
+/// A name is the account only where it stands as a value. After `.` it is
+/// a member of something else (`vault.load::<Vault>()?.authority` next to a
+/// field called `authority`), and on either side of `::` it is part of a
+/// path. Neither is bound: the binding would shadow nothing and be unused.
 fn collect_field_refs(
     tokens: TokenStream,
     ctx_fields: &[ContextField],
     out: &mut Vec<(Ident, usize)>,
 ) {
-    for tt in tokens {
+    use proc_macro2::TokenTree;
+
+    let tokens: Vec<TokenTree> = tokens.into_iter().collect();
+    let punct = |at: Option<usize>, ch: char| {
+        matches!(
+            at.and_then(|at| tokens.get(at)),
+            Some(TokenTree::Punct(p)) if p.as_char() == ch
+        )
+    };
+    for (at, tt) in tokens.iter().enumerate() {
         match tt {
-            proc_macro2::TokenTree::Ident(id) => {
-                if let Some(cf) = ctx_fields.iter().find(|c| c.name == id) {
-                    if !out.iter().any(|(name, _)| *name == id) {
+            TokenTree::Ident(id) => {
+                let one_back = at.checked_sub(1);
+                let two_back = at.checked_sub(2);
+                // `a.name`, and not the end of a range (`..name`).
+                let member = punct(one_back, '.') && !punct(two_back, '.');
+                let in_path = (punct(one_back, ':') && punct(two_back, ':'))
+                    || (punct(Some(at + 1), ':') && punct(Some(at + 2), ':'));
+                if member || in_path {
+                    continue;
+                }
+                if let Some(cf) = ctx_fields.iter().find(|c| c.name == *id) {
+                    if !out.iter().any(|(name, _)| name == id) {
                         out.push((id.clone(), cf.index));
                     }
                 }
             }
-            proc_macro2::TokenTree::Group(g) => {
+            TokenTree::Group(g) => {
                 collect_field_refs(g.stream(), ctx_fields, out);
             }
             _ => {}
@@ -967,6 +990,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             validate_wildcard_seeds(&field_name, &attr)?;
             validate_account_attr(&field_name, &attr)?;
             validate_optional_field(&field_name, &field_ty, &attr)?;
+            validate_one_of_field(&field_name, &field_ty, &attr)?;
             validate_migrate_field(&field_name, &field_ty, &attr)?;
             if (!attr.mut_segments.is_empty()
                 || !attr.read_segments.is_empty()
@@ -1143,6 +1167,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     let accounts_field_decl = accounts_binding.field_decl;
     let accounts_init_stmt = accounts_binding.init_stmt;
     let accounts_bound_field = accounts_binding.bound_field;
+    // Whether the bound context carries the typed accounts: every declared
+    // field a wrapper. A choice field binds its variant there.
+    let binds_typed_accounts = !accounts_init_stmt.is_empty();
 
     // ── Flattened slot offsets (composite / nested contexts) ──────────
     //
@@ -1610,6 +1637,10 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     let mut bump_entries: Vec<(Ident, TokenStream)> = Vec::new();
     let mut fused_bump_fields: Vec<Ident> = Vec::new();
     let mut optional_bump_fields: Vec<Ident> = Vec::new();
+    // Whether `bind()` leaves some choice field's variants to the
+    // construction of the typed accounts. It then has to run its own
+    // sequence of validators, not the standalone `validate()`.
+    let mut binds_a_choice = false;
     // Composite (nested) fields, collected in declaration order. Each is
     // lowered into: (1) an inner-context validation delegation at its
     // flattened offset (pushed into `validation_stmts` / `bind_validation_stmts`
@@ -1905,8 +1936,24 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 (true, false) => "signer",
                 _ => "mut",
             }));
-            field_checks.push(quote! {
-                ctx.account(#slot)?.expect_signer_writable(#needs_signer, #needs_writable)?;
+            field_checks.push(match &wrapper {
+                // A variant that writes tests the writable flag itself, in
+                // the compare that also finds the account unborrowed. The
+                // enum knows whether every variant does, and then the field
+                // makes no second test.
+                Some(WrapperKind::OneOf { choice }) => {
+                    let choice = with_inferred_lifetimes(quote!(#choice));
+                    quote! {
+                        ::hopper::__runtime::check_choice_flags::<
+                            #choice,
+                            #needs_signer,
+                            #needs_writable,
+                        >(ctx.account(#slot)?)?;
+                    }
+                }
+                _ => quote! {
+                    ctx.account(#slot)?.expect_signer_writable(#needs_signer, #needs_writable)?;
+                },
             });
             if needs_signer {
                 check_descriptions.push(format!(
@@ -2005,7 +2052,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             | Some(WrapperKind::InterfaceAccount { .. })
             | Some(WrapperKind::ExternalAccount { .. })
             | Some(WrapperKind::UncheckedAccount)
-            | Some(WrapperKind::SystemAccount) => (false, None),
+            | Some(WrapperKind::SystemAccount)
+            | Some(WrapperKind::OneOf { .. }) => (false, None),
             // Unreachable: `wrapper` classifies `effective_ty`, which is
             // already the unwrapped inner type for `Option<..>` fields.
             Some(WrapperKind::Optional { .. }) => (false, None),
@@ -2272,6 +2320,44 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     idx, field_name
                 ));
             }
+        }
+        // A choice: some variant of the enum has to admit the account.
+        // `choice_admit_at` is where the check sits among this field's, so
+        // `bind()` can leave it out when it binds the variant itself.
+        let mut choice_admit_at: Option<usize> = None;
+        if let Some(WrapperKind::OneOf { choice }) = &wrapper {
+            let choice = with_inferred_lifetimes(quote!(#choice));
+            // The instruction's write set, its keys and its alias checks
+            // are written from what the field declares, before any variant
+            // is known. So a variant that writes needs the field declared
+            // writable, and that is settled when the program compiles.
+            let needs_mut = format!(
+                "`{}` binds as one of the account types `{}` declares, and one of them takes \
+                 the account for writing (a `StateMut` variant): declare the field \
+                 `#[account(mut)]`",
+                field_name,
+                quote!(#choice).to_string().replace(' ', "")
+            );
+            choice_admit_at = Some(field_checks.len());
+            field_checks.push(mark(CHOICE_RULE));
+            field_checks.push(quote! {
+                const _: () = ::core::assert!(
+                    !<#choice as ::hopper::__runtime::AccountChoice<'_>>::WRITES
+                        || #needs_writable,
+                    #needs_mut
+                );
+                <#choice as ::hopper::__runtime::AccountChoice<'_>>::admit(
+                    ctx.account(#slot)?,
+                    ctx.program_id(),
+                )?;
+            });
+            check_descriptions.push(format!(
+                "accounts[{}] ({}) must be one of the account types `{}` declares, tried in \
+                 the order written",
+                idx,
+                field_name,
+                quote!(#choice).to_string().replace(' ', "")
+            ));
         }
         // The alias plan drops a comparison between two roles only when
         // each runs the exact header check. It decides that from the field
@@ -3135,9 +3221,12 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     quote! { ::hopper::__runtime::ProgramError::Custom(0xc0_00 | (#idx as u32)) }
                 }
             };
+            // The expression names accounts the way a seed list does: a
+            // field of the context is that account, as a `&AccountView`.
+            let named = sibling_binds(&[quote! { #expr }], &quote! { ctx });
             field_checks.push(mark(&format!("constraint #{}", i)));
             field_checks.push(quote! {
-                if !({ #expr }) {
+                if !({ #named #expr }) {
                     return ::core::result::Result::Err(#constraint_err);
                 }
             });
@@ -3867,13 +3956,11 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         //
         // Static write and lamport policy entries stay outside the gate.
         // An optional PDA returns its verified bump only when present.
-        let mut field_checks = name_checks(field_checks);
-        if is_optional && !field_checks.is_empty() {
-            let gated = ::core::mem::take(&mut field_checks);
-            // A slot that is not passed at all (a trailing optional an
-            // older client omitted) is absent too: the count check above
-            // only demanded the required prefix.
-            let gate = if fuse_bump {
+        // A slot that is not passed at all (a trailing optional an older
+        // client omitted) is absent too: the count check above only
+        // demanded the required prefix.
+        let gate_absent = |gated: Vec<TokenStream>| -> TokenStream {
+            if fuse_bump {
                 quote! {
                     let __hopper_validated_bump = match ctx.account(#slot) {
                         ::core::result::Result::Ok(__hopper_optional)
@@ -3896,7 +3983,29 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         _ => {}
                     }
                 }
-            };
+            }
+        };
+        // A choice field of a context that builds the typed accounts binds
+        // its variant there, and trying the variants is how it binds. So
+        // `bind()` runs this field's other checks here and leaves the
+        // choice to the construction: the variants are tried once.
+        let before_choice: Option<Vec<TokenStream>> = match choice_admit_at {
+            Some(at) if binds_typed_accounts => {
+                let mut rest = field_checks.clone();
+                rest.drain(at..at + 2);
+                let rest = name_checks(rest);
+                Some(if is_optional && !rest.is_empty() {
+                    vec![gate_absent(rest)]
+                } else {
+                    rest
+                })
+            }
+            _ => None,
+        };
+        let mut field_checks = name_checks(field_checks);
+        if is_optional && !field_checks.is_empty() {
+            let gated = ::core::mem::take(&mut field_checks);
+            let gate = gate_absent(gated);
             field_checks.push(gate);
             check_descriptions.insert(
                 desc_start,
@@ -4015,6 +4124,48 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                             ctx.program_id(),
                         )?;
                 });
+            } else if let Some(before_choice) = before_choice {
+                binds_a_choice = true;
+                let before_choice_fn =
+                    format_ident!("__hopper_validate_{}_before_choice", field_name);
+                if fuse_bump {
+                    per_field_validators.push(quote! {
+                        #[inline(always)]
+                        fn #before_choice_fn<const __HOPPER_BASE: usize>(
+                            ctx: &::hopper::prelude::Context<'_>
+                            #arg_param_fragment
+                        ) -> ::core::result::Result<#bump_ty, ::hopper::__runtime::ProgramError> {
+                            ::hopper::__runtime::__hopper_field_validation!(
+                                ctx.program_id(), stringify!(#name), stringify!(#field_name), #slot,
+                                {
+                                    #arg_use_stmt
+                                    #(#before_choice)*
+                                    Ok(__hopper_validated_bump)
+                                }
+                            )
+                        }
+                    });
+                    bind_validation_stmts.push(quote! {
+                        let #bound_bump: #bump_ty =
+                            Self::#before_choice_fn::<#hopper_base>(ctx #arg_name_fragment)?;
+                    });
+                } else if !before_choice.is_empty() {
+                    per_field_validators.push(quote! {
+                        #[inline(always)]
+                        fn #before_choice_fn<const __HOPPER_BASE: usize>(
+                            ctx: &::hopper::prelude::Context<'_>
+                            #arg_param_fragment
+                        ) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
+                            ::hopper::__runtime::__hopper_field_validation!(
+                                ctx.program_id(), stringify!(#name), stringify!(#field_name), #slot,
+                                { #arg_use_stmt #(#before_choice)* Ok(()) }
+                            )
+                        }
+                    });
+                    bind_validation_stmts.push(quote! {
+                        Self::#before_choice_fn::<#hopper_base>(ctx #arg_name_fragment)?;
+                    });
+                }
             } else if fuse_bump {
                 bind_validation_stmts.push(quote! {
                     let #bound_bump: #bump_ty = Self::#fused_validate_fn::<#hopper_base>(ctx #arg_name_fragment)?;
@@ -6040,7 +6191,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         .iter()
         .any(|cf| cf.synthetic == Some(SyntheticFieldRole::EventAuthority));
     let has_fused_validation =
-        has_event_authority || !fused_bump_fields.is_empty() || has_composite;
+        has_event_authority || !fused_bump_fields.is_empty() || has_composite || binds_a_choice;
     let bind_validate_fragment: TokenStream = if has_fused_validation {
         quote! {
             ctx.require_accounts(Self::REQUIRED_ACCOUNT_COUNT)?;
@@ -7468,8 +7619,16 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         .iter()
         .any(|cf| !cf.attr.composite && field_hold(&cf.ty) == Some(Hold::Exclusive));
     let closes_held = !held_close_stmts.is_empty();
+    // A choice field binds its variant when the typed accounts are built.
+    // An outer composite bind builds an inner context's accounts on each
+    // access, so the choice would be made again each time, and any hold
+    // its variant takes would come and go with the view.
+    let has_choice_field = ctx_fields
+        .iter()
+        .any(|cf| !cf.attr.composite && field_choice(&cf.ty).is_some());
     let embeddable = !has_composite
         && !has_held_field
+        && !has_choice_field
         && !has_instruction_args
         && !context_options.strict_writes
         && context_options.lamports.is_none()
@@ -7527,7 +7686,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
              `#[instruction(...)]` args, no `strict_writes` / `lamports(...)` / `emit_touch_map` \
              / `event_cpi` options, no `init` / `init_if_needed` / `zero` / `close` / `realloc` \
              / `sweep` / `migrate` (or Metaplex-CPI) lifecycle, no `State<..>` / `StateMut<..>` \
-             field, and no nested `#[composite]` \
+             / `OneOf<..>` field, and no nested `#[composite]` \
              field of its own. Flatten it into the outer context, or split it into a separate \
              instruction.",
             field_name, inner_str
@@ -9937,7 +10096,8 @@ fn reject_reference_wrapped_account(field_name: &Ident, ty: &Type) -> Result<()>
         WrapperKind::Signer
         | WrapperKind::Program
         | WrapperKind::UncheckedAccount
-        | WrapperKind::SystemAccount => Err(syn::Error::new_spanned(
+        | WrapperKind::SystemAccount
+        | WrapperKind::OneOf { .. } => Err(syn::Error::new_spanned(
             ty,
             "Hopper account wrappers are value role wrappers; remove `&` or `&mut` from this field type and put mutability in `#[account(...)]` attributes.",
         )),
@@ -9966,6 +10126,7 @@ fn skips_layout_validation(ty: &Type) -> bool {
                         | "Interface"
                         | "InterfaceAccount"
                         | "ExternalAccount"
+                        | "OneOf"
                 )
             })
             .unwrap_or(false),
@@ -10016,6 +10177,9 @@ enum WrapperKind {
     /// `ExternalAccount<'info, T>`. emit adapter validation without Hopper
     /// header validation.
     ExternalAccount { inner: Type },
+    /// `OneOf<C>`, where `C` is an enum with `#[derive(OneOf)]`. The slot
+    /// binds as the first of `C`'s variants that admits the account.
+    OneOf { choice: Type },
     /// `Option<W>` where `W` is a supported wrapper. Anchor's
     /// optional-account convention (Anchor ≥ 0.26): an ABSENT optional
     /// is passed as the executing program's own id in that slot. Bind
@@ -10061,6 +10225,19 @@ fn classify_wrapper(ty: &Type) -> Option<WrapperKind> {
         }
         "UncheckedAccount" => Some(WrapperKind::UncheckedAccount),
         "SystemAccount" => Some(WrapperKind::SystemAccount),
+        "OneOf" => {
+            let syn::PathArguments::AngleBracketed(args) = &segment.arguments else {
+                return None;
+            };
+            let choice = args.args.iter().find_map(|arg| {
+                if let syn::GenericArgument::Type(ty) = arg {
+                    Some(ty.clone())
+                } else {
+                    None
+                }
+            })?;
+            Some(WrapperKind::OneOf { choice })
+        }
         "Account" | "State" | "StateMut" | "InitAccount" | "InterfaceAccount"
         | "ExternalAccount" => {
             // Pull out the generic `T` arg. `Account<'info, T>` has
@@ -10390,6 +10567,165 @@ fn validate_optional_field(field_name: &Ident, ty: &Type, attr: &AccountAttr) ->
     Ok(())
 }
 
+/// The name a choice field's own check is logged under.
+const CHOICE_RULE: &str = "one of the declared account types";
+
+/// The choice a `OneOf<C>` field names, looking through `Option<..>`.
+fn field_choice(ty: &Type) -> Option<Type> {
+    match classify_wrapper(option_inner_type(ty).unwrap_or(ty)) {
+        Some(WrapperKind::OneOf { choice }) => Some(choice),
+        _ => None,
+    }
+}
+
+/// `tokens` with every named lifetime written `'_`. A generated validator
+/// has no `'info` in scope, so the choice is named with the lifetime left
+/// for the compiler to find.
+fn with_inferred_lifetimes(tokens: TokenStream) -> TokenStream {
+    let mut out = Vec::new();
+    let mut after_tick = false;
+    for token in tokens {
+        match token {
+            proc_macro2::TokenTree::Ident(ident) if after_tick && ident != "static" => {
+                out.push(proc_macro2::TokenTree::Ident(proc_macro2::Ident::new(
+                    "_",
+                    ident.span(),
+                )));
+                after_tick = false;
+            }
+            proc_macro2::TokenTree::Group(group) => {
+                let mut inner = proc_macro2::Group::new(
+                    group.delimiter(),
+                    with_inferred_lifetimes(group.stream()),
+                );
+                inner.set_span(group.span());
+                out.push(proc_macro2::TokenTree::Group(inner));
+                after_tick = false;
+            }
+            proc_macro2::TokenTree::Punct(punct) => {
+                after_tick = punct.as_char() == '\'';
+                out.push(proc_macro2::TokenTree::Punct(punct));
+            }
+            other => {
+                after_tick = false;
+                out.push(other);
+            }
+        }
+    }
+    out.into_iter().collect()
+}
+
+/// What a `OneOf<C>` field may declare.
+///
+/// Which variant the slot binds as is decided when the context binds, so
+/// the field can declare only what holds for every variant: `mut`,
+/// `signer`, an `address`, the seeds its address derives from, `executable`,
+/// `rent_exempt` and `constraint`. Anything the derive writes from one
+/// layout is refused here by name: the handler does it in the variant it
+/// belongs to, where the layout is known.
+fn validate_one_of_field(field_name: &Ident, ty: &Type, attr: &AccountAttr) -> Result<()> {
+    let Some(choice) = field_choice(ty) else {
+        return Ok(());
+    };
+    let named = match &choice {
+        Type::Path(TypePath { qself: None, path }) => path.segments.last().is_some_and(|last| {
+            matches!(
+                &last.arguments,
+                syn::PathArguments::AngleBracketed(args)
+                    if args.args.len() == 1
+                        && matches!(args.args[0], syn::GenericArgument::Lifetime(_))
+            )
+        }),
+        _ => false,
+    };
+    if !named {
+        return Err(syn::Error::new_spanned(
+            &choice,
+            format!(
+                "`{field_name}`: `OneOf<..>` names an enum with `#[derive(OneOf)]` and the \
+                 context's lifetime, as in `OneOf<Authority<'info>>`"
+            ),
+        ));
+    }
+    let token_family = attr.token_mint.is_some()
+        || attr.token_authority.is_some()
+        || attr.token_token_program.is_some()
+        || attr.mint_authority.is_some()
+        || attr.mint_decimals.is_some()
+        || attr.mint_freeze_authority.is_some()
+        || attr.mint_token_program.is_some()
+        || attr.associated_token_mint.is_some()
+        || attr.associated_token_authority.is_some()
+        || attr.associated_token_token_program.is_some()
+        || !declared_extensions(attr).is_empty()
+        || metadata_cpi_helper_declared(attr)
+        || master_edition_cpi_helper_declared(attr);
+    let refused: Option<(&str, &str)> = if attr.init || attr.init_if_needed || attr.zero {
+        Some((
+            "`init`, `init_if_needed` and `zero`",
+            "an account that is still to be created is none of the variants yet",
+        ))
+    } else if attr.close.is_some() || attr.realloc.is_some() || attr.sweep.is_some() {
+        Some((
+            "`close`, `realloc` and `sweep`",
+            "each is written for one account type",
+        ))
+    } else if attr.migrate.is_some() || attr.epoch_migrate {
+        Some(("a migration", "it names the one layout it rewrites"))
+    } else if attr.stored_seeds || matches!(attr.bump, Some(BumpSpec::StoredField)) {
+        Some((
+            "`seeds::stored` and `bump = stored`",
+            "both read what one layout keeps. Write `bump` to search for the canonical bump, or \
+             `bump = <expression>` to supply it",
+        ))
+    } else if !attr.has_one.is_empty() {
+        Some(("`has_one`", "it reads a field of one layout"))
+    } else if attr.owner.is_some() || !attr.owner_any.is_empty() {
+        Some((
+            "`owner` and `owner_any`",
+            "each variant already says which program owns its account",
+        ))
+    } else if !attr.mut_segments.is_empty()
+        || !attr.read_segments.is_empty()
+        || !attr.tail_segments.is_empty()
+        || !attr.cell_groups.is_empty()
+    {
+        Some((
+            "segment, tail and cell lists",
+            "they name fields of one layout",
+        ))
+    } else if attr.dup.is_some() {
+        Some((
+            "`dup`",
+            "a variant that holds its account admits no second role for it",
+        ))
+    } else if attr.skip_rules {
+        Some((
+            "`skip_rules`",
+            "each variant checks the rules of its own layout",
+        ))
+    } else if token_family {
+        Some((
+            "the `token::`, `mint::`, `associated_token::`, `extensions::` and Metaplex \
+             constraints",
+            "each describes one kind of account. Make that kind a variant",
+        ))
+    } else {
+        None
+    };
+    if let Some((what, why)) = refused {
+        return Err(syn::Error::new_spanned(
+            field_name,
+            format!(
+                "`{field_name}` binds as one of several account types, and {what} cannot be \
+                 declared on it: {why}. Declare what holds for every variant here, and do the \
+                 rest in the handler, in the variant it belongs to."
+            ),
+        ));
+    }
+    Ok(())
+}
+
 /// Expansion-time legality of `migrate(from = ..., with = ...)` fields
 /// (lazy migration at bind).
 ///
@@ -10682,7 +11018,11 @@ fn accounts_binding_fragments(
                 }
             }
         } else {
-            wrapper_init_expr(&classify_wrapper(&field.ty).expect("checked above"), idx)
+            wrapper_init_expr(
+                &classify_wrapper(&field.ty).expect("checked above"),
+                name,
+                field,
+            )
         };
         quote! { #field_name: #expr }
     });
@@ -10704,7 +11044,8 @@ fn accounts_binding_fragments(
 /// built with `new_unchecked`. Testing the role a second time here would
 /// repeat loads and branches the optimizer cannot always merge across the
 /// calls in between.
-fn wrapper_init_expr(kind: &WrapperKind, idx: usize) -> TokenStream {
+fn wrapper_init_expr(kind: &WrapperKind, context: &Ident, field: &ContextField) -> TokenStream {
+    let idx = field.index;
     match kind {
         WrapperKind::Signer => quote! {
             // SAFETY: the generated validator required this slot's signer
@@ -10797,8 +11138,27 @@ fn wrapper_init_expr(kind: &WrapperKind, idx: usize) -> TokenStream {
                 ::hopper::prelude::ExternalAccount::new_unchecked(ctx.account(__HOPPER_BASE + #idx)?)
             }
         },
+        WrapperKind::OneOf { .. } => {
+            // Nothing is assumed here: the choice checks each variant and
+            // binds the first that admits the account. The field's
+            // validator ran its flag, address and seed checks, and left
+            // this one to be made where the variant is bound. The constant
+            // is whether the field was declared writable, which a variant
+            // that writes requires when the program compiles.
+            let (writable, _) = ix_keys::leaf_privileges(field);
+            let line = format!("{}.{} failed: {}", context, field.name, CHOICE_RULE);
+            quote! {
+                ::hopper::__runtime::__hopper_named_try!(
+                    #line,
+                    ::hopper::__runtime::choose_for_field::<_, #writable>(
+                        ctx.account(__HOPPER_BASE + #idx)?,
+                        ctx.program_id(),
+                    )
+                )
+            }
+        }
         WrapperKind::Optional { inner } => {
-            let inner_expr = wrapper_init_expr(inner, idx);
+            let inner_expr = wrapper_init_expr(inner, context, field);
             // Anchor optional-account convention: an absent optional is
             // passed as the executing program's own id in the slot. One
             // address compare selects `None`; anything else takes the
@@ -11190,7 +11550,8 @@ fn layout_type_for_field(field: &ContextField) -> Option<Type> {
         | Some(WrapperKind::InterfaceAccount { .. })
         | Some(WrapperKind::ExternalAccount { .. })
         | Some(WrapperKind::UncheckedAccount)
-        | Some(WrapperKind::SystemAccount) => None,
+        | Some(WrapperKind::SystemAccount)
+        | Some(WrapperKind::OneOf { .. }) => None,
         None => {
             // `Option<AccountView>` classifies as no wrapper but must
             // not fall through to the opaque-layout path: a raw view
@@ -15841,5 +16202,509 @@ mod stored_seeds_tests {
             "{s}"
         );
         assert!(!s.contains("creation_writes_no_seeds"), "{s}");
+    }
+}
+
+#[cfg(test)]
+mod one_of_field_tests {
+    use super::*;
+
+    fn squeeze(s: &str) -> String {
+        s.chars().filter(|c| !c.is_whitespace()).collect()
+    }
+
+    fn expanded(item: TokenStream) -> String {
+        expand_for_derive(item).expect("expands").to_string()
+    }
+
+    fn refused(item: TokenStream) -> String {
+        expand_for_derive(item)
+            .expect_err("the derive refuses this context")
+            .to_string()
+    }
+
+    /// The text of one generated function, with its spaces taken out.
+    fn function(s: &str, name: &str) -> String {
+        let needle = format!("fn {name} ");
+        let start = s
+            .find(&needle)
+            .unwrap_or_else(|| panic!("missing `{needle}` in: {s}"));
+        let tail = &s[start + needle.len()..];
+        let end = tail.find(" fn ").unwrap_or(tail.len());
+        squeeze(&s[start..start + needle.len() + end])
+    }
+
+    const ADMIT: &str = "as::hopper::__runtime::AccountChoice<'_>>::admit(";
+
+    fn settle() -> String {
+        expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Settle<'info> {
+                pub approver: OneOf<Approver<'info>>,
+                #[account(mut)]
+                pub slip: OneOf<Slip<'info>>,
+                pub ledger: StateMut<'info, Ledger>,
+            }
+        })
+    }
+
+    /// `validate()` asks the enum whether some variant admits the account.
+    /// `bind()` does not ask: it binds the variant where it builds the
+    /// typed accounts, and binding is what tries the variants. What the
+    /// field declares besides its type is still checked in field order.
+    #[test]
+    fn bind_tries_the_variants_once_where_it_binds_them() {
+        let s = settle();
+
+        // The flags go through the enum, which leaves the writable test
+        // to its variants when every one of them writes.
+        const FLAGS: &str = "::hopper::__runtime::check_choice_flags::<Slip<'_>,false,true,>(";
+        let validate_slip = function(&s, "validate_slip");
+        assert!(validate_slip.contains(FLAGS), "{validate_slip}");
+        assert!(
+            !validate_slip.contains("expect_signer_writable"),
+            "{validate_slip}"
+        );
+        assert!(
+            validate_slip.contains(&format!("<Slip<'_>{ADMIT}")),
+            "{validate_slip}"
+        );
+        let validate_approver = function(&s, "validate_approver");
+        assert!(
+            validate_approver.contains(&format!("<Approver<'_>{ADMIT}")),
+            "{validate_approver}"
+        );
+
+        // The validator `bind()` runs for the slip: the flag, and no
+        // variant.
+        let before = function(&s, "__hopper_validate_slip_before_choice");
+        assert!(before.contains(FLAGS), "{before}");
+        assert!(!before.contains("admit("), "{before}");
+        // The approver declares nothing but its type, so `bind()` has
+        // nothing to run for it before the choice.
+        assert!(
+            !s.contains("__hopper_validate_approver_before_choice"),
+            "{s}"
+        );
+
+        let bind = function(&s, "bind");
+        assert!(
+            bind.contains("Self::__hopper_validate_slip_before_choice::<"),
+            "{bind}"
+        );
+        assert!(bind.contains("Self::validate_ledger::<"), "{bind}");
+        assert!(!bind.contains("Self::validate_slip::<"), "{bind}");
+        assert!(!bind.contains("Self::validate_approver::<"), "{bind}");
+        assert!(!bind.contains("Self::validate("), "{bind}");
+        // The constant is whether the field was declared writable.
+        assert!(
+            bind.contains(
+                "approver:::hopper::__runtime::__hopper_named_try!(\
+                 \"Settle.approverfailed:oneofthedeclaredaccounttypes\",\
+                 ::hopper::__runtime::choose_for_field::<_,false>("
+            ),
+            "{bind}"
+        );
+        assert!(
+            bind.contains(
+                "slip:::hopper::__runtime::__hopper_named_try!(\
+                 \"Settle.slipfailed:oneofthedeclaredaccounttypes\",\
+                 ::hopper::__runtime::choose_for_field::<_,true>("
+            ),
+            "{bind}"
+        );
+        // The flag check comes before the ledger's validator, where the
+        // slip is declared.
+        let slip_at = bind
+            .find("__hopper_validate_slip_before_choice")
+            .expect("checked above");
+        let ledger_at = bind.find("Self::validate_ledger").expect("checked above");
+        assert!(slip_at < ledger_at, "{bind}");
+    }
+
+    /// A choice is bound where the typed accounts are built, and an outer
+    /// context builds an inner one's on every access.
+    #[test]
+    fn a_context_with_a_choice_is_not_embedded() {
+        let s = squeeze(&settle());
+        assert!(s.contains("__HOPPER_EMBEDDABLE:bool=false"), "{s}");
+    }
+
+    /// A context with a field that is no wrapper builds no typed accounts,
+    /// so nothing binds the choice. Its validator makes the check, in
+    /// `bind()` as in `validate()`, and the handler calls `choose`.
+    #[test]
+    fn without_typed_accounts_the_validator_makes_the_check() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Loose<'info> {
+                pub approver: OneOf<Approver<'info>>,
+                pub raw: AccountView,
+            }
+        });
+        assert!(!s.contains("before_choice"), "{s}");
+        assert!(!s.contains("choose_for_field"), "{s}");
+        let validate = function(&s, "validate_approver");
+        assert!(
+            validate.contains(&format!("<Approver<'_>{ADMIT}")),
+            "{validate}"
+        );
+    }
+
+    /// An absent optional choice runs nothing and binds `None`. A present
+    /// one runs what the required form runs.
+    #[test]
+    fn an_optional_choice_is_gated_on_presence_in_both_places() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Note<'info> {
+                pub clerk: Signer<'info>,
+                #[account(mut)]
+                pub witness: Option<OneOf<Approver<'info>>>,
+            }
+        });
+        const PRESENT: &str = "if__hopper_optional.address()!=ctx.program_id()=>";
+
+        let validate = function(&s, "validate_witness");
+        let gate = validate.find(PRESENT).expect("the validator is gated");
+        let admit = validate.find(ADMIT).expect("a present account is checked");
+        assert!(gate < admit, "{validate}");
+
+        let before = function(&s, "__hopper_validate_witness_before_choice");
+        assert!(before.contains(PRESENT), "{before}");
+        assert!(
+            before.contains("::hopper::__runtime::check_choice_flags::<Approver<'_>,false,true,>("),
+            "{before}"
+        );
+        assert!(!before.contains("admit("), "{before}");
+
+        let bind = function(&s, "bind");
+        assert!(
+            bind.contains(&format!(
+                "witness:matchctx.account(__HOPPER_BASE+1usize){{\
+                 ::core::result::Result::Ok(__hopper_optional){PRESENT}{{\
+                 ::core::option::Option::Some(::hopper::__runtime::__hopper_named_try!("
+            )),
+            "{bind}"
+        );
+        assert!(bind.contains("choose_for_field::<_,true>("), "{bind}");
+    }
+
+    /// A choice may sit at a derived address. Its seeds are checked with
+    /// the field's other checks, the bump they prove is kept, and the
+    /// address is curve-checked: a variant may be an account with a key
+    /// behind it, so nothing else shows the address is a derived one.
+    #[test]
+    fn the_seed_check_of_a_choice_runs_before_the_choice_and_keeps_its_bump() {
+        let s = expanded(quote! {
+            #[derive(Accounts)]
+            #[instruction(berth: u16, bump: u8)]
+            pub struct Inspect<'info> {
+                #[account(seeds = [b"slip", &berth.to_le_bytes()], bump = bump)]
+                pub slip: OneOf<SlipView<'info>>,
+            }
+        });
+        let before = function(&s, "__hopper_validate_slip_before_choice");
+        assert!(before.contains("->::core::result::Result<u8,"), "{before}");
+        assert!(
+            before.contains("::hopper::pda::verify_pda_address_checked("),
+            "{before}"
+        );
+        assert!(!before.contains("admit("), "{before}");
+        assert!(before.contains("Ok(__hopper_validated_bump)"), "{before}");
+
+        let bind = function(&s, "bind_with_args");
+        assert!(
+            bind.contains(
+                "let__hopper_validated_bump_slip:u8=\
+                 Self::__hopper_validate_slip_before_choice::<"
+            ),
+            "{bind}"
+        );
+        assert!(!bind.contains("Self::validate_slip::<"), "{bind}");
+    }
+
+    /// The caller's side: the keys ask for the variant, under the name the
+    /// enum's own derive gives its key type, wherever the enum lives.
+    #[test]
+    fn the_keys_ask_which_variant_is_passed() {
+        let s = squeeze(&expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Settle<'info> {
+                pub approver: OneOf<crate::roles::Approver<'info>>,
+                #[account(mut)]
+                pub slip: OneOf<Slip<'info>>,
+                #[account(signer)]
+                pub witness: Option<OneOf<Approver<'info>>>,
+            }
+        }));
+        assert!(s.contains("pubapprover:crate::roles::ApproverKey,"), "{s}");
+        assert!(s.contains("pubslip:SlipKey,"), "{s}");
+        assert!(
+            s.contains("pubwitness:::core::option::Option<ApproverKey>,"),
+            "{s}"
+        );
+        // (key, signer, writable) as the field declares them. A variant
+        // that signs adds to the first.
+        assert!(
+            s.contains("::hopper::__runtime::choice_meta(&self.approver,false,false);"),
+            "{s}"
+        );
+        assert!(
+            s.contains("::hopper::__runtime::choice_meta(&self.slip,false,true);"),
+            "{s}"
+        );
+        assert!(
+            s.contains(
+                "::core::option::Option::Some(key)=>{\
+                 ::hopper::__runtime::choice_meta(key,true,false)}"
+            ),
+            "{s}"
+        );
+    }
+
+    /// What is written from one layout cannot be declared on a field whose
+    /// layout is decided when the context binds. Each is refused by name.
+    #[test]
+    fn what_one_layout_decides_is_refused_on_a_choice() {
+        let cases: [(TokenStream, &str); 10] = [
+            (
+                quote! {
+                    #[account(mut)]
+                    pub payer: Signer<'info>,
+                    #[account(init, payer = payer, space = 24)]
+                    pub slip: OneOf<Slip<'info>>,
+                    pub system_program: Program<'info, System>,
+                },
+                "`init`, `init_if_needed` and `zero`",
+            ),
+            (
+                quote! {
+                    #[account(mut)]
+                    pub payer: Signer<'info>,
+                    #[account(mut, close = payer)]
+                    pub slip: OneOf<Slip<'info>>,
+                },
+                "`close`, `realloc` and `sweep`",
+            ),
+            (
+                quote! {
+                    #[account(seeds = [SEED], seeds::stored)]
+                    pub slip: OneOf<Slip<'info>>,
+                },
+                "`seeds::stored` and `bump = stored`",
+            ),
+            (
+                quote! {
+                    #[account(seeds = [SEED], bump = stored)]
+                    pub slip: OneOf<Slip<'info>>,
+                },
+                "`seeds::stored` and `bump = stored`",
+            ),
+            (
+                quote! {
+                    pub owner: Signer<'info>,
+                    #[account(has_one = owner)]
+                    pub slip: OneOf<Slip<'info>>,
+                },
+                "`has_one`",
+            ),
+            (
+                quote! {
+                    #[account(owner = OTHER)]
+                    pub slip: OneOf<Slip<'info>>,
+                },
+                "`owner` and `owner_any`",
+            ),
+            (
+                quote! {
+                    #[account(mut(nights))]
+                    pub slip: OneOf<Slip<'info>>,
+                },
+                "segment, tail and cell lists",
+            ),
+            (
+                quote! {
+                    pub other: UncheckedAccount<'info>,
+                    #[account(dup = other)]
+                    pub slip: OneOf<Slip<'info>>,
+                },
+                "`dup`",
+            ),
+            (
+                quote! {
+                    #[account(skip_rules)]
+                    pub slip: OneOf<Slip<'info>>,
+                },
+                "`skip_rules`",
+            ),
+            (
+                quote! {
+                    pub mint: UncheckedAccount<'info>,
+                    #[account(token::mint = mint)]
+                    pub slip: OneOf<Slip<'info>>,
+                },
+                "the `token::`, `mint::`",
+            ),
+        ];
+        for (fields, what) in cases {
+            let message = refused(quote! {
+                #[derive(Accounts)]
+                pub struct Bad<'info> {
+                    #fields
+                }
+            });
+            assert!(
+                message.contains("binds as one of several account types"),
+                "{what}: {message}"
+            );
+            assert!(message.contains(what), "{what}: {message}");
+        }
+
+        // The enum is named with the context's lifetime and nothing else.
+        for ty in [
+            quote! { OneOf<Slip> },
+            quote! { OneOf<Slip<'info, Mooring>> },
+        ] {
+            let message = refused(quote! {
+                #[derive(Accounts)]
+                pub struct Bad<'info> {
+                    pub slip: #ty,
+                }
+            });
+            assert!(
+                message.contains("names an enum with `#[derive(OneOf)]`"),
+                "{message}"
+            );
+        }
+
+        // A reference around it is refused like any other role wrapper.
+        let message = refused(quote! {
+            #[derive(Accounts)]
+            pub struct Bad<'info> {
+                pub slip: &'info OneOf<Slip<'info>>,
+            }
+        });
+        assert!(message.contains("value role wrappers"), "{message}");
+    }
+}
+
+#[cfg(test)]
+mod constraint_ref_tests {
+    use super::*;
+
+    fn squeeze(s: &str) -> String {
+        s.chars().filter(|c| !c.is_whitespace()).collect()
+    }
+
+    /// The text of one generated function, with its spaces taken out.
+    fn function(s: &str, name: &str) -> String {
+        let needle = format!("fn {name} ");
+        let start = s
+            .find(&needle)
+            .unwrap_or_else(|| panic!("missing `{needle}` in: {s}"));
+        let tail = &s[start + needle.len()..];
+        let end = tail.find(" fn ").unwrap_or(tail.len());
+        squeeze(&s[start..start + needle.len() + end])
+    }
+
+    fn pass() -> String {
+        expand_for_derive(quote! {
+            #[derive(Accounts)]
+            #[instruction(toll: u64)]
+            pub struct Pass<'info> {
+                pub keeper: Signer<'info>,
+
+                #[account(
+                    mut,
+                    constraint = purse.lamports() >= toll,
+                    constraint = purse.address() != &till.load::<Till>()?.keeper,
+                )]
+                pub purse: UncheckedAccount<'info>,
+
+                #[account(constraint = till.load::<Till>()?.keeper == *keeper.address())]
+                pub till: StateMut<'info, Till>,
+            }
+        })
+        .expect("expands")
+        .to_string()
+    }
+
+    const KEEPER: &str = "letkeeper=ctx.account(__HOPPER_BASE+0usize)?;";
+    const PURSE: &str = "letpurse=ctx.account(__HOPPER_BASE+1usize)?;";
+    const TILL: &str = "lettill=ctx.account(__HOPPER_BASE+2usize)?;";
+
+    /// A constraint names accounts the way a seed list does: a field of the
+    /// context is that account. Each rule binds the ones it names, itself
+    /// and a field declared later included, inside its own test.
+    #[test]
+    fn a_constraint_binds_the_accounts_it_names() {
+        let s = pass();
+        let purse = function(&s, "validate_purse");
+        assert!(
+            purse.contains(&format!("if!({{{PURSE}purse.lamports()>=toll}})")),
+            "{purse}"
+        );
+        assert!(
+            purse.contains(&format!(
+                "if!({{{PURSE}{TILL}purse.address()!=&till.load::<Till>()?.keeper}})"
+            )),
+            "{purse}"
+        );
+        let till = function(&s, "validate_till");
+        assert!(
+            till.contains(&format!(
+                "if!({{{TILL}{KEEPER}till.load::<Till>()?.keeper==*keeper.address()}})"
+            )),
+            "{till}"
+        );
+    }
+
+    /// `.keeper` is a member of the till. The purse's rules never name the
+    /// keeper's account, so they bind no `keeper`: it would be a variable
+    /// nothing reads.
+    #[test]
+    fn a_member_called_like_a_field_is_not_the_account() {
+        let purse = function(&pass(), "validate_purse");
+        assert!(!purse.contains("letkeeper="), "{purse}");
+    }
+
+    fn named(tokens: TokenStream, fields: &[&str]) -> Vec<String> {
+        let fields: Vec<ContextField> = fields
+            .iter()
+            .enumerate()
+            .map(|(index, name)| ContextField {
+                name: format_ident!("{}", name),
+                ty: syn::parse_quote!(AccountView),
+                attr: parse_account_attr(&[]).expect("no attributes"),
+                index,
+                synthetic: None,
+            })
+            .collect();
+        let mut out = Vec::new();
+        collect_field_refs(tokens, &fields, &mut out);
+        out.into_iter().map(|(name, _)| name.to_string()).collect()
+    }
+
+    #[test]
+    fn a_name_is_the_account_only_where_it_is_a_value() {
+        let fields = ["vault", "owner", "len"];
+        // A value, once, in the order it first appears, through groups.
+        assert_eq!(
+            named(
+                quote! { [b"vault", owner.address().as_array(), &(vault.lamports() + owner.lamports()).to_le_bytes()] },
+                &fields
+            ),
+            ["owner", "vault"]
+        );
+        // A member.
+        assert!(named(quote! { config.load::<Config>()?.owner }, &fields).is_empty());
+        // A path, at either end.
+        assert!(named(quote! { vault::SEED }, &fields).is_empty());
+        assert!(named(quote! { Layout::owner(data) }, &fields).is_empty());
+        // The end of a range is a value. So is what follows one colon.
+        assert_eq!(named(quote! { &data[..len] }, &fields), ["len"]);
+        assert_eq!(named(quote! { &data[0..=len] }, &fields), ["len"]);
+        assert_eq!(named(quote! { Pair { a: vault } }, &fields), ["vault"]);
     }
 }
