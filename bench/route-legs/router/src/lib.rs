@@ -78,6 +78,16 @@ pub fn process_instruction<'info>(
         data = rest;
         core::slice::from_ref(bump)
     };
+    #[cfg(feature = "wide-forward")]
+    let (mut meta_scratch, mut record_scratch) = {
+        use core::mem::MaybeUninit;
+        use hopper::cpi::{CpiAccount, InstructionAccount};
+        let capacity = accounts.len();
+        (
+            alloc::vec![MaybeUninit::<InstructionAccount<'info>>::uninit(); capacity],
+            alloc::vec![MaybeUninit::<CpiAccount<'info>>::uninit(); capacity],
+        )
+    };
     let mut leg = 0;
     while leg < legs {
         let [width, len, rest @ ..] = data else {
@@ -93,20 +103,35 @@ pub fn process_instruction<'info>(
         let (run, after) = accounts
             .split_at_checked(*width as usize)
             .ok_or(ProgramError::NotEnoughAccountKeys)?;
-        #[cfg(not(feature = "flagged-relay"))]
+        #[cfg(not(any(feature = "flagged-relay", feature = "wide-forward")))]
         relay(called.address(), run, bytes)?;
+        #[cfg(all(feature = "wide-forward", not(feature = "flagged-relay")))]
+        hopper::cpi::forward_in(
+            called.address(), run, bytes, &mut meta_scratch, &mut record_scratch,
+        )?;
         #[cfg(feature = "flagged-relay")]
         {
             let seeds = [
                 hopper::cpi::Seed::from(b"route".as_slice()),
                 hopper::cpi::Seed::from(bump),
             ];
+            #[cfg(not(feature = "wide-forward"))]
             hopper::cpi::forward_with_flags::<MAX_LEG_ACCOUNTS>(
                 called.address(),
                 run,
                 flags,
                 bytes,
                 &[hopper::cpi::Signer::from(&seeds)],
+            )?;
+            #[cfg(feature = "wide-forward")]
+            hopper::cpi::forward_with_flags_in(
+                called.address(),
+                run,
+                flags,
+                bytes,
+                &[hopper::cpi::Signer::from(&seeds)],
+                &mut meta_scratch,
+                &mut record_scratch,
             )?;
         }
         data = rest;
@@ -143,7 +168,10 @@ fn relay<'a>(called: &'a Address, run: &'a [AccountView<'a>], bytes: &[u8]) -> P
     call.invoke()
 }
 
-#[cfg(all(feature = "wide-scratch", not(feature = "repeat-relay")))]
+#[cfg(all(
+    feature = "wide-scratch",
+    not(any(feature = "repeat-relay", feature = "wide-forward", feature = "flagged-relay"))
+))]
 #[inline(never)]
 fn relay<'a>(called: &Address, run: &'a [AccountView<'a>], bytes: &[u8]) -> ProgramResult {
     use core::mem::MaybeUninit;
