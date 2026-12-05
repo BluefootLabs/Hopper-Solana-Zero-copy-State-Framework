@@ -170,14 +170,15 @@ and
 They run the same flow pina's verifier runs: the same program ids, the same
 accounts in the same order with the same privileges, the same amounts and
 the same instruction data, one Mollusk run per instruction. The Hopper rows
-were built here as sBPF v3 with cargo-build-sbf 4.4.0 and platform-tools
-v1.57. The other rows are pina's published table at pina commit
-`d09c6f379fbf`, built as sBPF v3 with its toolchain.
+were built here on December 5 at commit `d0408e1`, as sBPF v3 with
+cargo-build-sbf 4.4.0 and platform-tools v1.57. The other rows are pina's
+published table at pina commit `d09c6f379fbf`, built as sBPF v3 with its
+toolchain.
 
 | SOL vault, sBPF v3 | Program size | Initialize | Deposit | Withdraw | Close |
 |---|---:|---:|---:|---:|---:|
-| Hopper, any bump | 9,168 B | 1,385 CU | 1,259 CU | 118 CU | 161 CU |
-| Hopper, canonical bump | 9,688 B | 1,749 CU | 1,259 CU | 118 CU | 161 CU |
+| Hopper, any bump | 8,968 B | 1,385 CU | 1,259 CU | 105 CU | 161 CU |
+| Hopper, canonical bump | 9,488 B | 1,749 CU | 1,259 CU | 105 CU | 161 CU |
 | Pina 0.25.1, published | 9,360 B | 1,411 CU | 1,482 CU | 304 CU | 329 CU |
 | Pinocchio 0.12.0 by hand, published | 9,408 B | 1,393 CU | 2,837 CU | 1,656 CU | 1,675 CU |
 | Quasar, published | 15,368 B | 2,101 CU | 1,443 CU | 285 CU | 254 CU |
@@ -188,13 +189,13 @@ withdrawal and a close compare the signer with it and hash nothing. Pina
 and the Pinocchio program take whichever bump they are given at creation,
 and the first Hopper row does the same. Quasar and Anchor find the
 canonical bump on chain, and the second Hopper row proves it. The first
-Hopper row is the smallest binary in the table, 192 bytes under Pina's and
-240 under the Pinocchio program, and every instruction in it still checks
+Hopper row is the smallest binary in the table, 392 bytes under Pina's and
+440 under the Pinocchio program, and every instruction in it still checks
 a 16-byte header with a layout fingerprint and passes the write gate.
 
 | Multisig treasury, sBPF v3 | Hopper | Pina 0.25.1 | Pinocchio 0.12.0 | Quasar | Anchor v2 rc.4 |
 |---|---:|---:|---:|---:|---:|
-| Program size | 25,648 B | 23,400 B | 24,096 B | 35,024 B | 69,232 B |
+| Program size | 25,384 B | 23,400 B | 24,096 B | 35,024 B | 69,232 B |
 | `init_treasury` | 1,454 CU | 1,423 | 1,437 | 1,838 | 1,937 |
 | `set_guardian` | 92 CU | 275 | 1,677 | 263 | 612 |
 | `set_paused` | 83 CU | 89 | 87 | 65 | 147 |
@@ -204,7 +205,7 @@ a 16-byte header with a layout fingerprint and passes the write gate.
 | `remove_member` | 228 CU | 620 | 3,353 | 584 | 1,224 |
 | `create_proposal` | 1,592 CU | 1,864 | 3,150 | 2,575 | 3,002 |
 | `approve_proposal` | 192 CU | 614 | 3,378 | 621 | 1,306 |
-| `execute_proposal` | 264 CU | 739 | 3,440 | 683 | 1,374 |
+| `execute_proposal` | 251 CU | 739 | 3,440 | 683 | 1,374 |
 
 Seven of the ten instructions check one or two derived addresses, and
 those are the rows that move: an approval is 192 compute units where the
@@ -221,7 +222,7 @@ and the context compares it. Hopper is behind in three rows and in size:
 - `init_treasury` is 1,454 against 1,423 and 1,437. The account is 100
   bytes, and creation writes the header and the stored admin before the
   handler writes the threshold and the guardian.
-- The binary is 25,648 bytes against 23,400 and 24,096.
+- The binary is 25,384 bytes against 23,400 and 24,096.
 
 The three created accounts are `StateMut` fields: the context creates each
 one and holds it, and the handler writes its first values in place. The
@@ -278,11 +279,11 @@ other check are the same as in the tables above.
 
 | sBPF v3, no write gate | Program size | Initialize | Deposit | Withdraw | Close |
 |---|---:|---:|---:|---:|---:|
-| Hopper SOL vault, any bump | 8,048 B | 1,382 CU | 1,253 CU | 112 CU | 126 CU |
+| Hopper SOL vault, any bump | 7,816 B | 1,382 CU | 1,253 CU | 96 CU | 126 CU |
 
 | Multisig treasury, sBPF v3 | Hopper, no write gate | Hopper |
 |---|---:|---:|
-| Program size | 22,440 B | 25,648 B |
+| Program size | 22,168 B | 25,384 B |
 | `init_treasury` | 1,446 CU | 1,454 |
 | `set_guardian` | 86 CU | 92 |
 | `set_paused` | 77 CU | 83 |
@@ -292,10 +293,10 @@ other check are the same as in the tables above.
 | `remove_member` | 199 CU | 228 |
 | `create_proposal` | 1,580 CU | 1,592 |
 | `approve_proposal` | 188 CU | 192 |
-| `execute_proposal` | 241 CU | 264 |
+| `execute_proposal` | 228 CU | 251 |
 
-Built this way the treasury is the smallest binary in its table, 960 bytes
-under Pina's. The gate is 3,208 bytes of the default build, most of it the
+Built this way the treasury is the smallest binary in its table, 1,232 bytes
+under Pina's. The gate is 3,216 bytes of the default build, most of it the
 27 places that would call a policy if one were installed. The three rows
 stay behind. `set_paused` is 77 against Quasar's 65, `deposit` 1,237
 against 1,217 and `init_treasury` 1,446 against 1,423 and 1,437.
@@ -327,7 +328,7 @@ The left column is the same two programs at commit `90b4b59a8e4e`, before
 the method existed, and it is what this section's tables held on December
 3. The right column is what the method alone bought, measured when it
 landed. Every other instruction cost the same in both columns. The tables
-above are a later build of the same day and carry more savings.
+above are a later build and carry more savings.
 
 ```powershell
 git worktree add --detach ../hopper-baseline 90b4b59a8e4e4e6533070badfc4718051b921c8c
