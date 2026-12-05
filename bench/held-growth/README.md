@@ -24,20 +24,22 @@ starts with room for none.
 ## Results
 
 sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15, measured 2026-12-05.
-Compute units for the whole instruction. The binary is 17,632 bytes.
+Compute units for the whole instruction. The binary is 16,536 bytes.
 
 | Instruction | Held | Between borrows |
 |---|---:|---:|
-| a mark that grows the tally | 1,616 | 1,648 |
-| a mark with room | 185 | 202 |
+| a mark that grows the tally | 1,531 | 1,599 |
+| a mark with room | 122 | 153 |
 | reserve room for 16 marks, at bind | 1,517 | |
 | give back 24 marks of room, at bind | 378 | |
-| trim 29 marks of room | 421 | |
+| trim 29 marks of room | 360 | |
 
 Most of a growing mark is the System transfer that moves the rent, which
-both columns pay. The 32 units between them are the second load, the second
-borrow and the release. A mark with room is 17 apart for the same reason on
-a smaller scale.
+both columns pay. A mark with room has no transfer in it, and there the two
+are 31 apart: the unheld form loads the tally twice and borrows it once
+more. A growing mark is 68 apart. The rest of that is the resize. The
+unheld form calls `safe_realloc_bounded`, which checks the tally and the
+wallet for itself. The binding of a held account already has.
 
 Giving room back needs no System transfer: the program owns the tally, so it
 debits the tally and credits the wallet itself. That is why the two rows
@@ -45,6 +47,34 @@ that shrink cost a quarter of the rows that grow.
 
 These rows compare two ways to write one Hopper program. No other framework
 was built for them.
+
+The fixture builds a library next to the program so its tests can reach the
+instruction builders, and cargo leaves out link-time optimization for such a
+crate. The same source built as a program alone (`crate-type = ["cdylib"]`)
+is 16,160 bytes:
+
+| Instruction | Held | Between borrows |
+|---|---:|---:|
+| a mark that grows the tally | 1,520 | 1,585 |
+| a mark with room | 121 | 149 |
+| reserve room for 16 marks, at bind | 1,509 | |
+| give back 24 marks of room, at bind | 369 | |
+| trim 29 marks of room | 339 | |
+
+The columns were closer when this table was first published: 185 against
+202 with room and 1,616 against 1,648 growing. The held handlers were
+paying for two things that had nothing to do with holding. `mark` and
+`trim` take the same context, so its checks were a function both called,
+with the context written to the stack first. And `resize_paid_by` was a
+function too, handed a pointer to the held account, which kept that account
+in memory for the whole handler. Both are folded into the handler now.
+
+Each of the two still has its own copy of the context's checks. Marked
+`shared_bind` they call one copy between them: a mark with room is 176
+units where it was 122, a trim 408 where it was 360, and the program is 8
+bytes smaller. Two handlers are too few for that trade.
+[One context, several handlers](../../docs/WRITING_HOPPER_PROGRAMS.md#one-context-several-handlers)
+has the rest.
 
 Why the hold survives a resize: growing an account changes its length, not
 where its bytes are. The loader leaves room behind every account for exactly

@@ -637,7 +637,7 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
     ///
     /// The source and destination must be different accounts. Use
     /// `lend_mut` for arbitrary writable CPIs.
-    #[inline]
+    #[inline(always)]
     pub fn receive_system_transfer(
         &mut self,
         from: &AccountView<'_>,
@@ -648,7 +648,14 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
 
     /// Signed variant of [`Self::receive_system_transfer`]. PDA authority
     /// is resolved by the runtime using the caller's program ID.
-    #[inline]
+    ///
+    /// Like every method here that gives the hold up for a call, this one is
+    /// always part of its caller. Left as a function of its own it would be
+    /// handed `&mut self`, and a pointer to this value is a pointer into the
+    /// handler's accounts: the compiler then has to keep all of them, and the
+    /// context they came from, in memory for the whole handler. What is
+    /// called from here takes the two accounts and nothing else.
+    #[inline(always)]
     pub fn receive_system_transfer_signed(
         &mut self,
         from: &AccountView<'_>,
@@ -705,7 +712,7 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
     /// An account may be longer than its layout. What follows the layout is
     /// the program's to use, and [`resize`](Self::resize) is how it gets
     /// more of it. Empty for an account that is exactly its layout.
-    #[inline]
+    #[inline(always)]
     pub fn tail(&self) -> &[u8] {
         let start = Self::tail_start();
         let len = self.view.data_len();
@@ -723,7 +730,7 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
     }
 
     /// The bytes after the layout, to write.
-    #[inline]
+    #[inline(always)]
     pub fn tail_mut(&mut self) -> &mut [u8] {
         let start = Self::tail_start();
         let len = self.view.data_len();
@@ -741,7 +748,7 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
     ///
     /// Bytes at the end that do not make up a whole `U` are left out, so a
     /// list of entries is `tail_as::<Entry>()` whatever the account's length.
-    #[inline]
+    #[inline(always)]
     pub fn tail_as<U: crate::Pod>(&self) -> &[U] {
         let bytes = self.tail();
         let size = core::mem::size_of::<U>();
@@ -755,7 +762,7 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
     }
 
     /// The bytes after the layout as a slice of `U`, to write.
-    #[inline]
+    #[inline(always)]
     pub fn tail_as_mut<U: crate::Pod>(&mut self) -> &mut [U] {
         let bytes = self.tail_mut();
         let size = core::mem::size_of::<U>();
@@ -784,7 +791,7 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
     ///
     /// The account's data does not move when its length changes, so the
     /// value this hold points at stays where it is and stays a `T`.
-    #[inline]
+    #[inline(always)]
     pub fn resize(&mut self, new_len: usize) -> crate::ProgramResult {
         if new_len < Self::tail_start() {
             return Err(crate::ProgramError::InvalidRealloc);
@@ -794,18 +801,10 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
         // code and no other program: it writes the account's length and
         // zeroes the bytes it adds.
         self.guard.suspend();
-        let result = self.view.resize(new_len);
+        let result = resize_released(self.view, new_len);
         if self.guard.resume().is_err() {
             self.guard.detach();
             hold_lost();
-        }
-        #[cfg(feature = "touch-map")]
-        if result.is_ok() {
-            crate::segment_borrow::touch_log::record_account(
-                self.view.address(),
-                new_len as u32,
-                crate::segment_borrow::AccessKind::Write,
-            );
         }
         result
     }
@@ -820,7 +819,7 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
     /// beyond its rent are never moved.
     ///
     /// `payer` cannot be the account itself.
-    #[inline]
+    #[inline(always)]
     pub fn resize_paid_by(
         &mut self,
         new_len: usize,
@@ -829,28 +828,20 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
         if new_len < Self::tail_start() {
             return Err(crate::ProgramError::InvalidRealloc);
         }
-        let old_len = self.view.data_len();
-        if new_len == old_len {
+        if new_len == self.view.data_len() {
             return Ok(());
         }
-        if crate::context::same_record(payer, self.view) {
-            return Err(crate::ProgramError::InvalidArgument);
+        // The hold is given up once, for the transfer that pays for the
+        // new length and the change of length together. Neither runs
+        // handler code, and the only program called is System, which moves
+        // lamports and cannot change this account's owner, data or length.
+        self.guard.suspend();
+        let result = resize_released_paid_by(self.view, new_len, payer);
+        if self.guard.resume().is_err() {
+            self.guard.detach();
+            hold_lost();
         }
-        let needed = crate::rent::minimum_balance_live(new_len)?;
-        if new_len > old_len {
-            let shortfall = needed.saturating_sub(self.view.lamports());
-            if shortfall != 0 {
-                if payer.owned_by(&crate::system::SYSTEM_PROGRAM_ID) {
-                    self.receive_system_transfer(payer, shortfall)?;
-                } else {
-                    crate::lamports::transfer_lamports(payer, self.view, shortfall)?;
-                }
-            }
-            return self.resize(new_len);
-        }
-        self.resize(new_len)?;
-        // `minimum_balance_live` above read the rent, so the cache is full.
-        crate::rent::return_freed_rent_cached(self.view, payer, old_len)
+        result
     }
 
     /// Release the account for a CPI that names it writable, then hold it
@@ -904,6 +895,55 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
         let _reclaim = Reclaim { held: self, owner };
         f(view)
     }
+}
+
+/// Set the length of an account whose hold is given up for the call.
+#[inline(always)]
+fn resize_released(account: &AccountView<'_>, new_len: usize) -> crate::ProgramResult {
+    let result = account.resize(new_len);
+    #[cfg(feature = "touch-map")]
+    if result.is_ok() {
+        crate::segment_borrow::touch_log::record_account(
+            account.address(),
+            new_len as u32,
+            crate::segment_borrow::AccessKind::Write,
+        );
+    }
+    result
+}
+
+/// What [`StateMut::resize_paid_by`] does between giving the hold up and
+/// taking it back: settle the rent against `payer` and set the length.
+///
+/// It is handed the two accounts and nothing of the value that holds one
+/// of them, so the caller keeps that value in registers across the call.
+/// It does not depend on the layout either: every `StateMut` of a program
+/// that grows or shrinks shares this one function.
+#[inline]
+fn resize_released_paid_by(
+    account: &AccountView<'_>,
+    new_len: usize,
+    payer: &AccountView<'_>,
+) -> crate::ProgramResult {
+    if crate::context::same_record(payer, account) {
+        return Err(crate::ProgramError::InvalidArgument);
+    }
+    let old_len = account.data_len();
+    let needed = crate::rent::minimum_balance_live(new_len)?;
+    if new_len > old_len {
+        let shortfall = needed.saturating_sub(account.lamports());
+        if shortfall != 0 {
+            if payer.owned_by(&crate::system::SYSTEM_PROGRAM_ID) {
+                crate::cpi::invoke_system_transfer(payer, account, shortfall, &[])?;
+            } else {
+                crate::lamports::transfer_lamports(payer, account, shortfall)?;
+            }
+        }
+        return resize_released(account, new_len);
+    }
+    resize_released(account, new_len)?;
+    // `minimum_balance_live` above read the rent, so the cache is full.
+    crate::rent::return_freed_rent_cached(account, payer, old_len)
 }
 
 /// Abort: an account released with `lend_mut` could not be held again.

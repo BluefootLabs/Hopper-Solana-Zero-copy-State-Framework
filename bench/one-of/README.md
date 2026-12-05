@@ -23,19 +23,19 @@ approves by being a council with at least three seats.
 ## Results
 
 sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15, measured 2026-12-05.
-Compute units for the whole instruction. The binary is 7,896 bytes.
+Compute units for the whole instruction. The binary is 7,512 bytes.
 
 | What is passed | Fixed types | `OneOf` | By hand |
 |---|---:|---:|---:|
-| a wallet and its silo | 82 | 138 | 123 |
-| the council and its loft | 125 | 191 | 165 |
-| a wallet and its loft | | 154 | 128 |
-| the council and its silo | | 175 | 160 |
+| a wallet and its silo | 82 | 102 | 91 |
+| the council and its loft | 125 | 154 | 130 |
+| a wallet and its loft | | 117 | 96 |
+| the council and its silo | | 139 | 125 |
 
 The last two rows have no fixed column because no fixed instruction was
 written for them.
 
-The hand-written form is cheaper than the choice in every row, by 15 to 26
+The hand-written form is cheaper than the choice in every row, by 11 to 24
 units. It reads one discriminator byte and jumps, and it holds nothing: the
 council is loaded, tested and let go before the store is looked at. The
 choice binds each account as the wrapper its variant names, so the council
@@ -43,17 +43,15 @@ stays held for the handler the way a `State` field is, and the binding
 carries which variant it was.
 
 A second variant costs what it takes to find out the account is not the
-first. A wallet's loft is 16 units more than a wallet's silo through the
+first. A wallet's loft is 15 units more than a wallet's silo through the
 choice. Five of those are the loft's own extra counter, which the
 hand-written form pays as well.
 
-The fixed types are far ahead in this table, and most of that is the build.
 The fixture builds a library next to the program so its tests can reach the
 instruction builders, and cargo leaves out link-time optimization for such a
-crate. Without it the two larger handlers, the one that matches on the
-choices and the one that sorts the accounts by hand, are not folded into the
-dispatcher. Each is called as a function, with its context written to the
-stack first. The same source built as a program alone
+crate. `#[program]` marks each handler `#[inline]`, so the handlers are
+folded into the dispatcher all the same, and the build costs these rows 1 to
+10 units. The same source built as a program alone
 (`crate-type = ["cdylib"]`) is 7,312 bytes:
 
 | What is passed | Fixed types | `OneOf` | By hand |
