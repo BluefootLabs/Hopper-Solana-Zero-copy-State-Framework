@@ -119,6 +119,11 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 canonical_type: #canonical,
                 size: ::core::mem::size_of::<#ty>() as u16,
                 encoding: ::hopper::hopper_schema::ArgEncoding::Fixed,
+                // Every field is `Pod`, and its wire shape says what it is
+                // whatever the struct spells: an alias, a wire integer.
+                kind: ::hopper::hopper_schema::ArgKind::of_shape(
+                    &<#ty as ::hopper::__runtime::Pod>::WIRE_SHAPE,
+                ),
             }
         });
     }

@@ -612,6 +612,115 @@ mod tests {
         }
     }
 
+    /// A manifest row spelled through a type alias says what it resolves
+    /// to. The clients are given that, an address recipe may name the
+    /// integer, and the manifest written back out still says it.
+    #[test]
+    fn an_argument_behind_an_alias_is_read_from_the_resolved_key() {
+        use hopper_schema::{ArgKind, Scalar};
+        use serde_json::json;
+        let manifest = json!({"name":"folders","version":"1","layouts":[],
+        "instructions":[{"name":"file","tag":7,"discriminatorBytes":[7],
+            "args":[
+                {"name":"page","type":"Page","size":4,"encoding":"fixed","resolved":"u32"},
+                {"name":"cap","type":"Cap","size":9,"encoding":"fixed","resolved":"Option<u64>"},
+                {"name":"salt","type":"Salt","size":3,"encoding":"fixed"},
+                {"name":"marks","type":"Marks<'_>","size":8,"encoding":"boundedVec",
+                    "maxLen":3,"elementSize":2,"resolved":"BoundedVec<u16,3>"}],
+            "accounts":[
+                {"name":"keeper","signer":true,"writable":true},
+                {"name":"folder","seeds":["b\"folder\"","& page.to_be_bytes()"]}]}],
+        "addressRecipes":{"schema":"hopper.address-recipes.v1","entries":[
+            {"instruction":"file","pda":{"role":"folder","program":{"executingProgram":true},
+                "seeds":[{"bytes":[102,111,108,100,101,114]},
+                    {"argument":0,"type":"u32","endian":"be"}]}}]}});
+        let doc = ManifestDocument::parse(&manifest.to_string()).unwrap();
+        let kinds = |program: &ProgramManifest| -> Vec<ArgKind> {
+            program.instructions[0]
+                .args
+                .iter()
+                .map(|arg| arg.kind)
+                .collect()
+        };
+        let expected = [
+            ArgKind::Scalar(Scalar::U32),
+            ArgKind::Optional(Scalar::U64),
+            ArgKind::Undeclared,
+            ArgKind::Scalar(Scalar::U16),
+        ];
+        assert_eq!(kinds(&doc.program), expected);
+        let again = ManifestDocument::parse(&doc.normalized()).unwrap();
+        assert_eq!(kinds(&again.program), expected);
+        assert!(
+            doc.normalized().contains("\"resolved\": \"Option<u64>\""),
+            "{}",
+            doc.normalized()
+        );
+
+        let program = doc.client_program();
+        let rust = hopper_schema::rust_client::RsClientGen(&program).to_string();
+        assert!(
+            rust.contains(
+                "pub struct FileArgs {\n    pub page: u32,\n    pub cap: Option<u64>,\n    \
+                 pub salt: [u8; 3],\n    pub marks: Vec<u16>,\n}\n"
+            ),
+            "{rust}"
+        );
+        assert!(
+            rust.contains("&[&b\"folder\"[..], &args.page.to_be_bytes()[..]],"),
+            "{rust}"
+        );
+        // The SDK derives the folder from the recipe, which names the
+        // integer the alias is.
+        let files = doc.typescript_files();
+        let addresses = files
+            .iter()
+            .find(|(name, _)| *name == "addresses.ts")
+            .map(|(_, text)| text.as_str())
+            .unwrap();
+        assert!(
+            addresses.contains("integerSeed(args[\"page\"], 32, false, false)"),
+            "{addresses}"
+        );
+
+        // A recipe is held to what the argument is. Without the key the
+        // row is a name, and no integer.
+        let mut spelled = manifest.clone();
+        spelled["instructions"][0]["args"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("resolved");
+        assert!(ManifestDocument::parse(&spelled.to_string())
+            .err()
+            .unwrap()
+            .contains("invalid address recipe for file.folder"));
+        let mut other = manifest.clone();
+        other["instructions"][0]["args"][0]["resolved"] = json!("i32");
+        assert!(ManifestDocument::parse(&other.to_string())
+            .err()
+            .unwrap()
+            .contains("invalid address recipe for file.folder"));
+        // A text that is no kind is refused, not passed over.
+        let mut unknown = manifest.clone();
+        unknown["instructions"][0]["args"][0]["resolved"] = json!("Page");
+        assert!(ManifestDocument::parse(&unknown.to_string())
+            .err()
+            .unwrap()
+            .contains("unknown resolved argument type `Page`"));
+        // Nor is one the row's bytes cannot hold: eight bytes in a row of
+        // four, an optional value where a vector is, a vector of elements
+        // twice as wide as the row's.
+        for (index, text) in [(0, "u64"), (3, "Option<u16>"), (3, "BoundedVec<u32,3>")] {
+            let mut wide = manifest.clone();
+            wide["instructions"][0]["args"][index]["resolved"] = json!(text);
+            let error = ManifestDocument::parse(&wide.to_string()).err().unwrap();
+            assert!(
+                error.contains(&format!("of `file` resolves to `{text}`, which its size")),
+                "{error}"
+            );
+        }
+    }
+
     /// A manifest whose seeds name constants, with the recipes the export
     /// resolved them into.
     fn beacon_manifest() -> serde_json::Value {

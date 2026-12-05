@@ -223,6 +223,25 @@ fn manifest_preserves_the_borrowed_alias_wire_size() {
     assert_eq!(empty.fixed_size(), Some(0));
 }
 
+/// An args struct says what each field is from the field's wire shape: a
+/// wire integer is its integer, and an array of tagged bytes is nothing a
+/// client has a type for.
+#[test]
+fn an_args_struct_publishes_what_each_field_is() {
+    use hopper::hopper_schema::{ArgKind, Scalar};
+    assert_eq!(
+        OrderArgs::ARG_DESCRIPTORS
+            .iter()
+            .map(|field| (field.name, field.size, field.kind))
+            .collect::<std::vec::Vec<_>>(),
+        [
+            ("sides", 4, ArgKind::Undeclared),
+            ("amount", 8, ArgKind::Scalar(Scalar::U64)),
+        ]
+    );
+    assert_eq!(OrderArgs::ARG_DESCRIPTORS[1].value_type(), "u64");
+}
+
 #[test]
 fn generated_clients_use_the_declared_fixed_byte_contract() {
     let ts = hopper::hopper_schema::clientgen::TsInstructions(&PROGRAM_MANIFEST).to_string();

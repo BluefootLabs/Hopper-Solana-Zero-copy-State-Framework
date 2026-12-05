@@ -12,8 +12,9 @@ data. Both check nested representations before admitting a handler. Account
 authorization and application rules remain the program's responsibility.
 
 Type aliases now preserve scalar widths, fixed-array widths, bounded capacities
-and string encodings in generated manifests. Opaque aliases are represented as
-exact-width bytes in clients; the generator does not recover their Rust meaning.
+and string encodings in generated manifests. An alias of an integer, a
+boolean, an address, an `Option` of one or a vector of them is that type in
+every client. An alias of anything else is exact-width bytes.
 
 Owned instruction vectors require fixed-width element codecs. Custom `TailCodec`
 implementations must set `FIXED_ENCODED_LEN = Some(width)` only when every value
@@ -43,8 +44,31 @@ a byte as its encoded bytes. An element the handler spells as an integer, a
 boolean or an address is now that type, so a call that built
 `Vec<[u8; 8]>`, `List<ByteArray>`, `[][8]byte` or a byte pointer for a
 `HopperVec<u64, N>` passes the values instead. The bytes sent are the same.
-Python takes either form. A vector behind a type alias, and one whose element
-is a type of the program's own, did not change.
+Python takes either form. A vector whose element is a type of the program's
+own did not change.
+
+An argument behind a type alias is typed by what the alias is. With
+`type Nonce = u16` and `nonce: Nonce` in the handler, every client took two
+bytes. They take the integer now. The same holds for an alias of
+`Option<u64>` and for an alias of a vector, whose elements are typed.
+`UntypedAddress` was 32 bytes in every client, and `TypedAddress<T>` in every
+client but Rust's. Both are an address now. A call that passed bytes passes
+the value. The bytes sent are the same. Python still takes a vector's
+elements as bytes of the right width.
+
+The manifest says it with one new key on the argument's row,
+`"resolved": "u16"` beside `"type": "Nonce"`. A row whose spelling already
+says it has no key, so a manifest with no alias in it does not change. A
+reader that does not know the key sees what it saw before.
+
+`hopper_schema::ArgDescriptor` has a public field for it, `kind: ArgKind`.
+Code that builds a descriptor by hand adds
+`kind: hopper_schema::ArgKind::Undeclared`. Code that reads an argument's
+type reads `value_type()` in place of `canonical_type` to see through an
+alias. `DecodeInstructionArg` gains `KIND` and `TailCodec` gains
+`ENCODED_SHAPE`. Both have defaults, so a decoder of your own compiles as it
+is and its argument stays bytes until it sets them. The release binding
+hashes the spelling, so no program's binding moves.
 
 Fields and arguments declared with Hopper's wire types change type in four
 clients. A `WireU64` field was raw bytes in Kotlin and Python and is now
@@ -80,9 +104,9 @@ under a bare `bump`. The address derived is the canonical one.
 The Kotlin and Rust builders derive that account too. With
 `seeds = [b"leaf", &shelf.to_le_bytes()]` and `shelf: u16` in the handler,
 `<Instruction>Accounts` loses `leaf` after regenerating, and a call that
-passed it drops the field. The integer has to be spelled in the handler. An
-argument behind a type alias leaves the account with the caller, as before.
-Python, Go and C still take the address and print what to derive.
+passed it drops the field. The integer can sit behind a type alias:
+`type Shelf = u16` derives the same account. Python, Go and C still take the
+address and print what to derive.
 
 A seed that names something other than an account of the instruction, such
 as `seeds = [b"stub", owner]` for an `owner: Address` argument, no longer

@@ -509,6 +509,46 @@ impl<T> DefaultLayoutIndex for T {}
 #[doc(hidden)]
 pub type AddressRecipeSink<'a> = dyn FnMut(&'static str, &[&str], &[&[u8]]) + 'a;
 
+/// Name the integer of every argument seed a recipe left open.
+///
+/// A context writes `{"argument":0,"endian":"le","type":"u64"}` for a seed
+/// that is the bytes of an argument it spells as a primitive integer. For
+/// any other spelling it writes `"type":"?"`: a type alias is an integer
+/// only the program crate can see. `kinds` is what each of the handler's
+/// arguments declares, in order, and the integer goes in from there. A
+/// recipe with an argument that declares no integer is `None`: no client
+/// can write that seed.
+#[doc(hidden)]
+pub fn recipe_with_argument_types(recipe: &'static str, kinds: &[ArgKind]) -> Option<&'static str> {
+    extern crate alloc;
+    const OPEN: &str = "\"type\":\"?\"";
+    if !recipe.contains(OPEN) {
+        return Some(recipe);
+    }
+    let mut text = alloc::string::String::from(recipe);
+    for (index, kind) in kinds.iter().enumerate() {
+        let ArgKind::Scalar(scalar) = kind else {
+            continue;
+        };
+        if !scalar.is_integer() {
+            continue;
+        }
+        for endian in ["le", "be"] {
+            text = text.replace(
+                &alloc::format!("{{\"argument\":{index},\"endian\":\"{endian}\",{OPEN}}}"),
+                &alloc::format!(
+                    "{{\"argument\":{index},\"endian\":\"{endian}\",\"type\":\"{}\"}}",
+                    scalar.name()
+                ),
+            );
+        }
+    }
+    if text.contains(OPEN) {
+        return None;
+    }
+    Some(alloc::boxed::Box::leak(text.into_boxed_str()))
+}
+
 /// Fallback for manually implemented context specifications without client PDA recipes.
 #[doc(hidden)]
 pub trait DefaultAddressRecipes {
@@ -2287,6 +2327,12 @@ pub struct ArgDescriptor {
     /// bounded/variable value and gives generators the resolved const-generic
     /// limits they need.
     pub encoding: ArgEncoding,
+    /// What the argument's type says the value is. The spelling in
+    /// `canonical_type` stops at a type alias, and this does not. Read it
+    /// through [`value_type`](Self::value_type),
+    /// [`optional_value_type`](Self::optional_value_type) and
+    /// [`element_type`](Self::element_type).
+    pub kind: ArgKind,
 }
 
 /// Instruction-argument wire encoding.
@@ -2323,6 +2369,350 @@ impl ArgDescriptor {
             ArgEncoding::BoundedVec { .. }
             | ArgEncoding::BoundedString { .. }
             | ArgEncoding::Rest => None,
+        }
+    }
+
+    /// The type of a fixed argument, as a client should read it.
+    ///
+    /// The scalar the type declares, by its [name](Scalar::name), when it
+    /// declares one of the argument's size. Otherwise the handler's
+    /// spelling. `type Nonce = u16` is spelled `Nonce` and reads `u16` here,
+    /// and so does a `WireU16`.
+    pub fn value_type(&self) -> &'static str {
+        match (self.encoding, self.kind) {
+            (ArgEncoding::Fixed, ArgKind::Scalar(scalar)) if scalar.size() == self.size => {
+                scalar.name()
+            }
+            _ => self.canonical_type,
+        }
+    }
+
+    /// The scalar a fixed argument is: the one its type declares, or the
+    /// one the handler spells, when it has the argument's size.
+    pub fn scalar(&self) -> Option<Scalar> {
+        if self.encoding != ArgEncoding::Fixed {
+            return None;
+        }
+        let scalar = match self.kind {
+            ArgKind::Scalar(scalar) if scalar.size() == self.size => scalar,
+            _ => Scalar::spelled(self.canonical_type)?,
+        };
+        (scalar.size() == self.size).then_some(scalar)
+    }
+
+    /// Write the type the argument resolves to, when its type declares
+    /// one that agrees with its size: `u16`, `Option<u64>`,
+    /// `BoundedVec<u16,4>`. This is the `resolved` key of a manifest row,
+    /// in the words of its `type` key, and [`ArgKind::from_resolved`]
+    /// reads it back. Returns whether anything was written.
+    pub fn write_resolved(&self, f: &mut fmt::Formatter<'_>) -> Result<bool, fmt::Error> {
+        match (self.encoding, self.kind) {
+            (ArgEncoding::Fixed, ArgKind::Scalar(scalar)) if scalar.size() == self.size => {
+                f.write_str(scalar.name())?;
+            }
+            (ArgEncoding::Fixed, ArgKind::Optional(scalar)) if scalar.size() + 1 == self.size => {
+                write!(f, "Option<{}>", scalar.name())?;
+            }
+            (
+                ArgEncoding::BoundedVec {
+                    max_len,
+                    element_size,
+                },
+                ArgKind::Scalar(scalar),
+            ) if scalar.size() == element_size => {
+                write!(f, "BoundedVec<{},{max_len}>", scalar.name())?;
+            }
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    /// Whether the type declares what the argument resolves to
+    /// ([`write_resolved`](Self::write_resolved) writes something).
+    pub fn is_resolved(&self) -> bool {
+        match (self.encoding, self.kind) {
+            (ArgEncoding::Fixed, ArgKind::Scalar(scalar)) => scalar.size() == self.size,
+            (ArgEncoding::Fixed, ArgKind::Optional(scalar)) => scalar.size() + 1 == self.size,
+            (ArgEncoding::BoundedVec { element_size, .. }, ArgKind::Scalar(scalar)) => {
+                scalar.size() == element_size
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether the spelling alone gives what the type declares: `u16` for
+    /// a `u16`, `WireU64` for a `u64`, `Option<bool>`,
+    /// `BoundedVec<Address,2>`. Such a row needs no `resolved` key, so a
+    /// program that spells every argument out writes the manifest it wrote
+    /// before the key existed, byte for byte.
+    pub fn spelling_resolves(&self) -> bool {
+        let spelled = ArgDescriptor {
+            kind: ArgKind::Undeclared,
+            ..*self
+        };
+        match (self.encoding, self.kind) {
+            (ArgEncoding::Fixed, ArgKind::Scalar(scalar)) => {
+                Scalar::spelled(self.canonical_type) == Some(scalar)
+            }
+            (ArgEncoding::Fixed, ArgKind::Optional(scalar)) => {
+                spelled.optional_value_type().and_then(Scalar::spelled) == Some(scalar)
+            }
+            (ArgEncoding::BoundedVec { .. }, ArgKind::Scalar(scalar)) => {
+                spelled.element_type().and_then(Scalar::spelled) == Some(scalar)
+            }
+            _ => false,
+        }
+    }
+
+    /// The value type of an optional argument, when this is one: one byte
+    /// that is 0 or 1, then the value's bytes.
+    ///
+    /// The scalar when the type declares it. A spelled `Option<T>` whose
+    /// `T` declares nothing gives the spelling of `T`.
+    pub fn optional_value_type(&self) -> Option<&'static str> {
+        if self.encoding != ArgEncoding::Fixed {
+            return None;
+        }
+        if let ArgKind::Optional(scalar) = self.kind {
+            if scalar.size() + 1 == self.size {
+                return Some(scalar.name());
+            }
+        }
+        let canonical = self.canonical_type;
+        let value = canonical
+            .strip_prefix("Option<")
+            .or_else(|| canonical.strip_prefix("core::option::Option<"))
+            .or_else(|| canonical.strip_prefix("::core::option::Option<"))?
+            .strip_suffix('>')?;
+        // The tag byte and a value of at least one byte.
+        (self.size >= 2).then_some(value)
+    }
+
+    /// The element type of a vector argument.
+    ///
+    /// The scalar when the element's type declares one of the element size.
+    /// Otherwise the first type parameter the handler spelled, and `None`
+    /// when the spelling has none, which is a vector behind an alias whose
+    /// elements declare nothing.
+    pub fn element_type(&self) -> Option<&'static str> {
+        let ArgEncoding::BoundedVec { element_size, .. } = self.encoding else {
+            return None;
+        };
+        if let ArgKind::Scalar(scalar) = self.kind {
+            if scalar.size() == element_size {
+                return Some(scalar.name());
+            }
+        }
+        let canonical = self.canonical_type;
+        let start = canonical.find('<')? + 1;
+        // A borrowed slice has a lifetime before its element.
+        let rest = canonical[start..].trim_start();
+        let rest = if rest.starts_with('\'') {
+            rest.split_once(',')?.1.trim_start()
+        } else {
+            rest
+        };
+        let mut depth = 0usize;
+        for (index, byte) in rest.bytes().enumerate() {
+            match byte {
+                b'<' | b'[' | b'(' => depth += 1,
+                b'>' | b']' | b')' => depth = depth.saturating_sub(1),
+                b',' if depth == 0 => return Some(rest[..index].trim()),
+                _ => {}
+            }
+        }
+        None
+    }
+}
+
+/// A value of one fixed size that every generated client has a type for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scalar {
+    /// One byte.
+    U8,
+    /// One byte, two's complement.
+    I8,
+    /// Two bytes, little-endian.
+    U16,
+    /// Two bytes, little-endian, two's complement.
+    I16,
+    /// Four bytes, little-endian.
+    U32,
+    /// Four bytes, little-endian, two's complement.
+    I32,
+    /// Eight bytes, little-endian.
+    U64,
+    /// Eight bytes, little-endian, two's complement.
+    I64,
+    /// Sixteen bytes, little-endian.
+    U128,
+    /// Sixteen bytes, little-endian, two's complement.
+    I128,
+    /// One byte that is 0 or 1.
+    Bool,
+    /// The 32 bytes of an address.
+    Address,
+}
+
+impl Scalar {
+    /// Every scalar.
+    pub const ALL: [Scalar; 12] = [
+        Scalar::U8,
+        Scalar::I8,
+        Scalar::U16,
+        Scalar::I16,
+        Scalar::U32,
+        Scalar::I32,
+        Scalar::U64,
+        Scalar::I64,
+        Scalar::U128,
+        Scalar::I128,
+        Scalar::Bool,
+        Scalar::Address,
+    ];
+
+    /// The name a manifest gives it, which is how a handler spells it: the
+    /// Rust integer, `bool` or `Address`.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Scalar::U8 => "u8",
+            Scalar::I8 => "i8",
+            Scalar::U16 => "u16",
+            Scalar::I16 => "i16",
+            Scalar::U32 => "u32",
+            Scalar::I32 => "i32",
+            Scalar::U64 => "u64",
+            Scalar::I64 => "i64",
+            Scalar::U128 => "u128",
+            Scalar::I128 => "i128",
+            Scalar::Bool => "bool",
+            Scalar::Address => "Address",
+        }
+    }
+
+    /// Its bytes on the wire.
+    pub const fn size(self) -> u16 {
+        match self {
+            Scalar::U8 | Scalar::I8 | Scalar::Bool => 1,
+            Scalar::U16 | Scalar::I16 => 2,
+            Scalar::U32 | Scalar::I32 => 4,
+            Scalar::U64 | Scalar::I64 => 8,
+            Scalar::U128 | Scalar::I128 => 16,
+            Scalar::Address => 32,
+        }
+    }
+
+    /// The scalar a manifest names.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|scalar| scalar.name() == name)
+    }
+
+    /// The scalar a handler's spelling names: a [name](Self::name), the
+    /// wire form of one (`WireU64`, `WireBool`), or `Pubkey`.
+    pub fn spelled(spelling: &str) -> Option<Self> {
+        Some(match spelling {
+            "WireU16" => Scalar::U16,
+            "WireI16" => Scalar::I16,
+            "WireU32" => Scalar::U32,
+            "WireI32" => Scalar::I32,
+            "WireU64" => Scalar::U64,
+            "WireI64" => Scalar::I64,
+            "WireU128" => Scalar::U128,
+            "WireI128" => Scalar::I128,
+            "WireBool" => Scalar::Bool,
+            "Pubkey" => Scalar::Address,
+            name => return Self::from_name(name),
+        })
+    }
+
+    /// Whether this is an integer, and not a boolean or an address.
+    pub const fn is_integer(self) -> bool {
+        !matches!(self, Scalar::Bool | Scalar::Address)
+    }
+
+    /// Whether this is an integer with a sign.
+    pub const fn is_signed(self) -> bool {
+        matches!(
+            self,
+            Scalar::I8 | Scalar::I16 | Scalar::I32 | Scalar::I64 | Scalar::I128
+        )
+    }
+
+    /// The scalar behind the wire shape of a `Pod` type or of a type with a
+    /// tail encoding. A shape that is not one of these scalars, an array or
+    /// a struct say, is `None`.
+    pub const fn of_shape(shape: &hopper_runtime::__hopper_native::pod::WireShape) -> Option<Self> {
+        let hopper_runtime::__hopper_native::pod::WireShape::Atom(atom) = *shape else {
+            return None;
+        };
+        let mut index = 0;
+        while index < Self::ALL.len() {
+            let scalar = Self::ALL[index];
+            // The shape's names are the scalar's, but for these two.
+            let named = match scalar {
+                Scalar::Bool => "wireBool",
+                Scalar::Address => "address",
+                other => other.name(),
+            };
+            if const_str_eq(atom, named) {
+                return Some(scalar);
+            }
+            index += 1;
+        }
+        None
+    }
+}
+
+/// What the type of an instruction argument declares its value to be.
+///
+/// [`ArgDescriptor::canonical_type`] is the handler's spelling, and a type
+/// alias hides what is behind it: `type Nonce = u16` is spelled `Nonce`.
+/// The kind comes from the type, through the decoder that reads it, so it
+/// is the same behind an alias, a wire integer or a typed address.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArgKind {
+    /// The type declares its encoding and nothing more. A client reads the
+    /// spelling. A manifest written before the kind existed reads as this.
+    Undeclared,
+    /// A fixed argument that is this scalar, or a vector whose elements are.
+    Scalar(Scalar),
+    /// One byte that is 0 or 1, then the scalar's bytes.
+    Optional(Scalar),
+}
+
+impl ArgKind {
+    /// Read the `resolved` key of a manifest's argument row: a scalar's
+    /// name, `Option<scalar>`, or `BoundedVec<scalar,N>` for a vector of
+    /// them. `None` is a text that is none of these.
+    pub fn from_resolved(resolved: &str) -> Option<ArgKind> {
+        let resolved = resolved.trim();
+        if let Some(value) = resolved
+            .strip_prefix("Option<")
+            .and_then(|rest| rest.strip_suffix('>'))
+        {
+            return Scalar::from_name(value.trim()).map(ArgKind::Optional);
+        }
+        if let Some(rest) = resolved.strip_prefix("BoundedVec<") {
+            let element = rest.split_once(',')?.0;
+            return Scalar::from_name(element.trim()).map(ArgKind::Scalar);
+        }
+        Scalar::from_name(resolved).map(ArgKind::Scalar)
+    }
+
+    /// The kind of an optional value whose own kind is `value`.
+    pub const fn optional(value: ArgKind) -> ArgKind {
+        match value {
+            ArgKind::Scalar(scalar) => ArgKind::Optional(scalar),
+            ArgKind::Undeclared | ArgKind::Optional(_) => ArgKind::Undeclared,
+        }
+    }
+
+    /// The kind a wire shape declares: for a vector, the shape of one
+    /// element.
+    pub const fn of_shape(shape: &hopper_runtime::__hopper_native::pod::WireShape) -> ArgKind {
+        match Scalar::of_shape(shape) {
+            Some(scalar) => ArgKind::Scalar(scalar),
+            None => ArgKind::Undeclared,
         }
     }
 }
@@ -5250,6 +5640,399 @@ pub fn decode_allowed(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn argument(
+        canonical_type: &'static str,
+        size: u16,
+        encoding: ArgEncoding,
+        kind: ArgKind,
+    ) -> ArgDescriptor {
+        ArgDescriptor {
+            name: "value",
+            canonical_type,
+            size,
+            encoding,
+            kind,
+        }
+    }
+
+    /// What a client reads for an argument is what its type declares, and
+    /// then the spelling. A kind that disagrees with the size the manifest
+    /// gives is not believed.
+    #[test]
+    fn an_argument_is_what_its_type_declares_whatever_it_is_spelled() {
+        use ArgEncoding::Fixed;
+        // An alias and a typed address are spelled as neither is.
+        let nonce = argument("Nonce", 2, Fixed, ArgKind::Scalar(Scalar::U16));
+        assert_eq!(nonce.value_type(), "u16");
+        assert_eq!(nonce.scalar(), Some(Scalar::U16));
+        assert_eq!(nonce.optional_value_type(), None);
+        assert_eq!(nonce.element_type(), None);
+        assert!(nonce.is_resolved());
+        let mint = argument(
+            "TypedAddress<Mint>",
+            32,
+            Fixed,
+            ArgKind::Scalar(Scalar::Address),
+        );
+        assert_eq!(mint.value_type(), "Address");
+        // A manifest written before the kind has the spelling alone.
+        let spelled = argument("Nonce", 2, Fixed, ArgKind::Undeclared);
+        assert_eq!(spelled.value_type(), "Nonce");
+        assert_eq!(spelled.scalar(), None);
+        assert!(!spelled.is_resolved());
+        let wire = argument("WireU64", 8, Fixed, ArgKind::Undeclared);
+        assert_eq!(wire.value_type(), "WireU64");
+        assert_eq!(wire.scalar(), Some(Scalar::U64));
+        assert_eq!(
+            argument("Pubkey", 32, Fixed, ArgKind::Undeclared).scalar(),
+            Some(Scalar::Address)
+        );
+        assert_eq!(
+            argument("u64", 4, Fixed, ArgKind::Undeclared).scalar(),
+            None
+        );
+        let wrong = argument("Nonce", 4, Fixed, ArgKind::Scalar(Scalar::U16));
+        assert_eq!(wrong.value_type(), "Nonce");
+        assert_eq!(wrong.scalar(), None);
+        assert!(!wrong.is_resolved());
+
+        // An optional value: the alias of one, and one whose value is an
+        // alias.
+        let cap = argument("Cap", 9, Fixed, ArgKind::Optional(Scalar::U64));
+        assert_eq!(cap.optional_value_type(), Some("u64"));
+        assert_eq!(cap.value_type(), "Cap");
+        assert_eq!(cap.scalar(), None);
+        let since = argument("Option<Page>", 5, Fixed, ArgKind::Optional(Scalar::U32));
+        assert_eq!(since.optional_value_type(), Some("u32"));
+        assert_eq!(
+            argument("Option<Page>", 5, Fixed, ArgKind::Undeclared).optional_value_type(),
+            Some("Page")
+        );
+        assert_eq!(
+            argument("Option<[u8;4]>", 5, Fixed, ArgKind::Undeclared).optional_value_type(),
+            Some("[u8;4]")
+        );
+        assert_eq!(
+            argument("Cap", 5, Fixed, ArgKind::Optional(Scalar::U64)).optional_value_type(),
+            None
+        );
+
+        // A vector: the kind is its element's.
+        let vector = |canonical_type, element_size, kind| {
+            argument(
+                canonical_type,
+                2 + 4 * element_size,
+                ArgEncoding::BoundedVec {
+                    max_len: 4,
+                    element_size,
+                },
+                kind,
+            )
+        };
+        let quantities = vector("Quantities", 2, ArgKind::Scalar(Scalar::U16));
+        assert_eq!(quantities.element_type(), Some("u16"));
+        assert_eq!(quantities.value_type(), "Quantities");
+        assert_eq!(quantities.scalar(), None);
+        assert_eq!(
+            vector("Quantities", 2, ArgKind::Undeclared).element_type(),
+            None
+        );
+        assert_eq!(
+            vector("BoundedVec<Nonce,4>", 2, ArgKind::Scalar(Scalar::U16)).element_type(),
+            Some("u16")
+        );
+        assert_eq!(
+            vector("BoundedVec<Nonce,4>", 2, ArgKind::Undeclared).element_type(),
+            Some("Nonce")
+        );
+        assert_eq!(
+            vector("BoundedSlice<'a, WireI64, 4>", 8, ArgKind::Undeclared).element_type(),
+            Some("WireI64")
+        );
+        assert_eq!(
+            vector("Quantities", 4, ArgKind::Scalar(Scalar::U16)).element_type(),
+            None
+        );
+    }
+
+    /// The `resolved` key of a manifest row is written from the kind and
+    /// read back as it, for every scalar in each of the three places.
+    #[test]
+    fn the_resolved_key_reads_back_as_the_kind() {
+        extern crate alloc;
+        use alloc::string::ToString;
+        struct Resolved(ArgDescriptor);
+        impl fmt::Display for Resolved {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                self.0.write_resolved(f).map(|_| ())
+            }
+        }
+        for scalar in Scalar::ALL {
+            assert_eq!(Scalar::from_name(scalar.name()), Some(scalar));
+            assert_eq!(Scalar::spelled(scalar.name()), Some(scalar));
+            let fixed = argument(
+                "A",
+                scalar.size(),
+                ArgEncoding::Fixed,
+                ArgKind::Scalar(scalar),
+            );
+            let optional = argument(
+                "A",
+                scalar.size() + 1,
+                ArgEncoding::Fixed,
+                ArgKind::Optional(scalar),
+            );
+            let vector = argument(
+                "A",
+                2 + 3 * scalar.size(),
+                ArgEncoding::BoundedVec {
+                    max_len: 3,
+                    element_size: scalar.size(),
+                },
+                ArgKind::Scalar(scalar),
+            );
+            for row in [fixed, optional, vector] {
+                assert!(row.is_resolved());
+                // `A` says nothing, so the row has to.
+                assert!(!row.spelling_resolves());
+                let text = Resolved(row).to_string();
+                assert_eq!(ArgKind::from_resolved(&text), Some(row.kind), "{text}");
+            }
+            assert_eq!(Resolved(fixed).to_string(), scalar.name());
+            // Spelled out, the same three rows need no key.
+            assert!(ArgDescriptor {
+                canonical_type: scalar.name(),
+                ..fixed
+            }
+            .spelling_resolves());
+        }
+        for (spelling, row) in [
+            (
+                "WireU64",
+                argument("A", 8, ArgEncoding::Fixed, ArgKind::Scalar(Scalar::U64)),
+            ),
+            (
+                "Pubkey",
+                argument(
+                    "A",
+                    32,
+                    ArgEncoding::Fixed,
+                    ArgKind::Scalar(Scalar::Address),
+                ),
+            ),
+            (
+                "Option<i32>",
+                argument("A", 5, ArgEncoding::Fixed, ArgKind::Optional(Scalar::I32)),
+            ),
+            (
+                "BoundedSlice<'_,WireU16,3>",
+                argument(
+                    "A",
+                    8,
+                    ArgEncoding::BoundedVec {
+                        max_len: 3,
+                        element_size: 2,
+                    },
+                    ArgKind::Scalar(Scalar::U16),
+                ),
+            ),
+        ] {
+            assert!(!row.spelling_resolves());
+            let spelled = ArgDescriptor {
+                canonical_type: spelling,
+                ..row
+            };
+            assert!(spelled.spelling_resolves(), "{spelling}");
+        }
+        // A spelling that says something else does not stand in: an alias
+        // inside an `Option`, a typed address, a name that shadows.
+        for row in [
+            argument(
+                "Option<Page>",
+                5,
+                ArgEncoding::Fixed,
+                ArgKind::Optional(Scalar::U32),
+            ),
+            argument(
+                "TypedAddress<Mint>",
+                32,
+                ArgEncoding::Fixed,
+                ArgKind::Scalar(Scalar::Address),
+            ),
+            argument("u16", 4, ArgEncoding::Fixed, ArgKind::Scalar(Scalar::U32)),
+        ] {
+            assert!(row.is_resolved());
+            assert!(!row.spelling_resolves(), "{}", row.canonical_type);
+        }
+        assert_eq!(
+            Resolved(argument(
+                "Cap",
+                9,
+                ArgEncoding::Fixed,
+                ArgKind::Optional(Scalar::U64)
+            ))
+            .to_string(),
+            "Option<u64>"
+        );
+        assert_eq!(
+            Resolved(argument(
+                "Marks<'_>",
+                8,
+                ArgEncoding::BoundedVec {
+                    max_len: 3,
+                    element_size: 2
+                },
+                ArgKind::Scalar(Scalar::U16)
+            ))
+            .to_string(),
+            "BoundedVec<u16,3>"
+        );
+        // An argument that declares nothing writes nothing, and so does
+        // one whose kind and size disagree.
+        for row in [
+            argument("Salt", 3, ArgEncoding::Fixed, ArgKind::Undeclared),
+            argument("Nonce", 4, ArgEncoding::Fixed, ArgKind::Scalar(Scalar::U16)),
+            argument("&[u8]", 0, ArgEncoding::Rest, ArgKind::Scalar(Scalar::U8)),
+        ] {
+            assert!(!row.is_resolved());
+            assert_eq!(Resolved(row).to_string(), "");
+        }
+        for text in [
+            "",
+            "Nonce",
+            "Option<Nonce>",
+            "Option<Option<u8>>",
+            "BoundedVec<Order,4>",
+            "BoundedVec<u16>",
+            "[u8;32]",
+            "U16",
+        ] {
+            assert_eq!(ArgKind::from_resolved(text), None, "{text}");
+        }
+        assert_eq!(
+            ArgKind::from_resolved(" Option< u8 > "),
+            Some(ArgKind::Optional(Scalar::U8))
+        );
+    }
+
+    /// The scalar of a vector's element comes from the wire shape its type
+    /// declares: `Pod` for a borrowed slice, the tail codec for an owned
+    /// vector.
+    #[test]
+    fn a_wire_shape_names_its_scalar() {
+        use hopper_core::abi::{WireBool, WireI64, WireU16};
+        use hopper_runtime::__hopper_native::pod::WireShape;
+        use hopper_runtime::{Address, Pod, TailCodec};
+        for scalar in Scalar::ALL {
+            let atom = match scalar {
+                Scalar::Bool => "wireBool",
+                Scalar::Address => "address",
+                other => other.name(),
+            };
+            assert_eq!(Scalar::of_shape(&WireShape::Atom(atom)), Some(scalar));
+            assert_eq!(
+                ArgKind::of_shape(&WireShape::Atom(atom)),
+                ArgKind::Scalar(scalar)
+            );
+        }
+        assert_eq!(Scalar::of_shape(&<u8 as Pod>::WIRE_SHAPE), Some(Scalar::U8));
+        assert_eq!(Scalar::of_shape(&<i8 as Pod>::WIRE_SHAPE), Some(Scalar::I8));
+        assert_eq!(
+            Scalar::of_shape(&<WireU16 as Pod>::WIRE_SHAPE),
+            Some(Scalar::U16)
+        );
+        assert_eq!(
+            Scalar::of_shape(&<WireI64 as Pod>::WIRE_SHAPE),
+            Some(Scalar::I64)
+        );
+        assert_eq!(
+            Scalar::of_shape(&<WireBool as Pod>::WIRE_SHAPE),
+            Some(Scalar::Bool)
+        );
+        assert_eq!(
+            Scalar::of_shape(&<Address as Pod>::WIRE_SHAPE),
+            Some(Scalar::Address)
+        );
+        assert_eq!(
+            Scalar::of_shape(&<u32 as TailCodec>::ENCODED_SHAPE),
+            Some(Scalar::U32)
+        );
+        assert_eq!(
+            Scalar::of_shape(&<i128 as TailCodec>::ENCODED_SHAPE),
+            Some(Scalar::I128)
+        );
+        assert_eq!(
+            Scalar::of_shape(&<bool as TailCodec>::ENCODED_SHAPE),
+            Some(Scalar::Bool)
+        );
+        assert_eq!(
+            Scalar::of_shape(&<Address as TailCodec>::ENCODED_SHAPE),
+            Some(Scalar::Address)
+        );
+        // Bytes, nothing, an optional element and a name that is no shape.
+        assert_eq!(Scalar::of_shape(&<[u8; 4] as Pod>::WIRE_SHAPE), None);
+        assert_eq!(
+            Scalar::of_shape(&<[u8; 4] as TailCodec>::ENCODED_SHAPE),
+            None
+        );
+        assert_eq!(Scalar::of_shape(&<() as Pod>::WIRE_SHAPE), None);
+        assert_eq!(
+            Scalar::of_shape(&<Option<u8> as TailCodec>::ENCODED_SHAPE),
+            None
+        );
+        assert_eq!(Scalar::of_shape(&WireShape::Opaque), None);
+        assert_eq!(Scalar::of_shape(&WireShape::Atom("bool")), None);
+        assert_eq!(ArgKind::of_shape(&WireShape::Opaque), ArgKind::Undeclared);
+        // An optional scalar, and nothing more nested than that.
+        assert_eq!(
+            ArgKind::optional(ArgKind::Scalar(Scalar::I8)),
+            ArgKind::Optional(Scalar::I8)
+        );
+        assert_eq!(
+            ArgKind::optional(ArgKind::Optional(Scalar::I8)),
+            ArgKind::Undeclared
+        );
+        assert_eq!(ArgKind::optional(ArgKind::Undeclared), ArgKind::Undeclared);
+    }
+
+    /// A context that spells an argument seed through an alias leaves the
+    /// integer open, and the export closes it from the handler's argument.
+    #[test]
+    fn an_open_argument_seed_gets_its_integer_from_the_argument() {
+        let open = r#"{"program":{"executingProgram":true},"role":"folder","seeds":[{"bytes":[1]},{"argument":1,"endian":"be","type":"?"},{"argument":0,"endian":"le","type":"u16"},{"argument":2,"endian":"le","type":"?"}]}"#;
+        let kinds = [
+            ArgKind::Scalar(Scalar::U16),
+            ArgKind::Scalar(Scalar::I64),
+            ArgKind::Scalar(Scalar::U8),
+        ];
+        assert_eq!(
+            recipe_with_argument_types(open, &kinds),
+            Some(
+                r#"{"program":{"executingProgram":true},"role":"folder","seeds":[{"bytes":[1]},{"argument":1,"endian":"be","type":"i64"},{"argument":0,"endian":"le","type":"u16"},{"argument":2,"endian":"le","type":"u8"}]}"#
+            )
+        );
+        // A recipe with nothing open is handed back as it is.
+        let closed = r#"{"seeds":[{"argument":0,"endian":"le","type":"u16"}]}"#;
+        assert!(core::ptr::eq(
+            recipe_with_argument_types(closed, &[]).unwrap(),
+            closed
+        ));
+        // An argument that is no integer has no bytes a client can write.
+        for third in [
+            ArgKind::Scalar(Scalar::Address),
+            ArgKind::Scalar(Scalar::Bool),
+            ArgKind::Optional(Scalar::U8),
+            ArgKind::Undeclared,
+        ] {
+            assert_eq!(
+                recipe_with_argument_types(open, &[kinds[0], kinds[1], third]),
+                None,
+                "{third:?}"
+            );
+        }
+        assert_eq!(recipe_with_argument_types(open, &kinds[..2]), None);
+    }
 
     const V1_FIELDS: &[FieldDescriptor] = &[
         FieldDescriptor {

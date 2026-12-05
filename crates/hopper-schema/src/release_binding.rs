@@ -627,6 +627,7 @@ mod tests {
         canonical_type: "u64",
         size: 8,
         encoding: ArgEncoding::Fixed,
+        kind: crate::ArgKind::Undeclared,
     }];
     static ACCOUNTS: &[AccountEntry] = &[AccountEntry {
         name: "vault",

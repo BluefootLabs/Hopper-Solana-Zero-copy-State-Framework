@@ -125,12 +125,33 @@ fn seed(expr: &Expr, fields: &[ContextField], arguments: &[InstructionArgDecl]) 
             let syn::Type::Path(ty) = &arg.ty else {
                 return None;
             };
-            let kind = ty.path.get_ident()?.to_string();
-            matches!(
-                kind.as_str(),
-                "u8" | "u16" | "u32" | "u64" | "u128" | "i8" | "i16" | "i32" | "i64" | "i128"
-            )
-            .then(|| Seed::Operand(json!({"argument":index, "type":kind, "endian":endian})))
+            // A primitive integer is named here. Any other path may be one
+            // behind a type alias, and only the program crate can tell. It
+            // is written as `?`, and the export puts the integer in from
+            // the argument's decoder, or leaves the recipe out when the
+            // type is no integer.
+            let kind = match ty.path.get_ident().map(|ident| ident.to_string()) {
+                Some(kind)
+                    if matches!(
+                        kind.as_str(),
+                        "u8" | "u16"
+                            | "u32"
+                            | "u64"
+                            | "u128"
+                            | "i8"
+                            | "i16"
+                            | "i32"
+                            | "i64"
+                            | "i128"
+                    ) =>
+                {
+                    kind
+                }
+                _ => "?".to_string(),
+            };
+            Some(Seed::Operand(
+                json!({"argument":index, "type":kind, "endian":endian}),
+            ))
         }
         _ => None,
     }
@@ -389,6 +410,45 @@ mod tests {
             });
             assert_eq!(recipes(&v), 0, "{seeds}: {v}");
         }
+    }
+
+    /// An argument seed spelled through a type the macro cannot read
+    /// leaves the integer open. The export fills it in, or drops the
+    /// recipe, from what the handler's argument declares.
+    #[test]
+    fn an_argument_spelled_through_an_alias_leaves_its_integer_open() {
+        let v = visitor(quote! {
+            #[instruction(page: Page, round: u64, lot: crate::Lot)]
+            pub struct File<'info> {
+                pub keeper: Signer<'info>,
+                #[account(seeds = [b"folder", &page.to_be_bytes(), &round.to_le_bytes()], bump)]
+                pub folder: UncheckedAccount<'info>,
+                #[account(seeds = [b"lot", &lot.to_le_bytes()], bump)]
+                pub lot_account: UncheckedAccount<'info>,
+            }
+        });
+        assert_eq!(recipes(&v), 2, "{v}");
+        assert!(
+            v.contains(concat!(
+                r#"{\"argument\":0,\"endian\":\"be\",\"type\":\"?\"},"#,
+                r#"{\"argument\":1,\"endian\":\"le\",\"type\":\"u64\"}"#
+            )),
+            "{v}"
+        );
+        assert!(
+            v.contains(r#"{\"argument\":2,\"endian\":\"le\",\"type\":\"?\"}"#),
+            "{v}"
+        );
+        // A type that is no path has no decoder to ask.
+        let slice = visitor(quote! {
+            #[instruction(page: [u8; 4])]
+            pub struct File<'info> {
+                pub keeper: Signer<'info>,
+                #[account(seeds = [b"folder", &page.to_be_bytes()], bump)]
+                pub folder: UncheckedAccount<'info>,
+            }
+        });
+        assert_eq!(recipes(&slice), 0, "{slice}");
     }
 
     #[test]

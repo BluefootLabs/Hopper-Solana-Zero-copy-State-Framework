@@ -78,12 +78,12 @@ Generated manifests retain the capacity and element width even when the
 handler uses a type alias. Declared maximum wire length must fit the manifest's
 `u16` size field; oversized declarations fail compilation instead of truncating.
 
-Generated clients take named `u8` elements as a byte string. An element the
-handler spells as an integer, a wire integer, a boolean or an address is that
-type: `BoundedSlice<'_, WireU64, 8>` is `readonly bigint[]` in TypeScript and
-`Vec<u64>` in Rust. Custom wire elements and aliases stay arrays of
-exact-width bytes, `Uint8Array` values in TypeScript and `Vec<[u8; WIDTH]>`
-in Rust. No client infers nested application encoders from opaque bytes. The
+Generated clients take named `u8` elements as a byte string. An element that
+is an integer, a wire integer, a boolean or an address is that type, spelled
+out or behind a type alias: `BoundedSlice<'_, WireU64, 8>` is
+`readonly bigint[]` in TypeScript and `Vec<u64>` in Rust. Custom wire
+elements stay arrays of exact-width bytes, `Uint8Array` values in TypeScript
+and `Vec<[u8; WIDTH]>` in Rust. No client infers nested application encoders from opaque bytes. The
 program validates their representations and application rules.
 
 Rust instruction builders containing bounded arguments now return `Result`.

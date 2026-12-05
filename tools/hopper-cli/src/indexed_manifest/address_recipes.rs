@@ -80,7 +80,7 @@ impl Operand {
                 matches!(
                     kind.as_str(),
                     "u8" | "i8" | "u16" | "i16" | "u32" | "i32" | "u64" | "i64" | "u128" | "i128"
-                ) && a.canonical_type == kind
+                ) && a.value_type() == kind
                     && a.fixed_size()
                         .is_some_and(|n| n as usize * 8 == kind[1..].parse::<usize>().unwrap())
             }),

@@ -3105,7 +3105,7 @@
   {
    "id": "crates/hopper-macros-proc/src/args.rs::parse#1",
    "file": "crates/hopper-macros-proc/src/args.rs",
-   "line": 260,
+   "line": 265,
    "kind": "block",
    "function": "parse",
    "type": null,
@@ -3579,7 +3579,7 @@
   {
    "id": "crates/hopper-macros-proc/src/program.rs::__hopper_exact_event_sink#1",
    "file": "crates/hopper-macros-proc/src/program.rs",
-   "line": 1243,
+   "line": 1258,
    "kind": "fn",
    "function": "__hopper_exact_event_sink",
    "type": null,
@@ -18357,7 +18357,7 @@
   {
    "id": "crates/hopper-runtime/src/tail.rs::borrow_address_slice#1",
    "file": "crates/hopper-runtime/src/tail.rs",
-   "line": 1265,
+   "line": 1282,
    "kind": "block",
    "function": "borrow_address_slice",
    "type": null,

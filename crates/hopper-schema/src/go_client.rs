@@ -221,7 +221,7 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
         for arg in ix.args.iter() {
             let fd = FieldDescriptor {
                 name: arg.name,
-                canonical_type: arg.canonical_type,
+                canonical_type: arg.value_type(),
                 size: arg.size,
                 offset: 0,
                 intent: crate::FieldIntent::Custom,
@@ -493,7 +493,7 @@ fn write_fixed_arg(
     let Some(value) = crate::clientgen::option_value_type(arg) else {
         return write_arg_encode(
             f,
-            arg.canonical_type,
+            arg.value_type(),
             &format!("args.{field}"),
             base,
             offset,
@@ -725,18 +725,21 @@ mod tests {
                 canonical_type: "Option<u64>",
                 size: 9,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "delegate",
                 canonical_type: "Option<Pubkey>",
                 size: 33,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "slot",
                 canonical_type: "u8",
                 size: 1,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         static IX: [crate::InstructionDescriptor; 1] = [crate::InstructionDescriptor {
@@ -786,12 +789,14 @@ mod tests {
                 canonical_type: "Option<u64>",
                 size: 9,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "name",
                 canonical_type: "BoundedStr<'_,30>",
                 size: 32,
                 encoding: crate::ArgEncoding::BoundedString { max_len: 30 },
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "marks",
@@ -802,6 +807,7 @@ mod tests {
                     max_len: 4,
                     element_size: 8,
                 },
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "route",
@@ -811,12 +817,14 @@ mod tests {
                     max_len: 16,
                     element_size: 1,
                 },
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "owner",
                 canonical_type: "Address",
                 size: 32,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         static IX: [crate::InstructionDescriptor; 1] = [crate::InstructionDescriptor {
@@ -1055,6 +1063,7 @@ mod tests {
             canonical_type: "u64",
             size: 8,
             encoding: crate::ArgEncoding::Fixed,
+            kind: crate::ArgKind::Undeclared,
         }];
         static ACCOUNTS: &[AccountEntry] = &[
             AccountEntry {

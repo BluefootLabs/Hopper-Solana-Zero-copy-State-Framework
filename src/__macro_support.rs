@@ -273,6 +273,13 @@ pub trait DecodeInstructionArg<'a>: Sized {
     /// Wire encoding, independent of the handler's type spelling or aliases.
     const ENCODING: hopper_schema::ArgEncoding = hopper_schema::ArgEncoding::Fixed;
 
+    /// What the value is, for a generated client: an integer, a boolean, an
+    /// address, one of those that may be absent, or a vector of them. The
+    /// manifest publishes it beside the handler's spelling, so a type alias
+    /// hides nothing. A decoder that says nothing leaves the client with the
+    /// spelling and, failing that, the bytes.
+    const KIND: hopper_schema::ArgKind = hopper_schema::ArgKind::Undeclared;
+
     fn decode(decoder: &mut Decoder<'a>) -> Result<Self, ProgramError>;
 
     /// Decode a handler's last argument, which has to use every byte left.
@@ -322,6 +329,7 @@ pub const fn exact_args_len(lens: &[Option<usize>]) -> Option<usize> {
 
 impl<'a> DecodeInstructionArg<'a> for u8 {
     const WIRE_SIZE: usize = 1;
+    const KIND: hopper_schema::ArgKind = hopper_schema::ArgKind::Scalar(hopper_schema::Scalar::U8);
     #[inline(always)]
     fn decode(decoder: &mut Decoder<'a>) -> Result<Self, ProgramError> {
         decoder.read_copy::<Self>()
@@ -330,6 +338,7 @@ impl<'a> DecodeInstructionArg<'a> for u8 {
 
 impl<'a> DecodeInstructionArg<'a> for i8 {
     const WIRE_SIZE: usize = 1;
+    const KIND: hopper_schema::ArgKind = hopper_schema::ArgKind::Scalar(hopper_schema::Scalar::I8);
     #[inline(always)]
     fn decode(decoder: &mut Decoder<'a>) -> Result<Self, ProgramError> {
         decoder.read_copy::<Self>()
@@ -337,10 +346,12 @@ impl<'a> DecodeInstructionArg<'a> for i8 {
 }
 
 macro_rules! impl_decode_le {
-    ($($ty:ty),* $(,)?) => {
+    ($($ty:ty => $scalar:ident),* $(,)?) => {
         $(
             impl<'a> DecodeInstructionArg<'a> for $ty {
                 const WIRE_SIZE: usize = size_of::<$ty>();
+                const KIND: hopper_schema::ArgKind =
+                    hopper_schema::ArgKind::Scalar(hopper_schema::Scalar::$scalar);
                 #[inline(always)]
                 fn decode(decoder: &mut Decoder<'a>) -> Result<Self, ProgramError> {
                     let bytes = decoder.read_array::<{ core::mem::size_of::<$ty>() }>()?;
@@ -351,10 +362,21 @@ macro_rules! impl_decode_le {
     };
 }
 
-impl_decode_le!(u16, u32, u64, u128, i16, i32, i64, i128);
+impl_decode_le!(
+    u16 => U16,
+    u32 => U32,
+    u64 => U64,
+    u128 => U128,
+    i16 => I16,
+    i32 => I32,
+    i64 => I64,
+    i128 => I128,
+);
 
 impl<'a> DecodeInstructionArg<'a> for bool {
     const WIRE_SIZE: usize = 1;
+    const KIND: hopper_schema::ArgKind =
+        hopper_schema::ArgKind::Scalar(hopper_schema::Scalar::Bool);
     #[inline]
     fn decode(decoder: &mut Decoder<'a>) -> Result<Self, ProgramError> {
         match u8::decode(decoder)? {
@@ -370,6 +392,8 @@ macro_rules! impl_decode_wire_int {
         $(
             impl<'a> DecodeInstructionArg<'a> for $wire {
                 const WIRE_SIZE: usize = size_of::<$native>();
+                const KIND: hopper_schema::ArgKind =
+                    <$native as DecodeInstructionArg<'a>>::KIND;
                 #[inline(always)]
                 fn decode(decoder: &mut Decoder<'a>) -> Result<Self, ProgramError> {
                     Ok(<$wire>::new(<$native as DecodeInstructionArg<'a>>::decode(decoder)?))
@@ -392,6 +416,8 @@ impl_decode_wire_int!(
 
 impl<'a> DecodeInstructionArg<'a> for WireBool {
     const WIRE_SIZE: usize = 1;
+    const KIND: hopper_schema::ArgKind =
+        hopper_schema::ArgKind::Scalar(hopper_schema::Scalar::Bool);
     #[inline(always)]
     fn decode(decoder: &mut Decoder<'a>) -> Result<Self, ProgramError> {
         Ok(WireBool::new(bool::decode(decoder)?))
@@ -400,6 +426,8 @@ impl<'a> DecodeInstructionArg<'a> for WireBool {
 
 impl<'a, T> DecodeInstructionArg<'a> for TypedAddress<T> {
     const WIRE_SIZE: usize = 32;
+    const KIND: hopper_schema::ArgKind =
+        hopper_schema::ArgKind::Scalar(hopper_schema::Scalar::Address);
     #[inline(always)]
     fn decode(decoder: &mut Decoder<'a>) -> Result<Self, ProgramError> {
         Ok(Self::new(decoder.read_array::<32>()?))
@@ -408,6 +436,8 @@ impl<'a, T> DecodeInstructionArg<'a> for TypedAddress<T> {
 
 impl<'a> DecodeInstructionArg<'a> for UntypedAddress {
     const WIRE_SIZE: usize = 32;
+    const KIND: hopper_schema::ArgKind =
+        hopper_schema::ArgKind::Scalar(hopper_schema::Scalar::Address);
     #[inline(always)]
     fn decode(decoder: &mut Decoder<'a>) -> Result<Self, ProgramError> {
         Ok(Self(decoder.read_array::<32>()?))
@@ -429,6 +459,8 @@ impl<'a, E: hopper_runtime::UnitEnum> DecodeInstructionArg<'a> for hopper_runtim
 
 impl<'a> DecodeInstructionArg<'a> for Address {
     const WIRE_SIZE: usize = 32;
+    const KIND: hopper_schema::ArgKind =
+        hopper_schema::ArgKind::Scalar(hopper_schema::Scalar::Address);
     #[inline(always)]
     fn decode(decoder: &mut Decoder<'a>) -> Result<Self, ProgramError> {
         Ok(Address::new(decoder.read_array::<32>()?))
@@ -563,6 +595,10 @@ impl<'a, T: DecodeInstructionArg<'a>> DecodeInstructionArg<'a> for Option<T> {
         );
         1 + T::WIRE_SIZE
     };
+    const KIND: hopper_schema::ArgKind = match T::ENCODING {
+        hopper_schema::ArgEncoding::Fixed => hopper_schema::ArgKind::optional(T::KIND),
+        _ => hopper_schema::ArgKind::Undeclared,
+    };
     #[inline]
     fn decode(decoder: &mut Decoder<'a>) -> Result<Self, ProgramError> {
         // Naming the constant is what runs its assertion for this `T`.
@@ -605,6 +641,8 @@ impl<'a, T: hopper_runtime::Pod, const N: usize> DecodeInstructionArg<'a>
         max_len: N as u16,
         element_size: size_of::<T>() as u16,
     };
+    // What one element is, from the shape its `Pod` impl declares.
+    const KIND: hopper_schema::ArgKind = hopper_schema::ArgKind::of_shape(&T::WIRE_SHAPE);
 
     #[inline]
     fn decode(decoder: &mut Decoder<'a>) -> Result<Self, ProgramError> {
@@ -643,6 +681,8 @@ where
         max_len: N as u16,
         element_size: T::MAX_ENCODED_LEN as u16,
     };
+    // What one element is, from the shape its codec declares.
+    const KIND: hopper_schema::ArgKind = hopper_schema::ArgKind::of_shape(&T::ENCODED_SHAPE);
     #[inline]
     fn decode(decoder: &mut Decoder<'a>) -> Result<Self, ProgramError> {
         let (value, consumed) =

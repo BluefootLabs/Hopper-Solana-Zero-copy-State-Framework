@@ -137,9 +137,24 @@ pub mod pubkey { pub use solana_pubkey::*; }
         // A seed that names an address argument: the caller passes the account.
         let claimed = claim_ix(&program, &ClaimAccounts { authority, stub: program }, &ClaimArgs { owner: authority });
         assert_eq!(claimed.accounts[1].pubkey, program); assert_eq!(claimed.data[0], 6); assert_eq!(&claimed.data[1..], &[8u8; 32][..]);
-        // An alias hides the type behind it: the vector's elements and the nonce stay bytes.
-        let aliases = AliasesArgs { quantities: vec![[7, 0], [11, 0]], label: "é".into(), nonce: [1, 2], salt: [1, 2, 3] };
+        // An alias hides nothing: the vector's elements and the nonce are the integers behind it. Three bytes are three bytes.
+        let aliases = AliasesArgs { quantities: vec![7, 11], label: "é".into(), nonce: 513, salt: [1, 2, 3] };
         assert_eq!(encode_aliases_data(&aliases).unwrap(), [2, 2, 0, 7, 0, 11, 0, 2, 0, 0xc3, 0xa9, 1, 2, 1, 2, 3]);
+        // Every argument of `file` is spelled through a type alias. Each is the type behind it, and the folder is derived from the page.
+        let file = FileArgs { page: 0x0102_0304, keeper: Pubkey::new_from_array([7; 32]), sealed: true, shift: -5, cap: Some(u64::MAX - 1), since: None, marks: vec![513, 7], pages: vec![1, 0x0A0B_0C0D] };
+        let mut wire = vec![7, 4,3,2,1];
+        wire.extend_from_slice(&[7; 32]);
+        wire.extend_from_slice(&[1, 251,255,255,255,255,255,255,255, 1, 254,255,255,255,255,255,255,255, 0, 0,0,0,0, 2,0, 1,2, 7,0, 2,0, 1,0,0,0, 13,12,11,10]);
+        assert_eq!(encode_file_data(&file).unwrap(), wire);
+        let filed = file_ix(&program, &FileAccounts { authority }, &file).unwrap();
+        assert_eq!(filed.data, wire);
+        assert_eq!(filed.accounts.len(), 2);
+        assert_eq!(filed.accounts[1].pubkey.to_string(), "FoTV9TAqL5shCjqMshp5jsVEdCqPcLctnJfKCGHL6Wft");
+        let read = decode_file_args(&wire).unwrap();
+        assert_eq!((read.page, read.keeper, read.sealed, read.shift), (file.page, file.keeper, true, -5));
+        assert_eq!((read.cap, read.since, &read.marks, &read.pages), (file.cap, None, &file.marks, &file.pages));
+        let mut next = file.clone(); next.page += 1;
+        assert_ne!(file_ix(&program, &FileAccounts { authority }, &next).unwrap().accounts[1].pubkey, filed.accounts[1].pubkey);
     }
 }
 ''', encoding='utf-8')
@@ -192,6 +207,13 @@ assert.deepEqual([...shelved.data],[5, 1,2, 8,7,6,5,4,3,2,1, 254,255,255,255, 0,
 assert(shelved.keys[1].pubkey.equals(leaf) && shelved.keys[2].pubkey.equals(tray));
 const claimed = m.exports.createClaimInstruction({owner:authority},{authority,stub:program},program);
 assert(claimed.keys[1].pubkey.equals(program)); assert.deepEqual([...claimed.data],[6,...Array(32).fill(8)]);
+const [folder] = sdk.PublicKey.findProgramAddressSync([Buffer.from('folder'), Buffer.from([1,2,3,4])], program);
+assert.equal(folder.toBase58(), 'FoTV9TAqL5shCjqMshp5jsVEdCqPcLctnJfKCGHL6Wft');
+const keeper = new sdk.PublicKey(Buffer.alloc(32, 7));
+const filed = m.exports.createFileInstruction({page:0x01020304,keeper,sealed:true,shift:-5n,cap:0xfffffffffffffffen,since:null,marks:[513,7],pages:[1,0x0A0B0C0D]},{authority,folder},program);
+assert.deepEqual([...filed.data],[7, 4,3,2,1, ...Array(32).fill(7), 1, 251,255,255,255,255,255,255,255, 1, 254,255,255,255,255,255,255,255, 0, 0,0,0,0, 2,0, 1,2, 7,0, 2,0, 1,0,0,0, 13,12,11,10]);
+assert(filed.keys[1].pubkey.equals(folder));
+assert.throws(()=>m.exports.createFileInstruction({page:2**32,keeper,sealed:true,shift:-5n,cap:null,since:null,marks:[],pages:[]},{authority,folder},program));
 console.log('Generated TypeScript client wire, capacity, element width, UTF-8, and privilege checks passed.');
 ''', encoding='utf-8')
     run(['node', str(out / 'check.cjs'), str(args.typescript.resolve()), str(args.web3.resolve())])
@@ -221,11 +243,14 @@ assert client.build_fixed_nonce(513) == bytes([1,254,0,127,31,32,128,254,1,2])
 assert client.build_bytes(b'*c', 'ok') == bytes([1,254,0,127,31,32,128,255,2,0,42,99,2,0,111,107])
 assert client.build_bytes([b'*', b'c'], 'ok') == client.build_bytes(bytearray(b'*c'), 'ok')
 refused(lambda: client.build_bytes(bytes(9), ''))
-assert client.build_aliases([b'\x07\x00', b'\x0b\x00'], 'é', b'\x01\x02', b'\x01\x02\x03') == bytes([2, 2, 0, 7, 0, 11, 0, 2, 0, 0xc3, 0xa9, 1, 2, 1, 2, 3])
+assert client.build_aliases([7, 11], 'é', 513, bytes([1, 2, 3])) == bytes([2, 2, 0, 7, 0, 11, 0, 2, 0, 0xc3, 0xa9, 1, 2, 1, 2, 3])
+# An element given as its encoded bytes is still taken.
+assert client.build_aliases([bytes([7, 0]), bytes([11, 0])], 'é', 513, bytes([1, 2, 3])) == client.build_aliases([7, 11], 'é', 513, bytes([1, 2, 3]))
 refused(lambda: client.build_bytes([], 'é' * 9))
 refused(lambda: client.build_bytes([], '\ud800'))
-refused(lambda: client.build_aliases([], '', b'\x01', b'\x01\x02\x03'))
-refused(lambda: client.build_aliases([], '', b'\x01\x02', b'\x01\x02\x03\x04'))
+refused(lambda: client.build_aliases([], '', 65536, bytes([1, 2, 3])))
+refused(lambda: client.build_aliases([65536], '', 513, bytes([1, 2, 3])))
+refused(lambda: client.build_aliases([], '', 513, bytes([1, 2, 3, 4])))
 assert client.build_attach(513, bytes([9, 0, 255])) == bytes([3, 1, 2, 9, 0, 255])
 assert client.build_attach(513, bytearray()) == bytes([3, 1, 2])
 assert len(client.build_attach(513, bytes(300))) == 303
@@ -248,6 +273,14 @@ source = Path(__file__).with_name("instructions.py").read_text(encoding="utf-8")
 assert '# PDA leaf: literal "leaf", account authority, arg shelf as u16 little-endian, arg serial as u64 big-endian' in source
 assert '# PDA tray: account leaf, arg tilt as i32 little-endian, arg mass as u128 big-endian, arg grade as u8 little-endian' in source
 assert [name for name, _ in client.build_shelve.ACCOUNT_ORDER] == ['authority', 'leaf', 'tray']
+# Every argument of `file` is spelled through a type alias, and each is taken as what it is.
+file_wire = bytes([7, 4,3,2,1]) + bytes([7]) * 32 + bytes([1, 251,255,255,255,255,255,255,255, 1, 254,255,255,255,255,255,255,255, 0, 0,0,0,0, 2,0, 1,2, 7,0, 2,0, 1,0,0,0, 13,12,11,10])
+assert client.build_file(0x01020304, bytes([7]) * 32, True, -5, 2**64 - 2, None, [513, 7], [1, 0x0A0B0C0D]) == file_wire
+assert '# PDA folder: literal "folder", arg page as u32 big-endian' in source
+refused(lambda: client.build_file(2**32, bytes([7]) * 32, True, -5, None, None, [], []))
+refused(lambda: client.build_file(1, bytes([7]) * 31, True, -5, None, None, [], []))
+refused(lambda: client.build_file(1, bytes([7]) * 32, True, -5, 2**64, None, [], []))
+refused(lambda: client.build_file(1, bytes([7]) * 32, True, -5, None, None, [0] * 4, []))
 assert client.build_submit.ACCOUNT_ORDER == (('authority', {'writable': False, 'signer': True, 'layout': ''}),)
 print('Generated Python client wire, alias, bounds, UTF-8, and privilege checks passed.')
 ''', encoding='utf-8')
@@ -346,6 +379,22 @@ int main(void) {
     uint8_t shelve_data[sizeof(shelve_expected)];
     assert(hopper_build_shelve_data(&shelve, shelve_data, sizeof(shelve_data), &length) == HOPPER_CLIENT_OK);
     assert(length == sizeof(shelve_expected) && memcmp(shelve_data, shelve_expected, length) == 0);
+    /* Every argument of `file` is spelled through a type alias. Each field is the type behind it. */
+    const uint8_t file_head[] = {7, 4,3,2,1};
+    const uint8_t file_tail[] = {1, 251,255,255,255,255,255,255,255, 1, 254,255,255,255,255,255,255,255, 0, 0,0,0,0, 2,0, 1,2, 7,0, 2,0, 1,0,0,0, 13,12,11,10};
+    uint8_t file_expected[sizeof(file_head) + 32 + sizeof(file_tail)];
+    memcpy(file_expected, file_head, sizeof(file_head));
+    memset(file_expected + sizeof(file_head), 7, 32);
+    memcpy(file_expected + sizeof(file_head) + 32, file_tail, sizeof(file_tail));
+    const uint64_t cap = 0xFFFFFFFFFFFFFFFEULL;
+    const uint16_t marks[] = {513, 7};
+    const uint32_t pages[] = {1, 0x0A0B0C0DUL};
+    HopperFileArgs file = { .page = 0x01020304UL, .sealed = true, .shift = -5, .cap = &cap, .since = NULL,
+        .marks = marks, .marks_count = 2, .pages = pages, .pages_count = 2 };
+    memset(&file.keeper, 7, 32);
+    uint8_t file_data[sizeof(file_expected)];
+    assert(hopper_build_file_data(&file, file_data, sizeof(file_data), &length) == HOPPER_CLIENT_OK);
+    assert(length == sizeof(file_expected) && memcmp(file_data, file_expected, length) == 0);
     return 0;
 }
 ''', encoding='utf-8')
@@ -415,6 +464,17 @@ func TestArgumentSeeds(t *testing.T) {
     expected := []byte{5, 1,2, 8,7,6,5,4,3,2,1, 254,255,255,255, 0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0, 7}
     if err != nil || !bytes.Equal(ix.Data, expected) { t.Fatalf("wrong shelve: %x, %v", ix.Data, err) }
 }
+func TestAliasedArguments(t *testing.T) {
+    var seven Pubkey
+    for i := range seven { seven[i] = 7 }
+    limit := uint64(math.MaxUint64 - 1)
+    args := FileArgs{Page: 0x01020304, Keeper: seven, Sealed: true, Shift: -5, Cap: &limit, Since: nil, Marks: []uint16{513, 7}, Pages: []uint32{1, 0x0A0B0C0D}}
+    ix, err := BuildFileInstruction(Pubkey{}, FileAccounts{}, args)
+    expected := []byte{7, 4,3,2,1}
+    expected = append(expected, seven[:]...)
+    expected = append(expected, 1, 251,255,255,255,255,255,255,255, 1, 254,255,255,255,255,255,255,255, 0, 0,0,0,0, 2,0, 1,2, 7,0, 2,0, 1,0,0,0, 13,12,11,10)
+    if err != nil || !bytes.Equal(ix.Data, expected) { t.Fatalf("wrong file: %x, %v", ix.Data, err) }
+}
 ''', encoding='utf-8')
         run([args.go, 'test', str(out / 'client.go'), str(go_test)])
     if args.kotlinc:
@@ -483,6 +543,16 @@ fun main() {
     // A seed that names an address argument: the caller passes the account.
     val claimed = createClaimInstruction(ClaimArgs(authority), ClaimAccounts(authority, program), program)
     check(claimed.keys[1].publicKey == program && claimed.data.contentEquals(byteArrayOf(6) + ByteArray(32) { 8 }))
+
+    // Every argument of `file` is spelled through a type alias. Each is the type behind it, and the folder is derived from the page.
+    val file = FileArgs(0x01020304u, PublicKey(ByteArray(32) { 7 }), true, -5L, ULong.MAX_VALUE - 1uL, null,
+        listOf(513.toUShort(), 7.toUShort()), listOf(1u, 0x0A0B0C0Du))
+    val filed = createFileInstruction(file, FileAccounts(authority), program)
+    check(filed.data.contentEquals(byteArrayOf(7, 4,3,2,1) + ByteArray(32) { 7 } +
+        byteArrayOf(1, -5,-1,-1,-1,-1,-1,-1,-1, 1, -2,-1,-1,-1,-1,-1,-1,-1, 0, 0,0,0,0, 2,0, 1,2, 7,0, 2,0, 1,0,0,0, 13,12,11,10)))
+    check(filed.keys.size == 2)
+    check(filed.keys[1].publicKey.toBase58() == "FoTV9TAqL5shCjqMshp5jsVEdCqPcLctnJfKCGHL6Wft")
+    check(createFileInstruction(file.copy(page = 0x01020305u), FileAccounts(authority), program).keys[1].publicKey != filed.keys[1].publicKey)
 }
 ''', encoding='utf-8')
         jar = out / 'prefix.jar'

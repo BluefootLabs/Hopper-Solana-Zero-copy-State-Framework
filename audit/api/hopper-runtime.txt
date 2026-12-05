@@ -43,6 +43,7 @@ const hopper_runtime::LayoutMigration::MIGRATIONS: &'static [hopper_runtime::Mig
 const hopper_runtime::ProgramId::BUILTIN: bool = false
 const hopper_runtime::ProgramId::ID: hopper_runtime::Address
 const hopper_runtime::SeqElement::STRIDE: usize
+const hopper_runtime::TailCodec::ENCODED_SHAPE: hopper_native::pod::WireShape = hopper_native::pod::WireShape::Opaque
 const hopper_runtime::TailCodec::FIXED_ENCODED_LEN: core::option::Option<usize> = None
 const hopper_runtime::TailCodec::MAX_ENCODED_LEN: usize
 const hopper_runtime::WireLayout::WIRE_SIZE: usize

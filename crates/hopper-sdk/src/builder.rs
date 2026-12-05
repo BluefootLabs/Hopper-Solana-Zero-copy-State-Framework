@@ -260,12 +260,14 @@ mod tests {
                 canonical_type: "u64",
                 size: 8,
                 encoding: hopper_schema::ArgEncoding::Fixed,
+                kind: hopper_schema::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "bump",
                 canonical_type: "u8",
                 size: 1,
                 encoding: hopper_schema::ArgEncoding::Fixed,
+                kind: hopper_schema::ArgKind::Undeclared,
             },
         ];
         static ACCTS: [AccountEntry; 2] = [
@@ -375,12 +377,14 @@ mod tests {
                 canonical_type: "u16",
                 size: 2,
                 encoding: hopper_schema::ArgEncoding::Fixed,
+                kind: hopper_schema::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "name",
                 canonical_type: "BoundedStr<'_,12>",
                 size: 14,
                 encoding: hopper_schema::ArgEncoding::BoundedString { max_len: 12 },
+                kind: hopper_schema::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "marks",
@@ -390,12 +394,14 @@ mod tests {
                     max_len: 4,
                     element_size: 8,
                 },
+                kind: hopper_schema::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "body",
                 canonical_type: "&[u8]",
                 size: 0,
                 encoding: hopper_schema::ArgEncoding::Rest,
+                kind: hopper_schema::ArgKind::Undeclared,
             },
         ];
         static IX: [InstructionDescriptor; 1] = [InstructionDescriptor {

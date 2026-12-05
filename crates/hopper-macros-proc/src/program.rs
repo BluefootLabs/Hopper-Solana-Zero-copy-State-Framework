@@ -851,10 +851,23 @@ pub(crate) fn expand_program(
         let fn_name = &handler.fn_name;
         let fn_name_str = fn_name.to_string();
         let accounts_arr_ident = format_ident!("__HOPPER_IX_{}_ACCOUNTS", fn_name);
+        // What each argument is, as its decoder declares it. A recipe that
+        // seeds an address with an argument spelled through a type alias
+        // gets its integer from here.
+        let arg_kinds: Vec<TokenStream> = handler
+            .arg_types
+            .iter()
+            .map(|arg_ty| arg_wire_metadata(arg_ty).2)
+            .collect();
         address_visitors.push(quote! {
             #spec::__hopper_visit_address_recipes(&mut |recipe, roles, constants| {
                 let resolved = if roles.iter().all(|role| #accounts_arr_ident.iter().filter(|a| a.name == *role).count() == 1) {
-                    resolve(recipe, constants)
+                    resolve(recipe, constants).and_then(|recipe| {
+                        ::hopper::hopper_schema::recipe_with_argument_types(
+                            recipe,
+                            &[#(#arg_kinds),*],
+                        )
+                    })
                 } else {
                     None
                 };
@@ -964,13 +977,14 @@ pub(crate) fn expand_program(
                 } else {
                     canonical.as_str()
                 };
-                let (size, encoding) = arg_wire_metadata(arg_ty);
+                let (size, encoding, kind) = arg_wire_metadata(arg_ty);
                 quote! {
                     ::hopper::hopper_schema::ArgDescriptor {
                         name: #arg_name,
                         canonical_type: #canonical,
                         size: #size,
                         encoding: #encoding,
+                        kind: #kind,
                     }
                 }
             })
@@ -1021,6 +1035,7 @@ pub(crate) fn expand_program(
                             size as u16
                         },
                         encoding: ::hopper::hopper_schema::ArgEncoding::Fixed,
+                        kind: ::hopper::hopper_schema::ArgKind::Undeclared,
                     })
                 }
             }
@@ -1843,7 +1858,7 @@ fn arg_wire_size(ty: &Type) -> u16 {
 /// legacy `arg_wire_size` table, the returned tokens are evaluated in the
 /// program crate, so const-generic capacities such as `MAX_ROUTE_DATA` remain
 /// exact instead of collapsing to zero in the proc-macro process.
-fn arg_wire_metadata(ty: &Type) -> (TokenStream, TokenStream) {
+fn arg_wire_metadata(ty: &Type) -> (TokenStream, TokenStream, TokenStream) {
     let unwrapped = match ty {
         Type::Reference(reference) => &*reference.elem,
         other => other,
@@ -1873,7 +1888,15 @@ fn arg_wire_metadata(ty: &Type) -> (TokenStream, TokenStream) {
     } else {
         quote! { ::hopper::hopper_schema::ArgEncoding::Fixed }
     };
-    (size, encoding)
+    // What the value is comes from the decoder too. The spelling published
+    // beside it stops at a type alias: `type Nonce = u16` is `Nonce` there,
+    // and a `u16` here.
+    let kind = if matches!(unwrapped, Type::Array(_) | Type::Path(_)) {
+        quote! { <#ty as ::hopper::__macro_support::DecodeInstructionArg>::KIND }
+    } else {
+        quote! { ::hopper::hopper_schema::ArgKind::Undeclared }
+    };
+    (size, encoding, kind)
 }
 
 pub(super) fn observation_discriminator(attr: &Attribute) -> Result<Vec<u8>> {
@@ -4251,6 +4274,23 @@ mod manifest_statics_tests {
         assert!(
             out.contains("assert!(size<=u16::MAXasusize,"),
             "manifest sizes must reject overflow before narrowing: {out}",
+        );
+        // What the value is comes from the decoder as well, so a type alias
+        // publishes the integer behind it.
+        for ty in ["u64", "[u8;12]"] {
+            assert!(
+                out.contains(&format!(
+                    "::ENCODING,kind:<{ty}as::hopper::__macro_support::DecodeInstructionArg>::KIND,}}"
+                )),
+                "the kind must come from the same decoder as the encoding: {out}",
+            );
+        }
+        assert!(
+            out.contains(
+                "encoding:::hopper::hopper_schema::ArgEncoding::Rest,\
+                 kind:::hopper::hopper_schema::ArgKind::Undeclared,}"
+            ),
+            "a byte slice declares nothing: {out}",
         );
         // A byte slice has no size to publish. It publishes what it is, the
         // rest of the data, so a client knows to append what it is given.

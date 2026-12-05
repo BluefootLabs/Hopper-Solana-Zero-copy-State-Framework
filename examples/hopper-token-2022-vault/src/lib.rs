@@ -140,6 +140,7 @@ static AMOUNT_ARGS: [ArgDescriptor; 1] = [ArgDescriptor {
     canonical_type: "u64",
     size: AMOUNT_ARG_LEN as u16,
     encoding: ArgEncoding::Fixed,
+    kind: hopper::hopper_schema::ArgKind::Undeclared,
 }];
 
 static INSTRUCTION_MANIFESTS: [InstructionDescriptor; 4] = [
