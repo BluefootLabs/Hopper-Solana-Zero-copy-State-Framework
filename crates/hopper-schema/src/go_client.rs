@@ -11,8 +11,8 @@ use alloc::{format, string::String};
 use core::fmt;
 
 use crate::{
-    clientgen::layout_is_compact, EventDescriptor, FieldDescriptor, InstructionDescriptor,
-    LayoutManifest, ProgramManifest,
+    clientgen::layout_is_compact, ArgEncoding, EventDescriptor, FieldDescriptor,
+    InstructionDescriptor, LayoutManifest, ProgramManifest,
 };
 
 /// Full Go client emitter.
@@ -33,9 +33,11 @@ impl<'a> fmt::Display for GoClientGen<'a> {
         writeln!(f, "\t\"encoding/binary\"")?;
         writeln!(f, "\t\"errors\"")?;
         writeln!(f, "\t\"fmt\"")?;
+        writeln!(f, "\t\"unicode/utf8\"")?;
         writeln!(f, ")")?;
         writeln!(f)?;
         writeln!(f, "var _ = binary.LittleEndian")?;
+        writeln!(f, "var _ = utf8.RuneError")?;
         writeln!(f)?;
         writeln!(f, "const HeaderSize = 16")?;
         writeln!(f, "const LayoutIDOffset = 4")?;
@@ -66,6 +68,14 @@ impl<'a> fmt::Display for GoClientGen<'a> {
         )?;
         writeln!(f, "var ErrCompactSizeMismatch = errors.New(\"hopper client: compact account size mismatch\")")?;
         writeln!(f, "var ErrDiscriminatorMismatch = errors.New(\"hopper client: account discriminator mismatch\")")?;
+        writeln!(
+            f,
+            "var ErrArgumentTooLong = errors.New(\"hopper client: argument exceeds its bound\")"
+        )?;
+        writeln!(
+            f,
+            "var ErrInvalidString = errors.New(\"hopper client: string argument is not UTF-8\")"
+        )?;
         writeln!(f)?;
         writeln!(f, "type LayoutMismatchError struct {{")?;
         writeln!(f, "\tExpected [8]byte")?;
@@ -208,7 +218,39 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
                 offset: 0,
                 intent: crate::FieldIntent::Custom,
             };
-            writeln!(f, "\t{} {}", pascal_case(arg.name), go_type(&fd))?;
+            match arg.encoding {
+                ArgEncoding::BoundedString { .. } => {
+                    writeln!(f, "\t{} string", pascal_case(arg.name))?;
+                    continue;
+                }
+                // One-byte elements are a byte slice. Wider ones are a
+                // slice of elements, each its encoded bytes.
+                ArgEncoding::BoundedVec {
+                    element_size: 1, ..
+                } => {
+                    writeln!(f, "\t{} []byte", pascal_case(arg.name))?;
+                    continue;
+                }
+                ArgEncoding::BoundedVec { element_size, .. } => {
+                    writeln!(f, "\t{} [][{}]byte", pascal_case(arg.name), element_size)?;
+                    continue;
+                }
+                ArgEncoding::Fixed => {}
+            }
+            match crate::clientgen::option_value_type(arg) {
+                // A pointer: nil is the absent value.
+                Some(value) => {
+                    let inner = FieldDescriptor {
+                        name: arg.name,
+                        canonical_type: value,
+                        size: arg.size - 1,
+                        offset: 0,
+                        intent: crate::FieldIntent::Custom,
+                    };
+                    writeln!(f, "\t{} *{}", pascal_case(arg.name), go_type(&inner))?;
+                }
+                None => writeln!(f, "\t{} {}", pascal_case(arg.name), go_type(&fd))?,
+            }
         }
         writeln!(f, "}}")?;
         writeln!(f)?;
@@ -230,30 +272,18 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
         write!(f, ", args {}Args", pascal)?;
     }
     writeln!(f, ") (Instruction, error) {{")?;
-    if ix
-        .args
-        .iter()
-        .any(|arg| arg.encoding != crate::ArgEncoding::Fixed)
-    {
-        writeln!(f, "\treturn Instruction{{}}, errors.New(\"hopper client: bounded instruction arguments require the Rust, TypeScript, or Python client\")")?;
-        writeln!(f, "}}")?;
-        writeln!(f)?;
-        return Ok(());
-    }
-    writeln!(f, "\tdata := make([]byte, {}DataLen)", pascal)?;
-    for (i, byte) in ix.discriminator.iter().enumerate() {
-        writeln!(f, "\tdata[{i}] = {byte}")?;
-    }
-    let mut offset = ix.discriminator.len();
-    for arg in ix.args.iter() {
-        write_arg_encode(
-            f,
-            arg.canonical_type,
-            &format!("args.{}", pascal_case(arg.name)),
-            offset,
-            arg.size as usize,
-        )?;
-        offset += arg.size as usize;
+    if ix.args.iter().any(|arg| arg.encoding != ArgEncoding::Fixed) {
+        write_dynamic_data(f, ix)?;
+    } else {
+        writeln!(f, "\tdata := make([]byte, {}DataLen)", pascal)?;
+        for (i, byte) in ix.discriminator.iter().enumerate() {
+            writeln!(f, "\tdata[{i}] = {byte}")?;
+        }
+        let mut offset = ix.discriminator.len();
+        for arg in ix.args.iter() {
+            write_fixed_arg(f, arg, "data", offset)?;
+            offset += arg.size as usize;
+        }
     }
     // Program-derived accounts: this dependency-free client carries no PDA
     // crypto, so document the seed plan for host-side derivation (e.g.
@@ -343,7 +373,7 @@ fn write_field_decode_at(
 ) -> fmt::Result {
     let name = pascal_case(field.name);
     let end = offset + field.size as usize;
-    match field.canonical_type {
+    match crate::clientgen::canonical_wire_type(field.canonical_type) {
         "u8" => writeln!(f, "\t{}{} = data[{}]", target_prefix, name, offset),
         "i8" => writeln!(f, "\t{}{} = int8(data[{}])", target_prefix, name, offset),
         "u16" => writeln!(
@@ -366,17 +396,17 @@ fn write_field_decode_at(
             "\t{}{} = int32(binary.LittleEndian.Uint32(data[{}:{}]))",
             target_prefix, name, offset, end
         ),
-        "u64" | "WireU64" => writeln!(
+        "u64" => writeln!(
             f,
             "\t{}{} = binary.LittleEndian.Uint64(data[{}:{}])",
             target_prefix, name, offset, end
         ),
-        "i64" | "WireI64" => writeln!(
+        "i64" => writeln!(
             f,
             "\t{}{} = int64(binary.LittleEndian.Uint64(data[{}:{}]))",
             target_prefix, name, offset, end
         ),
-        "bool" | "WireBool" => writeln!(f, "\t{}{} = data[{}] != 0", target_prefix, name, offset),
+        "bool" => writeln!(f, "\t{}{} = data[{}] != 0", target_prefix, name, offset),
         "Pubkey" => writeln!(
             f,
             "\tcopy({}{}[:], data[{}:{}])",
@@ -390,68 +420,190 @@ fn write_field_decode_at(
     }
 }
 
+/// Write one fixed-size value into `base`, which is the data slice of an
+/// instruction of fixed length and the slice at the running cursor of one
+/// that carries a string or a vector.
 fn write_arg_encode(
     f: &mut fmt::Formatter<'_>,
     canonical: &str,
     expr: &str,
+    base: &str,
     offset: usize,
     size: usize,
 ) -> fmt::Result {
     let end = offset + size;
-    match canonical {
-        "u8" => writeln!(f, "\tdata[{}] = {}", offset, expr),
-        "i8" => writeln!(f, "\tdata[{}] = byte({})", offset, expr),
+    match crate::clientgen::canonical_wire_type(canonical) {
+        "u8" => writeln!(f, "\t{base}[{offset}] = {expr}"),
+        "i8" => writeln!(f, "\t{base}[{offset}] = byte({expr})"),
         "u16" => writeln!(
             f,
-            "\tbinary.LittleEndian.PutUint16(data[{}:{}], {})",
-            offset, end, expr
+            "\tbinary.LittleEndian.PutUint16({base}[{offset}:{end}], {expr})"
         ),
         "i16" => writeln!(
             f,
-            "\tbinary.LittleEndian.PutUint16(data[{}:{}], uint16({}))",
-            offset, end, expr
+            "\tbinary.LittleEndian.PutUint16({base}[{offset}:{end}], uint16({expr}))"
         ),
         "u32" => writeln!(
             f,
-            "\tbinary.LittleEndian.PutUint32(data[{}:{}], {})",
-            offset, end, expr
+            "\tbinary.LittleEndian.PutUint32({base}[{offset}:{end}], {expr})"
         ),
         "i32" => writeln!(
             f,
-            "\tbinary.LittleEndian.PutUint32(data[{}:{}], uint32({}))",
-            offset, end, expr
+            "\tbinary.LittleEndian.PutUint32({base}[{offset}:{end}], uint32({expr}))"
         ),
-        "u64" | "WireU64" => writeln!(
+        "u64" => writeln!(
             f,
-            "\tbinary.LittleEndian.PutUint64(data[{}:{}], {})",
-            offset, end, expr
+            "\tbinary.LittleEndian.PutUint64({base}[{offset}:{end}], {expr})"
         ),
-        "i64" | "WireI64" => writeln!(
+        "i64" => writeln!(
             f,
-            "\tbinary.LittleEndian.PutUint64(data[{}:{}], uint64({}))",
-            offset, end, expr
+            "\tbinary.LittleEndian.PutUint64({base}[{offset}:{end}], uint64({expr}))"
         ),
-        "bool" | "WireBool" => {
-            writeln!(f, "\tif {} {{", expr)?;
-            writeln!(f, "\t\tdata[{}] = 1", offset)?;
+        "bool" => {
+            writeln!(f, "\tif {expr} {{")?;
+            writeln!(f, "\t\t{base}[{offset}] = 1")?;
             writeln!(f, "\t}}")
         }
-        "Pubkey" => writeln!(f, "\tcopy(data[{}:{}], {}[:])", offset, end, expr),
-        _ => writeln!(f, "\tcopy(data[{}:{}], {}[:])", offset, end, expr),
+        _ => writeln!(f, "\tcopy({base}[{offset}:{end}], {expr}[:])"),
     }
 }
 
+/// One fixed-size argument, optional or not, written into `base` at `offset`.
+fn write_fixed_arg(
+    f: &mut fmt::Formatter<'_>,
+    arg: &crate::ArgDescriptor,
+    base: &str,
+    offset: usize,
+) -> fmt::Result {
+    let field = pascal_case(arg.name);
+    let Some(value) = crate::clientgen::option_value_type(arg) else {
+        return write_arg_encode(
+            f,
+            arg.canonical_type,
+            &format!("args.{field}"),
+            base,
+            offset,
+            arg.size as usize,
+        );
+    };
+    // The tag, then the value. The slice starts as zeros, which is what an
+    // absent value is.
+    let present = format!(
+        "{}",
+        crate::clientgen::Rendered(|f: &mut fmt::Formatter<'_>| write_arg_encode(
+            f,
+            value,
+            &format!("(*args.{field})"),
+            base,
+            offset + 1,
+            arg.size as usize - 1,
+        ))
+    );
+    writeln!(f, "\tif args.{field} != nil {{")?;
+    writeln!(f, "\t\t{base}[{offset}] = 1")?;
+    for line in present.lines() {
+        writeln!(f, "\t{line}")?;
+    }
+    writeln!(f, "\t}}")
+}
+
+/// The data of an instruction that carries a string or a vector. The bounds
+/// are checked first, the slice is sized from the arguments, and `at` is the
+/// rest of it after the arguments already written.
+fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fmt::Result {
+    // The bytes that are there whatever the arguments hold: the
+    // discriminator, the fixed arguments and each two-byte count.
+    let mut fixed = ix.discriminator.len();
+    let mut sized = String::new();
+    for arg in ix.args.iter() {
+        let field = pascal_case(arg.name);
+        match arg.encoding {
+            ArgEncoding::Fixed => fixed += arg.size as usize,
+            ArgEncoding::BoundedString { max_len } => {
+                fixed += 2;
+                writeln!(f, "\tif len(args.{field}) > {max_len} {{")?;
+                writeln!(f, "\t\treturn Instruction{{}}, fmt.Errorf(\"%w: {} holds %d bytes, the bound is {max_len}\", ErrArgumentTooLong, len(args.{field}))", arg.name)?;
+                writeln!(f, "\t}}")?;
+                writeln!(f, "\tif !utf8.ValidString(args.{field}) {{")?;
+                writeln!(
+                    f,
+                    "\t\treturn Instruction{{}}, fmt.Errorf(\"%w: {}\", ErrInvalidString)",
+                    arg.name
+                )?;
+                writeln!(f, "\t}}")?;
+                sized.push_str(&format!(" + len(args.{field})"));
+            }
+            ArgEncoding::BoundedVec {
+                max_len,
+                element_size,
+            } => {
+                fixed += 2;
+                writeln!(f, "\tif len(args.{field}) > {max_len} {{")?;
+                writeln!(f, "\t\treturn Instruction{{}}, fmt.Errorf(\"%w: {} holds %d elements, the bound is {max_len}\", ErrArgumentTooLong, len(args.{field}))", arg.name)?;
+                writeln!(f, "\t}}")?;
+                if element_size == 1 {
+                    sized.push_str(&format!(" + len(args.{field})"));
+                } else {
+                    sized.push_str(&format!(" + len(args.{field})*{element_size}"));
+                }
+            }
+        }
+    }
+    writeln!(f, "\tdata := make([]byte, {fixed}{sized})")?;
+    for (i, byte) in ix.discriminator.iter().enumerate() {
+        writeln!(f, "\tdata[{i}] = {byte}")?;
+    }
+    writeln!(f, "\tat := data[{}:]", ix.discriminator.len())?;
+    let last = ix.args.len().saturating_sub(1);
+    for (index, arg) in ix.args.iter().enumerate() {
+        let field = pascal_case(arg.name);
+        let advance = match arg.encoding {
+            ArgEncoding::Fixed => {
+                write_fixed_arg(f, arg, "at", 0)?;
+                format!("{}", arg.size)
+            }
+            ArgEncoding::BoundedString { .. } => {
+                writeln!(
+                    f,
+                    "\tbinary.LittleEndian.PutUint16(at[0:2], uint16(len(args.{field})))"
+                )?;
+                writeln!(f, "\tcopy(at[2:], args.{field})")?;
+                format!("2+len(args.{field})")
+            }
+            ArgEncoding::BoundedVec { element_size, .. } => {
+                writeln!(
+                    f,
+                    "\tbinary.LittleEndian.PutUint16(at[0:2], uint16(len(args.{field})))"
+                )?;
+                if element_size == 1 {
+                    writeln!(f, "\tcopy(at[2:], args.{field})")?;
+                    format!("2+len(args.{field})")
+                } else {
+                    writeln!(f, "\tfor index, element := range args.{field} {{")?;
+                    writeln!(f, "\t\tcopy(at[2+index*{element_size}:], element[:])")?;
+                    writeln!(f, "\t}}")?;
+                    format!("2+len(args.{field})*{element_size}")
+                }
+            }
+        };
+        if index != last {
+            writeln!(f, "\tat = at[{advance}:]")?;
+        }
+    }
+    Ok(())
+}
+
 fn go_type(field: &FieldDescriptor) -> String {
-    match field.canonical_type {
+    match crate::clientgen::canonical_wire_type(field.canonical_type) {
         "u8" => "byte".into(),
         "i8" => "int8".into(),
         "u16" => "uint16".into(),
         "i16" => "int16".into(),
         "u32" => "uint32".into(),
         "i32" => "int32".into(),
-        "u64" | "WireU64" => "uint64".into(),
-        "i64" | "WireI64" => "int64".into(),
-        "bool" | "WireBool" => "bool".into(),
+        "u64" => "uint64".into(),
+        "i64" => "int64".into(),
+        "bool" => "bool".into(),
         "Pubkey" => "Pubkey".into(),
         _ => format!("[{}]byte", field.size),
     }
@@ -497,6 +649,181 @@ mod tests {
     use super::*;
     use crate::{AccountEntry, ArgDescriptor, FieldIntent};
     use alloc::string::ToString;
+
+    /// An optional argument is a pointer in Go, nil when absent, and takes
+    /// the same bytes either way: the tag, then the value or zeros.
+    #[test]
+    fn an_optional_argument_is_a_pointer() {
+        static ARGS: [ArgDescriptor; 3] = [
+            ArgDescriptor {
+                name: "every",
+                canonical_type: "Option<u64>",
+                size: 9,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            ArgDescriptor {
+                name: "delegate",
+                canonical_type: "Option<Pubkey>",
+                size: 33,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            ArgDescriptor {
+                name: "slot",
+                canonical_type: "u8",
+                size: 1,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+        ];
+        static IX: [crate::InstructionDescriptor; 1] = [crate::InstructionDescriptor {
+            returns: None,
+            name: "tune",
+            tag: 4,
+            discriminator: &[4],
+            args: &ARGS,
+            accounts: &[],
+            remaining_accounts: None,
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate: 0,
+        }];
+        let mut m = manifest();
+        m.instructions = &IX;
+        let out = GoClientGen(&m).to_string();
+        assert!(out.contains("\tEvery *uint64\n"), "{out}");
+        assert!(out.contains("\tDelegate *Pubkey\n"), "{out}");
+        assert!(out.contains("\tSlot byte\n"), "{out}");
+        assert!(
+            out.contains("\tif args.Every != nil {\n\t\tdata[1] = 1\n\t\t"),
+            "{out}"
+        );
+        assert!(out.contains("(*args.Every)"), "{out}");
+        assert!(
+            out.contains("\tif args.Delegate != nil {\n\t\tdata[10] = 1\n\t\t"),
+            "{out}"
+        );
+    }
+
+    /// A string and a vector make the data's length depend on the arguments:
+    /// the bounds are checked, the slice is sized from them and the arguments
+    /// are written at a cursor. 48 is the discriminator, the nine bytes of
+    /// the optional, three two-byte counts and the 32-byte address.
+    #[test]
+    fn strings_and_vectors_are_encoded() {
+        static ARGS: [ArgDescriptor; 5] = [
+            ArgDescriptor {
+                name: "every",
+                canonical_type: "Option<u64>",
+                size: 9,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            ArgDescriptor {
+                name: "name",
+                canonical_type: "BoundedStr<'_,30>",
+                size: 32,
+                encoding: crate::ArgEncoding::BoundedString { max_len: 30 },
+            },
+            ArgDescriptor {
+                name: "marks",
+                canonical_type: "HopperVec<u64,4>",
+                size: 34,
+                encoding: crate::ArgEncoding::BoundedVec {
+                    max_len: 4,
+                    element_size: 8,
+                },
+            },
+            ArgDescriptor {
+                name: "route",
+                canonical_type: "HopperVec<u8,16>",
+                size: 18,
+                encoding: crate::ArgEncoding::BoundedVec {
+                    max_len: 16,
+                    element_size: 1,
+                },
+            },
+            ArgDescriptor {
+                name: "owner",
+                canonical_type: "Address",
+                size: 32,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+        ];
+        static IX: [crate::InstructionDescriptor; 1] = [crate::InstructionDescriptor {
+            returns: None,
+            name: "tune",
+            tag: 4,
+            discriminator: &[4],
+            args: &ARGS,
+            accounts: &[],
+            remaining_accounts: None,
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate: 0,
+        }];
+        let mut m = manifest();
+        m.instructions = &IX;
+        let out = GoClientGen(&m).to_string();
+        assert!(out.contains("\tName string\n"), "{out}");
+        assert!(out.contains("\tMarks [][8]byte\n"), "{out}");
+        assert!(out.contains("\tRoute []byte\n"), "{out}");
+        assert!(out.contains("\tOwner Pubkey\n"), "{out}");
+        assert!(
+            out.contains(
+                "\tif len(args.Name) > 30 {\n\t\treturn Instruction{}, fmt.Errorf(\"%w: name holds %d bytes, the bound is 30\", ErrArgumentTooLong, len(args.Name))\n\t}\n\tif !utf8.ValidString(args.Name) {\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "\tdata := make([]byte, 48 + len(args.Name) + len(args.Marks)*8 + len(args.Route))\n\tdata[0] = 4\n\tat := data[1:]\n\tif args.Every != nil {\n\t\tat[0] = 1\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("\tcopy(at[2:], args.Name)\n\tat = at[2+len(args.Name):]\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("\t\tcopy(at[2+index*8:], element[:])\n"),
+            "{out}"
+        );
+        // The last argument moves no cursor.
+        assert!(
+            out.contains(
+                "\tat = at[2+len(args.Route):]\n\tcopy(at[0:32], args.Owner[:])\n\tmetas := "
+            ),
+            "{out}"
+        );
+        assert!(!out.contains("require the Rust"), "{out}");
+    }
+
+    /// Hopper's wire integers and addresses are typed, not byte arrays.
+    #[test]
+    fn wire_types_are_typed() {
+        let field = |canonical_type: &'static str, size: u16| FieldDescriptor {
+            name: "value",
+            canonical_type,
+            size,
+            offset: 16,
+            intent: FieldIntent::Custom,
+        };
+        assert_eq!(go_type(&field("Address", 32)), "Pubkey");
+        assert_eq!(go_type(&field("WireU64", 8)), "uint64");
+        assert_eq!(go_type(&field("WireU32", 4)), "uint32");
+        assert_eq!(go_type(&field("WireBool", 1)), "bool");
+        assert_eq!(go_type(&field("[u8; 4]", 4)), "[4]byte");
+    }
 
     fn manifest() -> ProgramManifest {
         static FIELDS: &[FieldDescriptor] = &[

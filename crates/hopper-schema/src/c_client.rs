@@ -11,8 +11,8 @@ use alloc::{format, string::String};
 use core::fmt;
 
 use crate::{
-    clientgen::layout_is_compact, EventDescriptor, FieldDescriptor, InstructionDescriptor,
-    LayoutManifest, ProgramManifest,
+    clientgen::layout_is_compact, ArgEncoding, EventDescriptor, FieldDescriptor,
+    InstructionDescriptor, LayoutManifest, ProgramManifest,
 };
 
 /// Full C client emitter.
@@ -48,7 +48,9 @@ impl<'a> fmt::Display for CClientGen<'a> {
         writeln!(f, "    HOPPER_CLIENT_BUFFER_TOO_SMALL = 1,")?;
         writeln!(f, "    HOPPER_CLIENT_LAYOUT_MISMATCH = 2,")?;
         writeln!(f, "    HOPPER_CLIENT_TAG_MISMATCH = 3,")?;
-        writeln!(f, "    HOPPER_CLIENT_UNSUPPORTED_ENCODING = 4")?;
+        writeln!(f, "    HOPPER_CLIENT_UNSUPPORTED_ENCODING = 4,")?;
+        writeln!(f, "    HOPPER_CLIENT_ARGUMENT_TOO_LONG = 5,")?;
+        writeln!(f, "    HOPPER_CLIENT_INVALID_UTF8 = 6")?;
         writeln!(f, "}} HopperClientError;")?;
         writeln!(f)?;
         write_helpers(f)?;
@@ -126,6 +128,35 @@ fn write_helpers(f: &mut fmt::Formatter<'_>) -> fmt::Result {
     )?;
     writeln!(f, "    return memcmp(data + HOPPER_LAYOUT_ID_OFFSET, expected, HOPPER_LAYOUT_ID_LENGTH) == 0 ? HOPPER_CLIENT_OK : HOPPER_CLIENT_LAYOUT_MISMATCH;")?;
     writeln!(f, "}}")?;
+    // A string argument is checked before it is sent: the program refuses
+    // bytes that are not UTF-8, and a refusal there costs a transaction.
+    for line in [
+        "static inline bool hopper_utf8_valid(const uint8_t *s, size_t len) {",
+        "    size_t i = 0;",
+        "    while (i < len) {",
+        "        uint8_t lead = s[i];",
+        "        size_t more;",
+        "        uint32_t code;",
+        "        uint32_t least;",
+        "        if (lead < 0x80u) { i += 1; continue; }",
+        "        if ((lead & 0xe0u) == 0xc0u) { more = 1; code = lead & 0x1fu; least = 0x80u; }",
+        "        else if ((lead & 0xf0u) == 0xe0u) { more = 2; code = lead & 0x0fu; least = 0x800u; }",
+        "        else if ((lead & 0xf8u) == 0xf0u) { more = 3; code = lead & 0x07u; least = 0x10000u; }",
+        "        else return false;",
+        "        if (len - i <= more) return false;",
+        "        for (size_t k = 1; k <= more; k++) {",
+        "            uint8_t next = s[i + k];",
+        "            if ((next & 0xc0u) != 0x80u) return false;",
+        "            code = (code << 6) | (uint32_t)(next & 0x3fu);",
+        "        }",
+        "        if (code < least || code > 0x10ffffu || (code >= 0xd800u && code <= 0xdfffu)) return false;",
+        "        i += more + 1;",
+        "    }",
+        "    return true;",
+        "}",
+    ] {
+        writeln!(f, "{line}")?;
+    }
     writeln!(f)?;
     Ok(())
 }
@@ -232,7 +263,50 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
                 offset: 0,
                 intent: crate::FieldIntent::Custom,
             };
-            write_c_decl(f, &fd, &snake_case(arg.name))?;
+            let name = snake_case(arg.name);
+            match arg.encoding {
+                ArgEncoding::BoundedString { max_len } => {
+                    writeln!(
+                        f,
+                        "    const char *{name}; /* UTF-8, {name}_len bytes, at most {max_len} */"
+                    )?;
+                    writeln!(f, "    size_t {name}_len;")?;
+                    continue;
+                }
+                ArgEncoding::BoundedVec {
+                    max_len,
+                    element_size,
+                } => {
+                    if element_size == 1 {
+                        writeln!(
+                            f,
+                            "    const uint8_t *{name}; /* {name}_count bytes, at most {max_len} */"
+                        )?;
+                    } else {
+                        writeln!(
+                            f,
+                            "    const uint8_t *{name}; /* {name}_count elements of {element_size} bytes, at most {max_len} */"
+                        )?;
+                    }
+                    writeln!(f, "    size_t {name}_count;")?;
+                    continue;
+                }
+                ArgEncoding::Fixed => {}
+            }
+            match crate::clientgen::option_value_type(arg) {
+                // A pointer: NULL is the absent value.
+                Some(value) => {
+                    let inner = FieldDescriptor {
+                        name: arg.name,
+                        canonical_type: value,
+                        size: arg.size - 1,
+                        offset: 0,
+                        intent: crate::FieldIntent::Custom,
+                    };
+                    writeln!(f, "    const {} *{};", c_type(&inner), snake_case(arg.name))?;
+                }
+                None => write_c_decl(f, &fd, &snake_case(arg.name))?,
+            }
         }
         writeln!(f, "}} Hopper{}Args;", pascal)?;
         writeln!(f)?;
@@ -284,48 +358,182 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
         write!(f, "const Hopper{}Args *args, ", pascal)?;
     }
     writeln!(f, "uint8_t *out, size_t out_len, size_t *written) {{")?;
-    if ix
-        .args
-        .iter()
-        .any(|arg| arg.encoding != crate::ArgEncoding::Fixed)
-    {
+    if ix.args.iter().any(|arg| arg.encoding != ArgEncoding::Fixed) {
+        write_dynamic_data(f, ix)?;
+    } else {
         writeln!(
             f,
-            "    (void)args; (void)out; (void)out_len; (void)written;"
+            "    if (out_len < HOPPER_{}_DATA_LEN) return HOPPER_CLIENT_BUFFER_TOO_SMALL;",
+            upper
         )?;
-        writeln!(f, "    return HOPPER_CLIENT_UNSUPPORTED_ENCODING;")?;
-        writeln!(f, "}}")?;
-        writeln!(f)?;
-        return Ok(());
-    }
-    writeln!(
-        f,
-        "    if (out_len < HOPPER_{}_DATA_LEN) return HOPPER_CLIENT_BUFFER_TOO_SMALL;",
-        upper
-    )?;
-    for (i, byte) in ix.discriminator.iter().enumerate() {
-        writeln!(f, "    out[{i}] = {byte}u;")?;
-    }
-    let mut offset = ix.discriminator.len();
-    for arg in ix.args.iter() {
-        write_arg_encode(
+        for (i, byte) in ix.discriminator.iter().enumerate() {
+            writeln!(f, "    out[{i}] = {byte}u;")?;
+        }
+        let mut offset = ix.discriminator.len();
+        for arg in ix.args.iter() {
+            write_fixed_arg(f, arg, "out", offset)?;
+            offset += arg.size as usize;
+        }
+        writeln!(
             f,
-            arg.canonical_type,
-            &format!("args->{}", snake_case(arg.name)),
-            offset,
-            arg.size as usize,
+            "    if (written != NULL) *written = HOPPER_{}_DATA_LEN;",
+            upper
         )?;
-        offset += arg.size as usize;
     }
-    writeln!(
-        f,
-        "    if (written != NULL) *written = HOPPER_{}_DATA_LEN;",
-        upper
-    )?;
     writeln!(f, "    return HOPPER_CLIENT_OK;")?;
     writeln!(f, "}}")?;
     writeln!(f)?;
     Ok(())
+}
+
+/// One fixed-size argument, optional or not, written into `base` at `offset`.
+fn write_fixed_arg(
+    f: &mut fmt::Formatter<'_>,
+    arg: &crate::ArgDescriptor,
+    base: &str,
+    offset: usize,
+) -> fmt::Result {
+    let field = snake_case(arg.name);
+    let Some(value) = crate::clientgen::option_value_type(arg) else {
+        return write_arg_encode(
+            f,
+            arg.canonical_type,
+            &format!("args->{field}"),
+            base,
+            offset,
+            arg.size as usize,
+        );
+    };
+    // The tag, then the value, or zeros for all of it. A value the encoder
+    // reads by value is dereferenced; bytes it copies are passed as the
+    // pointer they already are.
+    let by_value = matches!(
+        crate::clientgen::canonical_wire_type(value),
+        "u8" | "i8" | "u16" | "i16" | "u32" | "i32" | "u64" | "i64" | "bool" | "Pubkey"
+    );
+    let expr = if by_value {
+        format!("(*args->{field})")
+    } else {
+        format!("args->{field}")
+    };
+    let present = format!(
+        "{}",
+        crate::clientgen::Rendered(|f: &mut fmt::Formatter<'_>| write_arg_encode(
+            f,
+            value,
+            &expr,
+            base,
+            offset + 1,
+            arg.size as usize - 1,
+        ))
+    );
+    writeln!(f, "    if (args->{field} != NULL) {{")?;
+    writeln!(f, "        {base}[{offset}] = 1u;")?;
+    for line in present.lines() {
+        writeln!(f, "    {line}")?;
+    }
+    writeln!(f, "    }} else {{")?;
+    writeln!(f, "        memset({base} + {offset}, 0, {}u);", arg.size)?;
+    writeln!(f, "    }}")
+}
+
+/// The byte length of a vector argument as a C expression.
+fn vec_bytes(field: &str, element_size: u16) -> String {
+    if element_size == 1 {
+        format!("args->{field}_count")
+    } else {
+        format!("args->{field}_count * {element_size}u")
+    }
+}
+
+/// The data of an instruction that carries a string or a vector. The bounds
+/// are checked first, the length is worked out from the arguments, and `at`
+/// is the next byte to write.
+fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fmt::Result {
+    // The bytes that are there whatever the arguments hold: the
+    // discriminator, the fixed arguments and each two-byte count.
+    let mut fixed = ix.discriminator.len();
+    let mut sized = String::new();
+    for arg in ix.args.iter() {
+        let field = snake_case(arg.name);
+        match arg.encoding {
+            ArgEncoding::Fixed => fixed += arg.size as usize,
+            ArgEncoding::BoundedString { max_len } => {
+                fixed += 2;
+                writeln!(
+                    f,
+                    "    if (args->{field}_len > {max_len}u) return HOPPER_CLIENT_ARGUMENT_TOO_LONG;"
+                )?;
+                writeln!(
+                    f,
+                    "    if (!hopper_utf8_valid((const uint8_t *)args->{field}, args->{field}_len)) return HOPPER_CLIENT_INVALID_UTF8;"
+                )?;
+                sized.push_str(&format!(" + args->{field}_len"));
+            }
+            ArgEncoding::BoundedVec {
+                max_len,
+                element_size,
+            } => {
+                fixed += 2;
+                writeln!(
+                    f,
+                    "    if (args->{field}_count > {max_len}u) return HOPPER_CLIENT_ARGUMENT_TOO_LONG;"
+                )?;
+                sized.push_str(&format!(" + {}", vec_bytes(&field, element_size)));
+            }
+        }
+    }
+    writeln!(f, "    const size_t need = {fixed}u{sized};")?;
+    writeln!(
+        f,
+        "    if (out_len < need) return HOPPER_CLIENT_BUFFER_TOO_SMALL;"
+    )?;
+    for (i, byte) in ix.discriminator.iter().enumerate() {
+        writeln!(f, "    out[{i}] = {byte}u;")?;
+    }
+    let last = ix.args.len().saturating_sub(1);
+    writeln!(
+        f,
+        "    uint8_t *{}at = out + {};",
+        if last == 0 { "const " } else { "" },
+        ix.discriminator.len()
+    )?;
+    for (index, arg) in ix.args.iter().enumerate() {
+        let field = snake_case(arg.name);
+        let advance = match arg.encoding {
+            ArgEncoding::Fixed => {
+                write_fixed_arg(f, arg, "at", 0)?;
+                format!("{}u", arg.size)
+            }
+            ArgEncoding::BoundedString { .. } => {
+                writeln!(
+                    f,
+                    "    hopper_write_le_u16(at, (uint16_t)args->{field}_len);"
+                )?;
+                writeln!(
+                    f,
+                    "    if (args->{field}_len != 0u) memcpy(at + 2, args->{field}, args->{field}_len);"
+                )?;
+                format!("2u + args->{field}_len")
+            }
+            ArgEncoding::BoundedVec { element_size, .. } => {
+                writeln!(
+                    f,
+                    "    hopper_write_le_u16(at, (uint16_t)args->{field}_count);"
+                )?;
+                let bytes = vec_bytes(&field, element_size);
+                writeln!(
+                    f,
+                    "    if (args->{field}_count != 0u) memcpy(at + 2, args->{field}, {bytes});"
+                )?;
+                format!("2u + {bytes}")
+            }
+        };
+        if index != last {
+            writeln!(f, "    at += {advance};")?;
+        }
+    }
+    writeln!(f, "    if (written != NULL) *written = need;")
 }
 
 fn write_event(f: &mut fmt::Formatter<'_>, event: &EventDescriptor) -> fmt::Result {
@@ -385,7 +593,7 @@ fn write_field_decode_at(
 ) -> fmt::Result {
     let name = snake_case(field.name);
     let end = offset + field.size as usize;
-    match field.canonical_type {
+    match crate::clientgen::canonical_wire_type(field.canonical_type) {
         "u8" => writeln!(f, "    {}{} = data[{}];", target_prefix, name, offset),
         "i8" => writeln!(
             f,
@@ -412,17 +620,17 @@ fn write_field_decode_at(
             "    {}{} = (int32_t)hopper_read_le_u32(data + {});",
             target_prefix, name, offset
         ),
-        "u64" | "WireU64" => writeln!(
+        "u64" => writeln!(
             f,
             "    {}{} = hopper_read_le_u64(data + {});",
             target_prefix, name, offset
         ),
-        "i64" | "WireI64" => writeln!(
+        "i64" => writeln!(
             f,
             "    {}{} = (int64_t)hopper_read_le_u64(data + {});",
             target_prefix, name, offset
         ),
-        "bool" | "WireBool" => {
+        "bool" => {
             writeln!(f, "    {}{} = data[{}] != 0;", target_prefix, name, offset)
         }
         "Pubkey" => writeln!(
@@ -441,60 +649,60 @@ fn write_field_decode_at(
     }
 }
 
+/// Write one fixed-size value at `base + offset`. `base` is `out` for an
+/// instruction of fixed length and the cursor `at` for one that carries a
+/// string or a vector.
 fn write_arg_encode(
     f: &mut fmt::Formatter<'_>,
     canonical: &str,
     expr: &str,
+    base: &str,
     offset: usize,
     size: usize,
 ) -> fmt::Result {
-    match canonical {
-        "u8" => writeln!(f, "    out[{}] = {};", offset, expr),
-        "i8" => writeln!(f, "    out[{}] = (uint8_t){};", offset, expr),
-        "u16" => writeln!(f, "    hopper_write_le_u16(out + {}, {});", offset, expr),
+    match crate::clientgen::canonical_wire_type(canonical) {
+        "u8" => writeln!(f, "    {base}[{offset}] = {expr};"),
+        "i8" => writeln!(f, "    {base}[{offset}] = (uint8_t){expr};"),
+        "u16" => writeln!(f, "    hopper_write_le_u16({base} + {offset}, {expr});"),
         "i16" => writeln!(
             f,
-            "    hopper_write_le_u16(out + {}, (uint16_t){});",
-            offset, expr
+            "    hopper_write_le_u16({base} + {offset}, (uint16_t){expr});"
         ),
-        "u32" => writeln!(f, "    hopper_write_le_u32(out + {}, {});", offset, expr),
+        "u32" => writeln!(f, "    hopper_write_le_u32({base} + {offset}, {expr});"),
         "i32" => writeln!(
             f,
-            "    hopper_write_le_u32(out + {}, (uint32_t){});",
-            offset, expr
+            "    hopper_write_le_u32({base} + {offset}, (uint32_t){expr});"
         ),
-        "u64" | "WireU64" => writeln!(f, "    hopper_write_le_u64(out + {}, {});", offset, expr),
-        "i64" | "WireI64" => writeln!(
+        "u64" => writeln!(f, "    hopper_write_le_u64({base} + {offset}, {expr});"),
+        "i64" => writeln!(
             f,
-            "    hopper_write_le_u64(out + {}, (uint64_t){});",
-            offset, expr
+            "    hopper_write_le_u64({base} + {offset}, (uint64_t){expr});"
         ),
-        "bool" | "WireBool" => writeln!(f, "    out[{}] = {} ? 1u : 0u;", offset, expr),
-        "Pubkey" => writeln!(f, "    memcpy(out + {}, {}.bytes, 32u);", offset, expr),
-        _ => writeln!(f, "    memcpy(out + {}, {}, {}u);", offset, expr, size),
+        "bool" => writeln!(f, "    {base}[{offset}] = {expr} ? 1u : 0u;"),
+        "Pubkey" => writeln!(f, "    memcpy({base} + {offset}, {expr}.bytes, 32u);"),
+        _ => writeln!(f, "    memcpy({base} + {offset}, {expr}, {size}u);"),
     }
 }
 
 fn c_type(field: &FieldDescriptor) -> String {
-    match field.canonical_type {
+    match crate::clientgen::canonical_wire_type(field.canonical_type) {
         "u8" => "uint8_t".into(),
         "i8" => "int8_t".into(),
         "u16" => "uint16_t".into(),
         "i16" => "int16_t".into(),
         "u32" => "uint32_t".into(),
         "i32" => "int32_t".into(),
-        "u64" | "WireU64" => "uint64_t".into(),
-        "i64" | "WireI64" => "int64_t".into(),
-        "bool" | "WireBool" => "bool".into(),
+        "u64" => "uint64_t".into(),
+        "i64" => "int64_t".into(),
+        "bool" => "bool".into(),
         "Pubkey" => "HopperPubkey".into(),
         _ => "uint8_t".into(),
     }
 }
 
 fn write_c_decl(f: &mut fmt::Formatter<'_>, field: &FieldDescriptor, name: &str) -> fmt::Result {
-    match field.canonical_type {
-        "u8" | "i8" | "u16" | "i16" | "u32" | "i32" | "u64" | "i64" | "WireU64" | "WireI64"
-        | "bool" | "WireBool" | "Pubkey" => {
+    match crate::clientgen::canonical_wire_type(field.canonical_type) {
+        "u8" | "i8" | "u16" | "i16" | "u32" | "i32" | "u64" | "i64" | "bool" | "Pubkey" => {
             writeln!(f, "    {} {};", c_type(field), name)
         }
         _ => writeln!(f, "    uint8_t {}[{}];", name, field.size),
@@ -574,6 +782,201 @@ mod tests {
     use super::*;
     use crate::{AccountEntry, ArgDescriptor, FieldIntent};
     use alloc::string::ToString;
+
+    /// An optional argument is a pointer in C, NULL when absent, and takes
+    /// the same bytes either way: the tag, then the value or zeros.
+    #[test]
+    fn an_optional_argument_is_a_pointer() {
+        static ARGS: [ArgDescriptor; 3] = [
+            ArgDescriptor {
+                name: "every",
+                canonical_type: "Option<u64>",
+                size: 9,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            ArgDescriptor {
+                name: "delegate",
+                canonical_type: "Option<Pubkey>",
+                size: 33,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            ArgDescriptor {
+                name: "slot",
+                canonical_type: "u8",
+                size: 1,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+        ];
+        static IX: [crate::InstructionDescriptor; 1] = [crate::InstructionDescriptor {
+            returns: None,
+            name: "tune",
+            tag: 4,
+            discriminator: &[4],
+            args: &ARGS,
+            accounts: &[],
+            remaining_accounts: None,
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate: 0,
+        }];
+        let mut m = manifest();
+        m.instructions = &IX;
+        let out = CClientGen(&m).to_string();
+        assert!(out.contains("    const uint64_t *every;\n"), "{out}");
+        assert!(out.contains("    const HopperPubkey *delegate;\n"), "{out}");
+        assert!(out.contains("    uint8_t slot;\n"), "{out}");
+        assert!(
+            out.contains(
+                "    if (args->every != NULL) {\n        out[1] = 1u;\n        \
+                 hopper_write_le_u64(out + 2, (*args->every));\n    } else {\n        \
+                 memset(out + 1, 0, 9u);\n    }\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("        memcpy(out + 11, (*args->delegate).bytes, 32u);\n    } else {\n        memset(out + 10, 0, 33u);"),
+            "{out}"
+        );
+        assert!(out.contains("    out[43] = args->slot;"), "{out}");
+    }
+
+    /// A string and a vector make the data's length depend on the arguments:
+    /// the bounds and the encoding are checked, the length is worked out and
+    /// the arguments are written at a cursor. 48 is the discriminator, the
+    /// nine bytes of the optional, three two-byte counts and the address.
+    #[test]
+    fn strings_and_vectors_are_encoded() {
+        static ARGS: [ArgDescriptor; 5] = [
+            ArgDescriptor {
+                name: "every",
+                canonical_type: "Option<u64>",
+                size: 9,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            ArgDescriptor {
+                name: "name",
+                canonical_type: "BoundedStr<'_,30>",
+                size: 32,
+                encoding: crate::ArgEncoding::BoundedString { max_len: 30 },
+            },
+            ArgDescriptor {
+                name: "marks",
+                canonical_type: "HopperVec<u64,4>",
+                size: 34,
+                encoding: crate::ArgEncoding::BoundedVec {
+                    max_len: 4,
+                    element_size: 8,
+                },
+            },
+            ArgDescriptor {
+                name: "route",
+                canonical_type: "HopperVec<u8,16>",
+                size: 18,
+                encoding: crate::ArgEncoding::BoundedVec {
+                    max_len: 16,
+                    element_size: 1,
+                },
+            },
+            ArgDescriptor {
+                name: "owner",
+                canonical_type: "Address",
+                size: 32,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+        ];
+        static IX: [crate::InstructionDescriptor; 1] = [crate::InstructionDescriptor {
+            returns: None,
+            name: "tune",
+            tag: 4,
+            discriminator: &[4],
+            args: &ARGS,
+            accounts: &[],
+            remaining_accounts: None,
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate: 0,
+        }];
+        let mut m = manifest();
+        m.instructions = &IX;
+        let out = CClientGen(&m).to_string();
+        assert!(
+            out.contains("    const char *name; /* UTF-8, name_len bytes, at most 30 */\n    size_t name_len;\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("    const uint8_t *marks; /* marks_count elements of 8 bytes, at most 4 */\n    size_t marks_count;\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("    const uint8_t *route; /* route_count bytes, at most 16 */\n"),
+            "{out}"
+        );
+        assert!(out.contains("    HopperPubkey owner;\n"), "{out}");
+        assert!(
+            out.contains(
+                "    if (args->name_len > 30u) return HOPPER_CLIENT_ARGUMENT_TOO_LONG;\n    \
+                 if (!hopper_utf8_valid((const uint8_t *)args->name, args->name_len)) return HOPPER_CLIENT_INVALID_UTF8;\n    \
+                 if (args->marks_count > 4u) return HOPPER_CLIENT_ARGUMENT_TOO_LONG;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    const size_t need = 48u + args->name_len + args->marks_count * 8u + args->route_count;\n    \
+                 if (out_len < need) return HOPPER_CLIENT_BUFFER_TOO_SMALL;\n    out[0] = 4u;\n    \
+                 uint8_t *at = out + 1;\n    if (args->every != NULL) {\n        at[0] = 1u;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    hopper_write_le_u16(at, (uint16_t)args->name_len);\n    \
+                 if (args->name_len != 0u) memcpy(at + 2, args->name, args->name_len);\n    \
+                 at += 2u + args->name_len;\n"
+            ),
+            "{out}"
+        );
+        // The last argument moves no cursor, and the length is what was needed.
+        assert!(
+            out.contains(
+                "    memcpy(at + 0, args->owner.bytes, 32u);\n    \
+                 if (written != NULL) *written = need;\n    return HOPPER_CLIENT_OK;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            !out.contains("return HOPPER_CLIENT_UNSUPPORTED_ENCODING"),
+            "{out}"
+        );
+    }
+
+    /// Hopper's wire integers and addresses are typed, not byte arrays.
+    #[test]
+    fn wire_types_are_typed() {
+        let field = |canonical_type: &'static str, size: u16| FieldDescriptor {
+            name: "value",
+            canonical_type,
+            size,
+            offset: 16,
+            intent: FieldIntent::Custom,
+        };
+        assert_eq!(c_type(&field("Address", 32)), "HopperPubkey");
+        assert_eq!(c_type(&field("WireU64", 8)), "uint64_t");
+        assert_eq!(c_type(&field("WireI16", 2)), "int16_t");
+        assert_eq!(c_type(&field("WireBool", 1)), "bool");
+    }
 
     fn manifest() -> ProgramManifest {
         static FIELDS: &[FieldDescriptor] = &[

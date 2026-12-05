@@ -32,15 +32,20 @@
 use core::fmt;
 
 extern crate alloc;
-use alloc::string::{String, ToString};
+use alloc::{
+    format,
+    string::{String, ToString},
+};
 
 use crate::{
     clientgen::layout_is_compact, ArgEncoding, EventDescriptor, InstructionDescriptor,
     LayoutManifest, ProgramManifest,
 };
 
+/// The Python type of a canonical type. A wire integer is its primitive.
+/// An address stays `bytes`: this module picks no Solana library.
 fn py_type(canonical: &str) -> &'static str {
-    match canonical {
+    match crate::clientgen::canonical_wire_type(canonical) {
         "u8" | "u16" | "u32" | "i8" | "i16" | "i32" => "int",
         "u64" | "u128" | "i64" | "i128" => "int",
         "bool" => "bool",
@@ -50,7 +55,7 @@ fn py_type(canonical: &str) -> &'static str {
 }
 
 fn struct_format(canonical: &str, size: u16) -> String {
-    match canonical {
+    match crate::clientgen::canonical_wire_type(canonical) {
         "u8" => "<B".to_string(),
         "u16" => "<H".to_string(),
         "u32" => "<I".to_string(),
@@ -67,6 +72,24 @@ fn struct_format(canonical: &str, size: u16) -> String {
             s.push('s');
             s
         }
+    }
+}
+
+/// The expression that reads one field from `buf` at `offset`. `struct` has
+/// no 16-byte integer, so those go through `int.from_bytes`.
+fn read_expr(canonical: &str, size: u16, offset: usize) -> String {
+    match crate::clientgen::canonical_wire_type(canonical) {
+        wide @ ("u128" | "i128") => format!(
+            "int.from_bytes(buf[{}:{}], \"little\", signed={})",
+            offset,
+            offset + 16,
+            if wide == "i128" { "True" } else { "False" }
+        ),
+        _ => format!(
+            "struct.unpack_from(\"{}\", buf, {})[0]",
+            struct_format(canonical, size),
+            offset
+        ),
     }
 }
 
@@ -221,13 +244,12 @@ fn fmt_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest) -> fmt::Resul
     }
 
     for fd in layout.fields {
-        let fmt = struct_format(fd.canonical_type, fd.size);
         write!(f, "        ")?;
         write_snake(f, fd.name)?;
         writeln!(
             f,
-            " = struct.unpack_from(\"{}\", buf, {})[0]",
-            fmt, fd.offset
+            " = {}",
+            read_expr(fd.canonical_type, fd.size, fd.offset as usize)
         )?;
     }
 
@@ -246,7 +268,6 @@ fn fmt_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest) -> fmt::Resul
     // the segment-aware equivalent of hopper-sdk's `SegmentReader::read_u64`.
     writeln!(f)?;
     for fd in layout.fields {
-        let fmt = struct_format(fd.canonical_type, fd.size);
         writeln!(f, "    @classmethod")?;
         write!(f, "    def read_")?;
         write_snake(f, fd.name)?;
@@ -254,8 +275,8 @@ fn fmt_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest) -> fmt::Resul
         writeln!(f, "        \"\"\"Partial read of `{}` (size={}, offset={}). Does not verify account identity; call decode() for full verification.\"\"\"", fd.name, fd.size, fd.offset)?;
         writeln!(
             f,
-            "        return struct.unpack_from(\"{}\", buf, {})[0]",
-            fmt, fd.offset
+            "        return {}",
+            read_expr(fd.canonical_type, fd.size, fd.offset as usize)
         )?;
     }
 
@@ -295,6 +316,7 @@ fn fmt_fixed_value(
     size: u16,
     indent: &str,
 ) -> fmt::Result {
+    let canonical = crate::clientgen::canonical_wire_type(canonical);
     if py_type(canonical) == "bytes" {
         writeln!(
             f,
@@ -328,6 +350,10 @@ fn fmt_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fm
         write_snake(f, a.name)?;
         let optional = crate::clientgen::option_value_type(a);
         let ty = match a.encoding {
+            // One-byte elements are a byte string.
+            ArgEncoding::BoundedVec {
+                element_size: 1, ..
+            } => "bytes",
             ArgEncoding::BoundedVec { .. } => "list[bytes]",
             ArgEncoding::BoundedString { .. } => "str",
             ArgEncoding::Fixed => py_type(optional.unwrap_or(a.canonical_type)),
@@ -371,6 +397,15 @@ fn fmt_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fm
                     "        raise _hopper_builtins.ValueError(\"{} exceeds capacity\")",
                     a.name
                 )?;
+                if element_size == 1 {
+                    // A byte string is its own encoding. A list of one-byte
+                    // strings is still taken.
+                    writeln!(f, "    if _hopper_builtins.isinstance(value, (_hopper_builtins.bytes, _hopper_builtins.bytearray)):")?;
+                    writeln!(
+                        f,
+                        "        value = [_hopper_builtins.bytes(value[i:i + 1]) for i in _hopper_builtins.range(_hopper_builtins.len(value))]"
+                    )?;
+                }
                 writeln!(f, "    if _hopper_builtins.any(not _hopper_builtins.isinstance(item, (_hopper_builtins.bytes, _hopper_builtins.bytearray)) or _hopper_builtins.len(item) != {} for item in value):", element_size)?;
                 writeln!(
                     f,
@@ -519,11 +554,10 @@ fn fmt_event(f: &mut fmt::Formatter<'_>, e: &EventDescriptor) -> fmt::Result {
     writeln!(f, "        if buf[0] != cls.TAG:")?;
     writeln!(f, "            raise ValueError(\"event tag mismatch\")")?;
     for fd in e.fields {
-        let fmt = struct_format(fd.canonical_type, fd.size);
         let offset = fd.offset as usize + 1;
         write!(f, "        ")?;
         write_snake(f, fd.name)?;
-        writeln!(f, " = struct.unpack_from(\"{}\", buf, {})[0]", fmt, offset)?;
+        writeln!(f, " = {}", read_expr(fd.canonical_type, fd.size, offset))?;
     }
     write!(f, "        return cls(")?;
     for (i, fd) in e.fields.iter().enumerate() {

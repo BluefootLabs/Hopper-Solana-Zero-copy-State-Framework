@@ -15052,7 +15052,9 @@
    "justification": "`OFFSET + size_of::<F>() <= size_of::<T>()` was checked above, so the field lies inside the layout the guard covers; `F: ZeroCopy` has alignment 1 and accepts every bit pattern.",
    "justification_class": "specific",
    "tests": [
-    "crates/hopper-core/src/account/dynamic.rs (test module)"
+    "crates/hopper-core/src/account/dynamic.rs (test module)",
+    "crates/hopper-schema/src/c_client.rs (test module)",
+    "crates/hopper-schema/src/go_client.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,

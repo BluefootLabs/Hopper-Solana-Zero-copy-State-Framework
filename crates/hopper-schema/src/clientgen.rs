@@ -33,6 +33,17 @@ use crate::{
 
 const HOPPER_HEADER_SIZE: usize = 16;
 
+/// What a writer function writes, as a value that can be formatted. An
+/// optional argument uses it to put the encoder of its value's type inside
+/// the branch that runs when the value is present.
+pub(crate) struct Rendered<F>(pub F);
+
+impl<F: Fn(&mut fmt::Formatter<'_>) -> fmt::Result> fmt::Display for Rendered<F> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        (self.0)(f)
+    }
+}
+
 pub(crate) fn layout_is_compact(layout: &LayoutManifest) -> bool {
     !layout.is_headered()
 }
@@ -79,8 +90,9 @@ fn bounded_vec_element_type(canonical: &str) -> Option<&str> {
 ///
 /// An optional argument has a fixed size: one byte that is 0 or 1, then the
 /// value's bytes, which are zero when it is absent. The TypeScript clients
-/// take it as `T | null` and the Python client as `T | None`, and both
-/// write those bytes.
+/// take it as `T | null`, the Python client as `T | None`, Rust as
+/// `Option<T>`, Kotlin as `T?`, and Go and C as a pointer that may be nil.
+/// All of them write those bytes.
 pub(crate) fn option_value_type(arg: &ArgDescriptor) -> Option<&str> {
     if arg.encoding != ArgEncoding::Fixed {
         return None;
@@ -1140,7 +1152,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
 
 /// Canonical primitive behind a named wire field or argument. Wire
 /// integers and addresses have the same byte encoding as their primitives.
-fn canonical_wire_type(canonical: &str) -> &str {
+pub(crate) fn canonical_wire_type(canonical: &str) -> &str {
     match canonical {
         "WireU16" => "u16",
         "WireU32" => "u32",
@@ -2146,9 +2158,10 @@ fn event_data_size(event: &EventDescriptor) -> usize {
 // Kotlin Type Mapping
 // ---------------------------------------------------------------------------
 
-/// Map a Hopper canonical type name to a Kotlin type.
+/// Map a Hopper canonical type name to a Kotlin type. A wire integer is its
+/// primitive and an `Address` is a `PublicKey`, as in the other clients.
 fn kt_type(canonical: &str) -> &str {
-    match canonical {
+    match canonical_wire_type(canonical) {
         "u8" => "UByte",
         "i8" => "Byte",
         "u16" => "UShort",
@@ -2186,7 +2199,7 @@ fn write_kt_decode_expr(
     offset: usize,
     end: usize,
 ) -> fmt::Result {
-    match canonical {
+    match canonical_wire_type(canonical) {
         "u8" => write!(f, "data[{}].toUByte()", offset),
         "i8" => write!(f, "data[{}]", offset),
         "u16" => write!(
@@ -2226,13 +2239,16 @@ fn write_kt_decode_expr(
     }
 }
 
+/// Write one fixed-size argument at `offset`, which is a byte number for an
+/// instruction of fixed length and an expression on the running `offset` for
+/// one that carries a string or a vector.
 fn write_kt_encode_expr(
     f: &mut fmt::Formatter<'_>,
     canonical: &str,
     name: &str,
-    offset: usize,
+    offset: &dyn fmt::Display,
 ) -> fmt::Result {
-    match canonical {
+    match canonical_wire_type(canonical) {
         "u8" => {
             write!(f, "    data[{}] = args.", offset)?;
             write_kt_camel(f, name)?;
@@ -2305,7 +2321,8 @@ fn write_kt_encode_expr(
         "Pubkey" => {
             write!(f, "    args.")?;
             write_kt_camel(f, name)?;
-            writeln!(f, ".toByteArray().copyInto(data, {})", offset)
+            // sol4k spells a key's bytes `bytes()`.
+            writeln!(f, ".bytes().copyInto(data, {})", offset)
         }
         _ => {
             write!(f, "    args.")?;
@@ -2313,6 +2330,143 @@ fn write_kt_encode_expr(
             writeln!(f, ".copyInto(data, {})", offset)
         }
     }
+}
+
+/// One fixed-size argument, optional or not. `at` is where it starts and
+/// `value_at` the byte after an optional's tag.
+fn write_kt_fixed_arg(
+    f: &mut fmt::Formatter<'_>,
+    arg: &ArgDescriptor,
+    at: &dyn fmt::Display,
+    value_at: &dyn fmt::Display,
+) -> fmt::Result {
+    let Some(value) = option_value_type(arg) else {
+        return write_kt_encode_expr(f, arg.canonical_type, arg.name, at);
+    };
+    // The tag, then the value. The array starts as zeros, which is what an
+    // absent value is.
+    let field = alloc::format!(
+        "args.{}",
+        Rendered(|f: &mut fmt::Formatter<'_>| write_kt_camel(f, arg.name))
+    );
+    let present = alloc::format!(
+        "{}",
+        Rendered(|f: &mut fmt::Formatter<'_>| write_kt_encode_expr(f, value, arg.name, value_at))
+    );
+    writeln!(f, "    {field}?.let {{ present ->")?;
+    writeln!(f, "        data[{at}] = 1.toByte()")?;
+    for line in present.lines() {
+        writeln!(f, "    {}", line.replace(field.as_str(), "present"))?;
+    }
+    writeln!(f, "    }}")
+}
+
+/// The data of an instruction that carries a string or a vector. Its length
+/// depends on the arguments, so the bounds are checked first, the array is
+/// sized from them, and every argument is written at a running `offset`.
+fn write_kt_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fmt::Result {
+    let camel = |name: &str| {
+        alloc::format!(
+            "{}",
+            Rendered(|f: &mut fmt::Formatter<'_>| write_kt_camel(f, name))
+        )
+    };
+    // The bytes that are there whatever the arguments hold: the
+    // discriminator, the fixed arguments and each two-byte count.
+    let mut fixed = ix.discriminator.len();
+    let mut sized = alloc::string::String::new();
+    for arg in ix.args.iter() {
+        let name = camel(arg.name);
+        match arg.encoding {
+            ArgEncoding::Fixed => fixed += arg.size as usize,
+            ArgEncoding::BoundedString { max_len } => {
+                fixed += 2;
+                writeln!(
+                    f,
+                    "    val {name}Bytes = args.{name}.toByteArray(Charsets.UTF_8)"
+                )?;
+                writeln!(
+                    f,
+                    "    require({name}Bytes.size <= {max_len}) {{ \"{} is longer than {max_len} bytes\" }}",
+                    arg.name
+                )?;
+                sized.push_str(&alloc::format!(" + {name}Bytes.size"));
+            }
+            ArgEncoding::BoundedVec {
+                max_len,
+                element_size,
+            } => {
+                fixed += 2;
+                writeln!(
+                    f,
+                    "    require(args.{name}.size <= {max_len}) {{ \"{} holds more than {max_len} elements\" }}",
+                    arg.name
+                )?;
+                if element_size == 1 {
+                    sized.push_str(&alloc::format!(" + args.{name}.size"));
+                    continue;
+                }
+                writeln!(
+                    f,
+                    "    require(args.{name}.all {{ it.size == {element_size} }}) {{ \"every element of {} is {element_size} bytes\" }}",
+                    arg.name
+                )?;
+                sized.push_str(&alloc::format!(" + args.{name}.size * {element_size}"));
+            }
+        }
+    }
+    writeln!(f, "    val data = ByteArray({fixed}{sized})")?;
+    for (i, byte) in ix.discriminator.iter().enumerate() {
+        writeln!(
+            f,
+            "    data[{i}] = {byte}.toByte() // instruction discriminator"
+        )?;
+    }
+    // The cursor moves between arguments, so one argument needs no `var`.
+    let last = ix.args.len().saturating_sub(1);
+    writeln!(
+        f,
+        "    {} offset = {}",
+        if last == 0 { "val" } else { "var" },
+        ix.discriminator.len()
+    )?;
+    for (index, arg) in ix.args.iter().enumerate() {
+        let name = camel(arg.name);
+        let advance = match arg.encoding {
+            ArgEncoding::Fixed => {
+                write_kt_fixed_arg(f, arg, &"offset", &"offset + 1")?;
+                alloc::format!("{}", arg.size)
+            }
+            ArgEncoding::BoundedString { .. } => {
+                writeln!(
+                    f,
+                    "    ByteBuffer.wrap(data, offset, 2).order(ByteOrder.LITTLE_ENDIAN).putShort({name}Bytes.size.toShort())"
+                )?;
+                writeln!(f, "    {name}Bytes.copyInto(data, offset + 2)")?;
+                alloc::format!("2 + {name}Bytes.size")
+            }
+            ArgEncoding::BoundedVec { element_size, .. } => {
+                writeln!(
+                    f,
+                    "    ByteBuffer.wrap(data, offset, 2).order(ByteOrder.LITTLE_ENDIAN).putShort(args.{name}.size.toShort())"
+                )?;
+                if element_size == 1 {
+                    writeln!(f, "    args.{name}.copyInto(data, offset + 2)")?;
+                    alloc::format!("2 + args.{name}.size")
+                } else {
+                    writeln!(
+                        f,
+                        "    args.{name}.forEachIndexed {{ index, element -> element.copyInto(data, offset + 2 + index * {element_size}) }}"
+                    )?;
+                    alloc::format!("2 + args.{name}.size * {element_size}")
+                }
+            }
+        };
+        if index != last {
+            writeln!(f, "    offset += {advance}")?;
+        }
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -2648,7 +2802,20 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                 for (i, arg) in ix.args.iter().enumerate() {
                     write!(f, "    val ")?;
                     write_kt_camel(f, arg.name)?;
-                    write!(f, ": {}", kt_type(arg.canonical_type))?;
+                    match arg.encoding {
+                        ArgEncoding::BoundedString { .. } => write!(f, ": String")?,
+                        // One-byte elements are a byte string. Wider ones
+                        // are a list, each element its encoded bytes.
+                        ArgEncoding::BoundedVec {
+                            element_size: 1, ..
+                        } => write!(f, ": ByteArray")?,
+                        ArgEncoding::BoundedVec { .. } => write!(f, ": List<ByteArray>")?,
+                        ArgEncoding::Fixed => match option_value_type(arg) {
+                            // Nullable: `null` is the absent value.
+                            Some(value) => write!(f, ": {}?", kt_type(value))?,
+                            None => write!(f, ": {}", kt_type(arg.canonical_type))?,
+                        },
+                    }
                     if i + 1 < ix.args.len() {
                         writeln!(f, ",")?;
                     } else {
@@ -2698,17 +2865,6 @@ impl<'a> fmt::Display for KtInstructions<'a> {
             writeln!(f, "    programId: PublicKey,")?;
             writeln!(f, "): Instruction {{")?;
 
-            if ix
-                .args
-                .iter()
-                .any(|arg| arg.encoding != crate::ArgEncoding::Fixed)
-            {
-                writeln!(f, "    throw UnsupportedOperationException(\"Bounded instruction arguments require the Rust, TypeScript, or Python client\")")?;
-                writeln!(f, "}}")?;
-                writeln!(f)?;
-                continue;
-            }
-
             // Resolve program-derived addresses from their on-chain seeds.
             if ix.accounts.iter().any(account_is_auto_pda) {
                 writeln!(
@@ -2753,19 +2909,23 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                 writeln!(f)?;
             }
 
-            let data_size = instruction_data_size(ix);
-            writeln!(f, "    val data = ByteArray({})", data_size)?;
-            for (i, byte) in ix.discriminator.iter().enumerate() {
-                writeln!(
-                    f,
-                    "    data[{i}] = {byte}.toByte() // instruction discriminator"
-                )?;
-            }
+            if ix.args.iter().any(|arg| arg.encoding != ArgEncoding::Fixed) {
+                write_kt_dynamic_data(f, ix)?;
+            } else {
+                let data_size = instruction_data_size(ix);
+                writeln!(f, "    val data = ByteArray({})", data_size)?;
+                for (i, byte) in ix.discriminator.iter().enumerate() {
+                    writeln!(
+                        f,
+                        "    data[{i}] = {byte}.toByte() // instruction discriminator"
+                    )?;
+                }
 
-            let mut offset = ix.discriminator.len();
-            for arg in ix.args.iter() {
-                write_kt_encode_expr(f, arg.canonical_type, arg.name, offset)?;
-                offset += arg.size as usize;
+                let mut offset = ix.discriminator.len();
+                for arg in ix.args.iter() {
+                    write_kt_fixed_arg(f, arg, &offset, &(offset + 1))?;
+                    offset += arg.size as usize;
+                }
             }
 
             writeln!(f)?;
@@ -3997,6 +4157,206 @@ mod tests {
         assert!(output.contains("if (data.size < layout.size)"));
         assert!(output.contains("if (!layout.hasDynamicTail && data.size != layout.size)"));
         assert!(output.contains("if (actualDisc != layout.disc)"));
+    }
+
+    /// An optional argument is nullable in Kotlin and takes the same bytes
+    /// either way: the tag, then the value or zeros.
+    #[test]
+    fn kt_an_optional_argument_is_nullable() {
+        static ARGS: [ArgDescriptor; 3] = [
+            ArgDescriptor {
+                name: "every",
+                canonical_type: "Option<u64>",
+                size: 9,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            ArgDescriptor {
+                name: "delegate",
+                canonical_type: "Option<Pubkey>",
+                size: 33,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            ArgDescriptor {
+                name: "slot",
+                canonical_type: "u8",
+                size: 1,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+        ];
+        static IX: [crate::InstructionDescriptor; 1] = [crate::InstructionDescriptor {
+            returns: None,
+            name: "tune",
+            tag: 4,
+            discriminator: &[4],
+            args: &ARGS,
+            accounts: &[],
+            remaining_accounts: None,
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate: 0,
+        }];
+        let mut m = test_manifest();
+        m.instructions = &IX;
+        let output = KtInstructions(&m).to_string();
+        assert!(output.contains("    val every: ULong?,"), "{output}");
+        assert!(output.contains("    val delegate: PublicKey?,"), "{output}");
+        assert!(output.contains("    val slot: UByte"), "{output}");
+        assert!(
+            output.contains("    args.every?.let { present ->\n        data[1] = 1.toByte()\n"),
+            "{output}"
+        );
+        assert!(output.contains("putLong(present.toLong())"), "{output}");
+        assert!(
+            output.contains("    args.delegate?.let { present ->\n        data[10] = 1.toByte()\n"),
+            "{output}"
+        );
+        assert!(
+            output.contains("    data[43] = args.slot.toByte()"),
+            "{output}"
+        );
+        assert!(!output.contains("args.every."), "{output}");
+    }
+
+    /// A string and a vector make the data's length depend on the arguments:
+    /// the bounds are checked, the array is sized from them and the arguments
+    /// are written at a cursor. 48 is the discriminator, the nine bytes of
+    /// the optional, three two-byte counts and the 32-byte address.
+    #[test]
+    fn kt_strings_and_vectors_are_encoded() {
+        static ARGS: [ArgDescriptor; 5] = [
+            ArgDescriptor {
+                name: "every",
+                canonical_type: "Option<u64>",
+                size: 9,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            ArgDescriptor {
+                name: "name",
+                canonical_type: "BoundedStr<'_,30>",
+                size: 32,
+                encoding: crate::ArgEncoding::BoundedString { max_len: 30 },
+            },
+            ArgDescriptor {
+                name: "marks",
+                canonical_type: "HopperVec<u64,4>",
+                size: 34,
+                encoding: crate::ArgEncoding::BoundedVec {
+                    max_len: 4,
+                    element_size: 8,
+                },
+            },
+            ArgDescriptor {
+                name: "route",
+                canonical_type: "HopperVec<u8,16>",
+                size: 18,
+                encoding: crate::ArgEncoding::BoundedVec {
+                    max_len: 16,
+                    element_size: 1,
+                },
+            },
+            ArgDescriptor {
+                name: "owner",
+                canonical_type: "Address",
+                size: 32,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+        ];
+        static IX: [crate::InstructionDescriptor; 1] = [crate::InstructionDescriptor {
+            returns: None,
+            name: "tune",
+            tag: 4,
+            discriminator: &[4],
+            args: &ARGS,
+            accounts: &[],
+            remaining_accounts: None,
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate: 0,
+        }];
+        let mut m = test_manifest();
+        m.instructions = &IX;
+        let output = KtInstructions(&m).to_string();
+        assert!(output.contains("    val name: String,"), "{output}");
+        assert!(
+            output.contains("    val marks: List<ByteArray>,"),
+            "{output}"
+        );
+        assert!(output.contains("    val route: ByteArray,"), "{output}");
+        assert!(output.contains("    val owner: PublicKey\n"), "{output}");
+        assert!(
+            output.contains(
+                "    val nameBytes = args.name.toByteArray(Charsets.UTF_8)\n    \
+                 require(nameBytes.size <= 30) { \"name is longer than 30 bytes\" }\n"
+            ),
+            "{output}"
+        );
+        assert!(
+            output.contains("    require(args.marks.all { it.size == 8 }) { \"every element of marks is 8 bytes\" }\n"),
+            "{output}"
+        );
+        assert!(
+            output.contains(
+                "    val data = ByteArray(48 + nameBytes.size + args.marks.size * 8 + args.route.size)\n"
+            ),
+            "{output}"
+        );
+        assert!(
+            output.contains(
+                "    var offset = 1\n    args.every?.let { present ->\n        data[offset] = 1.toByte()\n"
+            ),
+            "{output}"
+        );
+        assert!(
+            output.contains("    offset += 2 + nameBytes.size\n"),
+            "{output}"
+        );
+        assert!(
+            output.contains(
+                "    args.route.copyInto(data, offset + 2)\n    offset += 2 + args.route.size\n"
+            ),
+            "{output}"
+        );
+        // sol4k spells a key's bytes `bytes()`. The last argument moves no cursor.
+        assert!(
+            output.contains("    args.owner.bytes().copyInto(data, offset)\n\n"),
+            "{output}"
+        );
+        assert!(
+            !output.contains("UnsupportedOperationException"),
+            "{output}"
+        );
+    }
+
+    /// Hopper's wire integers and addresses are typed, not raw bytes.
+    #[test]
+    fn kt_wire_types_are_typed() {
+        assert_eq!(kt_type("WireU64"), "ULong");
+        assert_eq!(kt_type("WireI32"), "Int");
+        assert_eq!(kt_type("WireBool"), "Boolean");
+        assert_eq!(kt_type("Address"), "PublicKey");
+        assert_eq!(kt_type("[u8; 4]"), "ByteArray");
+        let decode = alloc::format!(
+            "{}",
+            Rendered(|f: &mut fmt::Formatter<'_>| write_kt_decode_expr(f, "Address", 56, 88))
+        );
+        assert_eq!(decode, "PublicKey(data.copyOfRange(56, 88))");
+        let decode = alloc::format!(
+            "{}",
+            Rendered(|f: &mut fmt::Formatter<'_>| write_kt_decode_expr(f, "WireU64", 16, 24))
+        );
+        assert!(decode.ends_with(".long.toULong()"), "{decode}");
     }
 
     #[test]

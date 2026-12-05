@@ -15,7 +15,7 @@ The optional `hopper.address-recipes.v1` manifest section describes canonical PD
 > - `hopper client gen --c <manifest.json>` -> C header-only client
 > - `hopper compile --emit rust-client <manifest.json>` -> Rust off-chain SDK
 
-In the unreleased 0.6 workspace, instruction builders use the complete one- to eight-byte discriminator from the manifest. This lets two handlers share a first byte and still produce distinct messages. Rust checks the full prefix when decoding. TypeScript, Python and Rust also handle bounded arguments after that prefix. Kotlin, Go and C support this path for fixed-width arguments.
+In the unreleased 0.6 workspace, instruction builders use the complete one- to eight-byte discriminator from the manifest. This lets two handlers share a first byte and still produce distinct messages. Rust checks the full prefix when decoding. Every generated client writes strings, vectors and optional values after that prefix: TypeScript, Python, Rust, Kotlin, Go and C.
 
 Hopper `0.3.1` generates TypeScript, Kotlin, Python,
 Go, C header-only, and off-chain Rust clients, plus Hopper public IDL, Codama
@@ -220,10 +220,45 @@ its own file, or consumed by a generation pipeline.
 | `Option<T>` argument  | `T \| null`     | 1 tag byte, then `T`; zeros when `null` |
 
 An optional instruction argument takes the same bytes whether it is given
-or not, so the arguments after it keep their offsets. Both TypeScript
-targets write it this way, and the Python builders take `T | None`. The
-Kotlin, Go, C and Rust generators still take the argument as its raw
-bytes: the tag, then the value.
+or not, so the arguments after it keep their offsets. Every generated client
+writes it that way and types it the way its language spells a value that may
+be missing.
+
+### The same argument in every client
+
+| Hopper argument | TypeScript | Python | Rust | Kotlin | Go | C |
+|---|---|---|---|---|---|---|
+| `Option<T>` | `T \| null` | `T \| None` | `Option<T>` | `T?` | `*T` | `const T *` |
+| `&str`, `BoundedStr<'_, N>` | `string` | `str` | `String` | `String` | `string` | `const char *` and `<name>_len` |
+| vector of bytes | `Uint8Array` | `bytes` | `Vec<u8>` | `ByteArray` | `[]byte` | `const uint8_t *` and `<name>_count` |
+| vector of wider elements | `readonly T[]` | `list[bytes]` | `Vec<[u8; N]>` | `List<ByteArray>` | `[][N]byte` | `const uint8_t *` and `<name>_count` |
+| `Address` | `PublicKey` | `bytes` | `Pubkey` | `PublicKey` | `Pubkey` | `HopperPubkey` |
+| `WireU64` | `bigint` | `int` | `u64` | `ULong` | `uint64` | `uint64_t` |
+
+The Kit client types an address `Address`. The rest of it matches the
+TypeScript column. The other wire integers follow `WireU64`: each is the
+integer it holds.
+
+A string is checked against its bound in bytes before anything is built, and
+a vector against its element count. Go and C also check that the string is
+UTF-8, because their string types do not promise it. A refusal is a
+`ClientError` in Rust, a thrown error in TypeScript, a `ValueError` in
+Python, an `IllegalArgumentException` in Kotlin, `ErrArgumentTooLong` or
+`ErrInvalidString` in Go, and `HOPPER_CLIENT_ARGUMENT_TOO_LONG` or
+`HOPPER_CLIENT_INVALID_UTF8` in C.
+
+The length of an instruction with a string or a vector depends on its
+arguments. In C the builder stores the length it used in `written`, and
+`HOPPER_<NAME>_DATA_LEN` is the longest the data can be, so a buffer of that
+size always fits.
+
+[`scripts/test-borrowed-slice-clients.py`](../scripts/test-borrowed-slice-clients.py)
+builds one fixture's instructions with each client and compares them with
+bytes written by hand: Rust against the Solana SDK crates, TypeScript against
+web3.js, and Python. Give it `--cc` and it compiles the C header with warnings
+as errors and runs it. Give it `--kotlinc` and a sol4k classpath and it does
+the same for Kotlin on a JVM, down to the derived address. `--go` runs the Go
+client through `go test`.
 
 ### Account decoders
 
@@ -334,7 +369,10 @@ bundle targeting `org.sol4k` primitives:
 - `Events.kt` with event data classes and decoders
 
 Encoding and decoding use explicit little-endian `ByteBuffer` operations, so
-the generated Kotlin stays close to Hopper's wire model.
+the generated Kotlin stays close to Hopper's wire model. A field declared
+`WireU64` is a `ULong` and an `Address` is a sol4k `PublicKey`. An account
+with literal and account seeds is derived in the builder with
+`PublicKey.findProgramAddress`, so the caller does not pass it.
 
 ## Python Generation
 

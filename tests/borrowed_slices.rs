@@ -243,21 +243,25 @@ fn sequence_metadata_follows_aliases_and_clients_keep_variable_width() {
         aliases[1].encoding,
         ArgEncoding::BoundedString { max_len: 16 }
     );
-    assert_eq!(
-        go.matches("bounded instruction arguments require").count(),
-        3
-    );
-    assert_eq!(
-        c.matches("return HOPPER_CLIENT_UNSUPPORTED_ENCODING;")
-            .count(),
-        3
-    );
-    assert_eq!(
-        kotlin
-            .matches("throw UnsupportedOperationException")
-            .count(),
-        3
-    );
+    // A vector of one-byte elements is a byte string in every client.
+    assert!(rust.contains("bytes: Vec<u8>"));
+    assert!(python.contains("def build_bytes(bytes: bytes, note: str)"));
+    // Go, C and Kotlin build the three instructions with a vector or a
+    // string. They used to refuse them.
+    assert!(!go.contains("bounded instruction arguments require"));
+    assert!(!c.contains("return HOPPER_CLIENT_UNSUPPORTED_ENCODING;"));
+    assert!(!kotlin.contains("UnsupportedOperationException"));
+    assert!(go.contains("\tOrders [][10]byte\n"));
+    assert!(go.contains("\tBytes []byte\n\tNote string\n"));
+    assert!(go.contains("\tdata := make([]byte, 5 + len(args.Orders)*10)\n"));
+    assert!(c.contains(
+        "    const uint8_t *orders; /* orders_count elements of 10 bytes, at most 4 */\n    size_t orders_count;\n"
+    ));
+    assert!(c.contains("    const size_t need = 5u + args->orders_count * 10u;\n"));
+    assert!(c.contains("    const char *note; /* UTF-8, note_len bytes, at most 16 */\n"));
+    assert!(kotlin.contains("    val orders: List<ByteArray>,\n"));
+    assert!(kotlin.contains("    val bytes: ByteArray,\n    val note: String\n"));
+    assert!(kotlin.contains("    val data = ByteArray(5 + args.orders.size * 10)\n"));
     assert!(go.contains("const FixedNonceDataLen = 10"));
     assert!(c.contains("#define HOPPER_FIXED_NONCE_DATA_LEN 10u"));
     assert!(kotlin.contains("val data = ByteArray(10)"));

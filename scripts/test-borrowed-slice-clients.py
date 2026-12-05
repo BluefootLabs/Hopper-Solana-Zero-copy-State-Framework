@@ -21,8 +21,8 @@ def main():
     parser.add_argument('--typescript', required=True, type=Path)
     parser.add_argument('--web3', required=True, type=Path)
     parser.add_argument('--target-dir', type=Path, help='Cargo build cache for generated-client checks')
-    parser.add_argument('--cc', help='also run the fixed-width wire fixture with this C compiler')
-    parser.add_argument('--go', help='also run the fixed-width wire fixture with this Go compiler')
+    parser.add_argument('--cc', help='also run the wire fixture with this C compiler')
+    parser.add_argument('--go', help='also run the wire fixture with this Go compiler')
     parser.add_argument('--kotlinc', help='Kotlin compiler for the sol4k wire check')
     parser.add_argument('--sol4k-classpath', help='sol4k and its dependencies for the Kotlin wire check')
     parser.add_argument('--java', default='java', help='JVM for the compiled Kotlin wire check')
@@ -71,7 +71,7 @@ pub mod pubkey { pub use solana_pubkey::*; }
         assert_eq!(encode_fixed_nonce_data(&FixedNonceArgs { nonce: 513 }), fixed);
         assert_eq!(decode_fixed_nonce_args(&fixed).unwrap().nonce, 513);
         let dynamic = [1,254,0,127,31,32,128,255,2,0,42,99,2,0,111,107];
-        let bytes = BytesArgs { bytes: vec![[42],[99]], note: "ok".into() };
+        let bytes = BytesArgs { bytes: vec![42, 99], note: "ok".into() };
         assert_eq!(encode_bytes_data(&bytes).unwrap(), dynamic);
         assert_eq!(decode_bytes_args(&dynamic).unwrap().bytes, bytes.bytes);
         assert!(decode_fixed_nonce_args(&dynamic).is_err());
@@ -155,7 +155,9 @@ refused(lambda: client.build_submit([first] * 5, 513))
 for width in [0, 9, 11]:
     refused(lambda: client.build_submit([bytes(width)], 513))
 assert client.build_fixed_nonce(513) == bytes([1,254,0,127,31,32,128,254,1,2])
-assert client.build_bytes([b'*', b'c'], 'ok') == bytes([1,254,0,127,31,32,128,255,2,0,42,99,2,0,111,107])
+assert client.build_bytes(b'*c', 'ok') == bytes([1,254,0,127,31,32,128,255,2,0,42,99,2,0,111,107])
+assert client.build_bytes([b'*', b'c'], 'ok') == client.build_bytes(bytearray(b'*c'), 'ok')
+refused(lambda: client.build_bytes(bytes(9), ''))
 assert client.build_aliases([b'\x07\x00', b'\x0b\x00'], 'é', b'\x01\x02', b'\x01\x02\x03') == bytes([2, 2, 0, 7, 0, 11, 0, 2, 0, 0xc3, 0xa9, 1, 2, 1, 2, 3])
 refused(lambda: client.build_bytes([], 'é' * 9))
 refused(lambda: client.build_bytes([], '\ud800'))
@@ -177,20 +179,72 @@ int main(void) {
     assert(hopper_build_fixed_nonce_data(&args, data, sizeof(data)-1, &length) == HOPPER_CLIENT_BUFFER_TOO_SMALL);
     assert(hopper_build_fixed_nonce_data(&args, data, sizeof(data), &length) == HOPPER_CLIENT_OK);
     assert(length == sizeof(expected) && memcmp(data, expected, length) == 0);
+
+    /* A vector of ten-byte elements, then a fixed argument. */
+    const uint8_t orders[20] = {1,1,42,0,0,0,0,0,0,0, 1,7,99,0,0,0,0,0,0,0};
+    const uint8_t submit_expected[] = {0,2,0, 1,1,42,0,0,0,0,0,0,0, 1,7,99,0,0,0,0,0,0,0, 1,2};
+    HopperSubmitArgs submit = { .orders = orders, .orders_count = 2, .nonce = 513 };
+    uint8_t wide[64];
+    assert(hopper_build_submit_data(&submit, wide, sizeof(submit_expected)-1, &length) == HOPPER_CLIENT_BUFFER_TOO_SMALL);
+    assert(hopper_build_submit_data(&submit, wide, sizeof(submit_expected), &length) == HOPPER_CLIENT_OK);
+    assert(length == sizeof(submit_expected) && memcmp(wide, submit_expected, length) == 0);
+    submit.orders_count = 0;
+    assert(hopper_build_submit_data(&submit, wide, sizeof(wide), &length) == HOPPER_CLIENT_OK && length == 5);
+    submit.orders_count = 5;
+    assert(hopper_build_submit_data(&submit, wide, sizeof(wide), &length) == HOPPER_CLIENT_ARGUMENT_TOO_LONG);
+
+    /* A byte vector and a string behind an eight-byte discriminator. */
+    const uint8_t two[2] = {42, 99};
+    const uint8_t bytes_expected[] = {1,254,0,127,31,32,128,255,2,0,42,99,2,0,111,107};
+    HopperBytesArgs bytes = { .bytes = two, .bytes_count = 2, .note = "ok", .note_len = 2 };
+    assert(hopper_build_bytes_data(&bytes, wide, sizeof(wide), &length) == HOPPER_CLIENT_OK);
+    assert(length == sizeof(bytes_expected) && memcmp(wide, bytes_expected, length) == 0);
+    bytes.bytes_count = 9;
+    assert(hopper_build_bytes_data(&bytes, wide, sizeof(wide), &length) == HOPPER_CLIENT_ARGUMENT_TOO_LONG);
+    bytes.bytes_count = 2;
+    bytes.note = "0123456789abcdefg";
+    bytes.note_len = 17;
+    assert(hopper_build_bytes_data(&bytes, wide, sizeof(wide), &length) == HOPPER_CLIENT_ARGUMENT_TOO_LONG);
+    bytes.note = "\\xff";
+    bytes.note_len = 1;
+    assert(hopper_build_bytes_data(&bytes, wide, sizeof(wide), &length) == HOPPER_CLIENT_INVALID_UTF8);
     return 0;
 }
 ''', encoding='utf-8')
         binary = out / ('prefix.exe' if os.name == 'nt' else 'prefix')
-        run([args.cc, '-std=c11', str(c_test), '-o', str(binary)])
+        run([args.cc, '-std=c11', '-Wall', '-Wextra', '-Werror', str(c_test), '-o', str(binary)])
         run([str(binary)])
     if args.go:
         go_test = out / 'prefix_test.go'
         go_test.write_text('''package hopperclient
-import ("bytes"; "testing")
+import ("bytes"; "errors"; "testing")
 func TestInstructionPrefix(t *testing.T) {
     ix, err := BuildFixedNonceInstruction(Pubkey{}, FixedNonceAccounts{}, FixedNonceArgs{Nonce:513})
     expected := []byte{1,254,0,127,31,32,128,254,1,2}
     if err != nil || !bytes.Equal(ix.Data, expected) { t.Fatalf("wrong instruction: %x, %v", ix.Data, err) }
+}
+func TestVectorsAndStrings(t *testing.T) {
+    first := [10]byte{1,1,42}
+    second := [10]byte{1,7,99}
+    ix, err := BuildSubmitInstruction(Pubkey{}, SubmitAccounts{}, SubmitArgs{Orders: [][10]byte{first, second}, Nonce: 513})
+    expected := []byte{0,2,0}
+    expected = append(expected, first[:]...)
+    expected = append(expected, second[:]...)
+    expected = append(expected, 1, 2)
+    if err != nil || !bytes.Equal(ix.Data, expected) { t.Fatalf("wrong submit: %x, %v", ix.Data, err) }
+    ix, err = BuildSubmitInstruction(Pubkey{}, SubmitAccounts{}, SubmitArgs{Nonce: 513})
+    if err != nil || !bytes.Equal(ix.Data, []byte{0,0,0,1,2}) { t.Fatalf("wrong empty submit: %x, %v", ix.Data, err) }
+    _, err = BuildSubmitInstruction(Pubkey{}, SubmitAccounts{}, SubmitArgs{Orders: make([][10]byte, 5)})
+    if !errors.Is(err, ErrArgumentTooLong) { t.Fatalf("five orders were taken: %v", err) }
+    ix, err = BuildBytesInstruction(Pubkey{}, BytesAccounts{}, BytesArgs{Bytes: []byte{42, 99}, Note: "ok"})
+    expected = []byte{1,254,0,127,31,32,128,255,2,0,42,99,2,0,111,107}
+    if err != nil || !bytes.Equal(ix.Data, expected) { t.Fatalf("wrong bytes: %x, %v", ix.Data, err) }
+    _, err = BuildBytesInstruction(Pubkey{}, BytesAccounts{}, BytesArgs{Bytes: make([]byte, 9)})
+    if !errors.Is(err, ErrArgumentTooLong) { t.Fatalf("nine bytes were taken: %v", err) }
+    _, err = BuildBytesInstruction(Pubkey{}, BytesAccounts{}, BytesArgs{Note: "0123456789abcdefg"})
+    if !errors.Is(err, ErrArgumentTooLong) { t.Fatalf("a long note was taken: %v", err) }
+    _, err = BuildBytesInstruction(Pubkey{}, BytesAccounts{}, BytesArgs{Note: "\\xff"})
+    if !errors.Is(err, ErrInvalidString) { t.Fatalf("a note that is not UTF-8 was taken: %v", err) }
 }
 ''', encoding='utf-8')
         run([args.go, 'test', str(out / 'client.go'), str(go_test)])
@@ -211,6 +265,21 @@ fun main() {
     val ticket = ix.keys[1]
     check(ticket.publicKey.toBase58() == "F4LuPk6qNxetWSjwpqmr6KXhNjqxTHDj15JMHGGo58gv")
     check(!ticket.signer && !ticket.writable)
+
+    // A vector of ten-byte elements, then a fixed argument.
+    val first = byteArrayOf(1,1,42,0,0,0,0,0,0,0)
+    val second = byteArrayOf(1,7,99,0,0,0,0,0,0,0)
+    val submit = createSubmitInstruction(SubmitArgs(listOf(first, second), 513u), SubmitAccounts(authority), program)
+    check(submit.data.contentEquals(byteArrayOf(0,2,0) + first + second + byteArrayOf(1,2)))
+    check(createSubmitInstruction(SubmitArgs(emptyList(), 513u), SubmitAccounts(authority), program).data.contentEquals(byteArrayOf(0,0,0,1,2)))
+    check(runCatching { createSubmitInstruction(SubmitArgs(List(5) { first }, 513u), SubmitAccounts(authority), program) }.isFailure)
+    check(runCatching { createSubmitInstruction(SubmitArgs(listOf(ByteArray(9)), 513u), SubmitAccounts(authority), program) }.isFailure)
+
+    // A byte vector and a string behind an eight-byte discriminator.
+    val bytes = createBytesInstruction(BytesArgs(byteArrayOf(42, 99), "ok"), BytesAccounts(authority), program)
+    check(bytes.data.contentEquals(byteArrayOf(1,-2,0,127,31,32,-128,-1,2,0,42,99,2,0,111,107)))
+    check(runCatching { createBytesInstruction(BytesArgs(ByteArray(9), ""), BytesAccounts(authority), program) }.isFailure)
+    check(runCatching { createBytesInstruction(BytesArgs(ByteArray(0), "\u00e9".repeat(9)), BytesAccounts(authority), program) }.isFailure)
 }
 ''', encoding='utf-8')
         jar = out / 'prefix.jar'
