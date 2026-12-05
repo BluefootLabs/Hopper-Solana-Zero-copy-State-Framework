@@ -156,9 +156,15 @@ let at = tally.marks.get() as usize;
 if at == tally.tail_as::<WireU64>().len() {
     tally.resize_paid_by(Tally::space_for(at + 1), keeper)?;
 }
-tally.tail_as_mut::<WireU64>()[at] = WireU64::new(value);
+let Some(slot) = tally.tail_as_mut::<WireU64>().get_mut(at) else {
+    return Err(ProgramError::AccountDataTooSmall);
+};
+*slot = WireU64::new(value);
 tally.marks.checked_add_assign(1)?;
 ```
+
+The mark goes in through `get_mut` and not `[at]`, because
+[an index costs more than it looks](#what-an-index-costs).
 
 `Tally::space_for(n)` is the program's own function: the layout's length plus
 `n` marks of eight bytes. Account data does not move when it grows, so the fields you read before the
@@ -196,9 +202,21 @@ pub struct Reserve<'info> {
 }
 ```
 
-A write that grows the account costs 1,629 compute units held and 1,655
-with the account borrowed per access. With room already there it is 195
-against 202. The program and the numbers are in
+Asked for less room, the same `realloc` gives it back. The rent the dropped
+bytes needed goes to the `realloc_payer`, which has to be writable and does
+not have to sign for it. So the refund goes to whichever account the context
+accepts in that field: declare it a `Signer`, or tie it to the account with
+a seed or `has_one`, when anyone can call the instruction. The refund is the
+difference between the two rent
+minimums and never more than the account holds above the new one, so a
+deposit the account holds stays in it. Anchor's `realloc` sends the payer
+everything above the new minimum
+([source](https://github.com/otter-sec/anchor/blob/0856c92120da353094266f6567a18c7c433e3ae1/lang/syn/src/codegen/accounts/constraints.rs#L518-L522)).
+
+A write that grows the account costs 1,616 compute units held and 1,648
+with the account borrowed per access. With room already there it is 185
+against 202. Giving back room for 24 marks at bind costs 378. The program
+and the numbers are in
 [`bench/held-growth`](../bench/held-growth/README.md).
 
 An account the instruction migrates is declared `Account<'info, T>` and
@@ -803,8 +821,8 @@ instruction that passes runs the same checks and nothing else:
 | Beacon, `interval` | 125 CU | 124 CU |
 | Beacon, `name`, 11 bytes | 312 CU | 311 CU |
 | Beacon, refused for a missing signature | 73 CU | 185 CU |
-| Escrow, program size | 46,192 B | 50,328 B |
-| Escrow, `make` | 6,972 CU | 6,933 CU |
+| Escrow, program size | 41,384 B | 45,408 B |
+| Escrow, `make` | 6,972 CU | 6,925 CU |
 | Escrow, refused for a missing signature | 200 CU | 310 CU |
 
 You pay bytes, and about 110 compute units on an instruction that is being
@@ -858,6 +876,54 @@ list is still the bare `NotEnoughAccountKeys`.
 The beacon's numbers in the table include these names. They are 1,168 of its
 1,928 extra bytes, most of that the text of the lines. The escrow pays 264
 bytes for them.
+
+### What an index costs
+
+A Hopper program's panic handler ends the transaction and prints nothing. A
+panic still pays for its message. `core` builds the text before it calls the
+handler, so the linker keeps everything the text needs. A message with a
+number in it needs the integer formatter, its padding and the character
+count behind the padding. That is about 5 KB, paid once, by any program with
+one such panic the compiler could not prove away.
+
+What panics with a number:
+
+- an index, `slot[at]`
+- a range, `data[start..end]`
+- `copy_from_slice` on two lengths the compiler cannot see are equal
+- `unwrap` and `expect` on a `Result`, which print the error
+
+What does not: checked arithmetic, division, `unwrap` on an `Option`. Their
+message is fixed text and each costs a few dozen bytes.
+
+The held growth tally wrote its mark as `tail[at] = value`, and its unheld
+handler cut the slot with a range. Taking the two out made the program 5,072
+bytes smaller, and a mark with room went from 195 compute units to 185:
+
+```rust
+let Some(slot) = tally.tail_as_mut::<WireU64>().get_mut(at) else {
+    return Err(ProgramError::AccountDataTooSmall);
+};
+*slot = WireU64::new(value);
+```
+
+`get`, `get_mut`, `first_chunk`, `split_at_checked` and `chunks_exact` hand
+back an `Option` or cut to a length the compiler can see. Use them in a
+handler and return an error. The framework's own paths are written that way.
+
+To see whether a program pays:
+
+```text
+$ python scripts/check-panic-formatting.py target/deploy
+clean         17632 B  hopper_held_growth_fixture.so  fixed-message panics: checked `-`
+FORMATTER     24184 B  target/deploy/tally_with_an_index.so
+           from an index, `x[i]`
+           from a range, `x[a..b]`
+```
+
+It looks for the table the formatter reads its digits from and for the text
+of each panic message. It exits 1 when a program links the formatter, so it
+works as a build step. `--allow <name>` lets one through.
 
 ## Building Instructions In Rust
 

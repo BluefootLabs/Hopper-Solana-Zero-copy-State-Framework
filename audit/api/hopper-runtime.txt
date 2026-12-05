@@ -3422,6 +3422,7 @@ pub fn hopper_runtime::rent::funding_shortfall(target: u64, current: u64) -> u64
 pub fn hopper_runtime::rent::live_rent() -> core::result::Result<hopper_native::sysvar::Rent, hopper_runtime::ProgramError>
 pub fn hopper_runtime::rent::minimum_balance_live(data_len: usize) -> core::result::Result<u64, hopper_runtime::ProgramError>
 pub fn hopper_runtime::rent::minimum_balance_once(data_len: usize) -> core::result::Result<u64, hopper_runtime::ProgramError>
+pub fn hopper_runtime::rent::return_freed_rent(account: &hopper_runtime::AccountView<'_>, payer: &hopper_runtime::AccountView<'_>, old_len: usize) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::replace_tail_field(data: &mut [u8], body_end: usize, field_start: usize, old_len: usize, new_len: usize, write: impl core::ops::function::FnOnce(&mut [u8])) -> core::result::Result<usize, hopper_runtime::ProgramError>
 pub fn hopper_runtime::require_compute_units(minimum: u64) -> core::result::Result<u64, hopper_runtime::ProgramError>
 pub fn hopper_runtime::return_data::get_return_data() -> core::option::Option<hopper_runtime::ReturnData>

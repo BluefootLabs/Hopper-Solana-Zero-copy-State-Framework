@@ -17,24 +17,31 @@ starts with room for none.
 - `reserve` makes room ahead of time. The length is the context's own
   `realloc = Tally::space_for(room as usize)`, computed from an instruction
   argument and applied when the context binds, before the hold is taken.
+  Asked for less room than the tally has, it gives the room back and the
+  keeper gets the rent.
 - `trim` drops the room nobody used and the keeper gets its rent back.
 
 ## Results
 
-sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15, measured 2026-12-04.
-Compute units for the whole instruction. The binary is 23,208 bytes.
+sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15, measured 2026-12-05.
+Compute units for the whole instruction. The binary is 17,632 bytes.
 
 | Instruction | Held | Between borrows |
 |---|---:|---:|
-| a mark that grows the tally | 1,629 | 1,655 |
-| a mark with room | 195 | 202 |
-| reserve room for 16 marks, at bind | 1,571 | |
-| trim 29 marks of room | 453 | |
+| a mark that grows the tally | 1,616 | 1,648 |
+| a mark with room | 185 | 202 |
+| reserve room for 16 marks, at bind | 1,517 | |
+| give back 24 marks of room, at bind | 378 | |
+| trim 29 marks of room | 421 | |
 
 Most of a growing mark is the System transfer that moves the rent, which
-both columns pay. The 26 units between them are the second load, the second
-borrow and the release. A mark with room is seven apart for the same reason
-on a smaller scale.
+both columns pay. The 32 units between them are the second load, the second
+borrow and the release. A mark with room is 17 apart for the same reason on
+a smaller scale.
+
+Giving room back needs no System transfer: the program owns the tally, so it
+debits the tally and credits the wallet itself. That is why the two rows
+that shrink cost a quarter of the rows that grow.
 
 These rows compare two ways to write one Hopper program. No other framework
 was built for them.
@@ -60,9 +67,27 @@ is refused, and so is room for 2,000 marks, which is more than one
 instruction may add. Trimming returns the rent of the room dropped. Lamports
 the tally holds beyond its rent stay with the tally.
 
+Room given back through `reserve` returns its rent the same way: the wallet
+gains exactly the rent of the bytes dropped, 5,000 lamports sent to the
+tally on the side stay in it, and a tally that was nine lamports above its
+new minimum gives back nine.
+
+The refund is checked again under the rent the public clusters store
+today, 5,080 lamports a byte at threshold 1.0. The compiled code has a path
+of its own for that threshold and the harness default, 3,480 at 2.0, never
+takes it. Under a threshold no cluster has stored, 3.0, a `realloc` is
+refused and a trim changes the length and moves no lamports.
+
 Refused: a keeper that did not sign, a tally that is not writable, a wallet
 that cannot cover the rent or is not writable, and a signer that does not
 keep the tally.
+
+The suite reads the binary too. The first `mark` wrote its slot as
+`tail[at]`, and that one index linked about 5 KB of number formatting for a
+panic message nobody sees. A test fails if the formatter's digit table is
+in the program.
+[What an index costs](../../docs/WRITING_HOPPER_PROGRAMS.md#what-an-index-costs)
+has the rest.
 
 ## Reproduce
 

@@ -128,7 +128,13 @@ pub mod tally_program {
         if at == tally.tail_as::<WireU64>().len() {
             tally.resize_paid_by(Tally::space_for(at + 1), keeper)?;
         }
-        tally.tail_as_mut::<WireU64>()[at] = WireU64::new(value);
+        // `get_mut`, not `[at]`. An index the compiler cannot prove in
+        // range keeps a panic that prints the index and the length, and
+        // that one message links about 5 KB of number formatting.
+        let Some(slot) = tally.tail_as_mut::<WireU64>().get_mut(at) else {
+            return Err(ProgramError::AccountDataTooSmall);
+        };
+        *slot = WireU64::new(value);
         tally.marks.checked_add_assign(1)?;
         tally.total.checked_add_assign(value)
     }
@@ -157,8 +163,11 @@ pub mod tally_program {
         }
         {
             let mut data = account.try_borrow_mut()?;
-            let start = Tally::space_for(at);
-            data[start..start + MARK].copy_from_slice(&value.to_le_bytes());
+            let slot = data
+                .get_mut(Tally::space_for(at)..)
+                .and_then(|room| room.first_chunk_mut::<MARK>())
+                .ok_or(ProgramError::AccountDataTooSmall)?;
+            *slot = value.to_le_bytes();
         }
         let mut tally = ctx.accounts.tally.load_mut()?;
         tally.marks.checked_add_assign(1)?;

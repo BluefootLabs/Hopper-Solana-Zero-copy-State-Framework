@@ -1262,6 +1262,7 @@ pub const fn hopper_schema::ManifestRegistry::empty() -> Self
 pub const fn hopper_schema::ManifestRegistry::from_slice(manifests: &[hopper_schema::LayoutManifest]) -> Self
 pub const fn hopper_schema::ManifestRegistry::is_empty(&self) -> bool
 pub const fn hopper_schema::ManifestRegistry::len(&self) -> usize
+pub const fn hopper_schema::MigrationPlan::generate(older: &'a hopper_schema::LayoutManifest, newer: &'a hopper_schema::LayoutManifest) -> Self
 pub const fn hopper_schema::MutationClass::is_mutating(self) -> bool
 pub const fn hopper_schema::MutationClass::name(self) -> &'static str
 pub const fn hopper_schema::MutationClass::requires_authority(self) -> bool
@@ -1285,9 +1286,11 @@ pub const fn hopper_schema::accounts::ContextAccountDescriptor::resolver_kind(&s
 pub const fn hopper_schema::accounts::ContextDescriptor::account_count(&self) -> usize
 pub const fn hopper_schema::accounts::ContextDescriptor::effect_count(&self) -> usize
 pub const fn hopper_schema::accounts::ContextDescriptor::resolver_count(&self) -> usize
+pub const fn hopper_schema::compare_fields<'a, const N: usize>(older: &'a hopper_schema::LayoutManifest, newer: &'a hopper_schema::LayoutManifest) -> hopper_schema::FieldCompatReport<'a, N>
 pub const fn hopper_schema::cost_model::SlotTimeRegime::base_cost_limits(self) -> (u64, u64)
 pub const fn hopper_schema::cost_model::SlotTimeRegime::cost_limits(self, raise_block_limits_to_100m: bool) -> (u64, u64)
 pub const fn hopper_schema::cost_model::loaded_data_cost(bytes: u64) -> u64
+pub const fn hopper_schema::is_backward_readable(older: &hopper_schema::LayoutManifest, newer: &hopper_schema::LayoutManifest) -> bool
 pub const fn hopper_schema::release_binding::interface_commitment(manifest: &hopper_schema::ProgramManifest) -> [u8; 32]
 pub const fn hopper_schema::release_binding::release_binding_record(manifest: &hopper_schema::ProgramManifest) -> [u8; 56]
 pub const fn hopper_schema::release_binding::release_binding_record_from_commitment(commitment: [u8; 32]) -> [u8; 56]
@@ -1404,7 +1407,6 @@ pub fn hopper_schema::ManifestRegistry::find_by_layout_id(&self, layout_id: &[u8
 pub fn hopper_schema::ManifestRegistry::get(&self, index: usize) -> core::option::Option<&hopper_schema::LayoutManifest>
 pub fn hopper_schema::ManifestRegistry::identify(&self, data: &[u8]) -> core::option::Option<(usize, &hopper_schema::LayoutManifest)>
 pub fn hopper_schema::MigrationPlan::for_each_step<F: core::ops::function::FnMut(usize, &hopper_schema::MigrationStep<'a>)>(&self, f: F)
-pub fn hopper_schema::MigrationPlan::generate(older: &'a hopper_schema::LayoutManifest, newer: &'a hopper_schema::LayoutManifest) -> Self
 pub fn hopper_schema::MigrationPlan::is_empty(&self) -> bool
 pub fn hopper_schema::MigrationPlan::len(&self) -> usize
 pub fn hopper_schema::MigrationPlan::requires_data_copy(&self) -> bool
@@ -1453,7 +1455,6 @@ pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_extensions(self, cal
 pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_index_tables(self, calls: core::option::Option<&'a str>, recipes: core::option::Option<&'a str>, masks: &'a [core::option::Option<hopper_schema::MaskedLayoutIndex>], banks: &'a [core::option::Option<hopper_schema::BankedLayoutIndex>]) -> impl core::fmt::Display + 'a
 pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_placements(self, calls: core::option::Option<&'a str>, recipes: core::option::Option<&'a str>, masks: &'a [core::option::Option<hopper_schema::MaskedLayoutIndex>]) -> impl core::fmt::Display + 'a
 pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_source_calls(self, calls_json: &'a str) -> impl core::fmt::Display + 'a
-pub fn hopper_schema::compare_fields<'a, const N: usize>(older: &'a hopper_schema::LayoutManifest, newer: &'a hopper_schema::LayoutManifest) -> hopper_schema::FieldCompatReport<'a, N>
 pub fn hopper_schema::decode_account_fields<'a, const N: usize>(data: &'a [u8], manifest: &'a hopper_schema::LayoutManifest) -> (usize, [core::option::Option<hopper_schema::DecodedField<'a>>; N])
 pub fn hopper_schema::decode_allowed(expected: &hopper_core::manifest::LayoutFingerprint, advertised: &hopper_core::manifest::LayoutFingerprint) -> bool
 pub fn hopper_schema::decode_header(data: &[u8]) -> core::option::Option<hopper_schema::DecodedHeader>
@@ -1462,7 +1463,6 @@ pub fn hopper_schema::format_header(data: &[u8]) -> core::option::Option<hopper_
 pub fn hopper_schema::format_segment_map<const N: usize>(data: &[u8]) -> core::option::Option<hopper_schema::SegmentMap<N>>
 pub fn hopper_schema::identify_account<'a>(data: &[u8], manifests: &'a [hopper_schema::LayoutManifest]) -> core::option::Option<(usize, &'a hopper_schema::LayoutManifest)>
 pub fn hopper_schema::is_append_compatible(older: &hopper_schema::LayoutManifest, newer: &hopper_schema::LayoutManifest) -> bool
-pub fn hopper_schema::is_backward_readable(older: &hopper_schema::LayoutManifest, newer: &hopper_schema::LayoutManifest) -> bool
 pub fn hopper_schema::lint_layout<const N: usize>(manifest: &hopper_schema::LayoutManifest, behavior: &hopper_schema::LayoutBehavior) -> (usize, [hopper_schema::SemanticLint; N])
 pub fn hopper_schema::lint_policy<const N: usize>(behavior: &hopper_schema::LayoutBehavior, policy: hopper_core::policy::PolicyClass) -> (usize, [hopper_schema::SemanticLint; N])
 pub fn hopper_schema::requires_migration(older: &hopper_schema::LayoutManifest, newer: &hopper_schema::LayoutManifest) -> bool

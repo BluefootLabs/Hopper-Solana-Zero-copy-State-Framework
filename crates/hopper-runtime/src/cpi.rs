@@ -131,14 +131,23 @@ pub(crate) fn validate_no_duplicate_writable(
     instruction: &InstructionView<'_, '_, '_, '_>,
     account_views: &[&AccountView<'_>],
 ) -> ProgramResult {
+    let metas = instruction.accounts;
+    // One view per meta. Cutting the views to the metas' length gives both
+    // lists one length, so the loop tests below cover every index. A list
+    // of views that is too short is refused here, where it used to be
+    // indexed: an index that can miss keeps a panic that prints the index
+    // and the length, and that message links about 5 KB of number
+    // formatting into any program where this is compiled as a function of
+    // its own, with no caller's lengths in view.
+    let Some(views) = account_views.get(..metas.len()) else {
+        return Err(ProgramError::NotEnoughAccountKeys);
+    };
     let mut i = 0;
-    while i < instruction.accounts.len() {
-        if instruction.accounts[i].is_writable {
+    while i < metas.len() {
+        if metas[i].is_writable {
             let mut j = i + 1;
-            while j < instruction.accounts.len() {
-                if instruction.accounts[j].is_writable
-                    && address_eq(account_views[i].address(), account_views[j].address())
-                {
+            while j < metas.len() {
+                if metas[j].is_writable && address_eq(views[i].address(), views[j].address()) {
                     return Err(ProgramError::AccountBorrowFailed);
                 }
                 j += 1;
@@ -1335,10 +1344,44 @@ pub(crate) unsafe fn submit_deduped<const MAX_INFOS: usize>(
         return Err(ProgramError::InvalidArgument);
     }
 
-    let mut scratch = [const { MaybeUninit::uninit() }; MAX_INFOS];
-    // SAFETY: the caller established the validation contract, and this
-    // frame provides at least infos.len() record slots.
-    unsafe { submit_deduped_in(instruction, infos, signers_seeds, &mut scratch) }
+    #[cfg(not(target_os = "solana"))]
+    if is_host_system_transfer(instruction) {
+        // The caller accepts any info order. Resolve the System transfer's
+        // positional metas by address just as the SVM does; an extra info must
+        // never be mistaken for the debited account.
+        if instruction.accounts.len() < 2 {
+            return Err(ProgramError::NotEnoughAccountKeys);
+        }
+        let source = find_info(infos, instruction.accounts[0].address)
+            .ok_or(ProgramError::NotEnoughAccountKeys)?;
+        let destination = find_info(infos, instruction.accounts[1].address)
+            .ok_or(ProgramError::NotEnoughAccountKeys)?;
+        return emulate_host_system_transfer(instruction, &[infos[source], infos[destination]]);
+    }
+
+    let mut cpi_accounts: [MaybeUninit<CpiAccount<'_>>; MAX_INFOS] =
+        // SAFETY: an array of `MaybeUninit<T>` is valid in any initialization
+        // state, so materializing it uninitialized is sound; the first
+        // `count` elements are written below before they are read.
+        unsafe { MaybeUninit::uninit().assume_init() };
+
+    let count = infos.len();
+    let mut i = 0;
+    while i < count {
+        cpi_accounts[i] = MaybeUninit::new(CpiAccount::from(infos[i]));
+        i += 1;
+    }
+
+    // SAFETY: the loop initialized the first `count` elements, and
+    // `MaybeUninit<T>` shares `T`'s layout, so reading exactly that prefix
+    // reads only initialized memory.
+    let accounts = unsafe {
+        core::slice::from_raw_parts(cpi_accounts.as_ptr() as *const CpiAccount<'_>, count)
+    };
+
+    // SAFETY: the caller's contract establishes the required correspondence,
+    // privileges and borrow state for the initialized account records.
+    unsafe { invoke_signed_unchecked(instruction, accounts, signers_seeds) }
 }
 
 /// Submit using the caller's record buffer, rebuilding its live prefix on
