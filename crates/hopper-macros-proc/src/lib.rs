@@ -482,6 +482,12 @@ pub fn crank(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// its borrowed body and a `Contract` type for further composition. Portable
 /// layouts generate Rust body types. For a legacy body, supply its type in
 /// first-use order with `facts { RULE: [LocalBody] }`.
+///
+/// The file can be an Anchor IDL. Then `module::cpi` has a typed call for
+/// every instruction, `module::accounts` has a type for every account the
+/// IDL declares, laid over the account's data and bound in a context as
+/// `ExternalAccount<'info, module::accounts::Name>`, and `module::types` has
+/// the IDL's structs of fixed size.
 #[proc_macro]
 pub fn declare_program(input: TokenStream) -> TokenStream {
     declare_program::expand(input.into())

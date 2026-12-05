@@ -537,7 +537,7 @@ impl<'a> RemainingTyped<'a> {
 
     /// Consume and validate the next account as a known external layout.
     #[inline]
-    pub fn next_external<T: ExternalZeroCopy>(
+    pub fn next_external<T: ExternalZeroCopy + ?Sized>(
         &mut self,
     ) -> Result<ExternalAccount<'a, T>, ProgramError> {
         ExternalAccount::try_new(self.next_account()?)
@@ -651,14 +651,14 @@ impl<'a> RemainingGroup<'a> {
 
     /// Consume and validate the next group account as a known external layout.
     #[inline]
-    pub fn next_external<T: ExternalZeroCopy>(
+    pub fn next_external<T: ExternalZeroCopy + ?Sized>(
         &mut self,
     ) -> Result<ExternalAccount<'a, T>, ProgramError> {
         self.parser.next_external::<T>()
     }
 
     /// Parse the entire group as at most `N` known external accounts.
-    pub fn parse_external<T: ExternalZeroCopy, const N: usize>(
+    pub fn parse_external<T: ExternalZeroCopy + ?Sized, const N: usize>(
         &mut self,
     ) -> Result<RemainingExternalAccounts<'a, T, N>, ProgramError> {
         if self.parser.remaining_len() > N {
@@ -681,12 +681,12 @@ impl<'a> RemainingGroup<'a> {
 }
 
 /// Bounded parsed external-account group.
-pub struct RemainingExternalAccounts<'a, T: ExternalZeroCopy, const N: usize> {
+pub struct RemainingExternalAccounts<'a, T: ExternalZeroCopy + ?Sized, const N: usize> {
     items: [Option<ExternalAccount<'a, T>>; N],
     len: usize,
 }
 
-impl<'a, T: ExternalZeroCopy, const N: usize> RemainingExternalAccounts<'a, T, N> {
+impl<'a, T: ExternalZeroCopy + ?Sized, const N: usize> RemainingExternalAccounts<'a, T, N> {
     /// Number of parsed external accounts.
     #[inline(always)]
     pub const fn len(&self) -> usize {
@@ -776,7 +776,9 @@ impl<'a> RemainingLazySlot<'a> {
 
     /// Validate this slot as a known external layout.
     #[inline]
-    pub fn external<T: ExternalZeroCopy>(&self) -> Result<ExternalAccount<'a, T>, ProgramError> {
+    pub fn external<T: ExternalZeroCopy + ?Sized>(
+        &self,
+    ) -> Result<ExternalAccount<'a, T>, ProgramError> {
         ExternalAccount::try_new(self.account)
     }
 }

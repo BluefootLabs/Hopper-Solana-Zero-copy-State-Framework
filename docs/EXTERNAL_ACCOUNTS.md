@@ -68,6 +68,69 @@ Use `with_view` when the borrow should stay visually scoped:
 let price = ctx.accounts.oracle.with_view(|oracle| Ok(oracle.price()))?;
 ```
 
+## Accounts From an Anchor IDL
+
+`declare_program!` over an Anchor IDL writes the adapter for you. Every account the IDL declares becomes a type in `<module>::accounts` that implements `ExternalZeroCopy`, with the program's address as the owner, the account's discriminator, and the length of its fixed part as the least it can be.
+
+```rust
+hopper::declare_program!(bridge, "idl/weighbridge.json");
+
+#[derive(Accounts)]
+pub struct Books<'info> {
+    pub ledger: ExternalAccount<'info, bridge::accounts::Ledger>,
+}
+
+pub fn peek(ctx: Ctx<Books>) -> Result<u64, ProgramError> {
+    let ledger = ctx.accounts.ledger.view()?;
+    Ok(ledger.crossings.get() + u64::from(ledger.fee.get()))
+}
+```
+
+The view is a `Ref<'_, Ledger>`: the account's bytes with the type laid over them, borrowed for as long as the view lives. A field before the first string or vector is a field. A field after it is a method that walks to it. [Writing Hopper programs](WRITING_HOPPER_PROGRAMS.md#reading-an-account-an-anchor-program-owns) lists the type each field is read as.
+
+The generated type is unsized: a struct of the fixed fields, then the rest of the data as a byte slice. `ExternalOverlay` is the trait that lays such a type over bytes, and a layout of your own can implement it:
+
+```rust
+#[hopper::pod]
+#[derive(Clone, Copy)]
+#[repr(C)]
+pub struct QuoteHead {
+    tag: [u8; 2],
+    pub price: WireI64,
+}
+
+#[repr(C)]
+pub struct Quote {
+    head: QuoteHead,
+    notes: [u8],
+}
+
+// SAFETY: `Quote` is `repr(C)`, a `Pod` head and then a byte slice, and
+// `cast` is the plain pointer cast.
+unsafe impl ExternalOverlay for Quote {
+    type Head = QuoteHead;
+    const DISCRIMINATOR: &'static [u8] = b"PX";
+
+    fn cast(bytes: *const [u8]) -> *const Self {
+        bytes as *const Self
+    }
+}
+
+impl ExternalZeroCopy for Quote {
+    type View<'a> = Ref<'a, Quote>;
+
+    const OWNER: Option<Address> = Some(ORACLE_ID);
+    const DISCRIMINATOR: Option<&'static [u8]> = Some(b"PX");
+    const MIN_LEN: usize = 10;
+
+    fn view<'a>(data: Ref<'a, [u8]>) -> Result<Self::View<'a>, ProgramError> {
+        Quote::from_ref(data)
+    }
+}
+```
+
+`Quote::from_bytes(&data)?` checks the length and the discriminator and gives a `&Quote` over any bytes. `from_ref` does the same over a held borrow and keeps the borrow, which is what `view` returns here. The type is always behind a reference, and a field of the head is read where it lies.
+
 ## Lenses
 
 When a protocol only needs one checked field, a full adapter view is optional. A lens reads a copyable value from a checked offset while carrying the same account-data borrow guard.
@@ -236,6 +299,8 @@ For known foreign large accounts, use `ExternalAccount<T>` plus a view type that
 Implemented now:
 
 - `ExternalZeroCopy::View<'a>`.
+- `ExternalOverlay`, and the account types `declare_program!` generates from an Anchor IDL.
+- `BorshReader`, for Borsh bytes read in place.
 - `ExternalAccount::view()` and `with_view()`.
 - `ExternalResolve`.
 - Checked external lenses.

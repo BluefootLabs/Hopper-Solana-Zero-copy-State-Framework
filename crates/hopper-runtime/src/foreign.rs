@@ -49,6 +49,7 @@ use crate::borrow::Ref;
 use crate::crypto::{sha256_single, Sha256Hash};
 use crate::error::ProgramError;
 use crate::layout::{HopperHeader, LayoutContract};
+use crate::pod::Pod;
 use crate::zerocopy::{AccountLayout, ZeroCopy};
 use crate::ProgramResult;
 use core::marker::PhantomData;
@@ -142,6 +143,107 @@ impl core::ops::Deref for ExternalBytes<'_> {
     }
 }
 
+/// A type laid over the data of an account another program owns.
+///
+/// The data is a head of one size and then whatever follows it. The head
+/// is a [`Pod`] struct, so its fields are read where they lie: no decoding
+/// and no copy. What follows is a byte slice, for a layout whose later
+/// fields start where earlier ones end.
+///
+/// ```ignore
+/// #[repr(C)]
+/// pub struct Ledger {
+///     head: LedgerFixed, // discriminator, then the fields of fixed size
+///     rest: [u8],
+/// }
+/// ```
+///
+/// `declare_program!` generates one for every account an Anchor IDL
+/// declares. The type is unsized, so it is always used behind a reference:
+/// `&Ledger` from [`from_bytes`](Self::from_bytes), or a [`Ref`] that keeps
+/// the account borrowed from [`from_ref`](Self::from_ref).
+///
+/// # Safety
+///
+/// `Self` must be `#[repr(C)]` with exactly two fields in this order: one
+/// of type [`Self::Head`], then one of type `[u8]`. [`cast`](Self::cast)
+/// must be `bytes as *const Self`.
+pub unsafe trait ExternalOverlay {
+    /// The part of the data with a fixed layout.
+    type Head: Pod;
+
+    /// The bytes the data starts with. Empty when the layout has none.
+    const DISCRIMINATOR: &'static [u8];
+
+    /// The length of the head, which is the least data an account of this
+    /// type has.
+    const HEAD_LEN: usize = core::mem::size_of::<Self::Head>();
+
+    /// `bytes as *const Self`: the same address, with the length of
+    /// `bytes` as the length of the trailing slice.
+    fn cast(bytes: *const [u8]) -> *const Self;
+
+    /// Lay the type over `data`, after checking that it is long enough and
+    /// starts with [`Self::DISCRIMINATOR`].
+    ///
+    /// Who owns the account is not in its data. On chain, bind the account
+    /// as an [`ExternalAccount`], which checks the owner.
+    #[inline(always)]
+    fn from_bytes(data: &[u8]) -> Result<&Self, ProgramError> {
+        let rest = overlay_rest::<Self>(data)?;
+        let bytes = core::ptr::slice_from_raw_parts(data.as_ptr(), rest);
+        // SAFETY: `data` is at least `HEAD_LEN + rest` initialized bytes,
+        // checked by `overlay_rest`. The trait's contract makes `Self` a
+        // `Head` followed by a byte slice, `Head` is `Pod` (alignment 1,
+        // every bit pattern valid), and `cast` keeps the address and takes
+        // `rest` as the slice length, so the reference covers `data` and
+        // lives as long as it does.
+        Ok(unsafe { &*Self::cast(bytes) })
+    }
+
+    /// [`from_bytes`](Self::from_bytes) over a held borrow of an account's
+    /// data. The account stays borrowed for as long as the result lives.
+    #[inline(always)]
+    fn from_ref<'a>(data: Ref<'a, [u8]>) -> Result<Ref<'a, Self>, ProgramError> {
+        let rest = overlay_rest::<Self>(&data)?;
+        let overlay = Self::cast(core::ptr::slice_from_raw_parts(data.as_bytes_ptr(), rest));
+        // SAFETY: `overlay` points at the bytes `data` guards and covers
+        // exactly them (`HEAD_LEN + rest` is their length). `Self` is valid
+        // for any bytes of that length at alignment 1, as in `from_bytes`.
+        // `project` moves the guard to the new pointer, so the borrow that
+        // protects the bytes is the one that was taken.
+        Ok(unsafe { data.project(overlay) })
+    }
+
+    /// All of the account's data, head included.
+    #[inline(always)]
+    fn as_bytes(&self) -> &[u8] {
+        // SAFETY: `Self` is a `Pod` head followed by a byte slice, with no
+        // padding between or after them, so it is `size_of_val(self)`
+        // initialized bytes. The slice borrows `self` and is not written
+        // through.
+        unsafe {
+            core::slice::from_raw_parts(
+                core::ptr::from_ref(self).cast::<u8>(),
+                core::mem::size_of_val(self),
+            )
+        }
+    }
+}
+
+/// How many bytes of `data` follow the head of `T`, once `data` is known to
+/// hold the head and to start with the discriminator.
+#[inline(always)]
+fn overlay_rest<T: ExternalOverlay + ?Sized>(data: &[u8]) -> Result<usize, ProgramError> {
+    let Some(rest) = data.len().checked_sub(T::HEAD_LEN) else {
+        return Err(ProgramError::AccountDataTooSmall);
+    };
+    if !data.starts_with(T::DISCRIMINATOR) {
+        return Err(ProgramError::InvalidAccountData);
+    }
+    Ok(rest)
+}
+
 /// Owner/discriminator-selected resolver for external account families.
 ///
 /// Use this for account sets such as Pyth/Switchboard/custom oracle unions or
@@ -165,7 +267,7 @@ pub trait ExternalResolve {
 /// CPI that can mutate the account. Re-run [`ExternalAccount::checked`] after
 /// such a CPI. Basic adapter validation is independently repeated by every
 /// subsequent safe data/view/resolve/explain access.
-pub trait ExternalProof<T: ExternalZeroCopy> {
+pub trait ExternalProof<T: ExternalZeroCopy + ?Sized> {
     /// Proof token produced by this verifier.
     type Proof<'a>;
 
@@ -176,7 +278,7 @@ pub trait ExternalProof<T: ExternalZeroCopy> {
 /// External account paired with an adapter-specific point-in-time proof token.
 pub struct ExternalChecked<'info, T, P>
 where
-    T: ExternalZeroCopy,
+    T: ExternalZeroCopy + ?Sized,
     P: ExternalProof<T>,
 {
     account: ExternalAccount<'info, T>,
@@ -186,7 +288,7 @@ where
 
 impl<'info, T, P> ExternalChecked<'info, T, P>
 where
-    T: ExternalZeroCopy,
+    T: ExternalZeroCopy + ?Sized,
     P: ExternalProof<T>,
 {
     /// The checked external account.
@@ -366,19 +468,19 @@ impl<'a, V: ExternalLensValue, const OFFSET: usize> ExternalLens<'a, V, OFFSET> 
 /// methods to read bytes, and keep raw `AccountView`/`UncheckedAccount` for
 /// accounts that truly have no known schema.
 #[repr(transparent)]
-pub struct ExternalAccount<'info, T: ExternalZeroCopy> {
+pub struct ExternalAccount<'info, T: ExternalZeroCopy + ?Sized> {
     inner: &'info AccountView<'info>,
     _ty: PhantomData<T>,
 }
 
-impl<'info, T: ExternalZeroCopy> Clone for ExternalAccount<'info, T> {
+impl<'info, T: ExternalZeroCopy + ?Sized> Clone for ExternalAccount<'info, T> {
     fn clone(&self) -> Self {
         *self
     }
 }
-impl<'info, T: ExternalZeroCopy> Copy for ExternalAccount<'info, T> {}
+impl<'info, T: ExternalZeroCopy + ?Sized> Copy for ExternalAccount<'info, T> {}
 
-impl<T: ExternalZeroCopy> core::fmt::Debug for ExternalAccount<'_, T> {
+impl<T: ExternalZeroCopy + ?Sized> core::fmt::Debug for ExternalAccount<'_, T> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("ExternalAccount")
             .field("key", self.key())
@@ -388,7 +490,7 @@ impl<T: ExternalZeroCopy> core::fmt::Debug for ExternalAccount<'_, T> {
     }
 }
 
-impl<'info, T: ExternalZeroCopy> ExternalAccount<'info, T> {
+impl<'info, T: ExternalZeroCopy + ?Sized> ExternalAccount<'info, T> {
     #[inline(always)]
     fn revalidate(&self) -> ProgramResult {
         T::validate(self.inner)
@@ -539,7 +641,7 @@ impl<'info, T: ExternalZeroCopy> ExternalAccount<'info, T> {
 
 impl<'info, T> ExternalAccount<'info, T>
 where
-    T: ExplainExternal,
+    T: ExplainExternal + ?Sized,
 {
     /// Emit structured external explain fields through the supplied sink.
     #[inline]
@@ -551,7 +653,7 @@ where
 
 impl<'info, T> ExternalAccount<'info, T>
 where
-    T: ExternalZeroCopy + ExternalResolve,
+    T: ExternalZeroCopy + ?Sized + ExternalResolve,
 {
     /// Resolve this external account into an owner-selected view family.
     #[inline]
@@ -561,7 +663,7 @@ where
     }
 }
 
-impl<'info, T: ExternalZeroCopy> core::ops::Deref for ExternalAccount<'info, T> {
+impl<'info, T: ExternalZeroCopy + ?Sized> core::ops::Deref for ExternalAccount<'info, T> {
     type Target = AccountView<'info>;
 
     #[inline(always)]
@@ -845,6 +947,103 @@ mod tests {
         // SAFETY: `raw` points at the RuntimeAccount header initialized above.
         let backend = unsafe { NativeAccountView::new_unchecked(raw) };
         (backing, AccountView::from_backend(backend))
+    }
+
+    #[repr(C)]
+    struct SampleOverlay {
+        head: [u8; 6],
+        rest: [u8],
+    }
+    // SAFETY: `SampleOverlay` is `repr(C)`, a six-byte head and then a byte
+    // slice, and `cast` is the plain pointer cast.
+    unsafe impl ExternalOverlay for SampleOverlay {
+        type Head = [u8; 6];
+        const DISCRIMINATOR: &'static [u8] = b"PX";
+
+        fn cast(bytes: *const [u8]) -> *const Self {
+            bytes as *const Self
+        }
+    }
+    impl ExternalZeroCopy for SampleOverlay {
+        type View<'a> = Ref<'a, SampleOverlay>;
+
+        const OWNER: Option<Address> = Some(EXTERNAL_OWNER);
+
+        fn validate(account: &AccountView<'_>) -> ProgramResult {
+            Self::load_view(account).map(drop)
+        }
+
+        // One borrow: the owner, then the length and the discriminator on
+        // the bytes the view keeps.
+        fn load_view<'a>(account: &'a AccountView<'a>) -> Result<Self::View<'a>, ProgramError> {
+            account.check_owned_by(&EXTERNAL_OWNER)?;
+            Self::view(account.try_borrow()?)
+        }
+
+        fn view<'a>(data: Ref<'a, [u8]>) -> Result<Self::View<'a>, ProgramError> {
+            SampleOverlay::from_ref(data)
+        }
+    }
+
+    #[test]
+    fn an_overlay_is_its_head_and_the_bytes_after_it() {
+        let data = *b"PX1234tail";
+        let overlay = SampleOverlay::from_bytes(&data).unwrap();
+        assert_eq!(&overlay.head, b"PX1234");
+        assert_eq!(&overlay.rest, b"tail");
+        assert_eq!(overlay.as_bytes(), &data);
+        assert!(core::ptr::eq(overlay.as_bytes().as_ptr(), data.as_ptr()));
+
+        // The head alone is a whole account, with nothing after it.
+        let exact = SampleOverlay::from_bytes(b"PX1234").unwrap();
+        assert!(exact.rest.is_empty());
+        assert_eq!(exact.as_bytes(), b"PX1234");
+        assert_eq!(SampleOverlay::HEAD_LEN, 6);
+    }
+
+    #[test]
+    fn an_overlay_refuses_short_data_and_another_discriminator() {
+        assert_eq!(
+            SampleOverlay::from_bytes(b"PX123").err(),
+            Some(ProgramError::AccountDataTooSmall)
+        );
+        assert_eq!(
+            SampleOverlay::from_bytes(b"").err(),
+            Some(ProgramError::AccountDataTooSmall)
+        );
+        assert_eq!(
+            SampleOverlay::from_bytes(b"PY1234tail").err(),
+            Some(ProgramError::InvalidAccountData)
+        );
+    }
+
+    #[test]
+    fn an_unsized_overlay_binds_as_an_external_account_and_holds_the_borrow() {
+        let (_backing, account) = make_external_account(EXTERNAL_OWNER, b"PX1234tail");
+        let external = ExternalAccount::<SampleOverlay>::try_new(&account).unwrap();
+        {
+            let view = external.view().unwrap();
+            assert_eq!(&view.head, b"PX1234");
+            assert_eq!(&view.rest, b"tail");
+            assert_eq!(view.as_bytes(), b"PX1234tail");
+            // The view is a shared borrow of the account's data.
+            assert!(account.try_borrow_mut_ungated().is_err());
+        }
+        assert!(account.try_borrow_mut_ungated().is_ok());
+
+        let (_backing, stranger) =
+            make_external_account(Address::new_from_array([9; 32]), b"PX1234tail");
+        assert!(ExternalAccount::<SampleOverlay>::try_new(&stranger).is_err());
+        let (_backing, short) = make_external_account(EXTERNAL_OWNER, b"PX12");
+        assert_eq!(
+            ExternalAccount::<SampleOverlay>::try_new(&short).err(),
+            Some(ProgramError::AccountDataTooSmall)
+        );
+        let (_backing, other) = make_external_account(EXTERNAL_OWNER, b"QX1234tail");
+        assert_eq!(
+            ExternalAccount::<SampleOverlay>::try_new(&other).err(),
+            Some(ProgramError::InvalidAccountData)
+        );
     }
 
     #[test]

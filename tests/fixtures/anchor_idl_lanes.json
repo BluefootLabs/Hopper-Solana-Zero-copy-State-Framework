@@ -84,7 +84,122 @@
       ]
     }
   ],
+  "accounts": [
+    { "name": "Lane", "discriminator": [201, 17, 64, 9, 233, 150, 2, 88] },
+    { "name": "Tally", "discriminator": [57, 140, 6, 211, 98, 33, 180, 14] },
+    { "name": "Gauge", "discriminator": [12, 250, 77, 41, 163, 5, 198, 120] },
+    { "name": "Stamp", "discriminator": [90, 3, 222, 145, 18, 71, 236, 59] },
+    { "name": "Queue", "discriminator": [176, 29, 84, 7, 131, 245, 62, 110] },
+    { "name": "Marker", "discriminator": [44, 201, 13, 90, 7, 166, 250, 31] }
+  ],
   "types": [
+    {
+      "name": "Lane",
+      "docs": ["One toll lane: who runs it, what it charges and what it has seen."],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "operator", "docs": ["Who may change the lane."], "type": "pubkey" },
+          { "name": "lane_id", "type": "u64" },
+          { "name": "fee_bps", "type": "u16" },
+          { "name": "open", "type": "bool" },
+          { "name": "side", "type": { "defined": { "name": "Side" } } },
+          { "name": "limit", "type": { "defined": { "name": "Limit" } } },
+          { "name": "totals", "type": { "array": ["u64", 3] } },
+          { "name": "label", "docs": ["The name on the sign."], "type": "string" },
+          { "name": "last_reading", "type": { "defined": { "name": "Reading" } } },
+          { "name": "readings", "type": { "vec": { "defined": { "name": "Reading" } } } },
+          { "name": "codes", "type": "bytes" },
+          { "name": "closed_at", "type": { "option": "i64" } },
+          { "name": "note", "type": { "option": "string" } },
+          { "name": "report", "type": { "defined": { "name": "Report" } } },
+          { "name": "severity", "type": { "defined": { "name": "Severity" } } },
+          { "name": "history", "type": { "vec": { "defined": { "name": "Report" } } } },
+          { "name": "keeper", "type": "pubkey" },
+          { "name": "passes", "type": "u32" }
+        ]
+      }
+    },
+    {
+      "name": "Tally",
+      "serialization": "bytemuck",
+      "repr": { "kind": "c" },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "operator", "type": "pubkey" },
+          { "name": "fees", "type": "u128" },
+          { "name": "passes", "type": "u64" },
+          { "name": "last_slot", "type": "u64" },
+          { "name": "flags", "type": { "array": ["u8", 8] } }
+        ]
+      }
+    },
+    {
+      "name": "Gauge",
+      "serialization": "bytemuckunsafe",
+      "repr": { "kind": "c" },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "kind", "type": "u8" },
+          { "name": "level", "type": "u64" },
+          { "name": "armed", "type": "bool" },
+          { "name": "peak", "type": "u128" },
+          { "name": "marks", "type": { "array": [{ "defined": { "name": "Mark" } }, 2] } },
+          { "name": "ticks", "type": "u16" }
+        ]
+      }
+    },
+    {
+      "name": "Mark",
+      "serialization": "bytemuckunsafe",
+      "repr": { "kind": "c" },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "at", "type": "u32" },
+          { "name": "low", "type": "bool" }
+        ]
+      }
+    },
+    {
+      "name": "Stamp",
+      "serialization": "bytemuckunsafe",
+      "repr": { "kind": "rust", "packed": true },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "kind", "type": "u8" },
+          { "name": "at", "type": "i64" },
+          { "name": "mark", "type": "u16" }
+        ]
+      }
+    },
+    {
+      "name": "Queue",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "head", "type": "u32" },
+          { "name": "name", "type": "string" },
+          { "name": "slots", "type": { "vec": { "defined": { "name": "Slot", "generics": [{ "kind": "type", "type": "u64" }] } } } },
+          { "name": "tail", "type": "u32" }
+        ]
+      }
+    },
+    {
+      "name": "Marker",
+      "type": { "kind": "struct", "fields": ["u64", "string", "u8"] }
+    },
+    {
+      "name": "Slot",
+      "generics": [{ "kind": "type", "name": "T" }],
+      "type": {
+        "kind": "struct",
+        "fields": [{ "name": "value", "type": { "generic": "T" } }]
+      }
+    },
     {
       "name": "QuoteParams",
       "type": {

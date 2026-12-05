@@ -103,6 +103,89 @@
       "returns": "u64"
     },
     {
+      "name": "audit",
+      "docs": [
+        "Every field of a ledger."
+      ],
+      "discriminator": [
+        115,
+        235,
+        38,
+        1,
+        115,
+        58,
+        218,
+        81
+      ],
+      "accounts": [
+        {
+          "name": "ledger"
+        }
+      ],
+      "args": [],
+      "returns": "u64"
+    },
+    {
+      "name": "calibrate",
+      "docs": [
+        "Write a dial's reading."
+      ],
+      "discriminator": [
+        205,
+        138,
+        187,
+        242,
+        27,
+        101,
+        161,
+        113
+      ],
+      "accounts": [
+        {
+          "name": "dial",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "kind",
+          "type": "u8"
+        },
+        {
+          "name": "level",
+          "type": "u64"
+        },
+        {
+          "name": "armed",
+          "type": "bool"
+        },
+        {
+          "name": "peak",
+          "type": "u128"
+        },
+        {
+          "name": "first_at",
+          "type": "u32"
+        },
+        {
+          "name": "first_low",
+          "type": "bool"
+        },
+        {
+          "name": "second_at",
+          "type": "u32"
+        },
+        {
+          "name": "second_low",
+          "type": "bool"
+        },
+        {
+          "name": "ticks",
+          "type": "u16"
+        }
+      ]
+    },
+    {
       "name": "declare",
       "docs": [
         "Bytes, an optional key, an optional string and an optional vector."
@@ -151,6 +234,29 @@
       "returns": "u64"
     },
     {
+      "name": "gauge",
+      "docs": [
+        "A dial's reading."
+      ],
+      "discriminator": [
+        81,
+        136,
+        171,
+        69,
+        237,
+        151,
+        163,
+        109
+      ],
+      "accounts": [
+        {
+          "name": "dial"
+        }
+      ],
+      "args": [],
+      "returns": "u64"
+    },
+    {
       "name": "inspect",
       "docs": [
         "A vector of structs, then two values of fixed size after it."
@@ -190,6 +296,157 @@
           "type": "bool"
         }
       ],
+      "returns": "u64"
+    },
+    {
+      "name": "peek",
+      "docs": [
+        "Four fields of a ledger, all before its first string."
+      ],
+      "discriminator": [
+        88,
+        126,
+        178,
+        40,
+        130,
+        11,
+        112,
+        117
+      ],
+      "accounts": [
+        {
+          "name": "ledger"
+        }
+      ],
+      "args": [],
+      "returns": "u64"
+    },
+    {
+      "name": "record",
+      "docs": [
+        "Write a ledger. The argument is the account's own type, so what is",
+        "stored is what Anchor decoded and then encoded again."
+      ],
+      "discriminator": [
+        222,
+        57,
+        201,
+        216,
+        199,
+        90,
+        247,
+        136
+      ],
+      "accounts": [
+        {
+          "name": "ledger",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "entry",
+          "type": {
+            "defined": {
+              "name": "Ledger"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "tally",
+      "docs": [
+        "A scale's totals."
+      ],
+      "discriminator": [
+        152,
+        106,
+        131,
+        171,
+        155,
+        62,
+        41,
+        7
+      ],
+      "accounts": [
+        {
+          "name": "scale"
+        }
+      ],
+      "args": [],
+      "returns": "u64"
+    },
+    {
+      "name": "tare",
+      "docs": [
+        "Write a scale's totals."
+      ],
+      "discriminator": [
+        141,
+        168,
+        52,
+        150,
+        183,
+        62,
+        107,
+        241
+      ],
+      "accounts": [
+        {
+          "name": "scale",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "keeper",
+          "type": "pubkey"
+        },
+        {
+          "name": "gross",
+          "type": "u128"
+        },
+        {
+          "name": "weighed",
+          "type": "u64"
+        },
+        {
+          "name": "last_slot",
+          "type": "u64"
+        },
+        {
+          "name": "flags",
+          "type": {
+            "array": [
+              "u8",
+              16
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "total",
+      "docs": [
+        "The last field of a ledger."
+      ],
+      "discriminator": [
+        136,
+        16,
+        234,
+        122,
+        170,
+        199,
+        84,
+        169
+      ],
+      "accounts": [
+        {
+          "name": "ledger"
+        }
+      ],
+      "args": [],
       "returns": "u64"
     },
     {
@@ -233,6 +490,47 @@
       "returns": "u64"
     }
   ],
+  "accounts": [
+    {
+      "name": "Dial",
+      "discriminator": [
+        162,
+        175,
+        38,
+        51,
+        165,
+        244,
+        108,
+        75
+      ]
+    },
+    {
+      "name": "Ledger",
+      "discriminator": [
+        43,
+        41,
+        21,
+        213,
+        180,
+        176,
+        95,
+        32
+      ]
+    },
+    {
+      "name": "Scale",
+      "discriminator": [
+        240,
+        187,
+        172,
+        136,
+        50,
+        45,
+        200,
+        165
+      ]
+    }
+  ],
   "types": [
     {
       "name": "Class",
@@ -260,6 +558,280 @@
               "u16",
               "string"
             ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Dial",
+      "docs": [
+        "A dial's reading. Zero-copy and `repr(C)`: `level` is aligned to eight",
+        "bytes after the one-byte `kind`, and so on down the struct."
+      ],
+      "serialization": "bytemuckunsafe",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "kind",
+            "type": "u8"
+          },
+          {
+            "name": "level",
+            "type": "u64"
+          },
+          {
+            "name": "armed",
+            "type": "bool"
+          },
+          {
+            "name": "peak",
+            "type": "u128"
+          },
+          {
+            "name": "notches",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Notch"
+                  }
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "ticks",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Grade",
+      "docs": [
+        "How heavy a vehicle may be."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Light"
+          },
+          {
+            "name": "Medium"
+          },
+          {
+            "name": "Heavy"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ledger",
+      "docs": [
+        "What the bridge has on record for one vehicle. Written with Borsh: the",
+        "fields up to `limits` are at a fixed place, and everything from `plate`",
+        "on starts where the field before it ends."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "keeper",
+            "docs": [
+              "Who keeps this ledger."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "opened_at",
+            "type": "i64"
+          },
+          {
+            "name": "crossings",
+            "docs": [
+              "How many times the vehicle has crossed."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "fee",
+            "type": "u32"
+          },
+          {
+            "name": "open",
+            "type": "bool"
+          },
+          {
+            "name": "grade",
+            "type": {
+              "defined": {
+                "name": "Grade"
+              }
+            }
+          },
+          {
+            "name": "window",
+            "type": {
+              "defined": {
+                "name": "Window"
+              }
+            }
+          },
+          {
+            "name": "limits",
+            "type": {
+              "array": [
+                "u32",
+                4
+              ]
+            }
+          },
+          {
+            "name": "plate",
+            "docs": [
+              "The plate on the vehicle."
+            ],
+            "type": "string"
+          },
+          {
+            "name": "last",
+            "type": {
+              "defined": {
+                "name": "Seal"
+              }
+            }
+          },
+          {
+            "name": "seals",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "Seal"
+                }
+              }
+            }
+          },
+          {
+            "name": "cargo",
+            "type": "bytes"
+          },
+          {
+            "name": "closed_at",
+            "type": {
+              "option": "i64"
+            }
+          },
+          {
+            "name": "note",
+            "type": {
+              "option": "string"
+            }
+          },
+          {
+            "name": "stop",
+            "type": {
+              "defined": {
+                "name": "Stop"
+              }
+            }
+          },
+          {
+            "name": "class",
+            "type": {
+              "defined": {
+                "name": "Class"
+              }
+            }
+          },
+          {
+            "name": "stops",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "Stop"
+                }
+              }
+            }
+          },
+          {
+            "name": "inspector",
+            "type": "pubkey"
+          },
+          {
+            "name": "total",
+            "docs": [
+              "Everything it has paid."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Notch",
+      "docs": [
+        "One notch on a dial."
+      ],
+      "serialization": "bytemuckunsafe",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "at",
+            "type": "u32"
+          },
+          {
+            "name": "low",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Scale",
+      "docs": [
+        "A scale's running totals. Zero-copy, with no gaps between the fields."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "keeper",
+            "type": "pubkey"
+          },
+          {
+            "name": "gross",
+            "type": "u128"
+          },
+          {
+            "name": "weighed",
+            "type": "u64"
+          },
+          {
+            "name": "last_slot",
+            "type": "u64"
+          },
+          {
+            "name": "flags",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
           }
         ]
       }

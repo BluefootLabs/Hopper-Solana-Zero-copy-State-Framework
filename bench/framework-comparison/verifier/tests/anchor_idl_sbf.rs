@@ -409,3 +409,527 @@ fn optional_values_of_fixed_size_reach_it() {
         }
     }
 }
+
+// ---------------------------------------------------------------------
+// Accounts. The weighbridge writes them, so the bytes in an account are
+// the ones Anchor put there, and the caller reads them where they lie.
+
+/// The discriminator the weighbridge's IDL gives the instruction `name`.
+fn bridge_instruction(name: &str) -> Vec<u8> {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../anchor-idl/caller/idl/weighbridge.json"
+    );
+    let idl: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let instruction = idl["instructions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|instruction| instruction["name"] == name)
+        .unwrap_or_else(|| panic!("the IDL has no `{name}`"));
+    serde_json::from_value(instruction["discriminator"].clone()).unwrap()
+}
+
+/// Borsh, written out: a four-byte count before a string or a vector, and
+/// one byte before an optional value.
+fn borsh_bytes(bytes: &[u8]) -> Vec<u8> {
+    [&(bytes.len() as u32).to_le_bytes()[..], bytes].concat()
+}
+
+fn borsh_option(value: Option<Vec<u8>>) -> Vec<u8> {
+    match value {
+        Some(bytes) => [&[1u8][..], &bytes].concat(),
+        None => vec![0],
+    }
+}
+
+#[derive(Clone)]
+struct StopCase {
+    town: &'static str,
+    km: u32,
+    toll: Option<u64>,
+}
+
+impl StopCase {
+    fn borsh(&self) -> Vec<u8> {
+        [
+            borsh_bytes(self.town.as_bytes()),
+            self.km.to_le_bytes().to_vec(),
+            borsh_option(self.toll.map(|toll| toll.to_le_bytes().to_vec())),
+        ]
+        .concat()
+    }
+
+    fn folded(&self) -> fold::Stop<'_> {
+        fold::Stop {
+            town: self.town.as_bytes(),
+            km: self.km,
+            toll: self.toll,
+        }
+    }
+}
+
+/// A ledger: what `record` is sent, and what every reader should find.
+struct LedgerCase {
+    name: &'static str,
+    keeper: [u8; 32],
+    opened_at: i64,
+    crossings: u64,
+    fee: u32,
+    open: bool,
+    grade: u8,
+    window: (i64, u16),
+    limits: [u32; 4],
+    plate: &'static str,
+    last: (u64, bool),
+    seals: Vec<(u64, bool)>,
+    cargo: Vec<u8>,
+    closed_at: Option<i64>,
+    note: Option<&'static str>,
+    stop: StopCase,
+    /// The class as Borsh writes it, and as the fold takes it.
+    class: (Vec<u8>, fn() -> fold::Class<'static>),
+    stops: Vec<StopCase>,
+    inspector: [u8; 32],
+    total: u64,
+}
+
+impl LedgerCase {
+    /// The account's fields as Borsh writes them: the argument of `record`,
+    /// and the account's data after its discriminator.
+    fn borsh(&self) -> Vec<u8> {
+        let seal =
+            |(id, intact): (u64, bool)| [&id.to_le_bytes()[..], &[u8::from(intact)]].concat();
+        let mut out = self.keeper.to_vec();
+        out.extend_from_slice(&self.opened_at.to_le_bytes());
+        out.extend_from_slice(&self.crossings.to_le_bytes());
+        out.extend_from_slice(&self.fee.to_le_bytes());
+        out.push(u8::from(self.open));
+        out.push(self.grade);
+        out.extend_from_slice(&self.window.0.to_le_bytes());
+        out.extend_from_slice(&self.window.1.to_le_bytes());
+        for limit in self.limits {
+            out.extend_from_slice(&limit.to_le_bytes());
+        }
+        // The fixed part ends here: 80 bytes, 88 with the discriminator.
+        assert_eq!(out.len(), 80);
+        out.extend(borsh_bytes(self.plate.as_bytes()));
+        out.extend(seal(self.last));
+        out.extend_from_slice(&(self.seals.len() as u32).to_le_bytes());
+        for entry in &self.seals {
+            out.extend(seal(*entry));
+        }
+        out.extend(borsh_bytes(&self.cargo));
+        out.extend(borsh_option(
+            self.closed_at.map(|at| at.to_le_bytes().to_vec()),
+        ));
+        out.extend(borsh_option(
+            self.note.map(|note| borsh_bytes(note.as_bytes())),
+        ));
+        out.extend(self.stop.borsh());
+        out.extend_from_slice(&self.class.0);
+        out.extend_from_slice(&(self.stops.len() as u32).to_le_bytes());
+        for stop in &self.stops {
+            out.extend(stop.borsh());
+        }
+        out.extend_from_slice(&self.inspector);
+        out.extend_from_slice(&self.total.to_le_bytes());
+        out
+    }
+
+    fn peeked(&self) -> u64 {
+        fold::peek(self.crossings, self.fee, self.window.1, self.limits[3])
+    }
+
+    fn audited(&self) -> u64 {
+        fold::audit(fold::Ledger {
+            keeper: &self.keeper,
+            opened_at: self.opened_at,
+            crossings: self.crossings,
+            fee: self.fee,
+            open: self.open,
+            grade: self.grade,
+            window: self.window,
+            limits: self.limits,
+            plate: self.plate,
+            last: self.last,
+            seals: self.seals.iter().copied(),
+            cargo: &self.cargo,
+            closed_at: self.closed_at,
+            note: self.note,
+            stop: self.stop.folded(),
+            class: (self.class.1)(),
+            stops: self.stops.iter().map(StopCase::folded),
+            inspector: &self.inspector,
+            total: self.total,
+        })
+    }
+}
+
+fn ledgers() -> Vec<LedgerCase> {
+    vec![
+        // Nothing past the fixed part but counts and tags.
+        LedgerCase {
+            name: "empty",
+            keeper: [0x11; 32],
+            opened_at: 0,
+            crossings: 0,
+            fee: 0,
+            open: false,
+            grade: 0,
+            window: (0, 0),
+            limits: [0; 4],
+            plate: "",
+            last: (0, false),
+            seals: vec![],
+            cargo: vec![],
+            closed_at: None,
+            note: None,
+            stop: StopCase {
+                town: "",
+                km: 0,
+                toll: None,
+            },
+            class: (vec![0], || fold::Class::Car),
+            stops: vec![],
+            inspector: [0x22; 32],
+            total: 0,
+        },
+        // What a ledger in use looks like.
+        LedgerCase {
+            name: "in use",
+            keeper: [0x31; 32],
+            opened_at: 1_780_000_000,
+            crossings: 4_112,
+            fee: 1_250,
+            open: true,
+            grade: 2,
+            window: (-3_600, 18),
+            limits: [7_500, 18_000, 26_000, 44_000],
+            plate: "KX-4471",
+            last: (90_017, true),
+            seals: vec![(90_015, true), (90_016, false), (90_017, true)],
+            cargo: (0u8..20).collect(),
+            closed_at: Some(1_780_086_400),
+            note: Some("reweighed"),
+            stop: StopCase {
+                town: "Port Alma",
+                km: 212,
+                toll: Some(4_800),
+            },
+            class: (vec![1, 5], || fold::Class::Truck { axles: 5 }),
+            stops: vec![
+                StopCase {
+                    town: "Hollin",
+                    km: 40,
+                    toll: None,
+                },
+                StopCase {
+                    town: "Cray Bridge",
+                    km: 97,
+                    toll: Some(1_100),
+                },
+            ],
+            inspector: [0x32; 32],
+            total: 5_140_000,
+        },
+        // Longer text and more of everything, with the other enum variant.
+        LedgerCase {
+            name: "full",
+            keeper: [0x41; 32],
+            opened_at: i64::MIN,
+            crossings: u64::MAX,
+            fee: u32::MAX,
+            open: true,
+            grade: 1,
+            window: (i64::MAX, u16::MAX),
+            limits: [u32::MAX, 1, 2, 3],
+            plate: "ZZ-0000-TRAILER-09",
+            last: (u64::MAX, false),
+            seals: (0..8).map(|n| (n * 31, n % 2 == 0)).collect(),
+            cargo: vec![0xc4; 96],
+            closed_at: Some(-1),
+            note: Some("held at the north gate for a second inspection"),
+            stop: StopCase {
+                town: "Saint-Aubin-du-Cormier",
+                km: u32::MAX,
+                toll: Some(u64::MAX),
+            },
+            class: (
+                [&[2u8][..], &12u16.to_le_bytes(), &borsh_bytes(b"lead")].concat(),
+                || fold::Class::Convoy(12, "lead"),
+            ),
+            stops: (0..5)
+                .map(|n| StopCase {
+                    town: ["Aln", "Burrow", "", "Dunmere Cross", "Eastwick"][n],
+                    km: n as u32 * 53,
+                    toll: (n % 2 == 1).then_some(n as u64 * 900),
+                })
+                .collect(),
+            inspector: [0x42; 32],
+            total: u64::MAX - 7,
+        },
+    ]
+}
+
+/// The accounts the weighbridge keeps are at these addresses in the tests.
+const LEDGER: Pubkey = Pubkey::new_from_array([0x51; 32]);
+const SCALE: Pubkey = Pubkey::new_from_array([0x52; 32]);
+const DIAL: Pubkey = Pubkey::new_from_array([0x53; 32]);
+
+impl Harness {
+    /// An account the weighbridge owns, all zeroes, with enough lamports
+    /// to be exempt from rent at any size these tests use.
+    fn blank(len: usize) -> Account {
+        Account {
+            lamports: 1_000_000_000,
+            data: vec![0; len],
+            owner: BRIDGE,
+            ..Account::default()
+        }
+    }
+
+    /// Run one of the weighbridge's own instructions over one account.
+    fn bridge(
+        &self,
+        name: &str,
+        arguments: &[u8],
+        key: Pubkey,
+        account: &Account,
+    ) -> InstructionResult {
+        let data = [&bridge_instruction(name)[..], arguments].concat();
+        self.svm.process_instruction(
+            &Instruction::new_with_bytes(BRIDGE, &data, vec![AccountMeta::new(key, false)]),
+            &[(key, account.clone())],
+        )
+    }
+
+    /// Have the weighbridge write an account, and hand back what it wrote.
+    fn written(&self, name: &str, arguments: &[u8], key: Pubkey, len: usize) -> Account {
+        let result = self.bridge(name, arguments, key, &Self::blank(len));
+        assert_eq!(result.raw_result, Ok(()), "{name}");
+        result
+            .resulting_accounts
+            .into_iter()
+            .find(|(address, _)| *address == key)
+            .unwrap()
+            .1
+    }
+
+    /// Run one of the caller's reading instructions over one account.
+    fn read(&self, tag: u8, key: Pubkey, account: &Account) -> InstructionResult {
+        self.svm.process_instruction(
+            &Instruction::new_with_bytes(
+                self.caller,
+                &[tag],
+                vec![AccountMeta::new_readonly(key, false)],
+            ),
+            &[(key, account.clone())],
+        )
+    }
+
+    /// The caller's answer and the weighbridge's own to the same question
+    /// about the same account, each checked against `expected`. Returns
+    /// what each instruction cost.
+    fn both(
+        &self,
+        tag: u8,
+        name: &str,
+        key: Pubkey,
+        account: &Account,
+        expected: u64,
+    ) -> (u64, u64) {
+        let ours = self.read(tag, key, account);
+        assert_eq!(ours.raw_result, Ok(()), "the caller's {name}");
+        assert_eq!(
+            ours.return_data,
+            expected.to_le_bytes(),
+            "the caller's {name}"
+        );
+        let theirs = self.bridge(name, &[], key, account);
+        assert_eq!(theirs.raw_result, Ok(()), "the weighbridge's {name}");
+        assert_eq!(
+            theirs.return_data,
+            expected.to_le_bytes(),
+            "the weighbridge's {name}"
+        );
+        (ours.compute_units_consumed, theirs.compute_units_consumed)
+    }
+}
+
+#[test]
+#[ignore = "requires the compiled anchor-idl fixtures"]
+fn an_account_anchor_wrote_is_read_where_it_lies() {
+    let h = Harness::with_bridge();
+    let discriminator: Vec<u8> = vec![43, 41, 21, 213, 180, 176, 95, 32];
+    for case in ledgers() {
+        let body = case.borsh();
+        // Room to spare after the fields, as an account sized for growth has.
+        let account = h.written("record", &body, LEDGER, 8 + body.len() + 64);
+        // Anchor decoded the argument and encoded it again into the account.
+        // What it stored is the discriminator and the bytes written out above.
+        assert_eq!(account.data[..8], discriminator[..], "{}", case.name);
+        assert_eq!(account.data[8..8 + body.len()], body[..], "{}", case.name);
+
+        let (peek, anchor_peek) = h.both(9, "peek", LEDGER, &account, case.peeked());
+        let by_hand = h.read(10, LEDGER, &account);
+        assert_eq!(by_hand.raw_result, Ok(()));
+        assert_eq!(by_hand.return_data, case.peeked().to_le_bytes());
+        let (total, anchor_total) = h.both(11, "total", LEDGER, &account, fold::total(case.total));
+        let (audit, anchor_audit) = h.both(12, "audit", LEDGER, &account, case.audited());
+        let by_field = h.read(13, LEDGER, &account);
+        assert_eq!(by_field.raw_result, Ok(()), "{}", case.name);
+        assert_eq!(by_field.return_data, case.audited().to_le_bytes());
+
+        println!(
+            "ledger {} ({} bytes): peek {peek} CU, by hand {} CU, Anchor {anchor_peek} CU",
+            case.name,
+            8 + body.len(),
+            by_hand.compute_units_consumed,
+        );
+        println!(
+            "ledger {}: total {total} CU, Anchor {anchor_total} CU",
+            case.name
+        );
+        println!(
+            "ledger {}: audit {audit} CU, field by field {} CU, Anchor {anchor_audit} CU",
+            case.name, by_field.compute_units_consumed,
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires the compiled anchor-idl fixtures"]
+fn an_account_is_refused_unless_it_is_the_weighbridges_and_of_that_type() {
+    let h = Harness::with_bridge();
+    let case = &ledgers()[1];
+    let body = case.borsh();
+    let account = h.written("record", &body, LEDGER, 8 + body.len());
+    assert_eq!(h.read(9, LEDGER, &account).raw_result, Ok(()));
+
+    // The same bytes in an account some other program owns.
+    let mut stranger = account.clone();
+    stranger.owner = Pubkey::new_from_array([0x77; 32]);
+    for tag in [9u8, 11, 12, 13] {
+        assert_eq!(
+            h.read(tag, LEDGER, &stranger).raw_result,
+            Err(InstructionError::IncorrectProgramId),
+            "{tag}"
+        );
+    }
+
+    // An account the weighbridge owns, of another type: a scale where a
+    // ledger is asked for.
+    let scale = h.written("tare", &tare_arguments(), SCALE, 88);
+    assert_eq!(
+        h.read(9, SCALE, &scale).raw_result,
+        Err(InstructionError::InvalidAccountData)
+    );
+    assert_eq!(
+        h.read(14, LEDGER, &account).raw_result,
+        Err(InstructionError::InvalidAccountData)
+    );
+
+    // An account it owns that has never been written: no discriminator.
+    assert_eq!(
+        h.read(9, LEDGER, &Harness::blank(200)).raw_result,
+        Err(InstructionError::InvalidAccountData)
+    );
+
+    // Too short to hold the fixed part.
+    let mut short = account.clone();
+    short.data.truncate(87);
+    assert_eq!(
+        h.read(9, LEDGER, &short).raw_result,
+        Err(InstructionError::AccountDataTooSmall)
+    );
+
+    // Long enough for the fixed part, cut off inside the fields after it.
+    // The fixed fields are read. The walk to a later field runs out.
+    let mut cut = account.clone();
+    cut.data.truncate(8 + body.len() - 4);
+    let peeked = h.read(9, LEDGER, &cut);
+    assert_eq!(peeked.raw_result, Ok(()));
+    assert_eq!(peeked.return_data, case.peeked().to_le_bytes());
+    for tag in [11u8, 12, 13] {
+        assert_eq!(
+            h.read(tag, LEDGER, &cut).raw_result,
+            Err(InstructionError::AccountDataTooSmall),
+            "{tag}"
+        );
+    }
+}
+
+fn tare_arguments() -> Vec<u8> {
+    [
+        &[0x61u8; 32][..],
+        &(u128::MAX / 3).to_le_bytes(),
+        &88_000u64.to_le_bytes(),
+        &301_774_112u64.to_le_bytes(),
+        &[9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 1, 2, 3, 4, 5, 6],
+    ]
+    .concat()
+}
+
+#[test]
+#[ignore = "requires the compiled anchor-idl fixtures"]
+fn zero_copy_accounts_are_read_as_the_program_lays_them_out() {
+    let h = Harness::with_bridge();
+
+    // `Scale`: `zero_copy`, eighty bytes with no gaps.
+    let scale = h.written("tare", &tare_arguments(), SCALE, 88);
+    let expected = fold::tally(
+        &[0x61; 32],
+        u128::MAX / 3,
+        88_000,
+        301_774_112,
+        &[9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 1, 2, 3, 4, 5, 6],
+    );
+    let (ours, theirs) = h.both(14, "tally", SCALE, &scale, expected);
+    println!("scale, zero-copy: tally {ours} CU, Anchor {theirs} CU");
+
+    // `Dial`: `zero_copy(unsafe)` and `repr(C)`. A `u8`, then a `u64` at
+    // offset 8, a `bool` at 16, a `u128` at 24, two notches of eight bytes
+    // from 40, and a `u16` at 56: 64 bytes with the padding at the end.
+    let (kind, level, armed, peak, ticks) =
+        (7u8, 0x1122_3344_5566_7788u64, true, 1u128 << 100, 515u16);
+    let notches = [(1_000u32, false), (2_000u32, true)];
+    let arguments = [
+        &[kind][..],
+        &level.to_le_bytes(),
+        &[u8::from(armed)],
+        &peak.to_le_bytes(),
+        &notches[0].0.to_le_bytes(),
+        &[u8::from(notches[0].1)],
+        &notches[1].0.to_le_bytes(),
+        &[u8::from(notches[1].1)],
+        &ticks.to_le_bytes(),
+    ]
+    .concat();
+    // The weighbridge takes an account of 72 bytes and refuses one of 71,
+    // so the struct is the 64 bytes worked out above.
+    assert!(h
+        .bridge("calibrate", &arguments, DIAL, &Harness::blank(71))
+        .raw_result
+        .is_err());
+    let dial = h.written("calibrate", &arguments, DIAL, 72);
+    assert_eq!(dial.data[8], kind);
+    assert_eq!(dial.data[16..24], level.to_le_bytes());
+    assert_eq!(dial.data[24], 1);
+    assert_eq!(dial.data[32..48], peak.to_le_bytes());
+    assert_eq!(dial.data[48..52], 1_000u32.to_le_bytes());
+    assert_eq!(dial.data[64..66], ticks.to_le_bytes());
+
+    let expected = fold::gauge(kind, level, armed, peak, notches, ticks);
+    let (ours, theirs) = h.both(15, "gauge", DIAL, &dial, expected);
+    println!("dial, zero-copy with padding: gauge {ours} CU, Anchor {theirs} CU");
+
+    // One byte short of the struct is refused by both.
+    let mut short = dial.clone();
+    short.data.truncate(71);
+    assert_eq!(
+        h.read(15, DIAL, &short).raw_result,
+        Err(InstructionError::AccountDataTooSmall)
+    );
+    assert!(h.bridge("gauge", &[], DIAL, &short).raw_result.is_err());
+}

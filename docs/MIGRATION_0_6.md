@@ -358,6 +358,15 @@ an enum whose variants carry values for one, is a `hopper::cpi::Encoded`
 holding the bytes you encoded for it. Every instruction also gets a
 `<NAME>_DISCRIMINATOR` constant.
 
+The accounts an Anchor IDL declares are generated with the calls.
+`bridge::accounts::Ledger` is a type laid over the account's data, bound in
+a context as `ExternalAccount<'info, bridge::accounts::Ledger>`. A field
+before the first string or vector is a field, a field after it is a method
+that walks to it, and nothing is decoded. This is new surface. An account
+you read through an `ExternalZeroCopy` adapter of your own keeps working.
+`ExternalAccount<'info, T>` now takes an unsized `T`, which changes nothing
+for a sized one.
+
 ### Compute limits
 
 `#[instruction(N, cu = <units>)]` publishes a measured cost. Generated

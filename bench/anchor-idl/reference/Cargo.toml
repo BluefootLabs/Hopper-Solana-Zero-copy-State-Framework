@@ -23,6 +23,8 @@ idl-build = ["anchor-lang/idl-build"]
 
 [dependencies]
 anchor-lang = "=1.2.0"
+# Anchor's zero-copy accounts derive bytemuck's traits by name.
+bytemuck = { version = "1.25", features = ["derive", "min_const_generics"] }
 
 [profile.release]
 overflow-checks = true

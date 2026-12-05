@@ -12,16 +12,36 @@
 //!
 //! `weigh_by_hand` writes the same bytes as `weigh` itself and makes the
 //! same call. It is what the generated call is measured against.
+//!
+//! The weighbridge also keeps accounts, and the IDL declares them. `peek`,
+//! `total`, `audit`, `tally` and `gauge` read one where it lies, through
+//! the type `declare_program!` generates for it, and answer with a number
+//! folded from what they read. The weighbridge has instructions of the same
+//! names that read the same account the way an Anchor program does. The
+//! two answers are the same number, and the two costs are compared.
 #![cfg_attr(target_os = "solana", no_std)]
 #![cfg_attr(not(target_os = "solana"), allow(dead_code))]
 
 use hopper::cpi::Encoded;
+use hopper::interface::BorshReader;
 use hopper::prelude::*;
+
+// What an answer is folded from. The weighbridge folds with this file too,
+// so the two programs differ in how they read an account and in nothing
+// else.
+#[allow(dead_code)]
+#[path = "../../reference/src/fold.rs"]
+mod fold;
 
 #[cfg(target_os = "solana")]
 mod sbf {
     hopper::no_allocator!();
     hopper::nostd_panic_handler!();
+
+    // A zero-copy account is the struct as a program built for this target
+    // lays it out, and `declare_program!` places a 128-bit integer on that
+    // footing: at a multiple of eight.
+    const _: () = assert!(core::mem::align_of::<u128>() == 8);
 }
 
 // The gate's Anchor IDL. It names the address the gate is deployed at.
@@ -48,17 +68,6 @@ pub const CLASS_MAX: usize = 24;
 /// longest plate and the most loads.
 const WEIGH_ROOM: usize = bridge::WEIGH_DATA_LEN + PLATE_MAX + 4 * LOADS_MAX;
 
-/// One seal as the weighbridge declares it, `{ id: u64, intact: bool }`.
-/// Borsh writes the fields in order with nothing between them, which is
-/// this struct in memory.
-#[hopper::pod]
-#[derive(Clone, Copy)]
-#[repr(C)]
-pub struct Seal {
-    pub id: WireU64,
-    pub intact: u8,
-}
-
 #[derive(Accounts)]
 pub struct Through<'info> {
     pub lane: UncheckedAccount<'info>,
@@ -69,6 +78,80 @@ pub struct Through<'info> {
 pub struct Across<'info> {
     pub lane: UncheckedAccount<'info>,
     pub bridge_program: Program<'info, bridge::Id>,
+}
+
+/// A ledger the weighbridge keeps. Binding it checks that the weighbridge
+/// owns the account, that the data starts with the ledger's discriminator,
+/// and that it is long enough to hold the fixed part.
+#[derive(Accounts)]
+pub struct Books<'info> {
+    pub ledger: ExternalAccount<'info, bridge::accounts::Ledger>,
+}
+
+/// The same account with nothing checked, for the handler that checks and
+/// reads it by hand.
+#[derive(Accounts)]
+pub struct Loose<'info> {
+    pub ledger: UncheckedAccount<'info>,
+}
+
+#[derive(Accounts)]
+pub struct Scales<'info> {
+    pub scale: ExternalAccount<'info, bridge::accounts::Scale>,
+}
+
+#[derive(Accounts)]
+pub struct Dials<'info> {
+    pub dial: ExternalAccount<'info, bridge::accounts::Dial>,
+}
+
+/// The ledger's `class`, an enum whose variants carry values. The account
+/// type hands its bytes over still encoded, and this reads them.
+fn class_of(encoded: Encoded<'_>) -> Result<fold::Class<'_>, ProgramError> {
+    let mut reader = BorshReader::new(encoded.0);
+    Ok(match reader.u8()? {
+        0 => fold::Class::Car,
+        1 => fold::Class::Truck {
+            axles: reader.u8()?,
+        },
+        2 => fold::Class::Convoy(reader.u16()?, reader.str()?),
+        _ => return Err(ProgramError::InvalidAccountData),
+    })
+}
+
+/// The ledger's `stops`, a vector of structs that each hold a string, one
+/// at a time. The account type found the end of the vector to hand it
+/// over, so every count and tag in it is already known to be in bounds.
+struct Stops<'a> {
+    reader: BorshReader<'a>,
+    left: usize,
+}
+
+impl<'a> Stops<'a> {
+    fn new(encoded: Encoded<'a>) -> Result<Self, ProgramError> {
+        let mut reader = BorshReader::new(encoded.0);
+        let left = reader.count()?;
+        Ok(Self { reader, left })
+    }
+}
+
+impl<'a> Iterator for Stops<'a> {
+    type Item = fold::Stop<'a>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.left == 0 {
+            return None;
+        }
+        self.left -= 1;
+        let town = self.reader.byte_vec().ok()?;
+        let km = self.reader.u32().ok()?;
+        let toll = if self.reader.option().ok()? {
+            Some(self.reader.u64().ok()?)
+        } else {
+            None
+        };
+        Some(fold::Stop { town, km, toll })
+    }
 }
 
 #[program]
@@ -189,13 +272,14 @@ mod caller {
         .invoke_in(&mut scratch)
     }
 
-    /// A vector of structs, and two values of fixed size after it.
+    /// A vector of structs, and two values of fixed size after it. The
+    /// element is the IDL's `Seal`, which `declare_program!` generates.
     #[instruction(6)]
     pub fn inspect(
         ctx: Ctx<Across>,
         inspector: Address,
         passed: bool,
-        seals: BoundedSlice<'_, Seal, SEALS_MAX>,
+        seals: BoundedSlice<'_, bridge::types::Seal, SEALS_MAX>,
     ) -> Result<u64, ProgramError> {
         let mut scratch = [0u8; bridge::INSPECT_DATA_LEN + 9 * SEALS_MAX];
         bridge::cpi::Inspect {
@@ -253,5 +337,148 @@ mod caller {
             open,
         }
         .invoke()
+    }
+
+    /// Four fields of a ledger that sit before its first string. They are
+    /// fields of a struct laid over the account, and nothing is decoded.
+    #[instruction(9)]
+    pub fn peek(ctx: Ctx<Books>) -> Result<u64, ProgramError> {
+        let ledger = ctx.accounts.ledger.view()?;
+        Ok(fold::peek(
+            ledger.crossings.get(),
+            ledger.fee.get(),
+            ledger.window.hours.get(),
+            ledger.limits[3].get(),
+        ))
+    }
+
+    /// The same four fields with the checks and the offsets written out.
+    #[instruction(10)]
+    pub fn peek_by_hand(ctx: Ctx<Loose>) -> Result<u64, ProgramError> {
+        let account = ctx.accounts.ledger.as_account();
+        account.check_owned_by(&bridge::ID)?;
+        let data = account.try_borrow()?;
+        require!(data.len() >= 88, ProgramError::AccountDataTooSmall);
+        require!(
+            data[..8] == bridge::accounts::Ledger::DISCRIMINATOR,
+            ProgramError::InvalidAccountData
+        );
+        let u64_at = |at: usize| u64::from_le_bytes(data[at..at + 8].try_into().unwrap());
+        let u32_at = |at: usize| u32::from_le_bytes(data[at..at + 4].try_into().unwrap());
+        let u16_at = |at: usize| u16::from_le_bytes(data[at..at + 2].try_into().unwrap());
+        // discriminator 8, keeper 32, opened_at 8, crossings at 48, fee at
+        // 56, open, grade, window.from at 62, window.hours at 70, limits
+        // at 72.
+        Ok(fold::peek(u64_at(48), u32_at(56), u16_at(70), u32_at(84)))
+    }
+
+    /// The last field of a ledger. Every string and vector in the account
+    /// lies before it, and the method walks past them without reading
+    /// them.
+    #[instruction(11)]
+    pub fn total(ctx: Ctx<Books>) -> Result<u64, ProgramError> {
+        let ledger = ctx.accounts.ledger.view()?;
+        Ok(fold::total(ledger.total()?))
+    }
+
+    /// Every field of a ledger: the fixed part as fields, and the rest
+    /// from one walk.
+    #[instruction(12)]
+    pub fn audit(ctx: Ctx<Books>) -> Result<u64, ProgramError> {
+        let ledger = ctx.accounts.ledger.view()?;
+        let rest = ledger.rest()?;
+        Ok(fold::audit(fold::Ledger {
+            keeper: ledger.keeper.as_array(),
+            opened_at: ledger.opened_at.get(),
+            crossings: ledger.crossings.get(),
+            fee: ledger.fee.get(),
+            open: ledger.open.get(),
+            grade: ledger.grade,
+            window: (ledger.window.from.get(), ledger.window.hours.get()),
+            limits: ledger.limits.map(|limit| limit.get()),
+            plate: rest.plate,
+            last: (rest.last.id.get(), rest.last.intact.get()),
+            seals: rest
+                .seals
+                .iter()
+                .map(|seal| (seal.id.get(), seal.intact.get())),
+            cargo: rest.cargo,
+            closed_at: rest.closed_at,
+            note: rest.note,
+            stop: fold::Stop {
+                town: rest.stop_town.as_bytes(),
+                km: rest.stop_km,
+                toll: rest.stop_toll,
+            },
+            class: class_of(rest.class)?,
+            stops: Stops::new(rest.stops)?,
+            inspector: rest.inspector.as_array(),
+            total: rest.total,
+        }))
+    }
+
+    /// The same, with each field past the fixed part read by its own
+    /// method. Each walks from the end of the fixed part again.
+    #[instruction(13)]
+    pub fn audit_by_field(ctx: Ctx<Books>) -> Result<u64, ProgramError> {
+        let ledger = ctx.accounts.ledger.view()?;
+        let last = ledger.last()?;
+        Ok(fold::audit(fold::Ledger {
+            keeper: ledger.keeper.as_array(),
+            opened_at: ledger.opened_at.get(),
+            crossings: ledger.crossings.get(),
+            fee: ledger.fee.get(),
+            open: ledger.open.get(),
+            grade: ledger.grade,
+            window: (ledger.window.from.get(), ledger.window.hours.get()),
+            limits: ledger.limits.map(|limit| limit.get()),
+            plate: ledger.plate()?,
+            last: (last.id.get(), last.intact.get()),
+            seals: ledger
+                .seals()?
+                .iter()
+                .map(|seal| (seal.id.get(), seal.intact.get())),
+            cargo: ledger.cargo()?,
+            closed_at: ledger.closed_at()?,
+            note: ledger.note()?,
+            stop: fold::Stop {
+                town: ledger.stop_town()?.as_bytes(),
+                km: ledger.stop_km()?,
+                toll: ledger.stop_toll()?,
+            },
+            class: class_of(ledger.class()?)?,
+            stops: Stops::new(ledger.stops()?)?,
+            inspector: ledger.inspector()?.as_array(),
+            total: ledger.total()?,
+        }))
+    }
+
+    /// A zero-copy account with no gaps between its fields.
+    #[instruction(14)]
+    pub fn tally(ctx: Ctx<Scales>) -> Result<u64, ProgramError> {
+        let scale = ctx.accounts.scale.view()?;
+        Ok(fold::tally(
+            scale.keeper.as_array(),
+            scale.gross.get(),
+            scale.weighed.get(),
+            scale.last_slot.get(),
+            &scale.flags,
+        ))
+    }
+
+    /// A zero-copy account laid out as C lays a struct out. The gaps are
+    /// part of the account, and the generated struct names them.
+    #[instruction(15)]
+    pub fn gauge(ctx: Ctx<Dials>) -> Result<u64, ProgramError> {
+        let dial = ctx.accounts.dial.view()?;
+        let notch = |index: usize| (dial.notches[index].at.get(), dial.notches[index].low.get());
+        Ok(fold::gauge(
+            dial.kind,
+            dial.level.get(),
+            dial.armed.get(),
+            dial.peak.get(),
+            [notch(0), notch(1)],
+            dial.ticks.get(),
+        ))
     }
 }
