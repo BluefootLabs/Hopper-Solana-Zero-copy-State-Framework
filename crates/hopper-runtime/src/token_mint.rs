@@ -317,7 +317,17 @@ impl MintInstructionData {
         }
     }
     fn push(&mut self, bytes: &[u8]) {
-        self.bytes[self.len..self.len + bytes.len()].copy_from_slice(bytes);
+        // 78 bytes hold the longest instruction built here. The room is
+        // asked for, with a fixed message behind it, because a range
+        // compiles a panic that prints both of its ends.
+        let Some(room) = self
+            .bytes
+            .get_mut(self.len..)
+            .and_then(|rest| rest.get_mut(..bytes.len()))
+        else {
+            mint_data_does_not_fit()
+        };
+        room.copy_from_slice(bytes);
         self.len += bytes.len();
     }
     fn option(&mut self, address: Option<&Address>) {
@@ -330,8 +340,20 @@ impl MintInstructionData {
         self.push(address.map_or(&[0; 32][..], |a| &a.as_array()[..]));
     }
     pub fn as_bytes(&self) -> &[u8] {
-        &self.bytes[..self.len]
+        match self.bytes.get(..self.len) {
+            Some(bytes) => bytes,
+            None => mint_data_does_not_fit(),
+        }
     }
+}
+
+/// What the mint instruction buffer calls if an instruction outgrew it.
+/// None built here does. The message is fixed, so no number formatting
+/// comes with it.
+#[cold]
+#[inline(never)]
+fn mint_data_does_not_fit() -> ! {
+    panic!("mint instruction data is longer than its buffer")
 }
 
 impl MintConfig<'_> {

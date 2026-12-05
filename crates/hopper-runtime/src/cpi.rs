@@ -709,8 +709,13 @@ pub fn invoke_signed<const ACCOUNTS: usize>(
         signers_seeds,
         metas_len,
         |i| {
-            let expected = &instruction.accounts[i];
-            let actual = account_views[i];
+            // `dispatch_cpi_fixed` calls this for an index below both
+            // lengths. Asked as a test, so no panic is compiled here.
+            let (Some(expected), Some(actual)) =
+                (instruction.accounts.get(i), account_views.get(i))
+            else {
+                return Err(ProgramError::NotEnoughAccountKeys);
+            };
 
             if !address_eq(actual.address(), expected.address) {
                 return Err(ProgramError::InvalidAccountData);
@@ -744,12 +749,10 @@ pub fn invoke_signed<const ACCOUNTS: usize>(
             // per router hop for ungated programs (2026-07-09 bisect).
             // Gated programs are still refused before the syscall.
             if crate::write_policy::lamport_gate_active() {
-                let mut i = 0;
-                while i < metas_len {
-                    if instruction.accounts[i].is_writable {
-                        crate::write_policy::check_lamport_delegation(account_views[i].address())?;
+                for (meta, view) in instruction.accounts.iter().zip(account_views.iter()) {
+                    if meta.is_writable {
+                        crate::write_policy::check_lamport_delegation(view.address())?;
                     }
-                    i += 1;
                 }
             }
             validate_no_duplicate_writable(instruction, &account_views[..])

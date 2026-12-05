@@ -387,8 +387,10 @@ mod token_lab {
             amount,
         }
         .query(program, &mut text)?;
-        let ui_amount =
-            core::str::from_utf8(&text[..len]).map_err(|_| ProgramError::InvalidInstructionData)?;
+        let ui_amount = text
+            .get(..len)
+            .and_then(|bytes| core::str::from_utf8(bytes).ok())
+            .ok_or(ProgramError::InvalidInstructionData)?;
         let back = UiAmountToAmount {
             mint: a.mint.as_account(),
             ui_amount,

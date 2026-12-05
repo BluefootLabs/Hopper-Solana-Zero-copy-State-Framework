@@ -29,13 +29,13 @@ leg, so legs after the first carry one repeated account.
 
 ## Results
 
-sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15, measured 2026-12-04.
+sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15, measured 2026-12-05.
 
 | Router | Bytes | 1 leg of 8 | 6 legs of 8 | 3 legs of 16 | One more leg | Eight more accounts |
 |---|---:|---:|---:|---:|---:|---:|
 | Hopper, `cpi::forward` | 3,096 | 1,591 | 9,471 | 6,339 | 1,576 | 532 |
 | Pinocchio | 4,608 | 1,715 | 10,099 | 6,979 | 1,676 | 637 |
-| Hopper, `DynCpi` | 4,936 | 2,609 | 15,574 | 15,007 | 2,593 | 2,404 |
+| Hopper, `DynCpi` | 4,752 | 2,554 | 15,244 | 14,290 | 2,538 | 2,220 |
 | Pinocchio, fixed arrays | 5,224 | 2,774 | 16,458 | 10,026 | 2,736 | 593 |
 
 Compute units for the whole instruction. "One more leg" is the difference
@@ -56,7 +56,7 @@ the call, which is most of a leg. What differs is the router's own work:
 - `DynCpi` keeps one account record per address and refuses two writable
   metas for one account. To do that it compares every account it is
   given with the ones before it, so its cost grows faster than the leg:
-  one leg of sixteen costs 5,013 CU where `cpi::forward` costs 2,123.
+  one leg of sixteen costs 4,774 CU where `cpi::forward` costs 2,123.
   The next section is what it cost before it kept what it found.
 
 A relay is a small part of a real route. A swap inside a concentrated
@@ -113,12 +113,17 @@ record, which one pointer comparison settles.
 | `ec9d5210ee65`: three searches a call | 5,672 | 3,494 | 20,884 | 7,592 | 22,744 | 21,112 |
 | `5c617851620d`: answers kept at insertion | 5,008 | 2,884 | 17,224 | 5,624 | 16,840 | 14,172 |
 | `74b77ec7def0`: one packed word per account | 4,680 | 2,732 | 16,312 | 5,264 | 15,760 | 13,204 |
-| Now: the caller's own list when nothing repeats | 4,936 | 2,609 | 15,574 | 5,013 | 15,007 | 12,697 |
+| `92fb64814e4f`: the caller's own list when nothing repeats | 4,936 | 2,609 | 15,574 | 5,013 | 15,007 | 12,697 |
+| Now: the two loops read without a bounds check | 4,752 | 2,554 | 15,244 | 4,774 | 14,290 | 11,706 |
 
-Each row is the same router source built at the commit named. The last
-step costs bytes: the router is 256 bytes larger than at `74b77ec7def0`,
+Each row is the same router source built at the commit named. The fourth
+step cost bytes: the router was 256 bytes larger than at `74b77ec7def0`,
 because the path that builds a deduplicated list stays for the routes
-that need it. It buys 123 compute units on an eight-account leg.
+that need it. It bought 123 compute units on an eight-account leg. The
+last step takes 184 of those bytes back. The builder's two loops read
+their own tables without a bounds check, under the invariant every push
+keeps. An eight-account leg is 55 units cheaper for it and a
+thirty-two-account leg 991.
 
 ```powershell
 git worktree add --detach ../hopper-cpi-baseline ec9d5210ee659a8bed57de2c8a8acfd6627ed79d
@@ -128,9 +133,11 @@ cargo test -p hopper-framework-verifier --test indexed_dyn_cpi_sbf --locked inde
 ```
 
 `HOPPER_ROUTE_BUILDER_SBF` and `HOPPER_ROUTE_CALLED_SBF` are the builds
-from the block above. The other two rows have a test each, with the
+from the block above. The next two rows have a test each, with the
 baseline built the same way at its commit and named by
 `HOPPER_CPI_PACKED_BASELINE_SBF` or `HOPPER_CPI_INFO_REUSE_BASELINE_SBF`.
+The `92fb64814e4f` row has no test of its own: it is the builder router
+built there and run through `route_legs_sbf` and `indexed_dyn_cpi_sbf`.
 Every test compares whole account snapshots for accepted and refused
 routes, a read-only account listed twice among them, and two writable
 metas for one account, which both builds must refuse.
@@ -147,21 +154,22 @@ is the length the next call passes.
 
 | Calls x accounts | `invoke_with_data` | `with_prepared` |
 |---|---:|---:|
-| 1 x 8 | 2,540 | 2,706 |
-| 6 x 8 | 10,430 | 10,156 |
-| 12 x 8 | 19,898 | 19,096 |
-| 1 x 16 | 4,868 | 5,146 |
-| 6 x 16 | 15,458 | 14,896 |
-| 12 x 16 | 28,166 | 26,596 |
-| 1 x 32 | 12,208 | 12,710 |
-| 6 x 32 | 28,178 | 27,040 |
-| 12 x 32 | 47,342 | 44,236 |
+| 1 x 8 | 2,492 | 2,663 |
+| 6 x 8 | 10,327 | 10,113 |
+| 12 x 8 | 19,729 | 19,053 |
+| 1 x 16 | 4,636 | 4,927 |
+| 6 x 16 | 15,131 | 14,677 |
+| 12 x 16 | 27,725 | 26,377 |
+| 1 x 32 | 11,224 | 11,755 |
+| 6 x 32 | 27,019 | 26,085 |
+| 12 x 32 | 45,973 | 43,281 |
 
-Preparing costs 166 compute units up front at eight accounts and saves
-about 90 on every call after the first, so it pays from the third call.
-At thirty-two accounts it costs 502 and saves about 330 a call. One call
-is cheaper without it. The prepared router is 5,592 bytes against 4,528:
-1,064 bytes for the second pass and the closure.
+Preparing costs 171 compute units up front at eight accounts and saves
+about 77 on every call after the first, so it pays from the fourth call.
+At thirty-two accounts it costs 531 and saves about 293 a call, and pays
+from the third. One call is cheaper without it. The prepared router is
+5,488 bytes against 4,368: 1,120 bytes for the second pass and the
+closure.
 
 ```powershell
 $out = 'target/hopper/route-legs'
@@ -178,8 +186,8 @@ cargo test -p hopper-framework-verifier --test prepared_cpi_sbf --locked prepare
 The suite compares whole account snapshots between the two routers,
 including a read-only account listed twice, two writable metas for one
 account, and a second call that fails after the first succeeded. It
-requires the prepared router to cost less whenever there is more than one
-call and to be at most 1,200 bytes larger. The `grow-on-call` venue
+requires the prepared router to cost less at six and at twelve calls and
+to be at most 1,200 bytes larger. The `grow-on-call` venue
 appends eight bytes to its tally on every call. Six calls through either
 router must leave all six appended, which they only do if each call
 passes the length the one before it left.
@@ -189,8 +197,8 @@ passes the length the one before it left.
 The two context-plan variants bind the same composite context and prepare
 the same eight roles. `context-plan` names them through
 `Route::CPI_SLOTS`. `context-plan-indices` writes the same slots as
-numbers. Both routers are 7,632 bytes and cost the same: 2,614 compute
-units for one call, 10,064 for six and 19,004 for twelve. The names
+numbers. Both routers are 7,136 bytes and cost the same: 2,595 compute
+units for one call, 10,045 for six and 18,985 for twelve. The names
 compile away.
 
 ```powershell
@@ -213,7 +221,7 @@ one account in two writable roles and a missing signature.
 program whose contract takes one writable account in two positions. The
 `check-alias` venue requires exactly that: its third account must be the
 tally again, writable. The strict router refuses that route before the
-first call. The alias router makes six calls for 10,339 compute units.
+first call. The alias router makes six calls for 10,291 compute units.
 Given a route without the repeat, the venue refuses it.
 
 ```powershell

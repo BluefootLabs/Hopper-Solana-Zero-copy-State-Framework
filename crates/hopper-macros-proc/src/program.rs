@@ -2316,7 +2316,7 @@ fn handler_invocation_form(
             _ => TokenStream::new(),
         };
         return quote! {{
-            let mut __hopper_decoder = ::hopper::__macro_support::Decoder::new(&data[#disc_len..]);
+            let mut __hopper_decoder = ::hopper::__macro_support::Decoder::new(data.get(#disc_len..).unwrap_or(&[]));
             let [selector] = ::hopper::__runtime::__hopper_named_try!(
                 #length_line,
                 __hopper_decoder.read_array::<1>()
@@ -2361,7 +2361,7 @@ fn handler_invocation_form(
                 );
             }
         }
-        let mut __hopper_decoder = ::hopper::__macro_support::Decoder::new(&data[#disc_len..]);
+        let mut __hopper_decoder = ::hopper::__macro_support::Decoder::new(data.get(#disc_len..).unwrap_or(&[]));
         #(#decode_stmts)*
         #call
     }}

@@ -94,19 +94,14 @@ pub fn slot_hash_lookup(slot: u64) -> Result<SlotHashLookup, ProgramError> {
     })
 }
 
+/// The slot of entry `index`, or `None` when the window does not hold it.
+/// Every caller asks for an entry it has read. The eight bytes are taken in
+/// one piece: indexed one at a time, each was a test of its own with a
+/// panic that prints the index.
 #[inline(always)]
-fn entry_slot(window: &[u8], index: usize) -> u64 {
-    let at = index * ENTRY_LEN;
-    u64::from_le_bytes([
-        window[at],
-        window[at + 1],
-        window[at + 2],
-        window[at + 3],
-        window[at + 4],
-        window[at + 5],
-        window[at + 6],
-        window[at + 7],
-    ])
+fn entry_slot(window: &[u8], index: usize) -> Option<u64> {
+    let bytes = window.get(index * ENTRY_LEN..)?.first_chunk::<8>()?;
+    Some(u64::from_le_bytes(*bytes))
 }
 
 #[inline(always)]
@@ -161,7 +156,7 @@ where
 
     let have = if count < WINDOW { count } else { WINDOW };
     let window = &head[HEADER_LEN..HEADER_LEN + have * ENTRY_LEN];
-    let newest = entry_slot(window, 0);
+    let newest = entry_slot(window, 0).ok_or(ProgramError::UnsupportedSysvar)?;
     if target > newest {
         return done(SlotHashStatus::Ahead, reads);
     }
@@ -189,7 +184,8 @@ where
     let mut lo = have;
     // The nearest entry on each side of the range that was actually read:
     // the search interpolates between their slots.
-    let mut newer = (have - 1, entry_slot(window, have - 1));
+    let newest_read = entry_slot(window, have - 1).ok_or(ProgramError::UnsupportedSysvar)?;
+    let mut newer = (have - 1, newest_read);
     let mut older: Option<(usize, u64)> = None;
     let mut buffer = [0u8; WINDOW * ENTRY_LEN];
     let mut bisect = false;
@@ -232,7 +228,7 @@ where
         if let Some(status) = scan(window, width, target, start == lo) {
             return done(status, reads);
         }
-        let first_slot = entry_slot(window, 0);
+        let first_slot = entry_slot(window, 0).ok_or(ProgramError::UnsupportedSysvar)?;
         if first_slot < target {
             // The whole window is older than the target.
             older = Some((start, first_slot));
@@ -240,7 +236,8 @@ where
         } else {
             // The whole window is newer than the target.
             let end = start + width - 1;
-            newer = (end, entry_slot(window, width - 1));
+            let last_slot = entry_slot(window, width - 1).ok_or(ProgramError::UnsupportedSysvar)?;
+            newer = (end, last_slot);
             lo = end + 1;
         }
     }
@@ -275,7 +272,7 @@ fn read_count(head: &[u8]) -> Result<usize, ProgramError> {
 fn scan(window: &[u8], len: usize, target: u64, newer_before: bool) -> Option<SlotHashStatus> {
     let mut i = 0;
     while i < len {
-        let slot = entry_slot(window, i);
+        let slot = entry_slot(window, i)?;
         if slot == target {
             return Some(SlotHashStatus::Found(entry_hash(window, i)));
         }

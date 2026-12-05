@@ -318,7 +318,12 @@ pub fn check_safe_token_2022_mint(mint_data: &[u8]) -> Result<(), ProgramError> 
         EXT_GROUP_MEMBER_POINTER,
         EXT_TOKEN_GROUP_MEMBER,
     ];
-    hopper_runtime::token_2022_ext::validate_extension_allowlist(&mint_data[TLV_OFFSET..], ALLOWED)
+    // Asked for, not indexed: data too short for an extension area is an
+    // error here and not a panic.
+    let Some(extensions) = mint_data.get(TLV_OFFSET..) else {
+        return Err(ProgramError::InvalidAccountData);
+    };
+    hopper_runtime::token_2022_ext::validate_extension_allowlist(extensions, ALLOWED)
 }
 
 // ── Transfer Fee Reader ──────────────────────────────────────────────────────
