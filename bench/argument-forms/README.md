@@ -131,3 +131,8 @@ hopper compile --emit kt "@target/beacon.manifest.json"
 ```
 
 The other targets are `kit`, `py`, `rust-client`, `go` and `c`.
+
+The beacon's address has the constant `BEACON` among its seeds. The export
+reads the constant's bytes, so the TypeScript, Kit, Kotlin and Rust clients
+derive the address from the keeper, and the Python, Go and C clients print
+the seeds to derive it from.

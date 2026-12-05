@@ -325,9 +325,10 @@ fn write_kt_string(f: &mut fmt::Formatter<'_>, text: &str) -> fmt::Result {
 
 /// Whether a generated client should auto-resolve `acc` as a program-derived
 /// address. True only when the account has seeds and *every* seed is a byte
-/// literal or another account reference, anything an arg/unknown seed would
-/// require encoding is left caller-provided so a client never derives a wrong
-/// address. Shared by every language generator.
+/// literal, bytes written in hexadecimal or another account reference,
+/// anything an arg/unknown seed would require encoding is left
+/// caller-provided so a client never derives a wrong address. Shared by every
+/// language generator.
 ///
 /// A literal whose source spelling contains an escape (`b"a\x01"`) is also
 /// left caller-provided: `classify_seed` keeps the source text, and copying
@@ -336,7 +337,7 @@ pub(crate) fn account_is_auto_pda(acc: &crate::AccountEntry) -> bool {
     acc.is_pda()
         && acc.seeds.iter().all(|s| match crate::classify_seed(s) {
             crate::SeedPart::Literal(text) => !text.contains('\\'),
-            crate::SeedPart::Account(_) => true,
+            crate::SeedPart::Bytes(_) | crate::SeedPart::Account(_) => true,
             crate::SeedPart::Arg(_) | crate::SeedPart::Unknown(_) => false,
         })
 }
@@ -354,6 +355,7 @@ pub(crate) fn write_seed_plan(
         write!(f, "{}", if i == 0 { " " } else { ", " })?;
         match crate::classify_seed(seed) {
             crate::SeedPart::Literal(text) => write!(f, "literal \"{}\"", text)?,
+            crate::SeedPart::Bytes(digits) => write!(f, "bytes 0x{}", digits)?,
             crate::SeedPart::Account(name) => write!(f, "account {}", name)?,
             crate::SeedPart::Arg(name) => write!(f, "arg {}", name)?,
             crate::SeedPart::Unknown(expr) => write!(f, "expr {}", expr)?,
@@ -889,6 +891,9 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                                 write!(f, "Buffer.from(")?;
                                 write_ts_string(f, text)?;
                                 write!(f, ")")?;
+                            }
+                            crate::SeedPart::Bytes(digits) => {
+                                write!(f, "Buffer.from(\"{}\", \"hex\")", digits)?;
                             }
                             crate::SeedPart::Account(name) => {
                                 // Reference an already-derived PDA local when the
@@ -2970,6 +2975,16 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                                 write!(f, "PublicKey(")?;
                                 write_kt_string(f, text)?;
                                 write!(f, ".toByteArray(Charsets.UTF_8))")?;
+                            }
+                            crate::SeedPart::Bytes(digits) => {
+                                write!(f, "PublicKey(byteArrayOf(")?;
+                                for (n, byte) in crate::seed_hex_bytes(digits).enumerate() {
+                                    if n > 0 {
+                                        write!(f, ", ")?;
+                                    }
+                                    write!(f, "0x{:02x}.toByte()", byte)?;
+                                }
+                                write!(f, "))")?;
                             }
                             crate::SeedPart::Account(name) => {
                                 let refs_pda = ix

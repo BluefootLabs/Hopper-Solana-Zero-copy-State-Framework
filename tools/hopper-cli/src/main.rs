@@ -555,6 +555,9 @@ fn emit_compile_bundle(
     cwd: &std::path::Path,
 ) {
     let prog = document.program;
+    // Constant seeds written out as their bytes, for the generators that
+    // derive an address from seed text.
+    let resolved = document.client_program();
     let (artifact, label): (String, &'static str) = match target {
         "rust" => match render_program_rust_preview(&prog, &options.filters) {
             Ok(text) => (text, "lowered Rust preview"),
@@ -565,12 +568,12 @@ fn emit_compile_bundle(
         },
         "ts" => (document.typescript(), "TypeScript client SDK"),
         "kit" => (document.kit_client(), "Solana Kit client"),
-        "kt" => (format!("{}", KtClientGen(&prog)), "Kotlin client SDK"),
-        "py" => (format!("{}", PyClientGen(&prog)), "Python client SDK"),
-        "go" => (format!("{}", GoClientGen(&prog)), "Go client SDK"),
-        "c" => (format!("{}", CClientGen(&prog)), "C client header"),
+        "kt" => (format!("{}", KtClientGen(&resolved)), "Kotlin client SDK"),
+        "py" => (format!("{}", PyClientGen(&resolved)), "Python client SDK"),
+        "go" => (format!("{}", GoClientGen(&resolved)), "Go client SDK"),
+        "c" => (format!("{}", CClientGen(&resolved)), "C client header"),
         "rust-client" => (
-            format!("{}", hopper_schema::rust_client::RsClientGen(&prog)),
+            format!("{}", hopper_schema::rust_client::RsClientGen(&resolved)),
             "Rust off-chain client",
         ),
         "idl" => (
@@ -839,7 +842,7 @@ fn cmd_client_gen(args: &[String]) {
             eprintln!("client generation: {err}");
             process::exit(1)
         });
-    let manifest = document.program;
+    let manifest = document.client_program();
 
     match lang {
         "--ts" => {
@@ -3692,7 +3695,12 @@ fn cmd_schema_export_family(args: &[String]) {
                 eprintln!("program id must be 32 bytes, got {}", decoded.len());
                 process::exit(1);
             }
-            let prog = load_program_manifest(&args[1]);
+            let prog = indexed_manifest::ManifestDocument::from_input(&args[1])
+                .unwrap_or_else(|e| {
+                    eprintln!("schema export: {e}");
+                    process::exit(1)
+                })
+                .client_program();
             let projection = hopper_schema::anchor_idl::AnchorIdlFromManifest {
                 manifest: &prog,
                 address: program_id,

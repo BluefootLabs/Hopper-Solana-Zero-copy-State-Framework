@@ -86,6 +86,7 @@ hopper_schema::RuleChange::Unchanged
 hopper_schema::RuleChange::Widened
 hopper_schema::SeedPart::Account(&'a str)
 hopper_schema::SeedPart::Arg(&'a str)
+hopper_schema::SeedPart::Bytes(&'a str)
 hopper_schema::SeedPart::Literal(&'a str)
 hopper_schema::SeedPart::Unknown(&'a str)
 hopper_schema::SegmentRoleHint::Audit = 5
@@ -1404,6 +1405,7 @@ pub fn hopper_schema::is_backward_readable(older: &hopper_schema::LayoutManifest
 pub fn hopper_schema::lint_layout<const N: usize>(manifest: &hopper_schema::LayoutManifest, behavior: &hopper_schema::LayoutBehavior) -> (usize, [hopper_schema::SemanticLint; N])
 pub fn hopper_schema::lint_policy<const N: usize>(behavior: &hopper_schema::LayoutBehavior, policy: hopper_core::policy::PolicyClass) -> (usize, [hopper_schema::SemanticLint; N])
 pub fn hopper_schema::requires_migration(older: &hopper_schema::LayoutManifest, newer: &hopper_schema::LayoutManifest) -> bool
+pub fn hopper_schema::seed_hex_bytes(digits: &str) -> impl core::iter::traits::iterator::Iterator<Item = u8> + '_
 pub hopper_schema::AccountEntry::layout_ref: &'static str
 pub hopper_schema::AccountEntry::name: &'static str
 pub hopper_schema::AccountEntry::seeds: &'static [&'static str]

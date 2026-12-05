@@ -6,7 +6,36 @@ In the 0.6.0 source workspace, `createQuoteWithRecords` derives the account list
 
 In the 0.6 source workspace, the generated TypeScript client can derive a wallet’s classic SPL token account and its writable checkpoint page in one call. `createCaptureInstruction({ id, minimum }, { wallet, mint }, programId)` follows the Rust context’s associated-token constraint and the handler’s `#[records]` declaration. The on-chain handler checks both addresses and the current token data. [Checkpoint example](../examples/hopper-balance-checkpoint/README.md)
 
-The optional `hopper.address-recipes.v1` manifest section describes canonical PDAs using constant bytes, public keys, account roles and primitive integer arguments with explicit width and byte order. A PDA can belong to the executing program’s address space, a constant program ID, or a program ID supplied by an account role. The helper resolves dependencies before building the instruction. The recipe compiler covers inferred canonical bumps. Opaque seed expressions and supplied bumps use the base builder's account contract. Cycles or dependencies on optional roles retain the explicit builder. Supplying every named PDA preserves the original explicit builder. If an address is omitted, Hopper derives it from the available keys. An explicit remaining-account list, including an empty list, takes precedence over automatic record pages. The manifest extension guides clients outside the program’s interface commitment.
+The optional `hopper.address-recipes.v1` manifest section describes canonical PDAs using constant bytes, public keys, account roles and primitive integer arguments with explicit width and byte order. A PDA can belong to the executing program’s address space, a constant program ID, or a program ID supplied by an account role. The helper resolves dependencies before building the instruction. A recipe is written whatever the bump form: `bump`, `seeds = [..]` with no bump on a typed account, or `bump = <expr>`. It gives the canonical address, which is where `init` puts an account. A program that keeps an account at another bump takes it as an account the caller passes. Seed expressions the compiler cannot read use the base builder's account contract. Cycles or dependencies on optional roles retain the explicit builder. Supplying every named PDA preserves the original explicit builder. If an address is omitted, Hopper derives it from the available keys. An explicit remaining-account list, including an empty list, takes precedence over automatic record pages. The manifest extension guides clients outside the program’s interface commitment.
+
+A seed that is a constant of the program reaches every client as its bytes. Take `pub const BEACON: &[u8] = b"beacon";` and `seeds = [BEACON, keeper]`. A manifest carries a seed as it is written, and `BEACON` says nothing about its value, so every client left that account for the caller to pass. The recipe now names the constant by its place, and the manifest export, which runs the program's own code on the build host, writes the bytes in. The TypeScript and Kit builders derive the address from the recipe. For Kotlin, Rust, the seed plans of Python, Go and C, and the Solana IDL projection, the CLI writes the bytes into the seed text those generators read: a literal when the bytes are plain text, `0x` and hexadecimal otherwise.
+
+```rust
+pub const BEACON: &[u8] = b"beacon";
+
+#[derive(Accounts)]
+pub struct Tune<'info> {
+    pub keeper: Signer<'info>,
+    #[account(seeds = [BEACON, keeper])]
+    pub beacon: StateMut<'info, Beacon>,
+}
+```
+
+```ts
+// beacon is derived. Pass it yourself and it is kept as passed.
+createTuneInstruction({ keeper }, programId);
+```
+
+```kotlin
+val beacon = PublicKey.findProgramAddress(
+    listOf(PublicKey("beacon".toByteArray(Charsets.UTF_8)), accounts.keeper),
+    programId,
+).publicKey
+```
+
+A constant counts when its name is spelled like one: `BEACON`, `crate::seeds::REALM`, alone or through `as_ref()`, `as_bytes()`, `to_le_bytes()` or `to_be_bytes()`. An associated constant (`Self::SEED`), a function call and a seed longer than 32 bytes get no recipe, and the account stays one the caller passes. An associated token address written with bare account names, `associated_token::authority = wallet`, gets a recipe as well. It took `*wallet.address()` before.
+
+The manifest keeps the source spelling, `BEACON`, so the program's interface commitment does not move. `hopper schema export --anchor-idl` refused a program with a constant seed. It now writes the seed as `{"kind": "const", "value": [..]}`.
 
 > - `hopper client gen --ts <manifest.json>` -> TypeScript SDK
 > - `hopper client gen --kt <manifest.json>` -> Kotlin SDK (`org.sol4k`)

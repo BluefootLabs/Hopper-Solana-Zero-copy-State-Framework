@@ -517,6 +517,7 @@ fn manifest_seed_supported(seed: &str, accounts: &[AccountEntry], args: &[ArgDes
         // whose source spelling is already their exact UTF-8 byte sequence;
         // otherwise an escape such as `\\x00` would derive a different PDA.
         SeedPart::Literal(value) => !value.contains('\\'),
+        SeedPart::Bytes(_) => true,
         SeedPart::Account(path) => accounts
             .iter()
             .any(|account| account.name == reference_root(path)),
@@ -592,6 +593,16 @@ fn write_manifest_seed(f: &mut fmt::Formatter<'_>, seed: &str) -> fmt::Result {
             write!(f, "{{ \"kind\": \"const\", \"value\": ")?;
             write_literal_bytes(f, value)?;
             write!(f, " }}")
+        }
+        SeedPart::Bytes(digits) => {
+            write!(f, "{{ \"kind\": \"const\", \"value\": [")?;
+            for (index, byte) in crate::seed_hex_bytes(digits).enumerate() {
+                if index != 0 {
+                    write!(f, ", ")?;
+                }
+                write!(f, "{}", byte)?;
+            }
+            write!(f, "] }}")
         }
         SeedPart::Account(path) => {
             write!(f, "{{ \"kind\": \"account\", \"path\": ")?;
