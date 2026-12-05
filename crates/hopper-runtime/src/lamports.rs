@@ -15,9 +15,9 @@
 //! programs without force-routing anyone else.
 
 use crate::account::AccountView;
-use crate::address::address_eq;
 use crate::error::ProgramError;
 use crate::ProgramResult;
+use hopper_native::arith::LeanAddSub;
 
 /// Transfer `amount` lamports between two accounts without CPI, through
 /// the runtime's **gated** lamport funnel.
@@ -39,12 +39,14 @@ use crate::ProgramResult;
 /// either is applied (an arithmetic refusal also cannot half-apply),
 /// and both accounts must be writable before balances change.
 ///
-/// As in the substrate helper, a **self-transfer**
-/// (`from` and `to` carry the same address, i.e. the same underlying
-/// account) is handled explicitly as a balance-checked net zero,
-/// mirroring the host System-transfer emulation and the real System
-/// program. The caller must verify ownership and application authority
-/// to debit the source; this helper does not authenticate a user.
+/// As in the substrate helper, a **self-transfer** (`from` and `to` are
+/// the same underlying account) is handled explicitly as a
+/// balance-checked net zero, mirroring the host System-transfer emulation
+/// and the real System program. On chain the loader serializes a repeated
+/// account once, so "the same account" is the same record and the test is
+/// one pointer comparison. The caller must verify ownership and
+/// application authority to debit the source; this helper does not
+/// authenticate a user.
 ///
 /// # Cost
 ///
@@ -79,29 +81,25 @@ pub fn transfer_lamports(
     from.require_writable()?;
     to.require_writable()?;
 
-    // Self-transfer (same address = same underlying account): net zero.
-    // Handled explicitly because the compute-both-then-apply sequence
-    // below would otherwise credit from the pre-debit balance and mint
-    // `amount` out of thin air.
-    if address_eq(from.address(), to.address()) {
-        if from.lamports() < amount {
-            return Err(ProgramError::InsufficientFunds);
-        }
+    // Insufficient funds is asked first, and of a self-transfer too. Check
+    // order matches the substrate helper: insufficient funds before credit
+    // overflow.
+    let Some(debited) = from.lamports().checked_sub_lean(amount) else {
+        return Err(ProgramError::InsufficientFunds);
+    };
+    // Self-transfer (the same underlying account): net zero. Handled
+    // explicitly because the compute-both-then-apply sequence below would
+    // otherwise credit from the pre-debit balance and mint `amount` out of
+    // thin air.
+    if crate::context::same_record(from, to) {
         return Ok(());
     }
-
-    // Compute both post-balances before applying either, so an
-    // arithmetic refusal (insufficient funds, overflow) also cannot
-    // half-apply the transfer. Check order matches the substrate
-    // helper: insufficient funds before credit overflow.
-    let debited = from
-        .lamports()
-        .checked_sub(amount)
-        .ok_or(ProgramError::InsufficientFunds)?;
-    let credited = to
-        .lamports()
-        .checked_add(amount)
-        .ok_or(ProgramError::ArithmeticOverflow)?;
+    // Both post-balances exist before either is applied, so an arithmetic
+    // refusal (insufficient funds, overflow) also cannot half-apply the
+    // transfer.
+    let Some(credited) = to.lamports().checked_add_lean(amount) else {
+        return Err(ProgramError::ArithmeticOverflow);
+    };
     // Both sides passed the gate at the top of this function, so the two
     // writes do not ask it again.
     from.set_lamports_cleared(debited);

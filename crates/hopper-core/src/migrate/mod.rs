@@ -30,9 +30,9 @@ use hopper_runtime::{error::ProgramError, AccountView, Address, ProgramResult};
 /// ## What it does
 ///
 /// 1. Validates ownership, writable, and old layout_id
-/// 2. Reallocs account data to `new_size`
+/// 2. Reallocs account data to `new_size`. The resize zeroes the bytes
+///    it adds.
 /// 3. Updates header: new version, new layout_id
-/// 4. Zeroes the newly appended region
 ///
 /// New fields are left zero-initialized. The caller should fill them after.
 #[inline]
@@ -86,14 +86,11 @@ pub fn migrate_append(
     // Realloc
     crate::account::safe_realloc(account, new_size, payer, program_id)?;
 
-    // Write updated header
+    // Write updated header. The appended region needs nothing: the resize
+    // zeroed every byte it added, over whatever an earlier shrink in this
+    // instruction left there.
     let mut data = account.try_borrow_mut()?;
     write_header(&mut data, new_disc, new_version, new_layout_id)?;
-
-    // Zero the appended region
-    for byte in &mut data[old_size..new_size] {
-        *byte = 0;
-    }
 
     Ok(())
 }
