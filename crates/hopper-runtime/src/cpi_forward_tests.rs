@@ -15,11 +15,14 @@ struct Accounts {
 }
 
 fn accounts(spec: &[(u8, u64, bool, bool)]) -> Accounts {
+    accounts_with_len(spec, 8)
+}
+
+fn accounts_with_len(spec: &[(u8, u64, bool, bool)], data_len: usize) -> Accounts {
     let mut backing = Vec::new();
     let mut views = Vec::new();
     for &(key, lamports, signer, writable) in spec {
-        // Room for the header and eight data bytes.
-        let mut words = std::vec![0u64; (RuntimeAccount::SIZE + 8).div_ceil(8)];
+        let mut words = std::vec![0u64; (RuntimeAccount::SIZE + data_len).div_ceil(8)];
         let raw = words.as_mut_ptr().cast::<RuntimeAccount>();
         // SAFETY: the word allocation fits the header and stays alive in
         // `backing` for as long as the views do.
@@ -33,7 +36,7 @@ fn accounts(spec: &[(u8, u64, bool, bool)]) -> Accounts {
                 address: Address::new_from_array([key; 32]).into(),
                 owner: Address::new_from_array([0; 32]).into(),
                 lamports,
-                data_len: 8,
+                data_len: data_len as u64,
             });
         }
         // SAFETY: an initialized, aligned header followed by its data bytes.
@@ -767,4 +770,168 @@ fn signed_intent_dispatch_refusal_restores_nonce() {
     }).unwrap();
     assert_eq!(*nonce, 1u64.to_le_bytes());
     assert_eq!((from.lamports(), to.lamports()), (93, 27));
+}
+
+fn authority_policy_bytes(suite: u16, keys: &[(u16, u32, &[u8])]) -> Vec<u8> {
+    let mut bytes = b"HOPPOL01".to_vec();
+    bytes.extend_from_slice(&suite.to_le_bytes());
+    bytes.extend_from_slice(&(keys.len() as u16).to_le_bytes());
+    for &(scheme, signature_len, key) in keys {
+        bytes.extend_from_slice(&scheme.to_le_bytes());
+        bytes.extend_from_slice(&[0, 0]);
+        bytes.extend_from_slice(&signature_len.to_le_bytes());
+        bytes.extend_from_slice(&signature_len.to_le_bytes());
+        bytes.extend_from_slice(&(key.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(key);
+    }
+    bytes
+}
+
+#[test]
+fn authority_account_persists_policy_and_rotates_only_under_the_old_keys() {
+    use crate::crypto::intent::{
+        authority::{AuthorityAccount, AuthorityPolicy},
+        encode_intent, IntentDomain, IntentProof, IntentWindow,
+    };
+    use crate::instruction::InstructionView;
+
+    let set = accounts_with_len(&[(91, 100, false, true), (92, 100, false, true)], 256);
+    let account = &set.views[0];
+    let other = &set.views[1];
+    let expected = account.address();
+    let old = authority_policy_bytes(7, &[(1, 64, &[1; 32]), (2, 128, &[2; 32])]);
+    let new = authority_policy_bytes(8, &[(3, 64, &[3; 32])]);
+    let old_policy = AuthorityPolicy::parse(&old).unwrap();
+    assert_eq!(old_policy.signature_count(), 2);
+
+    assert_eq!(
+        AuthorityAccount::initialize(other, expected, &SYSTEM, 1, old_policy),
+        Err(ProgramError::IncorrectAuthority)
+    );
+    let foreign = Address::new_from_array([99; 32]);
+    assert!(AuthorityAccount::initialize(account, expected, &foreign, 1, old_policy).is_err());
+    assert_eq!(
+        AuthorityAccount::initialize(account, expected, &SYSTEM, 0, old_policy),
+        Err(ProgramError::InvalidArgument)
+    );
+    AuthorityAccount::initialize(account, expected, &SYSTEM, 1, old_policy).unwrap();
+    assert_eq!(
+        AuthorityAccount::initialize(account, expected, &SYSTEM, 1, old_policy),
+        Err(ProgramError::AccountAlreadyInitialized)
+    );
+
+    let deployment = [9; 32];
+    let window = IntentWindow { nonce: 0, valid_from_slot: 0, valid_until_slot: 0 };
+    let domain = IntentDomain {
+        deployment: &deployment, authorizing_program: &SYSTEM, authority_account: expected,
+        suite: 7, key_epoch: 1,
+    };
+    let mut rotation = b"HOPROT01".to_vec();
+    rotation.extend_from_slice(&new);
+    let metas = [InstructionAccount::writable(expected)];
+    let action = InstructionView { program_id: &SYSTEM, accounts: &metas, data: &rotation };
+    let mut message_scratch = [0u8; 512];
+    let message = encode_intent(&domain, window, &action, &mut message_scratch).unwrap();
+    let a = [4; 64];
+    let b = [5; 128];
+    let signatures = [&a[..], &b[..]];
+    let proof = IntentProof { message, signatures: &signatures };
+    let mut authority = AuthorityAccount::load(account, expected, &SYSTEM).unwrap();
+    assert_eq!(authority.epoch_and_nonce().unwrap(), (1, 0));
+    assert!(AuthorityAccount::load(account, expected, &SYSTEM).is_err());
+
+    // The second required signature fails. Neither nonce nor keys change.
+    assert_eq!(
+        authority.rotate(&deployment, window, &rotation, &proof,
+            |scheme, _, _, _| {
+                if scheme == 2 { Err(ProgramError::MissingRequiredSignature) } else { Ok(()) }
+            },
+            |_| panic!("failed old policy reached replacement validation"),
+        ),
+        Err(ProgramError::MissingRequiredSignature)
+    );
+    assert_eq!(authority.epoch_and_nonce().unwrap(), (1, 0));
+    assert_eq!(authority.policy().unwrap().encoded(), old);
+
+    // A signed rotation can still be disallowed by the application's policy.
+    assert_eq!(
+        authority.rotate(&deployment, window, &rotation, &proof, |_, _, _, _| Ok(()),
+            |_| Err(ProgramError::InvalidArgument),
+        ),
+        Err(ProgramError::InvalidArgument)
+    );
+    assert_eq!(authority.epoch_and_nonce().unwrap(), (1, 0));
+
+    let mut changed = rotation.clone();
+    *changed.last_mut().unwrap() ^= 1;
+    assert_eq!(
+        authority.rotate(&deployment, window, &changed, &proof,
+            |_, _, _, _| panic!("changed policy reached verifier"),
+            |_| panic!("changed policy reached replacement validation"),
+        ),
+        Err(ProgramError::InvalidInstructionData)
+    );
+
+    let mut seen = 0;
+    authority.rotate(&deployment, window, &rotation, &proof,
+        |scheme, key, bytes, signature| {
+            seen += 1;
+            assert_eq!(scheme, seen);
+            assert_eq!(key, &[scheme as u8; 32]);
+            assert_eq!(bytes.as_ptr(), message.as_ptr());
+            assert_eq!(signature.as_ptr(), signatures[usize::from(scheme - 1)].as_ptr());
+            Ok(())
+        },
+        |policy| {
+            assert_eq!(policy.suite(), 8);
+            assert_eq!(policy.signature_count(), 1);
+            Ok(())
+        },
+    ).unwrap();
+    assert_eq!(seen, 2);
+    assert_eq!(authority.epoch_and_nonce().unwrap(), (2, 1));
+    assert_eq!(authority.policy().unwrap().encoded(), new);
+
+    // The old proof no longer reaches the backend.
+    assert_eq!(
+        authority.rotate(&deployment, window, &rotation, &proof,
+            |_, _, _, _| panic!("old proof reached verifier"),
+            |_| panic!("old proof reached replacement validation"),
+        ),
+        Err(ProgramError::InvalidInstructionData)
+    );
+    let new_window = IntentWindow { nonce: 1, ..window };
+    let new_domain = IntentDomain { suite: 8, key_epoch: 2, ..domain };
+    let mut new_scratch = [0u8; 512];
+    let new_message = encode_intent(&new_domain, new_window, &action, &mut new_scratch).unwrap();
+    let new_signatures = [&a[..]];
+    let new_proof = IntentProof { message: new_message, signatures: &new_signatures };
+    authority.consume(&deployment, new_window, &action, &new_proof,
+        |scheme, key, _, _| {
+            assert_eq!(scheme, 3);
+            assert_eq!(key, &[3; 32]);
+            Ok(())
+        },
+    ).unwrap();
+    assert_eq!(authority.epoch_and_nonce().unwrap(), (2, 2));
+    drop(authority);
+    let bytes = account.try_borrow().unwrap();
+    assert!(bytes[32 + new.len()..32 + old.len()].iter().all(|&byte| byte == 0));
+}
+
+#[test]
+fn authority_policy_rejects_malformed_key_records_without_backend_work() {
+    use crate::crypto::intent::authority::AuthorityPolicy;
+    let policy = authority_policy_bytes(7, &[(1, 64, &[1; 32]), (2, 128, &[2; 32])]);
+    for end in 0..policy.len() {
+        assert!(AuthorityPolicy::parse(&policy[..end]).is_err());
+    }
+    let mut extended = policy.clone();
+    extended.push(0);
+    assert!(AuthorityPolicy::parse(&extended).is_err());
+    for (offset, value) in [(0, 0), (8, 0), (10, 0), (12, 0), (14, 1), (16, 0), (20, 0), (24, 0)] {
+        let mut changed = policy.clone();
+        changed[offset] = value;
+        assert!(AuthorityPolicy::parse(&changed).is_err(), "offset {offset}");
+    }
 }

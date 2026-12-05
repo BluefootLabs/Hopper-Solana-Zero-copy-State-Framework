@@ -1,6 +1,9 @@
 //! Canonical signed instruction intents. This module does not implement a
 //! signature algorithm: the caller supplies a trusted verification backend.
 
+/// Persistent, account-backed intent authority policies.
+pub mod authority;
+
 use crate::{Address, InstructionView, ProgramError, ProgramResult};
 
 const TAG: &[u8; 16] = b"HOPPER-INTENT-V1";
