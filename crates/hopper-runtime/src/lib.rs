@@ -303,11 +303,13 @@ macro_rules! const_pda {
 macro_rules! require {
     ( $cond:expr, $err:expr ) => {
         if !($cond) {
+            $crate::__hopper_refused!(::core::stringify!($cond));
             return Err($err);
         }
     };
     ( $cond:expr ) => {
         if !($cond) {
+            $crate::__hopper_refused!(::core::stringify!($cond));
             return Err($crate::ProgramError::InvalidArgument);
         }
     };
@@ -318,11 +320,21 @@ macro_rules! require {
 macro_rules! require_eq {
     ( $left:expr, $right:expr, $err:expr ) => {
         if ($left) != ($right) {
+            $crate::__hopper_refused!(
+                ::core::stringify!($left),
+                " == ",
+                ::core::stringify!($right)
+            );
             return Err($err);
         }
     };
     ( $left:expr, $right:expr ) => {
         if ($left) != ($right) {
+            $crate::__hopper_refused!(
+                ::core::stringify!($left),
+                " == ",
+                ::core::stringify!($right)
+            );
             return Err($crate::ProgramError::InvalidArgument);
         }
     };
@@ -335,11 +347,21 @@ macro_rules! require_eq {
 macro_rules! require_neq {
     ( $left:expr, $right:expr, $err:expr ) => {
         if ($left) == ($right) {
+            $crate::__hopper_refused!(
+                ::core::stringify!($left),
+                " != ",
+                ::core::stringify!($right)
+            );
             return Err($err);
         }
     };
     ( $left:expr, $right:expr ) => {
         if ($left) == ($right) {
+            $crate::__hopper_refused!(
+                ::core::stringify!($left),
+                " != ",
+                ::core::stringify!($right)
+            );
             return Err($crate::ProgramError::InvalidArgument);
         }
     };
@@ -364,6 +386,11 @@ macro_rules! require_keys_eq {
             ::core::convert::AsRef::<[u8; 32]>::as_ref(&$left),
             ::core::convert::AsRef::<[u8; 32]>::as_ref(&$right),
         ) {
+            $crate::__hopper_refused!(
+                ::core::stringify!($left),
+                " == ",
+                ::core::stringify!($right)
+            );
             return Err($err);
         }
     };
@@ -372,6 +399,11 @@ macro_rules! require_keys_eq {
             ::core::convert::AsRef::<[u8; 32]>::as_ref(&$left),
             ::core::convert::AsRef::<[u8; 32]>::as_ref(&$right),
         ) {
+            $crate::__hopper_refused!(
+                ::core::stringify!($left),
+                " == ",
+                ::core::stringify!($right)
+            );
             return Err($crate::ProgramError::InvalidAccountData);
         }
     };
@@ -387,6 +419,11 @@ macro_rules! require_keys_neq {
             ::core::convert::AsRef::<[u8; 32]>::as_ref(&$left),
             ::core::convert::AsRef::<[u8; 32]>::as_ref(&$right),
         ) {
+            $crate::__hopper_refused!(
+                ::core::stringify!($left),
+                " != ",
+                ::core::stringify!($right)
+            );
             return Err($err);
         }
     };
@@ -395,6 +432,11 @@ macro_rules! require_keys_neq {
             ::core::convert::AsRef::<[u8; 32]>::as_ref(&$left),
             ::core::convert::AsRef::<[u8; 32]>::as_ref(&$right),
         ) {
+            $crate::__hopper_refused!(
+                ::core::stringify!($left),
+                " != ",
+                ::core::stringify!($right)
+            );
             return Err($crate::ProgramError::InvalidAccountData);
         }
     };
@@ -406,11 +448,21 @@ macro_rules! require_keys_neq {
 macro_rules! require_gte {
     ( $left:expr, $right:expr, $err:expr ) => {
         if !($left >= $right) {
+            $crate::__hopper_refused!(
+                ::core::stringify!($left),
+                " >= ",
+                ::core::stringify!($right)
+            );
             return Err($err);
         }
     };
     ( $left:expr, $right:expr ) => {
         if !($left >= $right) {
+            $crate::__hopper_refused!(
+                ::core::stringify!($left),
+                " >= ",
+                ::core::stringify!($right)
+            );
             return Err($crate::ProgramError::InsufficientFunds);
         }
     };
@@ -421,11 +473,13 @@ macro_rules! require_gte {
 macro_rules! require_gt {
     ( $left:expr, $right:expr, $err:expr ) => {
         if !($left > $right) {
+            $crate::__hopper_refused!(::core::stringify!($left), " > ", ::core::stringify!($right));
             return Err($err);
         }
     };
     ( $left:expr, $right:expr ) => {
         if !($left > $right) {
+            $crate::__hopper_refused!(::core::stringify!($left), " > ", ::core::stringify!($right));
             return Err($crate::ProgramError::InvalidArgument);
         }
     };
@@ -438,11 +492,13 @@ macro_rules! require_gt {
 macro_rules! require_lt {
     ( $left:expr, $right:expr, $err:expr ) => {
         if !($left < $right) {
+            $crate::__hopper_refused!(::core::stringify!($left), " < ", ::core::stringify!($right));
             return Err($err);
         }
     };
     ( $left:expr, $right:expr ) => {
         if !($left < $right) {
+            $crate::__hopper_refused!(::core::stringify!($left), " < ", ::core::stringify!($right));
             return Err($crate::ProgramError::InvalidArgument);
         }
     };
@@ -453,11 +509,21 @@ macro_rules! require_lt {
 macro_rules! require_lte {
     ( $left:expr, $right:expr, $err:expr ) => {
         if !($left <= $right) {
+            $crate::__hopper_refused!(
+                ::core::stringify!($left),
+                " <= ",
+                ::core::stringify!($right)
+            );
             return Err($err);
         }
     };
     ( $left:expr, $right:expr ) => {
         if !($left <= $right) {
+            $crate::__hopper_refused!(
+                ::core::stringify!($left),
+                " <= ",
+                ::core::stringify!($right)
+            );
             return Err($crate::ProgramError::InvalidArgument);
         }
     };
@@ -475,6 +541,7 @@ macro_rules! require_lte {
 ///     return err!(VaultError::ZeroDeposit);
 /// }
 /// ```
+#[cfg(not(feature = "check-logs"))]
 #[macro_export]
 macro_rules! err {
     ( $e:expr ) => {
@@ -482,12 +549,39 @@ macro_rules! err {
     };
 }
 
+/// [`err!`] under `check-logs`: the same return, after a line that says
+/// where it stands and which error it is.
+#[cfg(feature = "check-logs")]
+#[macro_export]
+macro_rules! err {
+    ( $e:expr ) => {
+        return ::core::result::Result::Err({
+            $crate::__hopper_refused!(::core::stringify!($e));
+            $crate::ProgramError::from($e)
+        })
+    };
+}
+
 /// Alias for [`err!`]. Anchor-style spelling for ported code. Functionally
 /// identical.
+#[cfg(not(feature = "check-logs"))]
 #[macro_export]
 macro_rules! error {
     ( $e:expr ) => {
         return ::core::result::Result::Err($crate::ProgramError::from($e))
+    };
+}
+
+/// [`error!`] under `check-logs`: the same return, after a line that says
+/// where it stands and which error it is.
+#[cfg(feature = "check-logs")]
+#[macro_export]
+macro_rules! error {
+    ( $e:expr ) => {
+        return ::core::result::Result::Err({
+            $crate::__hopper_refused!(::core::stringify!($e));
+            $crate::ProgramError::from($e)
+        })
     };
 }
 
@@ -959,9 +1053,7 @@ macro_rules! hopper_exact_entrypoint {
             // byte after the walk would be a second load.
             let disc: u8 = match instruction_data.first() {
                 ::core::option::Option::Some(&disc) => disc,
-                ::core::option::Option::None => {
-                    return $crate::entry_refusal($crate::ProgramError::InvalidInstructionData)
-                }
+                ::core::option::Option::None => return $crate::__hopper_entry_unknown!(),
             };
             // SAFETY: `input` is the loader input, which starts with the
             // account count.
@@ -1061,9 +1153,30 @@ macro_rules! hopper_exact_entrypoint {
                     // `instruction_data`, so it is not empty.
                     unsafe { $helper(program_id, accounts, instruction_data) }
                 } )*
-                _ => $crate::entry_refusal($crate::ProgramError::InvalidInstructionData),
+                _ => $crate::__hopper_entry_unknown!(),
             }
         }
+    };
+}
+
+/// The count-exact entrypoint's return for data no instruction takes.
+/// Without `check-logs` it is the bare refusal. With it the refusal comes
+/// after its line, `dispatch failed: unknown instruction`.
+#[doc(hidden)]
+#[cfg(not(feature = "check-logs"))]
+#[macro_export]
+macro_rules! __hopper_entry_unknown {
+    () => {
+        $crate::entry_refusal($crate::ProgramError::InvalidInstructionData)
+    };
+}
+
+#[doc(hidden)]
+#[cfg(feature = "check-logs")]
+#[macro_export]
+macro_rules! __hopper_entry_unknown {
+    () => {
+        $crate::check_log::entry_unknown()
     };
 }
 
@@ -1074,8 +1187,12 @@ macro_rules! hopper_exact_entrypoint {
 #[inline(never)]
 pub fn entry_count_refusal(too_many: bool) -> u64 {
     if too_many {
+        #[cfg(feature = "check-logs")]
+        check_log::refused("dispatch failed: too many accounts");
         ERR_TOO_MANY_ACCOUNTS.into()
     } else {
+        #[cfg(feature = "check-logs")]
+        check_log::refused("dispatch failed: not enough accounts");
         crate::ProgramError::NotEnoughAccountKeys.into()
     }
 }
@@ -1319,6 +1436,107 @@ macro_rules! __hopper_named {
         {
             return ::core::result::Result::Err($crate::check_log::failed($name, __hopper_error));
         }
+    };
+}
+
+/// A refusal a handler makes itself, under the name it logs: where the
+/// test stands and what it tested. `require!` and its siblings put this on
+/// the branch that returns the error.
+///
+/// ```text
+/// Program log: src/lib.rs:68 failed: text.len() <= NAME_MAX
+/// ```
+///
+/// Without `check-logs` it is nothing, so the branch is the one it was.
+#[doc(hidden)]
+#[cfg(not(feature = "check-logs"))]
+#[macro_export]
+macro_rules! __hopper_refused {
+    ($($text:tt)+) => {};
+}
+
+#[doc(hidden)]
+#[cfg(feature = "check-logs")]
+#[macro_export]
+macro_rules! __hopper_refused {
+    ($($text:tt)+) => {
+        $crate::check_log::refused(::core::concat!(
+            ::core::file!(),
+            ":",
+            ::core::line!(),
+            " failed: ",
+            $($text)+
+        ))
+    };
+}
+
+/// A line for a refusal whose name the macro that emits it already has,
+/// such as the invariant a handler failed. Nothing without `check-logs`.
+#[doc(hidden)]
+#[cfg(not(feature = "check-logs"))]
+#[macro_export]
+macro_rules! __hopper_note {
+    ($name:literal) => {};
+}
+
+#[doc(hidden)]
+#[cfg(feature = "check-logs")]
+#[macro_export]
+macro_rules! __hopper_note {
+    ($name:literal) => {
+        $crate::check_log::refused($name)
+    };
+}
+
+/// `value?` under a name: a step outside a context's validation that can
+/// refuse, such as decoding one argument or creating one account.
+///
+/// Without `check-logs` this is `value?`. With it the error arm, and only
+/// that arm, passes the name to [`check_log::failed`].
+#[doc(hidden)]
+#[cfg(not(feature = "check-logs"))]
+#[macro_export]
+macro_rules! __hopper_named_try {
+    ($name:literal, $value:expr) => {
+        $value?
+    };
+}
+
+#[doc(hidden)]
+#[cfg(feature = "check-logs")]
+#[macro_export]
+macro_rules! __hopper_named_try {
+    ($name:literal, $value:expr) => {
+        match $value {
+            ::core::result::Result::Ok(__hopper_value) => __hopper_value,
+            ::core::result::Result::Err(__hopper_error) => {
+                return ::core::result::Result::Err($crate::check_log::failed(
+                    $name,
+                    ::core::convert::From::from(__hopper_error),
+                ));
+            }
+        }
+    };
+}
+
+/// An error returned outright, under a name. Without `check-logs` this is
+/// `plain`, the expression the dispatcher wrote before there were names.
+/// With it the result is the same error after its line.
+#[doc(hidden)]
+#[cfg(not(feature = "check-logs"))]
+#[macro_export]
+macro_rules! __hopper_named_refusal {
+    ($name:literal, $error:expr, $plain:expr) => {
+        $plain
+    };
+}
+
+#[doc(hidden)]
+#[cfg(feature = "check-logs")]
+#[macro_export]
+macro_rules! __hopper_named_refusal {
+    ($name:literal, $error:expr, $plain:expr) => {
+        ::core::result::Result::Err($crate::check_log::failed($name, $error))
     };
 }
 

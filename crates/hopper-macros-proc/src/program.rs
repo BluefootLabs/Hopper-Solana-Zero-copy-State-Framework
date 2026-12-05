@@ -602,6 +602,20 @@ pub(crate) fn expand_program(
     const MIN_TABLE_DISPATCH_ARMS: usize = 8;
     let table_worthwhile = handlers.len() >= MIN_TABLE_DISPATCH_ARMS;
 
+    // Data no handler of this program takes, under the name a program built
+    // with `check-logs` logs for it. Without the feature this is the error
+    // itself, the tokens the dispatcher always had.
+    let unknown_line = "dispatch failed: unknown instruction";
+    let unknown = quote! {
+        ::hopper::__runtime::__hopper_named_refusal!(
+            #unknown_line,
+            ::hopper::__runtime::ProgramError::InvalidInstructionData,
+            ::core::result::Result::Err(
+                ::hopper::__runtime::ProgramError::InvalidInstructionData,
+            )
+        )
+    };
+
     // Slow path entries for the multi-byte case. Emitted as an
     // ordered `if data.starts_with(&[...]) { ... } else if ...` chain
     // because `match` in Rust cannot branch on a variable-length slice
@@ -641,9 +655,7 @@ pub(crate) fn expand_program(
         };
         quote! {
             if data.is_empty() {
-                return ::core::result::Result::Err(
-                    ::hopper::__runtime::ProgramError::InvalidInstructionData,
-                );
+                return #unknown;
             }
             static __HOPPER_DISPATCH_TABLE: [
                 for<'ctx, 'view, 'data> fn(
@@ -655,9 +667,7 @@ pub(crate) fn expand_program(
             let __hopper_disc = data[0] as usize;
             if __hopper_disc >= #table_len {
                 #table_sink_check
-                return ::core::result::Result::Err(
-                    ::hopper::__runtime::ProgramError::InvalidInstructionData,
-                );
+                return #unknown;
             }
             __HOPPER_DISPATCH_TABLE[__hopper_disc](ctx, data)
         }
@@ -682,16 +692,12 @@ pub(crate) fn expand_program(
         };
         quote! {
             if data.is_empty() {
-                return ::core::result::Result::Err(
-                    ::hopper::__runtime::ProgramError::InvalidInstructionData,
-                );
+                return #unknown;
             }
             match data[0] {
                 #(#match_arms)*
                 #match_sink_arm
-                _ => ::core::result::Result::Err(
-                    ::hopper::__runtime::ProgramError::InvalidInstructionData,
-                ),
+                _ => #unknown,
             }
         }
     } else {
@@ -726,9 +732,7 @@ pub(crate) fn expand_program(
         quote! {
             #(#arms)*
             #chain_sink_check
-            ::core::result::Result::Err(
-                ::hopper::__runtime::ProgramError::InvalidInstructionData,
-            )
+            #unknown
         }
     };
 
@@ -2230,11 +2234,16 @@ fn handler_invocation_form(
             } else {
                 quote!(decode)
             };
+            // A program built with `check-logs` says which argument it
+            // could not read. Without the feature this is `decode(..)?`.
+            let line = format!("{fn_name} failed: argument {}", handler.arg_names[index]);
             quote! {
-                let #arg_ident: #arg_ty =
+                let #arg_ident: #arg_ty = ::hopper::__runtime::__hopper_named_try!(
+                    #line,
                     <#arg_ty as ::hopper::__macro_support::DecodeInstructionArg>::#decode(
                         &mut __hopper_decoder,
-                    )?;
+                    )
+                );
             }
         })
         .collect();
@@ -2293,6 +2302,8 @@ fn handler_invocation_form(
     // computed from the parsed bytes (1 for single-byte, N for
     // multi-byte). Single-byte programs keep the exact old offset.
     let disc_len = handler.discriminator.len();
+    // The name a wrong data length is refused under.
+    let length_line = format!("{fn_name} failed: data length");
     if form.is_some() {
         // The tiny entrypoint reserves one physical slot for a trailing key.
         // After key resolution, its logical account ceiling is the ordinary handler's.
@@ -2306,11 +2317,14 @@ fn handler_invocation_form(
         };
         return quote! {{
             let mut __hopper_decoder = ::hopper::__macro_support::Decoder::new(&data[#disc_len..]);
-            let [selector] = __hopper_decoder.read_array::<1>()?;
+            let [selector] = ::hopper::__runtime::__hopper_named_try!(
+                #length_line,
+                __hopper_decoder.read_array::<1>()
+            );
             ctx.with_key_argument(selector, |ctx, __hopper_key| {
                 #logical_bound
                 #(#decode_stmts)*
-                __hopper_decoder.finish()?;
+                ::hopper::__runtime::__hopper_named_try!(#length_line, __hopper_decoder.finish());
                 #call
             })
         }};
@@ -2340,7 +2354,11 @@ fn handler_invocation_form(
             ]);
         if let ::core::option::Option::Some(__hopper_args_len) = __HOPPER_ARGS_LEN {
             if data.len() != #disc_len + __hopper_args_len {
-                return ::hopper::__runtime::ProgramError::err_invalid_instruction_data();
+                return ::hopper::__runtime::__hopper_named_refusal!(
+                    #length_line,
+                    ::hopper::__runtime::ProgramError::InvalidInstructionData,
+                    ::hopper::__runtime::ProgramError::err_invalid_instruction_data()
+                );
             }
         }
         let mut __hopper_decoder = ::hopper::__macro_support::Decoder::new(&data[#disc_len..]);
@@ -2618,8 +2636,10 @@ fn apply_handler_modifiers(
     let invariant_checks: Vec<_> = modifiers
         .invariants
         .iter()
-        .map(|spec| {
+        .enumerate()
+        .map(|(position, spec)| {
             let cond = &spec.condition;
+            let line = format!("{} failed: invariant #{position}", function.sig.ident);
             let on_fail = match &spec.error_variant {
                 Some(err) => {
                     let stamp = if receipt_enabled {
@@ -2657,6 +2677,7 @@ fn apply_handler_modifiers(
                     __hopper_invariants_checked = __hopper_invariants_checked.saturating_add(1);
                     if !__hopper_invariant_value {
                         __hopper_invariants_passed = false;
+                        ::hopper::__runtime::__hopper_note!(#line);
                         #on_fail
                     }
                 }
@@ -2693,11 +2714,17 @@ fn apply_handler_modifiers(
     let access_control_gates: Vec<_> = modifiers
         .access_control
         .iter()
-        .map(|expr| {
+        .enumerate()
+        .map(|(position, expr)| {
+            let line = format!("{} failed: access_control #{position}", function.sig.ident);
             quote! {
                 if !(#expr) {
-                    return ::core::result::Result::Err(
+                    return ::hopper::__runtime::__hopper_named_refusal!(
+                        #line,
                         ::hopper::__runtime::ProgramError::MissingRequiredSignature,
+                        ::core::result::Result::Err(
+                            ::hopper::__runtime::ProgramError::MissingRequiredSignature,
+                        )
                     );
                 }
             }
@@ -4697,18 +4724,78 @@ mod instruction_builder_tests {
             },
         );
         let title = fn_window(&s, "__hopper_dispatch_title");
+        // Each decode runs under the argument's name, which a program
+        // built with `check-logs` logs when the bytes do not decode.
         assert!(
-            title.contains("<u8as::hopper::__macro_support::DecodeInstructionArg>::decode(&mut__hopper_decoder,)?"),
+            title.contains(concat!(
+                "::hopper::__runtime::__hopper_named_try!(\"titlefailed:argumentslot\",",
+                "<u8as::hopper::__macro_support::DecodeInstructionArg>::decode(&mut__hopper_decoder,))"
+            )),
             "{title}"
         );
         assert!(
-            title.contains("<&stras::hopper::__macro_support::DecodeInstructionArg>::decode_last(&mut__hopper_decoder,)?"),
+            title.contains(concat!(
+                "::hopper::__runtime::__hopper_named_try!(\"titlefailed:argumenttext\",",
+                "<&stras::hopper::__macro_support::DecodeInstructionArg>::decode_last(&mut__hopper_decoder,))"
+            )),
             "{title}"
+        );
+        // `clear` has a fixed length, tested once and refused by name.
+        assert!(
+            fn_window(&s, "__hopper_dispatch_title").contains(concat!(
+                "return::hopper::__runtime::__hopper_named_refusal!(\"titlefailed:datalength\",",
+                "::hopper::__runtime::ProgramError::InvalidInstructionData,",
+                "::hopper::__runtime::ProgramError::err_invalid_instruction_data())"
+            )),
+            "{title}"
+        );
+        // Data no handler takes is refused under the dispatcher's name.
+        assert!(
+            s.contains(concat!(
+                "::hopper::__runtime::__hopper_named_refusal!(\"dispatchfailed:unknowninstruction\",",
+                "::hopper::__runtime::ProgramError::InvalidInstructionData,",
+                "::core::result::Result::Err(::hopper::__runtime::ProgramError::InvalidInstructionData,))"
+            )),
+            "{s}"
         );
         assert_eq!(title.matches("decode_last").count(), 1, "{title}");
         assert!(!title.contains("__hopper_decoder.finish()"), "{title}");
         // No arguments, nothing to decode.
         assert!(!fn_window(&s, "__hopper_dispatch_clear").contains("decode_last"));
+    }
+
+    /// The gates a handler declares are named by position, counted from
+    /// zero in the order written.
+    #[test]
+    fn handler_gates_are_named_by_position() {
+        let s = expanded(
+            quote!(entrypoint = false),
+            quote! {
+                mod ledger {
+                    #[instruction(0)]
+                    #[access_control(ctx.is_open())]
+                    #[access_control(amount > 0)]
+                    #[invariant(ctx.balanced())]
+                    fn settle(ctx: Ctx<Settle>, amount: u64) -> ProgramResult { Ok(()) }
+                }
+            },
+        );
+        for line in [
+            "settlefailed:access_control#0",
+            "settlefailed:access_control#1",
+        ] {
+            assert!(
+                s.contains(&format!(
+                    "return::hopper::__runtime::__hopper_named_refusal!(\"{line}\",\
+                     ::hopper::__runtime::ProgramError::MissingRequiredSignature,"
+                )),
+                "{line}: {s}"
+            );
+        }
+        assert!(
+            s.contains("::hopper::__runtime::__hopper_note!(\"settlefailed:invariant#0\");"),
+            "{s}"
+        );
     }
 
     /// A key form resolves one argument from an account, so its closing
@@ -4726,7 +4813,19 @@ mod instruction_builder_tests {
             },
         );
         let packed = fn_window(&s, "__hopper_dispatch_key_form_route");
-        assert!(packed.contains("__hopper_decoder.finish()?"), "{packed}");
+        // The name is the handler's, which the packed form is another way
+        // to call.
+        assert!(
+            packed.contains(concat!(
+                "::hopper::__runtime::__hopper_named_try!(\"routefailed:datalength\",",
+                "__hopper_decoder.finish());"
+            )),
+            "{packed}"
+        );
+        assert!(
+            packed.contains("__hopper_named_try!(\"routefailed:argumentamount\","),
+            "{packed}"
+        );
         assert!(!packed.contains("decode_last"), "{packed}");
         let plain = fn_window(&s, "__hopper_dispatch_route");
         assert_eq!(plain.matches("decode_last").count(), 1, "{plain}");

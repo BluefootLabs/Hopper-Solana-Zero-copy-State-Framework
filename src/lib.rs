@@ -1238,7 +1238,10 @@ pub use hopper_macros_proc::__hopper_source_calls_json;
 pub mod __runtime {
     pub use hopper_runtime::__hopper_field_validation;
     pub use hopper_runtime::__hopper_named;
+    pub use hopper_runtime::__hopper_named_refusal;
+    pub use hopper_runtime::__hopper_named_try;
     pub use hopper_runtime::__hopper_named_value;
+    pub use hopper_runtime::__hopper_note;
     pub use hopper_runtime::ix;
     pub use hopper_runtime::layout;
     pub use hopper_runtime::layout::AccountFields;
