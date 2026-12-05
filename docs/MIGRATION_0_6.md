@@ -25,18 +25,26 @@ are rejected because the current manifest cannot describe them faithfully.
 
 | Client | Bounded instruction arguments in 0.6 |
 | --- | --- |
-| Rust | Checked encoding and decoding; builders return `Result`; a vector of bytes is `Vec<u8>`, wider elements are `Vec<[u8; WIDTH]>` |
-| TypeScript | Checked capacities and element byte widths; named byte elements use `Uint8Array` |
-| Python | Checked encoding; a vector of bytes is `bytes`, wider elements are `list[bytes]`; string capacities count UTF-8 bytes |
-| Kotlin | Checked encoding; a string is `String`, a vector of bytes `ByteArray`, wider elements `List<ByteArray>`; a bound that is passed throws `IllegalArgumentException` |
-| Go | Checked encoding; a string is `string` and must be UTF-8, a vector of bytes `[]byte`, wider elements `[][WIDTH]byte`; errors wrap `ErrArgumentTooLong` and `ErrInvalidString` |
-| C | Checked encoding; a string is `const char *` with `<name>_len` and must be UTF-8, a vector is `const uint8_t *` with `<name>_count`; the builder returns `HOPPER_CLIENT_ARGUMENT_TOO_LONG` or `HOPPER_CLIENT_INVALID_UTF8` |
+| Rust | Checked encoding and decoding; builders return `Result`; a vector of bytes is `Vec<u8>`, an element the handler spells is its type (`Vec<u64>`, `Vec<Pubkey>`), any other element is `Vec<[u8; WIDTH]>` |
+| TypeScript | Checked capacities and element byte widths; named byte elements use `Uint8Array`; an element the handler spells is its type (`readonly bigint[]`, `readonly PublicKey[]`) |
+| Python | Checked encoding; a vector of bytes is `bytes`, spelled numbers and booleans are `list[int]` and `list[bool]`, any other element is `list[bytes]`; string capacities count UTF-8 bytes |
+| Kotlin | Checked encoding; a string is `String`, a vector of bytes `ByteArray`, an element the handler spells its type (`List<ULong>`, `List<PublicKey>`), any other element `List<ByteArray>`; a bound that is passed throws `IllegalArgumentException` |
+| Go | Checked encoding; a string is `string` and must be UTF-8, a vector of bytes `[]byte`, an element the handler spells its type (`[]uint64`, `[]Pubkey`), any other element `[][WIDTH]byte`; errors wrap `ErrArgumentTooLong` and `ErrInvalidString` |
+| C | Checked encoding; a string is `const char *` with `<name>_len` and must be UTF-8, a vector is a pointer with `<name>_count`, to the element's type when the handler spells it (`const uint64_t *`, `const HopperPubkey *`) and to bytes otherwise; the builder returns `HOPPER_CLIENT_ARGUMENT_TOO_LONG` or `HOPPER_CLIENT_INVALID_UTF8` |
 
 Rust builders for fixed-only instructions keep their signatures. For dynamic
 instructions, `*_DATA_LEN` is the maximum footprint, not the length of every
 encoded payload. Handle encoding errors before signing or submitting a transaction.
 Python builders also reject fixed byte arguments of the wrong length instead
 of silently truncating or padding them.
+
+Clients generated earlier in this cycle took every vector element wider than
+a byte as its encoded bytes. An element the handler spells as an integer, a
+boolean or an address is now that type, so a call that built
+`Vec<[u8; 8]>`, `List<ByteArray>`, `[][8]byte` or a byte pointer for a
+`HopperVec<u64, N>` passes the values instead. The bytes sent are the same.
+Python takes either form. A vector behind a type alias, and one whose element
+is a type of the program's own, did not change.
 
 Fields and arguments declared with Hopper's wire types change type in four
 clients. A `WireU64` field was raw bytes in Kotlin and Python and is now

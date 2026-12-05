@@ -109,6 +109,22 @@ pub mod pubkey { pub use solana_pubkey::*; }
         assert!(decode_attach_args(&[3, 1]).is_err());
         assert_eq!(encode_attach_data(&AttachArgs { nonce: 1, body: vec![7; 300] }).unwrap().len(), 303);
         assert_eq!(attach_ix(&program, &AttachAccounts { authority }, &attach).unwrap().data, [3, 1, 2, 9, 0, 255]);
+        // Vectors that spell their element: each a Vec of the element's own type.
+        let tally = TallyArgs { weights: vec![1, u64::MAX], deltas: vec![-2, i32::MAX], flags: vec![true, false, true], members: vec![authority, program], totals: vec![1u128 << 100], steps: vec![513, 7], nudges: vec![-1, 127] };
+        let mut wire = vec![4, 2,0, 1,0,0,0,0,0,0,0, 255,255,255,255,255,255,255,255, 2,0, 254,255,255,255, 255,255,255,127, 3,0, 1,0,1, 2,0];
+        wire.extend_from_slice(&[8; 32]); wire.extend_from_slice(&[9; 32]);
+        wire.extend_from_slice(&[1,0, 0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0, 2,0, 1,2, 7,0, 2,0, 255,127]);
+        assert_eq!(encode_tally_data(&tally).unwrap(), wire);
+        let read = decode_tally_args(&wire).unwrap();
+        assert_eq!((&read.weights, &read.deltas, &read.flags), (&tally.weights, &tally.deltas, &tally.flags));
+        assert_eq!((&read.members, &read.totals, &read.steps), (&tally.members, &tally.totals, &tally.steps));
+        assert_eq!(read.nudges, tally.nudges);
+        for end in 0..wire.len() { assert!(decode_tally_args(&wire[..end]).is_err()); }
+        let mut crowded = tally.clone(); crowded.weights = vec![0; 4]; assert!(encode_tally_data(&crowded).is_err());
+        assert_eq!(tally_ix(&program, &TallyAccounts { authority }, &tally).unwrap().data, wire);
+        // An alias hides the type behind it: the vector's elements and the nonce stay bytes.
+        let aliases = AliasesArgs { quantities: vec![[7, 0], [11, 0]], label: "é".into(), nonce: [1, 2], salt: [1, 2, 3] };
+        assert_eq!(encode_aliases_data(&aliases).unwrap(), [2, 2, 0, 7, 0, 11, 0, 2, 0, 0xc3, 0xa9, 1, 2, 1, 2, 3]);
     }
 }
 ''', encoding='utf-8')
@@ -144,6 +160,11 @@ const {createAttachInstruction} = m.exports;
 assert.deepEqual([...createAttachInstruction({nonce:513,body:Uint8Array.from([9,0,255])},{authority},program).data],[3,1,2,9,0,255]);
 assert.deepEqual([...createAttachInstruction({nonce:513,body:new Uint8Array(0)},{authority},program).data],[3,1,2]);
 assert.equal(createAttachInstruction({nonce:513,body:new Uint8Array(300)},{authority},program).data.length,303);
+const {createTallyInstruction} = m.exports;
+const tallyWire = [4, 2,0, 1,0,0,0,0,0,0,0, 255,255,255,255,255,255,255,255, 2,0, 254,255,255,255, 255,255,255,127, 3,0, 1,0,1, 2,0, ...Array(32).fill(8), ...Array(32).fill(9), 1,0, 0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0, 2,0, 1,2, 7,0, 2,0, 255,127];
+const tally = {weights:[1n,0xffffffffffffffffn],deltas:[-2,2147483647],flags:[true,false,true],members:[authority,program],totals:[1n<<100n],steps:[513,7],nudges:[-1,127]};
+assert.deepEqual([...createTallyInstruction(tally,{authority},program).data],tallyWire);
+assert.throws(()=>createTallyInstruction({...tally,weights:[0n,0n,0n,0n]},{authority},program),/capacity/);
 console.log('Generated TypeScript client wire, capacity, element width, UTF-8, and privilege checks passed.');
 ''', encoding='utf-8')
     run(['node', str(out / 'check.cjs'), str(args.typescript.resolve()), str(args.web3.resolve())])
@@ -151,12 +172,13 @@ console.log('Generated TypeScript client wire, capacity, element width, UTF-8, a
 from pathlib import Path
 from types import SimpleNamespace
 import runpy
+import struct
 client = SimpleNamespace(**runpy.run_path(str(Path(__file__).with_name("instructions.py"))))
 
 def refused(call):
     try:
         call()
-    except (ValueError, OverflowError, TypeError, UnicodeError):
+    except (ValueError, OverflowError, TypeError, UnicodeError, struct.error):
         return
     raise AssertionError('invalid input was accepted')
 
@@ -181,6 +203,18 @@ assert client.build_attach(513, bytes([9, 0, 255])) == bytes([3, 1, 2, 9, 0, 255
 assert client.build_attach(513, bytearray()) == bytes([3, 1, 2])
 assert len(client.build_attach(513, bytes(300))) == 303
 refused(lambda: client.build_attach(513, 'text'))
+tally_wire = bytes([4, 2,0, 1,0,0,0,0,0,0,0, 255,255,255,255,255,255,255,255, 2,0, 254,255,255,255, 255,255,255,127, 3,0, 1,0,1, 2,0]) + bytes([8]) * 32 + bytes([9]) * 32 + bytes([1,0, 0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0, 2,0, 1,2, 7,0, 2,0, 255,127])
+tally = ([1, 2**64 - 1], [-2, 2**31 - 1], [True, False, True], [bytes([8]) * 32, bytes([9]) * 32], [1 << 100], [513, 7], [-1, 127])
+assert client.build_tally(*tally) == tally_wire
+# An element given as its encoded bytes, of the right width, is still taken.
+assert client.build_tally([(1).to_bytes(8, 'little'), bytes([255]) * 8], *tally[1:]) == tally_wire
+refused(lambda: client.build_tally([bytes(7)], *tally[1:]))
+refused(lambda: client.build_tally([2**64], *tally[1:]))
+refused(lambda: client.build_tally([0] * 4, *tally[1:]))
+refused(lambda: client.build_tally(tally[0], tally[1], tally[2], [bytes(31)], tally[4], tally[5], tally[6]))
+# Signed bytes are numbers, and a byte string is still taken for them.
+assert client.build_tally(*tally[:6], bytes([255, 127])) == tally_wire
+refused(lambda: client.build_tally(*tally[:6], [128]))
 assert client.build_submit.ACCOUNT_ORDER == (('authority', {'writable': False, 'signer': True, 'layout': ''}),)
 print('Generated Python client wire, alias, bounds, UTF-8, and privilege checks passed.')
 ''', encoding='utf-8')
@@ -241,6 +275,38 @@ int main(void) {
     attach.body = body;
     attach.body_len = (size_t)-1;
     assert(hopper_build_attach_data(&attach, wide, sizeof(wide), &length) == HOPPER_CLIENT_BUFFER_TOO_SMALL);
+
+    /* Vectors that spell their element: arrays of the element's own type. */
+    const uint64_t weights[2] = {1u, UINT64_MAX};
+    const int32_t deltas[2] = {-2, INT32_MAX};
+    const bool flags[3] = {true, false, true};
+    HopperPubkey members[2];
+    memset(members[0].bytes, 8, 32);
+    memset(members[1].bytes, 9, 32);
+    uint8_t totals[16] = {0};
+    totals[12] = 16;
+    const uint16_t steps[2] = {513, 7};
+    const int8_t nudges[2] = {-1, 127};
+    const uint8_t tally_head[] = {4, 2,0, 1,0,0,0,0,0,0,0, 255,255,255,255,255,255,255,255, 2,0, 254,255,255,255, 255,255,255,127, 3,0, 1,0,1, 2,0};
+    const uint8_t tally_tail[] = {1,0, 0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0, 2,0, 1,2, 7,0, 2,0, 255,127};
+    uint8_t tally_expected[sizeof(tally_head) + 64 + sizeof(tally_tail)];
+    memcpy(tally_expected, tally_head, sizeof(tally_head));
+    memset(tally_expected + sizeof(tally_head), 8, 32);
+    memset(tally_expected + sizeof(tally_head) + 32, 9, 32);
+    memcpy(tally_expected + sizeof(tally_head) + 64, tally_tail, sizeof(tally_tail));
+    HopperTallyArgs tally = { .weights = weights, .weights_count = 2, .deltas = deltas, .deltas_count = 2,
+        .flags = flags, .flags_count = 3, .members = members, .members_count = 2,
+        .totals = totals, .totals_count = 1, .steps = steps, .steps_count = 2,
+        .nudges = nudges, .nudges_count = 2 };
+    uint8_t tally_data[sizeof(tally_expected)];
+    assert(hopper_build_tally_data(&tally, tally_data, sizeof(tally_data) - 1, &length) == HOPPER_CLIENT_BUFFER_TOO_SMALL);
+    assert(hopper_build_tally_data(&tally, tally_data, sizeof(tally_data), &length) == HOPPER_CLIENT_OK);
+    assert(length == sizeof(tally_expected) && memcmp(tally_data, tally_expected, length) == 0);
+    tally.weights_count = 4;
+    assert(hopper_build_tally_data(&tally, tally_data, sizeof(tally_data), &length) == HOPPER_CLIENT_ARGUMENT_TOO_LONG);
+    tally.weights_count = 0;
+    assert(hopper_build_tally_data(&tally, tally_data, sizeof(tally_data), &length) == HOPPER_CLIENT_OK);
+    assert(length == sizeof(tally_expected) - 16);
     return 0;
 }
 ''', encoding='utf-8')
@@ -250,7 +316,7 @@ int main(void) {
     if args.go:
         go_test = out / 'prefix_test.go'
         go_test.write_text('''package hopperclient
-import ("bytes"; "errors"; "testing")
+import ("bytes"; "errors"; "math"; "testing")
 func TestInstructionPrefix(t *testing.T) {
     ix, err := BuildFixedNonceInstruction(Pubkey{}, FixedNonceAccounts{}, FixedNonceArgs{Nonce:513})
     expected := []byte{1,254,0,127,31,32,128,254,1,2}
@@ -286,6 +352,22 @@ func TestRestOfTheData(t *testing.T) {
     if err != nil || !bytes.Equal(ix.Data, []byte{3,1,2}) { t.Fatalf("wrong empty attach: %x, %v", ix.Data, err) }
     ix, err = BuildAttachInstruction(Pubkey{}, AttachAccounts{}, AttachArgs{Nonce: 513, Body: make([]byte, 300)})
     if err != nil || len(ix.Data) != AttachDataLen + 300 { t.Fatalf("wrong long attach: %d, %v", len(ix.Data), err) }
+}
+func TestTypedVectors(t *testing.T) {
+    var eight, nine Pubkey
+    for i := range eight { eight[i] = 8; nine[i] = 9 }
+    var total [16]byte
+    total[12] = 16
+    args := TallyArgs{Weights: []uint64{1, math.MaxUint64}, Deltas: []int32{-2, math.MaxInt32}, Flags: []bool{true, false, true}, Members: []Pubkey{eight, nine}, Totals: [][16]byte{total}, Steps: []uint16{513, 7}, Nudges: []int8{-1, 127}}
+    ix, err := BuildTallyInstruction(Pubkey{}, TallyAccounts{}, args)
+    expected := []byte{4, 2,0, 1,0,0,0,0,0,0,0, 255,255,255,255,255,255,255,255, 2,0, 254,255,255,255, 255,255,255,127, 3,0, 1,0,1, 2,0}
+    expected = append(expected, eight[:]...)
+    expected = append(expected, nine[:]...)
+    expected = append(expected, 1,0, 0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0, 2,0, 1,2, 7,0, 2,0, 255,127)
+    if err != nil || !bytes.Equal(ix.Data, expected) { t.Fatalf("wrong tally: %x, %v", ix.Data, err) }
+    args.Weights = make([]uint64, 4)
+    _, err = BuildTallyInstruction(Pubkey{}, TallyAccounts{}, args)
+    if !errors.Is(err, ErrArgumentTooLong) { t.Fatalf("four weights were taken: %v", err) }
 }
 ''', encoding='utf-8')
         run([args.go, 'test', str(out / 'client.go'), str(go_test)])
@@ -327,6 +409,17 @@ fun main() {
     check(attach.data.contentEquals(byteArrayOf(3,1,2,9,0,-1)))
     check(createAttachInstruction(AttachArgs(513u, ByteArray(0)), AttachAccounts(authority), program).data.contentEquals(byteArrayOf(3,1,2)))
     check(createAttachInstruction(AttachArgs(513u, ByteArray(300)), AttachAccounts(authority), program).data.size == 303)
+
+    // Vectors that spell their element: lists of the element's own type.
+    val wire = byteArrayOf(4, 2,0, 1,0,0,0,0,0,0,0, -1,-1,-1,-1,-1,-1,-1,-1, 2,0, -2,-1,-1,-1, -1,-1,-1,127, 3,0, 1,0,1, 2,0) +
+        ByteArray(32) { 8 } + ByteArray(32) { 9 } +
+        byteArrayOf(1,0, 0,0,0,0,0,0,0,0,0,0,0,0,16,0,0,0, 2,0, 1,2, 7,0, 2,0, -1,127)
+    val total = ByteArray(16).also { it[12] = 16 }
+    val tally = TallyArgs(listOf(1uL, ULong.MAX_VALUE), listOf(-2, Int.MAX_VALUE), listOf(true, false, true),
+        listOf(authority, program), listOf(total), listOf(513.toUShort(), 7.toUShort()), byteArrayOf(-1, 127))
+    check(createTallyInstruction(tally, TallyAccounts(authority), program).data.contentEquals(wire))
+    check(runCatching { createTallyInstruction(tally.copy(weights = List(4) { 0uL }), TallyAccounts(authority), program) }.isFailure)
+    check(runCatching { createTallyInstruction(tally.copy(totals = listOf(ByteArray(15))), TallyAccounts(authority), program) }.isFailure)
 }
 ''', encoding='utf-8')
         jar = out / 'prefix.jar'

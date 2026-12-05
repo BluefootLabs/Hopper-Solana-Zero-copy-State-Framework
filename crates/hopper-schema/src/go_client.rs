@@ -231,16 +231,17 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
                     writeln!(f, "\t{} string", pascal_case(arg.name))?;
                     continue;
                 }
-                // One-byte elements are a byte slice. Wider ones are a
-                // slice of elements, each its encoded bytes.
-                ArgEncoding::BoundedVec {
-                    element_size: 1, ..
-                } => {
-                    writeln!(f, "\t{} []byte", pascal_case(arg.name))?;
-                    continue;
-                }
+                // A slice of the element's own type when the manifest
+                // spells one. Otherwise one-byte elements are a byte slice
+                // and wider ones a slice of elements, each its encoded
+                // bytes.
                 ArgEncoding::BoundedVec { element_size, .. } => {
-                    writeln!(f, "\t{} [][{}]byte", pascal_case(arg.name), element_size)?;
+                    writeln!(
+                        f,
+                        "\t{} []{}",
+                        pascal_case(arg.name),
+                        vec_element_go_type(arg, element_size)
+                    )?;
                     continue;
                 }
                 // The rest of the data, as many bytes as there are.
@@ -591,14 +592,40 @@ fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) ->
                     f,
                     "\tbinary.LittleEndian.PutUint16(at[0:2], uint16(len(args.{field})))"
                 )?;
-                if element_size == 1 {
+                if vec_element_go_type(arg, element_size) == "byte" {
                     writeln!(f, "\tcopy(at[2:], args.{field})")?;
                     format!("2+len(args.{field})")
                 } else {
+                    // Each element in its own slot, written the way a
+                    // fixed argument of the type is.
+                    let element = crate::clientgen::vec_element_type(arg).unwrap_or("");
+                    let slot = if element_size == 1 {
+                        String::from("at[2+index:]")
+                    } else {
+                        format!("at[2+index*{element_size}:]")
+                    };
+                    let write = format!(
+                        "{}",
+                        crate::clientgen::Rendered(|f: &mut fmt::Formatter<'_>| write_arg_encode(
+                            f,
+                            element,
+                            "element",
+                            "slot",
+                            0,
+                            element_size as usize,
+                        ))
+                    );
                     writeln!(f, "\tfor index, element := range args.{field} {{")?;
-                    writeln!(f, "\t\tcopy(at[2+index*{element_size}:], element[:])")?;
+                    writeln!(f, "\t\tslot := {slot}")?;
+                    for line in write.lines() {
+                        writeln!(f, "\t{line}")?;
+                    }
                     writeln!(f, "\t}}")?;
-                    format!("2+len(args.{field})*{element_size}")
+                    if element_size == 1 {
+                        format!("2+len(args.{field})")
+                    } else {
+                        format!("2+len(args.{field})*{element_size}")
+                    }
                 }
             }
             ArgEncoding::Rest => {
@@ -611,6 +638,24 @@ fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) ->
         }
     }
     Ok(())
+}
+
+/// The Go type of one element of a vector argument: the type a fixed
+/// argument of the kind has when the manifest spells the element, `byte`
+/// for any other one-byte element, and the element's encoded bytes for the
+/// rest.
+fn vec_element_go_type(arg: &crate::ArgDescriptor, element_size: u16) -> String {
+    match crate::clientgen::vec_element_type(arg) {
+        Some(element) => go_type(&FieldDescriptor {
+            name: arg.name,
+            canonical_type: element,
+            size: element_size,
+            offset: 0,
+            intent: crate::FieldIntent::Custom,
+        }),
+        None if element_size == 1 => "byte".into(),
+        None => format!("[{element_size}]byte"),
+    }
 }
 
 fn go_type(field: &FieldDescriptor) -> String {
@@ -750,7 +795,8 @@ mod tests {
             },
             ArgDescriptor {
                 name: "marks",
-                canonical_type: "HopperVec<u64,4>",
+                // An element of the program's own: its encoded bytes.
+                canonical_type: "HopperVec<Mark,4>",
                 size: 34,
                 encoding: crate::ArgEncoding::BoundedVec {
                     max_len: 4,
@@ -815,7 +861,7 @@ mod tests {
             "{out}"
         );
         assert!(
-            out.contains("\t\tcopy(at[2+index*8:], element[:])\n"),
+            out.contains("\t\tslot := at[2+index*8:]\n\t\tcopy(slot[0:8], element[:])\n"),
             "{out}"
         );
         // The last argument moves no cursor.
@@ -826,6 +872,79 @@ mod tests {
             "{out}"
         );
         assert!(!out.contains("require the Rust"), "{out}");
+    }
+
+    /// A vector whose element the manifest spells is a slice of the type a
+    /// fixed argument of the kind has, each element written in its own
+    /// slot. Bytes stay a byte slice, and a 16-byte integer and the
+    /// program's own element stay arrays of bytes.
+    #[test]
+    fn vector_elements_are_typed() {
+        let mut m = manifest();
+        m.instructions = &crate::clientgen::VECTOR_INSTRUCTIONS;
+        let out = GoClientGen(&m).to_string();
+        assert!(
+            out.contains(
+                "type TallyArgs struct {\n\
+                 \tWeights []uint64\n\
+                 \tDeltas []int32\n\
+                 \tFlags []bool\n\
+                 \tMembers []Pubkey\n\
+                 \tTotals [][16]byte\n\
+                 \tSteps []uint16\n\
+                 \tNudges []int8\n\
+                 \tRoute []byte\n\
+                 \tOrders [][10]byte\n}\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "\tdata := make([]byte, 19 + len(args.Weights)*8 + len(args.Deltas)*4 + \
+                 len(args.Flags) + len(args.Members)*32 + len(args.Totals)*16 + \
+                 len(args.Steps)*2 + len(args.Nudges) + len(args.Route) + len(args.Orders)*10)\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "\tfor index, element := range args.Weights {\n\
+                 \t\tslot := at[2+index*8:]\n\
+                 \t\tbinary.LittleEndian.PutUint64(slot[0:8], element)\n\t}\n\
+                 \tat = at[2+len(args.Weights)*8:]\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("\t\tbinary.LittleEndian.PutUint32(slot[0:4], uint32(element))\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "\tfor index, element := range args.Flags {\n\
+                 \t\tslot := at[2+index:]\n\
+                 \t\tif element {\n\t\t\tslot[0] = 1\n\t\t}\n\t}\n\
+                 \tat = at[2+len(args.Flags):]\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "\tfor index, element := range args.Members {\n\
+                 \t\tslot := at[2+index*32:]\n\
+                 \t\tcopy(slot[0:32], element[:])\n\t}\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "\tfor index, element := range args.Nudges {\n\
+                 \t\tslot := at[2+index:]\n\
+                 \t\tslot[0] = byte(element)\n\t}\n"
+            ),
+            "{out}"
+        );
+        assert!(out.contains("\tcopy(at[2:], args.Route)\n"), "{out}");
     }
 
     /// A trailing `&[u8]` is the rest of the data: a byte slice of any

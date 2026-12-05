@@ -99,6 +99,39 @@ mod batches {
             Err(ProgramError::Custom(7003))
         }
     }
+
+    /// Vectors that spell their element. Every generated client takes the
+    /// element's own type for these, and the bytes it sends are the ones
+    /// this handler reads. One call carries every kind of element, so a
+    /// client check compares one byte string.
+    #[allow(clippy::too_many_arguments)]
+    #[instruction(4)]
+    pub fn tally(
+        _ctx: Ctx<Authorized>,
+        weights: BoundedVec<u64, 3>,
+        deltas: BoundedVec<i32, 3>,
+        flags: BoundedVec<bool, 3>,
+        members: BoundedVec<Address, 2>,
+        totals: BoundedVec<u128, 2>,
+        steps: BoundedSlice<'_, WireU16, 4>,
+        nudges: BoundedSlice<'_, i8, 4>,
+    ) -> ProgramResult {
+        let steps = steps.as_slice();
+        if weights.as_slice() == [1, u64::MAX]
+            && deltas.as_slice() == [-2, i32::MAX]
+            && flags.as_slice() == [true, false, true]
+            && members.as_slice() == [Address::new([8; 32]), Address::new([9; 32])]
+            && totals.as_slice() == [1u128 << 100]
+            && steps.len() == 2
+            && steps[0].get() == 513
+            && steps[1].get() == 7
+            && nudges.as_slice() == [-1, 127]
+        {
+            Ok(())
+        } else {
+            Err(ProgramError::Custom(7004))
+        }
+    }
 }
 
 hopper::program_manifest! { program = batches }
@@ -109,6 +142,28 @@ fn payload() -> std::vec::Vec<u8> {
     input.extend_from_slice(&[1, 7]);
     input.extend_from_slice(&99u64.to_le_bytes());
     input.extend_from_slice(&513u16.to_le_bytes());
+    input
+}
+
+/// The data of one `tally` call: what a client sends for the values the
+/// handler checks. `scripts/test-borrowed-slice-clients.py` requires these
+/// bytes from each generated client.
+fn tally_payload() -> std::vec::Vec<u8> {
+    let mut input = vec![4];
+    input.extend_from_slice(&[2, 0]);
+    input.extend_from_slice(&1u64.to_le_bytes());
+    input.extend_from_slice(&u64::MAX.to_le_bytes());
+    input.extend_from_slice(&[2, 0]);
+    input.extend_from_slice(&(-2i32).to_le_bytes());
+    input.extend_from_slice(&i32::MAX.to_le_bytes());
+    input.extend_from_slice(&[3, 0, 1, 0, 1]);
+    input.extend_from_slice(&[2, 0]);
+    input.extend_from_slice(&[8; 32]);
+    input.extend_from_slice(&[9; 32]);
+    input.extend_from_slice(&[1, 0]);
+    input.extend_from_slice(&(1u128 << 100).to_le_bytes());
+    input.extend_from_slice(&[2, 0, 1, 2, 7, 0]);
+    input.extend_from_slice(&[2, 0, 255, 127]);
     input
 }
 
@@ -232,6 +287,44 @@ fn sequence_metadata_follows_aliases_and_clients_keep_variable_width() {
     assert!(ts.contains("value.length !== 10"));
     assert!(ts.contains("bytes: Uint8Array"));
     assert!(rust.contains("orders: Vec<[u8; 10]>"));
+    // A vector that spells its element is typed in every client. An alias
+    // (`Orders`, `Quantities`) hides the element, so those stay bytes.
+    assert_eq!(
+        args("tally")
+            .iter()
+            .map(|arg| arg.canonical_type)
+            .collect::<std::vec::Vec<_>>(),
+        [
+            "BoundedVec<u64,3>",
+            "BoundedVec<i32,3>",
+            "BoundedVec<bool,3>",
+            "BoundedVec<Address,2>",
+            "BoundedVec<u128,2>",
+            "BoundedSlice<'_,WireU16,4>",
+            "BoundedSlice<'_,i8,4>"
+        ]
+    );
+    assert!(ts.contains(
+        "  weights: readonly bigint[];\n  deltas: readonly number[];\n  flags: readonly boolean[];\n  members: readonly PublicKey[];\n  totals: readonly bigint[];\n  steps: readonly number[];\n  nudges: readonly number[];\n"
+    ));
+    assert!(rust.contains(
+        "    pub weights: Vec<u64>,\n    pub deltas: Vec<i32>,\n    pub flags: Vec<bool>,\n    pub members: Vec<Pubkey>,\n    pub totals: Vec<u128>,\n    pub steps: Vec<u16>,\n    pub nudges: Vec<i8>,\n"
+    ));
+    assert!(rust.contains("    pub quantities: Vec<[u8; 2]>,\n"));
+    assert!(python.contains(
+        "def build_tally(weights: list[int], deltas: list[int], flags: list[bool], members: list[bytes], totals: list[int], steps: list[int], nudges: list[int]) -> bytes:"
+    ));
+    assert!(go.contains(
+        "\tWeights []uint64\n\tDeltas []int32\n\tFlags []bool\n\tMembers []Pubkey\n\tTotals [][16]byte\n\tSteps []uint16\n\tNudges []int8\n"
+    ));
+    assert!(c.contains("    const uint64_t *weights; /* weights_count elements, at most 3 */\n"));
+    assert!(
+        c.contains("    const HopperPubkey *members; /* members_count elements, at most 2 */\n")
+    );
+    assert!(c.contains("    const int8_t *nudges; /* nudges_count elements, at most 4 */\n"));
+    assert!(kotlin.contains(
+        "    val weights: List<ULong>,\n    val deltas: List<Int>,\n    val flags: List<Boolean>,\n    val members: List<PublicKey>,\n    val totals: List<ByteArray>,\n    val steps: List<UShort>,\n    val nudges: ByteArray\n"
+    ));
     assert!(rust.contains("Result<Instruction, ClientError>"));
     assert!(rust.contains("offset != data.len()"));
     let aliases = args("aliases");
@@ -355,6 +448,51 @@ fn the_rest_of_the_data_reaches_the_handler() {
     );
     // The fixed argument before it still has to be whole.
     assert_eq!(run(&[3, 1]), Err(ProgramError::InvalidInstructionData));
+}
+
+/// The handler reads each element as its type from the bytes a client
+/// sends for it, and refuses the same bytes cut short, a boolean that is
+/// neither 0 nor 1 and a count past its bound.
+#[test]
+fn spelled_vector_elements_reach_the_handler() {
+    let program = Address::new([9; 32]);
+    let signer = AccountFixture::new(Address::new([8; 32]), Address::new([0; 32]), 1, 0).signer();
+    fn drive<'info>(
+        id: &'info Address,
+        accounts: &'info [AccountView<'info>],
+        data: &'info [u8],
+    ) -> ProgramResult {
+        batches::process_instruction(&mut Context::new(id, accounts, data))
+    }
+    let run = |data: &[u8]| {
+        HopperSvm::new()
+            .process_instruction(program, data, std::slice::from_ref(&signer), drive)
+            .program_result
+    };
+    let valid = tally_payload();
+    assert_eq!(valid.len(), 128);
+    assert_eq!(run(&valid), Ok(()));
+    for end in 0..valid.len() {
+        assert_eq!(
+            run(&valid[..end]),
+            Err(ProgramError::InvalidInstructionData)
+        );
+    }
+    // The flags start at byte 31: the tag, 18 bytes of weights, 10 of
+    // deltas and their own count.
+    assert_eq!(valid[29..34], [3, 0, 1, 0, 1]);
+    let mut flag = valid.clone();
+    flag[32] = 2;
+    assert_eq!(run(&flag), Err(ProgramError::InvalidInstructionData));
+    // Another value is the handler's to refuse.
+    let mut weight = valid.clone();
+    weight[3] = 2;
+    assert_eq!(run(&weight), Err(ProgramError::Custom(7004)));
+    // Four weights where three is the bound.
+    let mut crowded = vec![4, 4, 0];
+    crowded.extend_from_slice(&[0; 32]);
+    crowded.extend_from_slice(&valid[19..]);
+    assert_eq!(run(&crowded), Err(ProgramError::InvalidInstructionData));
 }
 
 #[test]

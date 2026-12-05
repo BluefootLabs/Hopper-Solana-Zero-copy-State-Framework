@@ -739,12 +739,8 @@ fn write_instruction_builder(
                             format!("Option<{}>", rust_field_type(value, arg.size as usize - 1)),
                         None => rust_field_type(arg.canonical_type, arg.size as usize),
                     },
-                    // One-byte elements are a byte string.
-                    ArgEncoding::BoundedVec {
-                        element_size: 1, ..
-                    } => "Vec<u8>".into(),
                     ArgEncoding::BoundedVec { element_size, .. } =>
-                        format!("Vec<[u8; {}]>", element_size),
+                        format!("Vec<{}>", vec_element_field_type(arg, element_size)),
                     ArgEncoding::BoundedString { .. } => "String".into(),
                     // The rest of the data, as many bytes as there are.
                     ArgEncoding::Rest => "Vec<u8>".into(),
@@ -1094,9 +1090,24 @@ fn write_prefix_check(f: &mut fmt::Formatter<'_>, upper: &str) -> fmt::Result {
     writeln!(f, "    }}")
 }
 
+/// The Rust type of one element of a vector argument.
+///
+/// An element the manifest spells as a primitive or an address is that
+/// type, the one a fixed argument of the kind has. Any other one-byte
+/// element is a `u8`, so the vector is a byte string, and a wider one is
+/// its encoded bytes: the descriptor carries no schema for an element that
+/// is the program's own type.
+fn vec_element_field_type(arg: &crate::ArgDescriptor, element_size: u16) -> String {
+    match crate::clientgen::vec_element_type(arg) {
+        Some(element) => rust_field_type(element, element_size as usize),
+        None if element_size == 1 => "u8".into(),
+        None => format!("[u8; {element_size}]"),
+    }
+}
+
 /// Variable-width instructions use fallible builders and a checked cursor.
-/// Sequence elements stay explicit wire byte arrays: the descriptor does not
-/// carry a recursive element schema, so inventing a nested encoder is unsafe.
+/// A vector's elements are typed where [`vec_element_field_type`] finds a
+/// type for them and stay explicit wire byte arrays where it does not.
 fn write_dynamic_instruction_data_codec(
     f: &mut fmt::Formatter<'_>,
     ix: &InstructionDescriptor,
@@ -1134,13 +1145,30 @@ fn write_dynamic_instruction_data_codec(
                     f,
                     "    data.extend_from_slice(&(args.{name}.len() as u16).to_le_bytes());"
                 )?;
-                if element_size == 1 {
-                    writeln!(f, "    data.extend_from_slice(&args.{name});")?;
-                } else {
-                    writeln!(
+                match crate::clientgen::vec_element_type(arg) {
+                    // Each value the way a fixed argument of the type is
+                    // written. Bytes need no loop.
+                    Some(element) if element != "u8" => {
+                        let field = format!("args.{name}");
+                        let write = format!(
+                            "{}",
+                            crate::clientgen::Rendered(|f: &mut fmt::Formatter<'_>| {
+                                write_arg_encode(f, element, &name)
+                            })
+                        );
+                        writeln!(f, "    for value in {field}.iter().copied() {{")?;
+                        for line in write.lines() {
+                            writeln!(f, "    {}", line.replace(field.as_str(), "value"))?;
+                        }
+                        writeln!(f, "    }}")?;
+                    }
+                    _ if element_size == 1 => {
+                        writeln!(f, "    data.extend_from_slice(&args.{name});")?;
+                    }
+                    _ => writeln!(
                         f,
                         "    for value in &args.{name} {{ data.extend_from_slice(value); }}"
-                    )?;
+                    )?,
                 }
             }
             ArgEncoding::BoundedString { .. } => {
@@ -1159,7 +1187,7 @@ fn write_dynamic_instruction_data_codec(
     writeln!(f, "    Ok(data)\n}}\n")?;
     writeln!(
         f,
-        "/// Decode the complete instruction; sequence elements remain wire bytes."
+        "/// Decode the complete instruction. An element with no type of its own stays wire bytes."
     )?;
     writeln!(
         f,
@@ -1208,6 +1236,26 @@ fn write_dynamic_instruction_data_codec(
                     writeln!(f, "        core::str::from_utf8(bytes).map_err(|_| ClientError::InvalidInstructionData)?.to_owned()")?;
                 } else if stride == 0 {
                     writeln!(f, "        vec![[0u8; 0]; count]")?;
+                } else if let Some(element) =
+                    crate::clientgen::vec_element_type(arg).filter(|element| *element != "u8")
+                {
+                    // One chunk an element, read the way a fixed argument
+                    // of the type is.
+                    writeln!(f, "        let mut values = Vec::with_capacity(count);")?;
+                    writeln!(f, "        for data in bytes.chunks_exact({stride}) {{")?;
+                    writeln!(f, "            values.push({{")?;
+                    let read = format!(
+                        "{}",
+                        crate::clientgen::Rendered(|f: &mut fmt::Formatter<'_>| {
+                            write_field_decode(f, element, 0, stride as usize)
+                        })
+                    );
+                    for line in read.lines() {
+                        writeln!(f, "        {line}")?;
+                    }
+                    writeln!(f, "            }});")?;
+                    writeln!(f, "        }}")?;
+                    writeln!(f, "        values")?;
                 } else if stride == 1 {
                     writeln!(f, "        bytes.to_vec()")?;
                 } else {
@@ -1534,6 +1582,99 @@ mod tests {
         assert!(!out.contains("args.memo.len() >"), "{out}");
         // The old output: a fixed argument of no bytes.
         assert!(!out.contains("[u8; 0]"), "{out}");
+    }
+
+    /// A vector whose element the manifest spells is a `Vec` of that type,
+    /// written and read one value at a time the way a fixed argument of the
+    /// type is. Bytes stay a `Vec<u8>` and the program's own element stays
+    /// its encoded bytes.
+    #[test]
+    fn vector_elements_are_typed() {
+        let mut m = test_manifest();
+        m.instructions = &crate::clientgen::VECTOR_INSTRUCTIONS;
+        let out = RsClientGen(&m).to_string();
+        assert!(
+            out.contains(
+                "pub struct TallyArgs {\n    \
+                 pub weights: Vec<u64>,\n    \
+                 pub deltas: Vec<i32>,\n    \
+                 pub flags: Vec<bool>,\n    \
+                 pub members: Vec<Pubkey>,\n    \
+                 pub totals: Vec<u128>,\n    \
+                 pub steps: Vec<u16>,\n    \
+                 pub nudges: Vec<i8>,\n    \
+                 pub route: Vec<u8>,\n    \
+                 pub orders: Vec<[u8; 10]>,\n}\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    for value in args.weights.iter().copied() {\n        \
+                 data.extend_from_slice(&value.to_le_bytes());\n    }\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    for value in args.flags.iter().copied() {\n        \
+                 data.push(if value { 1 } else { 0 });\n    }\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    for value in args.members.iter().copied() {\n        \
+                 data.extend_from_slice(value.as_ref());\n    }\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    for value in args.nudges.iter().copied() {\n        \
+                 data.push(value as u8);\n    }\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "            values.push({\n                data[0] as i8\n            });\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("    data.extend_from_slice(&args.route);\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("    for value in &args.orders { data.extend_from_slice(value); }\n"),
+            "{out}"
+        );
+        // Decoding: one chunk an element.
+        assert!(
+            out.contains(
+                "        for data in bytes.chunks_exact(8) {\n            values.push({\n                \
+                 let mut buf = [0u8; 8];\n                \
+                 buf.copy_from_slice(&data[0..8]);\n                \
+                 u64::from_le_bytes(buf)\n            });\n        }\n        values\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "        for data in bytes.chunks_exact(2) {\n            values.push({\n                \
+                 u16::from_le_bytes([data[0], data[1]])\n            });\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("        for data in bytes.chunks_exact(32) {\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("            let mut value = [0u8; 10]; value.copy_from_slice(chunk); values.push(value);\n"),
+            "{out}"
+        );
     }
 
     /// An optional argument is an `Option` in the generated arguments and

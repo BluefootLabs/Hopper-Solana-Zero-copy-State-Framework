@@ -86,6 +86,36 @@ fn bounded_vec_element_type(canonical: &str) -> Option<&str> {
     None
 }
 
+/// The primitive a vector argument's elements are, named as
+/// [`canonical_wire_type`] names it, when the manifest spells one and its
+/// width is the element size the encoding declares.
+///
+/// A client then takes each element as the type it gives a fixed argument
+/// of that kind: an integer, a boolean, an address. `None` is every other
+/// element: a type alias hides the spelling, and an element may be a type
+/// of the program's own. Those stay the element's encoded bytes.
+pub(crate) fn vec_element_type(arg: &ArgDescriptor) -> Option<&'static str> {
+    let ArgEncoding::BoundedVec { element_size, .. } = arg.encoding else {
+        return None;
+    };
+    let (name, width) = match canonical_wire_type(bounded_vec_element_type(arg.canonical_type)?) {
+        "u8" => ("u8", 1),
+        "i8" => ("i8", 1),
+        "bool" => ("bool", 1),
+        "u16" => ("u16", 2),
+        "i16" => ("i16", 2),
+        "u32" => ("u32", 4),
+        "i32" => ("i32", 4),
+        "u64" => ("u64", 8),
+        "i64" => ("i64", 8),
+        "u128" => ("u128", 16),
+        "i128" => ("i128", 16),
+        "Pubkey" => ("Pubkey", 32),
+        _ => return None,
+    };
+    (width == element_size).then_some(name)
+}
+
 /// Two instructions that end in a `&[u8]`, for every generator's tests: one
 /// that is only the rest of the data, and one with a fixed argument and a
 /// string before it.
@@ -146,6 +176,60 @@ pub(crate) static REST_INSTRUCTIONS: [InstructionDescriptor; 2] = {
         instruction("note", 3, &[3], &NOTE),
         instruction("label", 7, &[7], &LABEL),
     ]
+};
+
+/// One instruction of nothing but vectors, for every generator's tests.
+/// Seven spell an element a client has a type for: a 64-bit integer, a
+/// signed one, booleans, addresses, a 16-byte integer, a wire integer in a
+/// borrowed slice and signed bytes. Then bytes, and an element that is the
+/// program's own.
+#[cfg(test)]
+pub(crate) static VECTOR_INSTRUCTIONS: [InstructionDescriptor; 1] = {
+    const fn vector(
+        name: &'static str,
+        canonical_type: &'static str,
+        max_len: u16,
+        element_size: u16,
+    ) -> ArgDescriptor {
+        ArgDescriptor {
+            name,
+            canonical_type,
+            size: 2 + max_len * element_size,
+            encoding: ArgEncoding::BoundedVec {
+                max_len,
+                element_size,
+            },
+        }
+    }
+    static TALLY: [ArgDescriptor; 9] = [
+        vector("weights", "HopperVec<u64,3>", 3, 8),
+        vector("deltas", "BoundedVec<i32,3>", 3, 4),
+        vector("flags", "HopperVec<bool,3>", 3, 1),
+        vector("members", "HopperVec<Address,2>", 2, 32),
+        vector("totals", "HopperVec<u128,2>", 2, 16),
+        vector("steps", "BoundedSlice<'_,WireU16,4>", 4, 2),
+        vector("nudges", "BoundedSlice<'_,i8,4>", 4, 1),
+        vector("route", "HopperVec<u8,8>", 8, 1),
+        vector("orders", "HopperVec<Order,2>", 2, 10),
+    ];
+    [InstructionDescriptor {
+        returns: None,
+        name: "tally",
+        tag: 5,
+        discriminator: &[5],
+        args: &TALLY,
+        accounts: &[],
+        remaining_accounts: None,
+        capabilities: &[],
+        policy_pack: "",
+        receipt_expected: false,
+        strict_writes: false,
+        write_ranges: &[],
+        parametric_write_ranges: &[],
+        mutation_complete: false,
+        lamport_accounts: &[],
+        cu_estimate: 0,
+    }]
 };
 
 /// The value type of an `Option<T>` instruction argument, when `arg` is one.
@@ -2411,6 +2495,15 @@ fn write_kt_encode_expr(
     }
 }
 
+/// The element of a vector argument that Kotlin takes as a list of values:
+/// `List<ULong>`, `List<Boolean>`, `List<PublicKey>`. One-byte integers stay
+/// a `ByteArray`, which is what an array of them is in Kotlin, and an
+/// element with no Kotlin type of its own stays its encoded bytes.
+fn kt_vec_element(arg: &ArgDescriptor) -> Option<&'static str> {
+    vec_element_type(arg)
+        .filter(|element| !matches!(kt_type(element), "ByteArray" | "UByte" | "Byte"))
+}
+
 /// One fixed-size argument, optional or not. `at` is where it starts and
 /// `value_at` the byte after an optional's tag.
 fn write_kt_fixed_arg(
@@ -2486,6 +2579,11 @@ fn write_kt_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor)
                     sized.push_str(&alloc::format!(" + args.{name}.size"));
                     continue;
                 }
+                if kt_vec_element(arg).is_some() {
+                    // A list of values: each one is its type's width.
+                    sized.push_str(&alloc::format!(" + args.{name}.size * {element_size}"));
+                    continue;
+                }
                 writeln!(
                     f,
                     "    require(args.{name}.all {{ it.size == {element_size} }}) {{ \"every element of {} is {element_size} bytes\" }}",
@@ -2532,7 +2630,32 @@ fn write_kt_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor)
                     f,
                     "    ByteBuffer.wrap(data, offset, 2).order(ByteOrder.LITTLE_ENDIAN).putShort(args.{name}.size.toShort())"
                 )?;
-                if element_size == 1 {
+                if let Some(element) = kt_vec_element(arg) {
+                    // Each value where its index puts it, written the way
+                    // a fixed argument of the type is.
+                    let at = if element_size == 1 {
+                        alloc::string::String::from("offset + 2 + index")
+                    } else {
+                        alloc::format!("offset + 2 + index * {element_size}")
+                    };
+                    let field = alloc::format!("args.{name}");
+                    let write = alloc::format!(
+                        "{}",
+                        Rendered(|f: &mut fmt::Formatter<'_>| write_kt_encode_expr(
+                            f, element, arg.name, &at
+                        ))
+                    );
+                    writeln!(f, "    {field}.forEachIndexed {{ index, element ->")?;
+                    for line in write.lines() {
+                        writeln!(f, "    {}", line.replace(field.as_str(), "element"))?;
+                    }
+                    writeln!(f, "    }}")?;
+                    if element_size == 1 {
+                        alloc::format!("2 + args.{name}.size")
+                    } else {
+                        alloc::format!("2 + args.{name}.size * {element_size}")
+                    }
+                } else if element_size == 1 {
                     writeln!(f, "    args.{name}.copyInto(data, offset + 2)")?;
                     alloc::format!("2 + args.{name}.size")
                 } else {
@@ -2890,12 +3013,17 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                     write_kt_camel(f, arg.name)?;
                     match arg.encoding {
                         ArgEncoding::BoundedString { .. } => write!(f, ": String")?,
-                        // One-byte elements are a byte string. Wider ones
-                        // are a list, each element its encoded bytes.
-                        ArgEncoding::BoundedVec {
-                            element_size: 1, ..
-                        } => write!(f, ": ByteArray")?,
-                        ArgEncoding::BoundedVec { .. } => write!(f, ": List<ByteArray>")?,
+                        // A list of values when the manifest spells an
+                        // element Kotlin has a type for. Otherwise one-byte
+                        // elements are a byte string and wider ones a list,
+                        // each element its encoded bytes.
+                        ArgEncoding::BoundedVec { element_size, .. } => {
+                            match (kt_vec_element(arg), element_size) {
+                                (Some(element), _) => write!(f, ": List<{}>", kt_type(element))?,
+                                (None, 1) => write!(f, ": ByteArray")?,
+                                (None, _) => write!(f, ": List<ByteArray>")?,
+                            }
+                        }
                         // The rest of the data, as many bytes as there are.
                         ArgEncoding::Rest => write!(f, ": ByteArray")?,
                         ArgEncoding::Fixed => match option_value_type(arg) {
@@ -4357,7 +4485,8 @@ mod tests {
             },
             ArgDescriptor {
                 name: "marks",
-                canonical_type: "HopperVec<u64,4>",
+                // An element of the program's own: its encoded bytes.
+                canonical_type: "HopperVec<Mark,4>",
                 size: 34,
                 encoding: crate::ArgEncoding::BoundedVec {
                     max_len: 4,
@@ -4512,6 +4641,167 @@ mod tests {
             ),
             "{output}"
         );
+    }
+
+    /// A vector's element is typed when the manifest spells a primitive or
+    /// an address of the width the encoding declares, and only then.
+    #[test]
+    fn a_vector_element_is_typed_when_the_manifest_spells_it() {
+        let element = |canonical_type: &'static str, element_size: u16| {
+            vec_element_type(&ArgDescriptor {
+                name: "values",
+                canonical_type,
+                size: 2 + 4 * element_size,
+                encoding: ArgEncoding::BoundedVec {
+                    max_len: 4,
+                    element_size,
+                },
+            })
+        };
+        assert_eq!(element("HopperVec<u64,4>", 8), Some("u64"));
+        assert_eq!(element("BoundedVec<i128, 4>", 16), Some("i128"));
+        assert_eq!(element("HopperVec<Address,4>", 32), Some("Pubkey"));
+        assert_eq!(element("HopperVec<bool,4>", 1), Some("bool"));
+        assert_eq!(element("HopperVec<u8,4>", 1), Some("u8"));
+        // A borrowed slice has a lifetime first. A wire integer is its
+        // primitive.
+        assert_eq!(element("BoundedSlice<'_,WireU16,4>", 2), Some("u16"));
+        assert_eq!(element("BoundedSlice<'a, WireI64, 4>", 8), Some("i64"));
+        assert_eq!(element("BoundedSlice<'_,i8,4>", 1), Some("i8"));
+        // An alias hides the element, and a program's own type has none.
+        assert_eq!(element("Quantities", 2), None);
+        assert_eq!(element("Orders<'a>", 10), None);
+        assert_eq!(element("HopperVec<Order,4>", 10), None);
+        assert_eq!(element("HopperVec<[u8;8],4>", 8), None);
+        // A spelling that disagrees with the declared width is not trusted.
+        assert_eq!(element("HopperVec<u64,4>", 4), None);
+        // Only a vector has elements.
+        assert_eq!(
+            vec_element_type(&ArgDescriptor {
+                name: "amount",
+                canonical_type: "u64",
+                size: 8,
+                encoding: ArgEncoding::Fixed,
+            }),
+            None
+        );
+    }
+
+    /// Kotlin takes a list of values for an element it has a type for, and
+    /// writes each the way a fixed argument of the type is written. Bytes,
+    /// signed or not, are a `ByteArray`. A 16-byte integer and the program's
+    /// own element stay lists of bytes.
+    #[test]
+    fn kt_vector_elements_are_typed() {
+        let mut m = test_manifest();
+        m.instructions = &VECTOR_INSTRUCTIONS;
+        let output = KtInstructions(&m).to_string();
+        assert!(
+            output.contains(
+                "data class TallyArgs(\n    \
+                 val weights: List<ULong>,\n    \
+                 val deltas: List<Int>,\n    \
+                 val flags: List<Boolean>,\n    \
+                 val members: List<PublicKey>,\n    \
+                 val totals: List<ByteArray>,\n    \
+                 val steps: List<UShort>,\n    \
+                 val nudges: ByteArray,\n    \
+                 val route: ByteArray,\n    \
+                 val orders: List<ByteArray>\n)"
+            ),
+            "{output}"
+        );
+        // A value has its type's width: only the bytes forms are measured.
+        assert!(!output.contains("args.weights.all"), "{output}");
+        assert!(!output.contains("args.flags.all"), "{output}");
+        assert!(
+            output.contains("    require(args.totals.all { it.size == 16 })"),
+            "{output}"
+        );
+        assert!(
+            output.contains("    require(args.orders.all { it.size == 10 })"),
+            "{output}"
+        );
+        assert!(
+            output.contains(
+                "    val data = ByteArray(19 + args.weights.size * 8 + args.deltas.size * 4 + \
+                 args.flags.size + args.members.size * 32 + args.totals.size * 16 + \
+                 args.steps.size * 2 + args.nudges.size + args.route.size + args.orders.size * 10)\n"
+            ),
+            "{output}"
+        );
+        assert!(
+            output.contains(
+                "    args.weights.forEachIndexed { index, element ->\n        \
+                 ByteBuffer.wrap(data, offset + 2 + index * 8, 8).order(ByteOrder.LITTLE_ENDIAN).putLong(element.toLong())\n    \
+                 }\n    offset += 2 + args.weights.size * 8\n"
+            ),
+            "{output}"
+        );
+        assert!(
+            output.contains(
+                "    args.deltas.forEachIndexed { index, element ->\n        \
+                 ByteBuffer.wrap(data, offset + 2 + index * 4, 4).order(ByteOrder.LITTLE_ENDIAN).putInt(element)\n"
+            ),
+            "{output}"
+        );
+        assert!(
+            output.contains(
+                "    args.flags.forEachIndexed { index, element ->\n        \
+                 data[offset + 2 + index] = if (element) 1.toByte() else 0.toByte()\n"
+            ),
+            "{output}"
+        );
+        assert!(
+            output.contains(
+                "    args.members.forEachIndexed { index, element ->\n        \
+                 element.bytes().copyInto(data, offset + 2 + index * 32)\n"
+            ),
+            "{output}"
+        );
+        assert!(
+            output.contains(
+                "    args.steps.forEachIndexed { index, element ->\n        \
+                 ByteBuffer.wrap(data, offset + 2 + index * 2, 2).order(ByteOrder.LITTLE_ENDIAN).putShort(element.toShort())\n"
+            ),
+            "{output}"
+        );
+        assert!(
+            output.contains(
+                "    args.totals.forEachIndexed { index, element -> element.copyInto(data, offset + 2 + index * 16) }\n"
+            ),
+            "{output}"
+        );
+        assert!(
+            output.contains("    args.route.copyInto(data, offset + 2)\n"),
+            "{output}"
+        );
+        assert!(
+            output.contains("    args.nudges.copyInto(data, offset + 2)\n"),
+            "{output}"
+        );
+    }
+
+    /// TypeScript typed a spelled element before the other clients did. The
+    /// same instruction, so the six agree on what each vector takes.
+    #[test]
+    fn ts_vector_elements_are_typed() {
+        let mut m = test_manifest();
+        m.instructions = &VECTOR_INSTRUCTIONS;
+        let output = TsInstructions(&m).to_string();
+        for line in [
+            "  weights: readonly bigint[];",
+            "  deltas: readonly number[];",
+            "  flags: readonly boolean[];",
+            "  members: readonly PublicKey[];",
+            "  totals: readonly bigint[];",
+            "  steps: readonly number[];",
+            "  nudges: readonly number[];",
+            "  route: Uint8Array;",
+            "  orders: readonly Uint8Array[];",
+        ] {
+            assert!(output.contains(line), "{line}\n{output}");
+        }
     }
 
     /// Hopper's wire integers and addresses are typed, not raw bytes.
