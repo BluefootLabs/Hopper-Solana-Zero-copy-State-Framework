@@ -50,7 +50,18 @@ impl<'a> fmt::Display for CClientGen<'a> {
         writeln!(f, "    HOPPER_CLIENT_TAG_MISMATCH = 3,")?;
         writeln!(f, "    HOPPER_CLIENT_UNSUPPORTED_ENCODING = 4,")?;
         writeln!(f, "    HOPPER_CLIENT_ARGUMENT_TOO_LONG = 5,")?;
-        writeln!(f, "    HOPPER_CLIENT_INVALID_UTF8 = 6")?;
+        // Only a program with account groups can be handed a wrong number
+        // of them, so every other header keeps the codes it had.
+        if prog
+            .instructions
+            .iter()
+            .any(|ix| !ix.typed_groups().is_empty())
+        {
+            writeln!(f, "    HOPPER_CLIENT_INVALID_UTF8 = 6,")?;
+            writeln!(f, "    HOPPER_CLIENT_ACCOUNT_COUNT = 7")?;
+        } else {
+            writeln!(f, "    HOPPER_CLIENT_INVALID_UTF8 = 6")?;
+        }
         writeln!(f, "}} HopperClientError;")?;
         writeln!(f)?;
         write_helpers(f)?;
@@ -59,7 +70,7 @@ impl<'a> fmt::Display for CClientGen<'a> {
             write_layout(f, layout)?;
         }
         for ix in prog.instructions.iter() {
-            write_instruction(f, ix)?;
+            write_instruction(f, prog, ix)?;
         }
         for event in prog.events.iter() {
             write_event(f, event)?;
@@ -237,11 +248,29 @@ fn write_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest) -> fmt::Res
     Ok(())
 }
 
-fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fmt::Result {
+/// `HopperTitleKeys`: the struct that holds one group's addresses.
+fn group_keys_name(
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+    group: &crate::AccountGroupDescriptor,
+) -> String {
+    let (first, second) = crate::clientgen::group_keys_name_parts(prog, ix, group);
+    format!("Hopper{}{}Keys", pascal_case(first), pascal_case(second))
+}
+
+fn write_instruction(
+    f: &mut fmt::Formatter<'_>,
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+) -> fmt::Result {
     let snake = snake_case(ix.name);
     let upper = upper_snake_case(ix.name);
     let pascal = pascal_case(ix.name);
     let data_len = crate::clientgen::instruction_data_size(ix);
+    // The account groups a caller passes by name, and the remaining
+    // accounts left for it to append.
+    let groups = ix.typed_groups();
+    let free = ix.free_remaining();
 
     writeln!(f, "#define HOPPER_{}_DISC {}u", upper, ix.tag)?;
     if let Some(rest) = ix.args.iter().find(|arg| arg.encoding == ArgEncoding::Rest) {
@@ -258,6 +287,26 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
         upper,
         ix.accounts.len()
     )?;
+    if let Some(remaining) = ix.remaining_accounts {
+        writeln!(
+            f,
+            "/* The most accounts one call carries: its own and up to {} after them. */",
+            remaining.max
+        )?;
+        writeln!(
+            f,
+            "#define HOPPER_{}_ACCOUNT_ROOM {}u",
+            upper,
+            ix.accounts.len() + remaining.max as usize
+        )?;
+    }
+    if let Some(free) = free {
+        writeln!(
+            f,
+            "/* How many of those the caller appends itself, after what the metas function writes. */"
+        )?;
+        writeln!(f, "#define HOPPER_{}_REMAINING_MAX {}u", upper, free)?;
+    }
     writeln!(f)?;
 
     if !ix.args.is_empty() {
@@ -350,14 +399,88 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
             writeln!(f, " (derive host-side) */")?;
         }
     }
+    // The keys of each account group, written once for a group several
+    // instructions take.
+    for group in groups {
+        if !crate::clientgen::group_keys_are_new(prog, ix, group) {
+            continue;
+        }
+        writeln!(
+            f,
+            "/* The accounts of one group of `{}`, in the order the program takes them. */",
+            if group.group.is_empty() {
+                group.name
+            } else {
+                group.group
+            }
+        )?;
+        writeln!(f, "typedef struct {{")?;
+        for account in group.accounts {
+            writeln!(f, "    HopperPubkey {};", snake_case(account.name))?;
+        }
+        writeln!(f, "}} {};", group_keys_name(prog, ix, group))?;
+        writeln!(f)?;
+    }
+    // C has no empty struct and no array of no elements. An instruction
+    // with no accounts of its own and no groups gets one member nobody
+    // reads, and its metas function a plain pointer.
+    let bare = ix.accounts.is_empty() && groups.is_empty();
     writeln!(f, "typedef struct {{")?;
     for account in ix.accounts.iter() {
         writeln!(f, "    HopperPubkey {};", snake_case(account.name))?;
     }
+    if bare {
+        writeln!(
+            f,
+            "    uint8_t no_accounts; /* the instruction has none of its own */"
+        )?;
+    }
+    for group in groups {
+        let keys = group_keys_name(prog, ix, group);
+        let field = snake_case(group.name);
+        if group.min == group.max {
+            writeln!(f, "    {keys} {field}[{}];", group.max)?;
+        } else {
+            writeln!(
+                f,
+                "    const {keys} *{field}; /* {field}_count groups, {} to {} */",
+                group.min, group.max
+            )?;
+            writeln!(f, "    size_t {field}_count;")?;
+        }
+    }
     writeln!(f, "}} Hopper{}Accounts;", pascal)?;
     writeln!(f)?;
 
-    writeln!(f, "static inline size_t hopper_{}_account_metas(const Hopper{}Accounts *accounts, HopperAccountMeta out[HOPPER_{}_ACCOUNT_COUNT]) {{", snake, pascal, upper)?;
+    if bare {
+        writeln!(f, "static inline size_t hopper_{}_account_metas(const Hopper{}Accounts *accounts, HopperAccountMeta *out) {{", snake, pascal)?;
+        writeln!(f, "    (void)accounts;")?;
+        writeln!(f, "    (void)out;")?;
+    } else if groups.is_empty() {
+        writeln!(f, "static inline size_t hopper_{}_account_metas(const Hopper{}Accounts *accounts, HopperAccountMeta out[HOPPER_{}_ACCOUNT_COUNT]) {{", snake, pascal, upper)?;
+    } else {
+        // How many accounts a call carries is the caller's choice, so the
+        // function says how many it wrote and refuses a count the program
+        // would refuse.
+        writeln!(f, "static inline HopperClientError hopper_{}_account_metas(const Hopper{}Accounts *accounts, HopperAccountMeta out[HOPPER_{}_ACCOUNT_ROOM], size_t *written) {{", snake, pascal, upper)?;
+        writeln!(f, "    size_t at = HOPPER_{}_ACCOUNT_COUNT;", upper)?;
+        for group in groups.iter().filter(|group| group.min != group.max) {
+            let field = snake_case(group.name);
+            if group.min > 0 {
+                writeln!(
+                    f,
+                    "    if (accounts->{field}_count < {}u || accounts->{field}_count > {}u) return HOPPER_CLIENT_ACCOUNT_COUNT;",
+                    group.min, group.max
+                )?;
+            } else {
+                writeln!(
+                    f,
+                    "    if (accounts->{field}_count > {}u) return HOPPER_CLIENT_ACCOUNT_COUNT;",
+                    group.max
+                )?;
+            }
+        }
+    }
     for (i, account) in ix.accounts.iter().enumerate() {
         writeln!(
             f,
@@ -374,7 +497,41 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
         )?;
         writeln!(f, "    out[{}].layout = \"{}\";", i, account.layout_ref)?;
     }
-    writeln!(f, "    return HOPPER_{}_ACCOUNT_COUNT;", upper)?;
+    if groups.is_empty() {
+        writeln!(f, "    return HOPPER_{}_ACCOUNT_COUNT;", upper)?;
+    } else {
+        // Groups in the order the context declares them, each account
+        // with the flags its group declares.
+        for group in groups {
+            let field = snake_case(group.name);
+            if group.min == group.max {
+                writeln!(f, "    for (size_t i = 0; i < {}u; i++) {{", group.max)?;
+            } else {
+                writeln!(
+                    f,
+                    "    for (size_t i = 0; i < accounts->{field}_count; i++) {{"
+                )?;
+            }
+            for account in group.accounts {
+                writeln!(
+                    f,
+                    "        out[at].pubkey = accounts->{field}[i].{};",
+                    snake_case(account.name)
+                )?;
+                writeln!(f, "        out[at].is_signer = {};", c_bool(account.signer))?;
+                writeln!(
+                    f,
+                    "        out[at].is_writable = {};",
+                    c_bool(account.writable)
+                )?;
+                writeln!(f, "        out[at].layout = \"\";")?;
+                writeln!(f, "        at++;")?;
+            }
+            writeln!(f, "    }}")?;
+        }
+        writeln!(f, "    *written = at;")?;
+        writeln!(f, "    return HOPPER_CLIENT_OK;")?;
+    }
     writeln!(f, "}}")?;
     writeln!(f)?;
 
@@ -1399,5 +1556,147 @@ mod tests {
             .contains("/* PDA vault: literal \"vault\", account authority (derive host-side) */"));
         // The account remains a caller-supplied struct field.
         assert!(out.contains("HopperPubkey vault;"));
+    }
+
+    #[test]
+    fn account_groups_are_fields_of_the_accounts() {
+        let mut m = manifest();
+        m.instructions = &crate::clientgen::GROUP_INSTRUCTIONS;
+        let out = CClientGen(&m).to_string();
+
+        assert!(
+            out.contains(
+                "    HOPPER_CLIENT_INVALID_UTF8 = 6,\n    HOPPER_CLIENT_ACCOUNT_COUNT = 7\n} HopperClientError;\n"
+            ),
+            "{out}"
+        );
+        // Room for the context's account and the twelve after it. The
+        // groups take all twelve, so the caller appends none.
+        assert!(
+            out.contains(
+                "#define HOPPER_PAY_TITLES_ACCOUNT_COUNT 1u\n/* The most accounts one call carries: its own and up to 12 after them. */\n#define HOPPER_PAY_TITLES_ACCOUNT_ROOM 13u\n\n"
+            ),
+            "{out}"
+        );
+        // One struct for a group two instructions take.
+        assert_eq!(out.matches("} HopperTitleKeys;").count(), 1, "{out}");
+        assert!(
+            out.contains(
+                "typedef struct {\n    HopperPubkey book;\n    HopperPubkey author_wallet;\n} HopperTitleKeys;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "typedef struct {\n    HopperPubkey press;\n    const HopperTitleKeys *titles; /* titles_count groups, 0 to 6 */\n    size_t titles_count;\n} HopperPayTitlesAccounts;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "static inline HopperClientError hopper_pay_titles_account_metas(const HopperPayTitlesAccounts *accounts, HopperAccountMeta out[HOPPER_PAY_TITLES_ACCOUNT_ROOM], size_t *written) {\n    size_t at = HOPPER_PAY_TITLES_ACCOUNT_COUNT;\n    if (accounts->titles_count > 6u) return HOPPER_CLIENT_ACCOUNT_COUNT;\n    out[0].pubkey = accounts->press;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    for (size_t i = 0; i < accounts->titles_count; i++) {\n        out[at].pubkey = accounts->titles[i].book;\n        out[at].is_signer = false;\n        out[at].is_writable = true;\n        out[at].layout = \"\";\n        at++;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("    *written = at;\n    return HOPPER_CLIENT_OK;\n}\n"),
+            "{out}"
+        );
+        // An exact count is an array, a range a pointer and a count, and
+        // four accounts are left for the caller to append.
+        assert!(
+            out.contains(
+                "#define HOPPER_SIGN_OFF_ACCOUNT_ROOM 13u\n/* How many of those the caller appends itself, after what the metas function writes. */\n#define HOPPER_SIGN_OFF_REMAINING_MAX 4u\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    HopperTitleKeys titles[3];\n    const HopperWitnessKeys *witnesses; /* witnesses_count groups, 1 to 2 */\n    size_t witnesses_count;\n} HopperSignOffAccounts;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    if (accounts->witnesses_count < 1u || accounts->witnesses_count > 2u) return HOPPER_CLIENT_ACCOUNT_COUNT;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    for (size_t i = 0; i < 3u; i++) {\n        out[at].pubkey = accounts->titles[i].book;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "        out[at].pubkey = accounts->witnesses[i].witness;\n        out[at].is_signer = true;\n        out[at].is_writable = false;\n"
+            ),
+            "{out}"
+        );
+        // Remaining accounts with no groups: the function is the one every
+        // instruction has, and the bounds say how many may follow.
+        assert!(
+            out.contains(
+                "#define HOPPER_ROUTE_ACCOUNT_ROOM 9u\n/* How many of those the caller appends itself, after what the metas function writes. */\n#define HOPPER_ROUTE_REMAINING_MAX 8u\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "static inline size_t hopper_route_account_metas(const HopperRouteAccounts *accounts, HopperAccountMeta out[HOPPER_ROUTE_ACCOUNT_COUNT]) {\n"
+            ),
+            "{out}"
+        );
+        // A name that cannot be the group's is where the group sits.
+        assert!(out.contains("} HopperReprintTitlesKeys;\n"), "{out}");
+        assert!(
+            out.contains("    HopperReprintProofsKeys proofs[1];\n"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn an_instruction_with_no_accounts_is_still_c() {
+        // `tally` has arguments and no accounts. An empty struct and an
+        // array of no elements are not ISO C, and a parameter nobody reads
+        // is a warning.
+        let mut m = manifest();
+        m.instructions = &crate::clientgen::VECTOR_INSTRUCTIONS;
+        let out = CClientGen(&m).to_string();
+        assert!(
+            out.contains(
+                "typedef struct {\n    uint8_t no_accounts; /* the instruction has none of its own */\n} HopperTallyAccounts;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "static inline size_t hopper_tally_account_metas(const HopperTallyAccounts *accounts, HopperAccountMeta *out) {\n    (void)accounts;\n    (void)out;\n    return HOPPER_TALLY_ACCOUNT_COUNT;\n}\n"
+            ),
+            "{out}"
+        );
+        // An instruction with an account keeps the array it had.
+        let out = CClientGen(&manifest()).to_string();
+        assert!(!out.contains("no_accounts"), "{out}");
+        assert!(!out.contains("(void)accounts;"), "{out}");
+    }
+
+    #[test]
+    fn a_header_with_no_account_groups_is_what_it_was() {
+        let out = CClientGen(&manifest()).to_string();
+        assert!(
+            out.contains("    HOPPER_CLIENT_INVALID_UTF8 = 6\n} HopperClientError;\n"),
+            "{out}"
+        );
+        assert!(!out.contains("ACCOUNT_ROOM"), "{out}");
+        assert!(!out.contains("REMAINING_MAX"), "{out}");
+        assert!(!out.contains("size_t *written) {\n    size_t at"), "{out}");
     }
 }

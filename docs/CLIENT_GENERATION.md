@@ -457,7 +457,7 @@ const run = createPayInstruction(
 );
 ```
 
-The builder refuses a count the program would refuse, writes each group after the context's own accounts in the order the program takes them, and sets the signer and writable flags the group declares. A `[Title<'info>; 3]` field takes exactly three. A `Rest` or an `InTurn` field takes none to its bound. Remaining accounts that a handler declares after an array are still the `remainingAccounts` argument. The Kit builder does the same with addresses and signers, and the builders that derive addresses pass the groups through. The Kotlin, Python, Go, C and Rust generators do not write group accounts yet.
+The builder refuses a count the program would refuse, writes each group after the context's own accounts in the order the program takes them, and sets the signer and writable flags the group declares. A `[Title<'info>; 3]` field takes exactly three. A `Rest` or an `InTurn` field takes none to its bound. Remaining accounts that a handler declares after an array are still the `remainingAccounts` argument. The Kit builder does the same with addresses and signers, and the builders that derive addresses pass the groups through. The Rust, Kotlin, C and Python generators take the same groups in their own terms. Each section below says how. The Go generator does not write group accounts yet.
 
 ### Events
 
@@ -556,6 +556,13 @@ the generated Kotlin stays close to Hopper's wire model. A field declared
 whose seeds are literals, accounts and integer arguments is derived in the
 builder with `PublicKey.findProgramAddress`, so the caller does not pass it.
 
+An instruction with account groups gets a `<Group>Keys` data class for each
+group and a `List` of them in its accounts class. The builder refuses a
+wrong count with `require` and sets each account's flags. Remaining accounts
+that a handler leaves to the caller are a last parameter,
+`remainingAccounts: List<AccountMeta> = emptyList()`, checked against the
+handler's bound.
+
 ## Python Generation
 
 Python generation emits a single stdlib-only module:
@@ -568,6 +575,22 @@ Python generation emits a single stdlib-only module:
 The generated module intentionally does not pick a Solana transport library.
 Callers can pass the emitted bytes to `solders`, `solana-py`, or their own RPC
 stack.
+
+The order of an instruction's accounts is the `ACCOUNT_ORDER` table on its
+builder. A builder whose instruction takes account groups also has
+`ACCOUNT_GROUPS`, and one with remaining accounts has
+`REMAINING_ACCOUNTS_MAX`. A module with either has
+`account_metas(builder, accounts, remaining_accounts=())`. It returns
+`(address, signer, writable)` for every account of a call in the order the
+program takes them, and raises `ValueError` for a count the program would
+refuse:
+
+```python
+metas = account_metas(
+    build_pay,
+    {"publisher": publisher, "press": press, "titles": [{"book": book, "author": author}]},
+)
+```
 
 ## Go Generation
 
@@ -599,12 +622,30 @@ C generation emits a single header-style client with:
 The header is dependency-light (`stdint.h`, `stdbool.h`, `stddef.h`, `string.h`)
 and leaves transaction transport to the embedding application.
 
+An instruction with account groups gets a `Hopper<Group>Keys` struct for each
+group. Its accounts struct holds an array for an exact count, and a pointer
+with a `<field>_count` for a range. Its metas function takes a
+`size_t *written`, returns `HOPPER_CLIENT_ACCOUNT_COUNT` for a count the
+program would refuse and needs room for `HOPPER_<INSTRUCTION>_ACCOUNT_ROOM`
+entries. `HOPPER_<INSTRUCTION>_REMAINING_MAX` is how many accounts the caller
+may append after the ones it wrote.
+
 ## Rust Client Generation
 
 `hopper compile --emit rust-client` emits an off-chain Rust client using
 Solana SDK types. It is separate from `hopper compile --emit rust`, which emits
 the lowered Hopper runtime preview for auditing macro expansion, accessors, and
 offset paths.
+
+An instruction with account groups gets a `<Group>Keys` struct for each group
+and a field for it in `<Instruction>Accounts`: `[TitleKeys; 3]` for an exact
+count, `Vec<TitleKeys>` for a range. Remaining accounts that a handler leaves
+to the caller are a last parameter, `remaining_accounts: &[AccountMeta]`. A
+builder that can be handed a wrong count returns
+`Result<Instruction, ClientError>` and refuses it with
+`ClientError::AccountCount`, which names the instruction, what was counted,
+the bounds and the count it got. A count that is in the type, an array and
+nothing after it, leaves the builder returning the `Instruction` itself.
 
 ## Usage
 

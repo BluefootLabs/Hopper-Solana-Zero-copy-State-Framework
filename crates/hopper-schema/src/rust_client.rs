@@ -276,6 +276,27 @@ impl<'a> fmt::Display for RsClientGen<'a> {
             f,
             "    InstructionTagMismatch {{ expected: u8, actual: u8 }},"
         )?;
+        // Only a program with remaining accounts can be handed a wrong
+        // number of them, so every other client keeps the enum it had.
+        let counts_accounts = prog
+            .instructions
+            .iter()
+            .any(|ix| ix.remaining_accounts.is_some());
+        if counts_accounts {
+            for line in [
+                "    /// A number of accounts `instruction` does not take: `got` of `what`,",
+                "    /// where it takes `least` to `most`.",
+                "    AccountCount {",
+                "        instruction: &'static str,",
+                "        what: &'static str,",
+                "        least: usize,",
+                "        most: usize,",
+                "        got: usize,",
+                "    },",
+            ] {
+                writeln!(f, "{line}")?;
+            }
+        }
         writeln!(f, "}}")?;
         writeln!(f)?;
         writeln!(f, "impl core::fmt::Display for ClientError {{")?;
@@ -336,6 +357,15 @@ impl<'a> fmt::Display for RsClientGen<'a> {
                 "                write!(f, \"hopper client: instruction tag mismatch: expected {{}} got {{}}\", expected, actual)"
             )?;
         writeln!(f, "            }}")?;
+        if counts_accounts {
+            for line in [
+                "            Self::AccountCount { instruction, what, least, most, got } => {",
+                "                write!(f, \"hopper client: {} takes {} to {} {}, got {}\", instruction, least, most, what, got)",
+                "            }",
+            ] {
+                writeln!(f, "{line}")?;
+            }
+        }
         writeln!(f, "        }}")?;
         writeln!(f, "    }}")?;
         writeln!(f, "}}")?;
@@ -371,7 +401,7 @@ impl<'a> fmt::Display for RsClientGen<'a> {
         }
 
         for ix in prog.instructions.iter() {
-            write_instruction_builder(f, ix, prog.name)?;
+            write_instruction_builder(f, ix, prog)?;
         }
 
         for event in prog.events.iter() {
@@ -682,16 +712,61 @@ fn write_field_decode(
     }
 }
 
+/// `TitleKeys`: the name of the struct that holds one group's addresses.
+fn group_keys_name(
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+    group: &crate::AccountGroupDescriptor,
+) -> String {
+    let (first, second) = crate::clientgen::group_keys_name_parts(prog, ix, group);
+    format!("{}{}Keys", pascal_case(first), pascal_case(second))
+}
+
+/// The statement that refuses a count outside `least..=most`. Nothing when
+/// the count cannot be outside it.
+fn write_count_check(
+    f: &mut fmt::Formatter<'_>,
+    instruction: &str,
+    what: &str,
+    len: &str,
+    least: u16,
+    most: u16,
+) -> fmt::Result {
+    // Written as a range so the client passes clippy in the caller's crate.
+    let test = if least == 0 {
+        format!("{len} > {most}")
+    } else {
+        format!("!({least}..={most}).contains(&{len})")
+    };
+    writeln!(f, "    if {test} {{")?;
+    writeln!(f, "        return Err(ClientError::AccountCount {{")?;
+    writeln!(f, "            instruction: \"{instruction}\",")?;
+    writeln!(f, "            what: \"{what}\",")?;
+    writeln!(f, "            least: {least},")?;
+    writeln!(f, "            most: {most},")?;
+    writeln!(f, "            got: {len},")?;
+    writeln!(f, "        }});")?;
+    writeln!(f, "    }}")
+}
+
 fn write_instruction_builder(
     f: &mut fmt::Formatter<'_>,
     ix: &InstructionDescriptor,
-    _program: &str,
+    prog: &ProgramManifest,
 ) -> fmt::Result {
     let pascal = pascal_case(ix.name);
     let snake = snake_case(ix.name);
     let upper = upper_snake_case(ix.name);
 
     let dynamic = ix.args.iter().any(|arg| arg.fixed_size().is_none());
+    // The account groups a caller passes by name, and the remaining
+    // accounts left for it to pass one by one.
+    let groups = ix.typed_groups();
+    let free = ix.free_remaining();
+    // A count the program would refuse is refused here, which makes the
+    // builder fallible. An array's count is in its type.
+    let counted = free.is_some() || groups.iter().any(|group| group.min != group.max);
+    let fallible = dynamic || counted;
 
     writeln!(
         f,
@@ -753,6 +828,30 @@ fn write_instruction_builder(
 
     write_instruction_data_codec(f, ix)?;
 
+    // The keys of each account group, written once for a group several
+    // instructions take.
+    for group in groups {
+        if !crate::clientgen::group_keys_are_new(prog, ix, group) {
+            continue;
+        }
+        writeln!(
+            f,
+            "/// The accounts of one group of `{}`, in the order the program takes them.",
+            if group.group.is_empty() {
+                group.name
+            } else {
+                group.group
+            }
+        )?;
+        writeln!(f, "#[derive(Clone, Copy, Debug, PartialEq, Eq)]")?;
+        writeln!(f, "pub struct {} {{", group_keys_name(prog, ix, group))?;
+        for account in group.accounts {
+            writeln!(f, "    pub {}: Pubkey,", snake_case(account.name))?;
+        }
+        writeln!(f, "}}")?;
+        writeln!(f)?;
+    }
+
     writeln!(
         f,
         "/// Account keys for the `{}` instruction, in the order Hopper expects.",
@@ -766,6 +865,21 @@ fn write_instruction_builder(
             continue;
         }
         writeln!(f, "    pub {}: Pubkey,", snake_case(acc.name))?;
+    }
+    for group in groups {
+        let keys = group_keys_name(prog, ix, group);
+        let field = snake_case(group.name);
+        if group.min == group.max {
+            writeln!(f, "    /// The program takes exactly {}.", group.max)?;
+            writeln!(f, "    pub {field}: [{keys}; {}],", group.max)?;
+        } else {
+            writeln!(
+                f,
+                "    /// The program takes {} to {}.",
+                group.min, group.max
+            )?;
+            writeln!(f, "    pub {field}: Vec<{keys}>,")?;
+        }
     }
     writeln!(f, "}}")?;
     writeln!(f)?;
@@ -783,19 +897,56 @@ fn write_instruction_builder(
     )?;
     writeln!(f, "pub fn {}_ix(", snake)?;
     writeln!(f, "    program_id: &Pubkey,")?;
-    writeln!(f, "    accounts: &{}Accounts,", pascal)?;
+    // A builder with no key of the caller's to read and no group does
+    // not read `accounts`, and says so, or the client warns where it is
+    // compiled.
+    let reads_accounts = !groups.is_empty()
+        || ix
+            .accounts
+            .iter()
+            .any(|acc| !crate::clientgen::account_is_derived(ix, acc));
+    writeln!(
+        f,
+        "    {}accounts: &{}Accounts,",
+        if reads_accounts { "" } else { "_" },
+        pascal
+    )?;
     if !ix.args.is_empty() {
         writeln!(f, "    args: &{}Args,", pascal)?;
+    }
+    if free.is_some() {
+        writeln!(f, "    remaining_accounts: &[AccountMeta],")?;
     }
     writeln!(
         f,
         ") -> {} {{",
-        if dynamic {
+        if fallible {
             "Result<Instruction, ClientError>"
         } else {
             "Instruction"
         }
     )?;
+    for group in groups.iter().filter(|group| group.min != group.max) {
+        let field = snake_case(group.name);
+        write_count_check(
+            f,
+            &snake,
+            &field,
+            &format!("accounts.{field}.len()"),
+            group.min,
+            group.max,
+        )?;
+    }
+    if let Some(free) = free {
+        write_count_check(
+            f,
+            &snake,
+            "remaining accounts",
+            "remaining_accounts.len()",
+            0,
+            free,
+        )?;
+    }
     if ix.args.is_empty() {
         writeln!(f, "    let data = encode_{}_data();", snake)?;
     } else {
@@ -874,7 +1025,15 @@ fn write_instruction_builder(
         writeln!(f, "    );")?;
     }
 
-    writeln!(f, "    let account_metas = vec![")?;
+    writeln!(
+        f,
+        "    let {}account_metas = vec![",
+        if groups.is_empty() && free.is_none() {
+            ""
+        } else {
+            "mut "
+        }
+    )?;
     for (idx, acc) in ix.accounts.iter().enumerate() {
         let signer_bool = if acc.signer { "true" } else { "false" };
         // PDA accounts use the derived local; provided accounts come from the
@@ -902,11 +1061,41 @@ fn write_instruction_builder(
         )?;
     }
     writeln!(f, "    ];")?;
-    writeln!(f, "    {}Instruction {{", if dynamic { "Ok(" } else { "" })?;
+    // Groups first, in the order the context declares them, each account
+    // with the flags its group declares. Then what the caller passes by
+    // hand.
+    for group in groups {
+        writeln!(
+            f,
+            "    for group in accounts.{}.iter() {{",
+            snake_case(group.name)
+        )?;
+        for account in group.accounts {
+            writeln!(
+                f,
+                "        account_metas.push(AccountMeta::{}(group.{}, {}));",
+                if account.writable {
+                    "new"
+                } else {
+                    "new_readonly"
+                },
+                snake_case(account.name),
+                account.signer
+            )?;
+        }
+        writeln!(f, "    }}")?;
+    }
+    if free.is_some() {
+        writeln!(
+            f,
+            "    account_metas.extend_from_slice(remaining_accounts);"
+        )?;
+    }
+    writeln!(f, "    {}Instruction {{", if fallible { "Ok(" } else { "" })?;
     writeln!(f, "        program_id: *program_id,")?;
     writeln!(f, "        accounts: account_metas,")?;
     writeln!(f, "        data,")?;
-    writeln!(f, "    }}{}", if dynamic { ")" } else { "" })?;
+    writeln!(f, "    }}{}", if fallible { ")" } else { "" })?;
     writeln!(f, "}}")?;
     writeln!(f)?;
 
@@ -973,28 +1162,33 @@ fn write_instruction_builder(
         if !ix.args.is_empty() {
             writeln!(f, "    args: &{}Args,", pascal)?;
         }
+        if free.is_some() {
+            writeln!(f, "    remaining_accounts: &[AccountMeta],")?;
+        }
         writeln!(
             f,
             ") -> {} {{",
-            if dynamic {
+            if fallible {
                 "Result<[Instruction; 2], ClientError>"
             } else {
                 "[Instruction; 2]"
             }
         )?;
-        writeln!(f, "    {}[", if dynamic { "Ok(" } else { "" })?;
+        writeln!(f, "    {}[", if fallible { "Ok(" } else { "" })?;
         writeln!(f, "        set_compute_unit_limit_ix({}),", request)?;
-        if ix.args.is_empty() {
-            writeln!(f, "        {}_ix(program_id, accounts),", snake)?;
-        } else {
-            writeln!(
-                f,
-                "        {}_ix(program_id, accounts, args){},",
-                snake,
-                if dynamic { "?" } else { "" }
-            )?;
-        }
-        writeln!(f, "    ]{}", if dynamic { ")" } else { "" })?;
+        writeln!(
+            f,
+            "        {}_ix(program_id, accounts{}{}){},",
+            snake,
+            if ix.args.is_empty() { "" } else { ", args" },
+            if free.is_some() {
+                ", remaining_accounts"
+            } else {
+                ""
+            },
+            if fallible { "?" } else { "" }
+        )?;
+        writeln!(f, "    ]{}", if fallible { ")" } else { "" })?;
         writeln!(f, "}}")?;
         writeln!(f)?;
     }
@@ -2315,5 +2509,162 @@ mod tests {
         assert!(!out.contains("CU_ESTIMATE"));
         assert!(!out.contains("with_budget"));
         assert!(!out.contains("COMPUTE_BUDGET_PROGRAM_ID"));
+    }
+
+    fn group_manifest() -> ProgramManifest {
+        let mut manifest = test_manifest();
+        manifest.instructions = &crate::clientgen::GROUP_INSTRUCTIONS;
+        manifest
+    }
+
+    #[test]
+    fn account_groups_are_fields_of_the_accounts() {
+        let out = RsClientGen(&group_manifest()).to_string();
+        // One struct for a group two instructions take.
+        assert_eq!(out.matches("pub struct TitleKeys {").count(), 1, "{out}");
+        assert!(
+            out.contains(
+                "#[derive(Clone, Copy, Debug, PartialEq, Eq)]\npub struct TitleKeys {\n    pub book: Pubkey,\n    pub author_wallet: Pubkey,\n}\n"
+            ),
+            "{out}"
+        );
+        // A count with a range is a vector, and a fixed count an array.
+        assert!(
+            out.contains(
+                "pub struct PayTitlesAccounts {\n    pub press: Pubkey,\n    /// The program takes 0 to 6.\n    pub titles: Vec<TitleKeys>,\n}\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "pub struct SignOffAccounts {\n    pub press: Pubkey,\n    /// The program takes exactly 3.\n    pub titles: [TitleKeys; 3],\n    /// The program takes 1 to 2.\n    pub witnesses: Vec<WitnessKeys>,\n}\n"
+            ),
+            "{out}"
+        );
+        // A name that cannot be the group's is where the group sits.
+        assert!(
+            out.contains("pub struct ReprintTitlesKeys {\n    pub witness: Pubkey,\n}\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("pub struct ReprintProofsKeys {\n    pub book: Pubkey,\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("    pub titles: Vec<ReprintTitlesKeys>,\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("    pub proofs: [ReprintProofsKeys; 1],\n"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn a_wrong_count_of_accounts_is_refused_where_the_call_is_built() {
+        let out = RsClientGen(&group_manifest()).to_string();
+        // The groups take every remaining account: nothing is left to pass
+        // by hand, and the builder can refuse.
+        assert!(
+            out.contains(
+                "pub fn pay_titles_ix(\n    program_id: &Pubkey,\n    accounts: &PayTitlesAccounts,\n) -> Result<Instruction, ClientError> {\n    if accounts.titles.len() > 6 {\n        return Err(ClientError::AccountCount {\n            instruction: \"pay_titles\",\n            what: \"titles\",\n            least: 0,\n            most: 6,\n            got: accounts.titles.len(),\n        });\n    }\n"
+            ),
+            "{out}"
+        );
+        // An array's count is in its type. The witnesses have a range, and
+        // four accounts are left after both.
+        assert!(
+            out.contains(
+                "pub fn sign_off_ix(\n    program_id: &Pubkey,\n    accounts: &SignOffAccounts,\n    remaining_accounts: &[AccountMeta],\n) -> Result<Instruction, ClientError> {\n    if !(1..=2).contains(&accounts.witnesses.len()) {\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("    if remaining_accounts.len() > 4 {\n"),
+            "{out}"
+        );
+        // Titles, then witnesses, then what the caller passes by hand.
+        let body = &out[out.find("pub fn sign_off_ix(").unwrap()..];
+        let titles = body.find("for group in accounts.titles.iter() {").unwrap();
+        let witnesses = body
+            .find("for group in accounts.witnesses.iter() {")
+            .unwrap();
+        let rest = body
+            .find("account_metas.extend_from_slice(remaining_accounts);")
+            .unwrap();
+        assert!(titles < witnesses && witnesses < rest, "{out}");
+        assert!(
+            out.contains(
+                "        account_metas.push(AccountMeta::new(group.book, false));\n        account_metas.push(AccountMeta::new(group.author_wallet, false));\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "        account_metas.push(AccountMeta::new_readonly(group.witness, true));\n"
+            ),
+            "{out}"
+        );
+        // The budgeted builder takes the same accounts and passes them on.
+        assert!(
+            out.contains(
+                "pub fn sign_off_ix_with_budget(\n    program_id: &Pubkey,\n    accounts: &SignOffAccounts,\n    remaining_accounts: &[AccountMeta],\n) -> Result<[Instruction; 2], ClientError> {\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("        sign_off_ix(program_id, accounts, remaining_accounts)?,\n"),
+            "{out}"
+        );
+        // Remaining accounts with no groups in front of them.
+        assert!(
+            out.contains(
+                "pub fn route_ix(\n    program_id: &Pubkey,\n    accounts: &RouteAccounts,\n    remaining_accounts: &[AccountMeta],\n) -> Result<Instruction, ClientError> {\n    if remaining_accounts.len() > 8 {\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("    AccountCount {\n        instruction: &'static str,\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "            Self::AccountCount { instruction, what, least, most, got } => {\n"
+            ),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn a_builder_that_reads_no_account_says_so() {
+        // `tally` has arguments and no accounts.
+        let mut manifest = test_manifest();
+        manifest.instructions = &crate::clientgen::VECTOR_INSTRUCTIONS;
+        let out = RsClientGen(&manifest).to_string();
+        assert!(
+            out.contains(
+                "pub fn tally_ix(\n    program_id: &Pubkey,\n    _accounts: &TallyAccounts,\n    args: &TallyArgs,\n"
+            ),
+            "{out}"
+        );
+        // One that reads a key keeps the name.
+        let out = RsClientGen(&test_manifest()).to_string();
+        assert!(
+            out.contains("    program_id: &Pubkey,\n    accounts: &DepositAccounts,\n"),
+            "{out}"
+        );
+        assert!(!out.contains("    _accounts: &"), "{out}");
+        // So does one that reads nothing but groups.
+        let out = RsClientGen(&group_manifest()).to_string();
+        assert!(!out.contains("    _accounts: &"), "{out}");
+    }
+
+    #[test]
+    fn a_client_with_no_remaining_accounts_is_what_it_was() {
+        let out = RsClientGen(&test_manifest()).to_string();
+        assert!(!out.contains("AccountCount"), "{out}");
+        assert!(!out.contains("remaining_accounts"), "{out}");
+        assert!(out.contains("    let account_metas = vec![\n"), "{out}");
+        assert!(out.contains(") -> Instruction {\n"), "{out}");
     }
 }
