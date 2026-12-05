@@ -27,14 +27,23 @@
 #[cfg(not(feature = "repeat-relay"))]
 use hopper::prelude::*;
 
+#[cfg(feature = "wide-scratch")]
+extern crate alloc;
+
 /// The widest leg the router relays.
 pub const MAX_LEG_ACCOUNTS: usize = 32;
 /// The most accounts one route may list, the called program included.
+#[cfg(not(feature = "wide-scratch"))]
 pub const MAX_ROUTE_ACCOUNTS: usize = 64;
+#[cfg(feature = "wide-scratch")]
+pub const MAX_ROUTE_ACCOUNTS: usize = 128;
 
 #[cfg(target_os = "solana")]
 mod sbf {
+    #[cfg(not(feature = "wide-scratch"))]
     hopper::no_allocator!();
+    #[cfg(feature = "wide-scratch")]
+    hopper::default_allocator!();
     hopper::nostd_panic_handler!();
     hopper::program_entrypoint!(super::process_instruction, { super::MAX_ROUTE_ACCOUNTS });
 }
@@ -110,7 +119,8 @@ pub fn process_instruction<'info>(
 #[cfg(not(any(
     feature = "builder-relay",
     feature = "flagged-relay",
-    feature = "repeat-relay"
+    feature = "repeat-relay",
+    feature = "wide-scratch"
 )))]
 #[inline(always)]
 fn relay(called: &Address, run: &[AccountView<'_>], bytes: &[u8]) -> ProgramResult {
@@ -118,7 +128,11 @@ fn relay(called: &Address, run: &[AccountView<'_>], bytes: &[u8]) -> ProgramResu
 }
 
 // A frame of its own: the builder holds its account and byte storage inline.
-#[cfg(all(feature = "builder-relay", not(feature = "repeat-relay")))]
+#[cfg(all(
+    feature = "builder-relay",
+    not(feature = "repeat-relay"),
+    not(feature = "wide-scratch")
+))]
 #[inline(never)]
 fn relay<'a>(called: &'a Address, run: &'a [AccountView<'a>], bytes: &[u8]) -> ProgramResult {
     let mut call = hopper::cpi::DynCpi::<MAX_LEG_ACCOUNTS, 255>::new(called);
@@ -127,4 +141,27 @@ fn relay<'a>(called: &'a Address, run: &'a [AccountView<'a>], bytes: &[u8]) -> P
     }
     call.push_data(bytes)?;
     call.invoke()
+}
+
+#[cfg(all(feature = "wide-scratch", not(feature = "repeat-relay")))]
+#[inline(never)]
+fn relay<'a>(called: &Address, run: &'a [AccountView<'a>], bytes: &[u8]) -> ProgramResult {
+    use core::mem::MaybeUninit;
+    use hopper::cpi::{invoke_signed_deduped_in, CpiAccount, InstructionAccount, InstructionView};
+
+    // This fixture routes distinct accounts. The strict checked API
+    // refuses repeated writable metas before handing them off.
+    let infos: alloc::vec::Vec<_> = run.iter().collect();
+    let metas: alloc::vec::Vec<_> = run.iter().map(InstructionAccount::from).collect();
+    let mut scratch = alloc::vec![MaybeUninit::<CpiAccount<'a>>::uninit(); infos.len()];
+    invoke_signed_deduped_in(
+        &InstructionView {
+            program_id: called,
+            data: bytes,
+            accounts: &metas,
+        },
+        &infos,
+        &[],
+        &mut scratch,
+    )
 }

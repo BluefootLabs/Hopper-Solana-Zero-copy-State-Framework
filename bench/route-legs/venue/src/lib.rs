@@ -15,7 +15,10 @@ use hopper::prelude::*;
 mod sbf {
     hopper::no_allocator!();
     hopper::nostd_panic_handler!();
+    #[cfg(not(feature = "wide-scratch"))]
     hopper::program_entrypoint!(super::process_instruction, 32);
+    #[cfg(feature = "wide-scratch")]
+    hopper::program_entrypoint!(super::process_instruction, 128);
 }
 
 pub fn process_instruction(

@@ -263,3 +263,32 @@ fn a_flagged_leg_signs_as_the_router_address_and_nothing_more() {
         Err(InstructionError::InvalidArgument)
     );
 }
+
+#[test]
+#[ignore = "requires HOPPER_WIDE_SCRATCH_ROUTER_SBF and HOPPER_WIDE_SCRATCH_CALLED_SBF"]
+fn wide_caller_scratch_routes_more_accounts_than_one_stack_frame() {
+    let mut svm = Mollusk::default();
+    svm.add_program_with_loader_and_elf(
+        &ROUTER,
+        &LOADER_V3,
+        &read("HOPPER_WIDE_SCRATCH_ROUTER_SBF"),
+    );
+    svm.add_program_with_loader_and_elf(
+        &CALLED,
+        &LOADER_V3,
+        &read("HOPPER_WIDE_SCRATCH_CALLED_SBF"),
+    );
+    // The account-info records alone are 56 * 80 = 4,480 bytes,
+    // larger than one sBPF stack frame.
+    for width in [8, 64, 80, 96] {
+        let (instruction, accounts) = route(1, width);
+        let result = svm.process_instruction(&instruction, &accounts);
+        assert_eq!(result.raw_result, Ok(()), "width {width}");
+        let tally = Pubkey::new_from_array([0x10; 32]);
+        let mut expected = accounts.clone();
+        expected.iter_mut().find(|(key, _)| *key == tally).unwrap().1.data =
+            1u64.to_le_bytes().to_vec();
+        assert_eq!(result.resulting_accounts, expected);
+        println!("caller scratch, {width} accounts: {} CU", result.compute_units_consumed);
+    }
+}
