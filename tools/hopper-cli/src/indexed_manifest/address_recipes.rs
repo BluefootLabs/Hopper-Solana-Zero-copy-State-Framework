@@ -255,7 +255,9 @@ impl AddressRecipes {
                 .map(|s| member(s))
                 .collect::<Vec<_>>()
                 .join(" | ");
-            let remaining = ix.remaining_accounts.is_some();
+            // Groups the builder asks for by name ride in `accounts`. What
+            // is passed by hand is what they leave.
+            let remaining = ix.free_remaining().is_some();
             let extra_decl = if remaining {
                 ", remainingAccounts?: readonly import('@solana/web3.js').AccountMeta[]"
             } else {
@@ -274,7 +276,13 @@ impl AddressRecipes {
                 .collect::<Vec<_>>()
                 .join(" && ");
             writeln!(out, "  if ({explicit}) return ix.{name}({args}accounts as ix.{id}Accounts, programId{extra_arg});").unwrap();
-            out.push_str("  const keys: Record<string, PublicKey> = Object.create(null);\n  for (const [name, value] of Object.entries<PublicKey | null | undefined>(accounts)) if (value != null) keys[name] = value;\n");
+            if ix.typed_groups().is_empty() {
+                out.push_str("  const keys: Record<string, PublicKey> = Object.create(null);\n  for (const [name, value] of Object.entries<PublicKey | null | undefined>(accounts)) if (value != null) keys[name] = value;\n");
+            } else {
+                // A group field is a list of keys, not a key. It is no
+                // seed of anything and goes through to the builder as is.
+                out.push_str("  const keys: Record<string, PublicKey> = Object.create(null);\n  for (const [name, value] of Object.entries(accounts)) if (value != null && !Array.isArray(value)) keys[name] = value as PublicKey;\n");
+            }
             for line in keys {
                 writeln!(out, "{line}").unwrap();
             }
@@ -284,7 +292,7 @@ impl AddressRecipes {
                 .collect::<Vec<_>>()
                 .join(", ");
             writeln!(out, "  const resolved = {{...accounts, {projected}}};").unwrap();
-            if record_builder {
+            if record_builder && remaining {
                 writeln!(out, "  if (remainingAccounts === undefined) return records.create{id}WithRecords({args}resolved, programId);").unwrap();
             }
             writeln!(
@@ -547,13 +555,42 @@ pub(super) fn kit_typescript(
             out,
             "export async function resolve{id}Accounts({arg_decl}accounts: {id}ResolvableAccounts, programId: Address): Promise<{id}Accounts> {{"
         ).unwrap();
-        writeln!(
-            out,
-            "  const resolved = await resolveKitAccounts(programId, {{...accounts}}, {arg_map}, {plan}, {optional});"
-        ).unwrap();
-        writeln!(out, "  return resolved as unknown as {id}Accounts;\n}}").unwrap();
+        // A group field is a list of keys, not a key: it is set aside
+        // while the context's own accounts resolve and put back after.
+        let groups = ix
+            .typed_groups()
+            .iter()
+            .map(|group| TsIdentifier::Member(group.name).to_string())
+            .collect::<Vec<_>>();
+        if groups.is_empty() {
+            writeln!(
+                out,
+                "  const resolved = await resolveKitAccounts(programId, {{...accounts}}, {arg_map}, {plan}, {optional});"
+            ).unwrap();
+            writeln!(out, "  return resolved as unknown as {id}Accounts;\n}}").unwrap();
+        } else {
+            let names = groups.join(", ");
+            let copies = groups
+                .iter()
+                .map(|name| format!("{name}: {name}.map(group => ({{...group}}))"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            writeln!(out, "  const {{{names}, ...own}} = accounts;").unwrap();
+            // The copy is taken before the first await, so a caller that
+            // changes its list while addresses derive changes nothing here.
+            writeln!(out, "  const groups = {{{copies}}};").unwrap();
+            writeln!(
+                out,
+                "  const resolved = await resolveKitAccounts(programId, {{...own}}, {arg_map}, {plan}, {optional});"
+            ).unwrap();
+            writeln!(
+                out,
+                "  return {{...resolved, ...groups}} as unknown as {id}Accounts;\n}}"
+            )
+            .unwrap();
+        }
 
-        let remaining = ix.remaining_accounts.is_some();
+        let remaining = ix.free_remaining().is_some();
         let extra_decl = if remaining {
             ", remainingAccounts: readonly AccountMeta[] = []"
         } else {

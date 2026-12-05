@@ -7824,6 +7824,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         TokenStream::new()
     };
     let groups_take_the_rest = group_fields.iter().any(|group| group.takes_the_rest());
+    let group_schema_items = groups::schema_items(&group_fields)?;
     // Read inside the bound context's own `impl`, where `Self` is the
     // bound type and the room is the declared context's.
     let remaining_from_expr: TokenStream = if has_groups {
@@ -8257,6 +8258,13 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             /// The most accounts the context itself takes: its own and its
             /// groups'. A handler's remaining accounts come after these.
             pub const ACCOUNT_ROOM: usize = Self::ACCOUNT_COUNT + Self::GROUP_ROOM;
+
+            /// The context's account groups as its program's manifest
+            /// publishes them. Empty for a context without groups.
+            #[doc(hidden)]
+            pub const __HOPPER_GROUP_SCHEMA:
+                &'static [::hopper::hopper_schema::AccountGroupDescriptor] =
+                &[#(#group_schema_items),*];
 
             /// Whether a `Rest<..>` or `InTurn<..>` field takes every
             /// account after the context's own, which leaves a handler no

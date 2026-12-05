@@ -971,6 +971,14 @@ fn write_instruction_array(
         if let Some(remaining) = ix.remaining_accounts {
             write_indent(f, 3)?;
             writeln!(f, "\"remainingAccountsMax\": {},", remaining.max)?;
+            // Present only when the instruction's context takes account
+            // groups: what the front of the remaining accounts is made of.
+            if !remaining.groups.is_empty() {
+                write_indent(f, 3)?;
+                write!(f, "\"accountGroups\": ")?;
+                write_account_groups_json(f, remaining.groups, 3)?;
+                writeln!(f, ",")?;
+            }
         }
         write_indent(f, 3)?;
         write!(f, "\"capabilities\": ")?;
@@ -1097,6 +1105,52 @@ fn write_account_entry_array(
         }
         write!(f, " }}")?;
         if i + 1 < accounts.len() {
+            writeln!(f, ",")?;
+        } else {
+            writeln!(f)?;
+        }
+    }
+    write_indent(f, indent)?;
+    write!(f, "]")
+}
+
+/// The account groups an instruction takes after its own accounts, as a
+/// JSON array in the order they are passed.
+///
+/// Each entry is `{ "name": "<field>", "group": "<type>", "min": N,
+/// "max": N, "accounts": [{ "name", "writable", "signer" }] }`. `min` and
+/// `max` count groups, and are equal for an array. `accounts` is one group.
+fn write_account_groups_json(
+    f: &mut fmt::Formatter<'_>,
+    groups: &[crate::AccountGroupDescriptor],
+    indent: usize,
+) -> fmt::Result {
+    writeln!(f, "[")?;
+    for (i, group) in groups.iter().enumerate() {
+        write_indent(f, indent + 1)?;
+        write!(f, "{{ \"name\": ")?;
+        write_json_str(f, group.name)?;
+        write!(f, ", \"group\": ")?;
+        write_json_str(f, group.group)?;
+        write!(
+            f,
+            ", \"min\": {}, \"max\": {}, \"accounts\": [",
+            group.min, group.max
+        )?;
+        for (a, account) in group.accounts.iter().enumerate() {
+            if a > 0 {
+                write!(f, ", ")?;
+            }
+            write!(f, "{{ \"name\": ")?;
+            write_json_str(f, account.name)?;
+            write!(
+                f,
+                ", \"writable\": {}, \"signer\": {} }}",
+                account.writable, account.signer
+            )?;
+        }
+        write!(f, "] }}")?;
+        if i + 1 < groups.len() {
             writeln!(f, ",")?;
         } else {
             writeln!(f)?;
@@ -2532,6 +2586,73 @@ mod tests {
         let m = wr_manifest(CU_IX);
         let json = format!("{}", ManifestJson(&m));
         assert!(json.contains("\"cuEstimate\": 4800"));
+    }
+
+    #[test]
+    fn manifest_emits_account_groups_for_the_instruction_that_takes_them() {
+        static HAND: &[crate::GroupAccountDescriptor] = &[
+            crate::GroupAccountDescriptor {
+                name: "sheet",
+                writable: true,
+                signer: false,
+            },
+            crate::GroupAccountDescriptor {
+                name: "foreman",
+                writable: false,
+                signer: true,
+            },
+        ];
+        static GROUPS: &[crate::AccountGroupDescriptor] = &[
+            crate::AccountGroupDescriptor {
+                name: "pair",
+                group: "Hand",
+                accounts: HAND,
+                min: 2,
+                max: 2,
+            },
+            crate::AccountGroupDescriptor {
+                name: "crew",
+                group: "Hand",
+                accounts: HAND,
+                min: 0,
+                max: 4,
+            },
+        ];
+        static GROUPED_IX: &[InstructionDescriptor] = &[InstructionDescriptor {
+            returns: None,
+            name: "pay_crew",
+            tag: 1,
+            discriminator: &[1],
+            args: &[],
+            accounts: WR_ACCTS,
+            remaining_accounts: Some(crate::RemainingAccountsDescriptor {
+                max: 12,
+                groups: GROUPS,
+            }),
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate: 0,
+        }];
+        let json = format!("{}", ManifestJson(&wr_manifest(GROUPED_IX)));
+        let hand =
+            "\"accounts\": [{ \"name\": \"sheet\", \"writable\": true, \"signer\": false }, \
+                    { \"name\": \"foreman\", \"writable\": false, \"signer\": true }] }";
+        let expected = format!(
+            "      \"remainingAccountsMax\": 12,\n      \"accountGroups\": [\n        \
+             {{ \"name\": \"pair\", \"group\": \"Hand\", \"min\": 2, \"max\": 2, {hand},\n        \
+             {{ \"name\": \"crew\", \"group\": \"Hand\", \"min\": 0, \"max\": 4, {hand}\n      ],\n"
+        );
+        assert!(json.contains(&expected), "{json}");
+
+        // Every other instruction's row is what it was.
+        let plain = format!("{}", ManifestJson(&wr_manifest(WR_LOOSE_IX)));
+        assert!(!plain.contains("accountGroups"));
     }
 
     #[test]

@@ -447,6 +447,18 @@ Each instruction gets:
 - A `create<InstructionName>Instruction(args, accounts, programId)` function
   that returns a `TransactionInstruction`
 
+An instruction whose context takes [account groups](WRITING_HOPPER_PROGRAMS.md#the-same-accounts-several-times) gets one more interface for each group, `<Group>Keys`, and a field for it in `<InstructionName>Accounts`:
+
+```typescript
+const run = createPayInstruction(
+  { cap },
+  { publisher, press, titles: [{ book: firstBook, author: firstAuthor }] },
+  programId,
+);
+```
+
+The builder refuses a count the program would refuse, writes each group after the context's own accounts in the order the program takes them, and sets the signer and writable flags the group declares. A `[Title<'info>; 3]` field takes exactly three. A `Rest` or an `InTurn` field takes none to its bound. Remaining accounts that a handler declares after an array are still the `remainingAccounts` argument. The Kit builder does the same with addresses and signers, and the builders that derive addresses pass the groups through. The Kotlin, Python, Go, C and Rust generators do not write group accounts yet.
+
 ### Events
 
 Each event gets:

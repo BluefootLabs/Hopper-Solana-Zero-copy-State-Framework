@@ -442,6 +442,64 @@ mod tests {
     }
 
     #[test]
+    fn account_groups_pass_through_the_builders_that_resolve_addresses() {
+        use serde_json::json;
+        let owner = "11111111111111111111111111111111";
+        let manifest = json!({"name":"press","version":"1","layouts":[],
+        "instructions":[{"name":"pay","tag":0,"args":[],
+            "accounts":[
+                {"name":"publisher","signer":true},
+                {"name":"press","writable":true,"seeds":["b\"press\"","publisher.key().as_ref()"]},
+                {"name":"ledger","writable":true}
+            ],
+            "remainingAccountsMax":6,
+            "accountGroups":[{"name":"titles","group":"Title","min":0,"max":3,"accounts":[
+                {"name":"book","writable":true,"signer":false},
+                {"name":"author","writable":true,"signer":false}]}]}],
+        "addressRecipes":{"schema":"hopper.address-recipes.v1","entries":[{
+            "instruction":"pay","pda":{"role":"ledger",
+                "program":{"address":owner},
+                "seeds":[{"account":"press"}]}
+        }]}});
+        let doc = ManifestDocument::parse(&manifest.to_string()).unwrap();
+
+        // Kit: the groups are set aside while the press and the ledger
+        // derive, copied before the first await, and put back.
+        let kit = doc.kit_client();
+        assert!(
+            kit.contains(
+                "  const {titles, ...own} = accounts;\n  const groups = {titles: titles.map(group => ({...group}))};\n  const resolved = await resolveKitAccounts(programId, {...own}, "
+            ),
+            "{kit}"
+        );
+        assert!(
+            kit.contains("  return {...resolved, ...groups} as unknown as PayAccounts;\n"),
+            "{kit}"
+        );
+        // The titles take every remaining account, so the resolving
+        // builder has none to hand on.
+        assert!(!kit.contains("remainingAccounts"), "{kit}");
+        assert_eq!(
+            ManifestDocument::parse(&doc.normalized())
+                .unwrap()
+                .kit_client(),
+            kit
+        );
+
+        // web3.js: a list of keys is not a seed, and reaches the builder
+        // inside the accounts it was passed in.
+        let web3 = doc.typescript();
+        assert!(
+            web3.contains(
+                "Object.entries(accounts)) if (value != null && !Array.isArray(value)) keys[name] = value as PublicKey;"
+            ),
+            "{web3}"
+        );
+        assert!(web3.contains("  titles: readonly TitleKeys[];\n"), "{web3}");
+        assert!(!web3.contains("remainingAccounts"), "{web3}");
+    }
+
+    #[test]
     fn observation_endpoints_survive_normalization_as_a_single_rule() {
         use serde_json::json;
         let mut manifest = json!({"name":"guard","version":"1","layouts":[],"instructions":[

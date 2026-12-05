@@ -489,7 +489,10 @@ mod tests {
     #[test]
     fn remaining_accounts_ceiling_is_reported_but_not_gated() {
         let mut ix = descriptor("settle", true);
-        ix.remaining_accounts = Some(hopper_schema::RemainingAccountsDescriptor { max: 20 });
+        ix.remaining_accounts = Some(hopper_schema::RemainingAccountsDescriptor {
+            max: 20,
+            groups: &[],
+        });
         let profile = ix.contention_profile();
         assert_eq!(profile.remaining_accounts_max, 20);
         assert_eq!(profile.remaining_accounts_worst_case_lock_cost(), 20 * 300);

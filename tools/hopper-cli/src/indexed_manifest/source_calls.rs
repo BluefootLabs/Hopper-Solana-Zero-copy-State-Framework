@@ -590,7 +590,7 @@ impl SourceCalls {
             let namespace = TsIdentifier::Member(&record.namespace);
             let id = TsIdentifier::Member(&record.id);
             let layout = serde_json::to_string(role.layout_ref).expect("serializable layout name");
-            let (suffix, pass) = if ix.remaining_accounts.is_some() {
+            let (suffix, pass) = if ix.free_remaining().is_some() {
                 (
                     ", remainingAccounts: readonly import('@solana/web3.js').AccountMeta[] = []",
                     ", remainingAccounts",

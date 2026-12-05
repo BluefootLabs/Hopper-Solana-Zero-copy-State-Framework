@@ -514,6 +514,175 @@ pub(crate) fn account_is_auto_pda(ix: &InstructionDescriptor, acc: &crate::Accou
     acc.is_pda() && acc.seeds.iter().all(|seed| seed_is_plain(ix, seed))
 }
 
+/// Whether a group's keys go by the group's own name: it has one, and the
+/// first group of that name in the program has the same accounts. Two
+/// groups that share a name and differ are told apart by where they sit.
+fn group_keys_take_group_name(
+    prog: &ProgramManifest,
+    group: &crate::AccountGroupDescriptor,
+) -> bool {
+    if group.group.is_empty() {
+        return false;
+    }
+    prog.instructions
+        .iter()
+        .flat_map(|ix| ix.typed_groups().iter())
+        .find(|other| other.group == group.group)
+        .is_none_or(|first| first.accounts == group.accounts)
+}
+
+/// Whether `group`, a typed group of `ix`, is the first in the program to
+/// go by its keys' name, which is where the interface is written.
+fn group_keys_are_new(
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+    group: &crate::AccountGroupDescriptor,
+) -> bool {
+    if !group_keys_take_group_name(prog, group) {
+        return true;
+    }
+    prog.instructions
+        .iter()
+        .flat_map(|other_ix| {
+            other_ix
+                .typed_groups()
+                .iter()
+                .map(move |other| (other_ix, other))
+        })
+        .find(|(_, other)| other.group == group.group)
+        .is_none_or(|(first_ix, first)| first_ix.name == ix.name && first.name == group.name)
+}
+
+/// `TitleKeys` for a group named `Title`, and the instruction and field in
+/// its place when the group's name cannot be used: `ReprintTitlesKeys`.
+fn write_group_keys_name(
+    f: &mut fmt::Formatter<'_>,
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+    group: &crate::AccountGroupDescriptor,
+) -> fmt::Result {
+    if group_keys_take_group_name(prog, group) {
+        write_pascal(f, group.group)?;
+    } else {
+        write_pascal(f, ix.name)?;
+        write_pascal(f, group.name)?;
+    }
+    write!(f, "Keys")
+}
+
+/// The caller's side of one account group in TypeScript: a key for each
+/// account, named as the group's fields are.
+fn write_ts_group_keys(
+    f: &mut fmt::Formatter<'_>,
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+    group: &crate::AccountGroupDescriptor,
+    kit: bool,
+) -> fmt::Result {
+    writeln!(
+        f,
+        "/** The accounts of one group of `{}`, in the order the program takes them. */",
+        if group.group.is_empty() {
+            group.name
+        } else {
+            group.group
+        }
+    )?;
+    write!(f, "export interface ")?;
+    write_group_keys_name(f, prog, ix, group)?;
+    writeln!(f, " {{")?;
+    for account in group.accounts {
+        write!(f, "  ")?;
+        write_camel(f, account.name)?;
+        writeln!(
+            f,
+            ": {};",
+            match (kit, account.signer) {
+                (false, _) => "PublicKey",
+                (true, true) => "Address | TransactionSigner",
+                (true, false) => "Address",
+            }
+        )?;
+    }
+    writeln!(f, "}}")
+}
+
+/// The field of an instruction's accounts that takes one run of groups.
+fn write_ts_group_field(
+    f: &mut fmt::Formatter<'_>,
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+    group: &crate::AccountGroupDescriptor,
+) -> fmt::Result {
+    write!(f, "  ")?;
+    write_camel(f, group.name)?;
+    write!(f, ": readonly ")?;
+    write_group_keys_name(f, prog, ix, group)?;
+    writeln!(f, "[];")
+}
+
+/// Refuse a wrong number of groups where the instruction is built, by the
+/// count the program would refuse it by.
+fn write_ts_group_count_check(
+    f: &mut fmt::Formatter<'_>,
+    ix: &InstructionDescriptor,
+    group: &crate::AccountGroupDescriptor,
+    error: &str,
+) -> fmt::Result {
+    let check = |f: &mut fmt::Formatter<'_>, test: &str, words: &str, count: u16| {
+        write!(f, "  if (accounts.")?;
+        write_camel(f, group.name)?;
+        write!(
+            f,
+            ".length {test} {count}) throw new {error}(\"{} accepts {words} {count} ",
+            ix.name
+        )?;
+        write_camel(f, group.name)?;
+        writeln!(f, "\");")
+    };
+    if group.min == group.max {
+        return check(f, "!==", "exactly", group.max);
+    }
+    if group.min > 0 {
+        check(f, "<", "at least", group.min)?;
+    }
+    check(f, ">", "at most", group.max)
+}
+
+/// Push the metas of every group passed, each account with the flags its
+/// group declares.
+fn write_ts_group_metas(
+    f: &mut fmt::Formatter<'_>,
+    group: &crate::AccountGroupDescriptor,
+    kit: bool,
+) -> fmt::Result {
+    write!(f, "  for (const group of accounts.")?;
+    write_camel(f, group.name)?;
+    writeln!(f, ") {{")?;
+    writeln!(f, "    {}.push(", if kit { "metas" } else { "keys" })?;
+    for account in group.accounts {
+        if kit {
+            write!(f, "      kitAccountMeta(group.")?;
+            write_camel(f, account.name)?;
+            writeln!(
+                f,
+                ", programId, {}, {}, false),",
+                account.signer, account.writable
+            )?;
+        } else {
+            write!(f, "      {{ pubkey: group.")?;
+            write_camel(f, account.name)?;
+            writeln!(
+                f,
+                ", isSigner: {}, isWritable: {} }},",
+                account.signer, account.writable
+            )?;
+        }
+    }
+    writeln!(f, "    );")?;
+    writeln!(f, "  }}")
+}
+
 /// An integer argument of an instruction that is a seed of one of its
 /// addresses.
 pub(crate) struct IntegerSeed<'a> {
@@ -1022,6 +1191,17 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             // address from a seed it cannot encode.
             let is_auto_pda = |acc: &crate::AccountEntry| account_is_auto_pda(ix, acc);
 
+            // The keys of each account group the instruction takes, written
+            // once for a group several instructions take.
+            let groups = ix.typed_groups();
+            let free = ix.free_remaining();
+            for group in groups {
+                if group_keys_are_new(prog, ix, group) {
+                    write_ts_group_keys(f, prog, ix, group, false)?;
+                    writeln!(f)?;
+                }
+            }
+
             // Accounts interface: only caller-provided accounts. PDAs are
             // derived in the builder, so callers never pass (or mis-derive) them.
             write!(f, "export interface ")?;
@@ -1049,6 +1229,9 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                     writeln!(f, ": PublicKey;")?;
                 }
             }
+            for group in groups {
+                write_ts_group_field(f, prog, ix, group)?;
+            }
             writeln!(f, "}}")?;
             writeln!(f)?;
 
@@ -1073,7 +1256,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             write_pascal(f, ix.name)?;
             writeln!(f, "Accounts,")?;
             writeln!(f, "  programId: PublicKey,")?;
-            if ix.remaining_accounts.is_some() {
+            if free.is_some() {
                 writeln!(f, "  remainingAccounts: readonly AccountMeta[] = [],")?;
             }
             writeln!(f, "): TransactionInstruction {{")?;
@@ -1092,14 +1275,15 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 writeln!(f, "  const optionalMeta = (pubkey: PublicKey, isSigner: boolean, isWritable: boolean) => pubkey.equals(programId) ? {{ pubkey, isSigner: false, isWritable: false }} : {{ pubkey, isSigner, isWritable }};")?;
             }
 
-            if let Some(remaining) = ix.remaining_accounts {
+            if let Some(free) = free {
                 writeln!(
                     f,
-                    "  if (remainingAccounts.length > {}) throw new Error(\"{} accepts at most {} remaining accounts\");",
-                    remaining.max,
+                    "  if (remainingAccounts.length > {free}) throw new Error(\"{} accepts at most {free} remaining accounts\");",
                     ix.name,
-                    remaining.max,
                 )?;
+            }
+            for group in groups {
+                write_ts_group_count_check(f, ix, group, "Error")?;
             }
 
             // Resolve program-derived addresses from their on-chain seeds, so
@@ -1203,7 +1387,12 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 )?;
             }
             writeln!(f, "  ];")?;
-            if ix.remaining_accounts.is_some() {
+            // Groups first, in the order the context declares them, then
+            // what the caller passes by hand.
+            for group in groups {
+                write_ts_group_metas(f, group, false)?;
+            }
+            if free.is_some() {
                 writeln!(f, "  keys.push(...remainingAccounts);")?;
             }
             writeln!(f)?;
@@ -1314,6 +1503,9 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 write_pascal(f, ix.name)?;
                 writeln!(f, "Accounts,")?;
                 writeln!(f, "  programId: PublicKey,")?;
+                if free.is_some() {
+                    writeln!(f, "  remainingAccounts: readonly AccountMeta[] = [],")?;
+                }
                 writeln!(f, "): TransactionInstruction[] {{")?;
                 writeln!(f, "  const budgetData = new Uint8Array(5);")?;
                 writeln!(f, "  budgetData[0] = 2; // SetComputeUnitLimit")?;
@@ -1332,10 +1524,15 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 writeln!(f, "  }});")?;
                 write!(f, "  return [budgetIx, create")?;
                 write_pascal(f, ix.name)?;
-                if ix.args.is_empty() {
-                    writeln!(f, "Instruction(accounts, programId)];")?;
+                let rest = if free.is_some() {
+                    ", remainingAccounts"
                 } else {
-                    writeln!(f, "Instruction(args, accounts, programId)];")?;
+                    ""
+                };
+                if ix.args.is_empty() {
+                    writeln!(f, "Instruction(accounts, programId{rest})];")?;
+                } else {
+                    writeln!(f, "Instruction(args, accounts, programId{rest})];")?;
                 }
                 writeln!(f, "}}")?;
                 writeln!(f)?;
@@ -1511,6 +1708,14 @@ impl fmt::Display for TsKitClient<'_> {
                 }
                 writeln!(f, "}}")?;
             }
+            let groups = ix.typed_groups();
+            let free = ix.free_remaining();
+            for group in groups {
+                if group_keys_are_new(prog, ix, group) {
+                    writeln!(f)?;
+                    write_ts_group_keys(f, prog, ix, group, true)?;
+                }
+            }
             write!(f, "\nexport interface ")?;
             write_pascal(f, ix.name)?;
             writeln!(f, "Accounts {{")?;
@@ -1532,6 +1737,9 @@ impl fmt::Display for TsKitClient<'_> {
                 }
                 writeln!(f, ";")?;
             }
+            for group in groups {
+                write_ts_group_field(f, prog, ix, group)?;
+            }
             writeln!(f, "}}")?;
             write!(f, "\nexport function create")?;
             write_pascal(f, ix.name)?;
@@ -1544,7 +1752,7 @@ impl fmt::Display for TsKitClient<'_> {
             write!(
                 f,
                 "  {}: ",
-                if ix.accounts.is_empty() {
+                if ix.accounts.is_empty() && groups.is_empty() {
                     "_accounts"
                 } else {
                     "accounts"
@@ -1553,12 +1761,15 @@ impl fmt::Display for TsKitClient<'_> {
             write_pascal(f, ix.name)?;
             writeln!(f, "Accounts,")?;
             writeln!(f, "  programId: Address,")?;
-            if let Some(remaining) = ix.remaining_accounts {
+            if free.is_some() {
                 writeln!(f, "  remainingAccounts: readonly AccountMeta[] = [],")?;
-                writeln!(f, "): Instruction {{")?;
-                writeln!(f, "  if (remainingAccounts.length > {}) throw new RangeError(\"Too many remaining accounts\");", remaining.max)?;
-            } else {
-                writeln!(f, "): Instruction {{")?;
+            }
+            writeln!(f, "): Instruction {{")?;
+            if let Some(free) = free {
+                writeln!(f, "  if (remainingAccounts.length > {free}) throw new RangeError(\"Too many remaining accounts\");")?;
+            }
+            for group in groups {
+                write_ts_group_count_check(f, ix, group, "RangeError")?;
             }
             write_ts_instruction_data(f, ix, true)?;
             writeln!(f, "  const metas: AccountMeta[] = [")?;
@@ -1574,7 +1785,10 @@ impl fmt::Display for TsKitClient<'_> {
                 )?;
             }
             writeln!(f, "  ];")?;
-            if ix.remaining_accounts.is_some() {
+            for group in groups {
+                write_ts_group_metas(f, group, true)?;
+            }
+            if free.is_some() {
                 writeln!(f, "  metas.push(...remainingAccounts);")?;
             }
             writeln!(
@@ -4330,7 +4544,10 @@ mod tests {
             discriminator: &[6],
             args: ARGS,
             accounts: &[],
-            remaining_accounts: Some(crate::RemainingAccountsDescriptor { max: 32 }),
+            remaining_accounts: Some(crate::RemainingAccountsDescriptor {
+                max: 32,
+                groups: &[],
+            }),
             capabilities: &[],
             policy_pack: "",
             receipt_expected: false,
@@ -4352,6 +4569,357 @@ mod tests {
         assert!(output.contains("1 + 2 + args.routeData.length * 1 + 32"));
         assert!(output.contains("view.setUint16(offset, args.routeData.length, true)"));
         assert!(output.contains("data.set(args.routeMetaFlags, offset)"));
+    }
+
+    static TITLE: &[crate::GroupAccountDescriptor] = &[
+        crate::GroupAccountDescriptor {
+            name: "book",
+            writable: true,
+            signer: false,
+        },
+        crate::GroupAccountDescriptor {
+            name: "author_wallet",
+            writable: true,
+            signer: false,
+        },
+    ];
+    static WITNESS: &[crate::GroupAccountDescriptor] = &[crate::GroupAccountDescriptor {
+        name: "witness",
+        writable: false,
+        signer: true,
+    }];
+
+    /// An instruction with one account of its own, `press`, and the
+    /// remaining accounts it is given.
+    fn grouped(
+        name: &'static str,
+        remaining: crate::RemainingAccountsDescriptor,
+    ) -> InstructionDescriptor {
+        static ACCOUNTS: &[crate::AccountEntry] = &[crate::AccountEntry {
+            name: "press",
+            writable: true,
+            signer: false,
+            layout_ref: "",
+            seeds: &[],
+        }];
+        InstructionDescriptor {
+            returns: None,
+            name,
+            tag: 9,
+            discriminator: &[9],
+            args: &[],
+            accounts: ACCOUNTS,
+            remaining_accounts: Some(remaining),
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate: 0,
+        }
+    }
+
+    fn manifest_of(instructions: alloc::vec::Vec<InstructionDescriptor>) -> ProgramManifest {
+        let mut manifest = test_manifest();
+        manifest.instructions = alloc::boxed::Box::leak(instructions.into_boxed_slice());
+        manifest
+    }
+
+    #[test]
+    fn ts_account_groups_are_asked_for_by_name() {
+        static GROUPS: &[crate::AccountGroupDescriptor] = &[crate::AccountGroupDescriptor {
+            name: "titles",
+            group: "Title",
+            accounts: TITLE,
+            min: 0,
+            max: 6,
+        }];
+        let manifest = manifest_of(alloc::vec![grouped(
+            "pay_titles",
+            crate::RemainingAccountsDescriptor {
+                max: 12,
+                groups: GROUPS,
+            },
+        )]);
+
+        let web3 = TsInstructions(&manifest).to_string();
+        assert!(
+            web3.contains(
+                "export interface TitleKeys {\n  book: PublicKey;\n  authorWallet: PublicKey;\n}\n"
+            ),
+            "{web3}"
+        );
+        assert!(
+            web3.contains(
+                "export interface PayTitlesAccounts {\n  press: PublicKey;\n  titles: readonly TitleKeys[];\n}\n"
+            ),
+            "{web3}"
+        );
+        assert!(
+            web3.contains(
+                "  if (accounts.titles.length > 6) throw new Error(\"pay_titles accepts at most 6 titles\");\n"
+            ),
+            "{web3}"
+        );
+        assert!(
+            web3.contains(
+                "  for (const group of accounts.titles) {\n    keys.push(\n      { pubkey: group.book, isSigner: false, isWritable: true },\n      { pubkey: group.authorWallet, isSigner: false, isWritable: true },\n    );\n  }\n"
+            ),
+            "{web3}"
+        );
+        // The groups take every remaining account, so none is left to pass
+        // by hand.
+        assert!(!web3.contains("remainingAccounts"), "{web3}");
+
+        let kit = TsKitClient(&manifest).to_string();
+        assert!(
+            kit.contains(
+                "export interface TitleKeys {\n  book: Address;\n  authorWallet: Address;\n}\n"
+            ),
+            "{kit}"
+        );
+        assert!(
+            kit.contains("  press: Address;\n  titles: readonly TitleKeys[];\n}\n"),
+            "{kit}"
+        );
+        assert!(
+            kit.contains(
+                "  if (accounts.titles.length > 6) throw new RangeError(\"pay_titles accepts at most 6 titles\");\n"
+            ),
+            "{kit}"
+        );
+        assert!(
+            kit.contains(
+                "  for (const group of accounts.titles) {\n    metas.push(\n      kitAccountMeta(group.book, programId, false, true, false),\n      kitAccountMeta(group.authorWallet, programId, false, true, false),\n    );\n  }\n"
+            ),
+            "{kit}"
+        );
+        assert!(!kit.contains("remainingAccounts"), "{kit}");
+    }
+
+    #[test]
+    fn ts_group_array_takes_its_count_and_leaves_the_rest_to_the_caller() {
+        static SIGN_OFF: &[crate::AccountGroupDescriptor] = &[
+            crate::AccountGroupDescriptor {
+                name: "titles",
+                group: "Title",
+                accounts: TITLE,
+                min: 3,
+                max: 3,
+            },
+            crate::AccountGroupDescriptor {
+                name: "witnesses",
+                group: "Witness",
+                accounts: WITNESS,
+                min: 1,
+                max: 2,
+            },
+        ];
+        static PAY: &[crate::AccountGroupDescriptor] = &[crate::AccountGroupDescriptor {
+            name: "titles",
+            group: "Title",
+            accounts: TITLE,
+            min: 0,
+            max: 6,
+        }];
+        // Three titles of two accounts, two witnesses of one, and four
+        // accounts after them.
+        let manifest = manifest_of(alloc::vec![
+            grouped(
+                "sign_off",
+                crate::RemainingAccountsDescriptor {
+                    max: 12,
+                    groups: SIGN_OFF,
+                },
+            ),
+            grouped(
+                "pay_titles",
+                crate::RemainingAccountsDescriptor {
+                    max: 12,
+                    groups: PAY,
+                },
+            ),
+        ]);
+
+        let web3 = TsInstructions(&manifest).to_string();
+        // One interface for a group two instructions take.
+        assert_eq!(web3.matches("export interface TitleKeys {").count(), 1);
+        assert!(
+            web3.contains(
+                "  press: PublicKey;\n  titles: readonly TitleKeys[];\n  witnesses: readonly WitnessKeys[];\n}\n"
+            ),
+            "{web3}"
+        );
+        assert!(
+            web3.contains(
+                "  if (accounts.titles.length !== 3) throw new Error(\"sign_off accepts exactly 3 titles\");\n"
+            ),
+            "{web3}"
+        );
+        assert!(
+            web3.contains(
+                "  if (accounts.witnesses.length < 1) throw new Error(\"sign_off accepts at least 1 witnesses\");\n  if (accounts.witnesses.length > 2) throw new Error(\"sign_off accepts at most 2 witnesses\");\n"
+            ),
+            "{web3}"
+        );
+        assert!(
+            web3.contains(
+                "  if (remainingAccounts.length > 4) throw new Error(\"sign_off accepts at most 4 remaining accounts\");\n"
+            ),
+            "{web3}"
+        );
+        // Titles, then witnesses, then what the caller passes by hand.
+        let titles = web3.find("for (const group of accounts.titles)").unwrap();
+        let witnesses = web3
+            .find("for (const group of accounts.witnesses)")
+            .unwrap();
+        let rest = web3.find("keys.push(...remainingAccounts);").unwrap();
+        assert!(titles < witnesses && witnesses < rest, "{web3}");
+        assert!(
+            web3.contains("      { pubkey: group.witness, isSigner: true, isWritable: false },\n"),
+            "{web3}"
+        );
+
+        let kit = TsKitClient(&manifest).to_string();
+        assert_eq!(kit.matches("export interface TitleKeys {").count(), 1);
+        assert!(
+            kit.contains(
+                "export interface WitnessKeys {\n  witness: Address | TransactionSigner;\n}\n"
+            ),
+            "{kit}"
+        );
+        assert!(
+            kit.contains("      kitAccountMeta(group.witness, programId, true, false, false),\n"),
+            "{kit}"
+        );
+        assert!(
+            kit.contains(
+                "  if (accounts.titles.length !== 3) throw new RangeError(\"sign_off accepts exactly 3 titles\");\n"
+            ),
+            "{kit}"
+        );
+        assert!(kit.contains("  if (remainingAccounts.length > 4)"), "{kit}");
+        let witnesses = kit.find("for (const group of accounts.witnesses)").unwrap();
+        let rest = kit.find("metas.push(...remainingAccounts);").unwrap();
+        assert!(witnesses < rest, "{kit}");
+    }
+
+    #[test]
+    fn ts_groups_that_share_a_name_and_differ_are_named_where_they_sit() {
+        static FIRST: &[crate::AccountGroupDescriptor] = &[crate::AccountGroupDescriptor {
+            name: "titles",
+            group: "Title",
+            accounts: TITLE,
+            min: 0,
+            max: 2,
+        }];
+        // The same name on other accounts, and keys that do not say what
+        // their group is called.
+        static SECOND: &[crate::AccountGroupDescriptor] = &[
+            crate::AccountGroupDescriptor {
+                name: "titles",
+                group: "Title",
+                accounts: WITNESS,
+                min: 0,
+                max: 2,
+            },
+            crate::AccountGroupDescriptor {
+                name: "proofs",
+                group: "",
+                accounts: TITLE,
+                min: 1,
+                max: 1,
+            },
+        ];
+        let manifest = manifest_of(alloc::vec![
+            grouped(
+                "pay_titles",
+                crate::RemainingAccountsDescriptor {
+                    max: 4,
+                    groups: FIRST,
+                },
+            ),
+            grouped(
+                "reprint",
+                crate::RemainingAccountsDescriptor {
+                    max: 4,
+                    groups: SECOND,
+                },
+            ),
+        ]);
+        for output in [
+            TsInstructions(&manifest).to_string(),
+            TsKitClient(&manifest).to_string(),
+        ] {
+            assert_eq!(output.matches("export interface TitleKeys {").count(), 1);
+            assert!(
+                output.contains("export interface ReprintTitlesKeys {\n  witness: "),
+                "{output}"
+            );
+            assert!(
+                output.contains("export interface ReprintProofsKeys {\n  book: "),
+                "{output}"
+            );
+            assert!(
+                output.contains(
+                    "  titles: readonly ReprintTitlesKeys[];\n  proofs: readonly ReprintProofsKeys[];\n"
+                ),
+                "{output}"
+            );
+        }
+    }
+
+    #[test]
+    fn ts_groups_that_do_not_say_their_accounts_stay_remaining_accounts() {
+        // Keys written by hand publish a count and nothing else, so there is
+        // nothing to ask for by name.
+        static GROUPS: &[crate::AccountGroupDescriptor] = &[crate::AccountGroupDescriptor {
+            name: "titles",
+            group: "",
+            accounts: &[],
+            min: 0,
+            max: 6,
+        }];
+        let manifest = manifest_of(alloc::vec![grouped(
+            "pay_titles",
+            crate::RemainingAccountsDescriptor {
+                max: 12,
+                groups: GROUPS,
+            },
+        )]);
+        let web3 = TsInstructions(&manifest).to_string();
+        assert!(!web3.contains("Keys {"), "{web3}");
+        assert!(web3.contains("remainingAccounts.length > 12"), "{web3}");
+        assert!(web3.contains("keys.push(...remainingAccounts);"), "{web3}");
+        let kit = TsKitClient(&manifest).to_string();
+        assert!(!kit.contains("Keys {"), "{kit}");
+        assert!(kit.contains("remainingAccounts.length > 12"), "{kit}");
+    }
+
+    #[test]
+    fn ts_budgeted_builder_passes_remaining_accounts_on() {
+        let mut ix = grouped(
+            "route",
+            crate::RemainingAccountsDescriptor {
+                max: 8,
+                groups: &[],
+            },
+        );
+        ix.cu_estimate = 4_000;
+        let web3 = TsInstructions(&manifest_of(alloc::vec![ix])).to_string();
+        assert!(
+            web3.contains(
+                "export function createRouteInstructionWithBudget(\n  accounts: RouteAccounts,\n  programId: PublicKey,\n  remainingAccounts: readonly AccountMeta[] = [],\n): TransactionInstruction[] {\n"
+            ),
+            "{web3}"
+        );
+        assert!(
+            web3.contains("createRouteInstruction(accounts, programId, remainingAccounts)];"),
+            "{web3}"
+        );
     }
 
     // Apply strict_writes account demotion in the TypeScript builder.

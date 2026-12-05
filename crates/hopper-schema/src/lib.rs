@@ -2744,11 +2744,72 @@ impl ArgKind {
     }
 }
 
+/// One account of an account group, as a caller passes it.
+pub use hopper_runtime::group::GroupAccount as GroupAccountDescriptor;
+
+/// A run of account groups an instruction takes after its declared
+/// accounts: the context field typed `[G; N]`, `Rest<G, MAX>` or
+/// `InTurn<'info, G, MAX>`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AccountGroupDescriptor {
+    /// The context field that takes the groups.
+    pub name: &'static str,
+    /// The group's type name. Empty when its keys do not say.
+    pub group: &'static str,
+    /// The accounts of one group, in the order they are passed. Empty when
+    /// the group's keys do not say, and a client then passes them one by
+    /// one as remaining accounts.
+    pub accounts: &'static [GroupAccountDescriptor],
+    /// The fewest groups an instruction passes.
+    pub min: u16,
+    /// The most. Equal to `min` for an array.
+    pub max: u16,
+}
+
 /// Contract for the variadic account suffix consumed by an instruction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RemainingAccountsDescriptor {
-    /// Maximum number of suffix accounts accepted by the handler.
+    /// Maximum number of suffix accounts accepted by the handler, the
+    /// accounts of its groups at their fullest included.
     pub max: u16,
+    /// The account groups at the front of the suffix, in the order they
+    /// are passed. Empty when every suffix account is the caller's to
+    /// describe.
+    pub groups: &'static [AccountGroupDescriptor],
+}
+
+impl RemainingAccountsDescriptor {
+    /// The most suffix accounts the groups take between them.
+    pub const fn group_room(&self) -> u16 {
+        let mut room = 0u16;
+        let mut i = 0;
+        while i < self.groups.len() {
+            let group = &self.groups[i];
+            // A manifest read from a file can say anything, so the sum
+            // stops at the top and does not wrap.
+            let width = if group.accounts.len() > u16::MAX as usize {
+                u16::MAX
+            } else {
+                group.accounts.len() as u16
+            };
+            room = room.saturating_add(group.max.saturating_mul(width));
+            i += 1;
+        }
+        room
+    }
+
+    /// Whether every group says what its accounts are, so a client can ask
+    /// for them by name.
+    pub const fn groups_are_typed(&self) -> bool {
+        let mut i = 0;
+        while i < self.groups.len() {
+            if self.groups[i].accounts.is_empty() {
+                return false;
+            }
+            i += 1;
+        }
+        !self.groups.is_empty()
+    }
 }
 
 /// How an instruction account is resolved before invocation.
@@ -3756,6 +3817,34 @@ impl ContentionProfile {
 }
 
 impl InstructionDescriptor {
+    /// The account groups a client asks for by name: every group of the
+    /// instruction says what its accounts are. Empty when the instruction
+    /// has no groups, and when one of them does not say. A caller then
+    /// passes them all as remaining accounts.
+    pub const fn typed_groups(&self) -> &'static [AccountGroupDescriptor] {
+        match self.remaining_accounts {
+            Some(remaining) if remaining.groups_are_typed() => remaining.groups,
+            _ => &[],
+        }
+    }
+
+    /// The most remaining accounts a caller passes one by one in a client
+    /// that asks for groups by name: all of them without
+    /// [`typed_groups`](Self::typed_groups), what the groups leave with
+    /// them. `None` when there are none to pass.
+    pub const fn free_remaining(&self) -> Option<u16> {
+        let Some(remaining) = self.remaining_accounts else {
+            return None;
+        };
+        if !remaining.groups_are_typed() {
+            return Some(remaining.max);
+        }
+        match remaining.max.saturating_sub(remaining.group_room()) {
+            0 => None,
+            free => Some(free),
+        }
+    }
+
     /// Exact discriminator bytes clients must prepend and verifiers must bind.
     #[inline(always)]
     pub const fn discriminator_bytes(&self) -> &'static [u8] {

@@ -1864,7 +1864,10 @@ mod tests {
         discriminator: &[1],
         args: ARGS,
         accounts: ACCOUNTS,
-        remaining_accounts: Some(RemainingAccountsDescriptor { max: 3 }),
+        remaining_accounts: Some(RemainingAccountsDescriptor {
+            max: 3,
+            groups: &[],
+        }),
         capabilities: &[],
         policy_pack: "",
         receipt_expected: false,

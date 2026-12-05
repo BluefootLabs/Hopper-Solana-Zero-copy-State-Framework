@@ -153,7 +153,7 @@ pub use foreign::{
     ExternalLens, ExternalLensValue, ExternalOverlay, ExternalProof, ExternalResolve,
     ExternalZeroCopy, ForeignLens, ForeignManifest,
 };
-pub use group::{AccountGroup, GroupKeys, InTurn, Rest, RestKeys};
+pub use group::{AccountGroup, GroupAccount, GroupKeys, InTurn, Rest, RestKeys};
 pub use interop::TransparentAddress;
 pub use lamports::transfer_lamports;
 pub use lazy::LazyContext;

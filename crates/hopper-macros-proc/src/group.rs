@@ -390,44 +390,57 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
     // The caller's side: one address per field, or the variant passed for
     // a field that is a choice.
     let keys_name = format_ident!("{}Keys", name);
+    let group_name = name.to_string();
     let keys_doc = format!(
         "The addresses of one [`{name}`], in the order it takes them. A context with `{name}` \
          groups asks for these in its keys struct."
     );
     let mut key_fields = Vec::with_capacity(count);
     let mut key_metas = Vec::with_capacity(count);
+    // What the manifest says of each account: its name and its flags.
+    let mut key_accounts = Vec::with_capacity(count);
     for (index, ((field, ty), rule)) in names.iter().zip(&types).zip(&rules).enumerate() {
         let writable = rule.writable;
         let signer = rule.signer;
         let docs = &docs[index];
-        let (key_ty, meta) = match choice_of(ty).map(|choice| (choice, choice_key_ty(choice))) {
-            // Which arm a choice binds is the caller's to say, and an arm
-            // that signs adds the signer flag.
-            Some((_, Some(key_ty))) => (
-                key_ty,
-                quote! { ::hopper::__runtime::choice_meta(&self.#field, #signer, #writable) },
-            ),
-            Some((choice, None)) => {
-                return Err(syn::Error::new_spanned(
-                    choice,
-                    "the choice of a `OneOf<..>` field is named by a path, such as \
+        let field_name = field.to_string();
+        let (key_ty, meta, signs) =
+            match choice_of(ty).map(|choice| (choice, choice_key_ty(choice))) {
+                // Which arm a choice binds is the caller's to say, and an arm
+                // that signs adds the signer flag.
+                Some((_, Some(key_ty))) => (
+                    key_ty,
+                    quote! { ::hopper::__runtime::choice_meta(&self.#field, #signer, #writable) },
+                    quote! { #signer },
+                ),
+                Some((choice, None)) => {
+                    return Err(syn::Error::new_spanned(
+                        choice,
+                        "the choice of a `OneOf<..>` field is named by a path, such as \
                      `OneOf<Authority<'info>>`",
-                ));
+                    ));
+                }
+                None => {
+                    let ty = with_static(quote!(#ty), info);
+                    let signs = quote! {
+                        #signer || <#ty as ::hopper::__runtime::ChoiceArm<'static>>::SIGNS
+                    };
+                    (
+                        quote! { ::hopper::__runtime::Address },
+                        quote! {
+                            ::hopper::__runtime::ix::Meta::new(self.#field, #signs, #writable)
+                        },
+                        signs,
+                    )
+                }
+            };
+        key_accounts.push(quote! {
+            ::hopper::__runtime::group::GroupAccount {
+                name: #field_name,
+                writable: #writable,
+                signer: #signs,
             }
-            None => {
-                let ty = with_static(quote!(#ty), info);
-                (
-                    quote! { ::hopper::__runtime::Address },
-                    quote! {
-                        ::hopper::__runtime::ix::Meta::new(
-                            self.#field,
-                            #signer || <#ty as ::hopper::__runtime::ChoiceArm<'static>>::SIGNS,
-                            #writable,
-                        )
-                    },
-                )
-            }
-        };
+        });
         key_fields.push(quote! { #(#docs)* pub #field: #key_ty });
         key_metas.push(quote! {
             if let ::core::option::Option::Some(slot) = out.get_mut(#index) {
@@ -468,6 +481,9 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
 
         impl ::hopper::__runtime::group::GroupKeys for #keys_name {
             const COUNT: usize = #count;
+            const NAME: &'static str = #group_name;
+            const ACCOUNTS: &'static [::hopper::__runtime::group::GroupAccount] =
+                &[#(#key_accounts),*];
 
             #[inline]
             fn metas(&self, out: &mut [::hopper::__runtime::ix::Meta]) {
@@ -559,11 +575,34 @@ mod tests {
         assert!(out.contains("pubagent:AgentKey,"), "{out}");
         assert!(out.contains("Wheretheberthispaid."), "{out}");
         assert!(out.contains("GroupKeysforBerthKeys"), "{out}");
+        // What the manifest says of the group: its name, and each account
+        // with the flags its key is passed with.
+        assert!(out.contains("constNAME:&'staticstr=\"Berth\";"), "{out}");
+        assert!(
+            out.contains(
+                "GroupAccount{name:\"ledger\",writable:true,signer:false||<StateMut<'static,Ledger>\
+                 as::hopper::__runtime::ChoiceArm<'static>>::SIGNS,}"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "GroupAccount{name:\"dock\",writable:false,signer:true||<UncheckedAccount<'static>\
+                 as::hopper::__runtime::ChoiceArm<'static>>::SIGNS,}"
+            ),
+            "{out}"
+        );
+        // A choice signs when the variant passed does, which only the
+        // caller knows.
+        assert!(
+            out.contains("GroupAccount{name:\"agent\",writable:false,signer:false,}"),
+            "{out}"
+        );
         // No field is marked, so nothing is compared.
         assert!(out.contains("constDISTINCT:&'static[usize]=&[];"), "{out}");
         assert!(
             out.contains(
-                "self.keeper,false||<Signer<'static>as::hopper::__runtime::ChoiceArm<'static>>::SIGNS,false,"
+                "self.keeper,false||<Signer<'static>as::hopper::__runtime::ChoiceArm<'static>>::SIGNS,false)"
             ),
             "{out}"
         );
