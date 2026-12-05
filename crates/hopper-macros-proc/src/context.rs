@@ -77,12 +77,13 @@ struct AccountAttr {
     /// Implies `mut`.
     close: Option<Ident>,
     /// `realloc = new_size_expr`. resize account data before the
-    /// instruction body. Requires `realloc_payer` and `realloc_zero`
-    /// policy.
+    /// instruction body. Requires `realloc_payer` and `realloc_zero`.
     realloc: Option<Expr>,
     /// Field that pays for realloc top-up lamports.
     realloc_payer: Option<Ident>,
-    /// Whether realloc'd bytes must be zero-filled.
+    /// `realloc_zero`, or `realloc::zero` as Anchor spells it. Required
+    /// with `realloc`, and it emits no code: the resize zero-fills the
+    /// bytes it adds on every path. A context states it all the same.
     realloc_zero: bool,
     /// `payer = field`. the field in this context struct that funds
     /// an `init` or `realloc` operation. Must itself be a signer.
@@ -5494,7 +5495,6 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
 
         if let Some(realloc_expr) = &cf.attr.realloc {
             let realloc_fn = format_ident!("realloc_{}", field_name);
-            let zero = cf.attr.realloc_zero;
             let payer_path = cf
                 .attr
                 .realloc_payer
@@ -5556,8 +5556,11 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             let resize_helper = quote! {
                 /// Resize `#field_name`'s data to the declared length,
                 /// topping up the rent-exempt lamport minimum from the
-                /// declared `realloc_payer` if needed, and zero-filling
-                /// any newly-appended bytes per `realloc_zero` policy.
+                /// declared `realloc_payer` if needed. Bytes the account
+                /// gains are zero: the resize clears them as it sets the
+                /// length.
+                /// A shorter length sends the rent the dropped bytes
+                /// needed back to the `realloc_payer`.
                 /// A length below the layout's `required_len()` is refused
                 /// with `InvalidRealloc` before any mutation.
                 #resize_doc_hidden
@@ -5565,29 +5568,27 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 #vis fn #resize_fn(&self #resize_params) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
                     let account = self.ctx.account(#slot)?;
                     let new_len: usize = (#realloc_expr) as usize;
-                    let old_len = account.data_len() as usize;
                     let payer = #payer_path.ok_or(::hopper::__runtime::ProgramError::InvalidArgument)?;
-                    ::hopper::hopper_core::account::safe_realloc_bounded(
+                    // Nothing is zeroed here. The resize clears the bytes
+                    // it adds as it sets the length, under the transition
+                    // authority it checks itself. `realloc` is a bind-time
+                    // lifecycle, outside the handler's governed byte-range
+                    // surface (see the DeclaredRange classification note):
+                    // the bytes it adds did not exist when the policy was
+                    // declared, so a narrow grant, `mut(seg)` + `realloc`
+                    // or a `tail(seq)` growing its own tail, is not asked
+                    // for a range over them.
+                    //
+                    // The `_inline` entry keeps the writable and owner
+                    // tests in this function, where they fold against the
+                    // ones the context already made on this account.
+                    ::hopper::hopper_core::account::safe_realloc_bounded_inline(
                         account,
                         new_len,
                         #realloc_floor,
                         payer,
                         self.ctx.program_id(),
-                    )?;
-                    if #zero && new_len > old_len {
-                        // Zero EXACTLY the bytes the grow appended, under
-                        // the transition authority the resize already
-                        // required. `realloc` is a bind-time lifecycle,
-                        // outside the handler's governed byte-range surface
-                        // (see the DeclaredRange classification note): the
-                        // appended bytes did not exist when the policy was
-                        // declared, so demanding a declared range over them
-                        // would refuse every narrow grant, `mut(seg)` +
-                        // `realloc`, or a `tail(seq)` growing its own tail,
-                        // while protecting nothing.
-                        account.zero_appended(old_len)?;
-                    }
-                    ::core::result::Result::Ok(())
+                    )
                 }
             };
             if held_resize {
@@ -10674,7 +10675,7 @@ fn accounts_binding_fragments(
                 // the declared layout on this slot. Since then `bind()` ran
                 // this field's resize and nothing else: it refuses a length
                 // below the layout's `required_len()`, keeps every byte
-                // under the new length and zeroes or leaves what it adds.
+                // under the new length and zeroes what it adds.
                 // No user code runs between that and this line.
                 unsafe {
                     ::hopper::prelude::StateMut::hold_resized(ctx.account(__HOPPER_BASE + #idx)?)?
@@ -12605,9 +12606,11 @@ mod instruction_arg_tests {
             "{s}"
         );
         let sized = fn_window(&s, "__hopper_size_state");
-        assert!(sized.contains("safe_realloc_bounded"), "{sized}");
+        assert!(sized.contains("safe_realloc_bounded_inline"), "{sized}");
         assert!(sized.contains("required_len ()"), "{sized}");
-        assert!(sized.contains("zero_appended"), "{sized}");
+        // The resize zero-fills what it adds. Neither the bind-time resize
+        // nor the accessor of the borrowed field clears the bytes again.
+        assert!(!s.contains("zero_appended"), "{s}");
 
         // Sized first, then held as an account that was resized.
         let call = s

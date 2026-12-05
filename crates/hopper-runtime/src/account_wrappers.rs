@@ -849,13 +849,8 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
             return self.resize(new_len);
         }
         self.resize(new_len)?;
-        let freed = crate::rent::minimum_balance_live(old_len)?.saturating_sub(needed);
-        let spare = self.view.lamports().saturating_sub(needed);
-        let refund = if freed < spare { freed } else { spare };
-        if refund != 0 {
-            crate::lamports::transfer_lamports(self.view, payer, refund)?;
-        }
-        Ok(())
+        // `minimum_balance_live` above read the rent, so the cache is full.
+        crate::rent::return_freed_rent_cached(self.view, payer, old_len)
     }
 
     /// Release the account for a CPI that names it writable, then hold it

@@ -1497,6 +1497,12 @@ impl<'info> AccountView<'info> {
             )?;
         }
         let data = self.try_borrow_mut_ungated()?;
+        // The test above read the account's length field. This one is on
+        // the borrowed slice, which is what `slice_from` indexes, so the
+        // index has no panic path left.
+        if data.len() < offset {
+            return Err(ProgramError::AccountDataTooSmall);
+        }
         Ok(data.slice_from(offset))
     }
 
@@ -1527,13 +1533,26 @@ impl<'info> AccountView<'info> {
         let len_u32 = u32::try_from(len).map_err(|_| ProgramError::ArithmeticOverflow)?;
         crate::write_policy::check_data_mutation(self.address(), offset_u32, len_u32)?;
         let mut data = self.try_borrow_mut_ungated()?;
-        for byte in data[start..end].iter_mut() {
+        // The range was tested against the account's length above. `get_mut`
+        // tests it against the borrowed slice and has no panic path.
+        let Some(range) = data.get_mut(start..end) else {
+            return Err(ProgramError::AccountDataTooSmall);
+        };
+        for byte in range.iter_mut() {
             *byte = 0;
         }
         Ok(())
     }
 
-    /// Zero the bytes a grow just appended: `[previous_len, data_len)`.
+    /// Zero the bytes from `previous_len` to the end of the data.
+    ///
+    /// A safe resize does not need this. [`resize`](Self::resize) clears
+    /// the bytes it adds as it sets the length, and a context's `realloc`,
+    /// `StateMut::resize` and a migration that grows all go through it.
+    /// This is for a program that set a longer length itself with the
+    /// unsafe [`resize_unchecked`](Self::resize_unchecked), which leaves
+    /// the added bytes as they were. This call is the write that clears
+    /// them, and it has to come before anything else reads the account.
     ///
     /// Authorized by the **transition** dimension, not the byte-range one,
     /// deliberately, and this is the whole reason it is a separate
@@ -1542,9 +1561,8 @@ impl<'info> AccountView<'info> {
     /// - The bytes did not exist when the policy was declared. Clearing
     ///   them cannot destroy, reveal, or corrupt any state a byte-range
     ///   declaration protects, so requiring a declared range over them
-    ///   would refuse the framework's own `realloc_zero` lifecycle on
-    ///   every narrow declaration (`mut(seg)` + `realloc`) while
-    ///   protecting nothing.
+    ///   would refuse a grow under every narrow declaration (`mut(seg)`
+    ///   and a longer length) while protecting nothing.
     /// - The authority to create them was already checked: `resize`
     ///   consults [`check_account_transition`], and an account carrying no
     ///   declared data authority cannot resize in the first place. Same
@@ -1564,13 +1582,17 @@ impl<'info> AccountView<'info> {
     /// [`check_account_transition`]: crate::write_policy
     #[inline]
     pub fn zero_appended(&self, previous_len: usize) -> ProgramResult {
-        let len = self.data_len();
-        if previous_len >= len {
+        if previous_len >= self.data_len() {
             return Ok(());
         }
         crate::write_policy::check_account_transition(self.address())?;
         let mut data = self.try_borrow_mut_ungated()?;
-        for byte in data[previous_len..len].iter_mut() {
+        // From `previous_len` to the end of the borrowed data. The range is
+        // named through the slice's own length, so it has no panic path.
+        let Some(appended) = data.get_mut(previous_len..) else {
+            return Err(ProgramError::AccountDataTooSmall);
+        };
+        for byte in appended.iter_mut() {
             *byte = 0;
         }
         Ok(())
@@ -3652,13 +3674,12 @@ mod tests {
         );
     }
 
-    /// `zero_appended` clears only bytes a grow created, under the same
-    /// TRANSITION authority the resize required; so the `realloc_zero`
-    /// lifecycle works under a narrow `mut(seg)` grant (whose ranges
-    /// cannot cover bytes that did not exist when it was written), while
-    /// an account the instruction has no data authority over is still
-    /// refused. Pins the boundary: it must not become a whole-account
-    /// write hatch.
+    /// `zero_appended` clears from the length it is given to the end,
+    /// under the same TRANSITION authority a resize requires; so it works
+    /// under a narrow `mut(seg)` grant (whose ranges cannot cover bytes
+    /// that did not exist when it was written), while an account the
+    /// instruction has no data authority over is still refused. Pins the
+    /// boundary: it must not become a whole-account write hatch.
     #[test]
     #[cfg(not(feature = "unguarded-raw-surfaces"))]
     fn zero_appended_rides_the_transition_authority_not_the_byte_ranges() {

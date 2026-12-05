@@ -324,6 +324,27 @@ Before, the payer's lamports were written directly. A cluster refuses that
 for an account the program does not own, so the instruction could only work
 with a payer the program owned. That case is unchanged.
 
+### `realloc` returns rent when it shrinks
+
+A `realloc` that makes an account shorter sends the rent the dropped bytes
+needed to the `realloc_payer`. Before, the length changed and those lamports
+stayed in the account. `safe_realloc`, `safe_realloc_bounded` and
+`safe_realloc_unchecked` in `hopper_core::account` follow the same rule.
+
+What can change for you:
+
+- The payer has to be writable when there is something to send back. It
+  does not have to sign for a refund.
+- The refund goes to whichever account the context accepts as
+  `realloc_payer`. When anyone can call the instruction and its length can
+  go down, declare the payer a `Signer` or tie it to the account with a seed
+  or `has_one`.
+- A handler that moved the freed rent out by hand finds the account at its
+  minimum already. Take that code out.
+
+Lamports the account holds beyond its rent do not move. Nothing changes for
+an account that grows or keeps its length.
+
 ### Shorter layouts and contexts
 
 None of these is required. The longer forms still compile.
