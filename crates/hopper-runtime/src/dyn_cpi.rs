@@ -779,6 +779,39 @@ impl<const MAX_ACCTS: usize> PreparedCpi<'_, '_, MAX_ACCTS> {
         }
         result
     }
+
+    /// Invoke this exact plan under an exclusively held persistent authority.
+    ///
+    /// The account's suite, keys, key epoch and replay counter come from
+    /// its validated state; the slot comes from the runtime Clock. The
+    /// deployment must be selected by the application, not the submitter.
+    /// The verifier must be trusted. The authority account and borrowed
+    /// proof storage cannot be handed off writable during this call.
+    /// Ordinary live privilege, borrow and delegation checks remain in
+    /// force. A locally returned CPI refusal restores the nonce; a failed
+    /// on-chain callee aborts and rolls back the transaction.
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    pub fn invoke_authorized_account(
+        &self,
+        data: &[u8],
+        signers: &[Signer<'_, '_>],
+        authority: &mut crate::crypto::intent::authority::AuthorityAccount<'_>,
+        deployment: &[u8; 32],
+        window: crate::crypto::intent::IntentWindow,
+        proof: &crate::crypto::intent::IntentProof<'_, '_>,
+        backend: impl FnMut(u16, &[u8], &[u8], &[u8]) -> ProgramResult,
+    ) -> ProgramResult {
+        let instruction = InstructionView {
+            program_id: self.program_id,
+            data,
+            accounts: self.metas,
+        };
+        authority.execute(
+            deployment, window, &instruction, proof, backend,
+            || self.invoke_signed(data, signers),
+        )
+    }
 }
 
 #[cfg(test)]

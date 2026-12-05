@@ -298,6 +298,27 @@ impl<'a> AuthorityAccount<'a> {
         set_nonce(&mut self.bytes, next)
     }
 
+    // Only the framework's exact-action dispatchers use this path. The
+    // authority remains exclusively held across the call, so neither a
+    // callee nor a second authorization can observe a stale nonce.
+    pub(crate) fn execute(
+        &mut self,
+        deployment: &[u8; 32],
+        window: IntentWindow,
+        action: &InstructionView<'_, '_, '_, '_>,
+        proof: &IntentProof<'_, '_>,
+        backend: impl FnMut(u16, &[u8], &[u8], &[u8]) -> ProgramResult,
+        dispatch: impl FnOnce() -> ProgramResult,
+    ) -> ProgramResult {
+        let (previous, next) = self.verified_next(deployment, window, action, proof, backend)?;
+        set_nonce(&mut self.bytes, next)?;
+        let result = dispatch();
+        if result.is_err() {
+            set_nonce(&mut self.bytes, previous)?;
+        }
+        result
+    }
+
     /// Rotate to a new policy under every signature of the old one.
     ///
     /// Sign a self-targeted action with exactly one writable unsigned
