@@ -283,8 +283,16 @@ export interface TransactionScheduleInput {
   lookup?: Parameters<typeof TransactionMessage.decompile>[1];
 }
 
+// web3.js has a version 1 message of its own from 1.99.0, read through the
+// same methods as its legacy and version 0 messages. Only Kit's compiled
+// message carries `staticAccounts`, so the shape tells them apart where the
+// version number no longer does.
+function isKitV1(message: TransactionScheduleInput["message"]): message is KitV1Message {
+  return "staticAccounts" in message;
+}
+
 function accountGrants({message, lookup}: TransactionScheduleInput) {
-  if (message.version !== 1) {
+  if (!isKitV1(message)) {
     const keys = message.getAccountKeys(lookup);
     if (keys.length === 0 || !message.isAccountSigner(0) || !message.isAccountWritable(0)) throw new Error("Missing writable fee payer");
     return Array.from({length:keys.length}, (_, i) => ({
@@ -309,7 +317,7 @@ function accountGrants({message, lookup}: TransactionScheduleInput) {
 export function profileMessage(input: TransactionScheduleInput) {
   const accounts = accountGrants(input);
   const {message,lookup} = input;
-  if (message.version !== 1) {
+  if (!isKitV1(message)) {
     return {accounts, instructions:TransactionMessage.decompile(message,lookup).instructions};
   }
   const {instructionHeaders,instructionPayloads} = message;

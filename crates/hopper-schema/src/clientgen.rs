@@ -3291,6 +3291,21 @@ mod tests {
     };
     use alloc::string::ToString;
 
+    /// web3.js 1.99.0 has a version 1 message of its own, so a version
+    /// number no longer says whose message it is. With the test on the
+    /// number, the module did not type-check against that release and
+    /// refused its message. `scripts/test-typescript-sdk-types.cjs` runs
+    /// the module; this keeps the test on the shape.
+    #[test]
+    fn the_transactions_module_tells_a_kit_message_by_its_shape() {
+        assert!(TS_TRANSACTIONS_MODULE.contains("return \"staticAccounts\" in message;"));
+        assert_eq!(
+            TS_TRANSACTIONS_MODULE.matches("!isKitV1(message)").count(),
+            2
+        );
+        assert!(!TS_TRANSACTIONS_MODULE.contains("message.version"));
+    }
+
     #[test]
     fn escaped_literal_seeds_stay_caller_provided() {
         let plain = AccountEntry {
