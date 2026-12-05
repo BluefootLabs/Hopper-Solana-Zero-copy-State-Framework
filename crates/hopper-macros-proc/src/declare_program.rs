@@ -21,6 +21,19 @@
 //! it, and without a `program_id` in the manifest, each call has `invoke_on`,
 //! which takes the address.
 //!
+//! An argument the handler takes as a string, a vector or a trailing
+//! `&[u8]` is a `&str`, a `&[u8]` or a slice of byte arrays in the call, and
+//! an `Option<T>` is an `Option<T>`:
+//!
+//! ```ignore
+//! journal::cpi::Title { book, name: "north" }.invoke()?;
+//! journal::cpi::Append { book, page: 3, body }.invoke_in(&mut scratch)?;
+//! ```
+//!
+//! The first has a longest length the manifest gives, and `invoke` keeps a
+//! buffer of that size. The second ends in a byte slice with no bound, so
+//! the caller hands it the buffer.
+//!
 //! An optional `facts` selection also generates on-chain verifiers for earlier
 //! top-level instructions in the same transaction. With portable body layouts,
 //! fields are available by name in a borrowed typed view.
@@ -308,10 +321,13 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
             /// account this program holds for the instruction (`State`,
             /// `StateMut`) is passed from inside `lend` or `lend_mut`.
             ///
-            /// An instruction with a bounded string, a bounded vector or a
-            /// trailing byte slice among its arguments has no call here:
-            /// its data has a length the caller chooses, which these
-            /// fixed-size calls do not encode.
+            /// An instruction with a string, a vector or a trailing byte
+            /// slice among its arguments takes them as `&str`, `&[u8]` or
+            /// a slice of byte arrays. Its data has no one length, so the
+            /// call writes it into a buffer: `invoke_in` takes one from
+            /// the caller, and `invoke` keeps one on its own stack when
+            /// the manifest bounds the data at 1,024 bytes or fewer.
+            /// `encode` writes the data and makes no call.
             ///
             /// An instruction read from an Anchor IDL with a string, a
             /// vector or an option among its arguments has a call with its
@@ -483,10 +499,10 @@ fn build_instruction(
 
     let mut args_fields: Vec<TokenStream> = Vec::new();
     let mut args_serialize: Vec<TokenStream> = Vec::new();
-    let mut arg_rows: Vec<(String, usize, Option<String>)> = Vec::new();
+    let mut arg_rows: Vec<ArgRow> = Vec::new();
     // Whether `cpi` gets a call for this instruction.
     let mut callable = true;
-    for a in &args {
+    for (position, a) in args.iter().enumerate() {
         let aname = a
             .get("name")
             .and_then(|v| v.as_str())
@@ -512,14 +528,16 @@ fn build_instruction(
                 ));
             }
         }
-        // The call writes fixed-width arguments. A bounded string or vector,
-        // or a trailing byte slice, has a length the caller chooses, which
-        // the fixed buffer cannot carry.
-        let encoding = a
-            .get("encoding")
-            .and_then(|v| v.as_str())
-            .unwrap_or("fixed");
-        if size == 0 || !encoding.eq_ignore_ascii_case("fixed") {
+        let shape = arg_shape(
+            a,
+            size,
+            canonical_type,
+            position + 1 == args.len(),
+            manifest_span,
+            name,
+            aname,
+        )?;
+        if shape == ArgShape::Unknown {
             callable = false;
         }
         let field = format_ident!("{}", aname);
@@ -527,8 +545,18 @@ fn build_instruction(
             arg_type_for_descriptor(size, canonical_type, &quote! { __args.#field });
         args_fields.push(quote! { pub #field: #ty, });
         args_serialize.push(serialize_stmt);
-        arg_rows.push((aname.to_string(), size, canonical_type.map(str::to_string)));
+        arg_rows.push(ArgRow {
+            name: aname.to_string(),
+            size,
+            canonical: canonical_type.map(str::to_string),
+            shape,
+        });
     }
+    // An argument with a length the caller chooses: a string, a vector or
+    // a trailing byte slice. The call writes it into a buffer and sends
+    // what it wrote. The fixed-size builder below cannot, so an instruction
+    // with one has no builder.
+    let sized_by_caller = callable && arg_rows.iter().any(|row| row.shape != ArgShape::Fixed);
 
     let mut account_fields: Vec<TokenStream> = Vec::new();
     let mut account_metas: Vec<TokenStream> = Vec::new();
@@ -614,9 +642,30 @@ fn build_instruction(
         .sum();
     let data_size = prefix_len + args_size;
 
+    // How long the data gets. An instruction whose data the caller encodes
+    // has rows for none of its arguments, so there is nothing to add up.
+    let data_len_item = if caller_encoded {
+        TokenStream::new()
+    } else {
+        let data_len_ident = format_ident!("{}_DATA_LEN", upper_snake(name));
+        let doc = if arg_rows.iter().any(|row| row.shape == ArgShape::Rest) {
+            "The longest this instruction's data can be before its trailing byte slice, \
+             which adds the bytes it carries."
+        } else if sized_by_caller {
+            "The longest this instruction's data can be: the discriminator and every \
+             argument at its bound."
+        } else {
+            "The length of this instruction's data: the discriminator and the arguments."
+        };
+        quote! {
+            #[doc = #doc]
+            pub const #data_len_ident: usize = #data_size;
+        }
+    };
+
     // The fixed-size builder and the two structs it takes. An instruction
-    // whose data the caller encodes has none of the three.
-    let builder = if caller_encoded {
+    // whose data has no one size has none of the three.
+    let builder = if caller_encoded || sized_by_caller {
         TokenStream::new()
     } else {
         quote! {
@@ -665,6 +714,8 @@ fn build_instruction(
         quote! {
             /// The bytes this instruction's data starts with.
             pub const #discriminator_ident: [u8; #prefix_len] = [#(#discriminator),*];
+
+            #data_len_item
 
             pub const #account_specs_ident: &[AccountSpec] = &[
                 #( #account_specs ),*
@@ -755,8 +806,126 @@ fn returns_of(ix: &serde_json::Value, manifest_span: &LitStr, name: &str) -> syn
     }
 }
 
+/// How one argument's bytes are laid out in the instruction data.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ArgShape {
+    /// One size, the row's `size`.
+    Fixed,
+    /// A two-byte count, then that many bytes of UTF-8, `max` at most.
+    Text { max: usize },
+    /// A two-byte count, then that many elements of `width` bytes, `max`
+    /// elements at most.
+    List { max: usize, width: usize },
+    /// Every byte that is left. Always the last argument.
+    Rest,
+    /// A shape this macro does not write. The instruction gets no call.
+    Unknown,
+}
+
+/// One argument of an instruction, as its call and its builder read it.
+struct ArgRow {
+    name: String,
+    /// The most bytes the argument takes. Zero for [`ArgShape::Rest`].
+    size: usize,
+    canonical: Option<String>,
+    shape: ArgShape,
+}
+
+/// The longest string an instruction argument carries: what its two-byte
+/// count and the manifest's two-byte size leave room for.
+const MAX_TEXT_BYTES: usize = u16::MAX as usize - 2;
+
+/// Read an argument row's encoding. A row that contradicts itself is an
+/// error, because the call sizes its buffer from these numbers.
+fn arg_shape(
+    arg: &serde_json::Value,
+    size: usize,
+    canonical: Option<&str>,
+    last: bool,
+    manifest_span: &LitStr,
+    instruction: &str,
+    name: &str,
+) -> syn::Result<ArgShape> {
+    let encoding = arg
+        .get("encoding")
+        .and_then(|v| v.as_str())
+        .unwrap_or("fixed");
+    let number = |key: &str| arg.get(key).and_then(|v| v.as_u64()).map(|n| n as usize);
+    let refuse = |what: String| {
+        syn::Error::new_spanned(
+            manifest_span,
+            format!("instruction `{instruction}`: argument `{name}` {what}"),
+        )
+    };
+    if encoding.eq_ignore_ascii_case("fixed") {
+        if size != 0 {
+            return Ok(ArgShape::Fixed);
+        }
+        // A manifest written before the encoding had a name gives a
+        // trailing `&[u8]` as a fixed argument of no bytes.
+        return Ok(if last && canonical.is_some_and(is_byte_slice) {
+            ArgShape::Rest
+        } else {
+            ArgShape::Unknown
+        });
+    }
+    if encoding.eq_ignore_ascii_case("boundedString") {
+        let max = number("maxLen").ok_or_else(|| refuse("is a string with no `maxLen`".into()))?;
+        if max > MAX_TEXT_BYTES || size != 2 + max {
+            return Err(refuse(format!(
+                "is a string of at most {max} bytes and the manifest gives its size as {size}"
+            )));
+        }
+        return Ok(ArgShape::Text { max });
+    }
+    if encoding.eq_ignore_ascii_case("boundedVec") {
+        let max = number("maxLen").ok_or_else(|| refuse("is a vector with no `maxLen`".into()))?;
+        let width = number("elementSize")
+            .filter(|width| *width != 0)
+            .ok_or_else(|| refuse("is a vector with no `elementSize`".into()))?;
+        let longest = max
+            .checked_mul(width)
+            .and_then(|bytes| bytes.checked_add(2));
+        if max > u16::MAX as usize || longest != Some(size) {
+            return Err(refuse(format!(
+                "is a vector of at most {max} elements of {width} bytes and the manifest \
+                 gives its size as {size}"
+            )));
+        }
+        return Ok(ArgShape::List { max, width });
+    }
+    if encoding.eq_ignore_ascii_case("rest") {
+        if !last {
+            return Err(refuse(
+                "takes the rest of the instruction data and is not the last argument".into(),
+            ));
+        }
+        return Ok(ArgShape::Rest);
+    }
+    Ok(ArgShape::Unknown)
+}
+
+/// Whether a canonical type is `&[u8]`, with or without a lifetime.
+fn is_byte_slice(canonical: &str) -> bool {
+    let compact: String = canonical.chars().filter(|c| !c.is_whitespace()).collect();
+    let Some(pointee) = compact.strip_prefix('&') else {
+        return false;
+    };
+    let pointee = match pointee.strip_prefix('\'') {
+        Some(named) => named.trim_start_matches(|c: char| c.is_alphanumeric() || c == '_'),
+        None => pointee,
+    };
+    pointee == "[u8]"
+}
+
 /// The byte width of an argument type this macro encodes by name.
 fn known_width(canonical: &str) -> Option<usize> {
+    if let Some(inner) = option_inner(canonical) {
+        return known_width(inner).map(|width| 1 + width);
+    }
+    if let Some(length) = byte_array_len(canonical) {
+        return Some(length);
+    }
     Some(match canonical {
         "bool" | "WireBool" | "LeBool" | "u8" | "i8" => 1,
         "u16" | "WireU16" | "LeU16" | "i16" | "WireI16" | "LeI16" => 2,
@@ -777,14 +946,15 @@ fn build_call(
     name: &str,
     discriminator: &[u8],
     accounts: &[(String, bool, bool, bool)],
-    args: &[(String, usize, Option<String>)],
+    args: &[ArgRow],
     has_program_id: bool,
     caller_encoded: bool,
 ) -> syn::Result<TokenStream> {
     let call_ident = format_ident!("{}", snake_to_pascal(name));
     let prefix_len = discriminator.len();
     let account_count = accounts.len();
-    let data_size = prefix_len + args.iter().map(|(_, size, _)| size).sum::<usize>();
+    let data_size = prefix_len + args.iter().map(|row| row.size).sum::<usize>();
+    let sized_by_caller = args.iter().any(|row| row.shape != ArgShape::Fixed);
 
     let mut fields: Vec<TokenStream> = Vec::new();
     let mut metas: Vec<TokenStream> = Vec::new();
@@ -830,8 +1000,15 @@ fn build_call(
         }
         views.push(quote! { self.#field });
     }
+    // What writes each argument into a fixed buffer, and what writes it
+    // through an encoder. A call uses one or the other.
     let mut serialize: Vec<TokenStream> = Vec::new();
-    for (arg, size, canonical) in args {
+    let mut encode: Vec<TokenStream> = Vec::new();
+    // One type parameter for each vector of elements wider than a byte:
+    // the caller's own element type.
+    let mut elements: Vec<Ident> = Vec::new();
+    for row in args {
+        let arg = &row.name;
         // An argument that shares its name with an account is spelled
         // `<name>_arg`, so both fit in one struct.
         let field = if accounts.iter().any(|(account, ..)| account == arg) {
@@ -840,13 +1017,74 @@ fn build_call(
             format_ident!("{}", arg)
         };
         let (ty, statement) =
-            arg_type_for_descriptor(*size, canonical.as_deref(), &quote! { self.#field });
-        let doc = format!("Argument `{arg}`.");
+            arg_type_for_descriptor(row.size, row.canonical.as_deref(), &quote! { self.#field });
+        let (ty, doc, write) = match row.shape {
+            ArgShape::Fixed | ArgShape::Unknown => (
+                ty,
+                format!("Argument `{arg}`."),
+                quote! {
+                    ::hopper::__macro_support::EncodeInstructionArg::encode(
+                        &self.#field,
+                        &mut __encoder,
+                    )?;
+                },
+            ),
+            ArgShape::Text { max } => (
+                quote!(&'a str),
+                format!("Argument `{arg}`: text of at most {max} bytes."),
+                quote! {
+                    ::hopper::__macro_support::encode_str(self.#field, #max, &mut __encoder)?;
+                },
+            ),
+            ArgShape::List { max, width: 1 } => (
+                quote!(&'a [u8]),
+                format!("Argument `{arg}`: at most {max} bytes."),
+                quote! {
+                    ::hopper::__macro_support::encode_bytes(self.#field, #max, &mut __encoder)?;
+                },
+            ),
+            ArgShape::List { max, width } => {
+                // The leading underscores keep it apart from every call,
+                // whose names are Pascal case: an instruction `line_item`
+                // with a vector `line` would otherwise be the call
+                // `LineItem` with a parameter `LineItem`.
+                let mut element = format_ident!("__{}Item", snake_to_pascal(arg));
+                if elements.contains(&element) {
+                    element = format_ident!("{}{}", element, elements.len());
+                }
+                let written = (
+                    quote!(&'a [#element]),
+                    format!(
+                        "Argument `{arg}`: at most {max} elements of {width} bytes each. The \
+                         element type is yours: any `Pod` type of that size, which is checked \
+                         when the call is compiled."
+                    ),
+                    quote! {
+                        let () = ::hopper::__macro_support::ElementSize::<#element, #width>::MATCHES;
+                        ::hopper::__macro_support::encode_elements(
+                            self.#field,
+                            #max,
+                            &mut __encoder,
+                        )?;
+                    },
+                );
+                elements.push(element);
+                written
+            }
+            ArgShape::Rest => (
+                quote!(&'a [u8]),
+                format!(
+                    "Argument `{arg}`: every byte after the arguments before it, with no count."
+                ),
+                quote! { __encoder.write(self.#field)?; },
+            ),
+        };
         fields.push(quote! {
             #[doc = #doc]
             pub #field: #ty,
         });
         serialize.push(statement);
+        encode.push(write);
     }
 
     let (generics, bound, returned, read) = match returns_of(ix, manifest_span, name)? {
@@ -895,6 +1133,25 @@ fn build_call(
             &views,
             (&generics, &bound, &returned, &read),
             has_program_id,
+        ));
+    }
+
+    if sized_by_caller {
+        return Ok(sized_call(
+            name,
+            &call_ident,
+            discriminator,
+            &fields,
+            &metas,
+            &views,
+            &encode,
+            &elements,
+            (&generics, &bound, &returned, &read),
+            has_program_id,
+            SizedData {
+                longest: data_size,
+                open_ended: args.iter().any(|row| row.shape == ArgShape::Rest),
+            },
         ));
     }
 
@@ -969,6 +1226,191 @@ fn build_call(
             }
         }
     })
+}
+
+/// The longest instruction data a call builds on its own stack. A call
+/// whose data can be longer takes the buffer from the caller.
+const STACK_DATA_MAX: usize = 1024;
+
+/// How long the data of a call with a string, a vector or a trailing byte
+/// slice can get.
+struct SizedData {
+    /// The discriminator and every argument at its longest. A trailing byte
+    /// slice adds nothing to it.
+    longest: usize,
+    /// Whether the last argument takes the rest of the data.
+    open_ended: bool,
+}
+
+/// The call of an instruction with a string, a vector or a trailing byte
+/// slice among its arguments. `encode` writes the data into a buffer, and
+/// the `_in` calls send what it wrote. When the data has a longest length
+/// that fits [`STACK_DATA_MAX`], `invoke` and its two siblings keep the
+/// buffer themselves.
+#[allow(clippy::too_many_arguments)]
+fn sized_call(
+    name: &str,
+    call_ident: &Ident,
+    discriminator: &[u8],
+    fields: &[TokenStream],
+    metas: &[TokenStream],
+    views: &[TokenStream],
+    encode: &[TokenStream],
+    elements: &[Ident],
+    (generics, bound, returned, read): (&TokenStream, &TokenStream, &TokenStream, &TokenStream),
+    has_program_id: bool,
+    data: SizedData,
+) -> TokenStream {
+    let account_count = metas.len();
+    let longest = data.longest;
+    let on_stack = !data.open_ended && longest <= STACK_DATA_MAX;
+
+    let pinned_in = if has_program_id {
+        quote! {
+            /// Call the program at the address the manifest names, building
+            /// the instruction data in `scratch`.
+            #[inline]
+            pub fn invoke_in #generics (&self, scratch: &mut [u8])
+                -> ::core::result::Result<#returned, ::hopper::__runtime::ProgramError>
+            {
+                self.invoke_on_in #bound (&super::ID, scratch, &[])
+            }
+
+            /// Call the program at the address the manifest names, building
+            /// the instruction data in `scratch` and signing for
+            /// program-derived accounts with `signers`.
+            #[inline]
+            pub fn invoke_signed_in #generics (
+                &self,
+                scratch: &mut [u8],
+                signers: &[::hopper::__runtime::Signer<'_, '_>],
+            ) -> ::core::result::Result<#returned, ::hopper::__runtime::ProgramError>
+            {
+                self.invoke_on_in #bound (&super::ID, scratch, signers)
+            }
+        }
+    } else {
+        TokenStream::new()
+    };
+
+    let stack = if on_stack {
+        let pinned = if has_program_id {
+            quote! {
+                /// Call the program at the address the manifest names.
+                #[inline]
+                pub fn invoke #generics (&self)
+                    -> ::core::result::Result<#returned, ::hopper::__runtime::ProgramError>
+                {
+                    self.invoke_on #bound (&super::ID, &[])
+                }
+
+                /// Call the program at the address the manifest names,
+                /// signing for program-derived accounts with `signers`.
+                #[inline]
+                pub fn invoke_signed #generics (
+                    &self,
+                    signers: &[::hopper::__runtime::Signer<'_, '_>],
+                ) -> ::core::result::Result<#returned, ::hopper::__runtime::ProgramError>
+                {
+                    self.invoke_on #bound (&super::ID, signers)
+                }
+            }
+        } else {
+            TokenStream::new()
+        };
+        quote! {
+            #pinned
+
+            /// Call the program deployed at `program`. The instruction data
+            /// is built in a buffer on this call's stack, as long as the
+            /// data can get.
+            #[inline]
+            pub fn invoke_on #generics (
+                &self,
+                __program: &::hopper::__runtime::Address,
+                signers: &[::hopper::__runtime::Signer<'_, '_>],
+            ) -> ::core::result::Result<#returned, ::hopper::__runtime::ProgramError>
+            {
+                let mut __scratch = [0u8; #longest];
+                self.invoke_on_in #bound (__program, &mut __scratch, signers)
+            }
+        }
+    } else {
+        TokenStream::new()
+    };
+
+    let doc = if on_stack {
+        format!(
+            "The `{name}` instruction as a call. Fill in the accounts and arguments, then \
+             invoke. Its data is at most {longest} bytes, which `invoke` keeps on its own \
+             stack. The `_in` forms build it in a buffer of yours instead."
+        )
+    } else if data.open_ended {
+        format!(
+            "The `{name}` instruction as a call. Its last argument takes the rest of the \
+             instruction data, so the data has no longest length: fill in the accounts and \
+             arguments, then `invoke_in` with a buffer that holds what you send."
+        )
+    } else {
+        format!(
+            "The `{name}` instruction as a call. Its data can be {longest} bytes, more than a \
+             call keeps on its own stack ({STACK_DATA_MAX}): fill in the accounts and \
+             arguments, then `invoke_in` with a buffer that holds what you send."
+        )
+    };
+    quote! {
+        #[doc = #doc]
+        #[derive(Clone, Copy)]
+        pub struct #call_ident <'a #(, #elements: ::hopper::__runtime::Pod)*> {
+            #( #fields )*
+        }
+
+        impl<'a #(, #elements: ::hopper::__runtime::Pod)*> #call_ident <'a #(, #elements)*> {
+            /// Write the instruction data into `out`: the discriminator,
+            /// then each argument as the program reads it. Returns what was
+            /// written. `InvalidInstructionData` when a string or a vector
+            /// is past its bound, or `out` is too short.
+            #[inline]
+            pub fn encode<'b>(
+                &self,
+                out: &'b mut [u8],
+            ) -> ::core::result::Result<&'b [u8], ::hopper::__runtime::ProgramError> {
+                let mut __encoder = ::hopper::__macro_support::Encoder::new(out);
+                __encoder.write(&[#(#discriminator),*])?;
+                #( #encode )*
+                ::core::result::Result::Ok(__encoder.into_written())
+            }
+
+            #stack
+
+            #pinned_in
+
+            /// Call the program deployed at `program`, building the
+            /// instruction data in `scratch`. A value the instruction
+            /// returns is accepted only when that same program set it, with
+            /// exactly the expected length.
+            pub fn invoke_on_in #generics (
+                &self,
+                __program: &::hopper::__runtime::Address,
+                scratch: &mut [u8],
+                signers: &[::hopper::__runtime::Signer<'_, '_>],
+            ) -> ::core::result::Result<#returned, ::hopper::__runtime::ProgramError>
+            {
+                let __data = self.encode(scratch)?;
+                let __accounts = [ #( #metas ),* ];
+                ::hopper::cpi::invoke_signed::<#account_count>(
+                    &::hopper::__runtime::InstructionView {
+                        program_id: __program,
+                        accounts: &__accounts,
+                        data: __data,
+                    },
+                    &[ #( #views ),* ],
+                    signers,
+                )?;
+                #read
+            }
+        }
+    }
 }
 
 /// The call of an instruction whose data the caller encodes: its accounts,
@@ -1099,6 +1541,27 @@ fn arg_type_for_descriptor(
     field: &TokenStream,
 ) -> (TokenStream, TokenStream) {
     let canonical = canonical_type.unwrap_or("").trim();
+    // An optional value of a type this macro knows: one byte that is 0 or
+    // 1, then the value's bytes, which stay zero when it is absent. The
+    // buffer starts out zeroed, so `None` writes nothing.
+    if let Some(inner) = option_inner(canonical) {
+        if let Some(width) = known_width(inner).filter(|width| 1 + width == size) {
+            let (inner_ty, write_value) =
+                arg_type_for_descriptor(width, Some(inner), &quote! { __value });
+            return (
+                quote!(::core::option::Option<#inner_ty>),
+                quote! {
+                    if let ::core::option::Option::Some(__value) = #field {
+                        data[__offset] = 1;
+                        __offset += 1;
+                        #write_value
+                    } else {
+                        __offset += #size;
+                    }
+                },
+            );
+        }
+    }
     if matches!(canonical, "bool" | "WireBool" | "LeBool") && size == 1 {
         return (
             quote!(bool),
@@ -1213,6 +1676,30 @@ fn arg_type_for_size(size: usize, field: &TokenStream) -> (TokenStream, TokenStr
         ),
         n => byte_array_arg_tokens(n, field),
     }
+}
+
+/// The `T` of a canonical `Option<T>`.
+fn option_inner(canonical: &str) -> Option<&str> {
+    [
+        "Option<",
+        "core::option::Option<",
+        "::core::option::Option<",
+    ]
+    .iter()
+    .find_map(|prefix| canonical.strip_prefix(prefix))
+    .and_then(|rest| rest.strip_suffix('>'))
+    .map(str::trim)
+}
+
+/// The `N` of a canonical `[u8; N]` whose length is written as a number. A
+/// length written as a constant's name is not one this macro can read.
+fn byte_array_len(canonical: &str) -> Option<usize> {
+    let inner = canonical.strip_prefix('[')?.strip_suffix(']')?;
+    let (element, length) = inner.split_once(';')?;
+    if element.trim() != "u8" {
+        return None;
+    }
+    length.trim().parse().ok()
 }
 
 /// Convert a camelCase or PascalCase identifier into snake_case.
@@ -1412,4 +1899,359 @@ fn instruction_effect_specs(
         });
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn span() -> LitStr {
+        LitStr::new("manifest.json", proc_macro2::Span::call_site())
+    }
+
+    fn shape(row: serde_json::Value, last: bool) -> syn::Result<ArgShape> {
+        let size = row["size"].as_u64().unwrap_or(0) as usize;
+        let canonical = row["type"].as_str().map(str::to_string);
+        arg_shape(
+            &row,
+            size,
+            canonical.as_deref(),
+            last,
+            &span(),
+            "note",
+            "arg",
+        )
+    }
+
+    fn refusal(row: serde_json::Value, last: bool) -> String {
+        match shape(row, last) {
+            Ok(_) => panic!("the row was accepted"),
+            Err(error) => error.to_string(),
+        }
+    }
+
+    #[test]
+    fn an_argument_row_says_how_its_bytes_are_laid_out() {
+        let read = |row, last| shape(row, last).unwrap();
+        assert!(
+            read(
+                json!({ "type": "u64", "size": 8, "encoding": "fixed" }),
+                false
+            ) == ArgShape::Fixed
+        );
+        // A row with no encoding is a fixed one, as older manifests wrote it.
+        assert!(read(json!({ "type": "u64", "size": 8 }), true) == ArgShape::Fixed);
+        assert!(
+            read(
+                json!({ "type": "&str", "size": 65535, "encoding": "boundedString", "maxLen": 65533 }),
+                false
+            ) == ArgShape::Text { max: 65533 }
+        );
+        assert!(
+            read(
+                json!({ "type": "BoundedSlice<'_,WireU64,4>", "size": 34, "encoding": "boundedVec", "maxLen": 4, "elementSize": 8 }),
+                false
+            ) == ArgShape::List { max: 4, width: 8 }
+        );
+        assert!(
+            read(
+                json!({ "type": "&[u8]", "size": 0, "encoding": "rest" }),
+                true
+            ) == ArgShape::Rest
+        );
+        // Before the encoding had a name, a trailing `&[u8]` was a fixed
+        // argument of no bytes.
+        assert!(
+            read(
+                json!({ "type": "&'a [u8]", "size": 0, "encoding": "fixed" }),
+                true
+            ) == ArgShape::Rest
+        );
+        // Anything else of no bytes, and an encoding this macro has not
+        // heard of, is not written: the instruction gets no call.
+        assert!(
+            read(
+                json!({ "type": "[u8;0]", "size": 0, "encoding": "fixed" }),
+                true
+            ) == ArgShape::Unknown
+        );
+        assert!(
+            read(
+                json!({ "type": "&[u8]", "size": 0, "encoding": "fixed" }),
+                false
+            ) == ArgShape::Unknown
+        );
+        assert!(
+            read(
+                json!({ "type": "Map", "size": 9, "encoding": "keyed" }),
+                true
+            ) == ArgShape::Unknown
+        );
+    }
+
+    #[test]
+    fn a_row_that_contradicts_itself_is_refused() {
+        assert!(refusal(
+            json!({ "type": "&str", "size": 14, "encoding": "boundedString" }),
+            true
+        )
+        .contains("is a string with no `maxLen`"));
+        assert!(refusal(
+            json!({ "type": "BoundedStr<'_,12>", "size": 12, "encoding": "boundedString", "maxLen": 12 }),
+            true
+        )
+        .contains("is a string of at most 12 bytes and the manifest gives its size as 12"));
+        assert!(refusal(
+            json!({ "type": "&str", "size": 65535, "encoding": "boundedString", "maxLen": 65534 }),
+            true
+        )
+        .contains("is a string of at most 65534 bytes"));
+        assert!(refusal(
+            json!({ "type": "V", "size": 34, "encoding": "boundedVec", "maxLen": 4 }),
+            true
+        )
+        .contains("is a vector with no `elementSize`"));
+        assert!(refusal(
+            json!({ "type": "V", "size": 34, "encoding": "boundedVec", "maxLen": 4, "elementSize": 0 }),
+            true
+        )
+        .contains("is a vector with no `elementSize`"));
+        assert!(refusal(
+            json!({ "type": "V", "size": 30, "encoding": "boundedVec", "maxLen": 4, "elementSize": 8 }),
+            true
+        )
+        .contains("is a vector of at most 4 elements of 8 bytes"));
+        assert!(refusal(
+            json!({ "type": "&[u8]", "size": 0, "encoding": "rest" }),
+            false
+        )
+        .contains("takes the rest of the instruction data and is not the last argument"));
+    }
+
+    #[test]
+    fn a_width_is_read_from_the_types_this_macro_spells() {
+        assert_eq!(known_width("u64"), Some(8));
+        assert_eq!(known_width("Option<u64>"), Some(9));
+        assert_eq!(known_width("Option<Address>"), Some(33));
+        assert_eq!(known_width("core::option::Option<bool>"), Some(2));
+        assert_eq!(known_width("[u8;4]"), Some(4));
+        assert_eq!(known_width("[u8; 12]"), Some(12));
+        assert_eq!(known_width("Option<[u8;4]>"), Some(5));
+        // A length written as a constant's name, an element that is not a
+        // byte, and a type this macro does not define.
+        assert_eq!(known_width("[u8;NAME_MAX]"), None);
+        assert_eq!(known_width("[u16;4]"), None);
+        assert_eq!(known_width("Option<Side>"), None);
+
+        assert!(is_byte_slice("&[u8]"));
+        assert!(is_byte_slice("&'a [u8]"));
+        assert!(is_byte_slice("& 'info [ u8 ]"));
+        assert!(!is_byte_slice("&[u8;4]"));
+        assert!(!is_byte_slice("[u8]"));
+        assert!(!is_byte_slice("&str"));
+        assert!(!is_byte_slice("&[u16]"));
+    }
+
+    /// The items and the call of one instruction, with whitespace removed.
+    fn generated(ix: serde_json::Value, has_program_id: bool) -> (String, String) {
+        let manifest = json!({ "instructions": [ix.clone()] });
+        let (items, _, call) = build_instruction(&ix, &manifest, &span(), has_program_id).unwrap();
+        let compact = |tokens: TokenStream| -> String {
+            tokens
+                .to_string()
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .collect()
+        };
+        (compact(items), compact(call))
+    }
+
+    fn one_argument(name: &str, argument: serde_json::Value) -> serde_json::Value {
+        json!({ "name": name, "tag": 10, "accounts": [], "args": [argument] })
+    }
+
+    const STACK: [&str; 3] = ["fninvoke(", "fninvoke_signed(", "fninvoke_on("];
+    const SCRATCH: [&str; 3] = ["fninvoke_in(", "fninvoke_signed_in(", "fninvoke_on_in("];
+
+    #[test]
+    fn a_bounded_instruction_keeps_its_own_buffer() {
+        let rename = one_argument(
+            "rename",
+            json!({ "name": "name", "type": "BoundedStr<'_,12>", "size": 14, "encoding": "boundedString", "maxLen": 12 }),
+        );
+        let (items, call) = generated(rename.clone(), true);
+        for method in STACK.iter().chain(&SCRATCH) {
+            assert!(call.contains(method), "{method}");
+        }
+        assert!(call.contains("pubname:&'astr"));
+        assert!(call.contains("fnencode<'b>(&self,out:&'bmut[u8]"));
+        assert!(call.contains("[0u8;15usize]"));
+        assert!(call.contains("encode_str(self.name,12usize,&mut__encoder)"));
+        assert!(items.contains("pubconstRENAME_DATA_LEN:usize=15usize;"));
+        // No fixed-size builder, and neither of the structs it takes.
+        assert!(!items.contains("fnrename"));
+        assert!(!items.contains("renameArgs"));
+        assert!(!items.contains("renameAccounts"));
+
+        // With no address to pin, the two forms that take one are all
+        // there is.
+        let (_, call) = generated(rename, false);
+        for method in ["fninvoke_on(", "fninvoke_on_in("] {
+            assert!(call.contains(method), "{method}");
+        }
+        for method in [
+            "fninvoke(",
+            "fninvoke_signed(",
+            "fninvoke_in(",
+            "fninvoke_signed_in(",
+        ] {
+            assert!(!call.contains(method), "{method}");
+        }
+    }
+
+    #[test]
+    fn the_stack_buffer_stops_at_its_limit() {
+        let text = |max: usize| {
+            one_argument(
+                "describe",
+                json!({ "name": "text", "type": "BoundedStr<'_,N>", "size": 2 + max, "encoding": "boundedString", "maxLen": max }),
+            )
+        };
+        // The discriminator, the count and 1,021 bytes are 1,024.
+        let (_, call) = generated(text(STACK_DATA_MAX - 3), true);
+        for method in STACK.iter().chain(&SCRATCH) {
+            assert!(call.contains(method), "{method}");
+        }
+        // One more byte and the caller hands over the buffer.
+        for longer in [STACK_DATA_MAX - 2, 65533] {
+            let (items, call) = generated(text(longer), true);
+            for method in SCRATCH {
+                assert!(call.contains(method), "{method}");
+            }
+            for method in STACK {
+                assert!(!call.contains(method), "{method}");
+            }
+            assert!(items.contains(&format!(
+                "pubconstDESCRIBE_DATA_LEN:usize={}usize;",
+                3 + longer
+            )));
+        }
+    }
+
+    #[test]
+    fn a_trailing_byte_slice_has_no_longest_length() {
+        let append = json!({
+            "name": "append",
+            "tag": 5,
+            "accounts": [{ "name": "book", "writable": false, "signer": false }],
+            "args": [
+                { "name": "page", "type": "u16", "size": 2, "encoding": "fixed" },
+                { "name": "body", "type": "&[u8]", "size": 0, "encoding": "rest" }
+            ]
+        });
+        let (items, call) = generated(append, true);
+        for method in SCRATCH {
+            assert!(call.contains(method), "{method}");
+        }
+        for method in STACK {
+            assert!(!call.contains(method), "{method}");
+        }
+        assert!(call.contains("pubbody:&'a[u8]"));
+        assert!(call.contains("__encoder.write(self.body)?;"));
+        // The fixed argument before it goes through the same encoder.
+        assert!(call.contains("EncodeInstructionArg::encode(&self.page,&mut__encoder"));
+        // The length before the slice.
+        assert!(items.contains("pubconstAPPEND_DATA_LEN:usize=3usize;"));
+    }
+
+    #[test]
+    fn wider_elements_are_a_type_of_the_callers() {
+        let tally = json!({
+            "name": "tally",
+            "tag": 2,
+            "accounts": [],
+            "args": [
+                { "name": "tags", "type": "BoundedSlice<'_,u8,6>", "size": 8, "encoding": "boundedVec", "maxLen": 6, "elementSize": 1 },
+                { "name": "marks", "type": "BoundedSlice<'_,WireU64,4>", "size": 34, "encoding": "boundedVec", "maxLen": 4, "elementSize": 8 }
+            ]
+        });
+        let (_, call) = generated(tally, false);
+        assert!(call.contains("pubstructTally<'a,__MarksItem:::hopper::__runtime::Pod>"));
+        assert!(call.contains("impl<'a,__MarksItem:::hopper::__runtime::Pod>Tally<'a,__MarksItem>"));
+        assert!(call.contains("pubtags:&'a[u8]"));
+        assert!(call.contains("pubmarks:&'a[__MarksItem]"));
+        assert!(call.contains("encode_bytes(self.tags,6usize,&mut__encoder)"));
+        assert!(call.contains("ElementSize::<__MarksItem,8usize>::MATCHES"));
+        assert!(call.contains("encode_elements(self.marks,4usize,&mut__encoder"));
+
+        // Two vectors whose names spell one parameter still get two.
+        let pair = json!({
+            "name": "pair",
+            "tag": 3,
+            "accounts": [],
+            "args": [
+                { "name": "a_b", "type": "V", "size": 10, "encoding": "boundedVec", "maxLen": 2, "elementSize": 4 },
+                { "name": "a__b", "type": "V", "size": 18, "encoding": "boundedVec", "maxLen": 2, "elementSize": 8 }
+            ]
+        });
+        let (_, call) = generated(pair, false);
+        assert!(call.contains(
+            "pubstructPair<'a,__ABItem:::hopper::__runtime::Pod,__ABItem1:::hopper::__runtime::Pod>"
+        ));
+    }
+
+    #[test]
+    fn a_fixed_instruction_is_what_it_was() {
+        let pace = json!({
+            "name": "pace",
+            "tag": 4,
+            "accounts": [],
+            "args": [
+                { "name": "every", "type": "Option<u64>", "size": 9, "encoding": "fixed" },
+                { "name": "lot", "type": "u32", "size": 4 }
+            ]
+        });
+        let (items, call) = generated(pace, true);
+        for method in STACK {
+            assert!(call.contains(method), "{method}");
+        }
+        for method in SCRATCH {
+            assert!(!call.contains(method), "{method}");
+        }
+        assert!(!call.contains("fnencode"));
+        assert!(items.contains("fnpace"));
+        assert!(
+            items.contains("pubstructpaceArgs{pubevery:::core::option::Option<u64>,publot:u32,}")
+        );
+        assert!(items.contains("pubconstPACE_DATA_LEN:usize=14usize;"));
+        assert!(call.contains("pubevery:::core::option::Option<u64>"));
+
+        // An optional value of the wrong size is a row that contradicts
+        // itself.
+        let wrong = one_argument(
+            "pace",
+            json!({ "name": "every", "type": "Option<u64>", "size": 8, "encoding": "fixed" }),
+        );
+        let manifest = json!({ "instructions": [wrong.clone()] });
+        let error = build_instruction(&wrong, &manifest, &span(), true)
+            .expect_err("the row was accepted")
+            .to_string();
+        assert!(error.contains("is `Option<u64>` (9 bytes) and the manifest gives its size as 8"));
+    }
+
+    #[test]
+    fn an_encoding_this_macro_does_not_know_gets_no_call() {
+        let (items, call) = generated(
+            one_argument(
+                "chart",
+                json!({ "name": "cells", "type": "Map", "size": 9, "encoding": "keyed" }),
+            ),
+            true,
+        );
+        assert!(call.is_empty());
+        // The builder and the spec are still there, as before.
+        assert!(items.contains("fnchart"));
+        assert!(items.contains("CHART_SPEC"));
+    }
 }

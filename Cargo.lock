@@ -3123,6 +3123,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "hopper-typed-calls-journal"
+version = "0.0.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
+name = "hopper-typed-calls-scribe"
+version = "0.0.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
 name = "hopper-vault"
 version = "0.4.0"
 dependencies = [

@@ -334,6 +334,20 @@ module, an optional `id = "<address>"` argument, and, when an address is
 known, `ID` and `Id`. A hand-built `InstructionView` followed by
 `read_return_exact` becomes one `cpi::<Instruction> { .. }.invoke()?`.
 
+An instruction with a string, a vector or a trailing `&[u8]` among its
+arguments has a call too. The call takes `&str`, a slice and `&[u8]`,
+writes the data into a buffer and sends what it wrote: `invoke()` when the
+manifest bounds the data at 1,024 bytes or fewer, `invoke_in(&mut scratch)`
+with a buffer of yours otherwise. Such an instruction used to get a
+fixed-size builder (`<name>(..)`, `<Name>Args`, `<Name>Accounts`) that
+padded the argument to its longest, which the called program refuses. The
+builder is gone for these instructions. Nothing that worked used it.
+
+An `Option<T>` argument is an `Option<T>` in the builder's `Args` struct
+and in the call, where it was the raw tag and value bytes (`[u8; 9]` for an
+`Option<u64>`). Every instruction gets a `<NAME>_DATA_LEN` constant next to
+its discriminator.
+
 The file it reads can now be an Anchor IDL, so a program written with
 Anchor is called the same way. Instructions with fixed-size arguments get
 the typed call. One with a string, a vector or an option gets its accounts
