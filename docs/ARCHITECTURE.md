@@ -558,7 +558,9 @@ Off-chain and on-chain schema tooling:
 - `requires_migration()` -- any structural change at all
 - `compare_fields::<N>()` -- per-field diff (Identical / Changed / Added / Removed)
 - `MigrationPlan::<N>::generate()` -- produces policy, steps, copy/zero byte
-  counts, and backward-readability flag
+  counts, and backward-readability flag. It is a `const fn`, and so are the
+  two above it: with two manifest constants the plan is made when the
+  program compiles, and none of the planner is in the deployed program
 - `decode_header()`, `decode_segments()` -- hex data inspection
 
 ---
