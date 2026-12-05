@@ -102,6 +102,71 @@ pub fn encode_intent<'out>(
     Ok(&scratch[..length])
 }
 
+#[inline(always)]
+fn match_prefix<'a>(remaining: &'a [u8], expected: &[u8]) -> Result<&'a [u8], ProgramError> {
+    remaining
+        .strip_prefix(expected)
+        .ok_or(ProgramError::InvalidInstructionData)
+}
+
+/// Check a borrowed canonical transcript against the trusted domain and
+/// exact action. Unlike `encode_intent`, this does not copy the message.
+/// The entire message must match, including its length, ordered account
+/// privileges and payload. Neither a prefix nor trailing bytes are accepted.
+///
+/// This establishes message correspondence, not signature validity.
+#[inline]
+pub fn check_intent_message(
+    domain: &IntentDomain<'_>,
+    window: IntentWindow,
+    action: &InstructionView<'_, '_, '_, '_>,
+    message: &[u8],
+) -> ProgramResult {
+    if domain.suite == 0 || window.valid_from_slot > window.valid_until_slot {
+        return Err(ProgramError::InvalidArgument);
+    }
+    if message.len() != intent_message_len(action.accounts.len(), action.data.len())? {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+
+    let mut remaining = match_prefix(message, TAG)?;
+    remaining = match_prefix(remaining, domain.deployment)?;
+    remaining = match_prefix(remaining, domain.authorizing_program.as_array())?;
+    remaining = match_prefix(remaining, domain.authority_account.as_array())?;
+    remaining = match_prefix(remaining, action.program_id.as_array())?;
+    remaining = match_prefix(remaining, &domain.suite.to_le_bytes())?;
+    remaining = match_prefix(remaining, &domain.key_epoch.to_le_bytes())?;
+    remaining = match_prefix(remaining, &window.nonce.to_le_bytes())?;
+    remaining = match_prefix(remaining, &window.valid_from_slot.to_le_bytes())?;
+    remaining = match_prefix(remaining, &window.valid_until_slot.to_le_bytes())?;
+    remaining = match_prefix(remaining, &(action.accounts.len() as u16).to_le_bytes())?;
+    remaining = match_prefix(remaining, &(action.data.len() as u32).to_le_bytes())?;
+    for meta in action.accounts {
+        remaining = match_prefix(remaining, meta.address.as_array())?;
+        let flags = u8::from(meta.is_writable) | (u8::from(meta.is_signer) << 1);
+        remaining = match_prefix(remaining, &[flags])?;
+    }
+    if remaining != action.data {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+    Ok(())
+}
+
+#[inline(always)]
+fn next_intent_nonce(
+    window: IntentWindow,
+    current_slot: u64,
+    next_nonce: &[u8; 8],
+) -> Result<u64, ProgramError> {
+    if window.nonce != u64::from_le_bytes(*next_nonce)
+        || current_slot < window.valid_from_slot
+        || current_slot > window.valid_until_slot
+    {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+    window.nonce.checked_add(1).ok_or(ProgramError::ArithmeticOverflow)
+}
+
 /// Verify and consume one intent under a trusted authority policy.
 ///
 /// `next_nonce` must be the persistent little-endian counter of the
@@ -127,17 +192,34 @@ pub fn verify_and_consume_intent(
     scratch: &mut [u8],
     verify: impl FnOnce(u16, &[u8]) -> ProgramResult,
 ) -> ProgramResult {
-    if window.nonce != u64::from_le_bytes(*next_nonce) {
-        return Err(ProgramError::InvalidInstructionData);
-    }
-    if current_slot < window.valid_from_slot || current_slot > window.valid_until_slot {
-        return Err(ProgramError::InvalidInstructionData);
-    }
-    let next = window
-        .nonce
-        .checked_add(1)
-        .ok_or(ProgramError::ArithmeticOverflow)?;
+    let next = next_intent_nonce(window, current_slot, next_nonce)?;
     let message = encode_intent(domain, window, action, scratch)?;
+    verify(domain.suite, message)?;
+    *next_nonce = next.to_le_bytes();
+    Ok(())
+}
+
+/// Verify an already encoded intent without reconstructing it in scratch.
+///
+/// The caller can hold a shared account-data guard containing the signed
+/// message and signature while this function runs. The verifier receives
+/// the original message slice, not a re-encoding. All the trusted policy,
+/// runtime Clock, exclusive nonce, verifier and rollback requirements of
+/// `verify_and_consume_intent` apply unchanged. Keep the borrowed proof
+/// bytes immutable until verification completes and execute the same
+/// action that was checked here.
+#[inline]
+pub fn verify_and_consume_borrowed_intent(
+    domain: &IntentDomain<'_>,
+    window: IntentWindow,
+    action: &InstructionView<'_, '_, '_, '_>,
+    current_slot: u64,
+    next_nonce: &mut [u8; 8],
+    message: &[u8],
+    verify: impl FnOnce(u16, &[u8]) -> ProgramResult,
+) -> ProgramResult {
+    let next = next_intent_nonce(window, current_slot, next_nonce)?;
+    check_intent_message(domain, window, action, message)?;
     verify(domain.suite, message)?;
     *next_nonce = next.to_le_bytes();
     Ok(())
@@ -253,6 +335,102 @@ mod tests {
             Err(ProgramError::InvalidArgument)
         );
         assert_eq!(scratch, [0x55; 252]);
+    }
+
+    #[test]
+    fn borrowed_message_matches_encoder_and_rejects_every_changed_byte() {
+        let mut encoded = [0u8; 256];
+        let message = encode_intent(&DOMAIN, WINDOW, &action(), &mut encoded).unwrap();
+        assert_eq!(check_intent_message(&DOMAIN, WINDOW, &action(), message), Ok(()));
+        for end in 0..message.len() {
+            assert_eq!(
+                check_intent_message(&DOMAIN, WINDOW, &action(), &message[..end]),
+                Err(ProgramError::InvalidInstructionData)
+            );
+        }
+        let mut changed = [0u8; 256];
+        changed[..message.len()].copy_from_slice(message);
+        assert_eq!(
+            check_intent_message(&DOMAIN, WINDOW, &action(), &changed[..message.len() + 1]),
+            Err(ProgramError::InvalidInstructionData)
+        );
+        for index in 0..message.len() {
+            for bit in 0..8 {
+                changed[index] ^= 1u8 << bit;
+                assert_eq!(
+                    check_intent_message(&DOMAIN, WINDOW, &action(), &changed[..message.len()]),
+                    Err(ProgramError::InvalidInstructionData),
+                    "byte {index}, bit {bit}"
+                );
+                changed[index] ^= 1u8 << bit;
+            }
+        }
+    }
+
+    #[test]
+    fn borrowed_verifier_receives_original_slice_and_preserves_nonce_on_refusal() {
+        let mut encoded = [0u8; 256];
+        let message = encode_intent(&DOMAIN, WINDOW, &action(), &mut encoded).unwrap();
+        let mut nonce = WINDOW.nonce.to_le_bytes();
+        let mut changed = [0u8; 256];
+        changed[..message.len()].copy_from_slice(message);
+        changed[message.len() - 1] ^= 1;
+        assert_eq!(
+            verify_and_consume_borrowed_intent(
+                &DOMAIN, WINDOW, &action(), 18, &mut nonce, &changed[..message.len()],
+                |_, _| panic!("mismatched action reached verifier"),
+            ),
+            Err(ProgramError::InvalidInstructionData)
+        );
+        assert_eq!(
+            verify_and_consume_borrowed_intent(
+                &DOMAIN, WINDOW, &action(), 18, &mut nonce, message,
+                |_, _| Err(ProgramError::MissingRequiredSignature),
+            ),
+            Err(ProgramError::MissingRequiredSignature)
+        );
+        assert_eq!(nonce, WINDOW.nonce.to_le_bytes());
+        verify_and_consume_borrowed_intent(
+            &DOMAIN, WINDOW, &action(), 18, &mut nonce, message,
+            |suite, actual| {
+                assert_eq!(suite, DOMAIN.suite);
+                assert_eq!(actual.as_ptr(), message.as_ptr());
+                assert_eq!(actual.len(), message.len());
+                Ok(())
+            },
+        ).unwrap();
+        assert_eq!(u64::from_le_bytes(nonce), 14);
+        assert_eq!(
+            verify_and_consume_borrowed_intent(
+                &DOMAIN, WINDOW, &action(), 18, &mut nonce, message,
+                |_, _| panic!("replay reached verifier"),
+            ),
+            Err(ProgramError::InvalidInstructionData)
+        );
+    }
+
+    #[test]
+    fn borrowed_message_handles_empty_and_repeated_roles() {
+        for (metas, data) in [
+            (&METAS[..0], &[][..]),
+            (&METAS[..1], &[0u8][..]),
+            (&METAS[..], &[0u8, 1, 2][..]),
+        ] {
+            let action = InstructionView { accounts: metas, data, ..action() };
+            let mut scratch = [0u8; 256];
+            let message = encode_intent(&DOMAIN, WINDOW, &action, &mut scratch).unwrap();
+            assert_eq!(check_intent_message(&DOMAIN, WINDOW, &action, message), Ok(()));
+        }
+        let repeated = [METAS[0], METAS[0]];
+        let action = InstructionView { accounts: &repeated, ..action() };
+        let mut scratch = [0u8; 256];
+        let message = encode_intent(&DOMAIN, WINDOW, &action, &mut scratch).unwrap();
+        assert_eq!(check_intent_message(&DOMAIN, WINDOW, &action, message), Ok(()));
+        let bad = IntentDomain { suite: 0, ..DOMAIN };
+        assert_eq!(
+            check_intent_message(&bad, WINDOW, &action, message),
+            Err(ProgramError::InvalidArgument)
+        );
     }
 
     #[test]
