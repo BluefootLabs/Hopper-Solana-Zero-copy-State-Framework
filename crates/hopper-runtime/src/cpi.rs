@@ -1894,33 +1894,118 @@ pub fn forward_indexed_in<'a>(
         accounts: metas,
     };
     #[cfg(not(target_os = "solana"))]
-    {
-        // The host System emulator needs ordered references, not the
-        // syscall's records. This projection is absent from SBF builds.
-        let mut refs = [const { MaybeUninit::<&AccountView<'_>>::uninit() }; MAX_CPI_ACCOUNTS];
-        for (role, slot) in roles.chunks_exact(2).zip(refs.iter_mut()) {
-            let [index, _] = role else {
-                return Err(ProgramError::InvalidArgument);
-            };
-            slot.write(
-                accounts
-                    .get(usize::from(*index))
-                    .ok_or(ProgramError::NotEnoughAccountKeys)?,
-            );
-        }
-        // SAFETY: the complete role pairs initialized exactly count
-        // reference slots and count is within the array capacity.
-        let refs = unsafe {
-            core::slice::from_raw_parts(refs.as_ptr().cast::<&AccountView<'_>>(), count)
-        };
-        if let Some(result) = emulate_host_system(&instruction, refs, signers_seeds) {
-            return result;
-        }
+    if let Some(result) = forward_indexed_emulate(&instruction, accounts, roles, signers_seeds) {
+        return result;
     }
     // SAFETY: each meta and record was built from the same indexed view.
     // All ordered roles passed live privilege, borrow and delegation checks
     // for this invocation, and intentional aliases are part of the API.
     unsafe { invoke_signed_unchecked(&instruction, records, signers_seeds) }
+}
+
+/// Forward ordered account roles, emitting one ABI info per selected table slot.
+///
+/// Every role retains its own position and requested privileges. Repeated
+/// indices share a single record, constructed from the live account view;
+/// distinct indices are not merged by address. This avoids an address search
+/// and uses a 256-bit first-use map. The callee still receives every role,
+/// including intentional writable aliases.
+///
+/// The meta buffer must cover the role count. The record buffer need only
+/// cover the number of distinct selected slots. Both prefixes are rebuilt
+/// on every call; a failed call can partially write scratch. All live checks
+/// and the ambient delegation gate run before submission. This path is useful
+/// when many roles refer to a small table; for mostly distinct roles,
+/// [`forward_indexed_in`] avoids first-use bookkeeping.
+#[inline]
+#[allow(clippy::too_many_arguments)]
+pub fn forward_indexed_compact_in<'a>(
+    program_id: &Address,
+    accounts: &'a [AccountView<'a>],
+    roles: &[u8],
+    data: &[u8],
+    signers_seeds: &[Signer<'_, '_>],
+    metas: &mut [MaybeUninit<InstructionAccount<'a>>],
+    records: &mut [MaybeUninit<CpiAccount<'a>>],
+) -> ProgramResult {
+    let count = roles.len() / 2;
+    if roles.len() % 2 != 0 || count > MAX_CPI_ACCOUNTS {
+        return Err(ProgramError::InvalidArgument);
+    }
+    let metas = metas.get_mut(..count).ok_or(ProgramError::InvalidArgument)?;
+    let pda_signs = signer_authority_supplied(signers_seeds);
+    let mut seen = [0u64; 4];
+    let mut info_count = 0;
+    for (role, meta) in roles.chunks_exact(2).zip(metas.iter_mut()) {
+        let [index, flags] = role else {
+            return Err(ProgramError::InvalidArgument);
+        };
+        let index = usize::from(*index);
+        let account = accounts.get(index).ok_or(ProgramError::NotEnoughAccountKeys)?;
+        forward_meta(account, Some(*flags), pda_signs, meta)?;
+        let word = &mut seen[index >> 6];
+        let bit = 1u64 << (index & 63);
+        if *word & bit == 0 {
+            records.get_mut(info_count)
+                .ok_or(ProgramError::InvalidArgument)?
+                .write(CpiAccount::from(account));
+            *word |= bit;
+            info_count += 1;
+        }
+    }
+
+    // SAFETY: each role initialized its own meta and each first-use bit
+    // was set only after writing the next record. Both exposed prefixes
+    // are in bounds and fully initialized; their order is stable.
+    let (metas, records) = unsafe {
+        (
+            core::slice::from_raw_parts(metas.as_ptr().cast::<InstructionAccount<'a>>(), count),
+            core::slice::from_raw_parts(records.as_ptr().cast::<CpiAccount<'a>>(), info_count),
+        )
+    };
+    if crate::write_policy::lamport_gate_active() {
+        forward_gate(metas)?;
+    }
+    let instruction = InstructionView {
+        program_id,
+        data,
+        accounts: metas,
+    };
+    #[cfg(not(target_os = "solana"))]
+    if let Some(result) = forward_indexed_emulate(&instruction, accounts, roles, signers_seeds) {
+        return result;
+    }
+    // SAFETY: every meta was checked against its selected account. Each
+    // selected slot has a corresponding live ABI record; repeating a
+    // role does not require repeating that record. Delegation was checked.
+    unsafe { invoke_signed_unchecked(&instruction, records, signers_seeds) }
+}
+
+#[cfg(not(target_os = "solana"))]
+fn forward_indexed_emulate(
+    instruction: &InstructionView<'_, '_, '_, '_>,
+    accounts: &[AccountView<'_>],
+    roles: &[u8],
+    signers_seeds: &[Signer<'_, '_>],
+) -> Option<ProgramResult> {
+    // The host System emulator needs ordered references, not ABI infos.
+    // This projection is absent from SBF builds.
+    let count = roles.len() / 2;
+    if count > MAX_CPI_ACCOUNTS || roles.len() % 2 != 0 {
+        return Some(Err(ProgramError::InvalidArgument));
+    }
+    let mut refs = [const { MaybeUninit::<&AccountView<'_>>::uninit() }; MAX_CPI_ACCOUNTS];
+    for (role, slot) in roles.chunks_exact(2).zip(refs.iter_mut()) {
+        let Some(account) = accounts.get(usize::from(role[0])) else {
+            return Some(Err(ProgramError::NotEnoughAccountKeys));
+        };
+        slot.write(account);
+    }
+    // SAFETY: all count complete role pairs initialized a reference.
+    let refs = unsafe {
+        core::slice::from_raw_parts(refs.as_ptr().cast::<&AccountView<'_>>(), count)
+    };
+    emulate_host_system(instruction, refs, signers_seeds)
 }
 
 /// Explicit alias for Hopper's validated CPI path.

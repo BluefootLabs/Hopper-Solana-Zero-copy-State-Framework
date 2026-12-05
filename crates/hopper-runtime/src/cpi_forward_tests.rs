@@ -848,3 +848,107 @@ fn indexed_forwarding_enforces_delegation_for_the_selected_roles() {
     );
     assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (100, 20));
 }
+
+#[test]
+fn compact_indexed_forwarding_keeps_roles_with_less_record_storage() {
+    use crate::cpi::{forward_indexed_compact_in, forward_indexed_in};
+    use crate::instruction::CpiAccount;
+
+    let set = accounts(&[(1, 20, false, true), (2, 0, false, false), (3, 100, true, true)]);
+    let target = Address::new_from_array([42; 32]);
+    let roles = [2, 3, 0, 1, 2, 1, 1, 0, 0, 0];
+    let mut metas = [MaybeUninit::<InstructionAccount<'_>>::uninit(); 5];
+    let mut full = [MaybeUninit::<InstructionAccount<'_>>::uninit(); 5];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 3];
+    let mut full_records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 5];
+    forward_indexed_in(&target, &set.views, &roles, b"", &[], &mut full, &mut full_records).unwrap();
+    assert_eq!(
+        forward_indexed_in(&target, &set.views, &roles, b"", &[], &mut metas, &mut records),
+        Err(ProgramError::InvalidArgument)
+    );
+    forward_indexed_compact_in(&target, &set.views, &roles, b"", &[], &mut metas, &mut records).unwrap();
+    for (compact, original) in metas.iter().zip(&full) {
+        // SAFETY: both successful calls initialized every role slot.
+        let (compact, original) = unsafe { (compact.assume_init_ref(), original.assume_init_ref()) };
+        assert_eq!(compact.address, original.address);
+        assert_eq!(compact.is_writable, original.is_writable);
+        assert_eq!(compact.is_signer, original.is_signer);
+    }
+    assert_eq!(
+        forward_indexed_compact_in(&target, &set.views, &roles, b"", &[], &mut metas, &mut records[..2]),
+        Err(ProgramError::InvalidArgument)
+    );
+
+    // A repeated role must still be checked. The readonly occurrence
+    // does not establish permission for a later writable occurrence.
+    let held = set.views[0].try_borrow().unwrap();
+    assert_eq!(
+        forward_indexed_compact_in(&target, &set.views, &[0, 0, 0, 1], b"", &[],
+            &mut metas, &mut records[..1]),
+        Err(ProgramError::AccountBorrowFailed)
+    );
+    drop(held);
+    assert_eq!(
+        forward_indexed_compact_in(&target, &set.views, &[1, 0, 1, 1], b"", &[],
+            &mut metas, &mut records[..1]),
+        Err(ProgramError::Immutable)
+    );
+    assert_eq!(
+        forward_indexed_compact_in(&target, &set.views, &[0, 0, 0, 2], b"", &[],
+            &mut metas, &mut records[..1]),
+        Err(ProgramError::MissingRequiredSignature)
+    );
+
+    // The first two roles, not the first two table slots, drive the
+    // host System emulator. A shorter subsequent call rebuilds scratch.
+    forward_indexed_compact_in(&SYSTEM, &set.views, &[2, 3, 0, 1], &transfer(7), &[],
+        &mut metas, &mut records[..2]).unwrap();
+    assert_eq!((set.views[2].lamports(), set.views[0].lamports()), (93, 27));
+    forward_indexed_compact_in(&target, &set.views, &[], b"", &[],
+        &mut metas[..0], &mut records[..0]).unwrap();
+}
+
+#[test]
+fn compact_indexed_forwarding_covers_all_bitmap_words_and_role_ceiling() {
+    use crate::cpi::{forward_indexed_compact_in, MAX_CPI_ACCOUNTS};
+    use crate::instruction::CpiAccount;
+    let spec: Vec<_> = (0..=255u8).map(|key| (key, 0, false, false)).collect();
+    let set = accounts(&spec);
+    let target = Address::new_from_array([42; 32]);
+    let boundaries = [0, 63, 64, 127, 128, 191, 192, 255];
+    let roles: Vec<_> = (0..MAX_CPI_ACCOUNTS)
+        .flat_map(|i| [boundaries[i % boundaries.len()], 0])
+        .collect();
+    let mut metas = std::vec![MaybeUninit::<InstructionAccount<'_>>::uninit(); MAX_CPI_ACCOUNTS];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 8];
+    forward_indexed_compact_in(&target, &set.views, &roles, b"", &[], &mut metas, &mut records).unwrap();
+    assert_eq!(
+        forward_indexed_compact_in(&target, &set.views, &roles, b"", &[], &mut metas, &mut records[..7]),
+        Err(ProgramError::InvalidArgument)
+    );
+    for (slot, role) in metas.iter().zip(roles.chunks_exact(2)) {
+        // SAFETY: the successful call initialized the complete meta prefix;
+        // the failed retry only overwrote initialized slots.
+        assert_eq!(unsafe { slot.assume_init_ref() }.address, set.views[usize::from(role[0])].address());
+    }
+}
+
+#[test]
+#[cfg(not(feature = "unguarded-raw-surfaces"))]
+fn compact_indexed_forwarding_rechecks_delegation_on_repeated_roles() {
+    use crate::cpi::forward_indexed_compact_in;
+    use crate::instruction::CpiAccount;
+    use crate::write_policy::{try_install_ambient_gate_with_args, write_policy_violation, WritePolicy};
+    static POLICY: WritePolicy = WritePolicy::with_lamports(&[], &[0, 1]);
+    let set = accounts(&[(1, 100, true, true), (2, 20, false, true)]);
+    let target = Address::new_from_array([42; 32]);
+    let mut metas = [MaybeUninit::<InstructionAccount<'_>>::uninit(); 3];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 1];
+    let _gate = try_install_ambient_gate_with_args(&set.views, &POLICY, &[]).unwrap();
+    assert_eq!(
+        forward_indexed_compact_in(&target, &set.views, &[0, 0, 0, 1, 0, 0], b"", &[],
+            &mut metas, &mut records),
+        Err(write_policy_violation(0))
+    );
+    assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (100, 20));
+}
