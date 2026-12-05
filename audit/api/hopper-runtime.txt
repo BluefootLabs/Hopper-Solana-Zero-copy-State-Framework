@@ -3291,6 +3291,7 @@ pub fn hopper_runtime::cpi::invoke_signed_batch_with_bounds<const MAX_ACCOUNTS: 
 pub fn hopper_runtime::cpi::invoke_signed_borrow_checked<const ACCOUNTS: usize>(instruction: &hopper_runtime::InstructionView<'_, '_, '_, '_>, account_views: &[&hopper_runtime::AccountView<'_>; ACCOUNTS], signers_seeds: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::cpi::invoke_signed_checked<const ACCOUNTS: usize>(instruction: &hopper_runtime::InstructionView<'_, '_, '_, '_>, account_views: &[&hopper_runtime::AccountView<'_>; ACCOUNTS], signers_seeds: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::cpi::invoke_signed_deduped<const MAX_INFOS: usize>(instruction: &hopper_runtime::InstructionView<'_, '_, '_, '_>, infos: &[&hopper_runtime::AccountView<'_>], signers_seeds: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::cpi::invoke_signed_deduped_in<'a>(instruction: &hopper_runtime::InstructionView<'_, '_, '_, '_>, infos: &[&'a hopper_runtime::AccountView<'a>], signers_seeds: &[hopper_runtime::Signer<'_, '_>], scratch: &mut [core::mem::maybe_uninit::MaybeUninit<hopper_runtime::CpiAccount<'a>>]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::cpi::invoke_signed_with_bounds<const MAX_ACCOUNTS: usize>(instruction: &hopper_runtime::InstructionView<'_, '_, '_, '_>, account_views: &[&hopper_runtime::AccountView<'_>], signers_seeds: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::cpi::invoke_with_bounds<const MAX_ACCOUNTS: usize>(instruction: &hopper_runtime::InstructionView<'_, '_, '_, '_>, account_views: &[&hopper_runtime::AccountView<'_>]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::cpi::set_return_data(data: &[u8])
@@ -3347,6 +3348,7 @@ pub fn hopper_runtime::dyn_cpi::PreparedCpi::account_count(&self) -> usize
 pub fn hopper_runtime::dyn_cpi::PreparedCpi::info_count(&self) -> usize
 pub fn hopper_runtime::dyn_cpi::PreparedCpi::invoke(&self, data: &[u8]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::dyn_cpi::PreparedCpi::invoke_signed(&self, data: &[u8], signers: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::dyn_cpi::PreparedCpi::invoke_signed_in(&self, data: &[u8], signers: &[hopper_runtime::Signer<'_, '_>], scratch: &mut [core::mem::maybe_uninit::MaybeUninit<hopper_runtime::CpiAccount<'a>>]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::ensure_fits_with_rent(account: &hopper_runtime::AccountView<'_>, payer: &hopper_runtime::AccountView<'_>, program_id: &hopper_runtime::Address, min_len: usize) -> core::result::Result<(), hopper_runtime::ProgramError>
 pub fn hopper_runtime::get_return_data() -> core::option::Option<hopper_runtime::ReturnData>
 pub fn hopper_runtime::invoke<const ACCOUNTS: usize>(instruction: &hopper_runtime::InstructionView<'_, '_, '_, '_>, account_views: &[&hopper_runtime::AccountView<'_>; ACCOUNTS]) -> hopper_runtime::ProgramResult

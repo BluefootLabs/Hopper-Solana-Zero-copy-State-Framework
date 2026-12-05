@@ -211,7 +211,8 @@ pub mod cpi {
         invoke_signed_checked, MAX_CPI_ACCOUNTS, MAX_STATIC_CPI_ACCOUNTS,
     };
     pub use hopper_runtime::cpi::{
-        invoke_signed_unchecked, invoke_signed_with_bounds, invoke_unchecked, invoke_with_bounds,
+        invoke_signed_deduped_in, invoke_signed_unchecked, invoke_signed_with_bounds, invoke_unchecked,
+        invoke_with_bounds,
     };
     pub use hopper_runtime::dyn_cpi::{CpiPlan, CpiRole, CpiSlot, DynCpi, PreparedCpi};
     pub use hopper_runtime::return_data::{

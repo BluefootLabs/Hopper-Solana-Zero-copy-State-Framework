@@ -584,3 +584,68 @@ fn only_the_fixed_system_transfer_is_tested_against_the_lamport_list_alone() {
     .unwrap();
     assert_eq!((from.lamports(), to.lamports()), (90, 30));
 }
+
+#[test]
+fn caller_scratch_supports_wide_calls_and_checks_capacity() {
+    use crate::cpi::{invoke_signed_deduped_in, MAX_CPI_ACCOUNTS};
+    use crate::instruction::{CpiAccount, InstructionView};
+
+    let spec: Vec<_> = (1..=255u8).map(|key| (key, 0, false, false)).collect();
+    let set = accounts(&spec);
+    let infos: Vec<_> = set.views.iter().collect();
+    let mut metas: Vec<_> = infos
+        .iter()
+        .map(|view| InstructionAccount::readonly(view.address()))
+        .collect();
+    let program = Address::new_from_array([9; 32]);
+    let mut scratch = std::vec![MaybeUninit::<CpiAccount<'_>>::uninit(); MAX_CPI_ACCOUNTS];
+    let instruction = InstructionView {
+        program_id: &program,
+        accounts: &metas,
+        data: &[],
+    };
+    assert_eq!(
+        invoke_signed_deduped_in(&instruction, &infos, &[], &mut scratch[..254]),
+        Err(ProgramError::InvalidArgument)
+    );
+    invoke_signed_deduped_in(&instruction, &infos, &[], &mut scratch).unwrap();
+
+    metas[254] = InstructionAccount::writable(infos[254].address());
+    let instruction = InstructionView {
+        program_id: &program,
+        accounts: &metas,
+        data: &[],
+    };
+    assert_eq!(
+        invoke_signed_deduped_in(&instruction, &infos, &[], &mut scratch),
+        Err(ProgramError::Immutable)
+    );
+}
+
+#[test]
+fn prepared_caller_scratch_rechecks_live_borrows_and_reuses_storage() {
+    use crate::dyn_cpi::{CpiPlan, CpiRole};
+    use crate::instruction::CpiAccount;
+
+    const PLAN: CpiPlan<2> =
+        CpiPlan::new([CpiRole::new(0, true, true), CpiRole::new(1, true, false)]);
+    let set = accounts(&[(1, 100, true, true), (2, 20, false, true)]);
+    let mut scratch = [MaybeUninit::<CpiAccount<'_>>::uninit(); 2];
+    PLAN.with_bound(&SYSTEM, &set.views, |call| {
+        assert_eq!(
+            call.invoke_signed_in(&transfer(7), &[], &mut scratch[..1]),
+            Err(ProgramError::InvalidArgument)
+        );
+        call.invoke_signed_in(&transfer(7), &[], &mut scratch)?;
+        {
+            let _held = set.views[1].try_borrow()?;
+            assert_eq!(
+                call.invoke_signed_in(&transfer(7), &[], &mut scratch),
+                Err(ProgramError::AccountBorrowFailed)
+            );
+        }
+        call.invoke_signed_in(&transfer(7), &[], &mut scratch)
+    })
+    .unwrap();
+    assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (86, 34));
+}

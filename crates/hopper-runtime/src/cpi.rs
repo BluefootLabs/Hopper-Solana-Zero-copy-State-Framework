@@ -1289,6 +1289,30 @@ pub fn invoke_signed_deduped<const MAX_INFOS: usize>(
     unsafe { submit_deduped::<MAX_INFOS>(instruction, infos, signers_seeds) }
 }
 
+/// Invoke with deduplicated infos and caller-provided ABI record storage.
+///
+/// Unlike the const-capacity stack entry point, the scratch can reside in
+/// explicitly allocated heap memory. Its length must cover every unique
+/// info, up to the runtime's CPI info ceiling. This does not relax the
+/// cluster's limits or the ordinary privilege, borrow and delegation checks.
+/// Scratch contents are not part of the API and must not be reused as records
+/// for a subsequent CPI.
+#[inline]
+pub fn invoke_signed_deduped_in<'a>(
+    instruction: &InstructionView<'_, '_, '_, '_>,
+    infos: &[&'a AccountView<'a>],
+    signers_seeds: &[Signer<'_, '_>],
+    scratch: &mut [MaybeUninit<CpiAccount<'a>>],
+) -> ProgramResult {
+    if infos.len() > scratch.len() || infos.len() > MAX_CPI_ACCOUNTS {
+        return Err(ProgramError::InvalidArgument);
+    }
+    validate_cpi_accounts_deduped(instruction, infos, signers_seeds)?;
+    // SAFETY: the full validator established correspondence, privileges,
+    // borrows and delegation for this invocation.
+    unsafe { submit_deduped_in(instruction, infos, signers_seeds, scratch) }
+}
+
 /// Submit a deduplicated instruction after its caller has validated every
 /// ordered meta against the info it names. Keep record storage in a
 /// separate frame from the builder's ordered metas.
@@ -1311,6 +1335,30 @@ pub(crate) unsafe fn submit_deduped<const MAX_INFOS: usize>(
         return Err(ProgramError::InvalidArgument);
     }
 
+    let mut scratch = [const { MaybeUninit::uninit() }; MAX_INFOS];
+    // SAFETY: the caller established the validation contract, and this
+    // frame provides at least infos.len() record slots.
+    unsafe { submit_deduped_in(instruction, infos, signers_seeds, &mut scratch) }
+}
+
+/// Submit using the caller's record buffer, rebuilding its live prefix on
+/// every call.
+///
+/// # Safety
+///
+/// Same contract as submit_deduped: all metas have been validated against
+/// their infos, including current borrows and delegation. Any repeated
+/// writable roles must be explicitly permitted by the caller.
+#[inline(always)]
+pub(crate) unsafe fn submit_deduped_in<'a>(
+    instruction: &InstructionView<'_, '_, '_, '_>,
+    infos: &[&'a AccountView<'a>],
+    signers_seeds: &[Signer<'_, '_>],
+    scratch: &mut [MaybeUninit<CpiAccount<'a>>],
+) -> ProgramResult {
+    if infos.len() > scratch.len() {
+        return Err(ProgramError::InvalidArgument);
+    }
     #[cfg(not(target_os = "solana"))]
     if is_host_system_transfer(instruction) {
         // The caller accepts any info order. Resolve the System transfer's
@@ -1326,24 +1374,14 @@ pub(crate) unsafe fn submit_deduped<const MAX_INFOS: usize>(
         return emulate_host_system_transfer(instruction, &[infos[source], infos[destination]]);
     }
 
-    let mut cpi_accounts: [MaybeUninit<CpiAccount<'_>>; MAX_INFOS] =
-        // SAFETY: an array of `MaybeUninit<T>` is valid in any initialization
-        // state, so materializing it uninitialized is sound; the first
-        // `count` elements are written below before they are read.
-        unsafe { MaybeUninit::uninit().assume_init() };
-
     let count = infos.len();
-    let mut i = 0;
-    while i < count {
-        cpi_accounts[i] = MaybeUninit::new(CpiAccount::from(infos[i]));
-        i += 1;
+    for (slot, info) in scratch.iter_mut().zip(infos.iter().copied()) {
+        slot.write(CpiAccount::from(info));
     }
-
-    // SAFETY: the loop initialized the first `count` elements, and
-    // `MaybeUninit<T>` shares `T`'s layout, so reading exactly that prefix
-    // reads only initialized memory.
+    // SAFETY: the loop initialized exactly count slots, and MaybeUninit
+    // has the same layout as its contained record.
     let accounts = unsafe {
-        core::slice::from_raw_parts(cpi_accounts.as_ptr() as *const CpiAccount<'_>, count)
+        core::slice::from_raw_parts(scratch.as_ptr().cast::<CpiAccount<'a>>(), count)
     };
 
     // SAFETY: the caller's contract establishes the required correspondence,
