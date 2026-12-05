@@ -855,7 +855,7 @@ pub fn requires_migration(older: &LayoutManifest, newer: &LayoutManifest) -> boo
 /// differ, so strict loaders will reject the data. This checks the *wire-level*
 /// compatibility of the prefix.
 #[inline]
-pub fn is_backward_readable(older: &LayoutManifest, newer: &LayoutManifest) -> bool {
+pub const fn is_backward_readable(older: &LayoutManifest, newer: &LayoutManifest) -> bool {
     if older.disc != newer.disc {
         return false;
     }
@@ -1202,7 +1202,7 @@ pub enum FieldCompat {
 /// (field_name, FieldCompat). Checks that shared prefix fields are
 /// identical and classifies remaining fields as Added or Removed.
 #[inline]
-pub fn compare_fields<'a, const N: usize>(
+pub const fn compare_fields<'a, const N: usize>(
     older: &'a LayoutManifest,
     newer: &'a LayoutManifest,
 ) -> FieldCompatReport<'a, N> {
@@ -1585,6 +1585,19 @@ pub const fn const_str_eq(a: &str, b: &str) -> bool {
     true
 }
 
+/// Whether two layout ids are the same eight bytes. Written out because
+/// `==` on an array is a trait call, which a `const fn` cannot make.
+const fn layout_ids_match(a: &[u8; 8], b: &[u8; 8]) -> bool {
+    let mut i = 0;
+    while i < 8 {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
 // -- Migration Planner --
 
 /// Migration policy for a version transition.
@@ -1653,7 +1666,21 @@ impl<'a, const N: usize> MigrationPlan<'a, N> {
     ///
     /// Analyzes the field-level diff and produces an ordered list of
     /// concrete steps (copy prefix, zero-init new fields, update header).
-    pub fn generate(older: &'a LayoutManifest, newer: &'a LayoutManifest) -> Self {
+    ///
+    /// This is a `const fn`. Two manifests that are constants give a plan
+    /// that is one, worked out when the program compiles:
+    ///
+    /// ```ignore
+    /// const V1_TO_V2: MigrationPlan<'static, 16> =
+    ///     MigrationPlan::generate(&VAULT_V1_MANIFEST, &VAULT_V2_MANIFEST);
+    /// const _: () = assert!(!matches!(V1_TO_V2.policy, MigrationPolicy::Incompatible));
+    /// ```
+    ///
+    /// A program that does this carries none of the planner. One that calls
+    /// it in a handler carries all of it, and the planner indexes a
+    /// manifest by its field count, so it brings the code that prints an
+    /// index that missed: about 5 KB.
+    pub const fn generate(older: &'a LayoutManifest, newer: &'a LayoutManifest) -> Self {
         let mut plan = Self {
             policy: MigrationPolicy::NoOp,
             steps: [MigrationStep {
@@ -1671,7 +1698,7 @@ impl<'a, const N: usize> MigrationPlan<'a, N> {
         };
 
         // Same layout -- no-op
-        if older.layout_id == newer.layout_id {
+        if layout_ids_match(&older.layout_id, &newer.layout_id) {
             plan.policy = MigrationPolicy::NoOp;
             return plan;
         }
@@ -1695,7 +1722,7 @@ impl<'a, const N: usize> MigrationPlan<'a, N> {
         let mut compatible_end: u16 = HEADER_LEN as u16;
         let mut i = 0;
         while i < report.count {
-            if report.entries[i].status == FieldCompat::Identical {
+            if matches!(report.entries[i].status, FieldCompat::Identical) {
                 // Find matching field in older to get offset+size
                 let mut j = 0;
                 while j < older.field_count {
@@ -1738,7 +1765,7 @@ impl<'a, const N: usize> MigrationPlan<'a, N> {
         // Step 3: Zero-init added fields
         i = 0;
         while i < report.count {
-            if report.entries[i].status == FieldCompat::Added && plan.step_count < N {
+            if matches!(report.entries[i].status, FieldCompat::Added) && plan.step_count < N {
                 // Find in newer manifest
                 let mut j = 0;
                 while j < newer.field_count {

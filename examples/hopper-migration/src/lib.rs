@@ -92,6 +92,20 @@ hopper_manifest! {
 // Verifies at compile time: same disc, V2 larger, distinct layout IDs.
 hopper_assert_compatible!(VaultV1, VaultV2, append);
 
+// The planner runs when the program compiles. Both manifests are constants,
+// so the plan is one too, and a pair of layouts that cannot migrate stops
+// the build on the line below. None of the planner is in the deployed
+// program.
+const V1_TO_V2: hopper_schema::MigrationPlan<'static, 16> =
+    hopper_schema::MigrationPlan::generate(&VAULT_V1_MANIFEST, &VAULT_V2_MANIFEST);
+const _: () = assert!(
+    !matches!(
+        V1_TO_V2.policy,
+        hopper_schema::MigrationPolicy::Incompatible
+    ),
+    "VaultV1 cannot migrate to VaultV2"
+);
+
 // =====================================================================
 // Step 4: Error Codes
 // =====================================================================
@@ -176,14 +190,8 @@ fn process_migrate_v1_to_v2(
 
     check_signer(authority)?;
 
-    // Use the schema planner to verify the migration is valid.
-    // This is a compile-time computed plan but we verify at runtime.
-    let plan = hopper_schema::MigrationPlan::<16>::generate(&VAULT_V1_MANIFEST, &VAULT_V2_MANIFEST);
-
-    // The plan should be AppendOnly for this version pair
-    if plan.policy == hopper_schema::MigrationPolicy::Incompatible {
-        return Err(ProgramError::InvalidAccountData);
-    }
+    // That V1 can become V2 was settled when the program compiled: see
+    // `V1_TO_V2`. What is left to check here is this account.
 
     // Check the vault is still V1 (not already migrated)
     {
@@ -445,6 +453,17 @@ mod tests {
             plan.steps[plan.step_count - 1].action,
             MigrationAction::UpdateHeader
         );
+    }
+
+    /// The constant the build checks is the plan the planner gives when
+    /// it is called.
+    #[test]
+    fn the_plan_made_at_compile_time_is_the_same_plan() {
+        let plan = MigrationPlan::<16>::generate(&VAULT_V1_MANIFEST, &VAULT_V2_MANIFEST);
+        assert_eq!(V1_TO_V2.policy, MigrationPolicy::AppendOnly);
+        assert_eq!(V1_TO_V2.step_count, plan.step_count);
+        assert_eq!(V1_TO_V2.copy_bytes, plan.copy_bytes);
+        assert_eq!(V1_TO_V2.zero_bytes, plan.zero_bytes);
     }
 
     #[test]
