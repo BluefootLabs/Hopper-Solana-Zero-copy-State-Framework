@@ -25,6 +25,7 @@ context-plan = ["prepared-relay", "hopper/proc-macros"]
 context-plan-indices = ["context-plan"]
 wide-scratch = []
 wide-forward = ["wide-scratch"]
+indexed-forward = ["wide-scratch"]
 
 [dependencies]
 hopper = { workspace = true }

@@ -58,7 +58,7 @@ mod context_plan;
 #[cfg(feature = "context-plan")]
 pub use context_plan::process_instruction;
 
-#[cfg(not(feature = "repeat-relay"))]
+#[cfg(not(any(feature = "repeat-relay", feature = "indexed-forward")))]
 pub fn process_instruction<'info>(
     _program: &Address,
     accounts: &'info [AccountView<'info>],
@@ -170,7 +170,12 @@ fn relay<'a>(called: &'a Address, run: &'a [AccountView<'a>], bytes: &[u8]) -> P
 
 #[cfg(all(
     feature = "wide-scratch",
-    not(any(feature = "repeat-relay", feature = "wide-forward", feature = "flagged-relay"))
+    not(any(
+        feature = "repeat-relay",
+        feature = "wide-forward",
+        feature = "flagged-relay",
+        feature = "indexed-forward"
+    ))
 ))]
 #[inline(never)]
 fn relay<'a>(called: &Address, run: &'a [AccountView<'a>], bytes: &[u8]) -> ProgramResult {
@@ -192,4 +197,53 @@ fn relay<'a>(called: &Address, run: &'a [AccountView<'a>], bytes: &[u8]) -> Prog
         &[],
         &mut scratch,
     )
+}
+
+// Indexed routes keep one table for the whole instruction. A leg carries
+// ordered (table slot, flags) bytes instead of repeating account views.
+// The capacity byte sizes the two caller-owned buffers once for all legs.
+#[cfg(all(feature = "indexed-forward", not(feature = "repeat-relay")))]
+pub fn process_instruction<'info>(
+    _program: &Address,
+    accounts: &'info [AccountView<'info>],
+    data: &[u8],
+) -> ProgramResult {
+    use core::mem::MaybeUninit;
+    use hopper::cpi::{forward_indexed_in, CpiAccount, InstructionAccount};
+
+    let (called, table) = accounts
+        .split_first()
+        .ok_or(ProgramError::NotEnoughAccountKeys)?;
+    let [legs, capacity, rest @ ..] = data else {
+        return Err(ProgramError::InvalidInstructionData);
+    };
+    let capacity = usize::from(*capacity);
+    let mut metas = alloc::vec![MaybeUninit::<InstructionAccount<'info>>::uninit(); capacity];
+    let mut records = alloc::vec![MaybeUninit::<CpiAccount<'info>>::uninit(); capacity];
+    let mut data = rest;
+    for _ in 0..*legs {
+        let [width, len, rest @ ..] = data else {
+            return Err(ProgramError::InvalidInstructionData);
+        };
+        let (roles, rest) = rest
+            .split_at_checked(usize::from(*width) * 2)
+            .ok_or(ProgramError::InvalidInstructionData)?;
+        let (bytes, rest) = rest
+            .split_at_checked(usize::from(*len))
+            .ok_or(ProgramError::InvalidInstructionData)?;
+        forward_indexed_in(
+            called.address(),
+            table,
+            roles,
+            bytes,
+            &[],
+            &mut metas,
+            &mut records,
+        )?;
+        data = rest;
+    }
+    if !data.is_empty() {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+    Ok(())
 }

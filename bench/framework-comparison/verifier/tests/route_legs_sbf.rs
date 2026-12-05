@@ -368,3 +368,153 @@ fn wide_forward_preserves_intentional_writable_roles() {
     assert!(refused.raw_result.is_err());
     assert_eq!(refused.resulting_accounts, accounts);
 }
+
+/// Same callee roles and data as route(), with a single reversed source
+/// table. The authority appears once in that table and is selected by
+/// index independently in every leg.
+fn indexed_route(legs: u8, width: u8) -> (Instruction, Vec<(Pubkey, Account)>) {
+    let (mut instruction, accounts) = route(legs, width);
+    let ordered = instruction.accounts.split_off(1);
+    let mut table: Vec<AccountMeta> = Vec::new();
+    for meta in &ordered {
+        if let Some(previous) = table.iter().find(|other| other.pubkey == meta.pubkey) {
+            assert_eq!(previous, meta);
+        } else {
+            table.push(meta.clone());
+        }
+    }
+    table.reverse();
+    let mut data = vec![legs, width];
+    for (leg, roles) in ordered.chunks_exact(usize::from(width)).enumerate() {
+        data.extend_from_slice(&[width, 8]);
+        for meta in roles {
+            let index = table.iter().position(|entry| entry.pubkey == meta.pubkey).unwrap();
+            let flags = u8::from(meta.is_writable) | (u8::from(meta.is_signer) << 1);
+            data.extend_from_slice(&[u8::try_from(index).unwrap(), flags]);
+        }
+        data.extend_from_slice(&(leg as u64 + 1).to_le_bytes());
+    }
+    instruction.accounts.extend(table);
+    instruction.data = data;
+    (instruction, accounts)
+}
+
+#[test]
+#[ignore = "requires compiled indexed and contiguous route-leg fixtures"]
+fn indexed_routes_match_contiguous_routes_and_report_wire_and_execution_cost() {
+    let called = read("HOPPER_WIDE_SCRATCH_CALLED_SBF");
+    let load = |name| {
+        let mut svm = Mollusk::default();
+        svm.compute_budget.compute_unit_limit = 1_400_000;
+        let elf = read(name);
+        svm.add_program_with_loader_and_elf(&ROUTER, &LOADER_V3, &elf);
+        svm.add_program_with_loader_and_elf(&CALLED, &LOADER_V3, &called);
+        println!("{name}: {} ELF bytes", elf.len());
+        svm
+    };
+    let contiguous = load("HOPPER_WIDE_FORWARD_ROUTER_SBF");
+    let indexed = load("HOPPER_INDEXED_FORWARD_ROUTER_SBF");
+    for (legs, width) in [(1, 8), (1, 64), (1, 80), (1, 96), (2, 48), (3, 32), (6, 8)] {
+        let (direct_ix, direct_accounts) = route(legs, width);
+        let (indexed_ix, indexed_accounts) = indexed_route(legs, width);
+        assert_eq!(indexed_accounts, direct_accounts);
+        let direct = contiguous.process_instruction(&direct_ix, &direct_accounts);
+        let result = indexed.process_instruction(&indexed_ix, &indexed_accounts);
+        assert_eq!(direct.raw_result, Ok(()));
+        assert_eq!(result.raw_result, direct.raw_result);
+        assert_eq!(result.resulting_accounts, direct.resulting_accounts);
+        for leg in 0..legs {
+            let tally = Pubkey::new_from_array([0x10 + leg; 32]);
+            let account = result.resulting_accounts.iter().find(|(key, _)| *key == tally).unwrap();
+            assert_eq!(account.1.data, u64::from(leg + 1).to_le_bytes());
+        }
+        println!(
+            "{legs} x {width}: contiguous {} CU, {} metas, {} data bytes; indexed {} CU, {} metas, {} data bytes",
+            direct.compute_units_consumed, direct_ix.accounts.len(), direct_ix.data.len(),
+            result.compute_units_consumed, indexed_ix.accounts.len(), indexed_ix.data.len(),
+        );
+    }
+    // The second leg has an out-of-range index. The first tally must be
+    // rolled back even though the first leg reached the venue.
+    let (mut bad, accounts) = indexed_route(2, 32);
+    let second_leg_roles = 2 + 2 + 2 * 32 + 8 + 2;
+    bad.data[second_leg_roles] = u8::MAX;
+    let failed = indexed.process_instruction(&bad, &accounts);
+    assert!(failed.raw_result.is_err());
+    assert_eq!(failed.resulting_accounts, accounts);
+}
+
+#[test]
+#[ignore = "requires HOPPER_INDEXED_FORWARD_ROUTER_SBF and HOPPER_ALIAS_CALLED_SBF"]
+fn indexed_routes_preserve_intentional_writable_aliases_without_duplicate_table_slots() {
+    let mut svm = Mollusk::default();
+    svm.add_program_with_loader_and_elf(
+        &ROUTER,
+        &LOADER_V3,
+        &read("HOPPER_INDEXED_FORWARD_ROUTER_SBF"),
+    );
+    svm.add_program_with_loader_and_elf(
+        &CALLED,
+        &LOADER_V3,
+        &read("HOPPER_ALIAS_CALLED_SBF"),
+    );
+    let (mut ix, accounts) = indexed_route(1, 8);
+    // The first role starts at byte 4; the third at byte 8. Select
+    // the first role again without adding an outer account meta.
+    let tally_index = ix.data[4];
+    ix.data[8] = tally_index;
+    ix.data[9] = 1;
+    let accepted = svm.process_instruction(&ix, &accounts);
+    assert_eq!(accepted.raw_result, Ok(()));
+    let mut expected = accounts.clone();
+    expected.iter_mut().find(|(key, _)| *key == Pubkey::new_from_array([0x10; 32]))
+        .unwrap().1.data = 1u64.to_le_bytes().to_vec();
+    assert_eq!(accepted.resulting_accounts, expected);
+    let (without_alias, accounts) = indexed_route(1, 8);
+    let refused = svm.process_instruction(&without_alias, &accounts);
+    assert!(refused.raw_result.is_err());
+    assert_eq!(refused.resulting_accounts, accounts);
+}
+
+#[test]
+#[ignore = "requires HOPPER_INDEXED_FORWARD_ROUTER_SBF and HOPPER_WIDE_SCRATCH_CALLED_SBF"]
+fn indexed_routes_check_signer_downgrades_and_reject_malformed_role_streams() {
+    use solana_instruction_error::InstructionError;
+
+    let mut svm = Mollusk::default();
+    svm.add_program_with_loader_and_elf(
+        &ROUTER,
+        &LOADER_V3,
+        &read("HOPPER_INDEXED_FORWARD_ROUTER_SBF"),
+    );
+    svm.add_program_with_loader_and_elf(
+        &CALLED,
+        &LOADER_V3,
+        &read("HOPPER_WIDE_SCRATCH_CALLED_SBF"),
+    );
+    let (mut ix, accounts) = indexed_route(1, 8);
+    ix.data[3] = 9;
+    ix.data.push(1); // venue requires the authority at role one to sign
+    let accepted = svm.process_instruction(&ix, &accounts);
+    assert_eq!(accepted.raw_result, Ok(()));
+    let mut denied = ix.clone();
+    denied.data[7] = 0;
+    let refused = svm.process_instruction(&denied, &accounts);
+    assert_eq!(refused.raw_result, Err(InstructionError::MissingRequiredSignature));
+    assert_eq!(refused.resulting_accounts, accounts);
+
+    // Scratch smaller than the declared width, an unknown flag bit and
+    // trailing bytes after the last leg must all leave state unchanged.
+    for (offset, byte) in [(1, 7), (5, 4)] {
+        let mut bad = ix.clone();
+        bad.data[offset] = byte;
+        let result = svm.process_instruction(&bad, &accounts);
+        assert!(result.raw_result.is_err());
+        assert_eq!(result.resulting_accounts, accounts);
+    }
+    let mut bad = ix;
+    bad.data.push(0);
+    let result = svm.process_instruction(&bad, &accounts);
+    assert!(result.raw_result.is_err());
+    assert_eq!(result.resulting_accounts, accounts);
+}

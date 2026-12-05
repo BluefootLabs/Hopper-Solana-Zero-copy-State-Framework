@@ -252,3 +252,35 @@ entire resulting account set for seven route shapes and a later-leg
 refusal, and checks the wide-call compute gate. The
 `wide_forward_preserves_intentional_writable_roles` test additionally uses
 the venue built with `check-alias` as `HOPPER_ALIAS_CALLED_SBF`.
+
+### Indexed routes
+
+The `indexed-forward` router uses one source account table for the whole
+instruction and borrows its role stream directly from instruction data:
+
+```text
+legs capacity | width len (index flags).. bytes.. | ..
+```
+
+The first outer account is the called program. The table starts immediately
+after it; each zero-based byte index selects a view from that table. The
+second byte of each role supplies the requested forwarding flags. The same
+slot may appear in multiple legs or roles, without adding another outer
+account meta. The fixture allocates its meta and ABI record scratch once
+at the declared capacity, then rebuilds the live prefixes for each CPI.
+
+Build the router with `--features indexed-forward` and set
+`HOPPER_INDEXED_FORWARD_ROUTER_SBF` to its ELF. Use the existing
+`wide-forward`, `wide-scratch` venue and `check-alias` venue binaries:
+
+```sh
+cargo test -p hopper-framework-verifier --test route_legs_sbf --locked indexed_routes -- --ignored --nocapture
+```
+
+The three tests check equivalent resulting accounts for seven shapes,
+explicit signer downgrades, intentional writable aliases from a single
+source slot and rollback after malformed roles or later-leg failure. The
+comparison prints CU, ELF size, outer meta counts and instruction-data
+bytes. The indexed format trades role bytes for account-table reuse; these
+counts are not signed transaction sizes. No CU advantage is assumed before
+the fixtures are compiled and measured.
