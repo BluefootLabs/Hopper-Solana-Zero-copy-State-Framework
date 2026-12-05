@@ -299,6 +299,12 @@ as errors and runs it. Give it `--kotlinc` and a sol4k classpath and it does
 the same for Kotlin on a JVM, down to the derived address. `--go` runs the Go
 client through `go test`.
 
+[`scripts/test-typescript-sdk-types.cjs`](../scripts/test-typescript-sdk-types.cjs)
+type-checks every file of a generated TypeScript SDK under `strict` and
+profiles one message of each kind through `transactions.ts`: legacy, version
+0, the version 1 message web3.js has from 1.99.0, and Kit's compiled version
+1 message. `profileMessage` and the scheduling built on it take any of them.
+
 ### Account decoders
 
 Each account type gets:
