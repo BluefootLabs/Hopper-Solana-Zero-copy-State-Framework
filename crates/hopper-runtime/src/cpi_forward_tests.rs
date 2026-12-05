@@ -736,3 +736,115 @@ fn forwarded_caller_storage_retains_live_delegation_gate() {
     );
     assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (100, 20));
 }
+
+#[test]
+fn indexed_forwarding_preserves_order_privilege_downgrades_and_aliases() {
+    use crate::cpi::forward_indexed_in;
+    use crate::instruction::CpiAccount;
+
+    let set = accounts(&[(1, 20, false, true), (2, 0, false, false), (3, 100, true, true)]);
+    let target = Address::new_from_array([42; 32]);
+    let mut metas = [MaybeUninit::new(InstructionAccount::readonly(&target)); 5];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 5];
+    let roles = [2, 3, 0, 1, 2, 0, 1, 0];
+    forward_indexed_in(&target, &set.views, &roles, b"", &[], &mut metas, &mut records)
+        .unwrap();
+    let expected = [(3, true, true), (1, false, true), (3, false, false), (2, false, false)];
+    for (slot, (key, signer, writable)) in metas.iter().zip(expected) {
+        // SAFETY: the successful invocation initialized the four role slots.
+        let meta = unsafe { slot.assume_init_ref() };
+        assert_eq!(meta.address.as_array()[0], key);
+        assert_eq!(meta.is_signer, signer);
+        assert_eq!(meta.is_writable, writable);
+    }
+    // SAFETY: the final slot was initialized before the call, outside its prefix.
+    assert_eq!(unsafe { metas[4].assume_init_ref() }.address, &target);
+
+    // The System emulator must debit the indexed source, not table slot zero.
+    let transfer_roles = [2, FORWARD_SIGNER | FORWARD_WRITABLE, 0, FORWARD_WRITABLE];
+    forward_indexed_in(
+        &SYSTEM, &set.views, &transfer_roles, &transfer(7), &[], &mut metas, &mut records,
+    )
+    .unwrap();
+    assert_eq!((set.views[0].lamports(), set.views[1].lamports(), set.views[2].lamports()), (27, 0, 93));
+}
+
+#[test]
+fn indexed_forwarding_refuses_bad_roles_and_rechecks_live_borrows() {
+    use crate::cpi::forward_indexed_in;
+    use crate::instruction::CpiAccount;
+
+    let set = accounts(&[(1, 20, false, true), (2, 0, false, false), (3, 100, true, true)]);
+    let mut metas = [MaybeUninit::<InstructionAccount<'_>>::uninit(); 3];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 3];
+    let good = [2, 3, 0, 1];
+    for (roles, error) in [
+        (&[2, 3, 0][..], ProgramError::InvalidArgument),
+        (&[2, 3, 3, 1][..], ProgramError::NotEnoughAccountKeys),
+        (&[2, 3, 1, 1][..], ProgramError::Immutable),
+        (&[2, 3, 0, 3][..], ProgramError::MissingRequiredSignature),
+        (&[2, 3, 0, 4][..], ProgramError::InvalidArgument),
+    ] {
+        assert_eq!(
+            forward_indexed_in(&SYSTEM, &set.views, roles, &transfer(1), &[], &mut metas, &mut records),
+            Err(error)
+        );
+    }
+    for (meta_len, record_len) in [(0, 3), (1, 3), (3, 1)] {
+        assert_eq!(
+            forward_indexed_in(&SYSTEM, &set.views, &good, &transfer(1), &[],
+                &mut metas[..meta_len], &mut records[..record_len]),
+            Err(ProgramError::InvalidArgument)
+        );
+    }
+    {
+        let _held = set.views[0].try_borrow().unwrap();
+        assert_eq!(
+            forward_indexed_in(&SYSTEM, &set.views, &good, &transfer(1), &[], &mut metas, &mut records),
+            Err(ProgramError::AccountBorrowFailed)
+        );
+    }
+    assert_eq!((set.views[0].lamports(), set.views[2].lamports()), (20, 100));
+    // A failed call may have written scratch, but a valid retry must rebuild it.
+    forward_indexed_in(&SYSTEM, &set.views, &good, &transfer(3), &[], &mut metas, &mut records).unwrap();
+    assert_eq!((set.views[0].lamports(), set.views[2].lamports()), (23, 97));
+}
+
+#[test]
+fn indexed_forwarding_checks_role_ceiling_independent_of_table_size() {
+    use crate::cpi::{forward_indexed_in, MAX_CPI_ACCOUNTS};
+    use crate::instruction::CpiAccount;
+
+    let set = accounts(&[(1, 0, false, false)]);
+    let target = Address::new_from_array([42; 32]);
+    let roles = std::vec![0u8; (MAX_CPI_ACCOUNTS + 1) * 2];
+    let mut metas = std::vec![MaybeUninit::<InstructionAccount<'_>>::uninit(); MAX_CPI_ACCOUNTS + 1];
+    let mut records = std::vec![MaybeUninit::<CpiAccount<'_>>::uninit(); MAX_CPI_ACCOUNTS + 1];
+    assert_eq!(
+        forward_indexed_in(&target, &set.views, &roles, b"", &[], &mut metas, &mut records),
+        Err(ProgramError::InvalidArgument)
+    );
+    // This host case checks role construction, not execution of 255 roles
+    // on a cluster. The repeated index is intentional.
+    forward_indexed_in(&target, &set.views, &roles[..MAX_CPI_ACCOUNTS * 2], b"", &[], &mut metas, &mut records).unwrap();
+    forward_indexed_in(&target, &set.views, &[], b"", &[], &mut metas[..0], &mut records[..0]).unwrap();
+}
+
+#[test]
+#[cfg(not(feature = "unguarded-raw-surfaces"))]
+fn indexed_forwarding_enforces_delegation_for_the_selected_roles() {
+    use crate::cpi::forward_indexed_in;
+    use crate::instruction::CpiAccount;
+    use crate::write_policy::{try_install_ambient_gate_with_args, write_policy_violation, WritePolicy};
+
+    static POLICY: WritePolicy = WritePolicy::with_lamports(&[], &[0, 1]);
+    let set = accounts(&[(1, 100, true, true), (2, 20, false, true)]);
+    let mut metas = [MaybeUninit::<InstructionAccount<'_>>::uninit(); 2];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 2];
+    let _gate = try_install_ambient_gate_with_args(&set.views, &POLICY, &[]).unwrap();
+    assert_eq!(
+        forward_indexed_in(&SYSTEM, &set.views, &[0, 3, 1, 1], &transfer(7), &[], &mut metas, &mut records),
+        Err(write_policy_violation(0))
+    );
+    assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (100, 20));
+}

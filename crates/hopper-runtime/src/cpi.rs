@@ -1833,6 +1833,96 @@ fn forward_call_in<'a>(
     unsafe { invoke_signed_unchecked(&instruction, records, signers_seeds) }
 }
 
+/// Forward explicitly ordered roles from an existing account table.
+///
+/// `roles` is a borrowed sequence of two-byte records: the account's
+/// zero-based index followed by its requested `FORWARD_*` flags. The
+/// source table is not reordered or projected into a separate reference
+/// array on chain. Repeating an index intentionally repeats that role,
+/// including writable roles. Use checked deduplicated CPI instead when
+/// duplicate writable roles must be rejected.
+///
+/// Both scratch slices must hold one entry per role, at most
+/// [`MAX_CPI_ACCOUNTS`]. Only those prefixes are written; scratch may be
+/// partially written on error. No scratch contents authorize a later call.
+/// Every index, privilege, live borrow and delegation is checked before
+/// invocation. The SVM still resolves supplied PDA signer authority.
+/// The cluster's CPI limits apply independently of the scratch capacity.
+#[inline]
+pub fn forward_indexed_in<'a>(
+    program_id: &Address,
+    accounts: &'a [AccountView<'a>],
+    roles: &[u8],
+    data: &[u8],
+    signers_seeds: &[Signer<'_, '_>],
+    metas: &mut [MaybeUninit<InstructionAccount<'a>>],
+    records: &mut [MaybeUninit<CpiAccount<'a>>],
+) -> ProgramResult {
+    let count = roles.len() / 2;
+    if roles.len() % 2 != 0 || count > MAX_CPI_ACCOUNTS {
+        return Err(ProgramError::InvalidArgument);
+    }
+    let metas = metas.get_mut(..count).ok_or(ProgramError::InvalidArgument)?;
+    let records = records.get_mut(..count).ok_or(ProgramError::InvalidArgument)?;
+    let pda_signs = signer_authority_supplied(signers_seeds);
+
+    for ((role, meta), record) in roles.chunks_exact(2).zip(metas.iter_mut()).zip(records.iter_mut()) {
+        let [index, flags] = role else {
+            return Err(ProgramError::InvalidArgument);
+        };
+        let account = accounts
+            .get(usize::from(*index))
+            .ok_or(ProgramError::NotEnoughAccountKeys)?;
+        forward_meta(account, Some(*flags), pda_signs, meta)?;
+        record.write(CpiAccount::from(account));
+    }
+    // SAFETY: roles has exactly count complete pairs and both buffers were
+    // sliced to count, so successful completion initialized every slot.
+    // MaybeUninit has the same layout as its contained ABI record.
+    let (metas, records) = unsafe {
+        (
+            core::slice::from_raw_parts(metas.as_ptr().cast::<InstructionAccount<'a>>(), count),
+            core::slice::from_raw_parts(records.as_ptr().cast::<CpiAccount<'a>>(), count),
+        )
+    };
+    if crate::write_policy::lamport_gate_active() {
+        forward_gate(metas)?;
+    }
+    let instruction = InstructionView {
+        program_id,
+        data,
+        accounts: metas,
+    };
+    #[cfg(not(target_os = "solana"))]
+    {
+        // The host System emulator needs ordered references, not the
+        // syscall's records. This projection is absent from SBF builds.
+        let mut refs = [const { MaybeUninit::<&AccountView<'_>>::uninit() }; MAX_CPI_ACCOUNTS];
+        for (role, slot) in roles.chunks_exact(2).zip(refs.iter_mut()) {
+            let [index, _] = role else {
+                return Err(ProgramError::InvalidArgument);
+            };
+            slot.write(
+                accounts
+                    .get(usize::from(*index))
+                    .ok_or(ProgramError::NotEnoughAccountKeys)?,
+            );
+        }
+        // SAFETY: the complete role pairs initialized exactly count
+        // reference slots and count is within the array capacity.
+        let refs = unsafe {
+            core::slice::from_raw_parts(refs.as_ptr().cast::<&AccountView<'_>>(), count)
+        };
+        if let Some(result) = emulate_host_system(&instruction, refs, signers_seeds) {
+            return result;
+        }
+    }
+    // SAFETY: each meta and record was built from the same indexed view.
+    // All ordered roles passed live privilege, borrow and delegation checks
+    // for this invocation, and intentional aliases are part of the API.
+    unsafe { invoke_signed_unchecked(&instruction, records, signers_seeds) }
+}
+
 /// Explicit alias for Hopper's validated CPI path.
 #[inline]
 pub fn invoke_checked<const ACCOUNTS: usize>(
