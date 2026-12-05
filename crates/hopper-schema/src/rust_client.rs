@@ -737,7 +737,7 @@ fn write_instruction_builder(
                     ArgEncoding::Fixed => match crate::clientgen::option_value_type(arg) {
                         Some(value) =>
                             format!("Option<{}>", rust_field_type(value, arg.size as usize - 1)),
-                        None => rust_field_type(arg.canonical_type, arg.size as usize),
+                        None => rust_field_type(arg.value_type(), arg.size as usize),
                     },
                     ArgEncoding::BoundedVec { element_size, .. } =>
                         format!("Vec<{}>", vec_element_field_type(arg, element_size)),
@@ -1300,7 +1300,7 @@ fn write_fixed_arg_decode(
 ) -> fmt::Result {
     let size = arg.size as usize;
     let Some(value) = crate::clientgen::option_value_type(arg) else {
-        return write_field_decode(f, arg.canonical_type, offset, size);
+        return write_field_decode(f, arg.value_type(), offset, size);
     };
     let present = format!(
         "{}",
@@ -1343,7 +1343,7 @@ fn write_fixed_arg_decode(
 fn write_fixed_arg_encode(f: &mut fmt::Formatter<'_>, arg: &crate::ArgDescriptor) -> fmt::Result {
     let name = snake_case(arg.name);
     let Some(value) = crate::clientgen::option_value_type(arg) else {
-        return write_arg_encode(f, arg.canonical_type, &name);
+        return write_arg_encode(f, arg.value_type(), &name);
     };
     let field = format!("args.{name}");
     let present = format!(
@@ -1756,18 +1756,21 @@ mod tests {
                 canonical_type: "Option<u64>",
                 size: 9,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
             crate::ArgDescriptor {
                 name: "delegate",
                 canonical_type: "Option<Pubkey>",
                 size: 33,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
             crate::ArgDescriptor {
                 name: "slot",
                 canonical_type: "u8",
                 size: 1,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         static IX: [crate::InstructionDescriptor; 1] = [crate::InstructionDescriptor {
@@ -1857,6 +1860,7 @@ mod tests {
             canonical_type: "u64",
             size: 8,
             encoding: crate::ArgEncoding::Fixed,
+            kind: crate::ArgKind::Undeclared,
         }];
         static DEPOSIT_ACCTS: &[AccountEntry] = &[
             AccountEntry {

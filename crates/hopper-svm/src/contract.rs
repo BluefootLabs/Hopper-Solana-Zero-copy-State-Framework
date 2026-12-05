@@ -345,10 +345,14 @@ fn selectors(ix: &InstructionDescriptor, data: &[u8]) -> Result<Vec<u32>, Contra
             .ok_or(ContractError::InvalidFixture(
                 "missing policy selector argument",
             ))?;
-        let value = match (arg.canonical_type, *bytes) {
-            ("u8", [a]) => u32::from(*a),
-            ("u16" | "WireU16", [a, b]) => u32::from(u16::from_le_bytes([*a, *b])),
-            ("u32" | "WireU32", [a, b, c, d]) => u32::from_le_bytes([*a, *b, *c, *d]),
+        // The integer the argument's type declares or the handler spells,
+        // so a selector behind a type alias is read like any other.
+        let value = match (arg.scalar(), *bytes) {
+            (Some(hopper_schema::Scalar::U8), [a]) => u32::from(*a),
+            (Some(hopper_schema::Scalar::U16), [a, b]) => u32::from(u16::from_le_bytes([*a, *b])),
+            (Some(hopper_schema::Scalar::U32), [a, b, c, d]) => {
+                u32::from_le_bytes([*a, *b, *c, *d])
+            }
             _ => return Err(ContractError::InvalidFixture("unsupported selector type")),
         };
         let entry = &mut values[usize::from(rule.argument_index)];
@@ -792,6 +796,7 @@ mod tests {
         canonical_type: "u8",
         size: 1,
         encoding: ArgEncoding::Fixed,
+        kind: hopper_schema::ArgKind::Undeclared,
     }];
     static IX: InstructionDescriptor = InstructionDescriptor {
         name: "update",
@@ -909,6 +914,7 @@ mod tests {
                 canonical_type: "&[u8]",
                 size: 0,
                 encoding: ArgEncoding::Rest,
+                kind: hopper_schema::ArgKind::Undeclared,
             },
         ]));
         let with_rest = InstructionDescriptor { args, ..IX };

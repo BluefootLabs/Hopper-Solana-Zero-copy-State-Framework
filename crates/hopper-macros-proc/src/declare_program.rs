@@ -544,8 +544,31 @@ fn build_instruction(
             .and_then(|v| v.as_str())
             .ok_or_else(|| syn::Error::new_spanned(manifest_span, "arg missing `name`"))?;
         let size = a.get("size").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+        // What the type resolves to, when the manifest says: a row spelled
+        // `Nonce` that resolves to `u16`. Then the handler's spelling. The
+        // key holds a scalar, an optional one or a vector of them. Anything
+        // else is a file this macro does not understand, and reading it as
+        // bytes would hide that.
+        if let Some(resolved) = a.get("resolved") {
+            let known = resolved
+                .as_str()
+                .and_then(hopper_schema::ArgKind::from_resolved);
+            if known.is_none() {
+                return Err(syn::Error::new_spanned(
+                    manifest_span,
+                    format!(
+                        "instruction `{name}`: argument `{aname}` resolves to `{}`, which is \
+                         no type a manifest resolves to",
+                        resolved
+                            .as_str()
+                            .map_or_else(|| resolved.to_string(), str::to_string)
+                    ),
+                ));
+            }
+        }
         let canonical_type = a
-            .get("canonical_type")
+            .get("resolved")
+            .or_else(|| a.get("canonical_type"))
             .or_else(|| a.get("type"))
             .and_then(|v| v.as_str());
         // A type this macro knows the width of has to come with that width:
@@ -2399,6 +2422,58 @@ mod tests {
         );
         assert!(items.contains("pubconstPACE_DATA_LEN:usize=14usize;"));
         assert!(call.contains("pubevery:::core::option::Option<u64>"));
+
+        // A row spelled through a type alias says what it resolves to, and
+        // the call takes that: a signed integer, an address, a boolean and
+        // an optional value, where the size alone gave `u64`, 32 bytes,
+        // `u8` and nine bytes.
+        let aliased = json!({
+            "name": "file",
+            "tag": 7,
+            "accounts": [],
+            "args": [
+                { "name": "shift", "type": "Shift", "size": 8, "encoding": "fixed", "resolved": "i64" },
+                { "name": "keeper", "type": "Keeper", "size": 32, "encoding": "fixed", "resolved": "Address" },
+                { "name": "sealed", "type": "Sealed", "size": 1, "encoding": "fixed", "resolved": "bool" },
+                { "name": "cap", "type": "Cap", "size": 9, "encoding": "fixed", "resolved": "Option<u64>" },
+                { "name": "salt", "type": "Salt", "size": 3, "encoding": "fixed" }
+            ]
+        });
+        let (items, _) = generated(aliased, true);
+        assert!(
+            items.contains(
+                "pubstructfileArgs{pubshift:i64,pubkeeper:::hopper::__runtime::Address,\
+                 pubsealed:bool,pubcap:::core::option::Option<u64>,pubsalt:[u8;3usize],}"
+            ),
+            "{items}"
+        );
+        // What it resolves to has to agree with the size beside it.
+        let wrong = one_argument(
+            "file",
+            json!({ "name": "shift", "type": "Shift", "size": 4, "encoding": "fixed", "resolved": "i64" }),
+        );
+        let manifest = json!({ "instructions": [wrong.clone()] });
+        let error = build_instruction(&wrong, &manifest, &span(), true)
+            .expect_err("the row was accepted")
+            .to_string();
+        assert!(
+            error.contains("is `i64` (8 bytes) and the manifest gives its size as 4"),
+            "{error}"
+        );
+        // A text that names no scalar is refused. Read as a spelling it
+        // would have been eight bytes and nobody the wiser.
+        let wrong = one_argument(
+            "file",
+            json!({ "name": "shift", "type": "Shift", "size": 8, "encoding": "fixed", "resolved": "Shift" }),
+        );
+        let manifest = json!({ "instructions": [wrong.clone()] });
+        let error = build_instruction(&wrong, &manifest, &span(), true)
+            .expect_err("the row was accepted")
+            .to_string();
+        assert!(
+            error.contains("argument `shift` resolves to `Shift`, which is no type"),
+            "{error}"
+        );
 
         // An optional value of the wrong size is a row that contradicts
         // itself.

@@ -152,6 +152,16 @@ fn write_args_json(
             )?,
             crate::ArgEncoding::Rest => write!(f, ", \"encoding\": \"rest\"")?,
         }
+        // What the type resolves to, beside the handler's spelling of it:
+        // `"type": "Nonce", "resolved": "u16"`. A row whose spelling says
+        // it already has no such key, so a program with no alias writes
+        // the manifest it always wrote. Neither has an argument whose type
+        // declares nothing.
+        if arg.is_resolved() && !arg.spelling_resolves() {
+            write!(f, ", \"resolved\": \"")?;
+            arg.write_resolved(f)?;
+            write!(f, "\"")?;
+        }
         write!(f, " }}")?;
         if i + 1 < args.len() {
             writeln!(f, ",")?;
@@ -1994,6 +2004,7 @@ mod tests {
             canonical_type: "WireU64",
             size: 8,
             encoding: crate::ArgEncoding::Fixed,
+            kind: crate::ArgKind::Undeclared,
         }];
         static ACCOUNTS: &[IdlAccountEntry] = &[IdlAccountEntry {
             name: "vault",
@@ -2130,6 +2141,7 @@ mod tests {
             canonical_type: "WireU64",
             size: 8,
             encoding: crate::ArgEncoding::Fixed,
+            kind: crate::ArgKind::Undeclared,
         }];
         static ACCTS: &[crate::AccountEntry] = &[crate::AccountEntry {
             name: "vault",
@@ -2193,6 +2205,7 @@ mod tests {
             canonical_type: "WireU64",
             size: 8,
             encoding: crate::ArgEncoding::Fixed,
+            kind: crate::ArgKind::Undeclared,
         }];
         static ACCTS: &[crate::AccountEntry] = &[crate::AccountEntry {
             name: "vault",

@@ -374,7 +374,7 @@ fn fmt_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fm
             ArgEncoding::BoundedString { .. } => "str",
             // The rest of the data, as many bytes as there are.
             ArgEncoding::Rest => "bytes",
-            ArgEncoding::Fixed => py_type(optional.unwrap_or(a.canonical_type)),
+            ArgEncoding::Fixed => py_type(optional.unwrap_or(a.value_type())),
         };
         if optional.is_some() {
             // Quoted, so the annotation asks nothing of the interpreter.
@@ -505,7 +505,7 @@ fn fmt_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fm
                     writeln!(f, "        parts.append(b\"\\x01\")")?;
                     fmt_fixed_value(f, a.name, inner, a.size - 1, "        ", "value")?;
                 }
-                None => fmt_fixed_value(f, a.name, a.canonical_type, a.size, "    ", "value")?,
+                None => fmt_fixed_value(f, a.name, a.value_type(), a.size, "    ", "value")?,
             },
         }
     }
@@ -778,6 +778,7 @@ mod tests {
             canonical_type: "u64",
             size: 8,
             encoding: crate::ArgEncoding::Fixed,
+            kind: crate::ArgKind::Undeclared,
         }];
         static IX: [InstructionDescriptor; 1] = [InstructionDescriptor {
             returns: None,
@@ -963,18 +964,21 @@ mod tests {
                 canonical_type: "Option<u64>",
                 size: 9,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "delegate",
                 canonical_type: "Option<Pubkey>",
                 size: 33,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "slot",
                 canonical_type: "u8",
                 size: 1,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         static IX: [InstructionDescriptor; 1] = [InstructionDescriptor {

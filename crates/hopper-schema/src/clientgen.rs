@@ -64,41 +64,20 @@ fn ts_type(canonical: &str) -> &'static str {
     }
 }
 
-fn bounded_vec_element_type(canonical: &str) -> Option<&str> {
-    let start = canonical.find('<')? + 1;
-    // A borrowed slice has an optional leading lifetime. Type aliases may
-    // hide the element spelling entirely; callers must then use opaque bytes.
-    let rest = canonical[start..].trim_start();
-    let rest = if rest.starts_with('\'') {
-        rest.split_once(',')?.1.trim_start()
-    } else {
-        rest
-    };
-    let mut depth = 0usize;
-    for (index, byte) in rest.bytes().enumerate() {
-        match byte {
-            b'<' | b'[' | b'(' => depth += 1,
-            b'>' | b']' | b')' => depth = depth.saturating_sub(1),
-            b',' if depth == 0 => return Some(rest[..index].trim()),
-            _ => {}
-        }
-    }
-    None
-}
-
 /// The primitive a vector argument's elements are, named as
-/// [`canonical_wire_type`] names it, when the manifest spells one and its
-/// width is the element size the encoding declares.
+/// [`canonical_wire_type`] names it, when the element's type declares one
+/// or the manifest spells one, and its width is the element size the
+/// encoding declares ([`ArgDescriptor::element_type`]).
 ///
 /// A client then takes each element as the type it gives a fixed argument
 /// of that kind: an integer, a boolean, an address. `None` is every other
-/// element: a type alias hides the spelling, and an element may be a type
-/// of the program's own. Those stay the element's encoded bytes.
+/// element, a type of the program's own for one. Those stay the element's
+/// encoded bytes.
 pub(crate) fn vec_element_type(arg: &ArgDescriptor) -> Option<&'static str> {
     let ArgEncoding::BoundedVec { element_size, .. } = arg.encoding else {
         return None;
     };
-    let (name, width) = match canonical_wire_type(bounded_vec_element_type(arg.canonical_type)?) {
+    let (name, width) = match canonical_wire_type(arg.element_type()?) {
         "u8" => ("u8", 1),
         "i8" => ("i8", 1),
         "bool" => ("bool", 1),
@@ -151,6 +130,7 @@ pub(crate) static REST_INSTRUCTIONS: [InstructionDescriptor; 2] = {
         canonical_type: "&[u8]",
         size: 0,
         encoding: ArgEncoding::Rest,
+        kind: crate::ArgKind::Undeclared,
     }];
     static LABEL: [ArgDescriptor; 3] = [
         ArgDescriptor {
@@ -158,18 +138,21 @@ pub(crate) static REST_INSTRUCTIONS: [InstructionDescriptor; 2] = {
             canonical_type: "u64",
             size: 8,
             encoding: ArgEncoding::Fixed,
+            kind: crate::ArgKind::Undeclared,
         },
         ArgDescriptor {
             name: "name",
             canonical_type: "BoundedStr<'_,12>",
             size: 14,
             encoding: ArgEncoding::BoundedString { max_len: 12 },
+            kind: crate::ArgKind::Undeclared,
         },
         ArgDescriptor {
             name: "memo",
             canonical_type: "&[u8]",
             size: 0,
             encoding: ArgEncoding::Rest,
+            kind: crate::ArgKind::Undeclared,
         },
     ];
     [
@@ -199,6 +182,7 @@ pub(crate) static VECTOR_INSTRUCTIONS: [InstructionDescriptor; 1] = {
                 max_len,
                 element_size,
             },
+            kind: crate::ArgKind::Undeclared,
         }
     }
     static TALLY: [ArgDescriptor; 9] = [
@@ -235,7 +219,8 @@ pub(crate) static VECTOR_INSTRUCTIONS: [InstructionDescriptor; 1] = {
 /// One instruction whose addresses are seeded by its arguments, for every
 /// generator's tests. `leaf`, `tray` and `rack` are derived: a text, an
 /// account and an integer of each width, either end first, and `tray` names
-/// `leaf`. The last three are not: an integer behind a type alias, a name
+/// `leaf`. The last three are not: an integer behind a type alias in a
+/// manifest that does not say what the alias resolves to, a name
 /// that is no account of the instruction, and a name that is an account
 /// where an argument is called for.
 #[cfg(test)]
@@ -246,6 +231,7 @@ pub(crate) static SEEDED_INSTRUCTIONS: [InstructionDescriptor; 1] = {
             canonical_type,
             size,
             encoding: ArgEncoding::Fixed,
+            kind: crate::ArgKind::Undeclared,
         }
     }
     const fn account(
@@ -338,18 +324,8 @@ pub(crate) static SEEDED_INSTRUCTIONS: [InstructionDescriptor; 1] = {
 /// take it as `T | null`, the Python client as `T | None`, Rust as
 /// `Option<T>`, Kotlin as `T?`, and Go and C as a pointer that may be nil.
 /// All of them write those bytes.
-pub(crate) fn option_value_type(arg: &ArgDescriptor) -> Option<&str> {
-    if arg.encoding != ArgEncoding::Fixed {
-        return None;
-    }
-    let canonical = arg.canonical_type;
-    let value = canonical
-        .strip_prefix("Option<")
-        .or_else(|| canonical.strip_prefix("core::option::Option<"))
-        .or_else(|| canonical.strip_prefix("::core::option::Option<"))?
-        .strip_suffix('>')?;
-    // The tag byte and a value of at least one byte.
-    (arg.size >= 2).then_some(value)
+pub(crate) fn option_value_type(arg: &ArgDescriptor) -> Option<&'static str> {
+    arg.optional_value_type()
 }
 
 /// Where a fixed-size value is written: at a known byte of a fixed layout,
@@ -445,14 +421,14 @@ fn write_ts_arg_type(f: &mut fmt::Formatter<'_>, arg: &ArgDescriptor, kit: bool)
     match arg.encoding {
         ArgEncoding::BoundedString { .. } => write!(f, "string"),
         ArgEncoding::BoundedVec { .. } => {
-            let element = bounded_vec_element_type(arg.canonical_type).unwrap_or("");
+            let element = arg.element_type().unwrap_or("");
             if element == "u8" {
                 write!(f, "Uint8Array")
             } else {
                 write!(f, "readonly {}[]", mapped(element))
             }
         }
-        ArgEncoding::Fixed => write!(f, "{}", mapped(arg.canonical_type)),
+        ArgEncoding::Fixed => write!(f, "{}", mapped(arg.value_type())),
         // The rest of the data: bytes, as many as the caller has.
         ArgEncoding::Rest => write!(f, "Uint8Array"),
     }
@@ -557,10 +533,10 @@ pub(crate) struct IntegerSeed<'a> {
 ///
 /// The seed names the argument, and the program macro refuses a context
 /// whose arguments differ from the handler's in name or order, so the name
-/// finds it. A client only knows the bytes when the handler spells a
-/// primitive integer of the argument's width: behind a type alias the
-/// manifest has the alias and not the integer. A name that is also an
-/// account of the instruction is not read as either.
+/// finds it. A client knows the bytes when the argument is an integer of
+/// its width, which the argument's type declares or the handler spells
+/// ([`ArgDescriptor::scalar`]). A name that is also an account of the
+/// instruction is not read as either.
 pub(crate) fn integer_seed<'a>(
     ix: &'a InstructionDescriptor,
     seed: &str,
@@ -572,23 +548,11 @@ pub(crate) fn integer_seed<'a>(
         return None;
     }
     let arg = ix.args.iter().find(|arg| arg.name == name)?;
-    let (kind, width) = match arg.canonical_type {
-        "u8" => ("u8", 1),
-        "i8" => ("i8", 1),
-        "u16" => ("u16", 2),
-        "i16" => ("i16", 2),
-        "u32" => ("u32", 4),
-        "i32" => ("i32", 4),
-        "u64" => ("u64", 8),
-        "i64" => ("i64", 8),
-        "u128" => ("u128", 16),
-        "i128" => ("i128", 16),
-        _ => return None,
-    };
-    (arg.fixed_size() == Some(width as u16)).then_some(IntegerSeed {
+    let scalar = arg.scalar().filter(|scalar| scalar.is_integer())?;
+    Some(IntegerSeed {
         arg,
-        kind,
-        width,
+        kind: scalar.name(),
+        width: usize::from(scalar.size()),
         big_endian: crate::seed_is_big_endian(seed),
     })
 }
@@ -2186,12 +2150,12 @@ fn write_ts_instruction_data(
         if arg.encoding == ArgEncoding::Fixed {
             write_integer_guard(
                 f,
-                arg.canonical_type,
+                arg.value_type(),
                 format_args!("args.{}", TsIdentifier::Member(arg.name)),
                 "  ",
             )?;
         }
-        if arg.encoding == ArgEncoding::Fixed && ts_type(arg.canonical_type) == "Uint8Array" {
+        if arg.encoding == ArgEncoding::Fixed && ts_type(arg.value_type()) == "Uint8Array" {
             write!(f, "  if (args.")?;
             write_camel(f, arg.name)?;
             writeln!(
@@ -2217,7 +2181,7 @@ fn write_ts_instruction_data(
                         ".length > {}) throw new Error(\"{} exceeds its bounded capacity of {}\");",
                         max_len, arg.name, max_len
                     )?;
-                    let element = bounded_vec_element_type(arg.canonical_type).unwrap_or("");
+                    let element = arg.element_type().unwrap_or("");
                     if ts_type(element) == "Uint8Array" {
                         write!(f, "  for (const value of args.")?;
                         write_camel(f, arg.name)?;
@@ -2289,7 +2253,7 @@ fn write_ts_instruction_data(
         for arg in ix.args.iter() {
             match option_value_type(arg) {
                 Some(value) => write_optional_value(f, arg, value, WriteAt::Byte(offset), kit)?,
-                None => write_encode_expr(f, arg.canonical_type, arg.name, offset, kit)?,
+                None => write_encode_expr(f, arg.value_type(), arg.name, offset, kit)?,
             }
             offset += arg.size as usize;
         }
@@ -2411,7 +2375,7 @@ fn write_encode_dynamic_expr(
             writeln!(f, "  offset += {}Bytes.length;", bytes)
         }
         ArgEncoding::BoundedVec { element_size, .. } => {
-            let element = bounded_vec_element_type(arg.canonical_type).unwrap_or("");
+            let element = arg.element_type().unwrap_or("");
             writeln!(f, "  view.setUint16(offset, {}.length, true);", arg_ref)?;
             writeln!(f, "  offset += 2;")?;
             if element == "u8" {
@@ -2460,7 +2424,7 @@ fn write_encode_dynamic_expr(
                 write_optional_value(f, arg, value, WriteAt::Cursor(0), kit)?;
                 return writeln!(f, "  offset += {};", arg.size);
             }
-            match canonical_wire_type(arg.canonical_type) {
+            match canonical_wire_type(arg.value_type()) {
                 "u8" => writeln!(f, "  data[offset] = {};", arg_ref)?,
                 "i8" => writeln!(f, "  view.setInt8(offset, {});", arg_ref)?,
                 "u16" => writeln!(f, "  view.setUint16(offset, {}, true);", arg_ref)?,
@@ -2751,7 +2715,7 @@ fn write_kt_fixed_arg(
     value_at: &dyn fmt::Display,
 ) -> fmt::Result {
     let Some(value) = option_value_type(arg) else {
-        return write_kt_encode_expr(f, arg.canonical_type, arg.name, at);
+        return write_kt_encode_expr(f, arg.value_type(), arg.name, at);
     };
     // The tag, then the value. The array starts as zeros, which is what an
     // absent value is.
@@ -3267,7 +3231,7 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                         ArgEncoding::Fixed => match option_value_type(arg) {
                             // Nullable: `null` is the absent value.
                             Some(value) => write!(f, ": {}?", kt_type(value))?,
-                            None => write!(f, ": {}", kt_type(arg.canonical_type))?,
+                            None => write!(f, ": {}", kt_type(arg.value_type()))?,
                         },
                     }
                     if i + 1 < ix.args.len() {
@@ -3753,6 +3717,7 @@ mod tests {
             canonical_type: "u64",
             size: 8,
             encoding: crate::ArgEncoding::Fixed,
+            kind: crate::ArgKind::Undeclared,
         }];
 
         static ACCOUNTS: &[AccountEntry] = &[
@@ -4151,12 +4116,14 @@ mod tests {
                 canonical_type: "u64",
                 size: 8,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "bump",
                 canonical_type: "u8",
                 size: 1,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         let ix = InstructionDescriptor {
@@ -4210,36 +4177,42 @@ mod tests {
                 canonical_type: "Option<u64>",
                 size: 9,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "is_lit",
                 canonical_type: "Option<bool>",
                 size: 2,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "next_keeper",
                 canonical_type: "Option<Address>",
                 size: 33,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "code",
                 canonical_type: "Option<[u8;4]>",
                 size: 5,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "total",
                 canonical_type: "Option<WireU128>",
                 size: 17,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "level",
                 canonical_type: "u8",
                 size: 1,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         static IX: &[InstructionDescriptor] = &[instruction_with(ARGS)];
@@ -4296,18 +4269,21 @@ mod tests {
                 canonical_type: "BoundedStr<'_,8>",
                 size: 10,
                 encoding: crate::ArgEncoding::BoundedString { max_len: 8 },
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "every",
                 canonical_type: "Option<u128>",
                 size: 17,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "text",
                 canonical_type: "&str",
                 size: 65_535,
                 encoding: crate::ArgEncoding::BoundedString { max_len: 65_533 },
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         static IX: &[InstructionDescriptor] = &[instruction_with(ARGS)];
@@ -4337,12 +4313,14 @@ mod tests {
                     max_len: 512,
                     element_size: 1,
                 },
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "route_meta_flags",
                 canonical_type: "[u8;MAX_ROUTE_ACCOUNTS]",
                 size: 32,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         static IX: &[InstructionDescriptor] = &[InstructionDescriptor {
@@ -4669,18 +4647,21 @@ mod tests {
                 canonical_type: "Option<u64>",
                 size: 9,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "delegate",
                 canonical_type: "Option<Pubkey>",
                 size: 33,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "slot",
                 canonical_type: "u8",
                 size: 1,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         static IX: [crate::InstructionDescriptor; 1] = [crate::InstructionDescriptor {
@@ -4735,12 +4716,14 @@ mod tests {
                 canonical_type: "Option<u64>",
                 size: 9,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "name",
                 canonical_type: "BoundedStr<'_,30>",
                 size: 32,
                 encoding: crate::ArgEncoding::BoundedString { max_len: 30 },
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "marks",
@@ -4751,6 +4734,7 @@ mod tests {
                     max_len: 4,
                     element_size: 8,
                 },
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "route",
@@ -4760,12 +4744,14 @@ mod tests {
                     max_len: 16,
                     element_size: 1,
                 },
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "owner",
                 canonical_type: "Address",
                 size: 32,
                 encoding: crate::ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         static IX: [crate::InstructionDescriptor; 1] = [crate::InstructionDescriptor {
@@ -4915,9 +4901,54 @@ mod tests {
         assert!(derived("leaf"));
         assert!(derived("tray"));
         assert!(derived("rack"));
-        // `Nonce` is an alias. The manifest has the name and not the
-        // integer behind it.
+        // `Nonce` is an alias, and this manifest has the name and nothing
+        // about the integer behind it.
         assert!(!derived("chit"));
+        // The same argument in a manifest that says what it resolves to.
+        let nonce = ix.args.iter().find(|arg| arg.name == "nonce").unwrap();
+        assert!(integer_seed(ix, "& nonce.to_le_bytes()").is_none());
+        let declared: &'static [ArgDescriptor] = alloc::boxed::Box::leak(
+            ix.args
+                .iter()
+                .map(|arg| ArgDescriptor {
+                    kind: if arg.name == "nonce" {
+                        crate::ArgKind::Scalar(crate::Scalar::U16)
+                    } else {
+                        arg.kind
+                    },
+                    ..*arg
+                })
+                .collect::<alloc::vec::Vec<_>>()
+                .into_boxed_slice(),
+        );
+        let resolved = InstructionDescriptor {
+            args: declared,
+            ..*ix
+        };
+        let chit = ix.accounts.iter().find(|a| a.name == "chit").unwrap();
+        assert!(account_is_derived(&resolved, chit));
+        let seed = integer_seed(&resolved, "& nonce.to_le_bytes()").unwrap();
+        assert_eq!(
+            (
+                seed.arg.canonical_type,
+                seed.kind,
+                seed.width,
+                seed.big_endian
+            ),
+            (nonce.canonical_type, "u16", 2, false)
+        );
+        // An address or a boolean has no integer bytes to seed with.
+        let keyed = InstructionDescriptor {
+            args: alloc::boxed::Box::leak(alloc::boxed::Box::new([ArgDescriptor {
+                name: "nonce",
+                canonical_type: "Keeper",
+                size: 32,
+                encoding: ArgEncoding::Fixed,
+                kind: crate::ArgKind::Scalar(crate::Scalar::Address),
+            }])),
+            ..*ix
+        };
+        assert!(integer_seed(&keyed, "& nonce.to_le_bytes()").is_none());
         // `owner` is no account of this instruction.
         assert!(!derived("stub"));
         // `clerk` is an account. Its bytes as an integer mean nothing here.
@@ -4952,6 +4983,7 @@ mod tests {
             canonical_type: "u16",
             size: 4,
             encoding: ArgEncoding::Fixed,
+            kind: crate::ArgKind::Undeclared,
         }];
         let mut wide = SEEDED_INSTRUCTIONS[0];
         wide.args = &WIDE;
@@ -5061,6 +5093,7 @@ mod tests {
                     max_len: 4,
                     element_size,
                 },
+                kind: crate::ArgKind::Undeclared,
             })
         };
         assert_eq!(element("HopperVec<u64,4>", 8), Some("u64"));
@@ -5073,13 +5106,39 @@ mod tests {
         assert_eq!(element("BoundedSlice<'_,WireU16,4>", 2), Some("u16"));
         assert_eq!(element("BoundedSlice<'a, WireI64, 4>", 8), Some("i64"));
         assert_eq!(element("BoundedSlice<'_,i8,4>", 1), Some("i8"));
-        // An alias hides the element, and a program's own type has none.
+        // An alias hides the element from the spelling, and a program's
+        // own type has none.
         assert_eq!(element("Quantities", 2), None);
         assert_eq!(element("Orders<'a>", 10), None);
         assert_eq!(element("HopperVec<Order,4>", 10), None);
         assert_eq!(element("HopperVec<[u8;8],4>", 8), None);
         // A spelling that disagrees with the declared width is not trusted.
         assert_eq!(element("HopperVec<u64,4>", 4), None);
+        // What the element's type declares is read before the spelling,
+        // so an alias hides nothing in a manifest that carries it.
+        let declared = |canonical_type: &'static str, element_size: u16, scalar: crate::Scalar| {
+            vec_element_type(&ArgDescriptor {
+                name: "values",
+                canonical_type,
+                size: 2 + 4 * element_size,
+                encoding: ArgEncoding::BoundedVec {
+                    max_len: 4,
+                    element_size,
+                },
+                kind: crate::ArgKind::Scalar(scalar),
+            })
+        };
+        assert_eq!(declared("Quantities", 2, crate::Scalar::U16), Some("u16"));
+        assert_eq!(
+            declared("Members", 32, crate::Scalar::Address),
+            Some("Pubkey")
+        );
+        assert_eq!(declared("Flags<'a>", 1, crate::Scalar::Bool), Some("bool"));
+        assert_eq!(
+            declared("HopperVec<Step,4>", 8, crate::Scalar::I64),
+            Some("i64")
+        );
+        assert_eq!(declared("Quantities", 4, crate::Scalar::U16), None);
         // Only a vector has elements.
         assert_eq!(
             vec_element_type(&ArgDescriptor {
@@ -5087,6 +5146,7 @@ mod tests {
                 canonical_type: "u64",
                 size: 8,
                 encoding: ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             }),
             None
         );

@@ -184,7 +184,7 @@ fn fixed_arg_is_anchor_encodable(arg: &ArgDescriptor) -> bool {
         return false;
     }
 
-    let canonical = arg.canonical_type.trim();
+    let canonical = arg.value_type().trim();
     if canonical.is_empty()
         || canonical == "bytes"
         || canonical == "string"
@@ -648,7 +648,7 @@ fn write_instruction_args(
         write!(f, "{{ \"name\": ")?;
         write_camel_json_str(f, arg.name)?;
         write!(f, ", \"type\": ")?;
-        write_anchor_type(f, arg.canonical_type, Some(arg.size.into()))?;
+        write_anchor_type(f, arg.value_type(), Some(arg.size.into()))?;
         write!(f, " }}")?;
         if index + 1 == args.len() {
             writeln!(f)?;
@@ -1924,6 +1924,7 @@ mod tests {
         canonical_type: "u64",
         size: 8,
         encoding: ArgEncoding::Fixed,
+        kind: crate::ArgKind::Undeclared,
     }];
 
     static IDL_SEEDS: &[crate::PdaSeedHint] = &[
@@ -2636,12 +2637,14 @@ mod tests {
                     max_len: 512,
                     element_size: 1,
                 },
+                kind: crate::ArgKind::Undeclared,
             },
             ArgDescriptor {
                 name: "route_meta_flags",
                 canonical_type: "[u8;MAX_ROUTE_ACCOUNTS]",
                 size: 32,
                 encoding: ArgEncoding::Fixed,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         static FLAGS_ARGS: &[ArgDescriptor] = &[ArgDescriptor {
@@ -2649,6 +2652,7 @@ mod tests {
             canonical_type: "[u8;MAX_ROUTE_ACCOUNTS]",
             size: 32,
             encoding: ArgEncoding::Fixed,
+            kind: crate::ArgKind::Undeclared,
         }];
         static INSTRUCTIONS: &[IdlInstructionDescriptor] = &[
             IdlInstructionDescriptor {

@@ -69,7 +69,7 @@ Python, Go and C carry no derivation. They print the plan beside the builder, an
 
 What a client needs to do this:
 
-- The handler spells the integer: `u8` to `u128` or `i8` to `i128`. Behind a type alias (`type Nonce = u16`) the manifest has `Nonce`, and the account stays one the caller passes.
+- The argument is an integer: `u8` to `u128` or `i8` to `i128`, spelled out or behind a type alias. With `type Page = u32`, `seeds = [b"folder", &page.to_be_bytes()]` derives the folder the way a `u32` does. A type that is no integer leaves the account with the caller.
 - The seed is the argument's bytes and nothing more: `shelf.to_le_bytes()` or `shelf.to_be_bytes()`, borrowed or not. A seed computed from an argument, or read out of an account, stays with the caller.
 - A seed that names an account names one of this instruction's. A handler can take `owner: Address` as an argument and write `seeds = [b"stub", owner]`. The manifest has the text `owner`, which reads as an account, and the Rust, Kotlin and TypeScript builders wrote `accounts.owner`, which did not compile. That account is now one the caller passes.
 
@@ -322,10 +322,77 @@ integer in Kotlin, Go and C, an address in Python. Kotlin takes `i8`
 elements as a `ByteArray`, whose bytes are signed. Python still takes an
 element you already hold as bytes of the right width.
 
-Two things hide the element, and then every client takes bytes. A type
-alias does: `type Quantities = BoundedVec<u16, 4>` reaches the manifest as
-`Quantities`. So does an element that is a `Pod` type of your own. Write the
-vector type in the handler's signature to get typed elements.
+One thing hides the element, and then every client takes bytes: an element
+that is a `Pod` type of your own. A type alias does not.
+`type Quantities = BoundedVec<u16, 4>` is a vector of `u16` in every client.
+
+### An argument behind a type alias
+
+A client types an argument by what it is, not by how the handler spells it.
+
+```rust
+type Page = u32;
+type Keeper = Address;
+type Cap = Option<u64>;
+type Marks<'a> = BoundedSlice<'a, WireU16, 3>;
+
+#[derive(Accounts)]
+#[instruction(page: Page)]
+pub struct Filed<'info> {
+    pub authority: Signer<'info>,
+    #[account(seeds = [b"folder", &page.to_be_bytes()], bump)]
+    pub folder: UncheckedAccount<'info>,
+}
+
+#[instruction(7, ctx_args = 1)]
+pub fn file(ctx: Ctx<Filed>, page: Page, keeper: Keeper, cap: Cap, marks: Marks<'_>) -> ProgramResult {
+    Ok(())
+}
+```
+
+The Rust client takes `page: u32`, `keeper: Pubkey`, `cap: Option<u64>` and
+`marks: Vec<u16>`. The other clients take what the table above gives each of
+those. Before, all four were bytes: 4, 32, 9 and a list of 2-byte arrays. And
+the folder was an account the caller passed. Now the Rust and Kotlin builders
+and the TypeScript SDK derive it.
+
+A macro sees the token `Page` and nothing behind it. So the manifest does not
+ask the macro. It asks the type. Every argument type already has a decoder,
+and the decoder carries a constant that says which scalar it reads. The
+compiler resolves the alias, the constant lands in the manifest beside the
+spelling, and every generator reads it first.
+
+In the manifest JSON it is one more key on the argument's row:
+
+```json
+{ "name": "page", "type": "Page", "size": 4, "encoding": "fixed", "resolved": "u32" }
+{ "name": "cap", "type": "Cap", "size": 9, "encoding": "fixed", "resolved": "Option<u64>" }
+{ "name": "marks", "type": "Marks<'_>", "size": 8, "encoding": "boundedVec", "maxLen": 3, "elementSize": 2, "resolved": "BoundedVec<u16,3>" }
+```
+
+`type` is still the handler's spelling. `resolved` is written in the same
+words: a scalar (`u8` to `u128`, `i8` to `i128`, `bool`, `Address`), an
+`Option<..>` of one, or a `BoundedVec<..,N>` of them. A wire integer resolves
+to the integer it holds. `TypedAddress<T>` and `UntypedAddress` resolve to
+`Address`. `UntypedAddress` was 32 bytes in every client, and
+`TypedAddress<T>` in every client but Rust's.
+
+The key is there only where the spelling does not already say it. A row
+spelled `u16`, `WireU64`, `Option<bool>` or `HopperVec<Address, 4>` has none.
+So a program with no alias writes the manifest it wrote before, byte for
+byte. A type that says nothing about itself has none either: a `Pod` struct
+of your own, a byte array, a string. Those are what they were. A manifest
+written before the key reads the way it did. `hopper compile` and
+`declare_program!` refuse a file whose `resolved` is no known type, or one
+the row's size cannot hold, such as `"size": 4` beside `"resolved": "i64"`.
+
+The release binding hashes the spelling, as it did before. Adding the key
+moves no program's binding.
+
+Two things still come out as bytes. A handler's return value behind an alias
+does, because the return path picks its encoder another way. And a field of
+an account layout behind an alias keeps the layout's rules, which this does
+not touch.
 
 A string is checked against its bound in bytes before anything is built, and
 a vector against its element count. Go and C also check that the string is

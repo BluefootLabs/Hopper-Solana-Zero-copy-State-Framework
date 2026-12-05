@@ -229,6 +229,7 @@ mod tests {
         canonical_type: "u64",
         size: 8,
         encoding: ArgEncoding::Fixed,
+        kind: hopper_schema::ArgKind::Undeclared,
     }];
 
     static INIT_IX: InstructionDescriptor = InstructionDescriptor {

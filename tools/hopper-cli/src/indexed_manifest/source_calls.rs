@@ -328,8 +328,7 @@ impl SourceCalls {
                     }
                     ("end", [index, ..]) => {
                         index.name == "start_index"
-                            && index.canonical_type == "u16"
-                            && index.fixed_size() == Some(2)
+                            && index.scalar() == Some(hopper_schema::Scalar::U16)
                     }
                     _ => false,
                 };
@@ -354,8 +353,7 @@ impl SourceCalls {
                             .iter()
                             .position(|a| {
                                 a.name == form.argument
-                                    && a.canonical_type == "Pubkey"
-                                    && a.fixed_size() == Some(32)
+                                    && a.scalar() == Some(hopper_schema::Scalar::Address)
                             })
                             .map(|i| &ix.args[..i])
                     });
@@ -412,8 +410,7 @@ impl SourceCalls {
                                 version >= 4
                                     && ix.args.iter().any(|a| {
                                         a.name == argument
-                                            && a.canonical_type == "Pubkey"
-                                            && a.fixed_size() == Some(32)
+                                            && a.scalar() == Some(hopper_schema::Scalar::Address)
                                     })
                             }
                         };
@@ -423,9 +420,7 @@ impl SourceCalls {
                             || previous.is_some_and(|prior| prior || writable)
                             || !valid_namespace
                             || !ix.args.iter().any(|a| {
-                                a.name == r.id
-                                    && a.canonical_type == "u64"
-                                    && a.fixed_size() == Some(8)
+                                a.name == r.id && a.scalar() == Some(hopper_schema::Scalar::U64)
                             })
                         {
                             return Err(format!("invalid record bindings for {}", handler.name));
@@ -581,10 +576,9 @@ impl SourceCalls {
                 continue;
             };
             if !ix.accounts.iter().any(|a| a.name == record.namespace)
-                || !ix
-                    .args
-                    .iter()
-                    .any(|arg| arg.name == record.id && arg.canonical_type == "u64")
+                || !ix.args.iter().any(|arg| {
+                    arg.name == record.id && arg.scalar() == Some(hopper_schema::Scalar::U64)
+                })
             {
                 continue;
             }
@@ -608,7 +602,7 @@ impl SourceCalls {
             if matches!(rule.relation, Relation::Credit | Relation::Debit)
                 && ix.args.iter().any(|arg| {
                     arg.name == rule.argument
-                        && matches!(arg.canonical_type, "i8" | "i16" | "i32" | "i64" | "i128")
+                        && arg.scalar().is_some_and(|scalar| scalar.is_signed())
                 })
             {
                 let amount = TsIdentifier::Member(&rule.argument);

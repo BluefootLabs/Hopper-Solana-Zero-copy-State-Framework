@@ -61,6 +61,13 @@ pub trait TailCodec: Sized {
     /// its element descriptor cannot represent variable-stride elements.
     const FIXED_ENCODED_LEN: Option<usize> = None;
 
+    /// What the encoded bytes are, for a program interface: `u16` for two
+    /// little-endian bytes, `address` for the 32 of a key. A vector
+    /// instruction argument publishes its element's shape, and a generated
+    /// client then takes each element as that type. The default says
+    /// nothing, and a client takes the element as its bytes.
+    const ENCODED_SHAPE: hopper_native::pod::WireShape = hopper_native::pod::WireShape::Opaque;
+
     /// Serialize `self` into `out`. Returns the number of bytes
     /// written (always `<= MAX_ENCODED_LEN`). Fails with
     /// `AccountDataTooSmall` when `out.len() < encoded_len`.
@@ -171,6 +178,7 @@ impl<'a> TailStr<'a> {
 impl TailCodec for u8 {
     const MAX_ENCODED_LEN: usize = 1;
     const FIXED_ENCODED_LEN: Option<usize> = Some(1);
+    const ENCODED_SHAPE: hopper_native::pod::WireShape = hopper_native::pod::WireShape::Atom("u8");
     #[inline]
     fn encode(&self, out: &mut [u8]) -> Result<usize, ProgramError> {
         if out.is_empty() {
@@ -195,6 +203,8 @@ macro_rules! tail_codec_int {
             impl TailCodec for $ty {
                 const MAX_ENCODED_LEN: usize = $n;
                 const FIXED_ENCODED_LEN: Option<usize> = Some($n);
+                const ENCODED_SHAPE: hopper_native::pod::WireShape =
+                    hopper_native::pod::WireShape::Atom(stringify!($ty));
                 #[inline]
                 fn encode(&self, out: &mut [u8]) -> Result<usize, ProgramError> {
                     if out.len() < $n {
@@ -226,6 +236,9 @@ tail_codec_int! {
 impl TailCodec for bool {
     const MAX_ENCODED_LEN: usize = 1;
     const FIXED_ENCODED_LEN: Option<usize> = Some(1);
+    // The byte a `WireBool` is.
+    const ENCODED_SHAPE: hopper_native::pod::WireShape =
+        hopper_native::pod::WireShape::Atom("wireBool");
     #[inline]
     fn encode(&self, out: &mut [u8]) -> Result<usize, ProgramError> {
         if out.is_empty() {
@@ -248,6 +261,8 @@ impl TailCodec for bool {
 impl<const N: usize> TailCodec for [u8; N] {
     const MAX_ENCODED_LEN: usize = N;
     const FIXED_ENCODED_LEN: Option<usize> = Some(N);
+    const ENCODED_SHAPE: hopper_native::pod::WireShape =
+        <[u8; N] as hopper_native::pod::Pod>::WIRE_SHAPE;
     #[inline]
     fn encode(&self, out: &mut [u8]) -> Result<usize, ProgramError> {
         if out.len() < N {
@@ -690,6 +705,8 @@ where
 impl TailCodec for crate::address::Address {
     const MAX_ENCODED_LEN: usize = 32;
     const FIXED_ENCODED_LEN: Option<usize> = Some(32);
+    const ENCODED_SHAPE: hopper_native::pod::WireShape =
+        <crate::address::Address as hopper_native::pod::Pod>::WIRE_SHAPE;
 
     #[inline]
     fn encode(&self, out: &mut [u8]) -> Result<usize, ProgramError> {

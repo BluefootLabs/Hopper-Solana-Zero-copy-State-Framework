@@ -1847,6 +1847,7 @@ mod tests {
         canonical_type: "u32",
         size: 4,
         encoding: ArgEncoding::Fixed,
+        kind: hopper_schema::ArgKind::Undeclared,
     }];
     static WRITES: &[WriteRange] = &[WriteRange {
         account_index: 1,

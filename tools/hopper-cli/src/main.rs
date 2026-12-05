@@ -3953,6 +3953,7 @@ struct OwnedArg {
     encoding: OwnedArgEncoding,
     max_len: u16,
     element_size: u16,
+    kind: hopper_schema::ArgKind,
 }
 
 #[derive(Clone, Copy)]
@@ -4091,6 +4092,33 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
                 .as_bool()
                 .ok_or_else(|| format!("{} must be a boolean", keys[0])),
             None => Ok(default),
+        }
+    }
+
+    /// What an argument's type declares, from the `resolved` key of its
+    /// manifest row. A row without one declares nothing, which is every
+    /// row of a manifest written before the key existed.
+    fn arg_kind(arg: &Map<String, Value>) -> Result<hopper_schema::ArgKind, String> {
+        let resolved = string(arg, &["resolved"], "")?;
+        if resolved.is_empty() {
+            return Ok(hopper_schema::ArgKind::Undeclared);
+        }
+        hopper_schema::ArgKind::from_resolved(&resolved)
+            .ok_or_else(|| format!("unknown resolved argument type `{resolved}`"))
+    }
+    /// Whether the row's size and encoding hold what it resolves to: a
+    /// scalar of the argument's size, an optional one a byte longer, or a
+    /// vector whose element is that wide.
+    fn kind_fits(arg: &OwnedArg) -> bool {
+        use hopper_schema::ArgKind;
+        match (arg.kind, arg.encoding) {
+            (ArgKind::Undeclared, _) => true,
+            (ArgKind::Scalar(scalar), OwnedArgEncoding::Fixed) => scalar.size() == arg.size,
+            (ArgKind::Optional(scalar), OwnedArgEncoding::Fixed) => scalar.size() + 1 == arg.size,
+            (ArgKind::Scalar(scalar), OwnedArgEncoding::BoundedVec) => {
+                scalar.size() == arg.element_size
+            }
+            _ => false,
         }
     }
     fn array<'a>(obj: &'a Map<String, Value>, keys: &[&str]) -> Result<&'a [Value], String> {
@@ -4333,7 +4361,17 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
                     number(arg, &["elementSize", "element_size"], 0)?,
                     "elementSize",
                 )?,
+                kind: arg_kind(arg)?,
             });
+            // What a row resolves to has to be something its bytes hold.
+            // A file that says otherwise contradicts itself.
+            if let Some(row) = args.last().filter(|row| !kind_fits(row)) {
+                return Err(format!(
+                    "argument `{}` of `{ix_name}` resolves to `{}`, which its size and encoding do not hold",
+                    row.name,
+                    string(arg, &["resolved"], "")?,
+                ));
+            }
         }
         // A manifest written before the `rest` encoding had a name
         // describes a trailing `&[u8]` as a fixed argument of no bytes.
@@ -4359,6 +4397,7 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
                     encoding: arg_encoding(&string(returned, &["encoding"], "fixed")?)?,
                     max_len: 0,
                     element_size: 0,
+                    kind: hopper_schema::ArgKind::Undeclared,
                 })
             })
             .transpose()?;
@@ -4615,6 +4654,7 @@ fn to_program_manifest(m: &OwnedProgramManifest) -> ProgramManifest {
                         }
                         OwnedArgEncoding::Rest => hopper_schema::ArgEncoding::Rest,
                     },
+                    kind: a.kind,
                 })
                 .collect();
             let accounts: Vec<AccountEntry> = ix
@@ -4683,6 +4723,7 @@ fn to_program_manifest(m: &OwnedProgramManifest) -> ProgramManifest {
                     canonical_type: leak_str(&returned.canonical_type),
                     size: returned.size,
                     encoding: hopper_schema::ArgEncoding::Fixed,
+                    kind: returned.kind,
                 }),
                 name: leak_str(&ix.name),
                 tag: ix.tag,

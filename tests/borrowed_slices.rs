@@ -24,6 +24,15 @@ type Quantities = BoundedVec<u16, 4>;
 type Nonce = u16;
 type Salt = [u8; 3];
 
+// The arguments of `file`. Not one is spelled as what it is.
+type Page = u32;
+type Keeper = Address;
+type Sealed = bool;
+type Shift = i64;
+type Cap = Option<u64>;
+type Marks<'a> = BoundedSlice<'a, WireU16, 3>;
+type Pages = BoundedVec<Page, 2>;
+
 #[derive(Accounts)]
 pub struct Authorized<'info> {
     pub authority: Signer<'info>,
@@ -76,6 +85,16 @@ pub struct Claimed<'info> {
     pub authority: Signer<'info>,
     #[account(seeds = [b"stub", owner], bump)]
     pub stub: UncheckedAccount<'info>,
+}
+
+/// A folder seeded by a page number, which this context spells through a
+/// type alias as the handler does.
+#[derive(Accounts)]
+#[instruction(page: Page)]
+pub struct Filed<'info> {
+    pub authority: Signer<'info>,
+    #[account(seeds = [b"folder", &page.to_be_bytes()], bump)]
+    pub folder: UncheckedAccount<'info>,
 }
 
 #[hopper::program(entrypoint = false)]
@@ -202,6 +221,42 @@ mod batches {
             Err(ProgramError::Custom(7006))
         }
     }
+
+    /// Every argument behind a type alias: an integer that seeds the
+    /// folder, an address, a boolean, a signed integer, an optional value
+    /// spelled as an alias and one whose value is an alias, and two
+    /// vectors. The manifest has the names the handler wrote. What each
+    /// argument is comes from its type, and every client is given that.
+    #[allow(clippy::too_many_arguments)]
+    #[instruction(7, ctx_args = 1)]
+    pub fn file(
+        _ctx: Ctx<Filed>,
+        page: Page,
+        keeper: Keeper,
+        sealed: Sealed,
+        shift: Shift,
+        cap: Cap,
+        since: Option<Page>,
+        marks: Marks<'_>,
+        pages: Pages,
+    ) -> ProgramResult {
+        let marks = marks.as_slice();
+        if page == FILED_PAGE
+            && keeper == Address::new([7; 32])
+            && sealed
+            && shift == -5
+            && cap == Some(u64::MAX - 1)
+            && since.is_none()
+            && marks.len() == 2
+            && marks[0].get() == 513
+            && marks[1].get() == 7
+            && pages.as_slice() == [1, 0x0A0B_0C0D]
+        {
+            Ok(())
+        } else {
+            Err(ProgramError::Custom(7007))
+        }
+    }
 }
 
 hopper::program_manifest! { program = batches }
@@ -219,6 +274,27 @@ fn shelve_payload() -> std::vec::Vec<u8> {
     input.extend_from_slice(&tilt.to_le_bytes());
     input.extend_from_slice(&mass.to_le_bytes());
     input.push(grade);
+    input
+}
+
+/// The page of the one `file` call the handler accepts.
+const FILED_PAGE: Page = 0x0102_0304;
+
+/// The data of that call. `scripts/test-borrowed-slice-clients.py` requires
+/// these bytes from each generated client, built from typed values.
+fn file_payload() -> std::vec::Vec<u8> {
+    let mut input = vec![7];
+    input.extend_from_slice(&FILED_PAGE.to_le_bytes());
+    input.extend_from_slice(&[7; 32]);
+    input.push(1);
+    input.extend_from_slice(&(-5i64).to_le_bytes());
+    input.push(1);
+    input.extend_from_slice(&(u64::MAX - 1).to_le_bytes());
+    input.extend_from_slice(&[0; 5]);
+    input.extend_from_slice(&[2, 0, 1, 2, 7, 0]);
+    input.extend_from_slice(&[2, 0]);
+    input.extend_from_slice(&1u32.to_le_bytes());
+    input.extend_from_slice(&0x0A0B_0C0Du32.to_le_bytes());
     input
 }
 
@@ -373,8 +449,9 @@ fn sequence_metadata_follows_aliases_and_clients_keep_variable_width() {
     assert!(ts.contains("value.length !== 10"));
     assert!(ts.contains("bytes: Uint8Array"));
     assert!(rust.contains("orders: Vec<[u8; 10]>"));
-    // A vector that spells its element is typed in every client. An alias
-    // (`Orders`, `Quantities`) hides the element, so those stay bytes.
+    // A vector of integers, booleans or addresses is typed in every
+    // client, spelled or behind an alias (`Quantities`). `Orders` is a
+    // vector of a struct of the program's own, and stays bytes.
     assert_eq!(
         args("tally")
             .iter()
@@ -396,7 +473,7 @@ fn sequence_metadata_follows_aliases_and_clients_keep_variable_width() {
     assert!(rust.contains(
         "    pub weights: Vec<u64>,\n    pub deltas: Vec<i32>,\n    pub flags: Vec<bool>,\n    pub members: Vec<Pubkey>,\n    pub totals: Vec<u128>,\n    pub steps: Vec<u16>,\n    pub nudges: Vec<i8>,\n"
     ));
-    assert!(rust.contains("    pub quantities: Vec<[u8; 2]>,\n"));
+    assert!(rust.contains("    pub quantities: Vec<u16>,\n"));
     assert!(python.contains(
         "def build_tally(weights: list[int], deltas: list[int], flags: list[bool], members: list[bytes], totals: list[int], steps: list[int], nudges: list[int]) -> bytes:"
     ));
@@ -940,6 +1017,325 @@ fn a_seed_that_names_an_argument_leaves_the_account_to_the_caller() {
         assert!(!plan.contains("PDA stub"), "{plan}");
     }
 }
+
+/// A type alias hides nothing from a client. The manifest keeps the
+/// handler's spelling and carries, beside it, what each argument resolves
+/// to, read from the argument's type. The program accepts the one call
+/// pinned here, and `scripts/test-borrowed-slice-clients.py` requires its
+/// bytes, and its folder, from the generated clients.
+#[test]
+fn arguments_behind_type_aliases_are_typed_in_every_client() {
+    use hopper::hopper_schema::{ArgDescriptor, ArgKind, InstructionDescriptor, Scalar};
+    let program = Address::new([9; 32]);
+    let authority = Address::new([8; 32]);
+    let find = |page: u32| {
+        hopper::hopper_runtime::pda::try_find_program_address(
+            &[b"folder", &page.to_be_bytes()],
+            &program,
+        )
+        .unwrap()
+        .0
+    };
+    let folder = find(FILED_PAGE);
+    assert_eq!(base58(folder.as_array()), FOLDER, "folder");
+
+    fn drive<'info>(
+        id: &'info Address,
+        accounts: &'info [AccountView<'info>],
+        data: &'info [u8],
+    ) -> ProgramResult {
+        batches::process_instruction(&mut Context::new(id, accounts, data))
+    }
+    let run = |data: &[u8], folder: Address| {
+        let signer = AccountFixture::new(authority, Address::new([0; 32]), 1_000_000, 0).signer();
+        let folder = AccountFixture::new(folder, Address::new([0; 32]), 1, 0);
+        HopperSvm::new()
+            .process_instruction(program, data, &[signer, folder], drive)
+            .program_result
+    };
+    let valid = file_payload();
+    assert_eq!(valid.len(), 76);
+    assert_eq!(run(&valid, folder), Ok(()));
+    assert_eq!(
+        run(&valid, Address::new([4; 32])),
+        Err(ProgramError::InvalidSeeds)
+    );
+    // The page is the seed: the next page has another folder, and the
+    // handler turns the page down once the context has let it through.
+    let mut moved = valid.clone();
+    moved[1] = 5;
+    assert_eq!(run(&moved, folder), Err(ProgramError::InvalidSeeds));
+    assert_eq!(
+        run(&moved, find(FILED_PAGE + 1)),
+        Err(ProgramError::Custom(7007))
+    );
+    // Every other argument is read as what its alias is. One bit of the
+    // boolean, the signed integer, the present value, the absent value's
+    // tag and an element of each vector is another call, and the handler
+    // turns each one down.
+    for at in [37, 38, 47, 55, 62, 68] {
+        let mut other = valid.clone();
+        other[at] ^= 1;
+        assert_eq!(run(&other, folder), Err(ProgramError::Custom(7007)), "{at}");
+    }
+    // A boolean is 0 or 1, and an absent value is zeros.
+    for (at, byte) in [(37, 2), (46, 2), (56, 1)] {
+        let mut other = valid.clone();
+        other[at] = byte;
+        assert_eq!(
+            run(&other, folder),
+            Err(ProgramError::InvalidInstructionData),
+            "{at}"
+        );
+    }
+    for end in 0..valid.len() {
+        assert_eq!(
+            run(&valid[..end], folder),
+            Err(ProgramError::InvalidInstructionData),
+            "{end}"
+        );
+    }
+
+    // The manifest: the handler's spelling, and the kind beside it.
+    let ix = PROGRAM_MANIFEST
+        .instructions
+        .iter()
+        .find(|ix| ix.name == "file")
+        .unwrap();
+    assert_eq!(
+        ix.args
+            .iter()
+            .map(|arg| (arg.canonical_type, arg.kind))
+            .collect::<std::vec::Vec<_>>(),
+        [
+            ("Page", ArgKind::Scalar(Scalar::U32)),
+            ("Keeper", ArgKind::Scalar(Scalar::Address)),
+            ("Sealed", ArgKind::Scalar(Scalar::Bool)),
+            ("Shift", ArgKind::Scalar(Scalar::I64)),
+            ("Cap", ArgKind::Optional(Scalar::U64)),
+            ("Option<Page>", ArgKind::Optional(Scalar::U32)),
+            ("Marks<'_>", ArgKind::Scalar(Scalar::U16)),
+            ("Pages", ArgKind::Scalar(Scalar::U32)),
+        ]
+    );
+    assert_eq!(
+        ix.args
+            .iter()
+            .map(|arg| (
+                arg.value_type(),
+                arg.optional_value_type(),
+                arg.element_type()
+            ))
+            .collect::<std::vec::Vec<_>>(),
+        [
+            ("u32", None, None),
+            ("Address", None, None),
+            ("bool", None, None),
+            ("i64", None, None),
+            ("Cap", Some("u64"), None),
+            ("Option<Page>", Some("u32"), None),
+            ("Marks<'_>", None, Some("u16")),
+            ("Pages", None, Some("u32")),
+        ]
+    );
+    // A type that declares nothing keeps its spelling: a string, three
+    // bytes, a struct of the program's own, the rest of the data.
+    let kinds = |name: &str| {
+        PROGRAM_MANIFEST
+            .instructions
+            .iter()
+            .find(|ix| ix.name == name)
+            .unwrap()
+            .args
+            .iter()
+            .map(|arg| arg.kind)
+            .collect::<std::vec::Vec<_>>()
+    };
+    assert_eq!(
+        kinds("aliases"),
+        [
+            ArgKind::Scalar(Scalar::U16),
+            ArgKind::Undeclared,
+            ArgKind::Scalar(Scalar::U16),
+            ArgKind::Undeclared
+        ]
+    );
+    assert_eq!(
+        kinds("submit"),
+        [ArgKind::Undeclared, ArgKind::Scalar(Scalar::U16)]
+    );
+    assert_eq!(
+        kinds("attach"),
+        [ArgKind::Scalar(Scalar::U16), ArgKind::Undeclared]
+    );
+
+    use hopper::hopper_schema::codama::{CodamaJsonFromManifest, IdlJsonFromManifest};
+    for projection in [
+        CodamaJsonFromManifest(&PROGRAM_MANIFEST).to_string(),
+        IdlJsonFromManifest(&PROGRAM_MANIFEST).to_string(),
+    ] {
+        for row in [
+            "{ \"name\": \"page\", \"type\": \"Page\", \"size\": 4, \"encoding\": \"fixed\", \"resolved\": \"u32\" }",
+            "{ \"name\": \"keeper\", \"type\": \"Keeper\", \"size\": 32, \"encoding\": \"fixed\", \"resolved\": \"Address\" }",
+            "{ \"name\": \"cap\", \"type\": \"Cap\", \"size\": 9, \"encoding\": \"fixed\", \"resolved\": \"Option<u64>\" }",
+            "{ \"name\": \"since\", \"type\": \"Option<Page>\", \"size\": 5, \"encoding\": \"fixed\", \"resolved\": \"Option<u32>\" }",
+            "{ \"name\": \"marks\", \"type\": \"Marks<'_>\", \"size\": 8, \"encoding\": \"boundedVec\", \"maxLen\": 3, \"elementSize\": 2, \"resolved\": \"BoundedVec<u16,3>\" }",
+            "{ \"name\": \"salt\", \"type\": \"Salt\", \"size\": 3, \"encoding\": \"fixed\" }",
+            // A spelling that says it already carries no second copy. A
+            // program with no alias writes the manifest it wrote before.
+            "{ \"name\": \"shelf\", \"type\": \"u16\", \"size\": 2, \"encoding\": \"fixed\" }",
+            "{ \"name\": \"owner\", \"type\": \"Address\", \"size\": 32, \"encoding\": \"fixed\" }",
+            "{ \"name\": \"steps\", \"type\": \"BoundedSlice<'_,WireU16,4>\", \"size\": 10, \"encoding\": \"boundedVec\", \"maxLen\": 4, \"elementSize\": 2 }",
+        ] {
+            assert!(projection.contains(row), "{row}\n{projection}");
+        }
+    }
+
+    let rust = hopper::hopper_schema::rust_client::RsClientGen(&PROGRAM_MANIFEST).to_string();
+    assert!(
+        rust.contains(
+            "pub struct FileArgs {\n    pub page: u32,\n    pub keeper: Pubkey,\n    \
+             pub sealed: bool,\n    pub shift: i64,\n    pub cap: Option<u64>,\n    \
+             pub since: Option<u32>,\n    pub marks: Vec<u16>,\n    pub pages: Vec<u32>,\n}\n"
+        ),
+        "{rust}"
+    );
+    // The folder is derived from the page, so the caller passes the signer.
+    assert!(
+        rust.contains("pub struct FileAccounts {\n    pub authority: Pubkey,\n}\n"),
+        "{rust}"
+    );
+    assert!(
+        rust.contains("&[&b\"folder\"[..], &args.page.to_be_bytes()[..]],"),
+        "{rust}"
+    );
+    assert!(
+        rust.contains(
+            "pub struct AliasesArgs {\n    pub quantities: Vec<u16>,\n    pub label: String,\n    \
+             pub nonce: u16,\n    pub salt: [u8; 3],\n}\n"
+        ),
+        "{rust}"
+    );
+    let ts = hopper::hopper_schema::clientgen::TsInstructions(&PROGRAM_MANIFEST).to_string();
+    assert!(
+        ts.contains(
+            "export interface FileArgs {\n  page: number;\n  keeper: PublicKey;\n  \
+             sealed: boolean;\n  shift: bigint;\n  cap: bigint | null;\n  \
+             since: number | null;\n  marks: readonly number[];\n  pages: readonly number[];\n}\n"
+        ),
+        "{ts}"
+    );
+    let kotlin = hopper::hopper_schema::clientgen::KtInstructions(&PROGRAM_MANIFEST).to_string();
+    assert!(
+        kotlin.contains(
+            "data class FileArgs(\n    val page: UInt,\n    val keeper: PublicKey,\n    \
+             val sealed: Boolean,\n    val shift: Long,\n    val cap: ULong?,\n    \
+             val since: UInt?,\n    val marks: List<UShort>,\n    val pages: List<UInt>\n)\n"
+        ),
+        "{kotlin}"
+    );
+    assert!(
+        kotlin.contains("data class FileAccounts(\n    val authority: PublicKey,\n)\n"),
+        "{kotlin}"
+    );
+    assert!(
+        kotlin.contains(
+            "PublicKey(ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN)\
+             .putInt(args.page.toInt()).array())"
+        ),
+        "{kotlin}"
+    );
+    let python =
+        hopper::hopper_schema::python_client::PyInstructions(&PROGRAM_MANIFEST).to_string();
+    assert!(
+        python.contains(
+            "def build_file(page: int, keeper: bytes, sealed: bool, shift: int, \
+             cap: \"int | None\", since: \"int | None\", marks: list[int], pages: list[int]) -> bytes:"
+        ),
+        "{python}"
+    );
+    let go = hopper::hopper_schema::go_client::GoClientGen(&PROGRAM_MANIFEST).to_string();
+    assert!(
+        go.contains(
+            "\tPage uint32\n\tKeeper Pubkey\n\tSealed bool\n\tShift int64\n\tCap *uint64\n\t\
+             Since *uint32\n\tMarks []uint16\n\tPages []uint32\n"
+        ),
+        "{go}"
+    );
+    let c = hopper::hopper_schema::c_client::CClientGen(&PROGRAM_MANIFEST).to_string();
+    assert!(
+        c.contains(
+            "    uint32_t page;\n    HopperPubkey keeper;\n    bool sealed;\n    int64_t shift;\n"
+        ),
+        "{c}"
+    );
+    assert!(
+        c.contains("    const uint16_t *marks; /* marks_count elements, at most 3 */\n"),
+        "{c}"
+    );
+    for plan in [&python, &go, &c] {
+        assert!(
+            plan.contains("PDA folder: literal \"folder\", arg page as u32 big-endian"),
+            "{plan}"
+        );
+    }
+
+    // The TypeScript SDK and the Kit client derive from the address
+    // recipes. The context wrote the page's type as an alias, and the
+    // export named the integer.
+    let mut recipes = std::vec::Vec::new();
+    batches::__hopper_visit_address_recipes(&mut |instruction, recipe| {
+        if instruction == "file" {
+            recipes.push(recipe.to_owned());
+        }
+    });
+    assert_eq!(recipes.len(), 1, "{recipes:?}");
+    assert!(
+        recipes[0].contains("{\"argument\":0,\"endian\":\"be\",\"type\":\"u32\"}"),
+        "{recipes:?}"
+    );
+
+    // The same instruction as a manifest written before the kind existed
+    // describes it: the spelling alone. Every alias is bytes, and the
+    // folder is one more account for the caller to find.
+    let spelled: &'static [ArgDescriptor] = std::boxed::Box::leak(
+        ix.args
+            .iter()
+            .map(|arg| ArgDescriptor {
+                kind: ArgKind::Undeclared,
+                ..*arg
+            })
+            .collect::<std::vec::Vec<_>>()
+            .into_boxed_slice(),
+    );
+    let before: &'static [InstructionDescriptor] =
+        std::boxed::Box::leak(std::boxed::Box::new([InstructionDescriptor {
+            args: spelled,
+            ..*ix
+        }]));
+    let before = hopper::hopper_schema::ProgramManifest {
+        instructions: before,
+        ..PROGRAM_MANIFEST
+    };
+    let rust = hopper::hopper_schema::rust_client::RsClientGen(&before).to_string();
+    assert!(
+        rust.contains(
+            "pub struct FileArgs {\n    pub page: [u8; 4],\n    pub keeper: [u8; 32],\n    \
+             pub sealed: [u8; 1],\n    pub shift: [u8; 8],\n    pub cap: [u8; 9],\n    \
+             pub since: Option<[u8; 4]>,\n    pub marks: Vec<[u8; 2]>,\n    pub pages: Vec<[u8; 4]>,\n}\n"
+        ),
+        "{rust}"
+    );
+    assert!(
+        rust.contains(
+            "pub struct FileAccounts {\n    pub authority: Pubkey,\n    pub folder: Pubkey,\n}\n"
+        ),
+        "{rust}"
+    );
+}
+
+/// The folder of the `file` call, under the same program.
+const FOLDER: &str = "FoTV9TAqL5shCjqMshp5jsVEdCqPcLctnJfKCGHL6Wft";
 
 /// An address the way every client prints one.
 fn base58(bytes: &[u8; 32]) -> std::string::String {
