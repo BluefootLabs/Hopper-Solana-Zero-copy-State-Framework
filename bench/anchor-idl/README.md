@@ -65,8 +65,8 @@ Both fold the same fields in the same order and must give the same number.
 ## Results
 
 sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15,
-measured 2026-12-04. Compute units for the whole instruction. The caller is
-45,832 bytes, the gate 3,824 and the weighbridge 156,432.
+measured 2026-12-05. Compute units for the whole instruction. The caller is
+44,880 bytes, the gate 3,824 and the weighbridge 156,432.
 
 ### Accounts
 
@@ -142,10 +142,10 @@ same call.
 
 | `weigh` | Generated call | By hand |
 |---|---:|---:|
-| empty plate, no loads, no limit | 2,324 | 2,303 |
-| 7-byte plate, 1 load, a limit | 2,829 | 2,826 |
-| 7-byte plate, 3 loads, a limit | 2,908 | 2,925 |
-| 12-byte plate, 6 loads, no limit | 3,143 | 3,185 |
+| empty plate, no loads, no limit | 2,300 | 2,279 |
+| 7-byte plate, 1 load, a limit | 2,805 | 2,802 |
+| 7-byte plate, 3 loads, a limit | 2,884 | 2,901 |
+| 12-byte plate, 6 loads, no limit | 3,119 | 3,161 |
 
 The generated call copies the loads in one piece. The loop written by hand
 writes them one at a time, which costs more as the vector grows and nothing
@@ -155,23 +155,23 @@ second.
 
 | Call | CU |
 |---|---:|
-| `price` into the gate, two `u64` | 1,554 |
-| `label` into the gate, a 5-byte string | 1,728 |
-| `inspect`, no seals | 2,474 |
-| `inspect`, 4 seals | 2,944 |
-| `adjust`, nothing present | 2,194 |
-| `adjust`, all three present | 2,613 |
+| `price` into the gate, two `u64` | 1,529 |
+| `label` into the gate, a 5-byte string | 1,704 |
+| `inspect`, no seals | 2,451 |
+| `inspect`, 4 seals | 2,921 |
+| `adjust`, nothing present | 2,169 |
+| `adjust`, all three present | 2,588 |
 
-The weighbridge's share of these is Anchor's: 823 units of the 2,324 for an
-empty `weigh`, 1,336 of the 2,908 with three loads. No other framework's
+The weighbridge's share of these is Anchor's: 823 units of the 2,300 for an
+empty `weigh`, 1,336 of the 2,884 with three loads. No other framework's
 caller was built for these rows.
 
 The rows into the weighbridge were lower when this table was first
-published, by 25 units for an empty `weigh` and by 328 for `inspect` with
+published, by 1 unit for an empty `weigh` and by 305 for `inspect` with
 four seals. The compiler had unrolled the digest into every handler of the
-weighbridge. It is one function now, and the calls themselves did not
-change: the caller's own share of an empty `weigh` moved from 1,497 units
-to 1,501.
+weighbridge. It is one function now, and that is the weighbridge's cost.
+The caller's own share of an empty `weigh` went the other way, from 1,497
+units to 1,477.
 
 The suite also passes with all three programs built for sBPF v0.
 

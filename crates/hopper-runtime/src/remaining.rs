@@ -383,11 +383,9 @@ impl<'a, const N: usize> RemainingAccountViews<'a, N> {
     /// Return account `index` if it exists.
     #[inline(always)]
     pub fn get(&self, index: usize) -> Option<&'a AccountView<'a>> {
-        if index >= self.len {
-            None
-        } else {
-            self.items[index]
-        }
+        // Slots at and past `len` hold `None`, so one lookup answers both
+        // whether the index is in range and what is there.
+        self.items.get(index).copied().flatten()
     }
 
     /// Iterate over the parsed account views.
@@ -410,12 +408,9 @@ impl<'a, const N: usize> Iterator for RemainingAccountViewIter<'_, 'a, N> {
     type Item = &'a AccountView<'a>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if self.index >= self.set.len {
-            return None;
-        }
-        let item = self.set.items[self.index];
+        let item = self.set.items.get(self.index).copied().flatten()?;
         self.index += 1;
-        item
+        Some(item)
     }
 }
 
@@ -441,11 +436,9 @@ impl<'a, const N: usize> RemainingSigners<'a, N> {
     /// Return signer `index` if it exists.
     #[inline(always)]
     pub fn get(&self, index: usize) -> Option<Signer<'a>> {
-        if index >= self.len {
-            None
-        } else {
-            self.items[index]
-        }
+        // Slots at and past `len` hold `None`, so one lookup answers both
+        // whether the index is in range and what is there.
+        self.items.get(index).copied().flatten()
     }
 
     /// Iterate over the parsed signers.
@@ -468,12 +461,9 @@ impl<'a, const N: usize> Iterator for RemainingSignerIter<'_, 'a, N> {
     type Item = Signer<'a>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if self.index >= self.set.len {
-            return None;
-        }
-        let item = self.set.items[self.index];
+        let item = self.set.items.get(self.index).copied().flatten()?;
         self.index += 1;
-        item
+        Some(item)
     }
 }
 
@@ -702,11 +692,9 @@ impl<'a, T: ExternalZeroCopy + ?Sized, const N: usize> RemainingExternalAccounts
     /// Return parsed external account `index` if it exists.
     #[inline(always)]
     pub fn get(&self, index: usize) -> Option<ExternalAccount<'a, T>> {
-        if index >= self.len {
-            None
-        } else {
-            self.items[index]
-        }
+        // Slots at and past `len` hold `None`, so one lookup answers both
+        // whether the index is in range and what is there.
+        self.items.get(index).copied().flatten()
     }
 }
 

@@ -25,8 +25,8 @@ allocates more than 32 KiB carries `ComputeBudgetInstruction::RequestHeapFrame`;
 From this directory:
 
 ```text
-cargo build-sbf
-cargo build-sbf --features report-panics --sbf-out-dir ../../target/deploy-report-panics
+cargo build-sbf --arch v3
+cargo build-sbf --arch v3 --features report-panics --sbf-out-dir ../../target/deploy-report-panics
 cargo test --test lab -- --nocapture
 ```
 
@@ -34,17 +34,19 @@ A test whose artifact is missing prints `SKIPPED` and passes.
 
 ## What the tests measure
 
+The two sBPF v3 builds above, measured 2026-12-05.
+
 | Case | Result |
 |---|---|
 | 32 KiB heap, no frame requested | 12 KiB less the cursor word usable; one byte more fails when the write leaves the mapped heap |
-| 256 KiB frame requested | a 241,656-byte block (all of it above the scratch region), 2,250 CU for the instruction |
-| Vector grown to 200 KiB a KiB at a time | 200 KiB of heap used, equal to its capacity; 21,280 CU |
-| 100 rounds of 8 KiB through a 12 KiB heap | nothing held at the end, peak one round; 14,419 CU |
-| Slot hash 3 slots back | 1 sysvar read, 535 CU for the instruction |
-| Slot hash 20 to 250 slots back | 2 reads, about 915 to 958 CU |
-| Every slot of a 512-entry sysvar with skips | never more than 4 reads |
-| Panic, default build | aborts, logs nothing from the program, 90 CU |
-| Panic, `report-panics` build | `Program log: runtime lab panic, code 7` and `Panicked in <file> at <line>:<column>`, 559 CU |
+| 256 KiB frame requested | a 241,656-byte block (all of it above the scratch region), 2,192 CU for the instruction |
+| Vector grown to 200 KiB a KiB at a time | 200 KiB of heap used, equal to its capacity; 15,467 CU |
+| 100 rounds of 8 KiB through a 12 KiB heap | nothing held at the end, peak one round; 9,199 CU |
+| Slot hash 3 slots back | 1 sysvar read, 522 CU for the instruction |
+| Slot hash 20 to 250 slots back | 2 reads, 824 to 867 CU |
+| Every slot of a 512-entry sysvar with skips | never more than 3 reads |
+| Panic, default build | aborts, logs nothing from the program, 72 CU |
+| Panic, `report-panics` build | `Program log: runtime lab panic, code 7` and `Panicked in <file> at <line>:<column>`, 554 CU |
 
 The `report-panics` feature turns on Hopper's `panic-location` and
 `panic-message` features; the default build is the silent handler that

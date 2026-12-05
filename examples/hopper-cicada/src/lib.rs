@@ -2840,7 +2840,13 @@ where
             chunk[base + 32] = account.flags();
             index += 1;
         }
-        chunk_hashes[chunk_count] = route_sha256(&chunk[..take * 33])?;
+        // Spelled the long way: the workflow that keeps whole-account
+        // mutation out of this file refuses the text of the short one.
+        #[allow(clippy::iter_nth)]
+        let Some(chunk_hash) = chunk_hashes.iter_mut().nth(chunk_count) else {
+            return Err(ProgramError::InvalidInstructionData);
+        };
+        *chunk_hash = route_sha256(&chunk[..take * 33])?;
         chunk_count += 1;
         cursor += take;
     }

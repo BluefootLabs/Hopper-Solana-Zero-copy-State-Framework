@@ -134,7 +134,7 @@ fn prepared_topology_reduces_repeated_call_cost() {
         prepared.len()
     );
     // Preparing is a second pass over the accounts and a call through a
-    // closure. It measured 1,064 bytes over the router that rebuilds the
+    // closure. It measured 1,120 bytes over the router that rebuilds the
     // metas on every call.
     assert!(
         prepared.len() <= ordinary.len() + 1_200,

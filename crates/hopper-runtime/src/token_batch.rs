@@ -231,31 +231,48 @@ impl<'a, const DATA: usize, const ACCOUNTS: usize> TokenSink<'a>
             return Err(ProgramError::InvalidArgument);
         }
 
-        let at = self.data_len;
-        self.data[at].write(count as u8);
-        self.data[at + 1].write(data.len() as u8);
-        for (slot, byte) in self.data[at + BATCH_INSTRUCTION_HEADER_LEN..new_data_len]
-            .iter_mut()
-            .zip(data)
-        {
+        // Both new lengths were tested against the buffers above, so each
+        // range below is there. They are asked for, not indexed, so no
+        // panic is compiled here.
+        let Some((header, body)) = self
+            .data
+            .get_mut(self.data_len..new_data_len)
+            .and_then(|record| record.split_first_chunk_mut::<BATCH_INSTRUCTION_HEADER_LEN>())
+        else {
+            return Err(ProgramError::InvalidArgument);
+        };
+        header[0].write(count as u8);
+        header[1].write(data.len() as u8);
+        for (slot, byte) in body.iter_mut().zip(data) {
             slot.write(*byte);
         }
 
-        let mut index = self.accounts_len;
-        for i in 0..N {
-            self.accounts[index].write(accounts[i]);
-            self.views[index].write(views[i]);
-            index += 1;
+        let (Some(meta_slots), Some(view_slots)) = (
+            self.accounts.get_mut(self.accounts_len..new_accounts_len),
+            self.views.get_mut(self.accounts_len..new_accounts_len),
+        ) else {
+            return Err(ProgramError::InvalidArgument);
+        };
+        // `count` slots for `count` accounts: the fixed ones, then each run.
+        let mut slots = meta_slots.iter_mut().zip(view_slots.iter_mut());
+        for (meta, view) in accounts.iter().zip(views.iter()) {
+            let Some((meta_slot, view_slot)) = slots.next() else {
+                return Err(ProgramError::InvalidArgument);
+            };
+            meta_slot.write(*meta);
+            view_slot.write(*view);
         }
         for run in trailing {
             for view in run.views {
-                self.accounts[index].write(InstructionAccount::new(
+                let Some((meta_slot, view_slot)) = slots.next() else {
+                    return Err(ProgramError::InvalidArgument);
+                };
+                meta_slot.write(InstructionAccount::new(
                     view.address(),
                     run.writable,
                     run.signer,
                 ));
-                self.views[index].write(*view);
-                index += 1;
+                view_slot.write(*view);
             }
         }
 
@@ -264,15 +281,21 @@ impl<'a, const DATA: usize, const ACCOUNTS: usize> TokenSink<'a>
         // account may legitimately occur again in the next instruction.
         let previous_accounts_len = self.accounts_len;
         self.accounts_len = new_accounts_len;
-        let instruction = InstructionView {
-            program_id: TokenProgram::Legacy.address(), // irrelevant to alias validation
-            data,
-            accounts: &self.account_metas()[previous_accounts_len..],
-        };
-        if let Err(error) = crate::cpi::validate_no_duplicate_writable(
-            &instruction,
-            &self.account_views()[previous_accounts_len..],
+        let distinct = match (
+            self.account_metas().get(previous_accounts_len..),
+            self.account_views().get(previous_accounts_len..),
         ) {
+            (Some(metas), Some(infos)) => crate::cpi::validate_no_duplicate_writable(
+                &InstructionView {
+                    program_id: TokenProgram::Legacy.address(), // irrelevant to alias validation
+                    data,
+                    accounts: metas,
+                },
+                infos,
+            ),
+            _ => Err(ProgramError::InvalidArgument),
+        };
+        if let Err(error) = distinct {
             self.accounts_len = previous_accounts_len;
             return Err(error);
         }

@@ -33,6 +33,16 @@ use crate::{
     result::ProgramResult,
 };
 
+/// The largest capacity whose loops carry the capacity as a second bound.
+///
+/// A builder this small is usually a plan with constant roles. A loop with
+/// an exit at a fixed count is one the compiler unrolls, and then it folds
+/// every lookup whose position it knows. Binding an 8-role plan costs 40
+/// compute units more without that exit. A larger builder is filled at run
+/// time and is not unrolled. The second test would run on every entry there
+/// and fold nothing, so it is compiled out.
+const UNROLLED_CAPACITY: usize = 8;
+
 /// Variable-length CPI builder with compile-time stack capacity.
 ///
 /// `MAX_ACCTS` is the upper bound on the number of `AccountMeta`
@@ -62,6 +72,13 @@ pub struct DynCpi<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> {
 }
 
 impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MAX_DATA> {
+    /// The second loop bound of a small builder, see [`UNROLLED_CAPACITY`].
+    /// Always true for a larger one, where it compiles to nothing.
+    #[inline(always)]
+    const fn in_small_capacity(position: usize) -> bool {
+        MAX_ACCTS > UNROLLED_CAPACITY || position < MAX_ACCTS
+    }
+
     /// Start a new dynamic CPI against the given program.
     #[inline]
     pub fn new(program_id: &'a Address) -> Self {
@@ -110,26 +127,48 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
 
         // Loader aliases share a record. Compare record identity on-chain;
         // the host path compares public keys, including separate fixtures.
+        //
+        // The lookups below are unchecked. A checked index compiles a panic
+        // that prints the index, and that one message links about 5 KB of
+        // number formatting into every program that builds a call this way.
+        // Only this function moves the two counts, and it keeps
+        // `info_count <= account_count`.
+        debug_assert!(self.info_count <= idx);
         let mut k = 0;
         let mut merged = false;
         while k < self.info_count {
-            let word = self.info_plan[k];
+            // No push passes the capacity, so this never returns. It is the
+            // exit with a fixed count that `UNROLLED_CAPACITY` describes,
+            // and it has to leave by its own way: joined to the loop test,
+            // the two are merged into one test against a minimum.
+            if !Self::in_small_capacity(k) {
+                return Err(ProgramError::InvalidArgument);
+            }
+            // SAFETY: `k < info_count <= account_count`, and the capacity
+            // check above holds `account_count` below `MAX_ACCTS`.
+            let word = unsafe { *self.info_plan.get_unchecked(k) };
             // SAFETY: the representative index in each live info entry
             // names an account initialized by an earlier push.
-            let existing = unsafe { self.accounts[(word >> 2) as usize].assume_init() };
+            let existing = unsafe {
+                self.accounts
+                    .get_unchecked((word >> 2) as usize)
+                    .assume_init()
+            };
             if same_record(existing, account) {
                 self.meta_plan[idx] = MaybeUninit::new((word & !3) | flags);
                 self.duplicate_writable |= word & flags & 1 != 0;
-                self.info_plan[k] = word | flags;
+                // SAFETY: the entry read at the top of this iteration.
+                unsafe { *self.info_plan.get_unchecked_mut(k) = word | flags };
                 merged = true;
                 break;
             }
             k += 1;
         }
         if !merged {
-            let slot = self.info_count;
             let word = ((idx as u16) << 2) | flags;
-            self.info_plan[slot] = word;
+            // SAFETY: `info_count <= account_count`, which is `idx`, and
+            // the capacity check above holds `idx` below `MAX_ACCTS`.
+            unsafe { *self.info_plan.get_unchecked_mut(self.info_count) = word };
             self.meta_plan[idx] = MaybeUninit::new(word);
             self.info_count = self.info_count.wrapping_add(1);
         }
@@ -148,9 +187,15 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         if self.data_len.saturating_add(bytes.len()) > MAX_DATA {
             return Err(ProgramError::InvalidArgument);
         }
-        let dst = &mut self.data[self.data_len..self.data_len + bytes.len()];
-        for (i, b) in bytes.iter().enumerate() {
-            dst[i] = MaybeUninit::new(*b);
+        let Some(dst) = self
+            .data
+            .get_mut(self.data_len..)
+            .and_then(|rest| rest.get_mut(..bytes.len()))
+        else {
+            return Err(ProgramError::InvalidArgument);
+        };
+        for (slot, b) in dst.iter_mut().zip(bytes) {
+            *slot = MaybeUninit::new(*b);
         }
         self.data_len = self.data_len.wrapping_add(bytes.len());
         Ok(())
@@ -265,11 +310,19 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         f: impl FnOnce(&[&'a AccountView<'a>]) -> R,
     ) -> R {
         let mut infos = [const { MaybeUninit::<&'a AccountView<'a>>::uninit() }; MAX_ACCTS];
-        for (i, slot) in infos.iter_mut().take(self.info_count).enumerate() {
-            slot.write(views[(self.info_plan[i] >> 2) as usize]);
+        debug_assert!(views.len() == self.account_count);
+        for (slot, word) in infos
+            .iter_mut()
+            .zip(self.info_plan.iter())
+            .take(self.info_count)
+        {
+            // SAFETY: a live info entry names the push that first brought
+            // its account, and `views` holds every push in order.
+            slot.write(unsafe { *views.get_unchecked((*word >> 2) as usize) });
         }
-        // SAFETY: the loop initialized exactly the exposed prefix. The
-        // projection remains in this frame until the closure returns.
+        // SAFETY: `info_count` is at most `MAX_ACCTS`, so the loop
+        // initialized exactly the exposed prefix. The projection remains
+        // in this frame until the closure returns.
         let infos = unsafe {
             core::slice::from_raw_parts(
                 infos.as_ptr().cast::<&'a AccountView<'a>>(),
@@ -341,27 +394,32 @@ impl<'a, const MAX_ACCTS: usize, const MAX_DATA: usize> DynCpi<'a, MAX_ACCTS, MA
         if !ALLOW_ALIASES && self.duplicate_writable {
             return Err(ProgramError::AccountBorrowFailed);
         }
-        let count = self.account_count;
         let views = self.account_views();
+        let count = views.len();
 
         // Check each ordered meta against its first info. Borrow state and
-        // privileges are current, not cached from insertion.
+        // privileges are current, not cached from insertion. The lookups
+        // are unchecked for the reason given in `push_account`.
         let mut metas: [MaybeUninit<InstructionAccount<'a>>; MAX_ACCTS] =
             [const { MaybeUninit::uninit() }; MAX_ACCTS];
         let mut i = 0;
         while i < count {
-            // SAFETY: every successful push initializes its mapping before
-            // advancing account_count, and the mapped index is <= i.
-            let plan = unsafe { self.meta_plan[i].assume_init() };
-            let info = views[(plan >> 2) as usize];
+            // The fixed-count exit of a small builder, as in `push_account`.
+            if !Self::in_small_capacity(i) {
+                return Err(ProgramError::InvalidArgument);
+            }
+            // SAFETY: `count` is `account_count`, at most `MAX_ACCTS`, and
+            // every push initializes its mapping before advancing it.
+            let plan = unsafe { self.meta_plan.get_unchecked(i).assume_init() };
+            // SAFETY: a mapping names its own push or an earlier one, so
+            // the index is at most `i`, a position in `views`.
+            let info = unsafe { *views.get_unchecked((plan >> 2) as usize) };
             let writable = plan & 1 != 0;
             let signer = plan & 2 != 0;
             check_live_meta(info, writable, signer, !signers.is_empty())?;
-            metas[i] = MaybeUninit::new(InstructionAccount::new(
-                views[i].address(),
-                writable,
-                signer,
-            ));
+            let meta = InstructionAccount::new(views[i].address(), writable, signer);
+            // SAFETY: `i < count`, and `count` is at most `MAX_ACCTS`.
+            unsafe { *metas.get_unchecked_mut(i) = MaybeUninit::new(meta) };
             i += 1;
         }
         // SAFETY: slots `0..count` were initialized by the loop above.

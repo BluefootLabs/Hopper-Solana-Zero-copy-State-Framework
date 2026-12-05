@@ -346,8 +346,9 @@ impl<'a> ExtraAccountMetaList<'a> {
             address_at(idx, known, resolved_so_far)?
         };
 
-        let (address, _bump) = try_find_program_address(&seed_refs[..n], program)
-            .map_err(|_| HookError::InvalidSeeds)?;
+        let seeds = seed_refs.get(..n).ok_or(HookError::InvalidSeeds)?;
+        let (address, _bump) =
+            try_find_program_address(seeds, program).map_err(|_| HookError::InvalidSeeds)?;
         Ok(ResolvedHookAccount {
             address,
             is_signer: entry.is_signer,

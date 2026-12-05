@@ -40,6 +40,18 @@ use crate::borrow::{Ref, RefMut};
 use crate::error::ProgramError;
 use crate::segment_lease::SegmentLease;
 
+/// What a bounded value's accessor calls for a length past its capacity.
+///
+/// The accessors hand back a slice and have no error to return. A range
+/// would end the transaction too, with a message that prints both of its
+/// ends, and that message links about 5 KB of number formatting. This one
+/// is fixed text.
+#[cold]
+#[inline(never)]
+fn length_past_capacity() -> ! {
+    panic!("a bounded value's length is past its capacity")
+}
+
 /// Canonical serializer for dynamic-tail payloads.
 ///
 /// Implementations encode into a caller-provided buffer and decode
@@ -387,9 +399,16 @@ impl<const N: usize> BoundedString<N> {
     }
 
     /// Return the initialized bytes.
+    ///
+    /// A length past the capacity is not one this type writes. A value
+    /// read with one, from bytes something else wrote, ends the
+    /// transaction.
     #[inline(always)]
     pub fn as_bytes(&self) -> &[u8] {
-        &self.bytes[..self.len as usize]
+        match self.bytes.get(..self.len as usize) {
+            Some(bytes) => bytes,
+            None => length_past_capacity(),
+        }
     }
 
     /// Return the initialized bytes as UTF-8.
@@ -544,15 +563,26 @@ where
     }
 
     /// Return the initialized items.
+    ///
+    /// A length past the capacity is not one this type writes. A value
+    /// read with one, from bytes something else wrote, ends the
+    /// transaction.
     #[inline(always)]
     pub fn as_slice(&self) -> &[T] {
-        &self.items[..self.len as usize]
+        match self.items.get(..self.len as usize) {
+            Some(items) => items,
+            None => length_past_capacity(),
+        }
     }
 
-    /// Return the initialized items mutably.
+    /// Return the initialized items mutably. The length is read as
+    /// [`as_slice`](Self::as_slice) reads it.
     #[inline(always)]
     pub fn as_mut_slice(&mut self) -> &mut [T] {
-        &mut self.items[..self.len as usize]
+        match self.items.get_mut(..self.len as usize) {
+            Some(items) => items,
+            None => length_past_capacity(),
+        }
     }
 
     /// Number of initialized items.
@@ -669,7 +699,10 @@ where
         out[..2].copy_from_slice(&self.len.to_le_bytes());
         let mut cursor = 2;
         for item in self.as_slice() {
-            let written = item.encode(&mut out[cursor..])?;
+            let room = out
+                .get_mut(cursor..)
+                .ok_or(ProgramError::AccountDataTooSmall)?;
+            let written = item.encode(room)?;
             cursor = cursor
                 .checked_add(written)
                 .ok_or(ProgramError::AccountDataTooSmall)?;
@@ -690,7 +723,10 @@ where
         let mut cursor = 2;
         let mut i = 0;
         while i < len {
-            let (item, consumed) = T::decode(&input[cursor..])?;
+            let rest = input
+                .get(cursor..)
+                .ok_or(ProgramError::InvalidAccountData)?;
+            let (item, consumed) = T::decode(rest)?;
             out.items[i] = item;
             cursor = cursor
                 .checked_add(consumed)

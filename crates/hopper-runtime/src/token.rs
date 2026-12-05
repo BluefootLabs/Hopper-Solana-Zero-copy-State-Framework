@@ -668,12 +668,18 @@ pub(crate) fn invoke_token_signed<'a, const FIXED: usize>(
     }
     for run in trailing {
         for view in run.views {
-            accounts[index].write(InstructionAccount::new(
+            // `total` counted this account and was tested against the
+            // capacity, so the slot is there. It is asked for, not indexed,
+            // so no panic is compiled here.
+            let (Some(meta), Some(slot)) = (accounts.get_mut(index), views.get_mut(index)) else {
+                return Err(ProgramError::InvalidArgument);
+            };
+            meta.write(InstructionAccount::new(
                 view.address(),
                 run.writable,
                 run.signer,
             ));
-            views[index].write(*view);
+            slot.write(*view);
             index += 1;
         }
     }

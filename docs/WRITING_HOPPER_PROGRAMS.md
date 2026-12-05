@@ -911,6 +911,39 @@ let Some(slot) = tally.tail_as_mut::<WireU64>().get_mut(at) else {
 back an `Option` or cut to a length the compiler can see. Use them in a
 handler and return an error. The framework's own paths are written that way.
 
+How the miss is written decides what it costs. A miss that returns is one
+compare and a branch the hot path never takes, which is what the index
+cost. A miss that falls back to a default, `unwrap_or(&[])` or a clamped
+length, is merged into the hot path as a select: an instruction or two on
+every call. The mint instruction buffer handed back an empty slice for a
+length past its end, and every instruction it built cost 2 compute units
+more than it had with the range. A function with no error to return keeps
+the price of the range with a panic of fixed text, in a function of its own:
+
+```rust
+pub fn as_bytes(&self) -> &[u8] {
+    match self.bytes.get(..self.len) {
+        Some(bytes) => bytes,
+        None => mint_data_does_not_fit(),
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn mint_data_does_not_fit() -> ! {
+    panic!("mint instruction data is longer than its buffer")
+}
+```
+
+A checked index does one more thing: it ends a loop at a fixed count. A
+loop over an array of eight with `slot[k]` inside runs eight times at most,
+and a loop with a known limit is one the compiler unrolls. Read with
+`get_unchecked` and the limit is gone. Binding an eight-role `CpiPlan` cost
+40 compute units more that way. `DynCpi` reads unchecked and keeps the limit
+as a test with its own `return` inside the loop, for capacities up to eight.
+Joined to the loop's own test with `&&`, the two were merged into one and
+the loop was not unrolled then either. Measure a loop before and after.
+
 To see whether a program pays:
 
 ```text
@@ -924,6 +957,28 @@ FORMATTER     24184 B  target/deploy/tally_with_an_index.so
 It looks for the table the formatter reads its digits from and for the text
 of each panic message. It exits 1 when a program links the formatter, so it
 works as a build step. `--allow <name>` lets one through.
+
+`scripts/find-panic-sites.py` names the line. It reads a program built with
+debug info, not the stripped copy in `target/deploy`:
+
+```text
+$ CARGO_PROFILE_RELEASE_DEBUG=2 cargo build-sbf --arch v3
+$ python scripts/find-panic-sites.py target/sbpfv3-solana-solana/release/hopper_runtime_lab.so
+hopper_runtime_lab.so: 1 call(s) that format a number
+   1x panic_bounds_check     examples/hopper-runtime-lab/src/lib.rs:78:18 (runtime_lab::allocate) <- examples/hopper-runtime-lab/src/lib.rs:58:1
+```
+
+A site is the chain of inlined calls that reaches the panic, your line
+first, with the standard library's frames left out. `llvm-objdump` comes
+with the Solana platform tools. `llvm-symbolizer` does not, and the script
+looks for one in `LLVM_SYMBOLIZER`, on `PATH` and in an Android NDK. Without
+it a site is listed by the function it was compiled into.
+
+A site does not always cost 5 KB. In a few small programs here the whole
+message was optimized away, and the scan calls them clean with the site
+still in them. The scan says whether a program pays. The finder says where.
+The runtime lab formats a panic message on purpose, so it is the one
+program in this repository that still links the formatter.
 
 ## Building Instructions In Rust
 
@@ -1322,10 +1377,10 @@ written with Anchor 1.2.0, and its IDL is the one Anchor builds for it. It
 answers each call with a number folded from what Anchor decoded, and
 `anchor_idl_sbf` checks that answer for strings, byte vectors, vectors of
 integers and of structs, options of each, a struct that holds a string and
-an encoded enum. `weigh` costs 2,908 CU for the whole instruction with a
-7-byte plate and three loads, and 2,925 with the same bytes written by
-hand. With a 12-byte plate and six loads it is 3,143 against 3,185. With
-nothing in either it is 2,324 against 2,303. The call copies the loads in
+an encoded enum. `weigh` costs 2,884 CU for the whole instruction with a
+7-byte plate and three loads, and 2,901 with the same bytes written by
+hand. With a 12-byte plate and six loads it is 3,119 against 3,161. With
+nothing in either it is 2,300 against 2,279. The call copies the loads in
 one piece, and a copy of nothing still costs a call into the runtime, where
 the loop written by hand does not run.
 
@@ -1462,9 +1517,9 @@ ctx.with_cpi_plan(target_program, &SETTLE, |call| {
 - `with_cpi_plan` resolves the accounts once and hands the closure a
   prepared call. Each `invoke` sends different bytes over the same
   accounts. Measured on a router that prepares by hand, six calls over
-  eight accounts cost 10,156 compute units prepared and 10,430 when the
-  metas are rebuilt for each call. One call costs 2,706 against 2,540, so
-  prepare when there are three or more.
+  eight accounts cost 10,113 compute units prepared and 10,327 when the
+  metas are rebuilt for each call. One call costs 2,663 against 2,492, so
+  prepare when there are four or more.
   [The measurement](../bench/route-legs/README.md#one-account-list-several-calls)
 - Every `invoke` checks the accounts again: signer and writable
   privileges, the borrows this program holds, and the write policy. The
@@ -1547,7 +1602,7 @@ pub fn relay(ctx: Ctx<Relay>, bytes: BoundedSlice<'_, u8, 255>) -> ProgramResult
 - The cost is one pass over the accounts and the bytes are not copied. An
   eight-account leg costs 1,576 CU end to end, of which the called program
   is 130 and the runtime's call is most of the rest. The tightest Pinocchio
-  relay of the same leg costs 1,676, and a `DynCpi` leg costs 2,593.
+  relay of the same leg costs 1,676, and a `DynCpi` leg costs 2,538.
   [The measurement](../bench/route-legs/README.md)
 - An account this program holds a borrow on is refused with
   `AccountBorrowFailed`: any borrow for a writable account, an exclusive one

@@ -104,7 +104,12 @@ impl<'a> ProofAccounts<'a> {
         }
         for proof in proofs {
             if let ProofLocation::ContextStateAccount(account) = proof {
-                out.views[out.len] = Some(*account);
+                // More context accounts than one instruction names is the
+                // caller's mistake, refused here and not by a panic.
+                let Some(slot) = out.views.get_mut(out.len) else {
+                    return Err(ProgramError::InvalidArgument);
+                };
+                *slot = Some(*account);
                 out.len += 1;
             }
         }
@@ -115,12 +120,10 @@ impl<'a> ProofAccounts<'a> {
     #[inline(always)]
     fn dense(&self, fallback: &'a AccountView<'a>) -> ([&'a AccountView<'a>; 6], usize) {
         let mut dense = [fallback; 6];
-        let mut i = 0;
-        while i < self.len {
-            if let Some(view) = self.views[i] {
-                dense[i] = view;
+        for (slot, view) in dense.iter_mut().zip(self.views.iter()).take(self.len) {
+            if let Some(view) = view {
+                *slot = *view;
             }
-            i += 1;
         }
         (dense, self.len)
     }
@@ -552,13 +555,18 @@ fn emit_with_proofs<'a, 'x: 'a, const N: usize>(
 ) -> ProgramResult {
     let gathered = ProofAccounts::gather(instructions_sysvar, proofs)?;
     let (dense, len) = gathered.dense(authority);
+    // `gather` counts at most the six slots it has. The run is asked for,
+    // not cut with a range, so no panic is compiled here.
+    let Some(proof_run) = dense.get(..len) else {
+        return Err(ProgramError::InvalidArgument);
+    };
     let authority_run: [&'a AccountView<'a>; 1] = [authority];
     sink.emit(
         data,
         accounts,
         views,
         &[
-            Trailing::readonly(&dense[..len]),
+            Trailing::readonly(proof_run),
             Trailing {
                 views: &authority_run,
                 writable: false,
