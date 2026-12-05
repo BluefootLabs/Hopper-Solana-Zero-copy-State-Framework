@@ -119,11 +119,15 @@ cargo test -p hopper-argument-forms-fixture --test cu --locked -- --nocapture
 Without `HOPPER_ARGUMENT_FORMS_ELF` the suite looks for the program where
 `cargo build-sbf` puts it by default and skips when it is not there.
 
-The TypeScript client of this program types `name` as `string` and
-`interval` as `bigint | null`, and the Python client types it `int | None`:
+Every generated client of this program takes `name` as a string and
+`interval` as a value that may be missing: `bigint | null` in TypeScript,
+`int | None` in Python, `Option<u64>` in Rust, `ULong?` in Kotlin, `*uint64`
+in Go and `const uint64_t *` in C.
 
 ```sh
 hopper compile --emit manifest --package hopper-argument-forms-fixture --out target/beacon.manifest.json
 hopper compile --emit ts "@target/beacon.manifest.json"
-hopper compile --emit py "@target/beacon.manifest.json"
+hopper compile --emit kt "@target/beacon.manifest.json"
 ```
+
+The other targets are `kit`, `py`, `rust-client`, `go` and `c`.

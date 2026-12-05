@@ -728,7 +728,15 @@ fn write_instruction_builder(
                 "    pub {}: {},",
                 snake_case(arg.name),
                 match arg.encoding {
-                    ArgEncoding::Fixed => rust_field_type(arg.canonical_type, arg.size as usize),
+                    ArgEncoding::Fixed => match crate::clientgen::option_value_type(arg) {
+                        Some(value) =>
+                            format!("Option<{}>", rust_field_type(value, arg.size as usize - 1)),
+                        None => rust_field_type(arg.canonical_type, arg.size as usize),
+                    },
+                    // One-byte elements are a byte string.
+                    ArgEncoding::BoundedVec {
+                        element_size: 1, ..
+                    } => "Vec<u8>".into(),
                     ArgEncoding::BoundedVec { element_size, .. } =>
                         format!("Vec<[u8; {}]>", element_size),
                     ArgEncoding::BoundedString { .. } => "String".into(),
@@ -996,7 +1004,7 @@ fn write_instruction_data_codec(
     )?;
     writeln!(f, "    data.extend_from_slice({upper}_DISCRIMINATOR);")?;
     for arg in ix.args.iter() {
-        write_arg_encode(f, arg.canonical_type, &snake_case(arg.name))?;
+        write_fixed_arg_encode(f, arg)?;
     }
     writeln!(f, "    data")?;
     writeln!(f, "}}")?;
@@ -1042,7 +1050,7 @@ fn write_instruction_data_codec(
         let mut offset = ix.discriminator.len();
         for arg in ix.args.iter() {
             writeln!(f, "    let {} = {{", snake_case(arg.name))?;
-            write_field_decode(f, arg.canonical_type, offset, arg.size as usize)?;
+            write_fixed_arg_decode(f, arg, offset)?;
             writeln!(f, "    }};")?;
             offset += arg.size as usize;
         }
@@ -1102,16 +1110,20 @@ fn write_dynamic_instruction_data_codec(
     for arg in ix.args {
         let name = snake_case(arg.name);
         match arg.encoding {
-            ArgEncoding::Fixed => write_arg_encode(f, arg.canonical_type, &name)?,
-            ArgEncoding::BoundedVec { .. } => {
+            ArgEncoding::Fixed => write_fixed_arg_encode(f, arg)?,
+            ArgEncoding::BoundedVec { element_size, .. } => {
                 writeln!(
                     f,
                     "    data.extend_from_slice(&(args.{name}.len() as u16).to_le_bytes());"
                 )?;
-                writeln!(
-                    f,
-                    "    for value in &args.{name} {{ data.extend_from_slice(value); }}"
-                )?;
+                if element_size == 1 {
+                    writeln!(f, "    data.extend_from_slice(&args.{name});")?;
+                } else {
+                    writeln!(
+                        f,
+                        "    for value in &args.{name} {{ data.extend_from_slice(value); }}"
+                    )?;
+                }
             }
             ArgEncoding::BoundedString { .. } => {
                 writeln!(
@@ -1142,7 +1154,7 @@ fn write_dynamic_instruction_data_codec(
                 writeln!(f, "        let end = offset.checked_add({}).ok_or(ClientError::InvalidInstructionData)?;", arg.size)?;
                 writeln!(f, "        let data = data.get(offset..end).ok_or(ClientError::BufferTooSmall {{ need: end, got: data.len() }})?;")?;
                 writeln!(f, "        offset = end;")?;
-                write_field_decode(f, arg.canonical_type, 0, arg.size as usize)?;
+                write_fixed_arg_decode(f, arg, 0)?;
             }
             encoding => {
                 let (max, stride) = match encoding {
@@ -1168,6 +1180,8 @@ fn write_dynamic_instruction_data_codec(
                     writeln!(f, "        core::str::from_utf8(bytes).map_err(|_| ClientError::InvalidInstructionData)?.to_owned()")?;
                 } else if stride == 0 {
                     writeln!(f, "        vec![[0u8; 0]; count]")?;
+                } else if stride == 1 {
+                    writeln!(f, "        bytes.to_vec()")?;
                 } else {
                     writeln!(f, "        let mut values = Vec::with_capacity(count);")?;
                     writeln!(f, "        for chunk in bytes.chunks_exact({stride}) {{")?;
@@ -1187,6 +1201,81 @@ fn write_dynamic_instruction_data_codec(
         writeln!(f, "        {},", snake_case(arg.name))?;
     }
     writeln!(f, "    }})\n}}\n")
+}
+
+/// Decode a fixed-size argument at `offset`. An optional one reads its tag,
+/// refuses a tag that is not 0 or 1 and an absent value with a byte set, as
+/// the program does, and decodes the value with its own type's decoder.
+fn write_fixed_arg_decode(
+    f: &mut fmt::Formatter<'_>,
+    arg: &crate::ArgDescriptor,
+    offset: usize,
+) -> fmt::Result {
+    let size = arg.size as usize;
+    let Some(value) = crate::clientgen::option_value_type(arg) else {
+        return write_field_decode(f, arg.canonical_type, offset, size);
+    };
+    let present = format!(
+        "{}",
+        crate::clientgen::Rendered(|f: &mut fmt::Formatter<'_>| write_field_decode(
+            f,
+            value,
+            offset + 1,
+            size - 1
+        ))
+    );
+    writeln!(f, "        match data[{offset}] {{")?;
+    writeln!(f, "            0 => {{")?;
+    writeln!(
+        f,
+        "                if data[{}..{}].iter().any(|byte| *byte != 0) {{",
+        offset + 1,
+        offset + size
+    )?;
+    writeln!(
+        f,
+        "                    return Err(ClientError::InvalidInstructionData);"
+    )?;
+    writeln!(f, "                }}")?;
+    writeln!(f, "                None")?;
+    writeln!(f, "            }}")?;
+    writeln!(f, "            1 => Some({{")?;
+    for line in present.lines() {
+        writeln!(f, "        {line}")?;
+    }
+    writeln!(f, "            }}),")?;
+    writeln!(
+        f,
+        "            _ => return Err(ClientError::InvalidInstructionData),"
+    )?;
+    writeln!(f, "        }}")
+}
+
+/// A fixed-size argument. An optional one is `Option<T>`: one tag byte, then
+/// the value's bytes, which are zero when it is absent.
+fn write_fixed_arg_encode(f: &mut fmt::Formatter<'_>, arg: &crate::ArgDescriptor) -> fmt::Result {
+    let name = snake_case(arg.name);
+    let Some(value) = crate::clientgen::option_value_type(arg) else {
+        return write_arg_encode(f, arg.canonical_type, &name);
+    };
+    let field = format!("args.{name}");
+    let present = format!(
+        "{}",
+        crate::clientgen::Rendered(|f: &mut fmt::Formatter<'_>| write_arg_encode(f, value, &name))
+    );
+    writeln!(f, "    match {field} {{")?;
+    writeln!(f, "        Some(value) => {{")?;
+    writeln!(f, "            data.push(1);")?;
+    for line in present.lines() {
+        writeln!(f, "        {}", line.replace(field.as_str(), "value"))?;
+    }
+    writeln!(f, "        }}")?;
+    writeln!(
+        f,
+        "        None => data.extend_from_slice(&[0u8; {}]),",
+        arg.size
+    )?;
+    writeln!(f, "    }}")
 }
 
 fn write_arg_encode(f: &mut fmt::Formatter<'_>, canonical: &str, name: &str) -> fmt::Result {
@@ -1375,6 +1464,84 @@ mod tests {
         PolicyDescriptor,
     };
     use alloc::string::ToString;
+
+    /// An optional argument is an `Option` in the generated arguments and
+    /// takes the same bytes either way: the tag, then the value or zeros.
+    #[test]
+    fn an_optional_argument_is_an_option() {
+        static ARGS: [crate::ArgDescriptor; 3] = [
+            crate::ArgDescriptor {
+                name: "every",
+                canonical_type: "Option<u64>",
+                size: 9,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            crate::ArgDescriptor {
+                name: "delegate",
+                canonical_type: "Option<Pubkey>",
+                size: 33,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+            crate::ArgDescriptor {
+                name: "slot",
+                canonical_type: "u8",
+                size: 1,
+                encoding: crate::ArgEncoding::Fixed,
+            },
+        ];
+        static IX: [crate::InstructionDescriptor; 1] = [crate::InstructionDescriptor {
+            returns: None,
+            name: "tune",
+            tag: 4,
+            discriminator: &[4],
+            args: &ARGS,
+            accounts: &[],
+            remaining_accounts: None,
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate: 0,
+        }];
+        let mut m = test_manifest();
+        m.instructions = &IX;
+        let out = RsClientGen(&m).to_string();
+        assert!(out.contains("    pub every: Option<u64>,"), "{out}");
+        assert!(out.contains("    pub delegate: Option<Pubkey>,"), "{out}");
+        assert!(out.contains("    pub slot: u8,"), "{out}");
+        assert!(
+            out.contains(
+                "    match args.every {\n        Some(value) => {\n            data.push(1);\n            \
+                 data.extend_from_slice(&value.to_le_bytes());\n        }\n        \
+                 None => data.extend_from_slice(&[0u8; 9]),\n    }\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("            data.extend_from_slice(value.as_ref());\n        }\n        None => data.extend_from_slice(&[0u8; 33]),"),
+            "{out}"
+        );
+        assert!(out.contains("    data.push(args.slot);"), "{out}");
+
+        // The decoder gives the same `Option` back and refuses what the
+        // program refuses.
+        assert!(
+            out.contains(
+                "        match data[1] {\n            0 => {\n                \
+                 if data[2..10].iter().any(|byte| *byte != 0) {\n"
+            ),
+            "{out}"
+        );
+        assert!(out.contains("            1 => Some({\n"), "{out}");
+        assert!(
+            out.contains("            _ => return Err(ClientError::InvalidInstructionData),"),
+            "{out}"
+        );
+    }
 
     fn test_manifest() -> ProgramManifest {
         static VAULT_FIELDS: &[FieldDescriptor] = &[
