@@ -62,11 +62,21 @@ impl Meta {
 /// which is how an absent optional account is passed. A composite field is
 /// the inner context's own keys.
 pub trait IxKeys {
-    /// How many accounts the context declares, composites flattened.
+    /// How many accounts the context declares, composites flattened and
+    /// each array of account groups counted in full.
     const COUNT: usize;
 
+    /// How many accounts these keys name. [`COUNT`](Self::COUNT), except
+    /// for a context that takes a [`Rest`](crate::group::Rest) or an
+    /// [`InTurn`](crate::group::InTurn) of account groups, whose keys name
+    /// as many groups as the caller put in them.
+    #[inline(always)]
+    fn count(&self) -> usize {
+        Self::COUNT
+    }
+
     /// Write one [`Meta`] per account, in the order the context declares
-    /// them. `out` holds exactly [`COUNT`](Self::COUNT) entries.
+    /// them. `out` holds exactly [`count`](Self::count) entries.
     fn metas(&self, program_id: &Address, out: &mut [Meta]);
 }
 
@@ -185,12 +195,13 @@ impl<const A: usize, const D: usize> Built<A, D> {
     #[inline]
     pub fn set_keys<K: IxKeys>(&mut self, keys: &K) -> Result<(), ProgramError> {
         let program_id = self.program_id;
+        let count = keys.count();
         let out = self
             .accounts
-            .get_mut(..K::COUNT)
+            .get_mut(..count)
             .ok_or(ProgramError::NotEnoughAccountKeys)?;
         keys.metas(&program_id, out);
-        self.account_len = K::COUNT;
+        self.account_len = count;
         Ok(())
     }
 

@@ -466,6 +466,205 @@ and reads one discriminator byte. The choice keeps each account bound as its
 wrapper, enforces the layout's rules for you and gives the caller typed
 keys.
 
+## The Same Accounts, Several Times
+
+Some instructions take the same few accounts over and over. A payout to
+each of several recipients. A route with a pool and two token accounts per
+leg. A crank that settles as many positions as fit in the transaction. A
+context field is one account, so the usual ways to write these are a field
+per account for a fixed number, or `remaining_accounts` and a loop that
+checks everything by hand.
+
+An account group is the few accounts, written once:
+
+```rust
+/// One title of a run: the book, and the wallet its author is paid into.
+#[derive(AccountGroup)]
+pub struct Title<'info> {
+    #[account(mut)]
+    pub book: StateMut<'info, Book>,
+
+    #[account(
+        mut,
+        distinct,
+        constraint = book.author == *author.address() @ PressError::NotThisBooksAuthor,
+    )]
+    pub author: UncheckedAccount<'info>,
+}
+```
+
+A context takes groups after its own accounts, in one of three forms.
+
+A fixed number is an array: `pub titles: [Title<'info>; 3]`. All three are
+bound before the handler runs. The handler loops over them or takes the
+array apart: `let [first, second, third] = &mut ctx.accounts.titles;`.
+
+However many the transaction brings, one at a time, is an `InTurn`, with the
+most it takes:
+
+```rust
+#[derive(Accounts)]
+pub struct RunInTurn<'info> {
+    pub publisher: Signer<'info>,
+
+    #[account(mut, has_one = publisher)]
+    pub press: StateMut<'info, Press>,
+
+    pub titles: InTurn<'info, Title<'info>, 6>,
+}
+
+#[instruction(4)]
+pub fn pay_in_turn(ctx: Ctx<RunInTurn>, cap: u64) -> ProgramResult {
+    let purse = ctx.accounts.press.as_account();
+    let mut paid_out = 0u64;
+    while let Some(mut title) = ctx.accounts.titles.next()? {
+        let due = settle(&mut title.book, cap)?;
+        transfer_lamports(purse, title.author.as_account(), due)?;
+        paid_out += due;
+    }
+    close_run(&mut ctx.accounts.press, paid_out)
+}
+```
+
+`next()` binds the next title and makes every check the group declares. The
+title is dropped at the end of each turn of the loop, which lets go of its
+book before the next one is bound. `next()` gives `None` when the
+transaction has no more, and `remaining()` says how many are left.
+
+When the handler needs every group at once, the field is a `Rest`:
+
+```rust
+#[derive(Accounts)]
+pub struct Run<'info> {
+    pub publisher: Signer<'info>,
+
+    #[account(mut, has_one = publisher)]
+    pub press: StateMut<'info, Press>,
+
+    pub titles: Rest<Title<'info>, 6>,
+}
+
+#[instruction(0)]
+pub fn pay(ctx: Ctx<Run>, cap: u64) -> ProgramResult {
+    let purse = ctx.accounts.press.as_account();
+    let mut paid_out = 0u64;
+    for title in ctx.accounts.titles.iter_mut() {
+        let due = settle(&mut title.book, cap)?;
+        transfer_lamports(purse, title.author.as_account(), due)?;
+        paid_out += due;
+    }
+    close_run(&mut ctx.accounts.press, paid_out)
+}
+```
+
+`titles` reads as a slice of `Title`. Every title is bound before the
+handler runs and held until it returns, the way a field of the context is.
+The handler can read one title while it writes another, sort them, or go
+over them twice. It pays for holding them, so reach for a `Rest` when the
+handler needs that and for an `InTurn` when it deals with one group and
+moves on.
+
+A field of a group is the wrapper a context field of that type would be,
+and it makes the checks that field would make. Any wrapper works, and so
+does a `OneOf<..>`. `#[account(..)]` on a group field takes five things:
+
+- `mut`: the account is written. A `StateMut` field has to say it, and
+  leaving it off is a compile error.
+- `signer`: the account signs. A `Signer` field already does.
+- `address = <expr>`, with `@ error` if you want your own.
+- `constraint = <expr>`, with `@ error`. It runs once the whole group is
+  bound, and each name in it is the field as its wrapper. So
+  `book.author` is the book's field, read through the hold, and
+  `author.address()` is the wallet. No `load` in the rule.
+- `distinct`: this account is in this field of one group only, and it is
+  none of the accounts the context itself declares writable. Two titles
+  cannot pay one wallet, and no title can pay the press.
+
+What creates, closes or resizes an account, and what derives its address,
+stays on a field of the context. A group field that asks for one of those
+is refused with the list above.
+
+How the accounts are taken:
+
+- The groups come after the context's own accounts, in the order the
+  fields are declared, a whole group at a time.
+- An array wants every one of its groups. A transaction that is short is
+  refused with `NotEnoughAccountKeys`.
+- A `Rest` or an `InTurn` takes every account that is left. Accounts that
+  do not make whole groups are refused with `NotEnoughAccountKeys`, and
+  more groups than the bound with the too-many-accounts error. None at all
+  is fine. Both are counted before the handler runs, for an `InTurn` too.
+- `distinct` is compared before any group is bound, in all three forms. A
+  transaction that breaks it is refused with `InvalidArgument`.
+- Everything else is checked when a group binds: before the handler for an
+  array or a `Rest`, at `next()` for an `InTurn`. A group the handler never
+  takes is never checked.
+- A held account cannot be in two groups of an array or a `Rest`, or in a
+  group and in the context: the second hold is refused. In an `InTurn` the
+  first hold is over by the time the second group binds, so a held account
+  can come round again unless its field says `distinct`.
+- An account that is not held may repeat unless its field says `distinct`.
+  Route legs that share a token account depend on that.
+- A group that fails lets go of every group bound before it.
+
+So the group fields are a context's last fields, at most one of them is a
+`Rest` or an `InTurn`, and that one is the last. A handler whose context
+has one declares no remaining accounts, because there are none left. After
+arrays alone, `remaining_accounts()` starts where the groups end. Each of
+these is a compile error when you get it wrong.
+
+The caller's side is generated too. The derive writes `TitleKeys`, an
+address per field, and the context's keys take one for each group:
+
+```rust
+let run = ix::pay(
+    &program_id,
+    RunKeys {
+        publisher,
+        press,
+        titles: [
+            TitleKeys { book: first_book, author: first_author },
+            TitleKeys { book: second_book, author: second_author },
+        ]
+        .into(),
+    },
+    cap,
+);
+```
+
+An array field takes `[TitleKeys; 3]`. A `Rest` or an `InTurn` field takes
+a `RestKeys`, from an array as above or from a slice with
+`RestKeys::from_slice`, which fails when there are more groups than the
+context takes. The signer and writable flags come from the group's fields.
+
+Things to know:
+
+- A context with groups declares every account of its own as a wrapper,
+  and cannot be `strict_writes`, declare `lamports(..)` or nest a
+  composite context. It cannot be nested in one either.
+- An optional account in front of groups is always passed. An absent one
+  is the program's own id, as it is in the middle of any context.
+- A group's rules see the group. They do not see the instruction's
+  arguments or the context's other accounts. Check those in the handler.
+- The IDL has no row for a group. A handler's group accounts are published
+  as remaining accounts, with the most the context takes, so a TypeScript
+  or Kotlin caller passes them in order after the context's own and sets
+  their flags itself. The Rust keys get both right.
+
+What it costs, on the press in
+[`bench/account-groups`](../bench/account-groups/README.md), where a title
+is a book and its author's wallet. Three titles are 408 compute units as
+`[Title; 3]`, 414 with a field for each of the six accounts, 507 taken in
+turn, 477 walked by hand over the remaining accounts and 644 as a `Rest`.
+The array is the cheapest of the five: the count is known when the program
+compiles, so there is no loop left to run. Taken in turn, a run of none to
+six titles is 3 to 51 units over the hand-written loop, which makes the same
+checks in one walk. A `Rest` is 47 to 266 over it. It binds every title,
+hands them all to the handler and lets go of them at the end, and that is
+three walks with the titles kept in memory between them. That fixture builds
+a library next to the program, which costs it link-time optimization. Built
+as a program alone the five are 409, 418, 507, 477 and 630.
+
 ## Seeds On The Account
 
 A context field with `seeds = [..]` on a layout that marks a `#[bump]` field

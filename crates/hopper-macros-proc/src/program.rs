@@ -361,7 +361,7 @@ pub(crate) fn expand_program(
                         |n| quote!(#n),
                     );
                     key_bounds.push(syn::parse_quote! {
-                        const _: () = assert!(#spec::ACCOUNT_COUNT + (#remaining) < #limit,
+                        const _: () = assert!(#spec::ACCOUNT_ROOM + (#remaining) < #limit,
                             "account_key_arg requires room for its trailing account in the program account limit");
                     });
                     key_forms.insert(packed.fn_name.clone(), (handler.fn_name.clone(), position));
@@ -378,6 +378,28 @@ pub(crate) fn expand_program(
     }
 
     items.extend(key_bounds);
+    for handler in &handlers {
+        let (ContextBinding::Typed { spec }, Some(_)) =
+            (&handler.binding, &handler.remaining_accounts_max)
+        else {
+            continue;
+        };
+        // The packed key form of a handler declares one remaining account
+        // of its own, the key. The handler it packs is the one that says
+        // what it takes.
+        if key_forms.contains_key(&handler.fn_name) {
+            continue;
+        }
+        let message = format!(
+            "`{}` declares remaining accounts, and its context has a `Rest<..>` or `InTurn<..>` \
+             field, which takes every account after the context's own. Drop \
+             `#[remaining_accounts]`, or take a fixed number of groups as an array",
+            handler.fn_name
+        );
+        items.push(syn::parse_quote! {
+            const _: () = assert!(!<#spec>::__HOPPER_GROUPS_TAKE_THE_REST, #message);
+        });
+    }
     if handlers.iter().any(|h| {
         key_forms.contains_key(&h.fn_name)
             && items
@@ -1024,15 +1046,37 @@ pub(crate) fn expand_program(
             })
             .collect();
 
-        let remaining_accounts = match &handler.remaining_accounts_max {
-            Some(max) => quote! {
+        // A context's account groups are passed after its own accounts.
+        // The manifest has no row for a group, so their room is published
+        // as remaining accounts: a client that knows nothing of groups
+        // passes them in order where it passes those. `GROUP_ROOM` is `0`
+        // for every other context and leaves the descriptor as it was.
+        let remaining_accounts = match (&handler.remaining_accounts_max, &handler.binding) {
+            (Some(max), ContextBinding::Typed { spec }) => quote! {
+                ::core::option::Option::Some(
+                    ::hopper::hopper_schema::RemainingAccountsDescriptor {
+                        max: (<#spec>::GROUP_ROOM + (#max)) as u16,
+                    }
+                )
+            },
+            (Some(max), ContextBinding::Raw) => quote! {
                 ::core::option::Option::Some(
                     ::hopper::hopper_schema::RemainingAccountsDescriptor {
                         max: (#max) as u16,
                     }
                 )
             },
-            None => quote! { ::core::option::Option::None },
+            (None, ContextBinding::Typed { spec }) => quote! {
+                match <#spec>::GROUP_ROOM {
+                    0 => ::core::option::Option::None,
+                    room => ::core::option::Option::Some(
+                        ::hopper::hopper_schema::RemainingAccountsDescriptor {
+                            max: room as u16,
+                        }
+                    ),
+                }
+            },
+            (None, ContextBinding::Raw) => quote! { ::core::option::Option::None },
         };
 
         // `receipt_expected` is the HANDLER's `#[receipt]` opt-in, not
@@ -1373,7 +1417,7 @@ pub(crate) fn expand_program(
     // `profile = "tiny"`: count-exact entry. The discriminator is read from
     // the SIMD-0321 `r2` pointer before any account is touched, and the
     // matched arm materializes exactly its context's declared bound
-    // (`ACCOUNT_COUNT`, plus a declared `#[remaining_accounts(max)]`), so
+    // (`ACCOUNT_ROOM`, plus a declared `#[remaining_accounts(max)]`), so
     // the transaction-sized pointer table and the walk to the instruction
     // tail disappear from the entry path. Raw `&mut Context` handlers keep
     // the full bound (`max_accounts` or the transaction maximum) because
@@ -1391,9 +1435,9 @@ pub(crate) fn expand_program(
                 let helper = format_ident!("__hopper_exact_{}", h.fn_name);
                 let bound = match (&h.binding, &h.remaining_accounts_max) {
                     (ContextBinding::Typed { spec }, Some(max)) => {
-                        quote! { <#spec>::ACCOUNT_COUNT + (#max) }
+                        quote! { <#spec>::ACCOUNT_ROOM + (#max) }
                     }
-                    (ContextBinding::Typed { spec }, None) => quote! { <#spec>::ACCOUNT_COUNT },
+                    (ContextBinding::Typed { spec }, None) => quote! { <#spec>::ACCOUNT_ROOM },
                     (ContextBinding::Raw, _) => raw_bound.clone(),
                 };
                 let floor = exact_account_floor(h);
@@ -1523,11 +1567,12 @@ fn instruction_builder(handler: &Handler, spec: &Path) -> Result<(Vec<Item>, Tok
 
     let mut items: Vec<Item> = Vec::new();
     items.push(syn::parse_quote! {
-        /// The most accounts the instruction can name: the context's, plus
-        /// the remaining accounts the handler declares room for.
+        /// The most accounts the instruction can name: the context's own,
+        /// its account groups at their fullest, and the remaining accounts
+        /// the handler declares room for.
         #[doc(hidden)]
         #[allow(non_upper_case_globals, dead_code)]
-        pub const #account_room: usize = #spec::ACCOUNT_COUNT #remaining;
+        pub const #account_room: usize = #spec::ACCOUNT_ROOM #remaining;
     });
 
     let arguments = quote! {
@@ -2358,7 +2403,7 @@ fn handler_invocation_form(
         // After key resolution, its logical account ceiling is the ordinary handler's.
         let logical_bound = match (&handler.binding, &handler.remaining_accounts_max) {
             (ContextBinding::Typed { spec }, Some(physical_remaining)) if tiny => quote! {
-                if ctx.num_accounts() >= <#spec>::ACCOUNT_COUNT + (#physical_remaining) {
+                if ctx.num_accounts() >= <#spec>::ACCOUNT_ROOM + (#physical_remaining) {
                     return Err(::hopper::__runtime::ERR_TOO_MANY_ACCOUNTS);
                 }
             },
@@ -3771,7 +3816,7 @@ mod dispatch_table_tests {
         fn compact(out: &str) -> String {
             out.chars().filter(|c| !c.is_whitespace()).collect()
         }
-        // A typed handler contributes its context's `ACCOUNT_COUNT`, a raw
+        // A typed handler contributes its context's `ACCOUNT_ROOM`, a raw
         // handler the transaction maximum (or `max_accounts`), and a handler
         // with a declared remaining-account ceiling adds it to the bound.
         let out = compact(&expand_normalized(
@@ -3793,7 +3838,7 @@ mod dispatch_table_tests {
             "tiny profile must use the count-exact entrypoint: {out}"
         );
         assert!(
-            out.contains("(0u8,<Deposit>::REQUIRED_ACCOUNT_COUNT,<Deposit>::ACCOUNT_COUNT,vault::__hopper_exact_typed)"),
+            out.contains("(0u8,<Deposit>::REQUIRED_ACCOUNT_COUNT,<Deposit>::ACCOUNT_ROOM,vault::__hopper_exact_typed)"),
             "typed arm carries the context bound: {out}"
         );
         assert!(
@@ -3803,7 +3848,7 @@ mod dispatch_table_tests {
             "raw arm keeps the transaction maximum: {out}"
         );
         assert!(
-            out.contains("(2u8,<Sweep>::REQUIRED_ACCOUNT_COUNT,<Sweep>::ACCOUNT_COUNT+(4),vault::__hopper_exact_extras)"),
+            out.contains("(2u8,<Sweep>::REQUIRED_ACCOUNT_COUNT,<Sweep>::ACCOUNT_ROOM+(4),vault::__hopper_exact_extras)"),
             "declared remaining accounts widen the bound: {out}"
         );
         assert!(
@@ -4780,7 +4825,7 @@ mod instruction_builder_tests {
         // Fixed-size arguments: the room for the data is a constant, and
         // the builder cannot fail.
         assert!(
-            s.contains("pubconst__HOPPER_IX_deposit_ACCOUNT_ROOM:usize=Deposit::ACCOUNT_COUNT;"),
+            s.contains("pubconst__HOPPER_IX_deposit_ACCOUNT_ROOM:usize=Deposit::ACCOUNT_ROOM;"),
             "{s}"
         );
         assert!(
@@ -4812,7 +4857,7 @@ mod instruction_builder_tests {
 
         // Remaining accounts the handler declares room for count.
         assert!(
-            s.contains("pubconst__HOPPER_IX_sweep_ACCOUNT_ROOM:usize=Sweep::ACCOUNT_COUNT+(4);"),
+            s.contains("pubconst__HOPPER_IX_sweep_ACCOUNT_ROOM:usize=Sweep::ACCOUNT_ROOM+(4);"),
             "{s}"
         );
     }

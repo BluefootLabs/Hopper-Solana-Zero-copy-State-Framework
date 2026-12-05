@@ -4,6 +4,8 @@
 #[non_exhaustive] pub enum hopper_runtime::token_mint::MintExtension<'a>
 const hopper_runtime::AccountChoice::EVERY_ARM_WRITES: bool = false
 const hopper_runtime::AccountChoice::WRITES: bool
+const hopper_runtime::AccountGroup::COUNT: usize
+const hopper_runtime::AccountGroup::DISTINCT: &'static [usize]
 const hopper_runtime::AccountLayout::DISC: u8
 const hopper_runtime::AccountLayout::SCHEMA_EPOCH: u32 = 1
 const hopper_runtime::AccountLayout::TYPE_OFFSET: usize
@@ -26,6 +28,7 @@ const hopper_runtime::ExternalZeroCopy::DISCRIMINATOR: core::option::Option<&'st
 const hopper_runtime::ExternalZeroCopy::MIN_LEN: usize = 0
 const hopper_runtime::ExternalZeroCopy::OWNER: core::option::Option<hopper_runtime::Address> = None
 const hopper_runtime::FieldMap::FIELDS: &'static [hopper_runtime::FieldInfo]
+const hopper_runtime::GroupKeys::COUNT: usize
 const hopper_runtime::HopperBehavior::REQUIRES_MUT: bool
 const hopper_runtime::HopperBehavior::RUN_CHECK: bool = true
 const hopper_runtime::HopperBehavior::RUN_EXIT: bool = false
@@ -64,6 +67,7 @@ fn hopper_runtime::AccountChoice::account(&self) -> &'info hopper_runtime::Accou
 fn hopper_runtime::AccountChoice::address(&self) -> &'info hopper_runtime::Address { .. }
 fn hopper_runtime::AccountChoice::admit(account: &'info hopper_runtime::AccountView<'info>, program_id: &hopper_runtime::Address) -> hopper_runtime::ProgramResult;
 fn hopper_runtime::AccountChoice::choose(account: &'info hopper_runtime::AccountView<'info>, program_id: &hopper_runtime::Address) -> core::result::Result<Self, hopper_runtime::ProgramError>;
+fn hopper_runtime::AccountGroup::bind_group(accounts: &'info [hopper_runtime::AccountView<'info>], program_id: &hopper_runtime::Address) -> core::result::Result<Self, hopper_runtime::ProgramError>;
 fn hopper_runtime::AccountLayout::required_len() -> usize { .. }
 fn hopper_runtime::ChoiceArm::admits(account: &'info hopper_runtime::AccountView<'info>, program_id: &hopper_runtime::Address) -> hopper_runtime::ProgramResult;
 fn hopper_runtime::ChoiceArm::bind(account: &'info hopper_runtime::AccountView<'info>, program_id: &hopper_runtime::Address, rules: impl core::ops::function::FnOnce(&Self) -> hopper_runtime::ProgramResult) -> core::result::Result<Self, hopper_runtime::ProgramError> { .. }
@@ -93,6 +97,7 @@ fn hopper_runtime::ExternalZeroCopy::validate(view: &hopper_runtime::AccountView
 fn hopper_runtime::ExternalZeroCopy::view<'a>(data: hopper_runtime::Ref<'a, [u8]>) -> core::result::Result<<Self as hopper_runtime::ExternalZeroCopy>::View<'a>, hopper_runtime::ProgramError>;
 fn hopper_runtime::FieldMap::field_by_name(name: &str) -> core::option::Option<&'static hopper_runtime::FieldInfo> { .. }
 fn hopper_runtime::FieldMap::field_count() -> usize { .. }
+fn hopper_runtime::GroupKeys::metas(&self, out: &mut [hopper_runtime::ix::Meta]);
 fn hopper_runtime::HopperBehavior::check(view: &hopper_runtime::AccountView<'_>, state: &T, args: &<Self as hopper_runtime::HopperBehavior>::Args) -> core::result::Result<<Self as hopper_runtime::HopperBehavior>::CheckOutput, hopper_runtime::ProgramError> { .. }
 fn hopper_runtime::HopperBehavior::exit(view: &hopper_runtime::AccountView<'_>, args: &<Self as hopper_runtime::HopperBehavior>::Args) -> hopper_runtime::ProgramResult { .. }
 fn hopper_runtime::HopperBehavior::update(view: &hopper_runtime::AccountView<'_>, state: &mut T, args: &<Self as hopper_runtime::HopperBehavior>::Args) -> hopper_runtime::ProgramResult { .. }
@@ -115,6 +120,7 @@ fn hopper_runtime::UnitEnum::from_byte(byte: u8) -> core::option::Option<Self>;
 fn hopper_runtime::UnitEnum::to_byte(self) -> u8;
 fn hopper_runtime::cpi_event::CpiEvent::payload_bytes(&self) -> &[u8];
 fn hopper_runtime::cpi_event::CpiEvent::tag(&self) -> u8 { .. }
+fn hopper_runtime::ix::IxKeys::count(&self) -> usize { .. }
 fn hopper_runtime::ix::IxKeys::metas(&self, program_id: &hopper_runtime::Address, out: &mut [hopper_runtime::ix::Meta]);
 fn hopper_runtime::layout::AccountFields::write(self, layout: &mut <Self as hopper_runtime::layout::AccountFields>::Layout) -> hopper_runtime::ProgramResult;
 fn hopper_runtime::layout::FieldRules::check_account(account: &hopper_runtime::AccountView<'_>) -> hopper_runtime::ProgramResult;
@@ -2052,6 +2058,13 @@ impl<'ctx, 'a> core::marker::Freeze for hopper_runtime::ScopedContext<'ctx, 'a> 
 impl<'ctx, 'a> core::marker::Unpin for hopper_runtime::ScopedContext<'ctx, 'a> [auto]
 impl<'ctx, 'a> core::marker::UnsafeUnpin for hopper_runtime::ScopedContext<'ctx, 'a> [auto]
 impl<'ctx, 'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::ScopedContext<'ctx, 'a> [auto]
+impl<'info, G, const MAX: usize> !core::marker::Send for hopper_runtime::InTurn<'info, G, MAX> [auto]
+impl<'info, G, const MAX: usize> !core::marker::Sync for hopper_runtime::InTurn<'info, G, MAX> [auto]
+impl<'info, G, const MAX: usize> core::marker::Freeze for hopper_runtime::InTurn<'info, G, MAX> [auto]
+impl<'info, G, const MAX: usize> core::marker::Unpin for hopper_runtime::InTurn<'info, G, MAX> [auto]
+impl<'info, G, const MAX: usize> core::marker::UnsafeUnpin for hopper_runtime::InTurn<'info, G, MAX> [auto]
+impl<'info, G, const MAX: usize> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::InTurn<'info, G, MAX> [auto]
+impl<'info, G, const MAX: usize> core::panic::unwind_safe::UnwindSafe for hopper_runtime::InTurn<'info, G, MAX> [auto]
 impl<'info, I: hopper_runtime::InterfaceSpec> core::clone::Clone for hopper_runtime::Interface<'info, I>
 impl<'info, I: hopper_runtime::InterfaceSpec> core::marker::Copy for hopper_runtime::Interface<'info, I>
 impl<'info, I: hopper_runtime::InterfaceSpec> core::ops::deref::Deref for hopper_runtime::Interface<'info, I>
@@ -2218,6 +2231,8 @@ impl<'p, 'a, const MAX_ACCTS: usize> core::marker::Unpin for hopper_runtime::dyn
 impl<'p, 'a, const MAX_ACCTS: usize> core::marker::UnsafeUnpin for hopper_runtime::dyn_cpi::PreparedCpi<'p, 'a, MAX_ACCTS> [auto]
 impl<'p, 'a, const MAX_ACCTS: usize> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::dyn_cpi::PreparedCpi<'p, 'a, MAX_ACCTS> [auto]
 impl<'p, 'a, const MAX_ACCTS: usize> core::panic::unwind_safe::UnwindSafe for hopper_runtime::dyn_cpi::PreparedCpi<'p, 'a, MAX_ACCTS> [auto]
+impl<'r, G, const MAX: usize> core::iter::traits::collect::IntoIterator for &'r hopper_runtime::Rest<G, MAX>
+impl<'r, G, const MAX: usize> core::iter::traits::collect::IntoIterator for &'r mut hopper_runtime::Rest<G, MAX>
 impl<'s, 'a> !core::marker::Send for hopper_runtime::token::Trailing<'s, 'a> [auto]
 impl<'s, 'a> !core::marker::Sync for hopper_runtime::token::Trailing<'s, 'a> [auto]
 impl<'s, 'a> core::clone::Clone for hopper_runtime::token::Trailing<'s, 'a>
@@ -2264,6 +2279,32 @@ impl<E> core::marker::Unpin for hopper_runtime::EnumByte<E> where E: core::marke
 impl<E> core::marker::UnsafeUnpin for hopper_runtime::EnumByte<E> [auto]
 impl<E> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::EnumByte<E> where E: core::panic::unwind_safe::RefUnwindSafe [auto]
 impl<E> core::panic::unwind_safe::UnwindSafe for hopper_runtime::EnumByte<E> where E: core::panic::unwind_safe::UnwindSafe [auto]
+impl<G, const MAX: usize> core::default::Default for hopper_runtime::Rest<G, MAX>
+impl<G, const MAX: usize> core::marker::Freeze for hopper_runtime::Rest<G, MAX> where G: core::marker::Freeze [auto]
+impl<G, const MAX: usize> core::marker::Send for hopper_runtime::Rest<G, MAX> where G: core::marker::Send [auto]
+impl<G, const MAX: usize> core::marker::Sync for hopper_runtime::Rest<G, MAX> where G: core::marker::Sync [auto]
+impl<G, const MAX: usize> core::marker::Unpin for hopper_runtime::Rest<G, MAX> where G: core::marker::Unpin [auto]
+impl<G, const MAX: usize> core::marker::UnsafeUnpin for hopper_runtime::Rest<G, MAX> where G: core::marker::UnsafeUnpin [auto]
+impl<G, const MAX: usize> core::ops::deref::Deref for hopper_runtime::Rest<G, MAX>
+impl<G, const MAX: usize> core::ops::deref::DerefMut for hopper_runtime::Rest<G, MAX>
+impl<G, const MAX: usize> core::ops::drop::Drop for hopper_runtime::Rest<G, MAX>
+impl<G, const MAX: usize> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::Rest<G, MAX> where G: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<G, const MAX: usize> core::panic::unwind_safe::UnwindSafe for hopper_runtime::Rest<G, MAX> where G: core::panic::unwind_safe::UnwindSafe [auto]
+impl<K, const MAX: usize> core::marker::Freeze for hopper_runtime::RestKeys<K, MAX> where K: core::marker::Freeze [auto]
+impl<K, const MAX: usize> core::marker::Send for hopper_runtime::RestKeys<K, MAX> where K: core::marker::Send [auto]
+impl<K, const MAX: usize> core::marker::StructuralPartialEq for hopper_runtime::RestKeys<K, MAX>
+impl<K, const MAX: usize> core::marker::Sync for hopper_runtime::RestKeys<K, MAX> where K: core::marker::Sync [auto]
+impl<K, const MAX: usize> core::marker::Unpin for hopper_runtime::RestKeys<K, MAX> where K: core::marker::Unpin [auto]
+impl<K, const MAX: usize> core::marker::UnsafeUnpin for hopper_runtime::RestKeys<K, MAX> where K: core::marker::UnsafeUnpin [auto]
+impl<K, const MAX: usize> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::RestKeys<K, MAX> where K: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<K, const MAX: usize> core::panic::unwind_safe::UnwindSafe for hopper_runtime::RestKeys<K, MAX> where K: core::panic::unwind_safe::UnwindSafe [auto]
+impl<K: core::clone::Clone, const MAX: usize> core::clone::Clone for hopper_runtime::RestKeys<K, MAX>
+impl<K: core::cmp::Eq, const MAX: usize> core::cmp::Eq for hopper_runtime::RestKeys<K, MAX>
+impl<K: core::cmp::PartialEq, const MAX: usize> core::cmp::PartialEq for hopper_runtime::RestKeys<K, MAX>
+impl<K: core::fmt::Debug, const MAX: usize> core::fmt::Debug for hopper_runtime::RestKeys<K, MAX>
+impl<K: core::marker::Copy, const MAX: usize> core::default::Default for hopper_runtime::RestKeys<K, MAX>
+impl<K: core::marker::Copy, const MAX: usize> core::marker::Copy for hopper_runtime::RestKeys<K, MAX>
+impl<K: core::marker::Copy, const N: usize, const MAX: usize> core::convert::From<[K; N]> for hopper_runtime::RestKeys<K, MAX>
 impl<T, const N: usize> core::clone::Clone for hopper_runtime::BoundedVec<T, N> where T: hopper_runtime::TailCodec + core::marker::Copy + core::default::Default + core::clone::Clone
 impl<T, const N: usize> core::cmp::Eq for hopper_runtime::BoundedVec<T, N> where T: hopper_runtime::TailCodec + core::marker::Copy + core::default::Default + core::cmp::Eq
 impl<T, const N: usize> core::cmp::PartialEq for hopper_runtime::BoundedVec<T, N> where T: hopper_runtime::TailCodec + core::marker::Copy + core::default::Default + core::cmp::PartialEq
@@ -2503,6 +2544,10 @@ pub const fn hopper_runtime::RemainingLazySlot::account(&self) -> &'a hopper_run
 pub const fn hopper_runtime::RemainingSigners::is_empty(&self) -> bool
 pub const fn hopper_runtime::RemainingSigners::len(&self) -> usize
 pub const fn hopper_runtime::RemainingTyped::consumed(&self) -> usize
+pub const fn hopper_runtime::Rest::new() -> Self
+pub const fn hopper_runtime::RestKeys::is_empty(&self) -> bool
+pub const fn hopper_runtime::RestKeys::len(&self) -> usize
+pub const fn hopper_runtime::RestKeys::new() -> Self
 pub const fn hopper_runtime::ReturnData::actual_len(&self) -> usize
 pub const fn hopper_runtime::ReturnData::is_empty(&self) -> bool
 pub const fn hopper_runtime::ReturnData::is_truncated(&self) -> bool
@@ -3064,6 +3109,9 @@ pub fn hopper_runtime::HopperHeader::from_bytes_mut(data: &mut [u8]) -> core::op
 pub fn hopper_runtime::HopperSigner::as_account(&self) -> &'info hopper_runtime::AccountView<'info>
 pub fn hopper_runtime::HopperSigner::key(&self) -> &hopper_runtime::Address
 pub fn hopper_runtime::HopperSigner::try_new(view: &'info hopper_runtime::AccountView<'info>) -> core::result::Result<Self, hopper_runtime::ProgramError>
+pub fn hopper_runtime::InTurn::bind(accounts: &'info [hopper_runtime::AccountView<'info>], program_id: &'info hopper_runtime::Address) -> core::result::Result<Self, hopper_runtime::ProgramError>
+pub fn hopper_runtime::InTurn::next(&mut self) -> core::result::Result<core::option::Option<G>, hopper_runtime::ProgramError>
+pub fn hopper_runtime::InTurn::remaining(&self) -> usize
 pub fn hopper_runtime::InitAccount::as_account(&self) -> &'info hopper_runtime::AccountView<'info>
 pub fn hopper_runtime::InitAccount::get_mut_after_init(&self) -> core::result::Result<hopper_runtime::RefMut<'_, T>, hopper_runtime::ProgramError>
 pub fn hopper_runtime::InitAccount::key(&self) -> &hopper_runtime::Address
@@ -3167,6 +3215,13 @@ pub fn hopper_runtime::RemainingTyped::next_unchecked(&mut self) -> core::result
 pub fn hopper_runtime::RemainingTyped::no_duplicates(self) -> core::result::Result<Self, hopper_runtime::ProgramError>
 pub fn hopper_runtime::RemainingTyped::remaining_len(&self) -> usize
 pub fn hopper_runtime::RemainingTyped::take_group(&mut self, len: usize) -> core::result::Result<hopper_runtime::RemainingGroup<'a>, hopper_runtime::ProgramError>
+pub fn hopper_runtime::Rest::as_mut_slice(&mut self) -> &mut [G]
+pub fn hopper_runtime::Rest::as_slice(&self) -> &[G]
+pub fn hopper_runtime::Rest::into_array(self) -> core::result::Result<[G; MAX], Self>
+pub fn hopper_runtime::Rest::push(&mut self, group: G) -> core::result::Result<(), G>
+pub fn hopper_runtime::RestKeys::from_slice(groups: &[K]) -> core::result::Result<Self, hopper_runtime::ProgramError>
+pub fn hopper_runtime::RestKeys::iter(&self) -> impl core::iter::traits::iterator::Iterator<Item = &K>
+pub fn hopper_runtime::RestKeys::push(&mut self, keys: K) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::ReturnData::copy_to(&self, dst: &mut [u8]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::ReturnData::data(&self) -> &[u8]
 pub fn hopper_runtime::ReturnData::read_pod<T: hopper_native::pod::Pod>(&self) -> core::result::Result<T, hopper_runtime::ProgramError>
@@ -3381,6 +3436,8 @@ pub fn hopper_runtime::dyn_cpi::PreparedCpi::invoke(&self, data: &[u8]) -> hoppe
 pub fn hopper_runtime::dyn_cpi::PreparedCpi::invoke_signed(&self, data: &[u8], signers: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::ensure_fits_with_rent(account: &hopper_runtime::AccountView<'_>, payer: &hopper_runtime::AccountView<'_>, program_id: &hopper_runtime::Address, min_len: usize) -> core::result::Result<(), hopper_runtime::ProgramError>
 pub fn hopper_runtime::get_return_data() -> core::option::Option<hopper_runtime::ReturnData>
+pub fn hopper_runtime::group::bind_array<'info, G: hopper_runtime::AccountGroup<'info>, const N: usize>(accounts: &'info [hopper_runtime::AccountView<'info>], program_id: &hopper_runtime::Address) -> core::result::Result<([G; N], &'info [hopper_runtime::AccountView<'info>]), hopper_runtime::ProgramError>
+pub fn hopper_runtime::group::bind_rest<'info, G: hopper_runtime::AccountGroup<'info>, const MAX: usize>(accounts: &'info [hopper_runtime::AccountView<'info>], program_id: &hopper_runtime::Address) -> core::result::Result<hopper_runtime::Rest<G, MAX>, hopper_runtime::ProgramError>
 pub fn hopper_runtime::invoke<const ACCOUNTS: usize>(instruction: &hopper_runtime::InstructionView<'_, '_, '_, '_>, account_views: &[&hopper_runtime::AccountView<'_>; ACCOUNTS]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::invoke_checked<const ACCOUNTS: usize>(instruction: &hopper_runtime::InstructionView<'_, '_, '_, '_>, account_views: &[&hopper_runtime::AccountView<'_>; ACCOUNTS]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::invoke_signed<const ACCOUNTS: usize>(instruction: &hopper_runtime::InstructionView<'_, '_, '_, '_>, account_views: &[&hopper_runtime::AccountView<'_>; ACCOUNTS], signers_seeds: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
@@ -4395,6 +4452,7 @@ pub mod hopper_runtime::dyn_cpi
 pub mod hopper_runtime::enum_byte
 pub mod hopper_runtime::field_map
 pub mod hopper_runtime::foreign
+pub mod hopper_runtime::group
 pub mod hopper_runtime::instruction
 pub mod hopper_runtime::interop
 pub mod hopper_runtime::ix
@@ -4469,6 +4527,7 @@ pub struct hopper_runtime::HopperHeader {}
 pub struct hopper_runtime::HopperInstructionPolicy {}
 pub struct hopper_runtime::HopperProgramPolicy {}
 pub struct hopper_runtime::HopperSigner<'info> { .. }
+pub struct hopper_runtime::InTurn<'info, G, const MAX: usize> { .. }
 pub struct hopper_runtime::InitAccount<'info, T: hopper_runtime::LayoutContract + hopper_native::pod::Pod> { .. }
 pub struct hopper_runtime::InstructionAccount<'a> {}
 pub struct hopper_runtime::InstructionView<'a, 'b, 'c, 'd> where 'a: 'b {}
@@ -4492,6 +4551,8 @@ pub struct hopper_runtime::RemainingLazy<'a> { .. }
 pub struct hopper_runtime::RemainingLazySlot<'a> { .. }
 pub struct hopper_runtime::RemainingSigners<'a, const N: usize> { .. }
 pub struct hopper_runtime::RemainingTyped<'a> { .. }
+pub struct hopper_runtime::Rest<G, const MAX: usize> { .. }
+pub struct hopper_runtime::RestKeys<K, const MAX: usize> { .. }
 pub struct hopper_runtime::ReturnData { .. }
 pub struct hopper_runtime::ScopedContext<'ctx, 'a> { .. }
 pub struct hopper_runtime::Seed<'a> { .. }
@@ -4576,6 +4637,9 @@ pub struct hopper_runtime::foreign::ExternalChecked<'info, T, P> where T: hopper
 pub struct hopper_runtime::foreign::ExternalLens<'a, V: hopper_runtime::ExternalLensValue, const OFFSET: usize> { .. }
 pub struct hopper_runtime::foreign::ForeignLens<'a, T: hopper_runtime::AccountLayout + hopper_runtime::LayoutContract> { .. }
 pub struct hopper_runtime::foreign::ForeignManifest {}
+pub struct hopper_runtime::group::InTurn<'info, G, const MAX: usize> { .. }
+pub struct hopper_runtime::group::Rest<G, const MAX: usize> { .. }
+pub struct hopper_runtime::group::RestKeys<K, const MAX: usize> { .. }
 pub struct hopper_runtime::instruction::CpiAccount<'a> { .. }
 pub struct hopper_runtime::instruction::InstructionAccount<'a> {}
 pub struct hopper_runtime::instruction::InstructionView<'a, 'b, 'c, 'd> where 'a: 'b {}
@@ -4802,6 +4866,7 @@ pub struct hopper_runtime::write_policy::ParametricWriteRange {}
 pub struct hopper_runtime::write_policy::WritePolicy {}
 pub struct hopper_runtime::write_policy::WriteRange {}
 pub trait hopper_runtime::AccountChoice<'info>: core::marker::Sized
+pub trait hopper_runtime::AccountGroup<'info>: core::marker::Sized
 pub trait hopper_runtime::AccountLayout: hopper_runtime::WireLayout
 pub trait hopper_runtime::ChoiceArm<'info>: core::marker::Sized
 pub trait hopper_runtime::ChoiceKey [dyn compatible]
@@ -4814,6 +4879,7 @@ pub trait hopper_runtime::ExternalProof<T: hopper_runtime::ExternalZeroCopy + ?c
 pub trait hopper_runtime::ExternalResolve
 pub trait hopper_runtime::ExternalZeroCopy
 pub trait hopper_runtime::FieldMap
+pub trait hopper_runtime::GroupKeys
 pub trait hopper_runtime::HopperBehavior<T: hopper_runtime::LayoutContract>
 pub trait hopper_runtime::HopperRefOnly: hopper_runtime::ref_only::sealed::Sealed [dyn compatible]
 pub trait hopper_runtime::InterfaceAccountLayout: hopper_runtime::LayoutContract
@@ -4846,6 +4912,8 @@ pub trait hopper_runtime::foreign::ExternalLensValue: core::marker::Sized
 pub trait hopper_runtime::foreign::ExternalProof<T: hopper_runtime::ExternalZeroCopy + ?core::marker::Sized>
 pub trait hopper_runtime::foreign::ExternalResolve
 pub trait hopper_runtime::foreign::ExternalZeroCopy
+pub trait hopper_runtime::group::AccountGroup<'info>: core::marker::Sized
+pub trait hopper_runtime::group::GroupKeys
 pub trait hopper_runtime::ix::IxAccounts [dyn compatible]
 pub trait hopper_runtime::ix::IxKeys
 pub trait hopper_runtime::layout::AccountFields [dyn compatible]

@@ -55,6 +55,7 @@ pub mod dyn_cpi;
 pub mod error;
 pub mod field_map;
 pub mod foreign;
+pub mod group;
 pub mod interop;
 pub mod lamports;
 pub mod lazy;
@@ -152,6 +153,7 @@ pub use foreign::{
     ExternalLens, ExternalLensValue, ExternalOverlay, ExternalProof, ExternalResolve,
     ExternalZeroCopy, ForeignLens, ForeignManifest,
 };
+pub use group::{AccountGroup, GroupKeys, InTurn, Rest, RestKeys};
 pub use interop::TransparentAddress;
 pub use lamports::transfer_lamports;
 pub use lazy::LazyContext;

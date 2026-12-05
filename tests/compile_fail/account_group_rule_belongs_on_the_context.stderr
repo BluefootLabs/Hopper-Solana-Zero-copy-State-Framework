@@ -1,0 +1,5 @@
+error: `init` is not something a field of an account group declares. A group field takes `mut`, `signer`, `distinct`, `address = <expr>` and `constraint = <expr>`. What creates, closes or resizes an account, and what derives its address, belongs on a field of the context
+  --> tests/compile_fail/account_group_rule_belongs_on_the_context.rs:16:15
+   |
+16 |     #[account(init, payer = author)]
+   |               ^^^^

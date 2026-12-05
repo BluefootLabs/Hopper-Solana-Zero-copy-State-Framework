@@ -1,0 +1,5 @@
+error: `titles` takes every account the transaction has left, so `reprints` cannot come after it. Declare `titles` last
+  --> tests/compile_fail/account_group_in_turn_takes_what_is_left.rs:17:9
+   |
+17 |     pub reprints: [Title<'info>; 2],
+   |         ^^^^^^^^

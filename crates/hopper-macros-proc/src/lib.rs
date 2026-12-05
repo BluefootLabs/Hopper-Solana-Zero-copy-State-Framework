@@ -28,6 +28,7 @@ mod dynamic;
 mod dynamic_account;
 mod error;
 mod event;
+mod group;
 mod init_space;
 mod key_argument;
 mod migrate;
@@ -166,6 +167,55 @@ pub fn derive_hopper_init_space(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(OneOf)]
 pub fn derive_one_of(input: TokenStream) -> TokenStream {
     one_of::expand(input.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// A struct of accounts a context can take several of.
+///
+/// The derive goes on a struct whose fields are account wrappers. A context
+/// then takes groups after its own accounts: a fixed number as an array, or
+/// however many the transaction brings as a `Rest` or an `InTurn`.
+///
+/// ```ignore
+/// #[derive(AccountGroup)]
+/// pub struct Berth<'info> {
+///     #[account(mut)]
+///     pub ledger: StateMut<'info, Ledger>,
+///     #[account(mut, distinct)]
+///     pub purse: UncheckedAccount<'info>,
+/// }
+///
+/// #[derive(Accounts)]
+/// pub struct Settle<'info> {
+///     pub harbormaster: Signer<'info>,
+///     pub berths: Rest<Berth<'info>, 6>,
+/// }
+///
+/// for berth in ctx.accounts.berths.iter_mut() {
+///     berth.ledger.nights = 0u64.into();
+/// }
+/// ```
+///
+/// An array or a `Rest` is bound before the handler runs and held until it
+/// returns. `InTurn<'info, Berth<'info>, 6>` takes the same accounts as the
+/// `Rest` and binds each group when the handler calls `next()`, one at a
+/// time, which costs less.
+///
+/// A field is the wrapper a context field of that type would be, with the
+/// checks that field would make, and a `StateMut` is held while the group
+/// lives. `#[account(..)]` on a field takes `mut`, `signer`, `distinct`,
+/// `address = <expr>` and `constraint = <expr>`, the last two with an
+/// optional `@ error`. A constraint runs once the whole group is bound and
+/// names each field as the wrapper it is. `distinct` refuses a transaction
+/// that passes one account in that field of two groups, or passes there an
+/// account the context itself writes, before any group is bound.
+///
+/// The derive also writes `BerthKeys`, one address per field, which the
+/// context's keys struct asks for when an instruction is built.
+#[proc_macro_derive(AccountGroup, attributes(account))]
+pub fn derive_account_group(input: TokenStream) -> TokenStream {
+    group::expand(input.into())
         .unwrap_or_else(|e| e.to_compile_error())
         .into()
 }

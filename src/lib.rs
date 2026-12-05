@@ -164,13 +164,14 @@ pub mod account {
         SegmentedAccount, SignerAccount, ValidateAccount,
     };
     pub use hopper_runtime::{
-        Account, AccountChoice, AccountView, ChoiceArm, ChoiceKey, CompactDynamicLayout,
-        CompactLayout, ExplainExternal, ExternalAccount, ExternalBytes, ExternalChecked,
-        ExternalExplainSink, ExternalLens, ExternalLensValue, ExternalOverlay, ExternalProof,
-        ExternalResolve, ExternalZeroCopy, HopperSigner as Signer, InitAccount, Interface,
-        InterfaceAccount, InterfaceAccountLayout, InterfaceAccountResolve, InterfaceSpec, OneOf,
-        Program, ProgramId, State, StateMut, SystemAccount, SystemId, Token2022Id, TokenId,
-        TokenPrograms, UncheckedAccount, COMPACT_BODY_OFFSET,
+        Account, AccountChoice, AccountGroup, AccountView, ChoiceArm, ChoiceKey,
+        CompactDynamicLayout, CompactLayout, ExplainExternal, ExternalAccount, ExternalBytes,
+        ExternalChecked, ExternalExplainSink, ExternalLens, ExternalLensValue, ExternalOverlay,
+        ExternalProof, ExternalResolve, ExternalZeroCopy, GroupKeys, HopperSigner as Signer,
+        InTurn, InitAccount, Interface, InterfaceAccount, InterfaceAccountLayout,
+        InterfaceAccountResolve, InterfaceSpec, OneOf, Program, ProgramId, Rest, RestKeys, State,
+        StateMut, SystemAccount, SystemId, Token2022Id, TokenId, TokenPrograms, UncheckedAccount,
+        COMPACT_BODY_OFFSET,
     };
 
     /// Anchor-style spelling for the System Program marker.
@@ -1217,8 +1218,8 @@ pub use hopper_macros_proc::{
     account, accounts, args, canonical_pda, constant, context, crank, declare_program, dynamic,
     dynamic_account, error as error_code, event, hopper_args, hopper_constant, hopper_context,
     hopper_crank, hopper_dynamic, hopper_dynamic_account, hopper_event, hopper_migrate, hopper_pod,
-    hopper_state, hopper_unit_enum, migrate, pod, state, unit_enum, Accounts, HopperInitSpace,
-    OneOf,
+    hopper_state, hopper_unit_enum, migrate, pod, state, unit_enum, AccountGroup, Accounts,
+    HopperInitSpace, OneOf,
 };
 
 /// Generate a Hopper program's instruction dispatcher from its annotated handlers.
@@ -1245,6 +1246,7 @@ pub mod __runtime {
     pub use hopper_runtime::__hopper_named_value;
     pub use hopper_runtime::__hopper_note;
     pub use hopper_runtime::choice;
+    pub use hopper_runtime::group;
     pub use hopper_runtime::ix;
     pub use hopper_runtime::layout;
     pub use hopper_runtime::layout::AccountFields;

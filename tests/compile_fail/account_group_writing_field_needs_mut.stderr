@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: `Title.book` takes its account for writing: declare the field `#[account(mut)]`
+  --> tests/compile_fail/account_group_writing_field_needs_mut.rs:14:10
+   |
+14 | #[derive(AccountGroup)]
+   |          ^^^^^^^^^^^^ evaluation of `<Title<'info> as hopper::prelude::AccountGroup<'info>>::bind_group::_` failed here

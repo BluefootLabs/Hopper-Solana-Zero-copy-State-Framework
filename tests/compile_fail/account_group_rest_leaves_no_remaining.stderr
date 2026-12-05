@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: `pay` declares remaining accounts, and its context has a `Rest<..>` or `InTurn<..>` field, which takes every account after the context's own. Drop `#[remaining_accounts]`, or take a fixed number of groups as an array
+  --> tests/compile_fail/account_group_rest_leaves_no_remaining.rs:18:1
+   |
+18 | #[program(entrypoint = false)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `press::_` failed here
