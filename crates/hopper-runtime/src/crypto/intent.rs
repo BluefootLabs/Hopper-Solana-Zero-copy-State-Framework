@@ -225,6 +225,85 @@ pub fn verify_and_consume_borrowed_intent(
     Ok(())
 }
 
+/// A signature required by a trusted authority policy.
+///
+/// The key and size bounds come from validated authority state or program
+/// constants, not the submitted proof. A scheme identifies the algorithm,
+/// parameter set and message mode in the application's backend registry.
+/// Exact-size schemes set both bounds to the same value. Epochs must
+/// advance when any required key, scheme or parameter changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RequiredSignature<'a> {
+    pub scheme: u16,
+    pub public_key: &'a [u8],
+    pub min_signature_len: u32,
+    pub max_signature_len: u32,
+}
+
+/// Check a complete ordered set of signatures over the original message.
+///
+/// Every required signature must verify. The backend receives the key
+/// selected by the trusted policy, never a key selected by the proof.
+/// Validate the entire proof shape before spending compute on any signature.
+/// No algorithm is implicitly supported: the backend must reject unknown
+/// schemes and enforce the standard's key, signature and message encoding.
+#[inline]
+pub fn verify_required_signatures(
+    requirements: &[RequiredSignature<'_>],
+    signatures: &[&[u8]],
+    message: &[u8],
+    mut verify: impl FnMut(u16, &[u8], &[u8], &[u8]) -> ProgramResult,
+) -> ProgramResult {
+    if requirements.is_empty() || requirements.len() != signatures.len() {
+        return Err(ProgramError::InvalidArgument);
+    }
+    for (requirement, signature) in requirements.iter().zip(signatures) {
+        if requirement.scheme == 0
+            || requirement.public_key.is_empty()
+            || requirement.min_signature_len == 0
+            || requirement.min_signature_len > requirement.max_signature_len
+        {
+            return Err(ProgramError::InvalidArgument);
+        }
+        let len = u32::try_from(signature.len())
+            .map_err(|_| ProgramError::InvalidInstructionData)?;
+        if len < requirement.min_signature_len || len > requirement.max_signature_len {
+            return Err(ProgramError::InvalidInstructionData);
+        }
+    }
+    for (requirement, signature) in requirements.iter().zip(signatures) {
+        verify(requirement.scheme, requirement.public_key, message, signature)?;
+    }
+    Ok(())
+}
+
+/// Verify and consume a borrowed intent under a complete signature policy.
+///
+/// The caller must derive `domain.suite`, `domain.key_epoch` and the
+/// ordered requirements from the same trusted policy. In particular,
+/// an unsigned request may not choose a classical-only policy in place of
+/// a hybrid one. Each signature may be borrowed from instruction data or
+/// a proof account. Nonce consumption happens only after all verifications
+/// succeed. The other requirements of `verify_and_consume_borrowed_intent`
+/// apply here, including a runtime slot and rollback on action failure.
+#[inline]
+pub fn verify_and_consume_required_intent(
+    domain: &IntentDomain<'_>,
+    window: IntentWindow,
+    action: &InstructionView<'_, '_, '_, '_>,
+    current_slot: u64,
+    next_nonce: &mut [u8; 8],
+    message: &[u8],
+    requirements: &[RequiredSignature<'_>],
+    signatures: &[&[u8]],
+    verify: impl FnMut(u16, &[u8], &[u8], &[u8]) -> ProgramResult,
+) -> ProgramResult {
+    verify_and_consume_borrowed_intent(
+        domain, window, action, current_slot, next_nonce, message,
+        |_, message| verify_required_signatures(requirements, signatures, message, verify),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -431,6 +510,103 @@ mod tests {
             check_intent_message(&bad, WINDOW, &action, message),
             Err(ProgramError::InvalidArgument)
         );
+    }
+
+    const CLASSICAL: RequiredSignature<'static> = RequiredSignature {
+        scheme: 1,
+        public_key: &[1; 32],
+        min_signature_len: 64,
+        max_signature_len: 64,
+    };
+    const QUANTUM: RequiredSignature<'static> = RequiredSignature {
+        scheme: 2,
+        public_key: &[2; 1312],
+        min_signature_len: 2420,
+        max_signature_len: 2420,
+    };
+
+    #[test]
+    fn malformed_signature_sets_are_refused_before_any_backend_work() {
+        let classical = [3; 64];
+        let quantum = [4; 2420];
+        let requirements = [CLASSICAL, QUANTUM];
+        for signatures in [
+            &[][..],
+            &[&classical[..]][..],
+            &[&classical[..], &quantum[..2419]][..],
+            &[&quantum[..], &classical[..]][..],
+            &[&classical[..], &quantum[..], &classical[..]][..],
+        ] {
+            assert!(verify_required_signatures(
+                &requirements, signatures, b"message",
+                |_, _, _, _| panic!("malformed proof reached backend"),
+            ).is_err());
+        }
+        for requirement in [
+            RequiredSignature { scheme: 0, ..CLASSICAL },
+            RequiredSignature { public_key: &[], ..CLASSICAL },
+            RequiredSignature { min_signature_len: 0, ..CLASSICAL },
+            RequiredSignature { min_signature_len: 65, ..CLASSICAL },
+        ] {
+            assert_eq!(
+                verify_required_signatures(
+                    &[requirement], &[&classical], b"message",
+                    |_, _, _, _| panic!("invalid policy reached backend"),
+                ),
+                Err(ProgramError::InvalidArgument)
+            );
+        }
+        assert!(verify_required_signatures(
+            &[], &[], b"message", |_, _, _, _| panic!("empty policy reached backend"),
+        ).is_err());
+    }
+
+    #[test]
+    fn hybrid_policy_requires_every_signature_and_consumes_one_nonce() {
+        let classical = [3; 64];
+        let quantum = [4; 2420];
+        let requirements = [CLASSICAL, QUANTUM];
+        let signatures = [&classical[..], &quantum[..]];
+        let mut scratch = [0u8; 256];
+        let message = encode_intent(&DOMAIN, WINDOW, &action(), &mut scratch).unwrap();
+        let mut nonce = WINDOW.nonce.to_le_bytes();
+
+        for rejected in [1, 2] {
+            let mut seen = 0;
+            assert_eq!(
+                verify_and_consume_required_intent(
+                    &DOMAIN, WINDOW, &action(), 18, &mut nonce, message,
+                    &requirements, &signatures,
+                    |scheme, key, bytes, signature| {
+                        seen += 1;
+                        assert_eq!(bytes.as_ptr(), message.as_ptr());
+                        let index = usize::from(scheme - 1);
+                        assert_eq!(key, requirements[index].public_key);
+                        assert_eq!(signature.as_ptr(), signatures[index].as_ptr());
+                        if scheme == rejected {
+                            return Err(ProgramError::MissingRequiredSignature);
+                        }
+                        Ok(())
+                    },
+                ),
+                Err(ProgramError::MissingRequiredSignature)
+            );
+            assert_eq!(seen, rejected);
+            assert_eq!(nonce, WINDOW.nonce.to_le_bytes());
+        }
+
+        let mut seen = 0;
+        verify_and_consume_required_intent(
+            &DOMAIN, WINDOW, &action(), 18, &mut nonce, message,
+            &requirements, &signatures,
+            |scheme, _, _, _| {
+                seen += 1;
+                assert_eq!(scheme, seen);
+                Ok(())
+            },
+        ).unwrap();
+        assert_eq!(seen, 2);
+        assert_eq!(nonce, 14u64.to_le_bytes());
     }
 
     #[test]
