@@ -205,6 +205,14 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
     let data_len = crate::clientgen::instruction_data_size(ix);
 
     writeln!(f, "const {}Disc byte = {}", pascal, ix.tag)?;
+    if let Some(rest) = ix.args.iter().find(|arg| arg.encoding == ArgEncoding::Rest) {
+        writeln!(
+            f,
+            "// {}DataLen is the length before {}, which adds the bytes it carries.",
+            pascal,
+            pascal_case(rest.name)
+        )?;
+    }
     writeln!(f, "const {}DataLen = {}", pascal, data_len)?;
     writeln!(f)?;
 
@@ -233,6 +241,11 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
                 }
                 ArgEncoding::BoundedVec { element_size, .. } => {
                     writeln!(f, "\t{} [][{}]byte", pascal_case(arg.name), element_size)?;
+                    continue;
+                }
+                // The rest of the data, as many bytes as there are.
+                ArgEncoding::Rest => {
+                    writeln!(f, "\t{} []byte", pascal_case(arg.name))?;
                     continue;
                 }
                 ArgEncoding::Fixed => {}
@@ -507,9 +520,10 @@ fn write_fixed_arg(
     writeln!(f, "\t}}")
 }
 
-/// The data of an instruction that carries a string or a vector. The bounds
-/// are checked first, the slice is sized from the arguments, and `at` is the
-/// rest of it after the arguments already written.
+/// The data of an instruction that carries a string, a vector or the rest of
+/// the data as bytes. The bounds are checked first, the slice is sized from
+/// the arguments, and `at` is the rest of it after the arguments already
+/// written.
 fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fmt::Result {
     // The bytes that are there whatever the arguments hold: the
     // discriminator, the fixed arguments and each two-byte count.
@@ -547,6 +561,8 @@ fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) ->
                     sized.push_str(&format!(" + len(args.{field})*{element_size}"));
                 }
             }
+            // No count and no bound: the bytes themselves.
+            ArgEncoding::Rest => sized.push_str(&format!(" + len(args.{field})")),
         }
     }
     writeln!(f, "\tdata := make([]byte, {fixed}{sized})")?;
@@ -584,6 +600,10 @@ fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) ->
                     writeln!(f, "\t}}")?;
                     format!("2+len(args.{field})*{element_size}")
                 }
+            }
+            ArgEncoding::Rest => {
+                writeln!(f, "\tcopy(at, args.{field})")?;
+                format!("len(args.{field})")
             }
         };
         if index != last {
@@ -806,6 +826,43 @@ mod tests {
             "{out}"
         );
         assert!(!out.contains("require the Rust"), "{out}");
+    }
+
+    /// A trailing `&[u8]` is the rest of the data: a byte slice of any
+    /// length, copied in with no count before it.
+    #[test]
+    fn the_rest_of_the_data_is_appended() {
+        let mut m = manifest();
+        m.instructions = &crate::clientgen::REST_INSTRUCTIONS;
+        let out = GoClientGen(&m).to_string();
+        assert!(
+            out.contains("type NoteArgs struct {\n\tRest []byte\n}\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "// NoteDataLen is the length before Rest, which adds the bytes it carries.\n\
+                 const NoteDataLen = 1\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "\tdata := make([]byte, 1 + len(args.Rest))\n\tdata[0] = 3\n\
+                 \tat := data[1:]\n\tcopy(at, args.Rest)\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("\tdata := make([]byte, 11 + len(args.Name) + len(args.Memo))\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("\tat = at[2+len(args.Name):]\n\tcopy(at, args.Memo)\n"),
+            "{out}"
+        );
+        // The old output: a fixed argument of no bytes.
+        assert!(!out.contains("[0]byte"), "{out}");
     }
 
     /// Hopper's wire integers and addresses are typed, not byte arrays.

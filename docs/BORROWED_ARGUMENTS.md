@@ -84,8 +84,9 @@ needs neither `Clone` nor `Copy`. Scalar parameters continue to decode by value.
 
 Several borrowed layouts and scalars can follow one another in wire order.
 An explicit final `tail: &[u8]` consumes the remaining bytes, which the handler
-must bound and interpret. Without that tail, the dispatcher refuses extra
-bytes. `#[args(tail)]` controls the manual tail helpers; a generated handler's
+must bound and interpret. It has to be the last argument: one with an
+argument after it does not compile. Without that tail, the dispatcher refuses
+extra bytes. `#[args(tail)]` controls the manual tail helpers; a generated handler's
 parameter list determines its own payload shape.
 
 Typed-handler manifests record the borrowed layout's fixed wire size, including

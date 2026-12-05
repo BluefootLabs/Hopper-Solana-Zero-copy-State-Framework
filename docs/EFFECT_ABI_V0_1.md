@@ -71,9 +71,10 @@ file format. The effect-bearing subset is:
 ```
 
 `mutationComplete` and `lamportAccounts` are emitted only for a complete
-lamport declaration. Argument `encoding` is `fixed`, `boundedString`, or
-`boundedVec`; bounded encodings also carry `maxLen`, and bounded vectors carry
-`elementSize`.
+lamport declaration. Argument `encoding` is `fixed`, `boundedString`,
+`boundedVec` or `rest`; bounded encodings also carry `maxLen`, and bounded
+vectors carry `elementSize`. `rest` is a handler's trailing `&[u8]`: every
+byte left in the instruction data, with no count and a `size` of 0.
 
 The carrier does not yet contain an explicit Effect ABI format-version field.
 The v0.1 label names this specification; the reference parser structurally
@@ -159,6 +160,8 @@ can safely locate a later selector. A bounded vector's `elementSize` is a
 maximum, not necessarily an exact element stride. Therefore v0.1 fails closed
 when it must skip a bounded vector to locate a later selector. Arguments after
 the final selector do not affect effect resolution and need not be skipped.
+A `rest` argument is always the last one and is never a selector: its bytes
+have no fixed meaning to locate a cell with.
 
 ## Lamport authorization
 

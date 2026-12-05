@@ -704,7 +704,13 @@ fn write_instruction_builder(
         "pub const {upper}_DISCRIMINATOR: &[u8] = &{:?};",
         ix.discriminator
     )?;
-    if dynamic {
+    if let Some(rest) = ix.args.iter().find(|arg| arg.encoding == ArgEncoding::Rest) {
+        writeln!(
+            f,
+            "/// Encoded byte length before `{}`, which adds the bytes it carries.",
+            snake_case(rest.name)
+        )?;
+    } else if dynamic {
         writeln!(
             f,
             "/// Maximum encoded byte length; actual batches may be shorter."
@@ -740,6 +746,8 @@ fn write_instruction_builder(
                     ArgEncoding::BoundedVec { element_size, .. } =>
                         format!("Vec<[u8; {}]>", element_size),
                     ArgEncoding::BoundedString { .. } => "String".into(),
+                    // The rest of the data, as many bytes as there are.
+                    ArgEncoding::Rest => "Vec<u8>".into(),
                 }
             )?;
         }
@@ -1088,7 +1096,7 @@ fn write_dynamic_instruction_data_codec(
     let upper = upper_snake_case(ix.name);
     writeln!(
         f,
-        "/// Encode bounded arguments; refuse excessive counts or byte lengths."
+        "/// Encode arguments of a length the caller chooses; refuse a count or byte length past its bound."
     )?;
     writeln!(
         f,
@@ -1097,7 +1105,7 @@ fn write_dynamic_instruction_data_codec(
     // Validate capacities before allocating or copying any payload.
     for arg in ix.args {
         let max = match arg.encoding {
-            ArgEncoding::Fixed => continue,
+            ArgEncoding::Fixed | ArgEncoding::Rest => continue,
             ArgEncoding::BoundedVec { max_len, .. } | ArgEncoding::BoundedString { max_len } => {
                 max_len
             }
@@ -1132,6 +1140,10 @@ fn write_dynamic_instruction_data_codec(
                 )?;
                 writeln!(f, "    data.extend_from_slice(args.{name}.as_bytes());")?;
             }
+            // No count before it: the bytes run to the end of the data.
+            ArgEncoding::Rest => {
+                writeln!(f, "    data.extend_from_slice(&args.{name});")?;
+            }
         }
     }
     writeln!(f, "    Ok(data)\n}}\n")?;
@@ -1156,6 +1168,12 @@ fn write_dynamic_instruction_data_codec(
                 writeln!(f, "        offset = end;")?;
                 write_fixed_arg_decode(f, arg, 0)?;
             }
+            // Everything from here to the end, whatever its length.
+            ArgEncoding::Rest => {
+                writeln!(f, "        let bytes = data.get(offset..).ok_or(ClientError::BufferTooSmall {{ need: offset, got: data.len() }})?;")?;
+                writeln!(f, "        offset = data.len();")?;
+                writeln!(f, "        bytes.to_vec()")?;
+            }
             encoding => {
                 let (max, stride) = match encoding {
                     ArgEncoding::BoundedVec {
@@ -1163,7 +1181,7 @@ fn write_dynamic_instruction_data_codec(
                         element_size,
                     } => (max_len, element_size),
                     ArgEncoding::BoundedString { max_len } => (max_len, 1),
-                    ArgEncoding::Fixed => unreachable!(),
+                    ArgEncoding::Fixed | ArgEncoding::Rest => unreachable!(),
                 };
                 writeln!(f, "        let prefix_end = offset.checked_add(2).ok_or(ClientError::InvalidInstructionData)?;")?;
                 writeln!(f, "        let prefix = data.get(offset..prefix_end).ok_or(ClientError::BufferTooSmall {{ need: prefix_end, got: data.len() }})?;")?;
@@ -1464,6 +1482,49 @@ mod tests {
         PolicyDescriptor,
     };
     use alloc::string::ToString;
+
+    /// A trailing `&[u8]` is the rest of the data: a `Vec<u8>` of any
+    /// length, appended with no count, and decoded as everything that is
+    /// left.
+    #[test]
+    fn the_rest_of_the_data_is_appended() {
+        let mut m = test_manifest();
+        m.instructions = &crate::clientgen::REST_INSTRUCTIONS;
+        let out = RsClientGen(&m).to_string();
+        assert!(
+            out.contains("pub struct NoteArgs {\n    pub rest: Vec<u8>,\n}\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "/// Encoded byte length before `rest`, which adds the bytes it carries.\n\
+                 pub const NOTE_DATA_LEN: usize = 1;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    data.extend_from_slice(NOTE_DISCRIMINATOR);\n    \
+                 data.extend_from_slice(&args.rest);\n    Ok(data)\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "        let bytes = data.get(offset..).ok_or(ClientError::BufferTooSmall { need: offset, got: data.len() })?;\n        \
+                 offset = data.len();\n        bytes.to_vec()\n"
+            ),
+            "{out}"
+        );
+        // The string before it is still bounded, the bytes are not.
+        assert!(
+            out.contains("    if args.name.len() > 12 { return Err(ClientError::InvalidInstructionData); }\n"),
+            "{out}"
+        );
+        assert!(!out.contains("args.memo.len() >"), "{out}");
+        // The old output: a fixed argument of no bytes.
+        assert!(!out.contains("[u8; 0]"), "{out}");
+    }
 
     /// An optional argument is an `Option` in the generated arguments and
     /// takes the same bytes either way: the tag, then the value or zeros.

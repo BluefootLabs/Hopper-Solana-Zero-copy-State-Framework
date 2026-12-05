@@ -205,6 +205,9 @@ const fn feed_instruction(
                 state = field_u8(state, b"arg.encoding", 2);
                 state = field_u16(state, b"arg.max_len", max_len);
             }
+            ArgEncoding::Rest => {
+                state = field_u8(state, b"arg.encoding", 3);
+            }
         }
         i += 1;
     }

@@ -48,6 +48,22 @@ under an `int` annotation. An optional argument is typed in every client:
 `Option<T>` in Rust, `T?` in Kotlin and a pointer that may be nil in Go and
 C, where it was the raw tag and value bytes.
 
+A handler's trailing `&[u8]` is `"encoding": "rest"` in the manifest. It was
+`"encoding": "fixed"` with a size of 0, and no generated client could send
+bytes in it. Each client takes bytes now: `Uint8Array`, `bytes`, `Vec<u8>`,
+`ByteArray`, `[]byte`, and a pointer with `<name>_len` in C. `hopper compile`
+reads an older manifest's zero-size `&[u8]` as `rest`. Code that matches on
+`hopper_schema::ArgEncoding` needs an arm for `Rest`, and a reader of the
+JSON needs the new value. The release binding and the mutation-contract
+commitment of a program with such an argument change with that row. A
+`&[u8]` that is not the handler's last argument is a compile error: the
+slice takes every byte, so an argument after it never decoded.
+
+`hopper_sdk::builder::InstructionBuilder` writes the whole discriminator. It
+wrote the first byte. It takes a string or a vector shorter than its bound,
+where it wanted the largest size exactly, and it reports a count that does
+not match its bytes as `BuildError::ArgEncodingMismatch`.
+
 ## Runtime behavior
 
 Runtime hashes share the native boundary and its 20,000-slice ABI limit. This is

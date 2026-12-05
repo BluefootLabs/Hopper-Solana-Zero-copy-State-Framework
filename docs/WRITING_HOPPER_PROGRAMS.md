@@ -671,12 +671,17 @@ up exactly. A byte left over is `InvalidInstructionData`.
 | `&str`, `BoundedStr<'_, N>` | a little-endian `u16` byte count, then UTF-8, borrowed |
 | `Option<T>` | one tag byte, then `T` |
 | `BoundedSlice<'_, T, N>` | a bounded run of elements, borrowed ([borrowed slices](BORROWED_SLICES.md)) |
-| `&[u8]` | every byte that is left |
+| `&[u8]`, as the last argument | every byte that is left, with no count |
 
 A string is borrowed from the instruction data. Nothing is copied and
 nothing allocates. Text that is not UTF-8 and a count that runs past the
 data are refused before the handler runs. Take `BoundedStr<'_, N>` when the
 account has room for `N` bytes: a longer string never reaches your code.
+
+`&[u8]` takes everything that is left, so it has to come last. A handler
+with an argument after it does not compile. The manifest publishes it as
+`rest`, and [every generated client](CLIENT_GENERATION.md#the-same-argument-in-every-client)
+takes bytes for it.
 
 ```rust
 #[instruction(1)]

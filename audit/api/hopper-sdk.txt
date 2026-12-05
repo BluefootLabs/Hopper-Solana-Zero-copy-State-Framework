@@ -20,6 +20,7 @@ hopper_sdk::SdkError::Reader(hopper_sdk::ReaderError)
 hopper_sdk::SdkError::Receipt(hopper_sdk::ReceiptError)
 hopper_sdk::builder::BuildError::AccountCountMismatch { expected: usize, got: usize }
 hopper_sdk::builder::BuildError::ArgCountMismatch { expected: usize, got: usize }
+hopper_sdk::builder::BuildError::ArgEncodingMismatch { index: usize }
 hopper_sdk::builder::BuildError::ArgSizeMismatch { index: usize, expected: u16, got: usize }
 hopper_sdk::builder::BuildError::UnknownInstruction
 hopper_sdk::diff::DiffError::BufferTooShort

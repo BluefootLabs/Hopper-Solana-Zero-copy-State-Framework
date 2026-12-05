@@ -140,6 +140,9 @@ pub enum ArgEncodingContract {
     BoundedVec,
     /// A little-endian `u16` byte count followed by UTF-8 bytes.
     BoundedString,
+    /// Every byte left in the instruction data, with no count before it.
+    /// Always the last argument.
+    Rest,
 }
 
 /// Instruction-argument metadata needed to decode parametric selectors from
@@ -519,6 +522,45 @@ mod tests {
         assert_eq!(claim.parametric.len(), 1);
         assert_eq!(claim.parametric[0].argument_name, "slot");
         assert_eq!(claim.parametric[0].envelope_end(), Some(120));
+    }
+
+    /// A handler's trailing `&[u8]` is published as `rest`. The manifest
+    /// has to load with it, and the commitment tells it from a fixed
+    /// argument of no bytes.
+    #[test]
+    fn parses_a_rest_argument_and_commits_to_it() {
+        let json = |encoding: &str| {
+            format!(
+                r#"{{
+            "name": "p",
+            "version": "1.0.0",
+            "instructions": [{{
+                "name": "attach",
+                "tag": 3,
+                "args": [
+                    {{ "name": "nonce", "type": "u16", "size": 2, "encoding": "fixed" }},
+                    {{ "name": "body", "type": "&[u8]", "size": 0, "encoding": "{encoding}" }}
+                ],
+                "accounts": [
+                    {{ "name": "authority", "writable": false, "signer": true }}
+                ],
+                "strictWrites": true,
+                "writeRanges": []
+            }}]
+        }}"#
+            )
+        };
+        let rest = MutationManifest::from_json(&json("rest")).unwrap();
+        let attach = rest.instruction("attach").unwrap();
+        assert_eq!(attach.args[1].encoding, ArgEncodingContract::Rest);
+        assert_eq!(attach.args[1].size, 0);
+        // Nothing here selects a cell, so the payload resolves whatever
+        // number of bytes follows the fixed argument.
+        assert!(attach.resolve_effects(&[1, 2]).is_ok());
+        assert!(attach.resolve_effects(&[1, 2, 9, 0, 255]).is_ok());
+
+        let fixed = MutationManifest::from_json(&json("fixed")).unwrap();
+        assert_ne!(rest.commitment(), fixed.commitment());
     }
 
     #[test]

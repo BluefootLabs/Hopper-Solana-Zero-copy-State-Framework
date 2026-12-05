@@ -430,7 +430,11 @@ impl<'a, const N: usize> DecodeInstructionArg<'a> for &'a [u8; N] {
     }
 }
 
+/// The rest of the instruction data, with no length before it. The manifest
+/// says so, which is how a generated client knows to append the bytes it is
+/// given and not to refuse anything longer than nothing.
 impl<'a> DecodeInstructionArg<'a> for &'a [u8] {
+    const ENCODING: hopper_schema::ArgEncoding = hopper_schema::ArgEncoding::Rest;
     #[inline(always)]
     fn decode(decoder: &mut Decoder<'a>) -> Result<Self, ProgramError> {
         Ok(decoder.take_remaining())
@@ -1294,6 +1298,16 @@ mod tests {
         assert_eq!(
             exact_args_len(&[fixed_arg_len::<u64>(), fixed_arg_len::<&[u8]>()]),
             None
+        );
+        // The byte slice publishes what it is: everything that is left.
+        assert_eq!(
+            <&[u8] as DecodeInstructionArg>::ENCODING,
+            hopper_schema::ArgEncoding::Rest
+        );
+        assert_eq!(<&[u8] as DecodeInstructionArg>::WIRE_SIZE, 0);
+        assert_eq!(
+            <&[u8; 12] as DecodeInstructionArg>::ENCODING,
+            hopper_schema::ArgEncoding::Fixed
         );
 
         // What the one test compares with is what the decoder consumes.

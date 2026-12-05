@@ -54,6 +54,7 @@ impl InstructionContract {
                 ArgEncodingContract::Fixed => 0,
                 ArgEncodingContract::BoundedVec => 1,
                 ArgEncodingContract::BoundedString => 2,
+                ArgEncodingContract::Rest => 3,
             });
             encode_optional_u16(out, arg.max_len);
             encode_optional_u16(out, arg.element_size);

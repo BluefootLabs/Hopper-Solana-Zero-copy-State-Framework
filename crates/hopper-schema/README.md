@@ -21,7 +21,7 @@ With a contract rooted at the consumer, `linkAccountFacts` uses the final unsign
 
 For a decision with two inputs, the SDK accepts a tree such as `[publish, [reviewA, memo], [reviewB, memo]]`. Both references can point to the same memo instruction in the draft. The contract specifies the expected input count and signed index fields at each step. [Wallet example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#require-two-independent-reviews)
 
-In the unreleased 0.6 workspace, instruction builders use the complete one- to eight-byte discriminator from the manifest. This lets two handlers share a first byte and still produce distinct messages. Rust checks the full prefix when decoding. Every generated client writes strings, vectors and optional values after that prefix: TypeScript, Python, Rust, Kotlin, Go and C. [Generator and wire checks](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/scripts/test-borrowed-slice-clients.py)
+In the unreleased 0.6 workspace, instruction builders use the complete one- to eight-byte discriminator from the manifest. This lets two handlers share a first byte and still produce distinct messages. Rust checks the full prefix when decoding. Every generated client writes strings, vectors, optional values and a trailing byte slice after that prefix: TypeScript, Python, Rust, Kotlin, Go and C. [Generator and wire checks](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/scripts/test-borrowed-slice-clients.py)
 
 `no_std`. Manifest types do not require `std`; client generators use `alloc`
 for their output buffers and strings.

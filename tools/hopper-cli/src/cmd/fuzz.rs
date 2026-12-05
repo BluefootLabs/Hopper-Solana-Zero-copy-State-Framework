@@ -968,6 +968,9 @@ fn build_plan(manifest: &ProgramManifest) -> ManifestFuzzPlan {
                     }
                     wire_offset += arg.size as u64;
                 }
+                // The rest of the data: any length decodes, so there is no
+                // boundary to probe and nothing after it to offset.
+                ArgEncoding::Rest => {}
             }
         }
 
@@ -1513,6 +1516,7 @@ fn fuzz_contract_digest(manifest: &ProgramManifest) -> [u8; 32] {
                     hash_u8(&mut hasher, 2);
                     hash_u16(&mut hasher, max_len);
                 }
+                ArgEncoding::Rest => hash_u8(&mut hasher, 3),
             }
         }
 

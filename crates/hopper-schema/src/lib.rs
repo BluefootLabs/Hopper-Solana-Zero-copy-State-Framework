@@ -2274,7 +2274,8 @@ pub struct ArgDescriptor {
     ///
     /// Fixed-width arguments always consume exactly this many bytes. Bounded
     /// arguments publish their maximum so clients can validate input without
-    /// having to resolve the Rust const expression in `canonical_type`.
+    /// having to resolve the Rust const expression in `canonical_type`. An
+    /// [`ArgEncoding::Rest`] argument has no maximum and publishes 0.
     pub size: u16,
     /// Wire encoding shape. This disambiguates a zero-sized fixed value from a
     /// bounded/variable value and gives generators the resolved const-generic
@@ -2299,15 +2300,23 @@ pub enum ArgEncoding {
         /// Maximum UTF-8 byte length accepted on chain.
         max_len: u16,
     },
+    /// Every byte left in the instruction data, with no count before it: a
+    /// handler's `&[u8]` argument. It is always the last argument, and
+    /// [`ArgDescriptor::size`] is 0 because the transaction is its only
+    /// bound.
+    Rest,
 }
 
 impl ArgDescriptor {
-    /// Exact size for fixed values, or `None` for bounded values.
+    /// Exact size for fixed values, or `None` for a value whose length the
+    /// caller chooses.
     #[inline]
     pub const fn fixed_size(&self) -> Option<u16> {
         match self.encoding {
             ArgEncoding::Fixed => Some(self.size),
-            ArgEncoding::BoundedVec { .. } | ArgEncoding::BoundedString { .. } => None,
+            ArgEncoding::BoundedVec { .. }
+            | ArgEncoding::BoundedString { .. }
+            | ArgEncoding::Rest => None,
         }
     }
 }

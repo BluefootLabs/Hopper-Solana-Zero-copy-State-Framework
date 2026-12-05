@@ -13,6 +13,7 @@ grillo_manifest::AddressConstraintV2::ProgramId
 grillo_manifest::ArgEncodingContract::BoundedString
 grillo_manifest::ArgEncodingContract::BoundedVec
 grillo_manifest::ArgEncodingContract::Fixed
+grillo_manifest::ArgEncodingContract::Rest
 grillo_manifest::CpiPolicyV2::Declared { complete: bool, calls: alloc::vec::Vec<grillo_manifest::CpiEnvelopeV2> }
 grillo_manifest::CpiPolicyV2::Forbidden
 grillo_manifest::DeploymentBindingV2::ExactArtifact { executable_digest: [u8; 32] }

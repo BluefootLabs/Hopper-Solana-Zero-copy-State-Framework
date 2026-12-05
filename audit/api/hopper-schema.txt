@@ -19,6 +19,7 @@ hopper_schema::AccountResolverKind::Sysvar
 hopper_schema::ArgEncoding::BoundedString { max_len: u16 }
 hopper_schema::ArgEncoding::BoundedVec { max_len: u16, element_size: u16 }
 hopper_schema::ArgEncoding::Fixed
+hopper_schema::ArgEncoding::Rest
 hopper_schema::ArgParseError::TooShort { required: u16, got: u16 }
 hopper_schema::CompatibilityVerdict::AppendSafe
 hopper_schema::CompatibilityVerdict::Identical
