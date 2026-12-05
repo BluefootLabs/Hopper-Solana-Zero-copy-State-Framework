@@ -224,11 +224,19 @@ impl HandlerModifiers {
 /// instruction. It becomes the manifest row's `cu_estimate`, from which
 /// generated clients take the limit a transaction requests. Nothing is
 /// published without it.
+///
+/// `shared_bind` trades compute units for size. Each handler normally gets
+/// its own compiled copy of its context's checks, which the compiler folds
+/// into it. Handlers marked `shared_bind` that take the same context call
+/// one copy between them: about 30 compute units more per call, and the
+/// checks are in the program once for all of them. It suits instructions
+/// that run rarely.
 #[derive(Default, Clone, Copy, Debug)]
 struct InstructionPolicyArgs {
     unsafe_memory: bool,
     skip_token_checks: bool,
     allow_arbitrary_cpi: bool,
+    shared_bind: bool,
     ctx_args: u8,
     /// Whether `ctx_args` was written. Left out, the context takes the
     /// leading arguments it declared: see [`Handler::infers_ctx_args`].
@@ -308,6 +316,19 @@ pub(crate) fn expand_program(
                 method
                     .attrs
                     .retain(|attr| !attr.path().is_ident("instruction"));
+                // A handler has one caller, the dispatch helper written
+                // below. A program built alone is linked with LTO, which
+                // folds the handler into it. A program that builds a
+                // library next to itself (`crate-type = ["cdylib", "lib"]`,
+                // the way to reach the `ix` builders from its own tests)
+                // gets no LTO from cargo, and there a `pub fn` stays a
+                // function of its own: the helper writes the context to the
+                // stack and calls it. `#[inline]` makes the handler local to
+                // its caller in both builds. An inline attribute the author
+                // wrote wins, so `#[inline(never)]` keeps the separate frame.
+                if !method.attrs.iter().any(|a| a.path().is_ident("inline")) {
+                    method.attrs.push(syn::parse_quote!(#[inline]));
+                }
                 handler.fn_name = method.sig.ident.clone();
                 if let Some(form) = form {
                     let ContextBinding::Typed { spec } = &handler.binding else {
@@ -517,9 +538,18 @@ pub(crate) fn expand_program(
     };
     let dispatch_helpers: Vec<(Vec<u8>, Ident, Item)> = handlers
         .iter()
-        .map(|h| {
+        .enumerate()
+        .map(|(index, h)| {
             let helper = format_ident!("__hopper_dispatch_{}", h.fn_name);
-            let invocation = handler_invocation_form(h, key_forms.get(&h.fn_name), tiny);
+            // Each helper asks for its own copy of the context's bind. Site
+            // 0 is a bind called from anywhere else, and the one a handler
+            // marked `shared_bind` asks for.
+            let site = if h.instruction_policy.shared_bind {
+                0
+            } else {
+                index as u32 + 1
+            };
+            let invocation = handler_invocation_form(h, key_forms.get(&h.fn_name), tiny, site);
             // `pub(crate)` so the count-exact entrypoint emitted beside the
             // module (tiny profile) can name the helper directly.
             let item = syn::parse2(quote! {
@@ -2028,6 +2058,13 @@ fn prepare_handler(function: &mut ItemFn, tiny_profile: bool) -> Result<Option<H
     // doesn't have a `bind_with_args` to route to. And K must not
     // exceed the handler's own value-arg count, because we decode one
     // arg per slot and the first K go to the binder.
+    if instruction_policy.shared_bind && matches!(binding, ContextBinding::Raw) {
+        return Err(syn::Error::new_spanned(
+            &function.sig,
+            "`shared_bind` is about the checks of a typed context, and this handler takes \
+             `&mut Context<'_>`, which has none. Remove it, or take `Ctx<MyAccounts>`",
+        ));
+    }
     let ctx_args = instruction_policy.ctx_args as usize;
     if ctx_args > 0 {
         if matches!(binding, ContextBinding::Raw) {
@@ -2156,16 +2193,27 @@ fn handler_return_type(output: &ReturnType) -> Option<Type> {
 
 #[cfg(test)]
 fn handler_invocation(handler: &Handler) -> TokenStream {
-    handler_invocation_form(handler, None, false)
+    handler_invocation_form(handler, None, false, 1)
 }
 
+/// The body of one dispatch helper: decode, bind, call the handler.
+///
+/// `site` numbers the helper within the program. A typed context is bound
+/// through `__hopper_bind_sited::<site>`, which is the context's ordinary
+/// bind compiled once for this helper. A context that one handler uses is
+/// folded into that handler by the compiler either way. A context that two
+/// handlers share used to be one function both called: the helper wrote
+/// the whole context to the stack for it and copied the bound accounts
+/// back out, about 30 compute units a call. With a copy each, both fold.
 fn handler_invocation_form(
     handler: &Handler,
     form: Option<&(Ident, usize)>,
     tiny: bool,
+    site: u32,
 ) -> TokenStream {
     let fn_name = form.map_or(&handler.fn_name, |(name, _)| name);
     let ctx_args = handler.instruction_policy.ctx_args as usize;
+    let site = proc_macro2::Literal::u32_unsuffixed(site);
 
     // A handler declared `-> Result<T, ..>` hands its `Ok` value to the
     // dispatcher, which publishes it as return data after everything else
@@ -2204,7 +2252,7 @@ fn handler_invocation_form(
             ContextBinding::Typed { spec } => {
                 let emit = ok_path_touch_map_emit(spec);
                 quote! {{
-                    #returning #fn_name(#spec::bind(ctx)?)?;
+                    #returning #fn_name(#spec::__hopper_bind_sited::<#site>(ctx)?)?;
                     #emit
                     #finish
                 }}
@@ -2263,16 +2311,17 @@ fn handler_invocation_form(
         // value and keeps the ones it declared. The references are to
         // locals, and the copies it makes fold into the moves below.
         (ContextBinding::Typed { spec }, _) if handler.infers_ctx_args() => (
-            quote! { #spec::__hopper_bind_from(ctx, ( #( &#arg_idents, )* ))? },
+            quote! { #spec::__hopper_bind_from::<_, #site>(ctx, ( #( &#arg_idents, )* ))? },
             ok_path_touch_map_emit(spec),
         ),
-        (ContextBinding::Typed { spec }, 0) => {
-            (quote! { #spec::bind(ctx)? }, ok_path_touch_map_emit(spec))
-        }
+        (ContextBinding::Typed { spec }, 0) => (
+            quote! { #spec::__hopper_bind_sited::<#site>(ctx)? },
+            ok_path_touch_map_emit(spec),
+        ),
         (ContextBinding::Typed { spec }, k) => {
             let binder_args = &arg_idents[..k];
             (
-                quote! { #spec::bind_with_args(ctx, #(#binder_args),*)? },
+                quote! { #spec::__hopper_bind_sited::<#site>(ctx, #(#binder_args),*)? },
                 ok_path_touch_map_emit(spec),
             )
         }
@@ -3001,11 +3050,12 @@ fn extract_instruction_attribute(
                         "unsafe_memory" => policy.unsafe_memory = true,
                         "skip_token_checks" => policy.skip_token_checks = true,
                         "allow_arbitrary_cpi" => policy.allow_arbitrary_cpi = true,
+                        "shared_bind" => policy.shared_bind = true,
                         other => {
                             return Err(syn::Error::new(
                                 path.span(),
                                 format!(
-                                    "unknown instruction policy flag `{other}`; expected `unsafe_memory`, `skip_token_checks`, `allow_arbitrary_cpi`, `ctx_args = K`, or `cu = N`",
+                                    "unknown instruction policy flag `{other}`; expected `unsafe_memory`, `skip_token_checks`, `allow_arbitrary_cpi`, `shared_bind`, `ctx_args = K`, or `cu = N`",
                                 ),
                             ));
                         }
@@ -3021,6 +3071,9 @@ fn extract_instruction_attribute(
                             }
                             "allow_arbitrary_cpi" => {
                                 policy.allow_arbitrary_cpi = expect_bool_lit(&nv.value)?;
+                            }
+                            "shared_bind" => {
+                                policy.shared_bind = expect_bool_lit(&nv.value)?;
                             }
                             // `ctx_args = K`. forward the first K decoded
                             // instruction args to the typed context's
@@ -3062,7 +3115,7 @@ fn extract_instruction_attribute(
                                 return Err(syn::Error::new(
                                     nv.path.span(),
                                     format!(
-                                        "unknown instruction policy lever `{other}`; expected `unsafe_memory`, `skip_token_checks`, `allow_arbitrary_cpi`, `ctx_args`, or `cu`",
+                                        "unknown instruction policy lever `{other}`; expected `unsafe_memory`, `skip_token_checks`, `allow_arbitrary_cpi`, `shared_bind`, `ctx_args`, or `cu`",
                                     ),
                                 ));
                             }
@@ -3281,6 +3334,7 @@ mod ctx_args_tests {
                 unsafe_memory: false,
                 skip_token_checks: false,
                 allow_arbitrary_cpi: false,
+                shared_bind: false,
                 ctx_args: 2,
                 ctx_args_given: true,
                 cu: 0,
@@ -3305,21 +3359,24 @@ mod ctx_args_tests {
             .replace(" ::", "::")
             .replace(":: ", "::");
 
+        // The context's binder is called as this helper's own copy of it.
+        let flat: String = out.split_whitespace().collect();
         assert!(
-            out.contains("Swap::bind_with_args(ctx,__hopper_arg_0,__hopper_arg_1)?"),
-            "missing bind_with_args call: {out}",
+            flat.contains("Swap::__hopper_bind_sited::<1>(ctx,__hopper_arg_0,__hopper_arg_1)?"),
+            "missing the binder call with its arguments: {out}",
         );
         assert!(out.contains("swap("), "handler name should appear: {out}");
         assert!(
             out.contains("__hopper_arg_2"),
             "third arg should reach handler: {out}",
         );
-        // Extra belt-and-suspenders: the legacy bind(ctx)? MUST NOT
+        // Extra belt-and-suspenders: a bind without the arguments MUST NOT
         // appear here. that would silently bypass the args-aware
         // validation path.
         assert!(
-            !out.contains("Swap::bind(ctx)"),
-            "legacy bind(ctx)? should not appear alongside ctx_args: {out}",
+            !flat.contains("Swap::bind(ctx)")
+                && !flat.contains("Swap::__hopper_bind_sited::<1>(ctx)"),
+            "a bind without arguments should not appear alongside ctx_args: {out}",
         );
     }
 
@@ -3353,12 +3410,13 @@ mod ctx_args_tests {
 
         // Nothing says how many arguments the context takes, so it is
         // handed all of them and keeps the ones it declared.
+        let flat: String = out.split_whitespace().collect();
         assert!(
-            out.contains("Deposit::__hopper_bind_from(ctx,(& __hopper_arg_0,))?"),
+            flat.contains("Deposit::__hopper_bind_from::<_,1>(ctx,(&__hopper_arg_0,))?"),
             "the context works the count out: {out}",
         );
         assert!(
-            !out.contains("bind_with_args") && !out.contains("Deposit::bind(ctx)"),
+            !flat.contains("bind_with_args") && !flat.contains("__hopper_bind_sited"),
             "{out}",
         );
 
@@ -3371,7 +3429,11 @@ mod ctx_args_tests {
             ..h
         };
         let out = handler_invocation(&stated).to_string();
-        assert!(out.contains("Deposit :: bind (ctx) ?"), "{out}");
+        let flat: String = out.split_whitespace().collect();
+        assert!(
+            flat.contains("Deposit::__hopper_bind_sited::<1>(ctx)?"),
+            "{out}"
+        );
         assert!(!out.contains("__hopper_bind_from"), "{out}");
     }
 
@@ -3464,6 +3526,7 @@ mod ctx_args_tests {
                 unsafe_memory: false,
                 skip_token_checks: false,
                 allow_arbitrary_cpi: false,
+                shared_bind: false,
                 ctx_args: 2,
                 ctx_args_given: true,
                 cu: 0,
@@ -3560,6 +3623,145 @@ mod dispatch_table_tests {
             .replace(":: ", "::")
             .replace(" .", ".")
             .replace(". ", ".")
+    }
+
+    /// A handler folds into the dispatch helper that calls it, with LTO or
+    /// without. The author's own inline attribute is kept as written.
+    #[test]
+    fn a_handler_is_marked_inline_unless_its_author_said_otherwise() {
+        fn compact(out: &str) -> String {
+            out.chars().filter(|c| !c.is_whitespace()).collect()
+        }
+        for profile in [quote!(), quote!(profile = "tiny")] {
+            let out = compact(&expand_normalized(
+                profile,
+                quote! {
+                    mod vault {
+                        #[instruction(0)]
+                        pub fn deposit(ctx: Ctx<Deposit>) -> ProgramResult { Ok(()) }
+                        #[instruction(1)]
+                        #[inline(never)]
+                        pub fn sweep(ctx: Ctx<Sweep>) -> ProgramResult { Ok(()) }
+                        #[instruction(2)]
+                        #[inline(always)]
+                        pub fn tick(ctx: &mut Context<'_>) -> ProgramResult { Ok(()) }
+                        fn helper() {}
+                    }
+                },
+            ));
+            assert!(out.contains("#[inline]pubfndeposit("), "{out}");
+            assert!(out.contains("#[inline(never)]pubfnsweep("), "{out}");
+            assert!(!out.contains("#[inline]pubfnsweep("), "{out}");
+            assert!(out.contains("#[inline(always)]pubfntick("), "{out}");
+            // A function that is no handler is left alone.
+            assert!(out.contains("fnhelper(){}"), "{out}");
+            assert!(!out.contains("#[inline]fnhelper"), "{out}");
+        }
+    }
+
+    /// Every dispatch helper binds through its own copy of the context's
+    /// bind, numbered from one. Two handlers that share a context therefore
+    /// name two functions, and each has the one caller that lets the
+    /// compiler fold it in.
+    #[test]
+    fn each_handler_asks_for_its_own_copy_of_the_bind() {
+        fn compact(out: &str) -> String {
+            out.chars().filter(|c| !c.is_whitespace()).collect()
+        }
+        for profile in [quote!(), quote!(profile = "tiny")] {
+            let out = compact(&expand_normalized(
+                profile,
+                quote! {
+                    mod tally {
+                        #[instruction(0)]
+                        pub fn mark(ctx: Ctx<Mark>, value: u64) -> ProgramResult { Ok(()) }
+                        #[instruction(1)]
+                        pub fn trim(ctx: Ctx<Mark>) -> ProgramResult { Ok(()) }
+                        #[instruction(2, ctx_args = 1)]
+                        pub fn reserve(ctx: Ctx<Reserve>, room: u16) -> ProgramResult { Ok(()) }
+                        #[instruction(3)]
+                        pub fn raw(ctx: &mut Context<'_>) -> ProgramResult { Ok(()) }
+                    }
+                },
+            ));
+            // `mark` leaves the count of context arguments to the context.
+            assert!(
+                out.contains("Mark::__hopper_bind_from::<_,1>(ctx,"),
+                "{out}"
+            );
+            assert!(
+                out.contains("Mark::__hopper_bind_sited::<2>(ctx)?"),
+                "{out}"
+            );
+            assert!(
+                out.contains("Reserve::__hopper_bind_sited::<3>(ctx,__hopper_arg_0)?"),
+                "{out}"
+            );
+            // No helper goes through the copy every other caller shares.
+            assert!(!out.contains("::bind(ctx)"), "{out}");
+            assert!(!out.contains("::bind_with_args("), "{out}");
+            assert!(
+                !out.contains("::<_,0>(") && !out.contains("sited::<0>("),
+                "{out}"
+            );
+        }
+    }
+
+    /// `shared_bind` sends a handler to copy 0, the one every other caller
+    /// of the context's bind uses, so handlers that say it share one.
+    #[test]
+    fn a_handler_can_share_one_copy_of_the_bind() {
+        fn compact(out: &str) -> String {
+            out.chars().filter(|c| !c.is_whitespace()).collect()
+        }
+        let out = compact(&expand_normalized(
+            quote!(),
+            quote! {
+                mod tally {
+                    #[instruction(0)]
+                    pub fn mark(ctx: Ctx<Mark>) -> ProgramResult { Ok(()) }
+                    #[instruction(1, shared_bind)]
+                    pub fn pause(ctx: Ctx<Admin>) -> ProgramResult { Ok(()) }
+                    #[instruction(2, shared_bind = true)]
+                    pub fn rename(ctx: Ctx<Admin>, name: u64) -> ProgramResult { Ok(()) }
+                    #[instruction(3, shared_bind = false)]
+                    pub fn trim(ctx: Ctx<Mark>) -> ProgramResult { Ok(()) }
+                }
+            },
+        ));
+        assert!(
+            out.contains("Mark::__hopper_bind_sited::<1>(ctx)?"),
+            "{out}"
+        );
+        assert!(
+            out.contains("Admin::__hopper_bind_sited::<0>(ctx)?"),
+            "{out}"
+        );
+        assert!(
+            out.contains("Admin::__hopper_bind_from::<_,0>(ctx,"),
+            "{out}"
+        );
+        assert!(
+            out.contains("Mark::__hopper_bind_sited::<4>(ctx)?"),
+            "{out}"
+        );
+
+        // A handler without a typed context has no checks to share.
+        let error = crate::program::expand(
+            quote!(),
+            quote! {
+                mod tally {
+                    #[instruction(0, shared_bind)]
+                    pub fn raw(ctx: &mut Context<'_>) -> ProgramResult { Ok(()) }
+                }
+            },
+        )
+        .expect_err("a raw handler cannot share a bind")
+        .to_string();
+        assert!(
+            error.contains("`shared_bind` is about the checks"),
+            "{error}"
+        );
     }
 
     #[test]

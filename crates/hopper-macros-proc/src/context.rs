@@ -1663,12 +1663,12 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             let offset_expr = quote! { #hopper_base + #local };
             composite_fields.push((cf, offset_expr.clone()));
             validation_stmts.push(quote! {
-                #inner_spec::validate_at::<{ #offset_expr }>(ctx)?;
+                #inner_spec::__hopper_validate_sited_at::<{ #offset_expr }, __HOPPER_SITE>(ctx)?;
             });
             let bound_bump = format_ident!("__hopper_validated_bump_{}", cf.name);
             bind_validation_stmts.push(quote! {
                 let #bound_bump =
-                    #inner_spec::__hopper_validate_and_gather_bumps_at::<{ #offset_expr }>(ctx)?;
+                    #inner_spec::__hopper_gather_sited_at::<{ #offset_expr }, __HOPPER_SITE>(ctx)?;
             });
             continue;
         }
@@ -6169,7 +6169,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         quote! {
             #[doc(hidden)]
             #[inline(always)]
-            pub fn __hopper_bind_from<'ctx, 'a, __HopperArgs>(
+            pub fn __hopper_bind_from<'ctx, 'a, __HopperArgs, const __HOPPER_SITE: u32>(
                 ctx: &'ctx mut ::hopper::prelude::Context<'a>,
                 args: __HopperArgs,
             ) -> ::core::result::Result<#bound_name<'ctx, 'a>, ::hopper::__runtime::ProgramError>
@@ -6177,7 +6177,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 __HopperArgs: ::hopper::__macro_support::ArgPrefix<( #( #arg_tys, )* )>,
             {
                 let ( #( #arg_names, )* ) = ::hopper::__macro_support::ArgPrefix::prefix(args);
-                Self::#top_bind_ident(ctx #top_arg_name_fragment)
+                Self::__hopper_bind_sited::<__HOPPER_SITE>(ctx #top_arg_name_fragment)
             }
         }
     };
@@ -6198,7 +6198,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             #(#bind_validation_stmts)*
         }
     } else {
-        quote! { Self::#top_validate_ident(ctx #top_arg_name_fragment)?; }
+        quote! { Self::__hopper_validate_sited::<__HOPPER_SITE>(ctx #top_arg_name_fragment)?; }
     };
 
     // ── Tooling surface for declared instruction args ─────────────────
@@ -7443,18 +7443,26 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         (
             quote! {
                 #[doc(hidden)]
-                #vis struct #creator_name<'ctx, 'a, const __HOPPER_BASE: usize = 0> {
+                #vis struct #creator_name<
+                    'ctx,
+                    'a,
+                    const __HOPPER_BASE: usize = 0,
+                    const __HOPPER_SITE: u32 = 0,
+                > {
                     ctx: &'ctx ::hopper::prelude::Context<'a>,
                     bumps: &'ctx #bumps_name,
                 }
 
-                impl<'ctx, 'a, const __HOPPER_BASE: usize> #creator_name<'ctx, 'a, __HOPPER_BASE> {
+                impl<'ctx, 'a, const __HOPPER_BASE: usize, const __HOPPER_SITE: u32>
+                    #creator_name<'ctx, 'a, __HOPPER_BASE, __HOPPER_SITE>
+                {
                     #(#creator_methods)*
                 }
             },
             quote! {
                 {
-                    let __hopper_creator = #creator_name::<'_, '_, { __HOPPER_BASE }> {
+                    let __hopper_creator =
+                        #creator_name::<'_, '_, { __HOPPER_BASE }, { __HOPPER_SITE }> {
                         ctx: &*ctx,
                         bumps: &__hopper_bumps,
                     };
@@ -7723,7 +7731,11 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 #(#bind_validation_stmts)*
             }
         } else {
-            quote! { Self::validate_at::<__HOPPER_BASE>(ctx #top_arg_name_fragment)?; }
+            quote! {
+                Self::__hopper_validate_sited_at::<__HOPPER_BASE, __HOPPER_SITE>(
+                    ctx #top_arg_name_fragment
+                )?;
+            }
         };
         quote! {
             #(#per_field_validators)*
@@ -7736,8 +7748,29 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             /// concrete offset when this context is embedded as a
             /// `#[composite]` field of another. The public `validate` /
             /// `validate_with_args` forwards here with `0`.
-            #[inline]
+            #[inline(always)]
             pub fn validate_at<const __HOPPER_BASE: usize>(
+                ctx: &::hopper::prelude::Context<'_>
+                #top_arg_param_fragment
+            ) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
+                Self::__hopper_validate_sited_at::<__HOPPER_BASE, 0>(ctx #top_arg_name_fragment)
+            }
+
+            /// The checks `validate_at` runs, as one copy for each place
+            /// that asks for them.
+            ///
+            /// `__HOPPER_SITE` changes nothing in the body. It makes the
+            /// function a different one for each handler of a program, so a
+            /// context two handlers share is checked inside each of them, the
+            /// way a context with one handler already is, and not through a
+            /// call that has to find the context on the stack. `0` is every
+            /// caller outside a handler.
+            #[doc(hidden)]
+            #[inline]
+            pub fn __hopper_validate_sited_at<
+                const __HOPPER_BASE: usize,
+                const __HOPPER_SITE: u32,
+            >(
                 ctx: &::hopper::prelude::Context<'_>
                 #top_arg_param_fragment
             ) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
@@ -7757,8 +7790,27 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             /// Bind this context at a flattened base offset (see
             /// [`validate_at`](Self::validate_at)). The public `bind` /
             /// `bind_with_args` forwards here with `0`.
-            #[inline]
+            #[inline(always)]
             pub fn bind_at<'ctx, 'a, const __HOPPER_BASE: usize>(
+                ctx: &'ctx mut ::hopper::prelude::Context<'a>
+                #top_arg_param_fragment
+            ) -> ::core::result::Result<
+                #bound_name<'ctx, 'a, __HOPPER_BASE>,
+                ::hopper::__runtime::ProgramError,
+            > {
+                Self::__hopper_bind_sited_at::<__HOPPER_BASE, 0>(ctx #top_arg_name_fragment)
+            }
+
+            /// The body of `bind_at`, one copy for each handler (see
+            /// `__hopper_validate_sited_at`).
+            #[doc(hidden)]
+            #[inline]
+            pub fn __hopper_bind_sited_at<
+                'ctx,
+                'a,
+                const __HOPPER_BASE: usize,
+                const __HOPPER_SITE: u32,
+            >(
                 ctx: &'ctx mut ::hopper::prelude::Context<'a>
                 #top_arg_param_fragment
             ) -> ::core::result::Result<
@@ -7772,7 +7824,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 // before validating" holds structurally in every arm.
                 #(#migration_stmts_at)*
                 let __hopper_bumps =
-                    Self::__hopper_validate_and_gather_bumps_at::<__HOPPER_BASE>(ctx)?;
+                    Self::__hopper_gather_sited_at::<__HOPPER_BASE, __HOPPER_SITE>(ctx)?;
                 #write_policy_install_stmt
                 #held_creation_stmt
                 #accounts_init_stmt
@@ -7796,12 +7848,35 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 Self::bind_at::<0>(ctx #top_arg_name_fragment)
             }
 
+            /// What `#[program]` calls for a handler: the bind, as that
+            /// handler's own copy.
+            #[doc(hidden)]
+            #[inline(always)]
+            pub fn __hopper_bind_sited<'ctx, 'a, const __HOPPER_SITE: u32>(
+                ctx: &'ctx mut ::hopper::prelude::Context<'a>
+                #top_arg_param_fragment
+            ) -> ::core::result::Result<#bound_name<'ctx, 'a>, ::hopper::__runtime::ProgramError> {
+                Self::__hopper_bind_sited_at::<0, __HOPPER_SITE>(ctx #top_arg_name_fragment)
+            }
+
             /// Validate at a flattened offset and return the exact bumps
             /// established by those checks. Both direct and composite bind
             /// use this path; no seed or supplied-bump expression is rerun.
             #[doc(hidden)]
             #[inline(always)]
             pub fn __hopper_validate_and_gather_bumps_at<const __HOPPER_BASE: usize>(
+                ctx: &::hopper::prelude::Context<'_>,
+            ) -> ::core::result::Result<#bumps_name, ::hopper::__runtime::ProgramError> {
+                Self::__hopper_gather_sited_at::<__HOPPER_BASE, 0>(ctx)
+            }
+
+            /// The same, inside the copy of the bind that asked.
+            #[doc(hidden)]
+            #[inline(always)]
+            pub fn __hopper_gather_sited_at<
+                const __HOPPER_BASE: usize,
+                const __HOPPER_SITE: u32,
+            >(
                 ctx: &::hopper::prelude::Context<'_>,
             ) -> ::core::result::Result<#bumps_name, ::hopper::__runtime::ProgramError> {
                 #bind_validation_body
@@ -7863,8 +7938,26 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             /// Runs each per-field validator and each `#[composite]` inner
             /// context's `validate_at` at the flattened offset, in
             /// declaration order (so error precedence follows field order).
-            #[inline]
+            #[inline(always)]
             pub fn #top_validate_ident(
+                ctx: &::hopper::prelude::Context<'_>
+                #top_arg_param_fragment
+            ) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
+                Self::__hopper_validate_sited::<0>(ctx #top_arg_name_fragment)
+            }
+
+            /// The checks `validate` runs, as one copy for each place that
+            /// asks for them.
+            ///
+            /// `__HOPPER_SITE` changes nothing in the body. It makes the
+            /// function a different one for each handler of a program, so a
+            /// context two handlers share is checked inside each of them, the
+            /// way a context with one handler already is, and not through a
+            /// call that has to find the context on the stack. `0` is every
+            /// caller outside a handler.
+            #[doc(hidden)]
+            #[inline]
+            pub fn __hopper_validate_sited<const __HOPPER_SITE: u32>(
                 ctx: &::hopper::prelude::Context<'_>
                 #top_arg_param_fragment
             ) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
@@ -7878,8 +7971,20 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             }
 
             /// Bind a raw Hopper context into the typed proc-macro wrapper.
-            #[inline]
+            #[inline(always)]
             pub fn #top_bind_ident<'ctx, 'a>(
+                ctx: &'ctx mut ::hopper::prelude::Context<'a>
+                #top_arg_param_fragment
+            ) -> ::core::result::Result<#bound_name<'ctx, 'a>, ::hopper::__runtime::ProgramError> {
+                Self::__hopper_bind_sited::<0>(ctx #top_arg_name_fragment)
+            }
+
+            /// The body of the bind, one copy for each handler (see
+            /// `__hopper_validate_sited`). `#[program]` calls it with the
+            /// handler's own number.
+            #[doc(hidden)]
+            #[inline]
+            pub fn __hopper_bind_sited<'ctx, 'a, const __HOPPER_SITE: u32>(
                 ctx: &'ctx mut ::hopper::prelude::Context<'a>
                 #top_arg_param_fragment
             ) -> ::core::result::Result<#bound_name<'ctx, 'a>, ::hopper::__runtime::ProgramError> {
@@ -12930,6 +13035,129 @@ mod instruction_arg_tests {
         );
     }
 
+    /// `bind` and `validate` are copy 0 of bodies that are generic over a
+    /// site number, and `#[program]` asks for another copy per handler.
+    /// Everything a copy calls that would otherwise be shared carries the
+    /// same number: the validation, an embedded context's, and the value
+    /// that creates or sizes a held field.
+    #[test]
+    fn bind_and_validate_are_one_copy_of_a_body_made_per_handler() {
+        fn flat(text: &str) -> String {
+            text.split_whitespace().collect()
+        }
+
+        // A context another could embed keeps the `_at` surface.
+        let leaf = expand_for_derive(quote! {
+            #[derive(Accounts)]
+            pub struct Mark<'info> {
+                pub keeper: Signer<'info>,
+                pub tally: Account<'info, AuditState>,
+            }
+        })
+        .expect("expands")
+        .to_string();
+        assert!(
+            flat(fn_window(&leaf, "bind_at"))
+                .contains("Self::__hopper_bind_sited_at::<__HOPPER_BASE,0>(ctx)"),
+            "{leaf}"
+        );
+        assert!(
+            flat(fn_window(&leaf, "validate_at"))
+                .contains("Self::__hopper_validate_sited_at::<__HOPPER_BASE,0>(ctx)"),
+            "{leaf}"
+        );
+        assert!(
+            flat(fn_window(&leaf, "__hopper_bind_sited <"))
+                .contains("Self::__hopper_bind_sited_at::<0,__HOPPER_SITE>(ctx)"),
+            "{leaf}"
+        );
+        assert!(
+            flat(fn_window(&leaf, "__hopper_bind_sited_at"))
+                .contains("Self::__hopper_gather_sited_at::<__HOPPER_BASE,__HOPPER_SITE>(ctx)?"),
+            "{leaf}"
+        );
+        assert!(
+            flat(fn_window(&leaf, "__hopper_gather_sited_at"))
+                .contains("Self::__hopper_validate_sited_at::<__HOPPER_BASE,__HOPPER_SITE>(ctx)?"),
+            "{leaf}"
+        );
+        assert!(
+            flat(fn_window(&leaf, "__hopper_bind_from"))
+                .contains("Self::__hopper_bind_sited::<__HOPPER_SITE>(ctx)"),
+            "{leaf}"
+        );
+
+        // One with arguments and a field sized at bind does not.
+        let sized = expand_for_derive(quote! {
+            #[derive(Accounts)]
+            #[instruction(room: u16)]
+            pub struct Reserve<'info> {
+                #[account(mut)]
+                pub payer: Signer<'info>,
+
+                #[account(
+                    realloc = 64 + room as usize * 8,
+                    realloc_payer = payer,
+                    realloc_zero = true,
+                )]
+                pub state: StateMut<'info, AuditState>,
+
+                pub system_program: Program<'info, System>,
+            }
+        })
+        .expect("expands")
+        .to_string();
+        assert!(
+            flat(fn_window(&sized, "bind_with_args"))
+                .contains("Self::__hopper_bind_sited::<0>(ctx,room)"),
+            "{sized}"
+        );
+        assert!(
+            flat(fn_window(&sized, "validate_with_args"))
+                .contains("Self::__hopper_validate_sited::<0>(ctx,room)"),
+            "{sized}"
+        );
+        let body = flat(fn_window(&sized, "__hopper_bind_sited"));
+        assert!(
+            body.contains("Self::__hopper_validate_sited::<__HOPPER_SITE>(ctx,room)?"),
+            "{body}"
+        );
+        assert!(
+            flat(&sized)
+                .contains("__HopperReserveCreator::<'_,'_,{__HOPPER_BASE},{__HOPPER_SITE}>{"),
+            "{sized}"
+        );
+        assert!(
+            flat(fn_window(&sized, "__hopper_bind_from"))
+                .contains("Self::__hopper_bind_sited::<__HOPPER_SITE>(ctx,room)"),
+            "{sized}"
+        );
+
+        // An embedded context is checked by the copy its outer asked for.
+        let outer = expand_for_derive(quote! {
+            #[derive(Accounts)]
+            pub struct Outer<'info> {
+                pub authority: Signer<'info>,
+                #[composite]
+                pub inner: Inner<'info>,
+            }
+        })
+        .expect("expands")
+        .to_string();
+        assert!(
+            flat(fn_window(&outer, "__hopper_validate_sited")).contains(
+                "Inner::__hopper_validate_sited_at::<{__HOPPER_BASE+1usize},__HOPPER_SITE>(ctx)?"
+            ),
+            "{outer}"
+        );
+        assert!(
+            flat(fn_window(&outer, "__hopper_bind_sited")).contains(
+                "Inner::__hopper_gather_sited_at::<{__HOPPER_BASE+1usize},__HOPPER_SITE>(ctx)?"
+            ),
+            "{outer}"
+        );
+    }
+
     /// A `StateMut` field with `realloc`: the resize runs before the bound
     /// accounts are built, with the instruction arguments in scope, and the
     /// field is built by holding what was resized.
@@ -13552,11 +13780,9 @@ mod instruction_arg_tests {
         })
         .unwrap()
         .to_string();
-        let bind = fn_window(&expanded, "bind");
-        assert!(
-            bind.contains("Inner :: __hopper_validate_and_gather_bumps_at"),
-            "{bind}"
-        );
+        // The body of `bind` is the per-handler copy it forwards to.
+        let bind = fn_window(&expanded, "__hopper_bind_sited");
+        assert!(bind.contains("Inner :: __hopper_gather_sited_at"), "{bind}");
         assert!(
             !bind.contains("Inner :: __hopper_gather_bumps_at"),
             "{bind}"
@@ -13567,7 +13793,7 @@ mod instruction_arg_tests {
         );
 
         let leaf = seeded(quote!(b"config")).unwrap().to_string();
-        let fused = fn_window(&leaf, "__hopper_validate_and_gather_bumps_at");
+        let fused = fn_window(&leaf, "__hopper_gather_sited_at");
         assert!(
             fused.contains("Self :: __hopper_validate_config_and_bump"),
             "{fused}"
@@ -14418,15 +14644,15 @@ mod migrate_attr_tests {
             .expect("expand ok")
             .to_string();
 
-        let w = fn_window(&s, "bind");
+        let w = fn_window(&s, "__hopper_bind_sited");
         let migrate_at = w
             .find("migrate_layout :: < VaultV1 , VaultV2 , _ >")
             .unwrap_or_else(|| {
                 panic!("bind must call the typed in-place migrate for (Old, New): {w}")
             });
         let validate_at = w
-            .find("Self :: validate (ctx) ?")
-            .unwrap_or_else(|| panic!("bind must still delegate to validate(): {w}"));
+            .find("Self :: __hopper_validate_sited :: < __HOPPER_SITE > (ctx) ?")
+            .unwrap_or_else(|| panic!("bind must still delegate to the validation: {w}"));
         assert!(
             migrate_at < validate_at,
             "the migration pre-step must run BEFORE bind's validation fragment: {w}"
@@ -14566,7 +14792,7 @@ mod migrate_attr_tests {
         let s = expand(TokenStream::new(), item)
             .expect("expand ok")
             .to_string();
-        let w = fn_window(&s, "bind");
+        let w = fn_window(&s, "__hopper_bind_sited");
         assert!(
             w.contains("migrate_layout :: < VaultV1 , VaultV2 , _ >"),
             "the container's bind must carry the leaf's pre-step: {w}"
@@ -15008,7 +15234,7 @@ mod composite_v2_tests {
         );
         // The fused bind-time verify addresses the authority at its
         // const-expr trailing offset.
-        let bind = fn_window(&s, "bind");
+        let bind = fn_window(&s, "__hopper_bind_sited");
         assert!(
             bind.contains(
                 "verify_event_authority (ctx . account \
@@ -15070,7 +15296,7 @@ mod composite_v2_tests {
             }
         };
         let s = expand(attr, item).expect("expand ok").to_string();
-        let bind = fn_window(&s, "bind");
+        let bind = fn_window(&s, "__hopper_bind_sited");
         assert!(
             bind.contains(
                 "__hopper_named_try ! (\"AutoRun.vault failed: init\" , __hopper_bound . __hopper_init_vault ()) ;"
@@ -16287,7 +16513,7 @@ mod one_of_field_tests {
             "{s}"
         );
 
-        let bind = function(&s, "bind");
+        let bind = function(&s, "__hopper_bind_sited");
         assert!(
             bind.contains("Self::__hopper_validate_slip_before_choice::<"),
             "{bind}"
@@ -16378,7 +16604,7 @@ mod one_of_field_tests {
         );
         assert!(!before.contains("admit("), "{before}");
 
-        let bind = function(&s, "bind");
+        let bind = function(&s, "__hopper_bind_sited");
         assert!(
             bind.contains(&format!(
                 "witness:matchctx.account(__HOPPER_BASE+1usize){{\
@@ -16413,7 +16639,7 @@ mod one_of_field_tests {
         assert!(!before.contains("admit("), "{before}");
         assert!(before.contains("Ok(__hopper_validated_bump)"), "{before}");
 
-        let bind = function(&s, "bind_with_args");
+        let bind = function(&s, "__hopper_bind_sited");
         assert!(
             bind.contains(
                 "let__hopper_validated_bump_slip:u8=\

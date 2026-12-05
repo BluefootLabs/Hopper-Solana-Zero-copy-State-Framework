@@ -23,31 +23,38 @@ not. `Some(40)` is `01 28 00 00 00 00 00 00 00` and `None` is nine zeros.
 
 ## Results
 
-sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15, measured 2026-12-04.
-Compute units for the whole instruction. The binary is 9,128 bytes.
+sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15, measured 2026-12-05.
+Compute units for the whole instruction. The binary is 10,328 bytes.
 
 | Name | `&str` | `BoundedStr<'_, 30>` | By hand |
 |---|---:|---:|---:|
-| empty | 174 | 173 | 173 |
-| 11 bytes | 312 | 311 | 311 |
-| 9 bytes, two of the characters multi-byte | 320 | 319 | 319 |
-| 30 bytes | 347 | 346 | 346 |
+| empty | 134 | 135 | 129 |
+| 11 bytes | 272 | 273 | 267 |
+| 9 bytes, two of the characters multi-byte | 280 | 281 | 275 |
+| 30 bytes | 307 | 308 | 302 |
 
 | Interval | `Option<u64>` | By hand |
 |---|---:|---:|
-| set | 125 | 125 |
-| cleared | 129 | 125 |
+| set | 85 | 84 |
+| cleared | 89 | 86 |
 
-`BoundedStr` costs what the hand-written decoder costs. `&str` is one unit
-more: the string is read before the accounts are bound and carried in a
-register across the bind. A cleared interval is four units more: the
+The typed forms are a few units over the hand-written decoder: 5 for
+`&str`, 6 for `BoundedStr`, 1 for a set interval and 3 for a cleared one.
+A typed argument is decoded before the accounts are bound. The hand-written
+handler decodes after, and the order costs a few register moves. One unit
+of the 5 and two of the 6 are not decoding at all: they are where the
+handler sits in the dispatch. A cleared interval is 3 over because the
 hand-written handler stores the zero it has just tested, and the typed one
 stores `unwrap_or(0)`.
+
+The gap was a unit or none when every row cost 40 more. Then all five
+handlers called one copy of their context's checks, and that call hid the
+order. The section after next has both builds.
 
 These rows compare two ways to write one Hopper program. No other framework
 was built for them.
 
-What keeps the typed forms at the hand-written cost:
+What keeps the typed forms that close:
 
 - The last argument of a handler has to use every byte that is left, and
   its decoder is told so. A string there compares its count with the
@@ -59,6 +66,27 @@ What keeps the typed forms at the hand-written cost:
   handler's own `len <= 30` and the bounds check of the copy fold away.
 - An absent value is tested a word at a time. Eight bytes are one load and
   one compare.
+
+## One context, five handlers
+
+Every handler but `raise` takes the same context, `Tune`. Each gets its own
+copy of the context's checks, and the compiler folds that copy into the
+handler. With `#[instruction(N, shared_bind)]` on all five they call one
+copy between them:
+
+| | Own copy | `shared_bind` on all five |
+|---|---:|---:|
+| Program size | 10,328 B | 9,112 B |
+| `name`, 11 bytes, `&str` | 272 CU | 312 CU |
+| `name`, 11 bytes, by hand | 267 CU | 311 CU |
+| `interval`, set | 85 CU | 125 CU |
+| `interval`, set, by hand | 84 CU | 125 CU |
+
+A shared copy is a function. The handler writes its context to the stack,
+calls the checks and copies the bound accounts back out, and that is the 40
+units. The trade needs enough handlers on the context to pay for the
+function: with only `name_by_hand` and `interval_by_hand` marked the
+program was 10,384 bytes, 56 more than with nothing marked.
 
 ## What the suite checks
 
@@ -82,10 +110,10 @@ did not decode. `tests/check_logs.rs` loads both builds.
 
 | | Default | `check-logs` |
 |---|---:|---:|
-| Program size | 9,128 B | 11,056 B |
-| `interval`, set | 125 CU | 124 CU |
-| `name`, 11 bytes | 312 CU | 311 CU |
-| Refused, the keeper did not sign | 73 CU | 185 CU |
+| Program size | 10,328 B | 12,808 B |
+| `interval`, set | 85 CU | 80 CU |
+| `name`, 11 bytes | 272 CU | 270 CU |
+| Refused, the keeper did not sign | 42 CU | 157 CU |
 
 What the suite reads from the log, one line per refusal:
 

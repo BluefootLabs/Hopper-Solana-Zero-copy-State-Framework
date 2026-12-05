@@ -213,9 +213,9 @@ deposit the account holds stays in it. Anchor's `realloc` sends the payer
 everything above the new minimum
 ([source](https://github.com/otter-sec/anchor/blob/0856c92120da353094266f6567a18c7c433e3ae1/lang/syn/src/codegen/accounts/constraints.rs#L518-L522)).
 
-A write that grows the account costs 1,616 compute units held and 1,648
-with the account borrowed per access. With room already there it is 185
-against 202. Giving back room for 24 marks at bind costs 378. The program
+A write that grows the account costs 1,531 compute units held and 1,599
+with the account borrowed per access. With room already there it is 122
+against 153. Giving back room for 24 marks at bind costs 378. The program
 and the numbers are in
 [`bench/held-growth`](../bench/held-growth/README.md).
 
@@ -456,10 +456,10 @@ binding.
 
 What it costs, on the granary in
 [`bench/one-of`](../bench/one-of/README.md): a wallet delivering to its silo
-is 138 compute units through the two choices, 82 with both types fixed and
-123 sorted out by hand on `UncheckedAccount`. The council delivering to its
-loft is 191, 125 and 165. That fixture builds a library next to the program,
-which costs every form its link-time optimization. Built as a program alone
+is 102 compute units through the two choices, 82 with both types fixed and
+91 sorted out by hand on `UncheckedAccount`. The council delivering to its
+loft is 154, 125 and 130. That fixture builds a library next to the program,
+which costs it link-time optimization. Built as a program alone
 the same rows are 99, 81 and 90, and 150, 115 and 129. The hand-written form
 is the cheapest way to take either account in every row. It holds nothing
 and reads one discriminator byte. The choice keeps each account bound as its
@@ -907,17 +907,20 @@ pub fn pace(ctx: Ctx<Tune>, every: Option<u64>) -> ProgramResult {
 }
 ```
 
-The typed forms cost what reading the same bytes by hand costs. Compute
-units for the whole instruction, sBPF v3, from
+The typed forms cost a few units more than reading the same bytes by hand.
+Compute units for the whole instruction, sBPF v3, from
 [`bench/argument-forms`](../bench/argument-forms/README.md):
 
 | Instruction | Typed | By hand |
 |---|---:|---:|
-| 11-byte name, `&str` | 312 | 311 |
-| 11-byte name, `BoundedStr<'_, 30>` | 311 | 311 |
-| 30-byte name, `BoundedStr<'_, 30>` | 346 | 346 |
-| `Some(u64)` | 125 | 125 |
-| `None` | 129 | 125 |
+| 11-byte name, `&str` | 272 | 267 |
+| 11-byte name, `BoundedStr<'_, 30>` | 273 | 267 |
+| 30-byte name, `BoundedStr<'_, 30>` | 308 | 302 |
+| `Some(u64)` | 85 | 84 |
+| `None` | 89 | 86 |
+
+A typed argument is decoded before the accounts are bound. The hand-written
+handler decodes after, and the order is the difference.
 
 In the TypeScript clients a string argument is a `string` and an optional
 one is `T | null`, so `every` is `bigint | null`. In the Python client it
@@ -996,10 +999,10 @@ instruction that passes runs the same checks and nothing else:
 
 | sBPF v3 | Without names | With `check-logs` |
 |---|---:|---:|
-| Beacon, program size | 9,128 B | 11,056 B |
-| Beacon, `interval` | 125 CU | 124 CU |
-| Beacon, `name`, 11 bytes | 312 CU | 311 CU |
-| Beacon, refused for a missing signature | 73 CU | 185 CU |
+| Beacon, program size | 10,328 B | 12,808 B |
+| Beacon, `interval` | 85 CU | 80 CU |
+| Beacon, `name`, 11 bytes | 272 CU | 270 CU |
+| Beacon, refused for a missing signature | 42 CU | 157 CU |
 | Escrow, program size | 41,384 B | 45,408 B |
 | Escrow, `make` | 6,972 CU | 6,925 CU |
 | Escrow, refused for a missing signature | 200 CU | 310 CU |
@@ -1159,6 +1162,51 @@ still in them. The scan says whether a program pays. The finder says where.
 The runtime lab formats a panic message on purpose, so it is the one
 program in this repository that still links the formatter.
 
+### One context, several handlers
+
+Two handlers can take the same context. `rename` and `pace` in
+[Instruction Arguments](#instruction-arguments) both take `Tune`.
+
+Each handler gets its own compiled copy of the context's checks, and the
+compiler folds the copy into the handler. Nothing is called and the context
+never reaches the stack. That is the default, and it is the fast form.
+
+The copies cost bytes. The beacon in
+[`bench/argument-forms`](../bench/argument-forms/README.md) has five
+handlers on one context and is 10,328 bytes. With one copy of the checks
+between the five it is 9,112, and each instruction costs about 40 compute
+units more: the handler writes its context to the stack, calls the checks
+and copies the bound accounts back out.
+
+`shared_bind` asks for that trade one instruction at a time:
+
+```rust
+#[instruction(7, shared_bind)]
+pub fn retire(ctx: Ctx<Tune>) -> ProgramResult {
+    ctx.accounts.beacon.timed = 0;
+    Ok(())
+}
+```
+
+Handlers that say it and take the same context call one copy between them.
+The others keep their own. It suits instructions that run rarely, on a
+context several of them take. With too few it saves nothing: two of the
+beacon's five sharing made the program 56 bytes larger, and on the tally in
+[`bench/held-growth`](../bench/held-growth/README.md), where two handlers
+take one context, it saved 8 bytes for 50 units a call. Build both ways and
+compare before you keep it. A handler that takes `&mut Context<'_>` has no
+generated checks, and `shared_bind` on one is a compile error.
+
+A helper of your own can bring the same cost back. A function the compiler
+does not inline, handed a wrapper by reference (`&mut ctx.accounts.tally`
+as a `&mut StateMut<'_, Tally>`), gets a pointer into the handler's
+accounts. The accounts and the context behind them then live on the stack
+for the whole handler, on the paths that never make the call too.
+`resize_paid_by` did exactly that until it was always inlined, and it cost
+every path of its handler about 22 units. Hand a helper the layout,
+`&mut Tally`, or the account, `tally.as_account()`. Both point at the
+account's own memory and nothing has to be kept for them.
+
 ## Building Instructions In Rust
 
 `#[program]` writes a builder for each handler into a module named `ix`.
@@ -1215,6 +1263,12 @@ To reach the builders from the crate's own tests, make the program module
 [lib]
 crate-type = ["cdylib", "lib"]
 ```
+
+Cargo applies no link-time optimization to a crate built both ways.
+`#[program]` marks each handler `#[inline]` unless you wrote an inline
+attribute yourself, so the handlers are folded into the dispatcher all the
+same. What is left is small: the fixtures in `bench` cost 1 to 21 compute
+units more an instruction built this way than built as a program alone.
 
 Then run what you built against the compiled program:
 
@@ -1434,9 +1488,9 @@ pub fn append(ctx: Ctx<Write>, page: u16, body: &[u8]) -> Result<u64, ProgramErr
 
 The fixtures in `bench/typed-calls` send each form from one compiled
 program to another and check what arrived. The generated `Title` call
-costs 1,563 CU for the whole instruction with an empty name, and 1,578
-with the same bytes written by hand. `Append` with 64 bytes costs 1,911
-and 1,921.
+costs 1,561 CU for the whole instruction with an empty name, and 1,576
+with the same bytes written by hand. `Append` with 64 bytes costs 1,907
+and 1,917.
 
 ### Calling a program written with Anchor
 

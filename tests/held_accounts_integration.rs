@@ -6,6 +6,11 @@
 //! code borrow-checks: `lend` and `lend_mut` take `&mut` on one field of
 //! `ctx.accounts` while their closures use the others, and the dispatcher
 //! reaches `close_held(ctx)` after the bound context moved into the handler.
+//!
+//! Handlers reach their context's checks two ways here. Most have a copy of
+//! their own. `sign_writable`, `tip_without_lending` and `shut_and_fail`
+//! are marked `shared_bind` and call the one copy the context keeps for
+//! everyone else. A held account has to behave the same under both.
 
 #![cfg(feature = "proc-macros")]
 
@@ -118,7 +123,7 @@ mod till_program {
     }
 
     /// Read-only is all `lend` grants: the same CPI with a writable meta.
-    #[instruction(1)]
+    #[instruction(1, shared_bind)]
     pub fn sign_writable(ctx: Ctx<Work>) -> ProgramResult {
         ctx.accounts
             .till
@@ -141,7 +146,7 @@ mod till_program {
     }
 
     /// The same transfer without lending: the till is still held.
-    #[instruction(3)]
+    #[instruction(3, shared_bind)]
     pub fn tip_without_lending(ctx: Ctx<Work>, lamports: u64) -> ProgramResult {
         hopper::system::Transfer {
             from: ctx.accounts.payer.as_account(),
@@ -193,7 +198,7 @@ mod till_program {
     }
 
     /// A failed handler closes nothing.
-    #[instruction(6)]
+    #[instruction(6, shared_bind = true)]
     pub fn shut_and_fail(ctx: Ctx<Shut>) -> ProgramResult {
         ctx.accounts.till.taken.set(9);
         Err(ProgramError::Custom(7))

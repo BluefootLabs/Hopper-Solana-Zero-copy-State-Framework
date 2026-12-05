@@ -160,7 +160,7 @@ second.
 | `inspect`, no seals | 2,451 |
 | `inspect`, 4 seals | 2,921 |
 | `adjust`, nothing present | 2,169 |
-| `adjust`, all three present | 2,588 |
+| `adjust`, all three present | 2,590 |
 
 The weighbridge's share of these is Anchor's: 823 units of the 2,300 for an
 empty `weigh`, 1,336 of the 2,884 with three loads. No other framework's
