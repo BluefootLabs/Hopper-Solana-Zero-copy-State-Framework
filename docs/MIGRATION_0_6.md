@@ -114,6 +114,18 @@ makes the account a derived one. The Rust, Kotlin and TypeScript builders
 emitted `accounts.owner` for it and did not compile. They now take the
 account from the caller.
 
+An account the program takes at one address is written by the generated
+clients. `pub system_program: Program<'info, System>` was an account the
+caller passed. After regenerating, the web3.js, Kit, Kotlin and Rust
+builders write it and `<Instruction>Accounts` no longer has that field, so a
+call that passed it drops it. The C accounts struct loses the member and the
+header has `HOPPER_<INSTRUCTION>_<ACCOUNT>_ADDRESS`. Python's
+`account_metas` fills it in when it is left out, as base58 text, and still
+takes one that is passed. The same holds for an account checked with
+`address = ..` against a `hopper::address!` literal or a constant. An
+optional program account is still passed, and the Go client still takes
+every account. [Which accounts are fixed](CLIENT_GENERATION.md#accounts-at-a-fixed-address).
+
 Code that matches on `hopper_schema::SeedPart::Arg` sees it for
 `&round.to_le_bytes()` as well as `round.to_le_bytes()`.
 `hopper_schema::seed_is_big_endian` says which end the seed puts first. The
@@ -208,11 +220,13 @@ A handler may return a value. `-> Result<u64, ProgramError>` publishes the
 `hopper::program_manifest!` and its names, codes, and messages reach the
 manifest, the Anchor IDL projection, and the generated TypeScript client.
 
-Two manifest structs grew a field. Code that builds them with a struct
+Three manifest structs grew a field. Code that builds them with a struct
 literal adds the new one: `returns: None` on
-`hopper_schema::InstructionDescriptor` and `errors: &[]` on
-`hopper_schema::ProgramManifest`. A manifest with neither a returning handler
-nor a listed error renders the same JSON as before.
+`hopper_schema::InstructionDescriptor`, `errors: &[]` on
+`hopper_schema::ProgramManifest` and `address: None` on
+`hopper_schema::AccountEntry`. A manifest with no returning handler, no
+listed error and no account at a fixed address renders the same JSON as
+before.
 
 `hopper::sysvar::Rent::minimum_balance` and `CachedRent::exempt_min` give
 the same figures as before for the two thresholds clusters have stored,

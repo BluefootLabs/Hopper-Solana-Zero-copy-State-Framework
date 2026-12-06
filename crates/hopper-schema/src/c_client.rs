@@ -421,18 +421,55 @@ fn write_instruction(
         writeln!(f, "}} {};", group_keys_name(prog, ix, group))?;
         writeln!(f)?;
     }
+    // An account at an address the program fixes is a constant of the
+    // header, and the metas function writes it.
+    for account in ix.accounts.iter() {
+        if let Some(address) = crate::clientgen::account_fixed_address(account) {
+            writeln!(
+                f,
+                "/* `{}` is at one address, whoever calls: {address} */",
+                account.name
+            )?;
+            write!(
+                f,
+                "static const HopperPubkey HOPPER_{}_{}_ADDRESS = {{{{",
+                upper,
+                upper_snake_case(account.name)
+            )?;
+            for (n, byte) in address.0.iter().enumerate() {
+                if n > 0 {
+                    write!(f, ", ")?;
+                }
+                write!(f, "{byte}u")?;
+            }
+            writeln!(f, "}}}};")?;
+        }
+    }
     // C has no empty struct and no array of no elements. An instruction
     // with no accounts of its own and no groups gets one member nobody
-    // reads, and its metas function a plain pointer.
+    // reads, and its metas function a plain pointer. One whose accounts
+    // are all at fixed addresses asks for none either, and gets the member.
     let bare = ix.accounts.is_empty() && groups.is_empty();
+    let asks = ix
+        .accounts
+        .iter()
+        .any(|account| crate::clientgen::account_fixed_address(account).is_none());
     writeln!(f, "typedef struct {{")?;
     for account in ix.accounts.iter() {
+        if crate::clientgen::account_fixed_address(account).is_some() {
+            continue;
+        }
         writeln!(f, "    HopperPubkey {};", snake_case(account.name))?;
     }
-    if bare {
+    if !asks && groups.is_empty() {
         writeln!(
             f,
-            "    uint8_t no_accounts; /* the instruction has none of its own */"
+            "    uint8_t no_accounts; /* the instruction {} */",
+            if bare {
+                "has none of its own"
+            } else {
+                "asks for none: each is at a fixed address"
+            }
         )?;
     }
     for group in groups {
@@ -458,6 +495,9 @@ fn write_instruction(
         writeln!(f, "    (void)out;")?;
     } else if groups.is_empty() {
         writeln!(f, "static inline size_t hopper_{}_account_metas(const Hopper{}Accounts *accounts, HopperAccountMeta out[HOPPER_{}_ACCOUNT_COUNT]) {{", snake, pascal, upper)?;
+        if !asks {
+            writeln!(f, "    (void)accounts;")?;
+        }
     } else {
         // How many accounts a call carries is the caller's choice, so the
         // function says how many it wrote and refuses a count the program
@@ -482,12 +522,22 @@ fn write_instruction(
         }
     }
     for (i, account) in ix.accounts.iter().enumerate() {
-        writeln!(
-            f,
-            "    out[{}].pubkey = accounts->{};",
-            i,
-            snake_case(account.name)
-        )?;
+        if crate::clientgen::account_fixed_address(account).is_some() {
+            writeln!(
+                f,
+                "    out[{}].pubkey = HOPPER_{}_{}_ADDRESS;",
+                i,
+                upper,
+                upper_snake_case(account.name)
+            )?;
+        } else {
+            writeln!(
+                f,
+                "    out[{}].pubkey = accounts->{};",
+                i,
+                snake_case(account.name)
+            )?;
+        }
         writeln!(f, "    out[{}].is_signer = {};", i, c_bool(account.signer))?;
         writeln!(
             f,
@@ -1405,6 +1455,7 @@ mod tests {
                 signer: false,
                 layout_ref: "vault",
                 seeds: &["b\"vault\"", "authority.key().as_ref()"],
+                address: None,
             },
             AccountEntry {
                 name: "authority",
@@ -1412,6 +1463,7 @@ mod tests {
                 signer: true,
                 layout_ref: "",
                 seeds: &[],
+                address: None,
             },
         ];
         static IXS: &[InstructionDescriptor] = &[InstructionDescriptor {
@@ -1698,5 +1750,53 @@ mod tests {
         assert!(!out.contains("ACCOUNT_ROOM"), "{out}");
         assert!(!out.contains("REMAINING_MAX"), "{out}");
         assert!(!out.contains("size_t *written) {\n    size_t at"), "{out}");
+    }
+
+    #[test]
+    fn a_fixed_address_is_a_constant_of_the_header() {
+        let mut m = manifest();
+        m.instructions = &crate::clientgen::FIXED_INSTRUCTIONS;
+        let out = CClientGen(&m).to_string();
+        let zeros = ["0u"; 32].join(", ");
+        assert!(
+            out.contains(&alloc::format!(
+                "/* `system_program` is at one address, whoever calls: 11111111111111111111111111111111 */\nstatic const HopperPubkey HOPPER_OPEN_SYSTEM_PROGRAM_ADDRESS = {{{{{zeros}}}}};\n"
+            )),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "static const HopperPubkey HOPPER_OPEN_TOKEN_PROGRAM_ADDRESS = {{6u, 221u, 246u, "
+            ),
+            "{out}"
+        );
+        // The caller passes what it names and what it derives.
+        assert!(
+            out.contains(
+                "typedef struct {\n    HopperPubkey payer;\n    HopperPubkey ledger;\n} HopperOpenAccounts;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("    out[2].pubkey = HOPPER_OPEN_TOKEN_PROGRAM_ADDRESS;\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("    out[3].pubkey = HOPPER_OPEN_SYSTEM_PROGRAM_ADDRESS;\n"),
+            "{out}"
+        );
+        // `sweep` asks for nothing, and C has no empty struct.
+        assert!(
+            out.contains(
+                "typedef struct {\n    uint8_t no_accounts; /* the instruction asks for none: each is at a fixed address */\n} HopperSweepAccounts;\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "HopperAccountMeta out[HOPPER_SWEEP_ACCOUNT_COUNT]) {\n    (void)accounts;\n    out[0].pubkey = HOPPER_SWEEP_SYSTEM_PROGRAM_ADDRESS;\n"
+            ),
+            "{out}"
+        );
     }
 }

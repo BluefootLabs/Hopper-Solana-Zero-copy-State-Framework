@@ -306,13 +306,16 @@ impl<'a> fmt::Display for PyInstructions<'a> {
         }
         // The order of an instruction's accounts is a table until it takes
         // accounts after its own. From there it depends on what is passed,
-        // so the module that has such an instruction can lay them out.
-        if self
-            .0
-            .instructions
-            .iter()
-            .any(|ix| ix.remaining_accounts.is_some())
-        {
+        // so the module that has such an instruction can lay them out. So
+        // can one with an account at a fixed address: the function is what
+        // fills it in.
+        if self.0.instructions.iter().any(|ix| {
+            ix.remaining_accounts.is_some()
+                || ix
+                    .accounts
+                    .iter()
+                    .any(|account| crate::clientgen::account_fixed_address(account).is_some())
+        }) {
             for line in ACCOUNT_METAS {
                 writeln!(f, "{line}")?;
             }
@@ -335,10 +338,17 @@ const ACCOUNT_METAS: &[&str] = &[
     "    account names to addresses. Returns `(address, signer, writable)` for",
     "    each account. `remaining_accounts` are tuples of that shape and come",
     "    last. A count the program would refuse raises `ValueError`.",
+    "",
+    "    An account whose row has an `address` is one the program fixes. Leave",
+    "    it out of `accounts` and the row's address goes in, as base58 text.",
     "    \"\"\"",
     "    metas = []",
     "    for name, flags in _hopper_builtins.getattr(builder, \"ACCOUNT_ORDER\", ()):",
-    "        metas.append((accounts[name], flags[\"signer\"], flags[\"writable\"]))",
+    "        if name in accounts or \"address\" not in flags:",
+    "            address = accounts[name]",
+    "        else:",
+    "            address = flags[\"address\"]",
+    "        metas.append((address, flags[\"signer\"], flags[\"writable\"]))",
     "    for name, group in _hopper_builtins.getattr(builder, \"ACCOUNT_GROUPS\", ()):",
     "        passed = accounts[name]",
     "        count = _hopper_builtins.len(passed)",
@@ -581,14 +591,20 @@ fn fmt_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fm
         write_snake(f, ix.name)?;
         writeln!(f, ".ACCOUNT_ORDER = (")?;
         for ae in ix.accounts {
-            writeln!(
+            write!(
                 f,
-                "    (\"{}\", {{\"writable\": {}, \"signer\": {}, \"layout\": \"{}\"}}),",
+                "    (\"{}\", {{\"writable\": {}, \"signer\": {}, \"layout\": \"{}\"",
                 ae.name,
                 if ae.writable { "True" } else { "False" },
                 if ae.signer { "True" } else { "False" },
                 ae.layout_ref,
             )?;
+            // The address the program fixes for the account, in base58.
+            // `account_metas` uses it when the caller names no other.
+            if let Some(address) = crate::clientgen::account_fixed_address(ae) {
+                write!(f, ", \"address\": \"{address}\"")?;
+            }
+            writeln!(f, "}}),")?;
         }
         writeln!(f, ")")?;
     }
@@ -854,6 +870,7 @@ mod tests {
                 signer: false,
                 layout_ref: "vault",
                 seeds: &["b\"vault\"", "authority.key().as_ref()"],
+                address: None,
             },
             // The account the vault's seed names.
             AccountEntry {
@@ -862,6 +879,7 @@ mod tests {
                 signer: true,
                 layout_ref: "",
                 seeds: &[],
+                address: None,
             },
         ];
         static ARGS: [ArgDescriptor; 1] = [ArgDescriptor {
@@ -1334,5 +1352,32 @@ mod tests {
         assert!(!out.contains("account_metas"), "{out}");
         assert!(!out.contains("ACCOUNT_GROUPS"), "{out}");
         assert!(!out.contains("REMAINING_ACCOUNTS_MAX"), "{out}");
+    }
+
+    #[test]
+    fn a_fixed_address_is_in_the_table_and_filled_in() {
+        let mut m = sample_manifest();
+        m.instructions = &crate::clientgen::FIXED_INSTRUCTIONS;
+        let out = alloc::format!("{}", PyInstructions(&m));
+        assert!(
+            out.contains(
+                "build_open.ACCOUNT_ORDER = (\n    (\"payer\", {\"writable\": True, \"signer\": True, \"layout\": \"\"}),\n    (\"ledger\", {\"writable\": True, \"signer\": False, \"layout\": \"\"}),\n    (\"token_program\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"address\": \"TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA\"}),\n    (\"system_program\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"address\": \"11111111111111111111111111111111\"}),\n)\n"
+            ),
+            "{out}"
+        );
+        // The module can lay the accounts out, which is what fills the
+        // address in. One the caller names wins.
+        assert_eq!(
+            out.matches("def account_metas(builder, accounts, remaining_accounts=()):")
+                .count(),
+            1,
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "        if name in accounts or \"address\" not in flags:\n            address = accounts[name]\n        else:\n            address = flags[\"address\"]\n"
+            ),
+            "{out}"
+        );
     }
 }

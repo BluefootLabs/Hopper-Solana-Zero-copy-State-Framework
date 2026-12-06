@@ -1072,6 +1072,7 @@ mod tests {
                 signer: false,
                 layout_ref: "vault",
                 seeds: &["b\"vault\"", "authority.key().as_ref()"],
+                address: None,
             },
             AccountEntry {
                 name: "authority",
@@ -1079,6 +1080,7 @@ mod tests {
                 signer: true,
                 layout_ref: "",
                 seeds: &[],
+                address: None,
             },
         ];
         static IXS: &[InstructionDescriptor] = &[InstructionDescriptor {

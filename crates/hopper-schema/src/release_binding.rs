@@ -671,6 +671,7 @@ mod tests {
         signer: false,
         layout_ref: "Vault",
         seeds: &[],
+        address: None,
     }];
     static INSTRUCTIONS: &[InstructionDescriptor] = &[InstructionDescriptor {
         returns: None,

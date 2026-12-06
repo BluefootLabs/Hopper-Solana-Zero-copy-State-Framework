@@ -141,6 +141,7 @@ impl core::clone::Clone for hopper_schema::ArgEncoding
 impl core::clone::Clone for hopper_schema::ArgKind
 impl core::clone::Clone for hopper_schema::ArgParseError
 impl core::clone::Clone for hopper_schema::BankedLayoutIndex
+impl core::clone::Clone for hopper_schema::Base58Address
 impl core::clone::Clone for hopper_schema::CodamaAccount
 impl core::clone::Clone for hopper_schema::CodamaEvent
 impl core::clone::Clone for hopper_schema::CodamaInstruction
@@ -201,6 +202,7 @@ impl core::cmp::Eq for hopper_schema::AccountResolverKind
 impl core::cmp::Eq for hopper_schema::ArgEncoding
 impl core::cmp::Eq for hopper_schema::ArgKind
 impl core::cmp::Eq for hopper_schema::ArgParseError
+impl core::cmp::Eq for hopper_schema::Base58Address
 impl core::cmp::Eq for hopper_schema::CompatibilityVerdict
 impl core::cmp::Eq for hopper_schema::ContentionProfile
 impl core::cmp::Eq for hopper_schema::ErrorDescriptor
@@ -226,6 +228,7 @@ impl core::cmp::PartialEq for hopper_schema::AccountResolverKind
 impl core::cmp::PartialEq for hopper_schema::ArgEncoding
 impl core::cmp::PartialEq for hopper_schema::ArgKind
 impl core::cmp::PartialEq for hopper_schema::ArgParseError
+impl core::cmp::PartialEq for hopper_schema::Base58Address
 impl core::cmp::PartialEq for hopper_schema::CompatibilityVerdict
 impl core::cmp::PartialEq for hopper_schema::ContentionProfile
 impl core::cmp::PartialEq for hopper_schema::ErrorDescriptor
@@ -255,6 +258,7 @@ impl core::fmt::Debug for hopper_schema::ArgEncoding
 impl core::fmt::Debug for hopper_schema::ArgKind
 impl core::fmt::Debug for hopper_schema::ArgParseError
 impl core::fmt::Debug for hopper_schema::BankedLayoutIndex
+impl core::fmt::Debug for hopper_schema::Base58Address
 impl core::fmt::Debug for hopper_schema::CompatibilityVerdict
 impl core::fmt::Debug for hopper_schema::ConstantDescriptor
 impl core::fmt::Debug for hopper_schema::ContentionProfile
@@ -293,6 +297,7 @@ impl core::fmt::Debug for hopper_schema::anchor_idl::AnchorIdlProjectionError
 impl core::fmt::Debug for hopper_schema::cost_model::SlotTimeRegime
 impl core::fmt::Display for hopper_schema::AccountResolverKind
 impl core::fmt::Display for hopper_schema::ArgParseError
+impl core::fmt::Display for hopper_schema::Base58Address
 impl core::fmt::Display for hopper_schema::CodamaProjection
 impl core::fmt::Display for hopper_schema::CompatibilityExplain
 impl core::fmt::Display for hopper_schema::CompatibilityVerdict
@@ -334,6 +339,7 @@ impl core::marker::Copy for hopper_schema::ArgEncoding
 impl core::marker::Copy for hopper_schema::ArgKind
 impl core::marker::Copy for hopper_schema::ArgParseError
 impl core::marker::Copy for hopper_schema::BankedLayoutIndex
+impl core::marker::Copy for hopper_schema::Base58Address
 impl core::marker::Copy for hopper_schema::CodamaAccount
 impl core::marker::Copy for hopper_schema::CodamaEvent
 impl core::marker::Copy for hopper_schema::CodamaInstruction
@@ -398,6 +404,7 @@ impl core::marker::Freeze for hopper_schema::ArgEncoding [auto]
 impl core::marker::Freeze for hopper_schema::ArgKind [auto]
 impl core::marker::Freeze for hopper_schema::ArgParseError [auto]
 impl core::marker::Freeze for hopper_schema::BankedLayoutIndex [auto]
+impl core::marker::Freeze for hopper_schema::Base58Address [auto]
 impl core::marker::Freeze for hopper_schema::CodamaAccount [auto]
 impl core::marker::Freeze for hopper_schema::CodamaEvent [auto]
 impl core::marker::Freeze for hopper_schema::CodamaInstruction [auto]
@@ -465,6 +472,7 @@ impl core::marker::Send for hopper_schema::ArgEncoding [auto]
 impl core::marker::Send for hopper_schema::ArgKind [auto]
 impl core::marker::Send for hopper_schema::ArgParseError [auto]
 impl core::marker::Send for hopper_schema::BankedLayoutIndex [auto]
+impl core::marker::Send for hopper_schema::Base58Address [auto]
 impl core::marker::Send for hopper_schema::CodamaAccount [auto]
 impl core::marker::Send for hopper_schema::CodamaEvent [auto]
 impl core::marker::Send for hopper_schema::CodamaInstruction [auto]
@@ -528,6 +536,7 @@ impl core::marker::StructuralPartialEq for hopper_schema::AccountResolverKind
 impl core::marker::StructuralPartialEq for hopper_schema::ArgEncoding
 impl core::marker::StructuralPartialEq for hopper_schema::ArgKind
 impl core::marker::StructuralPartialEq for hopper_schema::ArgParseError
+impl core::marker::StructuralPartialEq for hopper_schema::Base58Address
 impl core::marker::StructuralPartialEq for hopper_schema::CompatibilityVerdict
 impl core::marker::StructuralPartialEq for hopper_schema::ContentionProfile
 impl core::marker::StructuralPartialEq for hopper_schema::ErrorDescriptor
@@ -557,6 +566,7 @@ impl core::marker::Sync for hopper_schema::ArgEncoding [auto]
 impl core::marker::Sync for hopper_schema::ArgKind [auto]
 impl core::marker::Sync for hopper_schema::ArgParseError [auto]
 impl core::marker::Sync for hopper_schema::BankedLayoutIndex [auto]
+impl core::marker::Sync for hopper_schema::Base58Address [auto]
 impl core::marker::Sync for hopper_schema::CodamaAccount [auto]
 impl core::marker::Sync for hopper_schema::CodamaEvent [auto]
 impl core::marker::Sync for hopper_schema::CodamaInstruction [auto]
@@ -624,6 +634,7 @@ impl core::marker::Unpin for hopper_schema::ArgEncoding [auto]
 impl core::marker::Unpin for hopper_schema::ArgKind [auto]
 impl core::marker::Unpin for hopper_schema::ArgParseError [auto]
 impl core::marker::Unpin for hopper_schema::BankedLayoutIndex [auto]
+impl core::marker::Unpin for hopper_schema::Base58Address [auto]
 impl core::marker::Unpin for hopper_schema::CodamaAccount [auto]
 impl core::marker::Unpin for hopper_schema::CodamaEvent [auto]
 impl core::marker::Unpin for hopper_schema::CodamaInstruction [auto]
@@ -691,6 +702,7 @@ impl core::marker::UnsafeUnpin for hopper_schema::ArgEncoding [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::ArgKind [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::ArgParseError [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::BankedLayoutIndex [auto]
+impl core::marker::UnsafeUnpin for hopper_schema::Base58Address [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::CodamaAccount [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::CodamaEvent [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::CodamaInstruction [auto]
@@ -758,6 +770,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::ArgEncoding [aut
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::ArgKind [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::ArgParseError [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::BankedLayoutIndex [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::Base58Address [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::CodamaAccount [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::CodamaEvent [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::CodamaInstruction [auto]
@@ -825,6 +838,7 @@ impl core::panic::unwind_safe::UnwindSafe for hopper_schema::ArgEncoding [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::ArgKind [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::ArgParseError [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::BankedLayoutIndex [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_schema::Base58Address [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::CodamaAccount [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::CodamaEvent [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::CodamaInstruction [auto]
@@ -1485,6 +1499,7 @@ pub fn hopper_schema::lint_policy<const N: usize>(behavior: &hopper_schema::Layo
 pub fn hopper_schema::requires_migration(older: &hopper_schema::LayoutManifest, newer: &hopper_schema::LayoutManifest) -> bool
 pub fn hopper_schema::seed_hex_bytes(digits: &str) -> impl core::iter::traits::iterator::Iterator<Item = u8> + '_
 pub fn hopper_schema::seed_is_big_endian(seed: &str) -> bool
+pub hopper_schema::AccountEntry::address: core::option::Option<[u8; 32]>
 pub hopper_schema::AccountEntry::layout_ref: &'static str
 pub hopper_schema::AccountEntry::name: &'static str
 pub hopper_schema::AccountEntry::seeds: &'static [&'static str]
@@ -1806,6 +1821,7 @@ pub struct hopper_schema::AccountGroupDescriptor {}
 pub struct hopper_schema::AccountResolverDescriptor {}
 pub struct hopper_schema::ArgDescriptor {}
 pub struct hopper_schema::BankedLayoutIndex {}
+pub struct hopper_schema::Base58Address(pub [u8; 32])
 pub struct hopper_schema::CodamaAccount {}
 pub struct hopper_schema::CodamaEvent {}
 pub struct hopper_schema::CodamaInstruction {}

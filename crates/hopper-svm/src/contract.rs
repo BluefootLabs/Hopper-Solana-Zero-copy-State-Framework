@@ -771,6 +771,7 @@ mod tests {
         signer: true,
         layout_ref: "",
         seeds: &[],
+        address: None,
     }];
     static ROLES: &[ContextAccountDescriptor] = &[ContextAccountDescriptor {
         name: "vault",

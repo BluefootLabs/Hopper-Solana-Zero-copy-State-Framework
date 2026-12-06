@@ -215,6 +215,7 @@ mod tests {
             signer: false,
             layout_ref: "Vault",
             seeds: &[],
+            address: None,
         },
         AccountEntry {
             name: "authority",
@@ -222,6 +223,7 @@ mod tests {
             signer: true,
             layout_ref: "",
             seeds: &[],
+            address: None,
         },
     ];
     static AMOUNT_ARGS: [ArgDescriptor; 1] = [ArgDescriptor {

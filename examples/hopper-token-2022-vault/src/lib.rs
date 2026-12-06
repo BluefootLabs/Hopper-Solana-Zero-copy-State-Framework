@@ -177,6 +177,7 @@ const fn manifest_account(
         signer,
         layout_ref,
         seeds: &[],
+        address: None,
     }
 }
 

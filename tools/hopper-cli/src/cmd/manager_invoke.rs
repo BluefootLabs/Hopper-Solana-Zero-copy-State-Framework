@@ -221,8 +221,18 @@ struct CallMeta {
     key: [u8; 32],
     writable: bool,
     signer: bool,
-    /// The address came from the account's seeds and not from a flag.
-    derived: bool,
+    origin: Origin,
+}
+
+/// Where an account's address came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Origin {
+    /// The caller passed it.
+    Given,
+    /// The account's seeds derive it.
+    Seeds,
+    /// The program takes one address there, and the manifest says which.
+    Fixed,
 }
 
 /// One instruction, ready to sign.
@@ -676,14 +686,15 @@ fn derive_account(
 }
 
 /// The address of each of the row's own accounts, in order: the one
-/// given, or the one the account's seeds derive. The flag says which were
-/// derived. `Err` names the accounts that have neither.
+/// given, the one the manifest fixes, or the one the account's seeds
+/// derive, with which of the three it was. `Err` names the accounts that
+/// have none.
 fn own_keys(
     ix: &InstructionDescriptor,
     program_id: &[u8; 32],
     given: &[(String, GivenKey)],
     args: &[Vec<u8>],
-) -> Result<Vec<(GivenKey, bool)>, Vec<&'static str>> {
+) -> Result<Vec<(GivenKey, Origin)>, Vec<&'static str>> {
     let mut keys: Vec<Option<GivenKey>> = ix
         .accounts
         .iter()
@@ -694,7 +705,14 @@ fn own_keys(
                 .map(|(_, key)| *key)
         })
         .collect();
-    let mut derived = vec![false; keys.len()];
+    let mut origins = vec![Origin::Given; keys.len()];
+    // A fixed address first: it can be a seed of another account.
+    for (index, account) in ix.accounts.iter().enumerate() {
+        if let (None, Some(key)) = (keys[index], account.address) {
+            keys[index] = Some(GivenKey { key, signs: false });
+            origins[index] = Origin::Fixed;
+        }
+    }
     // A seed can be an account that is itself derived, so this goes round
     // until a pass adds nothing.
     loop {
@@ -705,7 +723,7 @@ fn own_keys(
             }
             if let Some(key) = derive_account(ix, &ix.accounts[index], program_id, &keys, args) {
                 keys[index] = Some(GivenKey { key, signs: false });
-                derived[index] = true;
+                origins[index] = Origin::Seeds;
                 added = true;
             }
         }
@@ -723,7 +741,7 @@ fn own_keys(
     if !missing.is_empty() {
         return Err(missing);
     }
-    Ok(keys.into_iter().flatten().zip(derived).collect())
+    Ok(keys.into_iter().flatten().zip(origins).collect())
 }
 
 /// Say which accounts the caller still has to pass. An account that only
@@ -782,11 +800,12 @@ fn own_accounts(
         own_keys(ix, program_id, given, args).map_err(|missing| missing_accounts(ix, &missing))?;
     let resolved: Vec<Option<GivenKey>> = keys.iter().map(|(key, _)| Some(*key)).collect();
     let mut metas = Vec::with_capacity(keys.len());
-    for (account, (key, derived)) in ix.accounts.iter().zip(&keys) {
+    for (account, (key, origin)) in ix.accounts.iter().zip(&keys) {
         // A given address goes out as given. When the seeds derive a
-        // different one the caller hears it, since that is usually a
-        // mistake and sometimes the point of the call.
-        if !derived {
+        // different one, or the program takes only another, the caller
+        // hears it, since that is usually a mistake and sometimes the point
+        // of the call.
+        if *origin == Origin::Given {
             if let Some(expected) = derive_account(ix, account, program_id, &resolved, args) {
                 if expected != key.key {
                     notes.push(format!(
@@ -797,13 +816,21 @@ fn own_accounts(
                     ));
                 }
             }
+            if let Some(expected) = account.address.filter(|expected| *expected != key.key) {
+                notes.push(format!(
+                    "--account {} is {}, and the program takes only {} there",
+                    account.name,
+                    crate::rpc::encode_pubkey(&key.key),
+                    crate::rpc::encode_pubkey(&expected)
+                ));
+            }
         }
         metas.push(CallMeta {
             label: account.name.to_string(),
             key: key.key,
             writable: account.writable,
             signer: account.signer || key.signs,
-            derived: *derived,
+            origin: *origin,
         });
     }
     Ok(metas)
@@ -878,7 +905,7 @@ fn group_accounts(
                     key: key.key,
                     writable: account.writable,
                     signer: account.signer || key.signs,
-                    derived: false,
+                    origin: Origin::Given,
                 });
             }
         }
@@ -917,7 +944,7 @@ fn remaining_accounts(
             key: account.key,
             writable: account.writable,
             signer: account.signer,
-            derived: false,
+            origin: Origin::Given,
         });
     }
     Ok(())
@@ -1016,7 +1043,11 @@ fn print_call(opts: &InvokeOpts, ix: &InstructionDescriptor, call: &BuiltCall, r
             meta.writable,
             meta.signer,
             crate::rpc::encode_pubkey(&meta.key),
-            if meta.derived { " (derived)" } else { "" }
+            match meta.origin {
+                Origin::Given => "",
+                Origin::Seeds => " (derived)",
+                Origin::Fixed => " (fixed)",
+            }
         );
     }
     println!("instruction data: {} bytes", call.data.len());
@@ -2125,11 +2156,17 @@ mod tests {
         // comes after it in the row.
         let (ledger, _) = crate::rpc::find_program_address(&[b"ledger", &press], &PROGRAM).unwrap();
         assert_eq!(call.metas[0].key, [1; 32]);
-        assert!(!call.metas[0].derived);
+        assert_eq!(call.metas[0].origin, Origin::Given);
         assert!(call.metas[0].signer && call.metas[0].writable);
-        assert_eq!((call.metas[1].key, call.metas[1].derived), (ledger, true));
+        assert_eq!(
+            (call.metas[1].key, call.metas[1].origin),
+            (ledger, Origin::Seeds)
+        );
         assert!(!call.metas[1].writable);
-        assert_eq!((call.metas[2].key, call.metas[2].derived), (press, true));
+        assert_eq!(
+            (call.metas[2].key, call.metas[2].origin),
+            (press, Origin::Seeds)
+        );
         assert!(call.notes.is_empty());
 
         // Without the publisher nothing can be derived, and the publisher
@@ -2162,7 +2199,10 @@ mod tests {
         };
         let call = build_call(ix("mark"), &PROGRAM, &input).expect("the call builds");
         let (shelf, _) = crate::rpc::find_program_address(&[b"shelf", &[1, 2]], &PROGRAM).unwrap();
-        assert_eq!((call.metas[1].key, call.metas[1].derived), (shelf, true));
+        assert_eq!(
+            (call.metas[1].key, call.metas[1].origin),
+            (shelf, Origin::Seeds)
+        );
 
         let input = CallInput {
             args,
@@ -2187,7 +2227,10 @@ mod tests {
             ..CallInput::default()
         };
         let call = build_call(ix("pay"), &PROGRAM, &input).expect("the call builds");
-        assert_eq!((call.metas[2].key, call.metas[2].derived), ([2; 32], false));
+        assert_eq!(
+            (call.metas[2].key, call.metas[2].origin),
+            ([2; 32], Origin::Given)
+        );
         // The ledger follows the press that was given.
         let (ledger, _) =
             crate::rpc::find_program_address(&[b"ledger", &[2u8; 32]], &PROGRAM).unwrap();
@@ -2541,5 +2584,55 @@ mod tests {
             "https://rpc.example.com:8899"
         );
         assert_eq!(endpoint_label("localhost:8899"), "localhost:8899");
+    }
+
+    #[test]
+    fn an_account_the_manifest_fixes_is_filled_in() {
+        let manifest = r#"{"name":"till","version":"1","layouts":[],"instructions":[
+            {"name":"open","tag":4,"args":[],"accounts":[
+                {"name":"payer","signer":true,"writable":true},
+                {"name":"vault","writable":true,"seeds":["b\"vault\"","system_program"]},
+                {"name":"system_program","address":"11111111111111111111111111111111"}]}]}"#;
+        let program = read_manifest(manifest).expect("the manifest reads");
+        let open = find_instruction(&program, "open").expect("open is in the manifest");
+        let input = CallInput {
+            accounts: vec![("payer".to_string(), key(1))],
+            ..CallInput::default()
+        };
+        let call = build_call(open, &PROGRAM, &input).expect("the call builds");
+        // The fixed address goes in first, so the vault it seeds derives.
+        let (vault, _) =
+            crate::rpc::find_program_address(&[b"vault", &[0u8; 32]], &PROGRAM).unwrap();
+        assert_eq!(
+            (call.metas[1].key, call.metas[1].origin),
+            (vault, Origin::Seeds)
+        );
+        assert_eq!(
+            (call.metas[2].key, call.metas[2].origin),
+            ([0; 32], Origin::Fixed)
+        );
+        assert!(!call.metas[2].writable && !call.metas[2].signer);
+        assert!(call.notes.is_empty(), "{:?}", call.notes);
+
+        // Another address is sent as given, and the caller hears what the
+        // program takes there.
+        let input = CallInput {
+            accounts: vec![
+                ("payer".to_string(), key(1)),
+                ("system_program".to_string(), key(9)),
+            ],
+            ..CallInput::default()
+        };
+        let call = build_call(open, &PROGRAM, &input).expect("the call builds");
+        assert_eq!(
+            (call.metas[2].key, call.metas[2].origin),
+            ([9; 32], Origin::Given)
+        );
+        assert_eq!(call.notes.len(), 1, "{:?}", call.notes);
+        assert!(
+            call.notes[0].contains("the program takes only 11111111111111111111111111111111 there"),
+            "{:?}",
+            call.notes
+        );
     }
 }

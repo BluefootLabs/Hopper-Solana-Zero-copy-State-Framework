@@ -3976,6 +3976,8 @@ struct OwnedAccount {
     signer: bool,
     layout_ref: String,
     seeds: Vec<String>,
+    /// The address the program fixes for the account, when it does.
+    address: Option<[u8; 32]>,
 }
 
 /// One `accountGroups` entry of a manifest instruction.
@@ -4426,12 +4428,30 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
         let mut accounts = Vec::new();
         for value in array(instruction, &["accounts"])? {
             let account = object(value, "instruction account")?;
+            let name = required_string(account, &["name"])?;
+            let seeds = strings(account, &["seeds"])?;
+            let address = match string(account, &["address"], "")?.as_str() {
+                "" => None,
+                text => Some(crate::rpc::decode_pubkey(text).map_err(|_| {
+                    format!(
+                        "instruction `{ix_name}` account `{name}` has an `address` that is not a base58 address: `{text}`"
+                    )
+                })?),
+            };
+            // An account is derived or fixed. A row that says both would
+            // have every client pick one, and not the same one.
+            if address.is_some() && !seeds.is_empty() {
+                return Err(format!(
+                    "instruction `{ix_name}` account `{name}` has both `seeds` and an `address`"
+                ));
+            }
             accounts.push(OwnedAccount {
-                name: required_string(account, &["name"])?,
+                name,
                 writable: boolean(account, &["writable"], false)?,
                 signer: boolean(account, &["signer"], false)?,
                 layout_ref: string(account, &["layoutRef", "layout_ref"], "")?,
-                seeds: strings(account, &["seeds"])?,
+                seeds,
+                address,
             });
         }
         let mut discriminator =
@@ -4747,6 +4767,14 @@ fn to_program_manifest(m: &OwnedProgramManifest) -> ProgramManifest {
                         writable: account.writable,
                         signer: account.signer,
                         layout_ref: leak_str(layout_ref),
+                        // Seeds recovered from the context make the account
+                        // a derived one, and a derived account has no fixed
+                        // address. Nor has an optional one: left out, it is
+                        // at the program's own address.
+                        address: account.address.filter(|_| {
+                            seeds.is_empty()
+                                && !context_account.is_some_and(|context| context.optional)
+                        }),
                         seeds: Box::leak(seeds.into_boxed_slice()),
                     }
                 })
@@ -6649,6 +6677,7 @@ mod loader_write_set_tests {
                 signer: true,
                 layout_ref: "",
                 seeds: &[],
+                address: None,
             },
             AccountEntry {
                 name: "state",
@@ -6656,6 +6685,7 @@ mod loader_write_set_tests {
                 signer: false,
                 layout_ref: "StateV2",
                 seeds: &[],
+                address: None,
             },
         ];
         static INSTRUCTIONS: &[InstructionDescriptor] = &[InstructionDescriptor {

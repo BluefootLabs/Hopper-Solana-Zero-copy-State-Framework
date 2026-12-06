@@ -336,6 +336,7 @@ mod tests {
             signer: true,
             layout_ref: "",
             seeds: &[],
+            address: None,
         },
         AccountEntry {
             name: "config",
@@ -343,6 +344,7 @@ mod tests {
             signer: false,
             layout_ref: "Config",
             seeds: &[],
+            address: None,
         },
         AccountEntry {
             name: "untouched",
@@ -350,6 +352,7 @@ mod tests {
             signer: false,
             layout_ref: "",
             seeds: &[],
+            address: None,
         },
     ];
 

@@ -1164,6 +1164,14 @@ macro_rules! program_manifest {
                 let recipes = (!rows.is_empty()).then(|| std::format!(
                     r#"{{"schema":"hopper.address-recipes.v1","entries":[{}]}}"#, rows.join(",")
                 ));
+                // The address of a program account, or of one checked
+                // against a constant, has a value here and not where the
+                // rows are compiled. It is written into the printed rows.
+                let mut fixed = std::vec::Vec::new();
+                super::$program_mod::__hopper_visit_fixed_addresses(&mut |name, role, address| {
+                    fixed.push((name, role, address));
+                });
+                let manifest = super::PROGRAM_MANIFEST.with_account_addresses(&fixed);
                 let facts: &[(&str, &dyn $crate::hopper_core::check::DescribeAccountFact)] =
                     &[ $($( (stringify!($fact), &super::$fact) ),*)? ];
                 let facts_json = (!facts.is_empty()).then(|| {
@@ -1179,7 +1187,7 @@ macro_rules! program_manifest {
                     "\n{}\n{}\n{}\n",
                     $crate::hopper_schema::codama::MANIFEST_EXPORT_BEGIN,
                     $crate::hopper_schema::codama::ManifestJsonWithIndexes(
-                        &super::PROGRAM_MANIFEST,
+                        &manifest,
                         super::PROGRAM_FIELD_RULES,
                         super::PROGRAM_INDEXES,
                     ).with_contracts(Some(super::$program_mod::__HOPPER_SOURCE_CALLS_JSON), recipes.as_deref(), super::PROGRAM_MASKED_INDEXES, super::PROGRAM_BANKED_INDEXES, facts_json.as_deref()),

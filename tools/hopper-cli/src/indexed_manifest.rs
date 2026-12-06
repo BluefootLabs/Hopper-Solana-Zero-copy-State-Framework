@@ -1024,4 +1024,116 @@ mod tests {
         bad["indexes"][0]["slots"] = 8.into();
         assert!(ManifestDocument::parse(&bad.to_string()).is_err());
     }
+
+    #[test]
+    fn a_fixed_address_is_read_kept_and_used_where_a_recipe_names_it() {
+        use serde_json::json;
+        let token = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+        let system = "11111111111111111111111111111111";
+        let associated = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
+        let manifest = json!({"name":"till","version":"1","layouts":[],
+        "instructions":[{"name":"open","tag":0,"args":[],
+            "accounts":[
+                {"name":"payer","signer":true,"writable":true},
+                {"name":"mint"},
+                {"name":"holding","writable":true},
+                {"name":"token_program","address":token},
+                {"name":"system_program","address":system}
+            ]}],
+        "addressRecipes":{"schema":"hopper.address-recipes.v1","entries":[{
+            "instruction":"open","pda":{"role":"holding",
+                "program":{"address":associated},
+                "seeds":[{"account":"payer"},{"account":"token_program"},{"account":"mint"}]}
+        }]}});
+        let doc = ManifestDocument::parse(&manifest.to_string()).unwrap();
+        let open = &doc.program.instructions[0];
+        assert_eq!(open.accounts[0].address, None);
+        assert_eq!(
+            open.accounts[3]
+                .address
+                .map(|address| hopper_schema::Base58Address(address).to_string())
+                .as_deref(),
+            Some(token)
+        );
+        assert_eq!(open.accounts[4].address, Some([0; 32]));
+
+        // The address is in the normalized form, and reads back the same.
+        let normalized = doc.normalized();
+        assert_eq!(
+            normalized
+                .matches(&format!("\"address\": \"{system}\""))
+                .count(),
+            1,
+            "{normalized}"
+        );
+        let again = ManifestDocument::parse(&normalized).unwrap();
+        assert_eq!(
+            again.program.instructions[0].accounts[3].address,
+            open.accounts[3].address
+        );
+
+        // web3.js: the caller does not pass the token program, so the
+        // recipe that names it reads the address.
+        let files = doc.typescript_files();
+        let (_, addresses) = files
+            .iter()
+            .find(|(name, _)| name.contains("addresses"))
+            .expect("a manifest with recipes has an addresses module");
+        assert!(
+            addresses.contains(&format!(
+                "[keys[\"payer\"].toBytes(), new PublicKey(\"{token}\").toBytes(), keys[\"mint\"].toBytes()]"
+            )),
+            "{addresses}"
+        );
+        assert!(!addresses.contains("keys[\"tokenProgram\"]"), "{addresses}");
+
+        // Kit: the same recipe, with the address in place of the account.
+        let kit = doc.kit_client();
+        assert!(
+            kit.contains(&format!(
+                "\"seeds\":[{{\"account\":\"payer\"}},{{\"address\":\"{token}\"}},{{\"account\":\"mint\"}}]"
+            )),
+            "{kit}"
+        );
+        assert!(!kit.contains("\"account\":\"tokenProgram\""), "{kit}");
+    }
+
+    #[test]
+    fn a_row_is_derived_or_fixed_and_an_optional_account_is_neither() {
+        use serde_json::json;
+        let system = "11111111111111111111111111111111";
+        let row = |account: serde_json::Value| {
+            json!({"name":"till","version":"1","layouts":[],
+                "instructions":[{"name":"open","tag":0,"args":[],"accounts":[account]}]})
+            .to_string()
+        };
+        let both = ManifestDocument::parse(&row(
+            json!({"name":"vault","seeds":["b\"vault\""],"address":system}),
+        ));
+        assert!(
+            both.as_ref()
+                .is_err_and(|error| error.contains("both `seeds` and an `address`")),
+            "{:?}",
+            both.err()
+        );
+        let wrong = ManifestDocument::parse(&row(json!({"name":"vault","address":"not base58!"})));
+        assert!(
+            wrong
+                .as_ref()
+                .is_err_and(|error| error.contains("not a base58 address")),
+            "{:?}",
+            wrong.err()
+        );
+
+        // Left out, an optional account is at the program's own address, so
+        // it has two and the builders go on asking for it.
+        let accounts = json!([
+            {"name":"memo_program","kind":"Program","optional":true,"address":system}
+        ]);
+        let manifest = json!({"name":"till","version":"1","layouts":[],
+            "instructions":[{"name":"open","tag":0,"discriminatorBytes":[0],"args":[],"accounts":accounts}],
+            "contexts":[{"name":"Open","instructions":["open"],"accounts":accounts}]});
+        let doc = ManifestDocument::parse(&manifest.to_string()).unwrap();
+        assert_eq!(doc.program.instructions[0].accounts[0].address, None);
+    }
 }

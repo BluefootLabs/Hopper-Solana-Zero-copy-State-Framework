@@ -77,7 +77,7 @@ fn choice_key_ty(choice: &Type) -> Option<TokenStream> {
 
 /// `P` of a required `Program<'info, P>` field with nothing that overrides
 /// its address: the one kind of account whose address the type fixes.
-fn fixed_program(cf: &ContextField) -> Option<Type> {
+pub(super) fn fixed_program(cf: &ContextField) -> Option<Type> {
     if cf.attr.address.is_some() || option_inner_type(&cf.ty).is_some() {
         return None;
     }

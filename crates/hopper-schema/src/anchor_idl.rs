@@ -576,6 +576,11 @@ fn first_unsupported_manifest_expected_address(
 ) -> Option<(&InstructionDescriptor, &AccountEntry, &'static str)> {
     for instruction in manifest.instructions {
         for (index, account) in instruction.accounts.iter().enumerate() {
+            // The row has the address itself, read where the manifest was
+            // exported, so how the context spells it does not matter.
+            if account.address.is_some() && account.seeds.is_empty() {
+                continue;
+            }
             let address = find_context_account(manifest, instruction.name, index, account.name)
                 .map(|context| context.expected_address)
                 .unwrap_or("");
@@ -748,7 +753,11 @@ fn write_manifest_instruction_accounts(
         if context.is_some_and(|context| context.optional) {
             write!(f, ", \"optional\": true")?;
         }
-        if let Some(address) = context
+        // The address the manifest fixes for the account, or the one a
+        // hand-written context spells out.
+        if let Some(address) = account.address.filter(|_| account.seeds.is_empty()) {
+            write!(f, ", \"address\": \"{}\"", crate::Base58Address(address))?;
+        } else if let Some(address) = context
             .map(|context| context.expected_address)
             .filter(|address| is_base58_pubkey(address))
         {
@@ -1979,6 +1988,7 @@ mod tests {
             signer: true,
             layout_ref: "",
             seeds: &[],
+            address: None,
         },
         AccountEntry {
             name: "vault_account",
@@ -1986,6 +1996,7 @@ mod tests {
             signer: false,
             layout_ref: "Vault",
             seeds: &["b\"vault\"", "authority_key.key().as_ref()"],
+            address: None,
         },
     ];
 
@@ -2227,6 +2238,30 @@ mod tests {
         assert!(is_base58_pubkey(ADDRESS));
         assert!(!is_base58_pubkey("1111111111111111111111111111111"));
         assert!(!is_base58_pubkey("111111111111111111111111111111111"));
+
+        // The export reads the constant and puts its value in the row. The
+        // projection then has the address, and leaves nothing out.
+        let exported = UNRESOLVED_ADDRESS_MANIFEST.with_account_addresses(&[(
+            "make_deposit",
+            "authority_key",
+            [
+                6, 221, 246, 225, 215, 101, 161, 147, 217, 203, 225, 70, 206, 235, 121, 172, 28,
+                180, 133, 237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169,
+            ],
+        )]);
+        let projection = AnchorIdlFromManifest {
+            manifest: &exported,
+            address: ADDRESS,
+        };
+        assert_eq!(projection.validate(), Ok(()));
+        let rendered = format!("{}", projection);
+        assert!(
+            rendered.contains(
+                "\"name\": \"authorityKey\", \"signer\": true, \"address\": \"TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA\""
+            ),
+            "{rendered}"
+        );
+        assert!(!rendered.contains("omits-unresolved-account-addresses"));
     }
 
     #[test]
@@ -2237,6 +2272,7 @@ mod tests {
             signer: false,
             layout_ref: "Vault",
             seeds: &["CONFIG_SEED"],
+            address: None,
         }];
         static INSTRUCTIONS: &[InstructionDescriptor] = &[InstructionDescriptor {
             returns: None,
