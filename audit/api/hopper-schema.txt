@@ -13,6 +13,7 @@ fn hopper_schema::SchemaExport::schema_bundle() -> hopper_schema::SchemaBundle {
 hopper_schema::AccountPlacement::Asked
 hopper_schema::AccountPlacement::Derived
 hopper_schema::AccountPlacement::Fixed([u8; 32])
+hopper_schema::AccountPlacement::Program
 hopper_schema::AccountResolverKind::Constant
 hopper_schema::AccountResolverKind::Optional
 hopper_schema::AccountResolverKind::Pda
@@ -1484,6 +1485,7 @@ pub fn hopper_schema::MigrationPlan::step(&self, i: usize) -> core::option::Opti
 pub fn hopper_schema::OperatingProfile::from_manifest(manifest: &hopper_schema::ProgramManifest) -> Self
 pub fn hopper_schema::ProgramIdl::find_account(&self, name: &str) -> core::option::Option<&hopper_schema::LayoutManifest>
 pub fn hopper_schema::ProgramIdl::find_instruction(&self, name: &str) -> core::option::Option<&hopper_schema::IdlInstructionDescriptor>
+pub fn hopper_schema::ProgramManifest::account_placement(&self, ix: &hopper_schema::InstructionDescriptor, index: usize) -> hopper_schema::AccountPlacement
 pub fn hopper_schema::ProgramManifest::find_compat_pair(&self, from_name: &str, from_ver: u8, to_name: &str, to_ver: u8) -> core::option::Option<&hopper_schema::CompatibilityPair>
 pub fn hopper_schema::ProgramManifest::find_context(&self, name: &str) -> core::option::Option<&hopper_schema::accounts::ContextDescriptor>
 pub fn hopper_schema::ProgramManifest::find_instruction(&self, tag: u8) -> core::option::Option<&hopper_schema::InstructionDescriptor>
@@ -1533,6 +1535,7 @@ pub fn hopper_schema::format_header(data: &[u8]) -> core::option::Option<hopper_
 pub fn hopper_schema::format_segment_map<const N: usize>(data: &[u8]) -> core::option::Option<hopper_schema::SegmentMap<N>>
 pub fn hopper_schema::identify_account<'a>(data: &[u8], manifests: &'a [hopper_schema::LayoutManifest]) -> core::option::Option<(usize, &'a hopper_schema::LayoutManifest)>
 pub fn hopper_schema::is_append_compatible(older: &hopper_schema::LayoutManifest, newer: &hopper_schema::LayoutManifest) -> bool
+pub fn hopper_schema::is_executing_program(expected_address: &str) -> bool
 pub fn hopper_schema::lint_layout<const N: usize>(manifest: &hopper_schema::LayoutManifest, behavior: &hopper_schema::LayoutBehavior) -> (usize, [hopper_schema::SemanticLint; N])
 pub fn hopper_schema::lint_policy<const N: usize>(behavior: &hopper_schema::LayoutBehavior, policy: hopper_core::policy::PolicyClass) -> (usize, [hopper_schema::SemanticLint; N])
 pub fn hopper_schema::requires_migration(older: &hopper_schema::LayoutManifest, newer: &hopper_schema::LayoutManifest) -> bool

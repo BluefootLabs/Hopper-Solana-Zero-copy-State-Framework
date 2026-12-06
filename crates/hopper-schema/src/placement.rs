@@ -7,7 +7,7 @@
 //! from the manifest at run time reads them here, so both ask a caller for
 //! the same accounts.
 
-use crate::{clientgen, InstructionDescriptor, SeedPart};
+use crate::{clientgen, InstructionDescriptor, ProgramManifest, SeedPart};
 
 /// The most seeds an address is derived from, the bump not counted.
 const MAX_SEEDS: usize = 15;
@@ -19,6 +19,11 @@ pub enum AccountPlacement {
     Asked,
     /// The program takes this address there and no other.
     Fixed([u8; 32]),
+    /// The program takes its own address there: the program id the caller
+    /// builds the instruction for. Only
+    /// [`ProgramManifest::account_placement`] says so, because the fact is
+    /// in the instruction's context and not in its row.
+    Program,
     /// Its seeds say where it is, and a client can read each of them:
     /// bytes, another account of the instruction, or an integer argument.
     /// [`InstructionDescriptor::derive_account`] finds the address.
@@ -38,6 +43,39 @@ pub enum DeriveError {
     /// The seeds have no address: more than fifteen of them, one longer
     /// than 32 bytes, or no bump that lands off the curve.
     NoAddress,
+}
+
+impl ProgramManifest {
+    /// How a client comes by the account at `index` of `ix`, an instruction
+    /// of this manifest: what [`InstructionDescriptor::account_placement`]
+    /// says, and [`AccountPlacement::Program`] for an account the
+    /// instruction's context pins to the program itself, which is the
+    /// `event_program` of an `event_cpi` context.
+    pub fn account_placement(&self, ix: &InstructionDescriptor, index: usize) -> AccountPlacement {
+        match ix.accounts.get(index) {
+            Some(account) if clientgen::account_is_program(self, ix, account) => {
+                AccountPlacement::Program
+            }
+            _ => ix.account_placement(index),
+        }
+    }
+
+    /// This manifest with `program_id` written into the row of each
+    /// account that is the program itself, as a fixed address. For a tool
+    /// that knows which program it calls and reads rows only.
+    #[doc(hidden)]
+    pub fn with_program_accounts(self, program_id: [u8; 32]) -> Self {
+        extern crate alloc;
+        let mut fixed = alloc::vec::Vec::new();
+        for ix in self.instructions {
+            for account in ix.accounts {
+                if clientgen::account_is_program(&self, ix, account) {
+                    fixed.push((ix.name, account.name, program_id));
+                }
+            }
+        }
+        self.with_account_addresses(&fixed)
+    }
 }
 
 impl InstructionDescriptor {
@@ -312,5 +350,43 @@ mod tests {
             long.derive_account(0, &PROGRAM, &[None], &[]),
             Err(DeriveError::NoAddress)
         );
+    }
+
+    #[test]
+    fn the_event_authority_seed_and_the_program_itself_are_read_from_their_spelling() {
+        use crate::{classify_seed, is_executing_program};
+        // As a context row prints the path, and as source spells it.
+        for seed in [
+            ":: hopper :: __runtime :: cpi_event :: EVENT_AUTHORITY_SEED",
+            "::hopper::__runtime::cpi_event::EVENT_AUTHORITY_SEED",
+        ] {
+            assert_eq!(
+                classify_seed(seed),
+                SeedPart::Literal("__hopper_event_authority"),
+                "{seed}"
+            );
+        }
+        assert_eq!(
+            "__hopper_event_authority".as_bytes(),
+            hopper_runtime::cpi_event::EVENT_AUTHORITY_SEED
+        );
+        // Any other constant has no value in the row.
+        assert_eq!(
+            classify_seed("my_crate::EVENT_AUTHORITY_SEED"),
+            SeedPart::Unknown("my_crate::EVENT_AUTHORITY_SEED")
+        );
+
+        assert!(is_executing_program("* ctx.program_id()"));
+        assert!(is_executing_program("*ctx.program_id()"));
+        assert!(is_executing_program("ctx . program_id ()"));
+        for other in [
+            "",
+            "pilot",
+            "crate::ID",
+            "*ctx.accounts.program_id()",
+            "program_id",
+        ] {
+            assert!(!is_executing_program(other), "{other}");
+        }
     }
 }

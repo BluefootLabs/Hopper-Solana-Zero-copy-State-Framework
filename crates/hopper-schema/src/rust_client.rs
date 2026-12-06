@@ -862,7 +862,7 @@ fn write_instruction_builder(
     for acc in ix.accounts.iter() {
         // A derived account and one at a fixed address are placed by the
         // builder, not supplied by the caller.
-        if crate::clientgen::account_is_placed(ix, acc) {
+        if crate::clientgen::account_is_placed(prog, ix, acc) {
             continue;
         }
         writeln!(f, "    pub {}: Pubkey,", snake_case(acc.name))?;
@@ -905,7 +905,7 @@ fn write_instruction_builder(
         || ix
             .accounts
             .iter()
-            .any(|acc| !crate::clientgen::account_is_placed(ix, acc));
+            .any(|acc| !crate::clientgen::account_is_placed(prog, ix, acc));
     writeln!(
         f,
         "    {}accounts: &{}Accounts,",
@@ -961,6 +961,10 @@ fn write_instruction_builder(
     // An address the program fixes, before the derived ones: it can be a
     // seed of one of them.
     for acc in ix.accounts.iter() {
+        // The program itself, which the caller already passes.
+        if crate::clientgen::account_is_program(prog, ix, acc) {
+            writeln!(f, "    let {} = *program_id;", snake_case(acc.name))?;
+        }
         if let Some(address) = crate::clientgen::account_fixed_address(acc) {
             writeln!(f, "    // {address}")?;
             write!(
@@ -1016,10 +1020,9 @@ fn write_instruction_builder(
                     write!(f, "][..]")?;
                 }
                 crate::SeedPart::Account(name) => {
-                    let refs_pda = ix
-                        .accounts
-                        .iter()
-                        .any(|a| a.name == name && crate::clientgen::account_is_placed(ix, a));
+                    let refs_pda = ix.accounts.iter().any(|a| {
+                        a.name == name && crate::clientgen::account_is_placed(prog, ix, a)
+                    });
                     if refs_pda {
                         write!(f, "{}.as_ref()", snake_case(name))?;
                     } else {
@@ -1058,7 +1061,7 @@ fn write_instruction_builder(
         let signer_bool = if acc.signer { "true" } else { "false" };
         // A derived account and one at a fixed address use the builder's
         // local; provided accounts come from the `accounts` struct.
-        let pubkey_expr = if crate::clientgen::account_is_placed(ix, acc) {
+        let pubkey_expr = if crate::clientgen::account_is_placed(prog, ix, acc) {
             snake_case(acc.name)
         } else {
             format!("accounts.{}", snake_case(acc.name))

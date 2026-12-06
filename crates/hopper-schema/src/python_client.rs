@@ -301,7 +301,7 @@ impl<'a> fmt::Display for PyInstructions<'a> {
         writeln!(f, "import builtins as _hopper_builtins")?;
         writeln!(f)?;
         for ix in self.0.instructions {
-            fmt_instruction(f, ix)?;
+            fmt_instruction(f, self.0, ix)?;
             writeln!(f)?;
         }
         // The order of an instruction's accounts is a table until it takes
@@ -314,7 +314,7 @@ impl<'a> fmt::Display for PyInstructions<'a> {
                 || ix
                     .accounts
                     .iter()
-                    .any(|account| crate::clientgen::account_fixed_address(account).is_some())
+                    .any(|account| crate::clientgen::account_fixed(self.0, ix, account).is_some())
         }) {
             for line in ACCOUNT_METAS {
                 writeln!(f, "{line}")?;
@@ -329,7 +329,7 @@ impl<'a> fmt::Display for PyInstructions<'a> {
 /// transport, so an account is `(address, signer, writable)`.
 const ACCOUNT_METAS: &[&str] = &[
     "",
-    "def account_metas(builder, accounts, remaining_accounts=()):",
+    "def account_metas(builder, accounts, remaining_accounts=(), program_id=None):",
     "    \"\"\"The accounts of one call, in the order the program takes them.",
     "",
     "    `builder` is one of the `build_` functions. `accounts` maps each name",
@@ -341,13 +341,19 @@ const ACCOUNT_METAS: &[&str] = &[
     "",
     "    An account whose row has an `address` is one the program fixes. Leave",
     "    it out of `accounts` and the row's address goes in, as base58 text.",
+    "    An account whose row says `program` is the program itself. Leave it",
+    "    out and `program_id` goes in, when one is given.",
     "    \"\"\"",
     "    metas = []",
     "    for name, flags in _hopper_builtins.getattr(builder, \"ACCOUNT_ORDER\", ()):",
-    "        if name in accounts or \"address\" not in flags:",
+    "        if name in accounts:",
     "            address = accounts[name]",
-    "        else:",
+    "        elif \"address\" in flags:",
     "            address = flags[\"address\"]",
+    "        elif flags.get(\"program\") and program_id is not None:",
+    "            address = program_id",
+    "        else:",
+    "            address = accounts[name]",
     "        metas.append((address, flags[\"signer\"], flags[\"writable\"]))",
     "    for name, group in _hopper_builtins.getattr(builder, \"ACCOUNT_GROUPS\", ()):",
     "        passed = accounts[name]",
@@ -411,7 +417,11 @@ fn fmt_fixed_value(
     }
 }
 
-fn fmt_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fmt::Result {
+fn fmt_instruction(
+    f: &mut fmt::Formatter<'_>,
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+) -> fmt::Result {
     write!(f, "def build_")?;
     write_snake(f, ix.name)?;
     write!(f, "(")?;
@@ -603,6 +613,11 @@ fn fmt_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fm
             // `account_metas` uses it when the caller names no other.
             if let Some(address) = crate::clientgen::account_fixed_address(ae) {
                 write!(f, ", \"address\": \"{address}\"")?;
+            }
+            // The program itself. `account_metas` writes the program id
+            // it is given.
+            if crate::clientgen::account_is_program(prog, ix, ae) {
+                write!(f, ", \"program\": True")?;
             }
             writeln!(f, "}}),")?;
         }
@@ -1339,8 +1354,10 @@ mod tests {
         assert!(!out.contains("build_route.ACCOUNT_GROUPS"), "{out}");
         // One function lays out any of them.
         assert_eq!(
-            out.matches("def account_metas(builder, accounts, remaining_accounts=()):")
-                .count(),
+            out.matches(
+                "def account_metas(builder, accounts, remaining_accounts=(), program_id=None):"
+            )
+            .count(),
             1,
             "{out}"
         );
@@ -1368,14 +1385,16 @@ mod tests {
         // The module can lay the accounts out, which is what fills the
         // address in. One the caller names wins.
         assert_eq!(
-            out.matches("def account_metas(builder, accounts, remaining_accounts=()):")
-                .count(),
+            out.matches(
+                "def account_metas(builder, accounts, remaining_accounts=(), program_id=None):"
+            )
+            .count(),
             1,
             "{out}"
         );
         assert!(
             out.contains(
-                "        if name in accounts or \"address\" not in flags:\n            address = accounts[name]\n        else:\n            address = flags[\"address\"]\n"
+                "        if name in accounts:\n            address = accounts[name]\n        elif \"address\" in flags:\n            address = flags[\"address\"]\n        elif flags.get(\"program\") and program_id is not None:\n            address = program_id\n        else:\n            address = accounts[name]\n"
             ),
             "{out}"
         );

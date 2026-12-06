@@ -421,6 +421,23 @@ fn write_instruction(
         writeln!(f, "}} {};", group_keys_name(prog, ix, group))?;
         writeln!(f)?;
     }
+    // The program's own account is at the id the caller builds for. The
+    // metas function of an instruction that has one is handed that id and
+    // writes it.
+    let is_program =
+        |account: &crate::AccountEntry| crate::clientgen::account_is_program(prog, ix, account);
+    let program_param = if ix.accounts.iter().any(is_program) {
+        "const HopperPubkey *program_id, "
+    } else {
+        ""
+    };
+    for account in ix.accounts.iter().filter(|account| is_program(account)) {
+        writeln!(
+            f,
+            "/* `{}` is the program itself: the metas function takes its id */",
+            account.name
+        )?;
+    }
     // An account at an address the program fixes is a constant of the
     // header, and the metas function writes it.
     for account in ix.accounts.iter() {
@@ -450,13 +467,12 @@ fn write_instruction(
     // reads, and its metas function a plain pointer. One whose accounts
     // are all at fixed addresses asks for none either, and gets the member.
     let bare = ix.accounts.is_empty() && groups.is_empty();
-    let asks = ix
-        .accounts
-        .iter()
-        .any(|account| crate::clientgen::account_fixed_address(account).is_none());
+    let asks = ix.accounts.iter().any(|account| {
+        crate::clientgen::account_fixed_address(account).is_none() && !is_program(account)
+    });
     writeln!(f, "typedef struct {{")?;
     for account in ix.accounts.iter() {
-        if crate::clientgen::account_fixed_address(account).is_some() {
+        if crate::clientgen::account_fixed_address(account).is_some() || is_program(account) {
             continue;
         }
         writeln!(f, "    HopperPubkey {};", snake_case(account.name))?;
@@ -467,8 +483,10 @@ fn write_instruction(
             "    uint8_t no_accounts; /* the instruction {} */",
             if bare {
                 "has none of its own"
-            } else {
+            } else if program_param.is_empty() {
                 "asks for none: each is at a fixed address"
+            } else {
+                "asks for none: each is at a fixed address or is the program"
             }
         )?;
     }
@@ -494,7 +512,7 @@ fn write_instruction(
         writeln!(f, "    (void)accounts;")?;
         writeln!(f, "    (void)out;")?;
     } else if groups.is_empty() {
-        writeln!(f, "static inline size_t hopper_{}_account_metas(const Hopper{}Accounts *accounts, HopperAccountMeta out[HOPPER_{}_ACCOUNT_COUNT]) {{", snake, pascal, upper)?;
+        writeln!(f, "static inline size_t hopper_{}_account_metas(const Hopper{}Accounts *accounts, {}HopperAccountMeta out[HOPPER_{}_ACCOUNT_COUNT]) {{", snake, pascal, program_param, upper)?;
         if !asks {
             writeln!(f, "    (void)accounts;")?;
         }
@@ -502,7 +520,7 @@ fn write_instruction(
         // How many accounts a call carries is the caller's choice, so the
         // function says how many it wrote and refuses a count the program
         // would refuse.
-        writeln!(f, "static inline HopperClientError hopper_{}_account_metas(const Hopper{}Accounts *accounts, HopperAccountMeta out[HOPPER_{}_ACCOUNT_ROOM], size_t *written) {{", snake, pascal, upper)?;
+        writeln!(f, "static inline HopperClientError hopper_{}_account_metas(const Hopper{}Accounts *accounts, {}HopperAccountMeta out[HOPPER_{}_ACCOUNT_ROOM], size_t *written) {{", snake, pascal, program_param, upper)?;
         writeln!(f, "    size_t at = HOPPER_{}_ACCOUNT_COUNT;", upper)?;
         for group in groups.iter().filter(|group| group.min != group.max) {
             let field = snake_case(group.name);
@@ -530,6 +548,8 @@ fn write_instruction(
                 upper,
                 upper_snake_case(account.name)
             )?;
+        } else if is_program(account) {
+            writeln!(f, "    out[{}].pubkey = *program_id;", i)?;
         } else {
             writeln!(
                 f,

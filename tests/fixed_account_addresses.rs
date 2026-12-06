@@ -63,6 +63,15 @@ pub struct Survey<'info> {
     pub second: Stamp<'info>,
 }
 
+/// The program's own account, checked against the id it runs under. No
+/// export can print that address, and no caller needs to pass it.
+#[derive(Accounts)]
+pub struct Careen<'info> {
+    pub captain: Signer<'info>,
+    #[account(address = *ctx.program_id())]
+    pub yard: UncheckedAccount<'info>,
+}
+
 #[hopper::program(entrypoint = false)]
 pub mod quay {
     use super::*;
@@ -75,6 +84,11 @@ pub mod quay {
 
     #[instruction(1)]
     pub fn survey(_ctx: Ctx<Survey>) -> ProgramResult {
+        Ok(())
+    }
+
+    #[instruction(2)]
+    pub fn careen(_ctx: Ctx<Careen>) -> ProgramResult {
         Ok(())
     }
 }
@@ -307,4 +321,84 @@ fn a_builder_working_from_the_manifest_is_asked_for_the_rest() {
         moor().absent("captain").build().map(|_| ()),
         Err(BuildError::AccountNotOptional { index: 0 })
     );
+}
+
+/// An account checked against the id the program runs under is the program,
+/// whatever the field is called. A client writes the program id there.
+#[test]
+fn the_program_itself_is_written_by_the_client() {
+    use hopper::hopper_schema::clientgen::TsInstructions;
+    use hopper::hopper_schema::AccountPlacement;
+    use hopper_sdk::builder::{AccountMeta, BuildError, InstructionBuilder};
+
+    let manifest = program_manifest();
+    let careen = manifest
+        .instructions
+        .iter()
+        .find(|ix| ix.name == "careen")
+        .unwrap();
+    // The export has no address for it: the id is not known there.
+    assert!(fixed()
+        .iter()
+        .all(|(instruction, _, _)| *instruction != "careen"));
+    assert_eq!(careen.accounts[1].address, None);
+    assert_eq!(
+        manifest.account_placement(careen, 0),
+        AccountPlacement::Asked
+    );
+    assert_eq!(
+        manifest.account_placement(careen, 1),
+        AccountPlacement::Program
+    );
+    // The optional program of `moor` is not it: left out it is the program's
+    // address, and passed it is another.
+    let moor = &manifest.instructions[0];
+    assert_eq!(manifest.account_placement(moor, 5), AccountPlacement::Asked);
+
+    let key = |address: Address| *address.as_array();
+    let builder = || InstructionBuilder::new(manifest, key(PROGRAM), "careen").unwrap();
+    assert_eq!(builder().asked_accounts(), ["captain"]);
+    let built = builder().account(key(CAPTAIN)).build().unwrap();
+    assert_eq!(
+        built.accounts,
+        [
+            AccountMeta::new(key(CAPTAIN), true, false),
+            AccountMeta::new(key(PROGRAM), false, false),
+        ]
+    );
+    // Another address there is refused before it is sent.
+    assert_eq!(
+        builder()
+            .named("yard", [4; 32])
+            .account(key(CAPTAIN))
+            .build()
+            .map(|_| ()),
+        Err(BuildError::FixedAccountMismatch { index: 1 })
+    );
+
+    // The program takes its own account there and no other.
+    let run = |yard: Address| {
+        let plain = |address: Address| AccountFixture::new(address, SYSTEM, 1, 0);
+        HopperSvm::new()
+            .process_instruction(
+                PROGRAM,
+                &built.data,
+                &[plain(CAPTAIN).signer(), plain(yard).executable()],
+                |id, views, bytes| quay::process_instruction(&mut Context::new(id, views, bytes)),
+            )
+            .program_result
+    };
+    assert_eq!(run(PROGRAM), Ok(()));
+    assert_eq!(
+        run(Address::new_from_array([4; 32])),
+        Err(ProgramError::InvalidAccountData)
+    );
+
+    // A generated client leaves it out of what it asks for.
+    let web3 = TsInstructions(manifest).to_string();
+    assert!(
+        web3.contains("export interface CareenAccounts {\n  captain: PublicKey;\n}\n"),
+        "{web3}"
+    );
+    assert!(web3.contains("  const yard = programId;\n"), "{web3}");
 }

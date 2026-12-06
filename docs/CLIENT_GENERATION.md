@@ -501,6 +501,47 @@ The Kit builder writes the same accounts with `address("..")`, and its resolved 
 
 On the token fixture in [`bench/token-init`](../bench/token-init/program/src/lib.rs), 19 accounts over 11 instructions are no longer asked for.
 
+### The program's own account
+
+A program that calls itself needs its own account in the instruction. The context checks it with `address = *ctx.program_id()`, and no export can print that address, because one manifest serves the program wherever it is deployed. A client already has it. It is the program id the builder is given, so the builder writes it:
+
+```rust
+#[derive(Accounts)]
+pub struct Careen<'info> {
+    pub captain: Signer<'info>,
+    #[account(address = *ctx.program_id())]
+    pub yard: UncheckedAccount<'info>,
+}
+```
+
+```typescript
+// yard is not in CareenAccounts.
+const careen = createCareenInstruction({ captain }, programId);
+```
+
+The row has no `address`. A client reads the context's check, so a manifest exported before this rule builds the smaller call too. [`tests/fixed_account_addresses.rs`](../tests/fixed_account_addresses.rs) runs the program on what a builder made from the captain alone, and the program refuses any other address there.
+
+`#[accounts(event_cpi)]` is where most programs meet this. It appends two accounts to a context: `event_authority`, a PDA of the program under one seed every Hopper program shares, and `event_program`, the program. Neither varies from one call to the next, and a client that derives addresses asks for neither:
+
+```typescript
+// eventAuthority and eventProgram are not in EmitReceiptAccounts.
+const emit = createEmitReceiptInstruction({ authority, vault }, programId);
+```
+
+| Client | `event_authority` | `event_program` |
+| --- | --- | --- |
+| web3.js | derived by the builder | written |
+| Kit | asked for by the plain builder, derived by the resolved one | written |
+| Kotlin | derived by the builder | written |
+| Rust | derived by the builder | written |
+| `hopper_sdk` builder | derived | written |
+| `hopper manager invoke` | derived | written |
+| Python | asked for | written by `account_metas`, given `program_id` |
+| C | asked for | written by the metas function, given `program_id` |
+| Go | asked for | asked for |
+
+An optional program account is not this. Left out it is at the program's address and passed it is at another, so the caller still says which.
+
 ### Events
 
 Each event gets:
@@ -599,6 +640,8 @@ whose seeds are literals, accounts and integer arguments is derived in the
 builder with `PublicKey.findProgramAddress`, so the caller does not pass it.
 An account [at a fixed address](#accounts-at-a-fixed-address) is a `val` in
 the builder, `PublicKey("..")`, and the accounts class does not have it.
+[The program's own account](#the-programs-own-account) is
+`val <name> = programId`.
 
 An instruction with account groups gets a `<Group>Keys` data class for each
 group and a `List` of them in its accounts class. The builder refuses a
@@ -625,8 +668,10 @@ builder. A builder whose instruction takes account groups also has
 `ACCOUNT_GROUPS`, and one with remaining accounts has
 `REMAINING_ACCOUNTS_MAX`. An account
 [at a fixed address](#accounts-at-a-fixed-address) has an `"address"` in its
-row, in base58. A module with any of the three has
-`account_metas(builder, accounts, remaining_accounts=())`. It returns
+row, in base58, and [the program's own account](#the-programs-own-account)
+has `"program": True`. A module with any of the four has
+`account_metas(builder, accounts, remaining_accounts=(), program_id=None)`.
+It returns
 `(address, signer, writable)` for every account of a call in the order the
 program takes them, and raises `ValueError` for a count the program would
 refuse:
@@ -642,6 +687,10 @@ Leave an account with an `"address"` out of `accounts` and its row's address
 goes in. It goes in as the base58 text, because the module picks no key
 type: hand it to your library's parser, `Pubkey.from_string` in `solders`.
 Pass the account and yours is used.
+
+Give `program_id` and a row marked `"program"` gets it when the account is
+left out. Without `program_id` that account is asked for like any other, so
+a call written before the parameter existed builds what it built.
 
 ## Go Generation
 
@@ -686,6 +735,11 @@ of the accounts struct. The header has
 `HOPPER_<INSTRUCTION>_<ACCOUNT>_ADDRESS`, a `static const HopperPubkey`, and
 the metas function writes it. An instruction whose accounts are all fixed
 keeps a struct with one member nobody reads, because C has no empty struct.
+[The program's own account](#the-programs-own-account) is not a member
+either. The metas function of an instruction that has one takes the program
+id after the accounts,
+`hopper_<instruction>_account_metas(accounts, program_id, out)`, and writes
+it.
 
 ## Rust Client Generation
 
@@ -708,6 +762,7 @@ An account [at a fixed address](#accounts-at-a-fixed-address) is not a field
 of `<Instruction>Accounts`. The builder writes it with
 `Pubkey::new_from_array`, so nothing is decoded from base58 at run time, and
 a derived account that it seeds is derived from it.
+[The program's own account](#the-programs-own-account) is `*program_id`.
 
 ## Building from the manifest in Rust
 
@@ -736,6 +791,8 @@ for the accounts whose address only the export knows.
 What the caller passes:
 
 - Nothing for an account at a fixed address. The builder writes it.
+- Nothing for [the program's own account](#the-programs-own-account). The
+  builder writes the program id it was given.
 - Nothing for an account whose seeds are bytes, other accounts of the
   instruction or integer arguments. The builder derives it at the canonical
   bump, a fixed or derived account included among the seeds.
@@ -764,8 +821,11 @@ value and writes the bytes, so a client generated from it derives that
 account.
 
 The rule is in `hopper_schema::placement`, where a tool of your own can read
-it: `InstructionDescriptor::account_placement(index)` says whether an account
-is asked for, fixed or derived, and `derive_account` finds a derived one.
+it: `ProgramManifest::account_placement(instruction, index)` says whether an
+account is asked for, fixed, derived or the program itself, and
+`derive_account` finds a derived one.
+`InstructionDescriptor::account_placement(index)` answers from the row alone.
+It cannot name the program's own account, which only the context says.
 
 ## Usage
 

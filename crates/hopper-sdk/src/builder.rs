@@ -206,6 +206,8 @@ pub struct InstructionBuilder<'a> {
     ix: &'a InstructionDescriptor,
     // Whether each declared account is one the program can do without.
     optional: Vec<bool>,
+    // How the caller comes by each declared account.
+    placements: Vec<AccountPlacement>,
     args: Vec<&'a [u8]>,
     accounts: Vec<[u8; 32]>,
     // `None` is an optional account left out.
@@ -226,6 +228,9 @@ impl<'a> InstructionBuilder<'a> {
         Ok(Self {
             program_id,
             ix,
+            placements: (0..ix.accounts.len())
+                .map(|index| manifest.account_placement(ix, index))
+                .collect(),
             optional: match manifest.instruction_context(ix) {
                 Some(context) => context.accounts.iter().map(|a| a.optional).collect(),
                 None => Vec::new(),
@@ -242,12 +247,12 @@ impl<'a> InstructionBuilder<'a> {
     /// The accounts [`account`](Self::account) supplies, in order: the ones
     /// the manifest does not place.
     pub fn asked_accounts(&self) -> Vec<&'static str> {
-        let ix = self.ix;
-        ix.accounts
+        self.ix
+            .accounts
             .iter()
-            .enumerate()
-            .filter(|(index, _)| ix.account_placement(*index) == AccountPlacement::Asked)
-            .map(|(_, account)| account.name)
+            .zip(&self.placements)
+            .filter(|(_, placement)| **placement == AccountPlacement::Asked)
+            .map(|(account, _)| account.name)
             .collect()
     }
 
@@ -367,6 +372,14 @@ impl<'a> InstructionBuilder<'a> {
         })
     }
 
+    /// How the caller comes by the account at `index`.
+    fn placement(&self, index: usize) -> AccountPlacement {
+        self.placements
+            .get(index)
+            .copied()
+            .unwrap_or(AccountPlacement::Asked)
+    }
+
     /// Whether the program can be told the account at `index` is not there.
     fn optional(&self, index: usize) -> bool {
         self.optional.get(index).copied().unwrap_or(false)
@@ -398,8 +411,7 @@ impl<'a> InstructionBuilder<'a> {
         // Then in order: the accounts the manifest does not place, or
         // every account that is left.
         let open = || (0..ix.accounts.len()).filter(|index| placed[*index].is_none());
-        let asked =
-            || open().filter(|index| ix.account_placement(*index) == AccountPlacement::Asked);
+        let asked = || open().filter(|index| self.placement(*index) == AccountPlacement::Asked);
         let slots: Vec<usize> = if self.accounts.len() == asked().count() {
             asked().collect()
         } else if self.accounts.len() == open().count() {
@@ -414,10 +426,15 @@ impl<'a> InstructionBuilder<'a> {
             placed[index] = Some(*pubkey);
         }
 
-        // An address the program fixes, before the derived ones: it can be
-        // a seed of one of them.
+        // An address the program fixes and the program's own, before the
+        // derived ones: either can be a seed of one of them.
         for (index, slot) in placed.iter_mut().enumerate() {
-            if let AccountPlacement::Fixed(address) = ix.account_placement(index) {
+            let fixed = match self.placement(index) {
+                AccountPlacement::Fixed(address) => Some(address),
+                AccountPlacement::Program => Some(self.program_id),
+                AccountPlacement::Asked | AccountPlacement::Derived => None,
+            };
+            if let Some(address) = fixed {
                 match *slot {
                     Some(passed) if passed != address => {
                         return Err(BuildError::FixedAccountMismatch { index });
