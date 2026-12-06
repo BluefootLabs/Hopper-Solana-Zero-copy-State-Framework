@@ -714,6 +714,29 @@ fn fmt_instruction(
             ix.free_remaining().unwrap_or(0)
         )?;
     }
+    // The decoder for the value the handler returns. The caller passes the
+    // return data of a simulation, after checking that this program is the
+    // one that set it.
+    if let Some(returned) = ix.returns {
+        let canonical = crate::clientgen::returned_read_type(&returned);
+        writeln!(f)?;
+        write!(f, "def decode_")?;
+        write_snake(f, ix.name)?;
+        writeln!(f, "_return(data: bytes) -> {}:", py_type(canonical))?;
+        writeln!(
+            f,
+            "    \"\"\"The value `{}` returns, from the instruction's return data.\"\"\"",
+            ix.name
+        )?;
+        writeln!(f, "    buf = bytes(data)")?;
+        writeln!(f, "    if len(buf) != {}:", returned.size)?;
+        writeln!(
+            f,
+            "        raise ValueError(\"{} returns {} bytes, got %d\" % len(buf))",
+            ix.name, returned.size
+        )?;
+        writeln!(f, "    return {}", read_expr(canonical, returned.size, 0))?;
+    }
     Ok(())
 }
 

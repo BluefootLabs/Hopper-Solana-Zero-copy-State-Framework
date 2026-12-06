@@ -958,11 +958,15 @@ fn write_instruction_array(
             write_indent(f, 3)?;
             write!(f, "\"returns\": {{ \"type\": ")?;
             write_json_str(f, returned.canonical_type)?;
-            writeln!(
-                f,
-                ", \"size\": {}, \"encoding\": \"fixed\" }},",
-                returned.size
-            )?;
+            write!(f, ", \"size\": {}, \"encoding\": \"fixed\"", returned.size)?;
+            // What the type resolves to, as for an argument: only where the
+            // handler's spelling does not already say it.
+            if returned.is_resolved() && !returned.spelling_resolves() {
+                write!(f, ", \"resolved\": \"")?;
+                returned.write_resolved(f)?;
+                write!(f, "\"")?;
+            }
+            writeln!(f, " }},")?;
         }
         write_indent(f, 3)?;
         write!(f, "\"accounts\": ")?;

@@ -3581,7 +3581,7 @@
   {
    "id": "crates/hopper-macros-proc/src/program.rs::__hopper_exact_event_sink#1",
    "file": "crates/hopper-macros-proc/src/program.rs",
-   "line": 1407,
+   "line": 1413,
    "kind": "fn",
    "function": "__hopper_exact_event_sink",
    "type": null,
@@ -5965,6 +5965,7 @@
     "bench/checked-cpi/program/src/lib.rs",
     "bench/return-provenance/program/src/lib.rs",
     "bench/token-outcomes/program/src/lib.rs",
+    "tests/aliased_returns.rs",
     "tests/typed_returns_integration.rs"
    ],
    "reached_through": null,
@@ -10841,6 +10842,7 @@
    "tests": [
     "crates/hopper-native/src/return_data.rs (test module)",
     "crates/hopper-runtime/src/return_data.rs (test module)",
+    "tests/aliased_returns.rs",
     "tests/typed_returns_integration.rs"
    ],
    "reached_through": null,
@@ -17739,6 +17741,7 @@
     "bench/checked-cpi/program/src/lib.rs",
     "bench/return-provenance/program/src/lib.rs",
     "bench/token-outcomes/program/src/lib.rs",
+    "tests/aliased_returns.rs",
     "tests/typed_returns_integration.rs"
    ],
    "reached_through": null,
@@ -17820,6 +17823,7 @@
    "tests": [
     "crates/hopper-native/src/return_data.rs (test module)",
     "crates/hopper-runtime/src/return_data.rs (test module)",
+    "tests/aliased_returns.rs",
     "tests/typed_returns_integration.rs"
    ],
    "reached_through": null,

@@ -2041,7 +2041,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             let Some(returned) = ix.returns else {
                 continue;
             };
-            let canonical = canonical_wire_type(returned.canonical_type);
+            let canonical = canonical_wire_type(returned.value_type());
             let size = usize::from(returned.size);
             write!(f, "/** Decode the value `{}` returns", ix.name)?;
             writeln!(f, " from the instruction's return data. */")?;
@@ -2069,6 +2069,14 @@ impl<'a> fmt::Display for TsInstructions<'a> {
 
         Ok(())
     }
+}
+
+/// The type a client reads a returned value as: the name of the scalar
+/// the row is, when the row's size is that scalar's, and the empty name,
+/// which every client reads as bytes, for anything else. A row that names
+/// an integer its size does not hold is read as bytes and never past them.
+pub(crate) fn returned_read_type(returned: &crate::ArgDescriptor) -> &'static str {
+    returned.scalar().map_or("", crate::Scalar::name)
 }
 
 /// Canonical primitive behind a named wire field or argument. Wire
@@ -2244,7 +2252,7 @@ impl fmt::Display for TsKitClient<'_> {
                 writeln!(f, "_CU_LIMIT = {budget};")?;
             }
             if let Some(returned) = ix.returns {
-                let canonical = canonical_wire_type(returned.canonical_type);
+                let canonical = canonical_wire_type(returned.value_type());
                 let size = usize::from(returned.size);
                 write!(f, "\nexport function decode")?;
                 write_pascal(f, ix.name)?;
@@ -4368,6 +4376,32 @@ impl<'a> fmt::Display for KtInstructions<'a> {
             writeln!(f, "    return BaseInstruction(data, keys, programId)")?;
             writeln!(f, "}}")?;
             writeln!(f)?;
+
+            // The decoder for the value the handler returns. The caller
+            // passes the return data of a simulation, after checking that
+            // this program is the one that set it.
+            if let Some(returned) = ix.returns {
+                let size = usize::from(returned.size);
+                let canonical = returned_read_type(&returned);
+                writeln!(
+                    f,
+                    "/** The value `{}` returns, from the instruction's return data. */",
+                    ix.name
+                )?;
+                write!(f, "fun decode")?;
+                write_kt_pascal(f, ix.name)?;
+                writeln!(f, "Return(data: ByteArray): {} {{", kt_type(canonical))?;
+                writeln!(
+                    f,
+                    "    require(data.size == {size}) {{ \"{} returns {size} bytes, got ${{data.size}}\" }}",
+                    ix.name
+                )?;
+                write!(f, "    return ")?;
+                write_kt_decode_expr(f, canonical, 0, size)?;
+                writeln!(f)?;
+                writeln!(f, "}}")?;
+                writeln!(f)?;
+            }
         }
 
         Ok(())

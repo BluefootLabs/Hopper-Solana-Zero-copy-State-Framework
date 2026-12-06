@@ -4438,10 +4438,24 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
                     encoding: arg_encoding(&string(returned, &["encoding"], "fixed")?)?,
                     max_len: 0,
                     element_size: 0,
-                    kind: hopper_schema::ArgKind::Undeclared,
+                    kind: arg_kind(returned)?,
                 })
             })
             .transpose()?;
+        // A returned value is one scalar or it is bytes. A row that
+        // resolves to anything its size does not hold contradicts itself.
+        if let Some(returned) = returns.as_ref() {
+            let holds = match returned.kind {
+                hopper_schema::ArgKind::Undeclared => true,
+                hopper_schema::ArgKind::Scalar(_) => kind_fits(returned),
+                hopper_schema::ArgKind::Optional(_) => false,
+            };
+            if !holds {
+                return Err(format!(
+                    "the value `{ix_name}` returns resolves to a type its size does not hold"
+                ));
+            }
+        }
         let mut accounts = Vec::new();
         for value in array(instruction, &["accounts"])? {
             let account = object(value, "instruction account")?;
@@ -6620,6 +6634,103 @@ mod loader_write_set_tests {
         assert!(again["instructions"][1].get("returns").is_none());
         assert_eq!(again["errors"][1]["code"], 6001);
         assert_eq!(again["errors"][1]["invariant"], "amount_within_limit");
+    }
+
+    /// A value returned behind a type alias: the row says what the alias
+    /// resolves to, the loaded row reads as that, and the manifest written
+    /// back says it again. A row with no such key reads as its spelling.
+    #[test]
+    fn a_loaded_manifest_keeps_what_a_returned_alias_resolves_to() {
+        let json = r#"{
+          "name": "tide_gauge",
+          "version": "0.1.0",
+          "instructions": [
+            {
+              "name": "level",
+              "tag": 0,
+              "args": [],
+              "returns": { "type": "Level", "size": 8, "encoding": "fixed", "resolved": "u64" },
+              "accounts": []
+            },
+            {
+              "name": "stamp",
+              "tag": 1,
+              "args": [],
+              "returns": { "type": "Stamp", "size": 12, "encoding": "fixed" },
+              "accounts": []
+            }
+          ]
+        }"#;
+        let manifest = load_program_manifest_from_json(json);
+
+        let level = manifest.instructions[0].returns.expect("level returns");
+        assert_eq!(level.canonical_type, "Level");
+        assert_eq!(
+            level.kind,
+            hopper_schema::ArgKind::Scalar(hopper_schema::Scalar::U64)
+        );
+        assert_eq!(level.value_type(), "u64");
+        let stamp = manifest.instructions[1].returns.expect("stamp returns");
+        assert_eq!(stamp.kind, hopper_schema::ArgKind::Undeclared);
+        assert_eq!(stamp.value_type(), "Stamp");
+
+        let rendered = format!(
+            "{}",
+            hopper_schema::codama::ManifestJsonWithIndexes(&manifest, &[], &[])
+        );
+        let again: serde_json::Value = serde_json::from_str(&rendered).expect("valid JSON");
+        assert_eq!(again["instructions"][0]["returns"]["type"], "Level");
+        assert_eq!(again["instructions"][0]["returns"]["resolved"], "u64");
+        assert!(again["instructions"][1]["returns"]
+            .get("resolved")
+            .is_none());
+
+        let rust = format!("{}", hopper_schema::rust_client::RsClientGen(&manifest));
+        assert!(
+            rust.contains("pub fn decode_level_return(data: &[u8]) -> Result<u64, ClientError> {"),
+            "{rust}"
+        );
+        assert!(rust.contains(
+            "pub fn decode_stamp_return(data: &[u8]) -> Result<[u8; 12], ClientError> {"
+        ));
+    }
+
+    /// A returned value is one scalar or it is bytes. A row that resolves
+    /// to a scalar of another size, or to an optional value, is refused
+    /// before any client is written from it.
+    #[test]
+    fn a_return_row_that_resolves_past_its_size_is_refused() {
+        let with = |returns: &str| {
+            format!(
+                r#"{{ "name": "tide_gauge", "version": "0.1.0", "instructions": [
+                    {{ "name": "level", "tag": 0, "args": [], "returns": {returns}, "accounts": [] }}
+                ] }}"#
+            )
+        };
+        for returns in [
+            r#"{ "type": "Level", "size": 4, "encoding": "fixed", "resolved": "u64" }"#,
+            r#"{ "type": "Level", "size": 9, "encoding": "fixed", "resolved": "Option<u64>" }"#,
+            r#"{ "type": "Level", "size": 8, "encoding": "fixed", "resolved": "BoundedVec<u8,6>" }"#,
+        ] {
+            let refused = parse_program_manifest_json(&with(returns))
+                .err()
+                .unwrap_or_else(|| panic!("accepted {returns}"));
+            assert!(
+                refused.contains(
+                    "the value `level` returns resolves to a type its size does not hold"
+                ),
+                "{refused}"
+            );
+        }
+        let unknown = parse_program_manifest_json(&with(
+            r#"{ "type": "Level", "size": 8, "encoding": "fixed", "resolved": "Depth" }"#,
+        ))
+        .err()
+        .expect("an unknown resolved type is refused");
+        assert!(
+            unknown.contains("unknown resolved argument type `Depth`"),
+            "{unknown}"
+        );
     }
 
     /// A codama-shaped manifest carrying every write-set field: strictWrites,

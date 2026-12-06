@@ -389,10 +389,10 @@ the row's size cannot hold, such as `"size": 4` beside `"resolved": "i64"`.
 The release binding hashes the spelling, as it did before. Adding the key
 moves no program's binding.
 
-Two things still come out as bytes. A handler's return value behind an alias
-does, because the return path picks its encoder another way. And a field of
-an account layout behind an alias keeps the layout's rules, which this does
-not touch.
+A handler's return value behind an alias is typed the same way. See
+[What a handler returns](#what-a-handler-returns). One thing still comes out
+as bytes: a field of an account layout behind an alias keeps the layout's
+rules, which this does not touch.
 
 A string is checked against its bound in bytes before anything is built, and
 a vector against its element count. Go and C also check that the string is
@@ -429,6 +429,57 @@ type-checks every file of a generated TypeScript SDK under `strict` and
 profiles one message of each kind through `transactions.ts`: legacy, version
 0, the version 1 message web3.js has from 1.99.0, and Kit's compiled version
 1 message. `profileMessage` and the scheduling built on it take any of them.
+
+### What a handler returns
+
+A handler declared `-> Result<T, ProgramError>` publishes its `Ok` value as
+return data, and its manifest row says what the value is:
+
+```json
+"returns": { "type": "u64", "size": 8, "encoding": "fixed" }
+"returns": { "type": "Level", "size": 8, "encoding": "fixed", "resolved": "u64" }
+```
+
+The second row is `type Level = u64`. `resolved` follows the rule it follows
+on [an argument](#an-argument-behind-a-type-alias): the type says what it
+is, and the key is written only where the spelling does not. A returned
+value is one scalar or it is bytes, so `resolved` here is always a scalar's
+name.
+
+Every client but Go's has a decoder for each instruction that returns
+something. Hand it the return data of a simulation, after checking that this
+program is the one that set it.
+
+| Client | Decoder | `u64` | `Address` | bytes |
+|---|---|---|---|---|
+| web3.js | `decodeLevelReturn(data)` | `bigint` | `PublicKey` | `Uint8Array` |
+| Kit | `decodeLevelReturn(data)` | `bigint` | `Address` | `Uint8Array` |
+| Rust | `decode_level_return(&data)` | `u64` | `Pubkey` | `[u8; N]` |
+| Kotlin | `decodeLevelReturn(data)` | `ULong` | `PublicKey` | `ByteArray` |
+| Python | `decode_level_return(data)` | `int` | `bytes` | `bytes` |
+| C | `hopper_decode_level_return(data, data_len, &out)` | `uint64_t` | `HopperPubkey` | `uint8_t[N]` |
+
+Each one takes the exact length and nothing else. A wrong length is a thrown
+error in TypeScript, `ClientError::ReturnDataLength` in Rust, an
+`IllegalArgumentException` in Kotlin, a `ValueError` in Python and
+`HOPPER_CLIENT_RETURN_LENGTH` in C. Rust has `<NAME>_RETURN_LEN` and C has
+`HOPPER_<NAME>_RETURN_LEN`, the size to give a buffer. The Rust variant and
+the C code exist only in the client of a program that returns something. A
+program that returns nothing gets the file it got before.
+
+Three limits. Kotlin and C have no 128-bit integer, so a `u128` is its 16
+bytes there, little-endian. Python's module picks no Solana library, so an
+address is its 32 bytes. And a type that says nothing about itself, a `Pod`
+struct of your own or a byte array, is bytes in every client.
+
+A row whose type and size disagree, `"type": "u64"` beside `"size": 4`, is
+never read past its bytes. The Rust, Kotlin, Python and C decoders read it
+as four bytes. `hopper compile` and `declare_program!` refuse a row whose
+`resolved` is not of the row's size.
+
+`declare_program!` reads the key too. A call of `level` hands back a `u64`.
+Without the key the macro cannot know what `Level` is, and the caller names
+a type of eight bytes.
 
 ### Account decoders
 
@@ -687,7 +738,9 @@ bundle targeting `org.sol4k` primitives:
 
 - `Types.kt` with header and discriminator helpers
 - `Accounts.kt` with data classes and decoders
-- `Instructions.kt` with typed argument/account classes and builders
+- `Instructions.kt` with typed argument/account classes and builders, and
+  a `decode<Instruction>Return` for each instruction that
+  [returns a value](#what-a-handler-returns)
 - `Events.kt` with event data classes and decoders
 
 Encoding and decoding use explicit little-endian `ByteBuffer` operations, so
@@ -718,6 +771,8 @@ Python generation emits a single stdlib-only module:
 - `decode` classmethods that verify layout identity first
 - segment-aware field readers for partial account inspection
 - `build_<instruction>` helpers that return raw instruction-data bytes
+- `decode_<instruction>_return` for each instruction that
+  [returns a value](#what-a-handler-returns)
 
 The generated module intentionally does not pick a Solana transport library.
 Callers can pass the emitted bytes to `solders`, `solana-py`, or their own RPC
@@ -784,6 +839,8 @@ C generation emits a single header-style client with:
   prefix size plus discriminator
 - `hopper_build_<instruction>_data` payload builders
 - `hopper_<instruction>_account_metas` account metadata helpers
+- `hopper_decode_<instruction>_return` for each instruction that
+  [returns a value](#what-a-handler-returns)
 - event decoders and explicit `HopperClientError` return codes
 
 The header is dependency-light (`stdint.h`, `stdbool.h`, `stddef.h`, `string.h`)
@@ -821,6 +878,9 @@ was left out.
 Solana SDK types. It is separate from `hopper compile --emit rust`, which emits
 the lowered Hopper runtime preview for auditing macro expansion, accessors, and
 offset paths.
+
+An instruction that [returns a value](#what-a-handler-returns) gets
+`decode_<instruction>_return` and `<INSTRUCTION>_RETURN_LEN`.
 
 An instruction with account groups gets a `<Group>Keys` struct for each group
 and a field for it in `<Instruction>Accounts`: `[TitleKeys; 3]` for an exact

@@ -842,6 +842,14 @@ fn returns_of(ix: &serde_json::Value, manifest_span: &LitStr, name: &str) -> syn
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .trim();
+    // What the type resolves to, where the manifest says so: the value
+    // behind a type alias, which the spelling does not name.
+    let spelled = returned
+        .get("resolved")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|resolved| !resolved.is_empty())
+        .unwrap_or(spelled);
     let integer = |ty: TokenStream, width: usize| {
         if size == width {
             Ok(Returns::Integer(ty))
@@ -2247,6 +2255,49 @@ mod tests {
         assert!(!is_byte_slice("[u8]"));
         assert!(!is_byte_slice("&str"));
         assert!(!is_byte_slice("&[u16]"));
+    }
+
+    /// A value returned behind a type alias is spelled by the alias, which
+    /// this macro cannot define. Where the row says what the alias resolves
+    /// to, the caller gets that type and names none.
+    #[test]
+    fn a_returned_alias_is_read_as_what_it_resolves_to() {
+        let returned =
+            |row: serde_json::Value| returns_of(&json!({ "returns": row }), &span(), "level");
+
+        // The spelling alone: a type the caller supplies.
+        assert!(matches!(
+            returned(json!({ "type": "Level", "size": 8, "encoding": "fixed" })),
+            Ok(Returns::Named(8))
+        ));
+        match returned(
+            json!({ "type": "Level", "size": 8, "encoding": "fixed", "resolved": "u64" }),
+        ) {
+            Ok(Returns::Integer(ty)) => assert_eq!(ty.to_string(), "u64"),
+            _ => panic!("the alias was not read as the integer it resolves to"),
+        }
+        assert!(matches!(
+            returned(json!({ "type": "Keeper", "size": 32, "resolved": "Address" })),
+            Ok(Returns::Wire(_))
+        ));
+        assert!(matches!(
+            returned(json!({ "type": "Flooding", "size": 1, "resolved": "bool" })),
+            Ok(Returns::Bool)
+        ));
+        // An empty key says nothing.
+        assert!(matches!(
+            returned(json!({ "type": "Level", "size": 8, "resolved": " " })),
+            Ok(Returns::Named(8))
+        ));
+        // What a row resolves to has to be of the row's size.
+        let refused = match returned(json!({ "type": "Level", "size": 4, "resolved": "u64" })) {
+            Ok(_) => panic!("the row was accepted"),
+            Err(error) => error.to_string(),
+        };
+        assert!(
+            refused.contains("the manifest says it returns `u64` in 4 bytes"),
+            "{refused}"
+        );
     }
 
     /// The items and the call of one instruction, with whitespace removed.
