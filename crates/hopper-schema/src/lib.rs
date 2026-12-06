@@ -3012,6 +3012,36 @@ fn is_seed_const_ident(s: &str) -> bool {
     has_upper
 }
 
+/// The seed of the event authority as text. It is ASCII.
+const EVENT_AUTHORITY_SEED_TEXT: &str =
+    match core::str::from_utf8(hopper_runtime::cpi_event::EVENT_AUTHORITY_SEED) {
+        Ok(text) => text,
+        Err(_) => panic!("the event authority seed is text"),
+    };
+
+/// Whether `seed` is the path an `event_cpi` context writes for its event
+/// authority: `::hopper::__runtime::cpi_event::EVENT_AUTHORITY_SEED`, with
+/// whatever spaces the row was printed with.
+fn is_event_authority_seed(seed: &str) -> bool {
+    seed.bytes()
+        .filter(|byte| !byte.is_ascii_whitespace())
+        .eq("::hopper::__runtime::cpi_event::EVENT_AUTHORITY_SEED".bytes())
+}
+
+/// Whether an `address = ..` expression, as a context row holds it, is the
+/// program the instruction is for: `*ctx.program_id()`. An `event_cpi`
+/// context pins its `event_program` account that way. The account is then
+/// at the program id a caller already has, so no client asks for it.
+pub fn is_executing_program(expected_address: &str) -> bool {
+    let spelled = |text: &str| {
+        expected_address
+            .bytes()
+            .filter(|byte| !byte.is_ascii_whitespace())
+            .eq(text.bytes())
+    };
+    spelled("*ctx.program_id()") || spelled("ctx.program_id()")
+}
+
 /// Classify a single stringified seed expression into a [`SeedPart`].
 ///
 /// Recognizes the seed spellings Hopper and Anchor programs use in practice:
@@ -3028,6 +3058,13 @@ fn is_seed_const_ident(s: &str) -> bool {
 /// value is not in the text, and no argument is spelled like a constant.
 pub fn classify_seed(seed: &str) -> SeedPart<'_> {
     let s = seed.trim();
+
+    // The seed of the event authority, which every `event_cpi` context
+    // adds. The row spells it as the runtime's constant, and that
+    // constant is the same for every program, so its bytes are known.
+    if is_event_authority_seed(s) {
+        return SeedPart::Literal(EVENT_AUTHORITY_SEED_TEXT);
+    }
 
     // Byte-string / string literal: take the inner text.
     if let Some(inner) = s.strip_prefix("b\"").and_then(|r| r.strip_suffix('"')) {

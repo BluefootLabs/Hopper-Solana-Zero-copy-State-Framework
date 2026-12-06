@@ -479,3 +479,132 @@ fn control_program_behaves_exactly_as_before() {
         "without the option the marker must stay an unknown discriminator"
     );
 }
+
+hopper::program_manifest! {
+    program = event_prog,
+    layouts = [Ledger],
+    events = [Deposited],
+}
+
+/// The two accounts the option appends are the same in every call. The
+/// event authority is derived from a seed every program shares, and the
+/// event program is the program. A client that derives addresses asks for
+/// neither.
+#[test]
+fn no_client_asks_for_the_two_appended_accounts() {
+    use hopper::hopper_schema::clientgen::{KtInstructions, TsInstructions, TsKitClient};
+    use hopper::hopper_schema::python_client::PyInstructions;
+    use hopper::hopper_schema::rust_client::RsClientGen;
+    use hopper::hopper_schema::AccountPlacement;
+    use hopper_sdk::builder::{AccountMeta, InstructionBuilder};
+
+    let manifest = program_manifest();
+    let deposit = &manifest.instructions[0];
+    let names: std::vec::Vec<&str> = deposit.accounts.iter().map(|a| a.name).collect();
+    assert_eq!(names, ["vault", "event_authority", "event_program"]);
+    let placed = |index| manifest.account_placement(deposit, index);
+    assert_eq!(placed(0), AccountPlacement::Asked);
+    assert_eq!(placed(1), AccountPlacement::Derived);
+    assert_eq!(placed(2), AccountPlacement::Program);
+
+    // From the manifest at run time, the vault is all a caller gives.
+    let amount = 5_000u64.to_le_bytes();
+    let builder = || {
+        InstructionBuilder::new(manifest, PROGRAM_ID, deposit.name)
+            .unwrap()
+            .arg(&amount)
+    };
+    assert_eq!(builder().asked_accounts(), ["vault"]);
+    let built = builder().account(VAULT_ADDR).build().unwrap();
+    let program_id = Address::new_from_array(PROGRAM_ID);
+    let authority =
+        hopper::pda::find_program_address(&[b"__hopper_event_authority"], &program_id).0;
+    assert_eq!(
+        built.accounts,
+        [
+            AccountMeta::new(VAULT_ADDR, false, true),
+            AccountMeta::new(*authority.as_array(), false, false),
+            AccountMeta::new(PROGRAM_ID, false, false),
+        ]
+    );
+    assert_eq!(built.data, deposit_data(5_000));
+
+    // The program takes what was built, and emits.
+    let _ = take_host_captured_event_cpis();
+    let result = HopperSvm::new().process_instruction(
+        program_id,
+        &built.data,
+        &[
+            vault_fixture(program_id),
+            AccountFixture::new(authority, Address::new_from_array([0u8; 32]), 0, 0),
+            program_fixture(program_id),
+        ],
+        drive_event,
+    );
+    assert_eq!(result.program_result, Ok(()));
+    assert_eq!(take_host_captured_event_cpis().len(), 1);
+
+    // The generated clients. web3.js, Kotlin and Rust derive the authority
+    // and write the program.
+    let web3 = TsInstructions(manifest).to_string();
+    assert!(
+        web3.contains("export interface DoDepositAccounts {\n  vault: PublicKey;\n}\n"),
+        "{web3}"
+    );
+    assert!(
+        web3.contains("  const eventProgram = programId;\n"),
+        "{web3}"
+    );
+    assert!(
+        web3.contains("Buffer.from(\"__hopper_event_authority\")"),
+        "{web3}"
+    );
+    let kotlin = KtInstructions(manifest).to_string();
+    assert!(
+        kotlin.contains("    val eventProgram = programId\n"),
+        "{kotlin}"
+    );
+    assert!(kotlin.contains("__hopper_event_authority"), "{kotlin}");
+    assert!(
+        !kotlin.contains("val eventAuthority: PublicKey"),
+        "{kotlin}"
+    );
+    let rust = RsClientGen(manifest).to_string();
+    assert!(
+        rust.contains("    let event_program = *program_id;\n"),
+        "{rust}"
+    );
+    assert!(
+        rust.contains("&b\"__hopper_event_authority\"[..]"),
+        "{rust}"
+    );
+    assert!(!rust.contains("pub event_program: Pubkey"), "{rust}");
+    // Kit writes the program. Python is given the program id.
+    let kit = TsKitClient(manifest).to_string();
+    assert!(
+        kit.contains("    kitAccountMeta(programId, programId, false, false, false),\n"),
+        "{kit}"
+    );
+    assert!(!kit.contains("eventProgram"), "{kit}");
+    let python = PyInstructions(manifest).to_string();
+    assert!(
+        python.contains("(\"event_program\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"program\": True}),"),
+        "{python}"
+    );
+    assert!(python.contains("program_id=None"), "{python}");
+    // C is handed the program id where it lays the accounts out.
+    let c = hopper::hopper_schema::c_client::CClientGen(manifest).to_string();
+    assert!(
+        c.contains(
+            "typedef struct {\n    HopperPubkey vault;\n    HopperPubkey event_authority;\n} HopperDoDepositAccounts;\n"
+        ),
+        "{c}"
+    );
+    assert!(
+        c.contains(
+            "hopper_do_deposit_account_metas(const HopperDoDepositAccounts *accounts, const HopperPubkey *program_id, HopperAccountMeta out[HOPPER_DO_DEPOSIT_ACCOUNT_COUNT]) {\n"
+        ),
+        "{c}"
+    );
+    assert!(c.contains("    out[2].pubkey = *program_id;\n"), "{c}");
+}

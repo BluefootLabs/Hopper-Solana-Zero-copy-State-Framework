@@ -1089,7 +1089,8 @@ fn run_invoke(opts: &InvokeOpts) -> Result<(), String> {
         Some(p) => fs::read_to_string(p).map_err(|e| format!("read {}: {e}", p.display()))?,
         None => fetch_on_chain_manifest(&resolve_rpc(), &opts.program_id)?,
     };
-    let program = read_manifest(&manifest_json)?;
+    // An account that is the program itself is at the id being called.
+    let program = read_manifest(&manifest_json)?.with_program_accounts(program_id);
     let ix = find_instruction(&program, &opts.instruction)?;
 
     // The first keypair pays the fee: the first `--signer`, or the Solana
@@ -1692,6 +1693,14 @@ fn crank_tick(
         })?;
     let payer = read_keypair_file(&signer_path_resolved)
         .map_err(|e| format!("read signer {}: {e}", signer_path_resolved.display()))?;
+
+    // An account that is the program itself is at the id being called.
+    let placed = read_manifest(manifest_json)?.with_program_accounts(program_pubkey.to_bytes());
+    let crank = placed
+        .instructions
+        .iter()
+        .find(|ix| ix.name == crank.name)
+        .unwrap_or(crank);
 
     // Cranks are invoked with zero user-supplied args; every declared
     // arg must be zero-length or the crank is not autonomous.

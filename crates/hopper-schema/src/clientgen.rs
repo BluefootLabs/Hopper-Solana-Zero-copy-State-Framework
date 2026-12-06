@@ -916,11 +916,63 @@ pub(crate) fn account_fixed_address(acc: &crate::AccountEntry) -> Option<crate::
     }
 }
 
+/// Whether `acc` is the program the instruction is for: the instruction's
+/// context pins it to the program id ([`crate::is_executing_program`]),
+/// as an `event_cpi` context pins its `event_program`. The name has to be
+/// the one account of the context with that name, and an optional account
+/// is never one: leaving it out is a second address it can have.
+pub(crate) fn account_is_program(
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+    acc: &crate::AccountEntry,
+) -> bool {
+    if acc.is_pda() || acc.address.is_some() {
+        return false;
+    }
+    let Some(context) = prog.instruction_context(ix) else {
+        return false;
+    };
+    let mut rows = context.accounts.iter().filter(|row| row.name == acc.name);
+    match (rows.next(), rows.next()) {
+        (Some(row), None) => !row.optional && crate::is_executing_program(row.expected_address),
+        _ => false,
+    }
+}
+
+/// What a builder writes for an account it does not ask for and does not
+/// derive.
+#[derive(Clone, Copy)]
+pub(crate) enum Fixed {
+    /// The address in the account's row.
+    Address(crate::Base58Address),
+    /// The program the instruction is for.
+    Program,
+}
+
+/// The address a builder writes for `acc` without asking: the one the
+/// manifest fixes ([`account_fixed_address`]), or the program's own
+/// ([`account_is_program`]).
+pub(crate) fn account_fixed(
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+    acc: &crate::AccountEntry,
+) -> Option<Fixed> {
+    match account_fixed_address(acc) {
+        Some(address) => Some(Fixed::Address(address)),
+        None if account_is_program(prog, ix, acc) => Some(Fixed::Program),
+        None => None,
+    }
+}
+
 /// Whether a generated builder places `acc` itself: from its seeds
-/// ([`account_is_derived`]) or at the address the manifest fixes
-/// ([`account_fixed_address`]). The caller is asked for every other account.
-pub(crate) fn account_is_placed(ix: &InstructionDescriptor, acc: &crate::AccountEntry) -> bool {
-    account_is_derived(ix, acc) || account_fixed_address(acc).is_some()
+/// ([`account_is_derived`]) or at an address it writes without asking
+/// ([`account_fixed`]). The caller is asked for every other account.
+pub(crate) fn account_is_placed(
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+    acc: &crate::AccountEntry,
+) -> bool {
+    account_is_derived(ix, acc) || account_fixed(prog, ix, acc).is_some()
 }
 
 /// Write a human-readable summary of an account's classified PDA seeds, e.g.
@@ -1376,7 +1428,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             // builder. An optional one is still asked for: leaving it out is
             // a second address it can have.
             let is_fixed = |idx: usize, acc: &crate::AccountEntry| {
-                !optional(idx) && account_fixed_address(acc).is_some()
+                !optional(idx) && account_fixed(prog, ix, acc).is_some()
             };
 
             // The keys of each account group the instruction takes, written
@@ -1478,7 +1530,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             // be a seed of one of them.
             let mut wrote_fixed = false;
             for (idx, acc) in ix.accounts.iter().enumerate() {
-                let Some(address) = account_fixed_address(acc).filter(|_| is_fixed(idx, acc))
+                let Some(fixed) = account_fixed(prog, ix, acc).filter(|_| is_fixed(idx, acc))
                 else {
                     continue;
                 };
@@ -1488,7 +1540,11 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 }
                 write!(f, "  const ")?;
                 write_camel(f, acc.name)?;
-                writeln!(f, " = new PublicKey(\"{address}\");")?;
+                match fixed {
+                    Fixed::Address(address) => writeln!(f, " = new PublicKey(\"{address}\");")?,
+                    // The program itself, which the caller already passes.
+                    Fixed::Program => writeln!(f, " = programId;")?,
+                }
             }
             if wrote_fixed {
                 writeln!(f)?;
@@ -1928,7 +1984,7 @@ impl fmt::Display for TsKitClient<'_> {
             // An account at an address the program fixes is written by the
             // builder. An optional one is still asked for.
             let fixed = |idx: usize, acc: &crate::AccountEntry| {
-                account_fixed_address(acc).filter(|_| !optional(idx))
+                account_fixed(prog, ix, acc).filter(|_| !optional(idx))
             };
             write!(f, "\nexport interface ")?;
             write_pascal(f, ix.name)?;
@@ -1997,7 +2053,11 @@ impl fmt::Display for TsKitClient<'_> {
             writeln!(f, "  const metas: AccountMeta[] = [")?;
             for (idx, acc) in ix.accounts.iter().enumerate() {
                 match fixed(idx, acc) {
-                    Some(address) => write!(f, "    kitAccountMeta(address(\"{address}\")")?,
+                    Some(Fixed::Address(address)) => {
+                        write!(f, "    kitAccountMeta(address(\"{address}\")")?
+                    }
+                    // The program itself, which the caller already passes.
+                    Some(Fixed::Program) => write!(f, "    kitAccountMeta(programId")?,
                     None => {
                         write!(f, "    kitAccountMeta(accounts.")?;
                         write_camel(f, acc.name)?;
@@ -3759,14 +3819,19 @@ impl<'a> fmt::Display for KtInstructions<'a> {
 
             // Accounts data class: only caller-provided accounts. PDAs are
             // derived in the builder, so callers never pass (or mis-derive) them.
-            if !groups.is_empty() || ix.accounts.iter().any(|acc| !account_is_placed(ix, acc)) {
+            if !groups.is_empty()
+                || ix
+                    .accounts
+                    .iter()
+                    .any(|acc| !account_is_placed(prog, ix, acc))
+            {
                 write!(f, "data ")?;
             }
             write!(f, "class ")?;
             write_kt_pascal(f, ix.name)?;
             writeln!(f, "Accounts(")?;
             for (i, acc) in ix.accounts.iter().enumerate() {
-                if account_is_placed(ix, acc) {
+                if account_is_placed(prog, ix, acc) {
                     continue;
                 }
                 write!(f, "    val ")?;
@@ -3823,14 +3888,19 @@ impl<'a> fmt::Display for KtInstructions<'a> {
             if ix
                 .accounts
                 .iter()
-                .any(|acc| account_fixed_address(acc).is_some())
+                .any(|acc| account_fixed(prog, ix, acc).is_some())
             {
                 writeln!(f, "    // Addresses the program fixes.")?;
                 for acc in ix.accounts.iter() {
-                    if let Some(address) = account_fixed_address(acc) {
-                        write!(f, "    val ")?;
-                        write_kt_camel(f, acc.name)?;
-                        writeln!(f, " = PublicKey(\"{address}\")")?;
+                    let Some(fixed) = account_fixed(prog, ix, acc) else {
+                        continue;
+                    };
+                    write!(f, "    val ")?;
+                    write_kt_camel(f, acc.name)?;
+                    match fixed {
+                        Fixed::Address(address) => writeln!(f, " = PublicKey(\"{address}\")")?,
+                        // The program itself, which the caller already passes.
+                        Fixed::Program => writeln!(f, " = programId")?,
                     }
                 }
                 writeln!(f)?;
@@ -3873,7 +3943,7 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                                 let refs_pda = ix
                                     .accounts
                                     .iter()
-                                    .any(|a| a.name == name && account_is_placed(ix, a));
+                                    .any(|a| a.name == name && account_is_placed(prog, ix, a));
                                 if !refs_pda {
                                     write!(f, "accounts.")?;
                                 }
@@ -3925,7 +3995,7 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                 }
             )?;
             for acc in ix.accounts.iter() {
-                if account_is_placed(ix, acc) {
+                if account_is_placed(prog, ix, acc) {
                     write!(f, "        AccountMeta(")?;
                     write_kt_camel(f, acc.name)?;
                 } else {
@@ -6408,10 +6478,11 @@ mod tests {
             account_fixed_address(system).map(|address| address.to_string()),
             Some(SYSTEM_PROGRAM.to_string())
         );
-        assert!(account_is_placed(open, system));
+        let manifest = fixed_manifest();
+        assert!(account_is_placed(&manifest, open, system));
         assert!(!account_is_derived(open, system));
         // The payer is neither derived nor fixed.
-        assert!(!account_is_placed(open, &open.accounts[0]));
+        assert!(!account_is_placed(&manifest, open, &open.accounts[0]));
         // Seeds say where an account is, whatever else the row carries.
         let both = crate::AccountEntry {
             address: Some([0; 32]),

@@ -126,6 +126,19 @@ takes one that is passed. The same holds for an account checked with
 optional program account is still passed, and the Go client still takes
 every account. [Which accounts are fixed](CLIENT_GENERATION.md#accounts-at-a-fixed-address).
 
+The two accounts `#[accounts(event_cpi)]` appends are placed too. After
+regenerating, the web3.js, Kotlin and Rust builders derive `event_authority`
+and write the program id for `event_program`. `<Instruction>Accounts` has
+neither, so a call that passed them drops both. The Kit builder writes the
+program and still takes `eventAuthority`, which its resolved builder
+derives. Python's `account_metas` has a fourth parameter, `program_id=None`,
+and fills `event_program` in when it is given one. A call without it is
+asked for the account as before. The C accounts struct loses
+`event_program`, and that instruction's metas function takes the program id
+as its second argument. The Go client is unchanged. A field of your own
+checked with `address = *ctx.program_id()` is placed the same way.
+[The program's own account](CLIENT_GENERATION.md#the-programs-own-account).
+
 Code that matches on `hopper_schema::SeedPart::Arg` sees it for
 `&round.to_le_bytes()` as well as `round.to_le_bytes()`.
 `hopper_schema::seed_is_big_endian` says which end the seed puts first. The
