@@ -608,9 +608,9 @@ fn explain_partial(
 
     if let Some(manifest) = manifest {
         let packed = manifest.describe_key_form(&data_bytes, accounts);
-        match packed
-            .or_else(|| super::manager_invoke::lookup_instruction_by_tag(&manifest.json, tag))
-        {
+        match packed.or_else(|| {
+            super::manager_invoke::lookup_instruction_by_data(&manifest.json, &data_bytes)
+        }) {
             Some(ix_line) => println!("  matched   : {ix_line}"),
             None => println!("  matched   : (no Hopper instruction with disc 0x{tag:02x})"),
         }

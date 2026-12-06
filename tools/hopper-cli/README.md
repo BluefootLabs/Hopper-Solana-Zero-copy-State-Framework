@@ -241,6 +241,8 @@ Manager
   hopper manager explain <manifest>  Full human-readable summary
   hopper manager diff <manifest> <hex-before> <hex-after>  Semantic field-level diff
   hopper manager simulate <manifest> <instruction>  Preview instruction requirements
+  hopper manager invoke <program-id> <instruction> [options]  Build one instruction from the manifest and send it
+  hopper manager crank list|run <manifest> [options]  List or run the instructions marked as cranks
   hopper manager fetch <program-id> [--rpc <url>]  Read a legacy MANIFEST_SEED PDA and show its summary
   hopper manager interactive <manifest>  Interactive terminal explorer
 ```
