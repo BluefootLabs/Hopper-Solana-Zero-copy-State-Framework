@@ -6,6 +6,9 @@
 //! recipe names it by its place, and the manifest export, where the constant
 //! has a value, writes the bytes in. Each recipe here is derived again on the
 //! host and offered to the program, which accepts that address and no other.
+//!
+//! A caller that links the program reads the same bytes in the rows of
+//! `program_manifest()`, and builds the instruction with no recipe at all.
 
 use hopper::prelude::*;
 use hopper_svm::{AccountFixture, HopperSvm};
@@ -41,6 +44,14 @@ pub struct Unreachable<'info> {
     pub nowhere: UncheckedAccount<'info>,
 }
 
+#[derive(Accounts)]
+pub struct Buoys<'info> {
+    pub keeper: Signer<'info>,
+    /// A literal with an escape in it, which no two languages spell alike.
+    #[account(seeds = [b"buoy\x00", keeper], bump)]
+    pub buoy: UncheckedAccount<'info>,
+}
+
 #[hopper::program(entrypoint = false)]
 pub mod posts {
     use super::*;
@@ -53,6 +64,11 @@ pub mod posts {
 
     #[instruction(1)]
     pub fn lose(_ctx: Ctx<Unreachable>) -> ProgramResult {
+        Ok(())
+    }
+
+    #[instruction(2)]
+    pub fn mark(_ctx: Ctx<Buoys>) -> ProgramResult {
         Ok(())
     }
 }
@@ -97,6 +113,19 @@ fn derive(recipe: &serde_json::Value, known: &dyn Fn(&str) -> Address) -> Addres
     hopper::pda::find_program_address(&slices, &PROGRAM).0
 }
 
+/// Offer the program `post` with these three accounts after the keeper.
+fn run(lantern: Address, ward: Address, harbor: Address) -> ProgramResult {
+    let mut accounts = [KEEPER, lantern, ward, harbor]
+        .map(|address| AccountFixture::new(address, Address::new_from_array([0; 32]), 1, 0));
+    accounts[0] = accounts[0].clone().signer();
+    let wire = [&[0][..], &ROUND.to_le_bytes()].concat();
+    HopperSvm::new()
+        .process_instruction(PROGRAM, &wire, &accounts, |id, views, bytes| {
+            posts::process_instruction(&mut Context::new(id, views, bytes))
+        })
+        .program_result
+}
+
 #[test]
 fn a_client_derives_the_address_the_program_accepts() {
     let mut recipes = std::collections::BTreeMap::new();
@@ -127,8 +156,13 @@ fn a_client_derives_the_address_the_program_accepts() {
         ])
     );
     // A seed too long for any address leaves its recipe out, and the
-    // instruction keeps its account as one the caller passes.
-    assert_eq!(recipes.len(), 3, "{recipes:?}");
+    // instruction keeps its account as one the caller passes. The fourth
+    // recipe is the buoy's, whose literal has an escape in it.
+    assert_eq!(recipes.len(), 4, "{recipes:?}");
+    assert_eq!(
+        recipes[&("mark", "buoy".to_owned())]["seeds"],
+        serde_json::json!([{"bytes": [98, 117, 111, 121, 0]}, {"account": "keeper"}])
+    );
 
     let lantern = derive(of("lantern"), &|role| {
         assert_eq!(role, "keeper");
@@ -154,17 +188,6 @@ fn a_client_derives_the_address_the_program_accepts() {
         .0
     );
 
-    let run = |lantern: Address, ward: Address, harbor: Address| {
-        let mut accounts = [KEEPER, lantern, ward, harbor]
-            .map(|address| AccountFixture::new(address, Address::new_from_array([0; 32]), 1, 0));
-        accounts[0] = accounts[0].clone().signer();
-        let wire = [&[0][..], &ROUND.to_le_bytes()].concat();
-        HopperSvm::new()
-            .process_instruction(PROGRAM, &wire, &accounts, |id, views, bytes| {
-                posts::process_instruction(&mut Context::new(id, views, bytes))
-            })
-            .program_result
-    };
     let elsewhere = Address::new_from_array([4; 32]);
     assert_eq!(run(lantern, ward, harbor), Ok(()));
     assert_eq!(
@@ -178,5 +201,146 @@ fn a_client_derives_the_address_the_program_accepts() {
     assert_eq!(
         run(lantern, ward, elsewhere),
         Err(ProgramError::InvalidSeeds)
+    );
+}
+
+/// A caller that links the program builds from `program_manifest()`. Each
+/// constant has a value there, the rows hold its bytes, and the builder
+/// derives all three accounts.
+#[test]
+fn a_builder_working_from_the_manifest_derives_them() {
+    use hopper::hopper_schema::codama::ManifestJson;
+    use hopper::hopper_schema::release_binding::interface_commitment;
+    use hopper_sdk::builder::{AccountMeta, InstructionBuilder};
+
+    // Each seed of an account, with no spaces: where the source spelling
+    // has one is up to the compiler's token printer.
+    let seed_text_of = |manifest: &'static hopper::hopper_schema::ProgramManifest, role: &str| {
+        manifest
+            .instructions
+            .iter()
+            .flat_map(|ix| ix.accounts)
+            .find(|account| account.name == role)
+            .unwrap()
+            .seeds
+            .iter()
+            .map(|seed| seed.replace(' ', ""))
+            .collect::<std::vec::Vec<_>>()
+    };
+    // The program is compiled with each seed as its source spells it.
+    assert_eq!(
+        seed_text_of(&PROGRAM_MANIFEST, "lantern"),
+        ["LANTERN", "keeper.address().as_array()"]
+    );
+    assert_eq!(
+        seed_text_of(&PROGRAM_MANIFEST, "ward"),
+        ["&WARD", "&SERIES.to_be_bytes()", "&round.to_le_bytes()"]
+    );
+    assert_eq!(
+        seed_text_of(&PROGRAM_MANIFEST, "harbor"),
+        ["marks::HARBOR.as_bytes()", "lantern.address().as_array()"]
+    );
+
+    // Off chain the constants have values, and the rows say them: text
+    // where every language spells the bytes alike, hexadecimal where not.
+    // An account and an argument stay as they were.
+    let manifest = program_manifest();
+    assert!(core::ptr::eq(manifest, program_manifest()));
+    assert_eq!(
+        seed_text_of(manifest, "lantern"),
+        ["b\"lantern\"", "keeper.address().as_array()"]
+    );
+    assert_eq!(
+        seed_text_of(manifest, "ward"),
+        ["0xff007f", "0x0102", "&round.to_le_bytes()"]
+    );
+    assert_eq!(
+        seed_text_of(manifest, "harbor"),
+        ["b\"harbor/east\"", "lantern.address().as_array()"]
+    );
+    // No seed has 33 bytes, so that one keeps its name.
+    assert_eq!(seed_text_of(manifest, "nowhere"), ["&TOO_LONG"]);
+    // A literal with an escape is bytes too, and no longer text a client
+    // would have to read the way Rust does.
+    assert_eq!(
+        seed_text_of(&PROGRAM_MANIFEST, "buoy"),
+        ["b\"buoy\\x00\"", "keeper.address().as_array()"]
+    );
+    assert_eq!(
+        seed_text_of(manifest, "buoy"),
+        ["0x62756f7900", "keeper.address().as_array()"]
+    );
+
+    let key = |address: Address| *address.as_array();
+    // From the static, each of the three is the caller's to find.
+    let compiled = InstructionBuilder::new(&PROGRAM_MANIFEST, key(PROGRAM), "post").unwrap();
+    assert_eq!(
+        compiled.asked_accounts(),
+        ["keeper", "lantern", "ward", "harbor"]
+    );
+    // From `program_manifest()`, only the keeper is.
+    let round = ROUND.to_le_bytes();
+    let post = || {
+        InstructionBuilder::new(manifest, key(PROGRAM), "post")
+            .unwrap()
+            .arg(&round)
+    };
+    assert_eq!(post().asked_accounts(), ["keeper"]);
+    let built = post().named("keeper", key(KEEPER)).build().unwrap();
+
+    let find = |seeds: &[&[u8]]| hopper::pda::find_program_address(seeds, &PROGRAM).0;
+    let lantern = find(&[LANTERN, KEEPER.as_array()]);
+    let ward = find(&[&WARD, &SERIES.to_be_bytes(), &ROUND.to_le_bytes()]);
+    let harbor = find(&[marks::HARBOR.as_bytes(), lantern.as_array()]);
+    let meta = |address: Address, signer| AccountMeta::new(key(address), signer, false);
+    assert_eq!(
+        built.accounts,
+        [
+            meta(KEEPER, true),
+            meta(lantern, false),
+            meta(ward, false),
+            meta(harbor, false),
+        ]
+    );
+    assert_eq!(built.data, [&[0][..], &ROUND.to_le_bytes()].concat());
+    // The program takes the accounts the builder found.
+    let at = |index: usize| Address::new_from_array(built.accounts[index].pubkey);
+    assert_eq!(run(at(1), at(2), at(3)), Ok(()));
+
+    // The account seeded with 33 bytes is still asked for.
+    let lose = InstructionBuilder::new(manifest, key(PROGRAM), "lose").unwrap();
+    assert_eq!(lose.asked_accounts(), ["nowhere"]);
+
+    // The buoy is asked for from the static and derived from the function.
+    let compiled = InstructionBuilder::new(&PROGRAM_MANIFEST, key(PROGRAM), "mark").unwrap();
+    assert_eq!(compiled.asked_accounts(), ["keeper", "buoy"]);
+    let mark = InstructionBuilder::new(manifest, key(PROGRAM), "mark")
+        .unwrap()
+        .named("keeper", key(KEEPER))
+        .build()
+        .unwrap();
+    assert_eq!(
+        mark.accounts,
+        [
+            meta(KEEPER, true),
+            meta(find(&[b"buoy\x00", KEEPER.as_array()]), false),
+        ]
+    );
+
+    // The export prints the names, which the release binding commits to.
+    // Rows with bytes in them are another text, so a deployed program is
+    // compared against the static and never against `program_manifest()`.
+    let spelled = __hopper_spelled_manifest();
+    assert_eq!(
+        ManifestJson(&spelled).to_string(),
+        ManifestJson(&PROGRAM_MANIFEST).to_string()
+    );
+    assert_eq!(
+        interface_commitment(&spelled),
+        interface_commitment(&PROGRAM_MANIFEST)
+    );
+    assert_ne!(
+        interface_commitment(manifest),
+        interface_commitment(&PROGRAM_MANIFEST)
     );
 }

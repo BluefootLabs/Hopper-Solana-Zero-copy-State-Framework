@@ -861,19 +861,21 @@ let pay = InstructionBuilder::new(payroll::program_manifest(), PROGRAM_ID, "pay_
 ```
 
 `program_manifest!` writes `program_manifest()` next to `PROGRAM_MANIFEST`. It
-is the static with each [fixed address](#accounts-at-a-fixed-address) in its
-row. The addresses are read the first time it is called and kept. It is not in
-the on-chain build. The builder works from the plain static too, and then asks
-for the accounts whose address only the export knows.
+is the static with what only a build off chain can read written into its rows:
+each [fixed address](#accounts-at-a-fixed-address), and the bytes of each seed
+that is a constant by name. Both are read the first time it is called and
+kept. It is not in the on-chain build. The builder works from the plain static
+too, and then asks for the accounts the static cannot place.
 
 What the caller passes:
 
 - Nothing for an account at a fixed address. The builder writes it.
 - Nothing for [the program's own account](#the-programs-own-account). The
   builder writes the program id it was given.
-- Nothing for an account whose seeds are bytes, other accounts of the
-  instruction or integer arguments. The builder derives it at the canonical
-  bump, a fixed or derived account included among the seeds.
+- Nothing for an account whose seeds are bytes, constants of the program,
+  other accounts of the instruction or integer arguments. The builder derives
+  it at the canonical bump, a fixed or derived account included among the
+  seeds.
 - `account(key)` for the next account that is left, in the manifest's order.
   `named("payroll", key)` gives one by name, in any order, and
   `asked_accounts()` lists what is left to give.
@@ -896,10 +898,21 @@ than the handler takes, another address where the program takes one. Each is a
 `BuildError` that names the account or the call. An account the instruction
 declares it cannot touch goes read-only, as in the generated clients.
 
-A seed that is a constant by name leaves its account to the caller. The
-compiled row holds the name and not the value. The manifest export reads the
-value and writes the bytes, so a client generated from it derives that
-account.
+An account seeded by a constant is derived like any other. The compiled row
+holds the name and not the value: with `seeds = [LANTERN, keeper]` the static
+says `LANTERN`, and a builder working from it asks for the account.
+`program_manifest()` reads the constant and writes its bytes into the row,
+`b"lantern"` when they are plain text and `0xff007f` when they are not. A
+literal with an escape in it, `b"a\x01"`, is written the same way. The
+manifest export keeps the name in the row and puts the bytes in the address
+recipe beside it, so a client generated from the export derives the account
+too.
+
+Two limits. A constant of more than 32 bytes is no seed, and its account stays
+the caller's. And the release binding commits to the names, the text the
+program was compiled with. Check a deployed program against `PROGRAM_MANIFEST`
+or the exported manifest, not against `program_manifest()`. For a program with
+a constant seed the two hash differently.
 
 The rule is in `hopper_schema::placement`, where a tool of your own can read
 it: `ProgramManifest::account_placement(instruction, index)` says whether an

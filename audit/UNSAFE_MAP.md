@@ -177,9 +177,9 @@ with its code.
 | Site | Line | Kind | Justification | Tests |
 |---|---:|---|---|---|
 | `crates/hopper-builtins/src/lib.rs::bcmp#1` | 338 | pub unsafe fn | specific | VM only |
-| `crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1` | 8091 | pub unsafe fn | specific | through `expand` |
+| `crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1` | 8092 | pub unsafe fn | specific | through `expand` |
 | `crates/hopper-macros-proc/src/program.rs::?#1` | 616 | pub unsafe fn | specific | none |
-| `crates/hopper-macros-proc/src/program.rs::__hopper_exact_event_sink#1` | 1372 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-macros-proc/src/program.rs::__hopper_exact_event_sink#1` | 1407 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-native/src/cpi.rs::invoke_unchecked#1` | 145 | pub unsafe fn | specific | through `invoke_signed` |
 | `crates/hopper-native/src/cpi.rs::invoke_signed_unchecked#1` | 189 | pub unsafe fn | specific | through `invoke_signed` |
 | `crates/hopper-native/src/entrypoint.rs::entrypoint#1` | 101 | pub unsafe fn | specific | through `expand_program` |

@@ -87,7 +87,8 @@ impl InstructionDescriptor {
     /// hexadecimal, another account of the instruction or an integer
     /// argument. A seed that is a constant by name, or any other
     /// expression, leaves the account to the caller: its value is not in
-    /// the row.
+    /// the row. A program's `program_manifest()` writes the bytes of each
+    /// constant into its rows, and there such an account is derived.
     pub fn account_placement(&self, index: usize) -> AccountPlacement {
         let Some(account) = self.accounts.get(index) else {
             return AccountPlacement::Asked;

@@ -1142,14 +1142,22 @@ macro_rules! program_manifest {
             } ),*)?
         ];
 
-        /// [`PROGRAM_MANIFEST`] with the address of each fixed account in
-        /// its row: the manifest an off-chain caller builds from.
+        /// [`PROGRAM_MANIFEST`] with what only a build off chain can read
+        /// written into its rows: the manifest an off-chain caller builds
+        /// from.
         ///
-        /// The static cannot hold those addresses, because a row is
-        /// compiled before a constant or a program type has a value.
-        /// This reads them once, the first time it is called, and it is
-        /// what `hopper compile --emit manifest` prints. It is not in
+        /// A row is compiled before a constant or a program type has a
+        /// value, so the static has neither the address of a fixed
+        /// account nor the bytes of a seed that is a constant by name.
+        /// This reads both once, the first time it is called. A fixed
+        /// account gets its address. A constant seed, and a literal seed
+        /// with an escape in it, is written as its bytes. It is not in
         /// the program's on-chain build.
+        ///
+        /// The release binding commits to [`PROGRAM_MANIFEST`], which
+        /// spells each seed the way the source does. Compare a deployed
+        /// program against the static, or against the manifest `hopper
+        /// compile --emit manifest` prints, and not against this.
         #[cfg(not(target_os = "solana"))]
         #[allow(dead_code)]
         pub fn program_manifest() -> &'static $crate::hopper_schema::ProgramManifest {
@@ -1157,12 +1165,32 @@ macro_rules! program_manifest {
             static FILLED: std::sync::OnceLock<$crate::hopper_schema::ProgramManifest> =
                 std::sync::OnceLock::new();
             FILLED.get_or_init(|| {
-                let mut fixed = std::vec::Vec::new();
-                $program_mod::__hopper_visit_fixed_addresses(&mut |name, role, address| {
-                    fixed.push((name, role, address));
+                let mut seeds = std::vec::Vec::new();
+                $program_mod::__hopper_visit_seed_bytes(&mut |name, role, place, bytes| {
+                    seeds.push((name, role, place, std::vec::Vec::from(bytes)));
                 });
-                PROGRAM_MANIFEST.with_account_addresses(&fixed)
+                let seeds: std::vec::Vec<_> = seeds
+                    .iter()
+                    .map(|(name, role, place, bytes)| (*name, *role, *place, bytes.as_slice()))
+                    .collect();
+                __hopper_spelled_manifest().with_seed_bytes(&seeds)
             })
+        }
+
+        /// [`PROGRAM_MANIFEST`] with the address of each fixed account in
+        /// its row and every seed as the source spells it: the rows
+        /// `hopper compile --emit manifest` prints. The bytes of a
+        /// constant seed go out beside them, in the address recipes.
+        #[cfg(not(target_os = "solana"))]
+        #[doc(hidden)]
+        #[allow(dead_code)]
+        pub fn __hopper_spelled_manifest() -> $crate::hopper_schema::ProgramManifest {
+            extern crate std;
+            let mut fixed = std::vec::Vec::new();
+            $program_mod::__hopper_visit_fixed_addresses(&mut |name, role, address| {
+                fixed.push((name, role, address));
+            });
+            PROGRAM_MANIFEST.with_account_addresses(&fixed)
         }
 
         /// Manifest printer behind `hopper compile --emit manifest --package`.
@@ -1190,7 +1218,10 @@ macro_rules! program_manifest {
                 // The address of a program account, or of one checked
                 // against a constant, has a value here and not where the
                 // rows are compiled. It is written into the printed rows.
-                let manifest = *super::program_manifest();
+                // A seed stays as the source spells it, which is what the
+                // release binding commits to, and a recipe carries the
+                // bytes of a constant.
+                let manifest = super::__hopper_spelled_manifest();
                 let facts: &[(&str, &dyn $crate::hopper_core::check::DescribeAccountFact)] =
                     &[ $($( (stringify!($fact), &super::$fact) ),*)? ];
                 let facts_json = (!facts.is_empty()).then(|| {

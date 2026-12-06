@@ -898,6 +898,7 @@ pub(crate) fn expand_program(
     let mut instruction_rows: Vec<TokenStream> = Vec::new();
     let mut address_visitors = Vec::new();
     let mut fixed_visitors = Vec::new();
+    let mut seed_visitors = Vec::new();
     for handler in &handlers {
         if key_forms.contains_key(&handler.fn_name) {
             continue;
@@ -941,6 +942,23 @@ pub(crate) fn expand_program(
                 if let Ok(address) = <[u8; 32] as ::core::convert::TryFrom<&[u8]>>::try_from(bytes) {
                     if #accounts_arr_ident.iter().filter(|a| a.name == role).count() == 1 {
                         emit(#fn_name_str, role, address);
+                    }
+                }
+            });
+        });
+        // The account is the one row of its name, and so is each account
+        // its seeds name, the rule a recipe follows. A seed longer than an
+        // address can hold derives nothing, and then none is written.
+        seed_visitors.push(quote! {
+            #spec::__hopper_visit_seed_bytes(&mut |roles, seeds| {
+                let placed = roles.iter().all(|role| {
+                    #accounts_arr_ident.iter().filter(|a| a.name == *role).count() == 1
+                });
+                if let (true, Some(role)) = (placed, roles.first()) {
+                    if seeds.iter().all(|(_, bytes)| bytes.len() <= 32) {
+                        for (place, bytes) in seeds {
+                            emit(#fn_name_str, *role, *place, bytes);
+                        }
                     }
                 }
             });
@@ -1258,6 +1276,23 @@ pub(crate) fn expand_program(
             use ::hopper::hopper_schema::DefaultFixedAddresses as _;
             let _ = &emit;
             #(#fixed_visitors)*
+        }
+    });
+    items.push(syn::parse_quote! {
+        /// Every seed of every instruction whose text in the row does not
+        /// say its bytes: the instruction, the account, the seed's place
+        /// among the account's seeds, the bytes. Off chain only:
+        /// `program_manifest()` writes them into its rows.
+        #[cfg(not(target_os = "solana"))]
+        #[doc(hidden)]
+        #[allow(dead_code)]
+        pub fn __hopper_visit_seed_bytes(
+            emit: &mut ::hopper::hopper_schema::ProgramSeedBytesSink<'_>,
+        ) {
+            #[allow(unused_imports)]
+            use ::hopper::hopper_schema::DefaultSeedBytes as _;
+            let _ = &emit;
+            #(#seed_visitors)*
         }
     });
     items.push(syn::parse_quote! {

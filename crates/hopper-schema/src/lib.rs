@@ -578,6 +578,25 @@ pub trait DefaultFixedAddresses {
 }
 impl<T> DefaultFixedAddresses for T {}
 
+/// What a context hands each derived account with a seed whose text does
+/// not say its bytes to: the account and then the accounts its seeds name,
+/// and each such seed as its place among the account's seeds and its bytes.
+#[doc(hidden)]
+pub type SeedBytesSink<'a> = dyn FnMut(&[&'static str], &[(usize, &[u8])]) + 'a;
+
+/// What a program hands each of those seeds to: the instruction, the
+/// account, the seed's place among the account's seeds and its bytes.
+#[doc(hidden)]
+pub type ProgramSeedBytesSink<'a> = dyn FnMut(&'static str, &'static str, usize, &[u8]) + 'a;
+
+/// Fallback for manually implemented context specifications, whose seed
+/// text is all a client has.
+#[doc(hidden)]
+pub trait DefaultSeedBytes {
+    fn __hopper_visit_seed_bytes(_: &mut SeedBytesSink<'_>) {}
+}
+impl<T> DefaultSeedBytes for T {}
+
 /// A 32-byte address in base58, the way every Solana tool prints it.
 ///
 /// ```
@@ -4624,6 +4643,114 @@ impl ProgramManifest {
         self
     }
 
+    /// This manifest with the bytes of each seed written into its account's
+    /// row, wherever the text there does not say what the bytes are: a
+    /// constant of the program by its name, or a literal with an escape in
+    /// it. The row's seeds are then all a client reads to derive the
+    /// account.
+    ///
+    /// `seeds` is the instruction, the account, the seed's place among the
+    /// account's seeds and the bytes. They are written as a byte-string
+    /// literal when every language spells it the same way, and in
+    /// hexadecimal otherwise, which [`classify_seed`] reads as
+    /// [`SeedPart::Bytes`]. A seed whose text already says what it is keeps
+    /// its text. So does one given no bytes, or more than the 32 a seed can
+    /// have. A name or a place that matches nothing is left out.
+    ///
+    /// The release binding commits to the text the program was compiled
+    /// with. A manifest this has changed is one to build instructions from,
+    /// not one to compare a deployed program against.
+    #[doc(hidden)]
+    pub fn with_seed_bytes(mut self, seeds: &[(&str, &str, usize, &[u8])]) -> Self {
+        extern crate alloc;
+        use alloc::{boxed::Box, string::String, vec::Vec};
+        use core::fmt::Write as _;
+
+        fn written(bytes: &[u8]) -> &'static str {
+            let plain = bytes
+                .iter()
+                .all(|b| b.is_ascii_alphanumeric() || b"_-.:/ ".contains(b));
+            let mut text = String::new();
+            if plain {
+                text.push_str("b\"");
+                text.extend(bytes.iter().map(|b| char::from(*b)));
+                text.push('"');
+            } else {
+                text.push_str("0x");
+                for byte in bytes {
+                    // Writing to a `String` does not fail.
+                    let _ = write!(text, "{byte:02x}");
+                }
+            }
+            Box::leak(text.into_boxed_str())
+        }
+
+        let mut changed = false;
+        let instructions: Vec<InstructionDescriptor> = self
+            .instructions
+            .iter()
+            .map(|ix| {
+                if !seeds.iter().any(|(name, ..)| *name == ix.name) {
+                    return *ix;
+                }
+                let mut moved = false;
+                let accounts: Vec<AccountEntry> = ix
+                    .accounts
+                    .iter()
+                    .map(|account| {
+                        let mut rewritten = false;
+                        let texts: Vec<&'static str> = account
+                            .seeds
+                            .iter()
+                            .enumerate()
+                            .map(|(place, text)| {
+                                let opaque = match classify_seed(text) {
+                                    SeedPart::Unknown(_) => true,
+                                    SeedPart::Literal(inner) => inner.contains('\\'),
+                                    _ => false,
+                                };
+                                let given = seeds.iter().find(|(name, role, at, bytes)| {
+                                    *name == ix.name
+                                        && *role == account.name
+                                        && *at == place
+                                        && !bytes.is_empty()
+                                        && bytes.len() <= 32
+                                });
+                                match given {
+                                    Some((.., bytes)) if opaque => {
+                                        rewritten = true;
+                                        written(bytes)
+                                    }
+                                    _ => *text,
+                                }
+                            })
+                            .collect();
+                        if !rewritten {
+                            return *account;
+                        }
+                        moved = true;
+                        AccountEntry {
+                            seeds: Box::leak(texts.into_boxed_slice()),
+                            ..*account
+                        }
+                    })
+                    .collect();
+                if !moved {
+                    return *ix;
+                }
+                changed = true;
+                InstructionDescriptor {
+                    accounts: Box::leak(accounts.into_boxed_slice()),
+                    ..*ix
+                }
+            })
+            .collect();
+        if changed {
+            self.instructions = Box::leak(instructions.into_boxed_slice());
+        }
+        self
+    }
+
     /// Create an empty program manifest.
     pub const fn empty() -> Self {
         Self {
@@ -8132,6 +8259,122 @@ mod tests {
             1,
             "{json}"
         );
+    }
+
+    #[test]
+    fn seed_bytes_go_into_the_text_that_does_not_say_them() {
+        const fn account(name: &'static str, seeds: &'static [&'static str]) -> AccountEntry {
+            AccountEntry {
+                name,
+                writable: false,
+                signer: false,
+                layout_ref: "",
+                seeds,
+                address: None,
+                variants: &[],
+            }
+        }
+        const fn instruction(
+            name: &'static str,
+            tag: u8,
+            accounts: &'static [AccountEntry],
+        ) -> InstructionDescriptor {
+            InstructionDescriptor {
+                returns: None,
+                name,
+                tag,
+                discriminator: &[],
+                args: &[],
+                accounts,
+                remaining_accounts: None,
+                capabilities: &[],
+                policy_pack: "",
+                receipt_expected: false,
+                strict_writes: false,
+                write_ranges: &[],
+                parametric_write_ranges: &[],
+                mutation_complete: false,
+                lamport_accounts: &[],
+                cu_estimate: 0,
+            }
+        }
+        static ACCOUNTS: &[AccountEntry] = &[
+            account("keeper", &[]),
+            account(
+                "lantern",
+                &[
+                    "LANTERN",
+                    "keeper.address().as_array()",
+                    "&SERIES.to_be_bytes()",
+                    "b\"a\\x01\"",
+                    "b\"plain\"",
+                    "&round.to_le_bytes()",
+                    "marks::WIDE",
+                ],
+            ),
+        ];
+        static INSTRUCTIONS: &[InstructionDescriptor] = &[
+            instruction("post", 0, ACCOUNTS),
+            instruction("lose", 1, ACCOUNTS),
+        ];
+        let mut manifest = ProgramManifest::empty();
+        manifest.instructions = INSTRUCTIONS;
+
+        // Nothing to write leaves the rows the program compiled, and so
+        // does a list that lands nowhere.
+        let same = manifest.with_seed_bytes(&[]);
+        assert!(core::ptr::eq(same.instructions, INSTRUCTIONS));
+        let missed = manifest.with_seed_bytes(&[
+            // No such instruction, account or seed.
+            ("shut", "lantern", 0, b"x".as_slice()),
+            ("post", "stranger", 0, b"x".as_slice()),
+            ("post", "lantern", 9, b"x".as_slice()),
+            // No bytes, and more than a seed can have.
+            ("post", "lantern", 0, &[]),
+            ("post", "lantern", 0, &[7; 33]),
+            // An account, a plain literal and an argument say what they are.
+            ("post", "lantern", 1, b"x".as_slice()),
+            ("post", "lantern", 4, b"x".as_slice()),
+            ("post", "lantern", 5, b"x".as_slice()),
+        ]);
+        assert!(core::ptr::eq(missed.instructions, INSTRUCTIONS));
+
+        let written = manifest.with_seed_bytes(&[
+            ("post", "lantern", 0, b"lantern/east 1".as_slice()),
+            ("post", "lantern", 2, &[0x01, 0x02]),
+            ("post", "lantern", 3, &[b'a', 0x01]),
+            ("post", "lantern", 6, &[0xff; 32]),
+        ]);
+        let seeds = written.instructions[0].accounts[1].seeds;
+        assert_eq!(
+            seeds,
+            &[
+                "b\"lantern/east 1\"",
+                "keeper.address().as_array()",
+                "0x0102",
+                "0x6101",
+                "b\"plain\"",
+                "&round.to_le_bytes()",
+                "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            ]
+        );
+        // Each reads back as the bytes it was given.
+        assert_eq!(classify_seed(seeds[0]), SeedPart::Literal("lantern/east 1"));
+        assert_eq!(classify_seed(seeds[2]), SeedPart::Bytes("0102"));
+        let SeedPart::Bytes(digits) = classify_seed(seeds[3]) else {
+            panic!("{}", seeds[3]);
+        };
+        assert!(seed_hex_bytes(digits).eq([b'a', 0x01]));
+        let SeedPart::Bytes(digits) = classify_seed(seeds[6]) else {
+            panic!("{}", seeds[6]);
+        };
+        assert!(seed_hex_bytes(digits).eq([0xff; 32]));
+        // The account next to it is the row the program compiled.
+        assert!(written.instructions[0].accounts[0].seeds.is_empty());
+        // The instruction that was not named has the rows it had, and so
+        // does the program.
+        assert!(core::ptr::eq(written.instructions[1].accounts, ACCOUNTS));
+        assert_eq!(ACCOUNTS[1].seeds[0], "LANTERN");
     }
 
     // -----------------------------------------------------------------------
