@@ -1,0 +1,213 @@
+#![cfg(feature = "proc-macros")]
+
+//! An account the program takes at one address has that address in the
+//! manifest.
+//!
+//! The context macro sees a program type or the name of a constant, and
+//! neither says what the address is. The manifest export, where both have a
+//! value, writes the address into the account's row. The program is then
+//! offered each address, and takes that one and no other.
+
+use hopper::hopper_schema::codama::ManifestJson;
+use hopper::hopper_schema::release_binding::interface_commitment;
+use hopper::prelude::*;
+use hopper_svm::{AccountFixture, HopperSvm};
+
+/// Where the harbour dues are paid.
+pub const TOLL_HOUSE: Address = Address::new_from_array([0x2a; 32]);
+
+pub mod marks {
+    /// The harbour office, a constant reached by a path.
+    pub const OFFICE: hopper::prelude::Address =
+        hopper::prelude::Address::new_from_array([0x51; 32]);
+}
+
+/// A context another one takes whole.
+#[derive(Accounts)]
+pub struct Stamp<'info> {
+    #[account(address = marks::OFFICE)]
+    pub office: UncheckedAccount<'info>,
+}
+
+#[derive(Accounts)]
+#[instruction(pilot: Address)]
+pub struct Moor<'info> {
+    pub captain: Signer<'info>,
+    /// A literal.
+    #[account(address = hopper::address!("Sysvar1nstructions1111111111111111111111111"))]
+    pub instructions: UncheckedAccount<'info>,
+    /// A constant, by its name.
+    #[account(address = TOLL_HOUSE)]
+    pub toll_house: UncheckedAccount<'info>,
+    /// An argument: a different address from one call to the next.
+    #[account(address = pilot)]
+    pub pilot_boat: UncheckedAccount<'info>,
+    /// Derived, and a fixed account is one of its seeds.
+    #[account(seeds = [b"berth", toll_house], bump)]
+    pub berth: UncheckedAccount<'info>,
+    /// Left out, an optional account is at the program's own address.
+    pub tug: Option<Program<'info, System>>,
+    /// A program, at its type's address.
+    pub system_program: Program<'info, System>,
+    #[composite]
+    pub stamp: Stamp<'info>,
+}
+
+/// The same context twice gives two accounts one name, and then no row is
+/// the one a nested `office` means.
+#[derive(Accounts)]
+pub struct Survey<'info> {
+    #[composite]
+    pub first: Stamp<'info>,
+    #[composite]
+    pub second: Stamp<'info>,
+}
+
+#[hopper::program(entrypoint = false)]
+pub mod quay {
+    use super::*;
+
+    #[instruction(0, ctx_args = 1)]
+    pub fn moor(_ctx: Ctx<Moor>, pilot: Address) -> ProgramResult {
+        assert_eq!(pilot, PILOT);
+        Ok(())
+    }
+
+    #[instruction(1)]
+    pub fn survey(_ctx: Ctx<Survey>) -> ProgramResult {
+        Ok(())
+    }
+}
+
+hopper::program_manifest! { program = quay, layouts = [], events = [] }
+
+const PROGRAM: Address = Address::new_from_array([9; 32]);
+const CAPTAIN: Address = Address::new_from_array([1; 32]);
+const PILOT: Address = Address::new_from_array([3; 32]);
+const SYSTEM: Address = Address::new_from_array([0; 32]);
+const INSTRUCTIONS: Address = hopper::address!("Sysvar1nstructions1111111111111111111111111");
+
+/// What the manifest export collects before it prints.
+fn fixed() -> std::vec::Vec<(&'static str, &'static str, [u8; 32])> {
+    let mut fixed = std::vec::Vec::new();
+    quay::__hopper_visit_fixed_addresses(&mut |instruction, role, address| {
+        fixed.push((instruction, role, address));
+    });
+    fixed
+}
+
+#[test]
+fn the_export_writes_each_address_the_program_fixes() {
+    // A literal, a constant, a program type and a constant in a nested
+    // context. Nothing for the argument, the derived account, the optional
+    // program or a name two accounts share.
+    assert_eq!(
+        fixed(),
+        [
+            ("moor", "instructions", *INSTRUCTIONS.as_array()),
+            ("moor", "toll_house", *TOLL_HOUSE.as_array()),
+            ("moor", "system_program", *SYSTEM.as_array()),
+            ("moor", "office", *marks::OFFICE.as_array()),
+        ]
+    );
+
+    let manifest = PROGRAM_MANIFEST.with_account_addresses(&fixed());
+    let moor = manifest
+        .instructions
+        .iter()
+        .find(|ix| ix.name == "moor")
+        .unwrap();
+    let address = |name: &str| {
+        moor.accounts
+            .iter()
+            .find(|account| account.name == name)
+            .unwrap()
+            .address
+    };
+    assert_eq!(address("instructions"), Some(*INSTRUCTIONS.as_array()));
+    assert_eq!(address("toll_house"), Some([0x2a; 32]));
+    assert_eq!(address("system_program"), Some([0; 32]));
+    assert_eq!(address("office"), Some([0x51; 32]));
+    for name in ["captain", "pilot_boat", "berth", "tug"] {
+        assert_eq!(address(name), None, "{name}");
+    }
+
+    // The rows the program is compiled with carry no address, and the
+    // release binding does not commit to one: the export changes neither.
+    assert!(PROGRAM_MANIFEST
+        .instructions
+        .iter()
+        .all(|ix| ix.accounts.iter().all(|account| account.address.is_none())));
+    assert_eq!(
+        interface_commitment(&manifest),
+        interface_commitment(&PROGRAM_MANIFEST)
+    );
+
+    // The row says it in base58, which is the literal the context spells.
+    let json: serde_json::Value =
+        serde_json::from_str(&ManifestJson(&manifest).to_string()).unwrap();
+    let rows = |ix: usize| json["instructions"][ix]["accounts"].as_array().unwrap();
+    let text = |name: &str| {
+        rows(0)
+            .iter()
+            .find(|row| row["name"] == name)
+            .unwrap()
+            .get("address")
+            .map(|address| address.as_str().unwrap().to_owned())
+    };
+    assert_eq!(
+        text("instructions").as_deref(),
+        Some("Sysvar1nstructions1111111111111111111111111")
+    );
+    assert_eq!(
+        text("system_program").as_deref(),
+        Some("11111111111111111111111111111111")
+    );
+    assert_eq!(text("berth"), None);
+    assert_eq!(text("tug"), None);
+    assert_eq!(rows(1).len(), 2);
+    assert!(rows(1).iter().all(|row| row.get("address").is_none()));
+}
+
+#[test]
+fn the_program_takes_the_address_in_the_manifest_and_no_other() {
+    let berth = hopper::pda::find_program_address(&[b"berth", TOLL_HOUSE.as_array()], &PROGRAM).0;
+    let run = |instructions: Address, toll_house: Address, system: Address, office: Address| {
+        let plain = |address: Address| AccountFixture::new(address, SYSTEM, 1, 0);
+        let accounts = [
+            plain(CAPTAIN).signer(),
+            plain(instructions),
+            plain(toll_house),
+            plain(PILOT),
+            plain(berth),
+            // The tug is left out.
+            plain(PROGRAM).executable(),
+            plain(system).executable(),
+            plain(office),
+        ];
+        let wire = [&[0][..], PILOT.as_array()].concat();
+        HopperSvm::new()
+            .process_instruction(PROGRAM, &wire, &accounts, |id, views, bytes| {
+                quay::process_instruction(&mut Context::new(id, views, bytes))
+            })
+            .program_result
+    };
+    let elsewhere = Address::new_from_array([4; 32]);
+    assert_eq!(run(INSTRUCTIONS, TOLL_HOUSE, SYSTEM, marks::OFFICE), Ok(()));
+    assert_eq!(
+        run(elsewhere, TOLL_HOUSE, SYSTEM, marks::OFFICE),
+        Err(ProgramError::InvalidAccountData)
+    );
+    assert_eq!(
+        run(INSTRUCTIONS, elsewhere, SYSTEM, marks::OFFICE),
+        Err(ProgramError::InvalidAccountData)
+    );
+    assert_eq!(
+        run(INSTRUCTIONS, TOLL_HOUSE, elsewhere, marks::OFFICE),
+        Err(ProgramError::IncorrectProgramId)
+    );
+    assert_eq!(
+        run(INSTRUCTIONS, TOLL_HOUSE, SYSTEM, elsewhere),
+        Err(ProgramError::InvalidAccountData)
+    );
+}

@@ -137,7 +137,10 @@ What each flag takes:
   account whose seeds the manifest gives is derived when you leave it out: a
   literal, constant bytes, another account of the instruction, an integer
   argument. Pass it anyway and your address is sent. If the seeds derive a
-  different one, a note says so.
+  different one, a note says so. An account the manifest gives an `address`,
+  such as `system_program`, is filled in the same way, and a note says so
+  when you pass another. The printout marks an address it filled in with
+  `(derived)` or `(fixed)`.
 - **`--group field=name:<address>,..`** is one group of an account-group
   field. Repeat it once for each group, in order. A count the program would
   refuse is refused here.
@@ -151,12 +154,14 @@ What each flag takes:
   keypair is read. **`--dry-run`** simulates the transaction and prints its
   logs. With neither, it is sent.
 
-Three things are left to you. A program or sysvar account has no address in
-the manifest, so pass it: `--account
-system_program=11111111111111111111111111111111`. A seed that is a constant
-whose bytes the manifest does not carry cannot be derived, and the error
-names the seed. And the transaction is a legacy one: no lookup tables, and a
-call that does not fit in 1,232 bytes is refused.
+Two things are left to you. A seed that is a constant whose bytes the
+manifest does not carry cannot be derived, and the error names the seed. And
+the transaction is a legacy one: no lookup tables, and a call that does not
+fit in 1,232 bytes is refused.
+
+A manifest exported before the rows carried an `address` has none for a
+program or sysvar account. With one of those, pass it: `--account
+system_program=11111111111111111111111111111111`.
 
 `hopper manager crank list <manifest>` shows the instructions whose
 `capabilities` contain `"Crank"`. `crank run` sends each of them on an

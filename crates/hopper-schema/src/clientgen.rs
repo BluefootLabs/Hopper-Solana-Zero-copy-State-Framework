@@ -283,6 +283,7 @@ pub(crate) static GROUP_INSTRUCTIONS: [InstructionDescriptor; 4] = {
         signer: false,
         layout_ref: "",
         seeds: &[],
+        address: None,
     }];
     static TITLE: [crate::GroupAccountDescriptor; 2] = [
         account("book", true, false),
@@ -335,6 +336,7 @@ pub(crate) static SEEDED_INSTRUCTIONS: [InstructionDescriptor; 1] = {
             signer,
             layout_ref: "",
             seeds,
+            address: None,
         }
     }
     static SHELVE: [ArgDescriptor; 11] = [
@@ -405,6 +407,66 @@ pub(crate) static SEEDED_INSTRUCTIONS: [InstructionDescriptor; 1] = {
         lamport_accounts: &[],
         cu_estimate: 0,
     }]
+};
+
+/// Two instructions with accounts at addresses the program fixes, for
+/// every generator's tests. `open` has a payer the caller names, a ledger
+/// derived from a text and the token program's address, and the token and
+/// System programs. `sweep` has the System program and nothing else, so a
+/// client asks for no account at all.
+#[cfg(test)]
+pub(crate) static FIXED_INSTRUCTIONS: [InstructionDescriptor; 2] = {
+    const TOKEN: [u8; 32] = [
+        6, 221, 246, 225, 215, 101, 161, 147, 217, 203, 225, 70, 206, 235, 121, 172, 28, 180, 133,
+        237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169,
+    ];
+    const fn account(
+        name: &'static str,
+        signer: bool,
+        seeds: &'static [&'static str],
+        address: Option<[u8; 32]>,
+    ) -> crate::AccountEntry {
+        crate::AccountEntry {
+            name,
+            writable: signer || !seeds.is_empty(),
+            signer,
+            layout_ref: "",
+            seeds,
+            address,
+        }
+    }
+    const fn takes(
+        name: &'static str,
+        discriminator: &'static [u8],
+        accounts: &'static [crate::AccountEntry],
+    ) -> InstructionDescriptor {
+        InstructionDescriptor {
+            returns: None,
+            name,
+            tag: discriminator[0],
+            discriminator,
+            args: &[],
+            accounts,
+            remaining_accounts: None,
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate: 0,
+        }
+    }
+    static OPEN: [crate::AccountEntry; 4] = [
+        account("payer", true, &[], None),
+        account("ledger", false, &["b\"ledger\"", "token_program"], None),
+        account("token_program", false, &[], Some(TOKEN)),
+        account("system_program", false, &[], Some([0; 32])),
+    ];
+    static SWEEP: [crate::AccountEntry; 1] = [account("system_program", false, &[], Some([0; 32]))];
+    [takes("open", &[7], &OPEN), takes("sweep", &[8], &SWEEP)]
 };
 
 /// The value type of an `Option<T>` instruction argument, when `arg` is one.
@@ -841,6 +903,24 @@ pub(crate) fn account_is_derived(ix: &InstructionDescriptor, acc: &crate::Accoun
             .seeds
             .iter()
             .all(|seed| seed_is_plain(ix, seed) || integer_seed(ix, seed).is_some())
+}
+
+/// The address the manifest fixes for `acc`, in base58. The account is at
+/// that address whoever calls, so a builder writes it and does not ask.
+///
+/// A row with seeds has none: the seeds say where the account is.
+pub(crate) fn account_fixed_address(acc: &crate::AccountEntry) -> Option<crate::Base58Address> {
+    match acc.address {
+        Some(address) if !acc.is_pda() => Some(crate::Base58Address(address)),
+        _ => None,
+    }
+}
+
+/// Whether a generated builder places `acc` itself: from its seeds
+/// ([`account_is_derived`]) or at the address the manifest fixes
+/// ([`account_fixed_address`]). The caller is asked for every other account.
+pub(crate) fn account_is_placed(ix: &InstructionDescriptor, acc: &crate::AccountEntry) -> bool {
+    account_is_derived(ix, acc) || account_fixed_address(acc).is_some()
 }
 
 /// Write a human-readable summary of an account's classified PDA seeds, e.g.
@@ -1292,6 +1372,12 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             // falls back to caller-provided so the client never derives a wrong
             // address from a seed it cannot encode.
             let is_auto_pda = |acc: &crate::AccountEntry| account_is_auto_pda(ix, acc);
+            // An account at an address the program fixes is written by the
+            // builder. An optional one is still asked for: leaving it out is
+            // a second address it can have.
+            let is_fixed = |idx: usize, acc: &crate::AccountEntry| {
+                !optional(idx) && account_fixed_address(acc).is_some()
+            };
 
             // The keys of each account group the instruction takes, written
             // once for a group several instructions take.
@@ -1310,7 +1396,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             write_pascal(f, ix.name)?;
             writeln!(f, "Accounts {{")?;
             for (idx, acc) in ix.accounts.iter().enumerate() {
-                if is_auto_pda(acc) && !optional(idx) {
+                if (is_auto_pda(acc) && !optional(idx)) || is_fixed(idx, acc) {
                     continue;
                 }
                 write!(f, "  ")?;
@@ -1388,6 +1474,26 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 write_ts_group_count_check(f, ix, group, "Error")?;
             }
 
+            // An address the program fixes, before the derived ones: it can
+            // be a seed of one of them.
+            let mut wrote_fixed = false;
+            for (idx, acc) in ix.accounts.iter().enumerate() {
+                let Some(address) = account_fixed_address(acc).filter(|_| is_fixed(idx, acc))
+                else {
+                    continue;
+                };
+                if !wrote_fixed {
+                    writeln!(f, "  // Addresses the program fixes.")?;
+                    wrote_fixed = true;
+                }
+                write!(f, "  const ")?;
+                write_camel(f, acc.name)?;
+                writeln!(f, " = new PublicKey(\"{address}\");")?;
+            }
+            if wrote_fixed {
+                writeln!(f)?;
+            }
+
             // Resolve program-derived addresses from their on-chain seeds, so
             // the caller supplies only the accounts it actually owns.
             if ix.accounts.iter().any(&is_auto_pda) {
@@ -1423,11 +1529,12 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                                 write!(f, "Buffer.from(\"{}\", \"hex\")", digits)?;
                             }
                             crate::SeedPart::Account(name) => {
-                                // Reference an already-derived PDA local when the
-                                // seed points at another PDA; otherwise the
-                                // caller-provided account.
-                                let refs_pda =
-                                    ix.accounts.iter().any(|a| a.name == name && is_auto_pda(a));
+                                // Reference the local when the seed points at
+                                // another PDA or at a fixed address; otherwise
+                                // the caller-provided account.
+                                let refs_pda = ix.accounts.iter().enumerate().any(|(at, a)| {
+                                    a.name == name && (is_auto_pda(a) || is_fixed(at, a))
+                                });
                                 if !refs_pda {
                                     write!(f, "accounts.")?;
                                 }
@@ -1468,7 +1575,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                     )?;
                     continue;
                 }
-                if is_auto_pda(acc) {
+                if is_auto_pda(acc) || is_fixed(idx, acc) {
                     write!(f, "    {{ pubkey: ")?;
                     write_camel(f, acc.name)?;
                 } else {
@@ -1818,10 +1925,18 @@ impl fmt::Display for TsKitClient<'_> {
                     write_ts_group_keys(f, prog, ix, group, true)?;
                 }
             }
+            // An account at an address the program fixes is written by the
+            // builder. An optional one is still asked for.
+            let fixed = |idx: usize, acc: &crate::AccountEntry| {
+                account_fixed_address(acc).filter(|_| !optional(idx))
+            };
             write!(f, "\nexport interface ")?;
             write_pascal(f, ix.name)?;
             writeln!(f, "Accounts {{")?;
             for (idx, acc) in ix.accounts.iter().enumerate() {
+                if fixed(idx, acc).is_some() {
+                    continue;
+                }
                 write!(f, "  ")?;
                 write_camel(f, acc.name)?;
                 write!(
@@ -1851,10 +1966,15 @@ impl fmt::Display for TsKitClient<'_> {
                 write_pascal(f, ix.name)?;
                 writeln!(f, "Args,")?;
             }
+            let asks = ix
+                .accounts
+                .iter()
+                .enumerate()
+                .any(|(idx, acc)| fixed(idx, acc).is_none());
             write!(
                 f,
                 "  {}: ",
-                if ix.accounts.is_empty() && groups.is_empty() {
+                if !asks && groups.is_empty() {
                     "_accounts"
                 } else {
                     "accounts"
@@ -1876,8 +1996,13 @@ impl fmt::Display for TsKitClient<'_> {
             write_ts_instruction_data(f, ix, true)?;
             writeln!(f, "  const metas: AccountMeta[] = [")?;
             for (idx, acc) in ix.accounts.iter().enumerate() {
-                write!(f, "    kitAccountMeta(accounts.")?;
-                write_camel(f, acc.name)?;
+                match fixed(idx, acc) {
+                    Some(address) => write!(f, "    kitAccountMeta(address(\"{address}\")")?,
+                    None => {
+                        write!(f, "    kitAccountMeta(accounts.")?;
+                        write_camel(f, acc.name)?;
+                    }
+                }
                 writeln!(
                     f,
                     ", programId, {}, {}, {}),",
@@ -3634,14 +3759,14 @@ impl<'a> fmt::Display for KtInstructions<'a> {
 
             // Accounts data class: only caller-provided accounts. PDAs are
             // derived in the builder, so callers never pass (or mis-derive) them.
-            if !groups.is_empty() || ix.accounts.iter().any(|acc| !account_is_derived(ix, acc)) {
+            if !groups.is_empty() || ix.accounts.iter().any(|acc| !account_is_placed(ix, acc)) {
                 write!(f, "data ")?;
             }
             write!(f, "class ")?;
             write_kt_pascal(f, ix.name)?;
             writeln!(f, "Accounts(")?;
             for (i, acc) in ix.accounts.iter().enumerate() {
-                if account_is_derived(ix, acc) {
+                if account_is_placed(ix, acc) {
                     continue;
                 }
                 write!(f, "    val ")?;
@@ -3693,6 +3818,24 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                 )?;
             }
 
+            // An address the program fixes, before the derived ones: it can
+            // be a seed of one of them.
+            if ix
+                .accounts
+                .iter()
+                .any(|acc| account_fixed_address(acc).is_some())
+            {
+                writeln!(f, "    // Addresses the program fixes.")?;
+                for acc in ix.accounts.iter() {
+                    if let Some(address) = account_fixed_address(acc) {
+                        write!(f, "    val ")?;
+                        write_kt_camel(f, acc.name)?;
+                        writeln!(f, " = PublicKey(\"{address}\")")?;
+                    }
+                }
+                writeln!(f)?;
+            }
+
             // Resolve program-derived addresses from their on-chain seeds.
             if ix.accounts.iter().any(|acc| account_is_derived(ix, acc)) {
                 writeln!(
@@ -3730,7 +3873,7 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                                 let refs_pda = ix
                                     .accounts
                                     .iter()
-                                    .any(|a| a.name == name && account_is_derived(ix, a));
+                                    .any(|a| a.name == name && account_is_placed(ix, a));
                                 if !refs_pda {
                                     write!(f, "accounts.")?;
                                 }
@@ -3782,7 +3925,7 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                 }
             )?;
             for acc in ix.accounts.iter() {
-                if account_is_derived(ix, acc) {
+                if account_is_placed(ix, acc) {
                     write!(f, "        AccountMeta(")?;
                     write_kt_camel(f, acc.name)?;
                 } else {
@@ -4166,6 +4309,7 @@ mod tests {
                 signer: true,
                 layout_ref: "",
                 seeds: &[],
+                address: None,
             },
             AccountEntry {
                 name: "vault",
@@ -4173,6 +4317,7 @@ mod tests {
                 signer: false,
                 layout_ref: "vault",
                 seeds: &["b\"vault\"", "authority.key().as_ref()"],
+                address: None,
             },
         ];
 
@@ -4826,6 +4971,7 @@ mod tests {
             signer: false,
             layout_ref: "",
             seeds: &[],
+            address: None,
         }];
         InstructionDescriptor {
             returns: None,
@@ -5159,6 +5305,7 @@ mod tests {
             signer: true,
             layout_ref: "",
             seeds: &[],
+            address: None,
         },
         AccountEntry {
             name: "vault",
@@ -5166,6 +5313,7 @@ mod tests {
             signer: false,
             layout_ref: "",
             seeds: &[],
+            address: None,
         },
         AccountEntry {
             name: "config",
@@ -5173,6 +5321,7 @@ mod tests {
             signer: false,
             layout_ref: "",
             seeds: &[],
+            address: None,
         },
     ];
     static WR_RANGES: &[crate::WriteRange] = &[crate::WriteRange::new(1, 16, 8)];
@@ -6240,5 +6389,134 @@ mod tests {
         assert!(output.contains("=== Accounts.kt ==="));
         assert!(output.contains("=== Instructions.kt ==="));
         assert!(output.contains("=== Events.kt ==="));
+    }
+
+    const TOKEN_PROGRAM: &str = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+    const SYSTEM_PROGRAM: &str = "11111111111111111111111111111111";
+
+    fn fixed_manifest() -> ProgramManifest {
+        let mut manifest = test_manifest();
+        manifest.instructions = &FIXED_INSTRUCTIONS;
+        manifest
+    }
+
+    #[test]
+    fn a_row_with_seeds_has_no_fixed_address() {
+        let open = &FIXED_INSTRUCTIONS[0];
+        let system = &open.accounts[3];
+        assert_eq!(
+            account_fixed_address(system).map(|address| address.to_string()),
+            Some(SYSTEM_PROGRAM.to_string())
+        );
+        assert!(account_is_placed(open, system));
+        assert!(!account_is_derived(open, system));
+        // The payer is neither derived nor fixed.
+        assert!(!account_is_placed(open, &open.accounts[0]));
+        // Seeds say where an account is, whatever else the row carries.
+        let both = crate::AccountEntry {
+            address: Some([0; 32]),
+            ..open.accounts[1]
+        };
+        assert!(account_fixed_address(&both).is_none());
+        assert!(account_is_derived(open, &both));
+    }
+
+    #[test]
+    fn ts_writes_a_fixed_address_and_does_not_ask_for_it() {
+        let out = TsInstructions(&fixed_manifest()).to_string();
+        // The caller names the payer. The ledger is derived and the two
+        // programs are where the manifest says.
+        assert!(
+            out.contains("export interface OpenAccounts {\n  payer: PublicKey;\n}\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains(&alloc::format!(
+                "  // Addresses the program fixes.\n  const tokenProgram = new PublicKey(\"{TOKEN_PROGRAM}\");\n  const systemProgram = new PublicKey(\"{SYSTEM_PROGRAM}\");\n\n"
+            )),
+            "{out}"
+        );
+        // A fixed address can seed a derived one, and is read from the
+        // builder's own constant.
+        assert!(out.contains("tokenProgram.toBuffer()],\n"), "{out}");
+        assert!(
+            out.contains("    { pubkey: tokenProgram, isSigner: false, isWritable: false },\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("    { pubkey: systemProgram, isSigner: false, isWritable: false },\n"),
+            "{out}"
+        );
+        assert!(!out.contains("accounts.tokenProgram"), "{out}");
+        assert!(!out.contains("accounts.systemProgram"), "{out}");
+        // An instruction whose every account is fixed asks for none.
+        assert!(
+            out.contains("export interface SweepAccounts {\n}\n"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn ts_without_a_fixed_address_is_what_it_was() {
+        let out = TsInstructions(&test_manifest()).to_string();
+        assert!(!out.contains("Addresses the program fixes"), "{out}");
+    }
+
+    #[test]
+    fn kit_writes_a_fixed_address_and_does_not_ask_for_it() {
+        let out = TsKitClient(&fixed_manifest()).to_string();
+        // The base builder asks for the ledger: the resolving wrapper
+        // derives it.
+        assert!(
+            out.contains(
+                "export interface OpenAccounts {\n  payer: Address | TransactionSigner;\n  ledger: Address;\n}\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(&alloc::format!(
+                "    kitAccountMeta(address(\"{TOKEN_PROGRAM}\"), programId, false, false, false),\n    kitAccountMeta(address(\"{SYSTEM_PROGRAM}\"), programId, false, false, false),\n"
+            )),
+            "{out}"
+        );
+        assert!(!out.contains("accounts.systemProgram"), "{out}");
+        // Nothing to read from the accounts of `sweep`.
+        assert!(
+            out.contains("export interface SweepAccounts {\n}\n"),
+            "{out}"
+        );
+        assert!(out.contains("  _accounts: SweepAccounts,\n"), "{out}");
+    }
+
+    #[test]
+    fn kt_writes_a_fixed_address_and_does_not_ask_for_it() {
+        let out = KtInstructions(&fixed_manifest()).to_string();
+        assert!(
+            out.contains("data class OpenAccounts(\n    val payer: PublicKey,\n)\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains(&alloc::format!(
+                "    // Addresses the program fixes.\n    val tokenProgram = PublicKey(\"{TOKEN_PROGRAM}\")\n    val systemProgram = PublicKey(\"{SYSTEM_PROGRAM}\")\n\n"
+            )),
+            "{out}"
+        );
+        // The ledger's seed is the builder's own value.
+        assert!(
+            out.contains("            tokenProgram\n        ),\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("        AccountMeta(tokenProgram, signer = false, writable = false),\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("        AccountMeta(systemProgram, signer = false, writable = false),\n"),
+            "{out}"
+        );
+        assert!(!out.contains("accounts.tokenProgram"), "{out}");
+        assert!(!out.contains("accounts.systemProgram"), "{out}");
+        // A class with no property cannot be a data class.
+        assert!(out.contains("\nclass SweepAccounts(\n)\n"), "{out}");
     }
 }

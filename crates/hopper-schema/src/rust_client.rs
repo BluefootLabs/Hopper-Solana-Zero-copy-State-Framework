@@ -860,8 +860,9 @@ fn write_instruction_builder(
     writeln!(f, "#[derive(Clone, Debug)]")?;
     writeln!(f, "pub struct {}Accounts {{", pascal)?;
     for acc in ix.accounts.iter() {
-        // PDA accounts are derived in the builder, not supplied by the caller.
-        if crate::clientgen::account_is_derived(ix, acc) {
+        // A derived account and one at a fixed address are placed by the
+        // builder, not supplied by the caller.
+        if crate::clientgen::account_is_placed(ix, acc) {
             continue;
         }
         writeln!(f, "    pub {}: Pubkey,", snake_case(acc.name))?;
@@ -904,7 +905,7 @@ fn write_instruction_builder(
         || ix
             .accounts
             .iter()
-            .any(|acc| !crate::clientgen::account_is_derived(ix, acc));
+            .any(|acc| !crate::clientgen::account_is_placed(ix, acc));
     writeln!(
         f,
         "    {}accounts: &{}Accounts,",
@@ -957,6 +958,25 @@ fn write_instruction_builder(
             if dynamic { "?" } else { "" }
         )?;
     }
+    // An address the program fixes, before the derived ones: it can be a
+    // seed of one of them.
+    for acc in ix.accounts.iter() {
+        if let Some(address) = crate::clientgen::account_fixed_address(acc) {
+            writeln!(f, "    // {address}")?;
+            write!(
+                f,
+                "    let {} = Pubkey::new_from_array([",
+                snake_case(acc.name)
+            )?;
+            for (n, byte) in address.0.iter().enumerate() {
+                if n > 0 {
+                    write!(f, ", ")?;
+                }
+                write!(f, "{byte}")?;
+            }
+            writeln!(f, "]);")?;
+        }
+    }
     // Resolve program-derived addresses from their on-chain seeds, so the
     // caller passes only the accounts it actually owns.
     for acc in ix.accounts.iter() {
@@ -999,7 +1019,7 @@ fn write_instruction_builder(
                     let refs_pda = ix
                         .accounts
                         .iter()
-                        .any(|a| a.name == name && crate::clientgen::account_is_derived(ix, a));
+                        .any(|a| a.name == name && crate::clientgen::account_is_placed(ix, a));
                     if refs_pda {
                         write!(f, "{}.as_ref()", snake_case(name))?;
                     } else {
@@ -1036,9 +1056,9 @@ fn write_instruction_builder(
     )?;
     for (idx, acc) in ix.accounts.iter().enumerate() {
         let signer_bool = if acc.signer { "true" } else { "false" };
-        // PDA accounts use the derived local; provided accounts come from the
-        // `accounts` struct.
-        let pubkey_expr = if crate::clientgen::account_is_derived(ix, acc) {
+        // A derived account and one at a fixed address use the builder's
+        // local; provided accounts come from the `accounts` struct.
+        let pubkey_expr = if crate::clientgen::account_is_placed(ix, acc) {
             snake_case(acc.name)
         } else {
             format!("accounts.{}", snake_case(acc.name))
@@ -2063,6 +2083,7 @@ mod tests {
                 signer: false,
                 layout_ref: "Vault",
                 seeds: &["b\"vault\"", "authority.key().as_ref()"],
+                address: None,
             },
             AccountEntry {
                 name: "authority",
@@ -2070,6 +2091,7 @@ mod tests {
                 signer: true,
                 layout_ref: "",
                 seeds: &[],
+                address: None,
             },
         ];
         static DEPOSIT: InstructionDescriptor = InstructionDescriptor {
@@ -2347,6 +2369,7 @@ mod tests {
             signer: false,
             layout_ref: "",
             seeds: &[],
+            address: None,
         },
         AccountEntry {
             name: "config",
@@ -2354,6 +2377,7 @@ mod tests {
             signer: false,
             layout_ref: "",
             seeds: &[],
+            address: None,
         },
     ];
     static WR_RANGES: &[crate::WriteRange] = &[crate::WriteRange::new(0, 16, 8)];
@@ -2666,5 +2690,43 @@ mod tests {
         assert!(!out.contains("remaining_accounts"), "{out}");
         assert!(out.contains("    let account_metas = vec![\n"), "{out}");
         assert!(out.contains(") -> Instruction {\n"), "{out}");
+    }
+
+    #[test]
+    fn a_fixed_address_is_written_and_not_asked_for() {
+        let mut manifest = test_manifest();
+        manifest.instructions = &crate::clientgen::FIXED_INSTRUCTIONS;
+        let out = RsClientGen(&manifest).to_string();
+        assert!(
+            out.contains("pub struct OpenAccounts {\n    pub payer: Pubkey,\n}\n"),
+            "{out}"
+        );
+        let zeros = ["0"; 32].join(", ");
+        assert!(
+            out.contains(&alloc::format!(
+                "    // 11111111111111111111111111111111\n    let system_program = Pubkey::new_from_array([{zeros}]);\n"
+            )),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    // TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA\n    let token_program = Pubkey::new_from_array([6, 221, 246, "
+            ),
+            "{out}"
+        );
+        // The fixed address is a seed of the ledger, read from the local.
+        assert!(
+            out.contains("&[&b\"ledger\"[..], token_program.as_ref()],\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("        AccountMeta::new_readonly(token_program, false),\n        AccountMeta::new_readonly(system_program, false),\n"),
+            "{out}"
+        );
+        assert!(!out.contains("accounts.system_program"), "{out}");
+        assert!(!out.contains("accounts.token_program"), "{out}");
+        // Nothing of the caller's to read in `sweep`.
+        assert!(out.contains("pub struct SweepAccounts {\n}\n"), "{out}");
+        assert!(out.contains("    _accounts: &SweepAccounts,\n"), "{out}");
     }
 }

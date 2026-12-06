@@ -225,6 +225,85 @@ fn recipe(
     ))
 }
 
+/// The bytes of a `hopper::address!("..")` literal.
+fn address_literal(expr: &Expr) -> Option<[u8; 32]> {
+    let Expr::Macro(m) = inner(expr) else {
+        return None;
+    };
+    if !m
+        .mac
+        .path
+        .segments
+        .iter()
+        .map(|s| s.ident.to_string())
+        .eq(["hopper", "address"].map(String::from))
+    {
+        return None;
+    }
+    crate::pda::program_bytes(&m.mac.parse_body::<syn::LitStr>().ok()?).ok()
+}
+
+/// The one address `field` can have, as an expression that has a value
+/// where the manifest is exported.
+///
+/// Two kinds of account have one. A required `Program<'info, P>` is at
+/// `P`'s address. An account the context checks with `address = ..` is at
+/// that address when the expression is a literal or names a constant: any
+/// other expression reads an account or an argument, and is a different
+/// address from one call to the next.
+///
+/// A derived account has a recipe and no fixed address. An optional one has
+/// two: its own, and the program's when the caller leaves it out.
+fn fixed(
+    field: &ContextField,
+    fields: &[ContextField],
+    arguments: &[InstructionArgDecl],
+    fixes_programs: bool,
+) -> Option<TokenStream> {
+    let a = &field.attr;
+    if option_inner_type(&field.ty).is_some()
+        || a.seeds.is_some()
+        || a.associated_token_authority.is_some()
+    {
+        return None;
+    }
+    let Some(expr) = &a.address else {
+        let program = super::ix_keys::fixed_program(field).filter(|_| fixes_programs)?;
+        return Some(quote!(<#program as ::hopper::__runtime::ProgramId>::ID));
+    };
+    if let Some(bytes) = address_literal(expr) {
+        let bytes = bytes.iter();
+        return Some(quote!([#(#bytes),*]));
+    }
+    match inner(expr) {
+        Expr::Path(p) if names_constant(p, fields, arguments) => Some(quote!(#p)),
+        _ => None,
+    }
+}
+
+/// One call per account whose address the context fixes: the account and
+/// the bytes of the address.
+pub(super) fn fixed_visitors(
+    fields: &[ContextField],
+    arguments: &[InstructionArgDecl],
+    fixes_programs: bool,
+) -> syn::Result<Vec<TokenStream>> {
+    let mut calls = Vec::new();
+    for field in fields {
+        if field.attr.composite {
+            let spec = composite_spec_ty(&field.ty)?;
+            calls.push(quote!(#spec::__hopper_visit_fixed_addresses(emit);));
+        } else if let Some(address) = fixed(field, fields, arguments, fixes_programs) {
+            let role = field.name.to_string();
+            calls.push(quote!(emit(
+                #role,
+                ::core::convert::AsRef::<[u8]>::as_ref(&(#address)),
+            );));
+        }
+    }
+    Ok(calls)
+}
+
 pub(super) fn visitors(
     fields: &[ContextField],
     arguments: &[InstructionArgDecl],
@@ -484,5 +563,88 @@ mod tests {
         );
         // No constant, so nothing to read at export.
         assert!(v.contains(r#"&["holding","wallet","mint"],&[],"#), "{v}");
+    }
+
+    /// The generated visitor of fixed addresses for `item`, with no
+    /// whitespace.
+    fn fixed_visitor(item: TokenStream) -> String {
+        let text = super::super::expand(TokenStream::new(), item)
+            .expect("the context expands")
+            .to_string();
+        let start = text
+            .find("fn __hopper_visit_fixed_addresses")
+            .expect("every context has a visitor");
+        let tail = &text[start + 3..];
+        let end = tail.find("fn ").unwrap_or(tail.len());
+        tail[..end].split_whitespace().collect()
+    }
+
+    #[test]
+    fn a_program_account_and_a_constant_address_are_fixed() {
+        let v = fixed_visitor(quote! {
+            pub struct Open<'info> {
+                #[account(mut)]
+                pub payer: Signer<'info>,
+                #[account(address = SYSVAR_INSTRUCTIONS)]
+                pub instructions: UncheckedAccount<'info>,
+                #[account(address = hopper::address!("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"))]
+                pub token_program: UncheckedAccount<'info>,
+                pub system_program: Program<'info, System>,
+            }
+        });
+        assert_eq!(v.matches("emit(\"").count(), 3, "{v}");
+        // A constant is read where the manifest is exported, as written.
+        assert!(
+            v.contains(
+                r#"emit("instructions",::core::convert::AsRef::<[u8]>::as_ref(&(SYSVAR_INSTRUCTIONS)),);"#
+            ),
+            "{v}"
+        );
+        // A literal is read here.
+        assert!(
+            v.contains(
+                r#"emit("token_program",::core::convert::AsRef::<[u8]>::as_ref(&([6u8,221u8,246u8,"#
+            ),
+            "{v}"
+        );
+        // A program account is at its type's address.
+        assert!(
+            v.contains(
+                r#"emit("system_program",::core::convert::AsRef::<[u8]>::as_ref(&(<Systemas::hopper::__runtime::ProgramId>::ID)),);"#
+            ),
+            "{v}"
+        );
+    }
+
+    #[test]
+    fn an_address_that_can_differ_from_call_to_call_is_not_fixed() {
+        let v = fixed_visitor(quote! {
+            #[instruction(admin: Address)]
+            pub struct Close<'info> {
+                pub authority: Signer<'info>,
+                // An argument, and another account's address.
+                #[account(address = admin)]
+                pub named: UncheckedAccount<'info>,
+                #[account(address = *authority.address())]
+                pub twin: UncheckedAccount<'info>,
+                // Derived: the seeds say where it is.
+                #[account(seeds = [b"vault"], bump)]
+                pub vault: UncheckedAccount<'info>,
+                // Left out, an optional account is at the program's address.
+                pub memo_program: Option<Program<'info, System>>,
+            }
+        });
+        assert_eq!(v.matches("emit(\"").count(), 0, "{v}");
+    }
+
+    #[test]
+    fn a_program_type_the_context_is_generic_over_is_not_fixed() {
+        let v = fixed_visitor(quote! {
+            pub struct Relay<'info, P: ProgramId> {
+                pub authority: Signer<'info>,
+                pub target: Program<'info, P>,
+            }
+        });
+        assert_eq!(v.matches("emit(\"").count(), 0, "{v}");
     }
 }

@@ -459,6 +459,48 @@ const run = createPayInstruction(
 
 The builder refuses a count the program would refuse, writes each group after the context's own accounts in the order the program takes them, and sets the signer and writable flags the group declares. A `[Title<'info>; 3]` field takes exactly three. A `Rest` or an `InTurn` field takes none to its bound. Remaining accounts that a handler declares after an array are still the `remainingAccounts` argument. The Kit builder does the same with addresses and signers, and the builders that derive addresses pass the groups through. The Rust, Kotlin, C and Python generators take the same groups in their own terms. Each section below says how. The Go generator does not write group accounts yet.
 
+### Accounts at a fixed address
+
+Some accounts can only be one address. `pub system_program: Program<'info, System>` is the System program or the instruction fails. So is an account the context checks against a literal or a constant:
+
+```rust
+#[derive(Accounts)]
+pub struct Open<'info> {
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    #[account(address = hopper::address!("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"))]
+    pub token_program: UncheckedAccount<'info>,
+    pub system_program: Program<'info, System>,
+}
+```
+
+The manifest carries that address on the account's row, in base58:
+
+```json
+{ "name": "system_program", "writable": false, "signer": false, "address": "11111111111111111111111111111111" }
+```
+
+A client does not ask for an account the manifest can place, by its seeds or by a fixed address. The builder writes it:
+
+```typescript
+// tokenProgram and systemProgram are not in OpenAccounts.
+const open = createOpenInstruction({ amount }, { payer }, programId);
+```
+
+The manifest export fills the address in, for three kinds of field:
+
+- a required `Program<'info, P>`, at `P`'s address
+- an account checked with `address = hopper::address!("..")`, at the literal
+- an account checked with `address = A_CONSTANT`, at the constant's value. The export runs the program's own code on the build host, so it reads the value there.
+
+An account that can be at more than one address gets none, and the caller still passes it. That is an optional field, which is at the program's own address when it is left out. It is a derived account, whose seeds already say where it is. It is an `Interface` field, a program type the context is generic over, and an `address` that reads an account or an argument.
+
+A fixed account can be a seed. Give that context a `ledger` under `seeds = [b"ledger", token_program]` and the builder derives it from the token program's address. The caller passes neither. A recipe that names a fixed account reads the address the same way, so an associated token account under a fixed token program derives from the wallet and the mint.
+
+The Kit builder writes the same accounts with `address("..")`, and its resolved builder reads the address where a recipe names the account. The Kotlin, Python, C and Rust sections below say what each of those does. The Go generator still asks for every account, and an account inside an account group is passed with its group, fixed or not.
+
+On the token fixture in [`bench/token-init`](../bench/token-init/program/src/lib.rs), 19 accounts over 11 instructions are no longer asked for.
+
 ### Events
 
 Each event gets:
@@ -555,6 +597,8 @@ the generated Kotlin stays close to Hopper's wire model. A field declared
 `WireU64` is a `ULong` and an `Address` is a sol4k `PublicKey`. An account
 whose seeds are literals, accounts and integer arguments is derived in the
 builder with `PublicKey.findProgramAddress`, so the caller does not pass it.
+An account [at a fixed address](#accounts-at-a-fixed-address) is a `val` in
+the builder, `PublicKey("..")`, and the accounts class does not have it.
 
 An instruction with account groups gets a `<Group>Keys` data class for each
 group and a `List` of them in its accounts class. The builder refuses a
@@ -579,7 +623,9 @@ stack.
 The order of an instruction's accounts is the `ACCOUNT_ORDER` table on its
 builder. A builder whose instruction takes account groups also has
 `ACCOUNT_GROUPS`, and one with remaining accounts has
-`REMAINING_ACCOUNTS_MAX`. A module with either has
+`REMAINING_ACCOUNTS_MAX`. An account
+[at a fixed address](#accounts-at-a-fixed-address) has an `"address"` in its
+row, in base58. A module with any of the three has
 `account_metas(builder, accounts, remaining_accounts=())`. It returns
 `(address, signer, writable)` for every account of a call in the order the
 program takes them, and raises `ValueError` for a count the program would
@@ -591,6 +637,11 @@ metas = account_metas(
     {"publisher": publisher, "press": press, "titles": [{"book": book, "author": author}]},
 )
 ```
+
+Leave an account with an `"address"` out of `accounts` and its row's address
+goes in. It goes in as the base58 text, because the module picks no key
+type: hand it to your library's parser, `Pubkey.from_string` in `solders`.
+Pass the account and yours is used.
 
 ## Go Generation
 
@@ -630,6 +681,12 @@ program would refuse and needs room for `HOPPER_<INSTRUCTION>_ACCOUNT_ROOM`
 entries. `HOPPER_<INSTRUCTION>_REMAINING_MAX` is how many accounts the caller
 may append after the ones it wrote.
 
+An account [at a fixed address](#accounts-at-a-fixed-address) is not a member
+of the accounts struct. The header has
+`HOPPER_<INSTRUCTION>_<ACCOUNT>_ADDRESS`, a `static const HopperPubkey`, and
+the metas function writes it. An instruction whose accounts are all fixed
+keeps a struct with one member nobody reads, because C has no empty struct.
+
 ## Rust Client Generation
 
 `hopper compile --emit rust-client` emits an off-chain Rust client using
@@ -646,6 +703,11 @@ builder that can be handed a wrong count returns
 `ClientError::AccountCount`, which names the instruction, what was counted,
 the bounds and the count it got. A count that is in the type, an array and
 nothing after it, leaves the builder returning the `Instruction` itself.
+
+An account [at a fixed address](#accounts-at-a-fixed-address) is not a field
+of `<Instruction>Accounts`. The builder writes it with
+`Pubkey::new_from_array`, so nothing is decoded from base58 at run time, and
+a derived account that it seeds is derived from it.
 
 ## Usage
 

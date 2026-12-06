@@ -469,7 +469,8 @@ not report independently observed schema-epoch migration history.
 - `manager invoke <program-id> <instruction> [options]` builds one instruction
   from its manifest row and sends it. The row gives the whole discriminator,
   each argument's encoding, the account order and flags, the seeds of the
-  accounts it derives, the account groups and the bound on remaining accounts.
+  accounts it derives, the address of each account the program fixes, the
+  account groups and the bound on remaining accounts.
   The values come from `--arg name=value`, `--account name=<address>`,
   `--group field=name:<address>,..` and `--remaining <address>[:w][:s]`, each
   repeatable. `--signer <path>` adds a keypair, and the first one pays the

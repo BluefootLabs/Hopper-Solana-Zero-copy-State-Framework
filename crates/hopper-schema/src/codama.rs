@@ -1103,6 +1103,9 @@ fn write_account_entry_array(
             write!(f, ", \"seeds\": ")?;
             write_str_array(f, a.seeds, indent + 1)?;
         }
+        if let Some(address) = a.address {
+            write!(f, ", \"address\": \"{}\"", crate::Base58Address(address))?;
+        }
         write!(f, " }}")?;
         if i + 1 < accounts.len() {
             writeln!(f, ",")?;
@@ -2203,6 +2206,7 @@ mod tests {
             signer: false,
             layout_ref: "Vault",
             seeds: &[],
+            address: None,
         }];
         static IX: &[InstructionDescriptor] = &[InstructionDescriptor {
             returns: None,
@@ -2267,6 +2271,7 @@ mod tests {
             signer: false,
             layout_ref: "Vault",
             seeds: &[],
+            address: None,
         }];
         static IX: &[InstructionDescriptor] = &[InstructionDescriptor {
             returns: None,
@@ -2438,6 +2443,7 @@ mod tests {
             signer: true,
             layout_ref: "",
             seeds: &[],
+            address: None,
         },
         crate::AccountEntry {
             name: "vault",
@@ -2445,6 +2451,7 @@ mod tests {
             signer: false,
             layout_ref: "Vault",
             seeds: &[],
+            address: None,
         },
         crate::AccountEntry {
             name: "config",
@@ -2452,6 +2459,7 @@ mod tests {
             signer: false,
             layout_ref: "Config",
             seeds: &[],
+            address: None,
         },
     ];
     // vault balance [16, 24) and nonce [24, 32), the same values the

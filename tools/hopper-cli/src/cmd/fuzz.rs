@@ -1833,6 +1833,7 @@ mod tests {
             signer: true,
             layout_ref: "",
             seeds: &[],
+            address: None,
         },
         AccountEntry {
             name: "counter",
@@ -1840,6 +1841,7 @@ mod tests {
             signer: false,
             layout_ref: "CounterV2",
             seeds: &["counter", "authority"],
+            address: None,
         },
     ];
     static ARGS: &[ArgDescriptor] = &[ArgDescriptor {

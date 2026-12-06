@@ -897,6 +897,7 @@ pub(crate) fn expand_program(
     // `cu = N` when it states one and `0` otherwise.
     let mut instruction_rows: Vec<TokenStream> = Vec::new();
     let mut address_visitors = Vec::new();
+    let mut fixed_visitors = Vec::new();
     for handler in &handlers {
         if key_forms.contains_key(&handler.fn_name) {
             continue;
@@ -929,6 +930,18 @@ pub(crate) fn expand_program(
                 };
                 if let Some(recipe) = resolved {
                     emit(#fn_name_str, recipe);
+                }
+            });
+        });
+        // An address is 32 bytes, and it belongs to the one account of
+        // the row with that name. A nested context can repeat a name, and
+        // then no row is the one meant.
+        fixed_visitors.push(quote! {
+            #spec::__hopper_visit_fixed_addresses(&mut |role, bytes| {
+                if let Ok(address) = <[u8; 32] as ::core::convert::TryFrom<&[u8]>>::try_from(bytes) {
+                    if #accounts_arr_ident.iter().filter(|a| a.name == role).count() == 1 {
+                        emit(#fn_name_str, role, address);
+                    }
                 }
             });
         });
@@ -973,6 +986,7 @@ pub(crate) fn expand_program(
                         signer: __src[__i].signer,
                         layout_ref: __src[__i].layout_ref,
                         seeds: __src[__i].seeds,
+                        address: None,
                     };
                     __i += 1;
                 }
@@ -1227,6 +1241,20 @@ pub(crate) fn expand_program(
             };
             let _ = &resolve;
             #(#address_visitors)*
+        }
+    });
+    items.push(syn::parse_quote! {
+        /// Every account of every instruction whose address the program
+        /// fixes: the instruction, the account, the address.
+        #[cfg(test)]
+        #[doc(hidden)]
+        pub fn __hopper_visit_fixed_addresses(
+            emit: &mut ::hopper::hopper_schema::ProgramFixedAddressSink<'_>,
+        ) {
+            #[allow(unused_imports)]
+            use ::hopper::hopper_schema::DefaultFixedAddresses as _;
+            let _ = &emit;
+            #(#fixed_visitors)*
         }
     });
     items.push(syn::parse_quote! {

@@ -556,6 +556,69 @@ pub trait DefaultAddressRecipes {
 }
 impl<T> DefaultAddressRecipes for T {}
 
+/// What a context hands each account with a fixed address to: the account
+/// and the bytes of the address.
+#[doc(hidden)]
+pub type FixedAddressSink<'a> = dyn FnMut(&'static str, &[u8]) + 'a;
+
+/// What a program hands each fixed address to: the instruction, the account
+/// and the address.
+#[doc(hidden)]
+pub type ProgramFixedAddressSink<'a> = dyn FnMut(&'static str, &'static str, [u8; 32]) + 'a;
+
+/// Fallback for manually implemented context specifications, which name no
+/// fixed address.
+#[doc(hidden)]
+pub trait DefaultFixedAddresses {
+    fn __hopper_visit_fixed_addresses(_: &mut FixedAddressSink<'_>) {}
+}
+impl<T> DefaultFixedAddresses for T {}
+
+/// A 32-byte address in base58, the way every Solana tool prints it.
+///
+/// ```
+/// use hopper_schema::Base58Address;
+///
+/// assert_eq!(
+///     Base58Address([0; 32]).to_string(),
+///     "11111111111111111111111111111111"
+/// );
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Base58Address(pub [u8; 32]);
+
+impl fmt::Display for Base58Address {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        use fmt::Write as _;
+        const ALPHABET: &[u8; 58] = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+        // 32 bytes are at most 44 digits. The digits are kept least
+        // significant first while the bytes go in.
+        let mut digits = [0u8; 44];
+        let mut len = 0usize;
+        for byte in self.0 {
+            let mut carry = u32::from(byte);
+            for digit in digits[..len].iter_mut() {
+                carry += u32::from(*digit) << 8;
+                *digit = (carry % 58) as u8;
+                carry /= 58;
+            }
+            while carry > 0 {
+                digits[len] = (carry % 58) as u8;
+                len += 1;
+                carry /= 58;
+            }
+        }
+        // A leading zero byte is a `1`, and the number itself has none.
+        for _ in self.0.iter().take_while(|byte| **byte == 0) {
+            f.write_char('1')?;
+        }
+        for digit in digits[..len].iter().rev() {
+            f.write_char(char::from(ALPHABET[usize::from(*digit)]))?;
+        }
+        Ok(())
+    }
+}
+
 /// How a field's rule differs between two releases of a layout.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RuleChange {
@@ -2312,6 +2375,16 @@ pub struct AccountEntry {
     /// requiring the caller to pass it. See [`AccountEntry::PROVIDED`] for a
     /// zero-seed constructor.
     pub seeds: &'static [&'static str],
+    /// The one address this account can have, when the program fixes it: a
+    /// `Program<'info, P>` field is `P`'s address, and so is an account the
+    /// context checks with `address = <a constant>`. A client fills it in
+    /// and does not ask the caller for it. `None` for an account the caller
+    /// names or the seeds give.
+    ///
+    /// The rows a program compiles carry `None`. The address goes in where
+    /// the manifest is exported, the one place a constant of the program has
+    /// a value, and the release binding does not commit to it.
+    pub address: Option<[u8; 32]>,
 }
 
 impl AccountEntry {
@@ -2325,6 +2398,7 @@ impl AccountEntry {
         signer: false,
         layout_ref: "",
         seeds: &[],
+        address: None,
     };
 
     /// `true` when this account is a program-derived address (has seeds) and a
@@ -4441,6 +4515,55 @@ impl ProgramManifest {
                 .map(|a| a.name)
                 .eq(ix.accounts.iter().map(|a| a.name)))
         .then_some(ctx)
+    }
+
+    /// This manifest with each fixed address written into its account's row.
+    ///
+    /// `fixed` is the instruction, the account and the address. A row that
+    /// already has seeds keeps them and gets no address: an account is
+    /// derived or fixed, not both. A name that matches no row is left out.
+    ///
+    /// The manifest export calls this with what the program's contexts
+    /// report, since a compiled row cannot hold the value of a constant.
+    #[doc(hidden)]
+    pub fn with_account_addresses(mut self, fixed: &[(&str, &str, [u8; 32])]) -> Self {
+        extern crate alloc;
+        use alloc::{boxed::Box, vec::Vec};
+        if fixed.is_empty() {
+            return self;
+        }
+        let instructions: Vec<InstructionDescriptor> = self
+            .instructions
+            .iter()
+            .map(|ix| {
+                if !fixed.iter().any(|(name, ..)| *name == ix.name) {
+                    return *ix;
+                }
+                let accounts: Vec<AccountEntry> = ix
+                    .accounts
+                    .iter()
+                    .map(|account| {
+                        let address = fixed
+                            .iter()
+                            .find(|(name, role, _)| *name == ix.name && *role == account.name)
+                            .map(|(_, _, address)| *address);
+                        match address {
+                            Some(address) if account.seeds.is_empty() => AccountEntry {
+                                address: Some(address),
+                                ..*account
+                            },
+                            _ => *account,
+                        }
+                    })
+                    .collect();
+                InstructionDescriptor {
+                    accounts: Box::leak(accounts.into_boxed_slice()),
+                    ..*ix
+                }
+            })
+            .collect();
+        self.instructions = Box::leak(instructions.into_boxed_slice());
+        self
     }
 
     /// Create an empty program manifest.
@@ -7794,6 +7917,7 @@ mod tests {
             signer: true,
             layout_ref: "",
             seeds: &[],
+            address: None,
         };
         let pda = AccountEntry {
             name: "vault",
@@ -7801,10 +7925,148 @@ mod tests {
             signer: false,
             layout_ref: "Vault",
             seeds: &["b\"vault\"", "authority.key().as_ref()"],
+            address: None,
         };
         assert!(!provided.is_pda());
         assert!(pda.is_pda());
         assert!(!AccountEntry::PROVIDED.is_pda());
+        assert!(AccountEntry::PROVIDED.address.is_none());
+    }
+
+    #[test]
+    fn an_address_prints_as_base58() {
+        extern crate alloc;
+        use alloc::string::ToString;
+        // Every leading zero byte is a `1`.
+        assert_eq!(
+            Base58Address([0; 32]).to_string(),
+            "11111111111111111111111111111111"
+        );
+        let mut one = [0u8; 32];
+        one[31] = 1;
+        assert_eq!(
+            Base58Address(one).to_string(),
+            "11111111111111111111111111111112"
+        );
+        assert_eq!(
+            Base58Address([
+                6, 221, 246, 225, 215, 101, 161, 147, 217, 203, 225, 70, 206, 235, 121, 172, 28,
+                180, 133, 237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169,
+            ])
+            .to_string(),
+            "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        );
+        assert_eq!(
+            Base58Address([
+                6, 167, 213, 23, 24, 123, 209, 102, 53, 218, 212, 4, 85, 253, 194, 192, 193, 36,
+                198, 143, 33, 86, 117, 165, 219, 186, 203, 95, 8, 0, 0, 0,
+            ])
+            .to_string(),
+            "Sysvar1nstructions1111111111111111111111111"
+        );
+        // The largest address is the longest text: 44 digits.
+        assert_eq!(Base58Address([255; 32]).to_string().len(), 44);
+    }
+
+    #[test]
+    fn the_export_writes_a_fixed_address_into_its_row() {
+        static ACCOUNTS: &[AccountEntry] = &[
+            AccountEntry {
+                name: "payer",
+                writable: true,
+                signer: true,
+                layout_ref: "",
+                seeds: &[],
+                address: None,
+            },
+            AccountEntry {
+                name: "vault",
+                writable: true,
+                signer: false,
+                layout_ref: "",
+                seeds: &["b\"vault\""],
+                address: None,
+            },
+            AccountEntry {
+                name: "system_program",
+                writable: false,
+                signer: false,
+                layout_ref: "",
+                seeds: &[],
+                address: None,
+            },
+        ];
+        static INSTRUCTIONS: &[InstructionDescriptor] = &[
+            InstructionDescriptor {
+                returns: None,
+                name: "open",
+                tag: 0,
+                discriminator: &[0],
+                args: &[],
+                accounts: ACCOUNTS,
+                remaining_accounts: None,
+                capabilities: &[],
+                policy_pack: "",
+                receipt_expected: false,
+                strict_writes: false,
+                write_ranges: &[],
+                parametric_write_ranges: &[],
+                mutation_complete: false,
+                lamport_accounts: &[],
+                cu_estimate: 0,
+            },
+            InstructionDescriptor {
+                returns: None,
+                name: "close",
+                tag: 1,
+                discriminator: &[1],
+                args: &[],
+                accounts: ACCOUNTS,
+                remaining_accounts: None,
+                capabilities: &[],
+                policy_pack: "",
+                receipt_expected: false,
+                strict_writes: false,
+                write_ranges: &[],
+                parametric_write_ranges: &[],
+                mutation_complete: false,
+                lamport_accounts: &[],
+                cu_estimate: 0,
+            },
+        ];
+        let mut manifest = ProgramManifest::empty();
+        manifest.instructions = INSTRUCTIONS;
+        // Nothing to write leaves the rows the program compiled.
+        let same = manifest.with_account_addresses(&[]);
+        assert!(core::ptr::eq(same.instructions, INSTRUCTIONS));
+
+        let written = manifest.with_account_addresses(&[
+            ("open", "system_program", [0; 32]),
+            // A derived account keeps its seeds and gets no address.
+            ("open", "vault", [7; 32]),
+            // No such instruction, and no such account.
+            ("shut", "system_program", [1; 32]),
+            ("open", "stranger", [2; 32]),
+        ]);
+        let open = written.instructions[0].accounts;
+        assert_eq!(open[0].address, None);
+        assert_eq!(open[1].address, None);
+        assert_eq!(open[1].seeds, &["b\"vault\""]);
+        assert_eq!(open[2].address, Some([0; 32]));
+        // The other instruction has the same accounts and was not named.
+        let close = written.instructions[1].accounts;
+        assert_eq!(close[2].address, None);
+        // And the rows the program compiled are as they were.
+        assert_eq!(ACCOUNTS[2].address, None);
+
+        extern crate alloc;
+        let json = alloc::format!("{}", crate::codama::ManifestJson(&written));
+        assert_eq!(
+            json.matches("\"address\": \"11111111111111111111111111111111\"")
+                .count(),
+            1,
+            "{json}"
+        );
     }
 
     // -----------------------------------------------------------------------
@@ -7837,6 +8099,7 @@ mod tests {
             signer: true,
             layout_ref: "",
             seeds: &[],
+            address: None,
         },
         AccountEntry {
             name: "config",
@@ -7844,6 +8107,7 @@ mod tests {
             signer: false,
             layout_ref: "Config",
             seeds: &[],
+            address: None,
         },
         AccountEntry {
             name: "fee_sink",
@@ -7851,6 +8115,7 @@ mod tests {
             signer: false,
             layout_ref: "",
             seeds: &[],
+            address: None,
         },
         AccountEntry {
             name: "treasury",
@@ -7858,6 +8123,7 @@ mod tests {
             signer: false,
             layout_ref: "",
             seeds: &[],
+            address: None,
         },
         AccountEntry {
             name: "clock",
@@ -7865,6 +8131,7 @@ mod tests {
             signer: false,
             layout_ref: "",
             seeds: &[],
+            address: None,
         },
     ];
 

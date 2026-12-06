@@ -67,6 +67,19 @@ fn member(s: &str) -> String {
     string(&TsIdentifier::Member(s).to_string())
 }
 
+/// The address the manifest fixes for the account `name` of `ix`. The
+/// builders write such an account themselves and do not ask for it, so a
+/// recipe that names it reads the address and not a key the caller passed.
+fn fixed_address(ix: &InstructionDescriptor, name: &str) -> Option<String> {
+    let mut rows = ix.accounts.iter().filter(|account| account.name == name);
+    let row = rows.next()?;
+    if rows.next().is_some() || !row.seeds.is_empty() {
+        return None;
+    }
+    row.address
+        .map(|address| hopper_schema::Base58Address(address).to_string())
+}
+
 impl Operand {
     fn valid(&self, ix: &InstructionDescriptor) -> bool {
         match self {
@@ -90,7 +103,10 @@ impl Operand {
     fn ts(&self, ix: &InstructionDescriptor, seed: bool) -> String {
         let key = match self {
             Self::Executing { .. } => "programId".into(),
-            Self::Account { account } => format!("keys[{}]", member(account)),
+            Self::Account { account } => match fixed_address(ix, account) {
+                Some(address) => format!("new PublicKey({})", string(&address)),
+                None => format!("keys[{}]", member(account)),
+            },
             Self::Address { address } => format!("new PublicKey({})", string(address)),
             Self::Bytes { bytes } => return format!("Uint8Array.from({bytes:?})"),
             Self::Integer {
@@ -120,9 +136,10 @@ impl Operand {
         use serde_json::json;
         match self {
             Self::Executing { executing } => json!({"executingProgram": executing}),
-            Self::Account { account } => {
-                json!({"account": TsIdentifier::Member(account).to_string()})
-            }
+            Self::Account { account } => match fixed_address(ix, account) {
+                Some(address) => json!({"address": address}),
+                None => json!({"account": TsIdentifier::Member(account).to_string()}),
+            },
             Self::Address { address } => json!({"address": address}),
             Self::Bytes { bytes } => json!({"bytes": bytes}),
             Self::Integer {

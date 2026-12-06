@@ -277,6 +277,7 @@ mod tests {
                 signer: false,
                 layout_ref: "Vault",
                 seeds: &[],
+                address: None,
             },
             AccountEntry {
                 name: "authority",
@@ -284,6 +285,7 @@ mod tests {
                 signer: true,
                 layout_ref: "",
                 seeds: &[],
+                address: None,
             },
         ];
         static IX: [InstructionDescriptor; 1] = [InstructionDescriptor {
