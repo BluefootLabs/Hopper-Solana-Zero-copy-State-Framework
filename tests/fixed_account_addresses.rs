@@ -232,7 +232,8 @@ fn the_program_takes_the_address_in_the_manifest_and_no_other() {
 fn a_builder_working_from_the_manifest_is_asked_for_the_rest() {
     use hopper_sdk::builder::{AccountMeta, BuildError, InstructionBuilder};
 
-    // What the export prints, read once.
+    // Read once. No seed of this program is a constant, so these are the
+    // rows the export prints.
     let manifest = program_manifest();
     assert!(core::ptr::eq(manifest, program_manifest()));
     assert_eq!(

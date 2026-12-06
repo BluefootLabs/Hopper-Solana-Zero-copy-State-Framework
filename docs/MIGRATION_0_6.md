@@ -193,6 +193,11 @@ variants, or a wildcard: `UnknownAccount`, `AccountGivenTwice`,
 it is invoked in. A crate with a function of that name there renames its
 own.
 
+Its rows are not the rows of `PROGRAM_MANIFEST` where a seed is a constant by
+name. The static says `LANTERN` and the function says `b"lantern"`, so a
+builder can derive the account. The release binding is of the static. Code
+that computes it in process calls `interface_commitment(&PROGRAM_MANIFEST)`.
+
 ## Runtime behavior
 
 Runtime hashes share the native boundary and its 20,000-slice ABI limit. This is

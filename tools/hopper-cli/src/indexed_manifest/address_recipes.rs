@@ -420,21 +420,6 @@ fn local_seeds(account: &AccountEntry) -> Option<Vec<Operand>> {
         .collect()
 }
 
-/// Bytes as seed text every generator reads: a byte-string literal when it
-/// is spelled the same in every language, hexadecimal otherwise.
-fn written(bytes: &[u8]) -> String {
-    let plain = !bytes.is_empty()
-        && bytes
-            .iter()
-            .all(|b| b.is_ascii_alphanumeric() || b"_-.:/ ".contains(b));
-    if plain {
-        format!("b\"{}\"", String::from_utf8_lossy(bytes))
-    } else {
-        let digits: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-        format!("0x{digits}")
-    }
-}
-
 impl AddressRecipes {
     /// `program` with the bytes these recipes give written into its seed
     /// text, wherever the text alone does not say what the bytes are: a
@@ -442,69 +427,30 @@ impl AddressRecipes {
     /// that read seed text then derive those addresses like any other.
     ///
     /// Only a recipe under the executing program is used, since seed text is
-    /// always derived under it, and only a seed of at most 32 bytes.
+    /// always derived under it. `ProgramManifest::with_seed_bytes` has the
+    /// rule for which text is written over and how the bytes are spelled,
+    /// the one `program_manifest()` follows inside a program crate.
     pub(super) fn written_into(&self, program: &ProgramManifest) -> ProgramManifest {
-        let mut changed = false;
-        let instructions: Vec<InstructionDescriptor> = program
-            .instructions
-            .iter()
-            .map(|ix| {
-                let accounts: Vec<AccountEntry> = ix
-                    .accounts
-                    .iter()
-                    .map(|account| {
-                        let recipe = self.entries.iter().find(|e| {
-                            e.instruction == ix.name
-                                && e.pda.role == account.name
-                                && matches!(e.pda.program, Operand::Executing { executing: true })
-                                && e.pda.seeds.len() == account.seeds.len()
-                        });
-                        let Some(pda) = recipe.map(|e| &e.pda) else {
-                            return *account;
-                        };
-                        let mut rewritten = false;
-                        let seeds: Vec<&'static str> = account
-                            .seeds
-                            .iter()
-                            .zip(&pda.seeds)
-                            .map(|(text, operand)| {
-                                let opaque = match hopper_schema::classify_seed(text) {
-                                    hopper_schema::SeedPart::Unknown(_) => true,
-                                    hopper_schema::SeedPart::Literal(inner) => inner.contains('\\'),
-                                    _ => false,
-                                };
-                                match operand {
-                                    Operand::Bytes { bytes } if opaque && bytes.len() <= 32 => {
-                                        rewritten = true;
-                                        &*Box::leak(written(bytes).into_boxed_str())
-                                    }
-                                    _ => *text,
-                                }
-                            })
-                            .collect();
-                        if !rewritten {
-                            return *account;
-                        }
-                        changed = true;
-                        AccountEntry {
-                            seeds: Box::leak(seeds.into_boxed_slice()),
-                            ..*account
-                        }
-                    })
-                    .collect();
-                InstructionDescriptor {
-                    accounts: Box::leak(accounts.into_boxed_slice()),
-                    ..*ix
+        let mut seeds: Vec<(&str, &str, usize, &[u8])> = Vec::new();
+        for ix in program.instructions {
+            for account in ix.accounts {
+                let recipe = self.entries.iter().find(|e| {
+                    e.instruction == ix.name
+                        && e.pda.role == account.name
+                        && matches!(e.pda.program, Operand::Executing { executing: true })
+                        && e.pda.seeds.len() == account.seeds.len()
+                });
+                let Some(pda) = recipe.map(|e| &e.pda) else {
+                    continue;
+                };
+                for (place, operand) in pda.seeds.iter().enumerate() {
+                    if let Operand::Bytes { bytes } = operand {
+                        seeds.push((ix.name, account.name, place, bytes));
+                    }
                 }
-            })
-            .collect();
-        if !changed {
-            return *program;
+            }
         }
-        ProgramManifest {
-            instructions: Box::leak(instructions.into_boxed_slice()),
-            ..*program
-        }
+        program.with_seed_bytes(&seeds)
     }
 }
 

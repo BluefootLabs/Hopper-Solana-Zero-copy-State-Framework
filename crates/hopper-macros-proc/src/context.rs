@@ -5970,6 +5970,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     // name, is the descriptor key; tooling that wants the grouping
     // recurses via the inner context's own SCHEMA_METADATA).
     let recipe_visitors = address_recipes::visitors(&ctx_fields, &instruction_args)?;
+    let seed_bytes_visitors = address_recipes::seed_bytes_visitors(&ctx_fields, &instruction_args)?;
     // A program type that is one of the context's own parameters has no one
     // address, the same rule the instruction keys follow.
     let fixed_visitors = address_recipes::fixed_visitors(
@@ -8357,6 +8358,22 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 use ::hopper::hopper_schema::DefaultAddressRecipes as _;
                 let _ = &emit;
                 #(#recipe_visitors)*
+            }
+
+            /// Every seed of the context whose text does not say its
+            /// bytes, a constant of the program or a literal with an
+            /// escape, with the bytes. `program_manifest()` writes them
+            /// into the instruction rows, so a caller that builds from it
+            /// derives the account.
+            #[cfg(not(target_os = "solana"))]
+            #[doc(hidden)]
+            pub fn __hopper_visit_seed_bytes(
+                emit: &mut ::hopper::hopper_schema::SeedBytesSink<'_>,
+            ) {
+                #[allow(unused_imports)]
+                use ::hopper::hopper_schema::DefaultSeedBytes as _;
+                let _ = &emit;
+                #(#seed_bytes_visitors)*
             }
 
             /// Every account of the context whose address the program

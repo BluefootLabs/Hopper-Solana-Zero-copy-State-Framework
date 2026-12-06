@@ -18,7 +18,9 @@
 //!   row, and the builder writes it.
 //! - An account at a program-derived address is found from its seeds, when
 //!   each seed is bytes, another account of the instruction or an integer
-//!   argument.
+//!   argument. A seed that is a constant by name is bytes in the rows of
+//!   `program_manifest()` and a name in the static, so build from the
+//!   function.
 //! - Every other account comes from [`InstructionBuilder::account`], in the
 //!   manifest's order, or from [`InstructionBuilder::named`], in any order.
 //! - Account groups come a group at a time from

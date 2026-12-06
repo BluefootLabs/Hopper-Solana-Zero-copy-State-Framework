@@ -337,6 +337,73 @@ pub(super) fn visitors(
     Ok(calls)
 }
 
+/// One call per derived account with a seed whose text does not say its
+/// bytes: a constant of the program, or a literal with an escape in it.
+/// The call names the account, then the accounts its seeds name, and gives
+/// each such seed as its place among the account's seeds and its bytes.
+///
+/// A row holds the seeds of an account derived under the program itself,
+/// so only such an account is reported. The same rule as a recipe decides
+/// whether a client can derive it at all.
+pub(super) fn seed_bytes_visitors(
+    fields: &[ContextField],
+    arguments: &[InstructionArgDecl],
+) -> syn::Result<Vec<TokenStream>> {
+    let mut calls = Vec::new();
+    for field in fields {
+        if field.attr.composite {
+            let spec = composite_spec_ty(&field.ty)?;
+            calls.push(quote!(#spec::__hopper_visit_seed_bytes(emit);));
+            continue;
+        }
+        let (Some(expressions), None) = (&field.attr.seeds, &field.attr.seeds_program) else {
+            continue;
+        };
+        let Some((recipe, constants)) = recipe(field, fields, arguments) else {
+            continue;
+        };
+        let Some(seeds) = recipe["seeds"].as_array() else {
+            continue;
+        };
+        let mut places = Vec::new();
+        let mut values = Vec::new();
+        for (place, (seed, expression)) in seeds.iter().zip(expressions).enumerate() {
+            if let Some(constant) = seed
+                .get("constant")
+                .and_then(Value::as_u64)
+                .and_then(|at| constants.get(at as usize))
+            {
+                places.push(place);
+                values.push(quote!(::core::convert::AsRef::<[u8]>::as_ref(&(#constant))));
+            } else if let Some(bytes) = seed.get("bytes").and_then(Value::as_array) {
+                // A literal says its bytes unless it is spelled with an
+                // escape, which no two languages read the same way.
+                if quote!(#expression).to_string().contains('\\') {
+                    let bytes = bytes
+                        .iter()
+                        .filter_map(Value::as_u64)
+                        .map(|byte| byte as u8);
+                    places.push(place);
+                    values.push(quote!(&[#(#bytes),*] as &[u8]));
+                }
+            }
+        }
+        if places.is_empty() {
+            continue;
+        }
+        let role = field.name.to_string();
+        let named = seeds
+            .iter()
+            .filter_map(|seed| seed.get("account"))
+            .filter_map(Value::as_str);
+        calls.push(quote!(emit(
+            &[#role, #(#named),*],
+            &[#( (#places, #values) ),*],
+        );));
+    }
+    Ok(calls)
+}
+
 #[cfg(test)]
 mod tests {
     use proc_macro2::TokenStream;
@@ -345,11 +412,16 @@ mod tests {
     /// The generated visitor for `item`, with no whitespace, so a test reads
     /// the same whatever spacing the token printer picks.
     fn visitor(item: TokenStream) -> String {
+        generated("__hopper_visit_address_recipes", item)
+    }
+
+    /// The generated function `name` for `item`, the same way.
+    fn generated(name: &str, item: TokenStream) -> String {
         let text = super::super::expand(TokenStream::new(), item)
             .expect("the context expands")
             .to_string();
         let start = text
-            .find("fn __hopper_visit_address_recipes")
+            .find(&format!("fn {name}"))
             .expect("every context has a visitor");
         let tail = &text[start + 3..];
         let end = tail.find("fn ").unwrap_or(tail.len());
@@ -387,6 +459,53 @@ mod tests {
         assert!(v.contains(r#"&["beacon","keeper"]"#), "{v}");
         assert!(
             v.contains("&[::core::convert::AsRef::<[u8]>::as_ref(&(BEACON))]"),
+            "{v}"
+        );
+    }
+
+    #[test]
+    fn a_seed_whose_text_leaves_out_its_bytes_is_reported_by_its_place() {
+        let v = generated(
+            "__hopper_visit_seed_bytes",
+            quote! {
+                #[instruction(round: u64)]
+                pub struct Open<'info> {
+                    pub keeper: Signer<'info>,
+                    #[account(
+                        seeds = [
+                            BEACON,
+                            keeper,
+                            b"a\x01",
+                            b"plain",
+                            &round.to_le_bytes(),
+                            &SERIES.to_be_bytes(),
+                        ],
+                        bump
+                    )]
+                    pub ledger: UncheckedAccount<'info>,
+                    /// Every seed says its bytes.
+                    #[account(seeds = [b"plain", keeper], bump)]
+                    pub shelf: UncheckedAccount<'info>,
+                    /// Derived under another program, and its row has no
+                    /// seeds to write into.
+                    #[account(seeds = [BEACON], bump, seeds::program = other)]
+                    pub abroad: UncheckedAccount<'info>,
+                    pub other: UncheckedAccount<'info>,
+                }
+            },
+        );
+        assert_eq!(v.matches("emit(").count(), 1, "{v}");
+        // The account, then the account its seeds name. The constant, the
+        // literal with an escape and the constant integer, each by its
+        // place. The plain literal and the argument are not reported.
+        assert!(
+            v.contains(concat!(
+                r#"emit(&["ledger","keeper"],&["#,
+                "(0usize,::core::convert::AsRef::<[u8]>::as_ref(&(BEACON))),",
+                "(2usize,&[97u8,1u8]as&[u8]),",
+                "(5usize,::core::convert::AsRef::<[u8]>::as_ref(&(&SERIES.to_be_bytes())))",
+                "],);",
+            )),
             "{v}"
         );
     }
