@@ -211,3 +211,100 @@ fn the_program_takes_the_address_in_the_manifest_and_no_other() {
         Err(ProgramError::InvalidAccountData)
     );
 }
+
+/// A caller that links the program builds from `program_manifest()`, and is
+/// asked for the accounts nothing places.
+#[test]
+fn a_builder_working_from_the_manifest_is_asked_for_the_rest() {
+    use hopper_sdk::builder::{AccountMeta, BuildError, InstructionBuilder};
+
+    // What the export prints, read once.
+    let manifest = program_manifest();
+    assert!(core::ptr::eq(manifest, program_manifest()));
+    assert_eq!(
+        ManifestJson(manifest).to_string(),
+        ManifestJson(&PROGRAM_MANIFEST.with_account_addresses(&fixed())).to_string()
+    );
+
+    let key = |address: Address| *address.as_array();
+    let moor = || {
+        InstructionBuilder::new(manifest, key(PROGRAM), "moor")
+            .unwrap()
+            .arg(PILOT.as_array())
+    };
+    // The literal, the constant, the program and the nested constant are
+    // fixed, and the berth is derived from one of them.
+    assert_eq!(moor().asked_accounts(), ["captain", "pilot_boat", "tug"]);
+
+    let built = moor()
+        .named("pilot_boat", key(PILOT))
+        .named("captain", key(CAPTAIN))
+        .absent("tug")
+        .build()
+        .unwrap();
+    let berth = hopper::pda::find_program_address(&[b"berth", TOLL_HOUSE.as_array()], &PROGRAM).0;
+    let meta = |address: Address, signer| AccountMeta::new(key(address), signer, false);
+    assert_eq!(
+        built.accounts,
+        [
+            meta(CAPTAIN, true),
+            meta(INSTRUCTIONS, false),
+            meta(TOLL_HOUSE, false),
+            meta(PILOT, false),
+            meta(berth, false),
+            // The tug, left out.
+            meta(PROGRAM, false),
+            meta(SYSTEM, false),
+            meta(marks::OFFICE, false),
+        ]
+    );
+    assert_eq!(built.data, [&[0][..], PILOT.as_array()].concat());
+    // In order, the program's own address is the tug left out.
+    let in_order = moor()
+        .account(key(CAPTAIN))
+        .account(key(PILOT))
+        .account(key(PROGRAM))
+        .build()
+        .unwrap();
+    assert_eq!(in_order.accounts, built.accounts);
+
+    // The program takes what was built.
+    let accounts: std::vec::Vec<AccountFixture> = built
+        .accounts
+        .iter()
+        .map(|meta| {
+            let address = Address::new_from_array(meta.pubkey);
+            let mut fixture = AccountFixture::new(address, SYSTEM, 1, 0);
+            fixture.is_signer = meta.is_signer;
+            fixture.is_writable = meta.is_writable;
+            if address == PROGRAM || address == SYSTEM {
+                fixture.executable()
+            } else {
+                fixture
+            }
+        })
+        .collect();
+    let result = HopperSvm::new()
+        .process_instruction(PROGRAM, &built.data, &accounts, |id, views, bytes| {
+            quay::process_instruction(&mut Context::new(id, views, bytes))
+        })
+        .program_result;
+    assert_eq!(result, Ok(()));
+
+    // An address the program would refuse is refused before it is sent.
+    assert_eq!(
+        moor()
+            .named("toll_house", [4; 32])
+            .account(key(CAPTAIN))
+            .account(key(PILOT))
+            .account(key(PROGRAM))
+            .build()
+            .map(|_| ()),
+        Err(BuildError::FixedAccountMismatch { index: 2 })
+    );
+    // The captain is not an account a call can leave out.
+    assert_eq!(
+        moor().absent("captain").build().map(|_| ()),
+        Err(BuildError::AccountNotOptional { index: 0 })
+    );
+}

@@ -142,6 +142,21 @@ wrote the first byte. It takes a string or a vector shorter than its bound,
 where it wanted the largest size exactly, and it reports a count that does
 not match its bytes as `BuildError::ArgEncodingMismatch`.
 
+The same builder places the accounts the manifest can place. A call that
+passes every account of the instruction in order builds what it built, with
+one difference: an account the instruction declares it cannot touch is sent
+read-only, as the generated clients send it. A call can now pass only the
+accounts that are left, and `BuildError::AccountCountMismatch` counts those
+in `expected`. Code that matches on `BuildError` needs arms for the new
+variants, or a wildcard: `UnknownAccount`, `AccountGivenTwice`,
+`FixedAccountMismatch`, `AccountNotOptional`, `AccountNotDerived`,
+`UnknownGroup`, `GroupSizeMismatch`, `GroupCountMismatch`,
+`RemainingCountMismatch` and `UnknownSigner`.
+
+`program_manifest!` writes a function, `program_manifest()`, into the scope
+it is invoked in. A crate with a function of that name there renames its
+own.
+
 ## Runtime behavior
 
 Runtime hashes share the native boundary and its 20,000-slice ABI limit. This is

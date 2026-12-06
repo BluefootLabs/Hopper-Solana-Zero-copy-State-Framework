@@ -17,8 +17,20 @@ running on-chain.
   Hopper's compile-time pinning.
 - **Diff** - snapshot-to-snapshot field-level diff matching the on-chain
   diff engine.
-- **Builder** (the `builder` feature, on by default) - typed instruction and
-  account builders derived from a `ProgramManifest`.
+- **Builder** (the `builder` feature, on by default) - builds any instruction
+  from a `ProgramManifest` at run time. It writes an account at a fixed
+  address, derives one from its seeds, takes account groups by name and
+  remaining accounts after them, and refuses a count the program would
+  refuse.
+
+```rust
+use hopper_sdk::builder::InstructionBuilder;
+
+let deposit = InstructionBuilder::new(vault::program_manifest(), PROGRAM_ID, "deposit")?
+    .arg(&amount.to_le_bytes())
+    .named("depositor", depositor)
+    .build()?;
+```
 
 Default features are `std`, `narrate`, and `builder`. Build with
 `default-features = false` to drop the narrative and builder modules.

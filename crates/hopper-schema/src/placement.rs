@@ -1,0 +1,316 @@
+//! Where an instruction's accounts are, as far as the manifest says.
+//!
+//! A caller passes most accounts. The manifest places the rest. An account
+//! the program takes at one address has that address in its row, and an
+//! account at a program-derived address has its seeds there. The generated
+//! clients read those two facts when they are written. A builder that works
+//! from the manifest at run time reads them here, so both ask a caller for
+//! the same accounts.
+
+use crate::{clientgen, InstructionDescriptor, SeedPart};
+
+/// The most seeds an address is derived from, the bump not counted.
+const MAX_SEEDS: usize = 15;
+
+/// How a client comes by one account of an instruction.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AccountPlacement {
+    /// The caller passes it.
+    Asked,
+    /// The program takes this address there and no other.
+    Fixed([u8; 32]),
+    /// Its seeds say where it is, and a client can read each of them:
+    /// bytes, another account of the instruction, or an integer argument.
+    /// [`InstructionDescriptor::derive_account`] finds the address.
+    Derived,
+}
+
+/// Why [`InstructionDescriptor::derive_account`] has no address.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeriveError {
+    /// The account is not [`AccountPlacement::Derived`].
+    NotDerived,
+    /// A seed is the account at this index, and its address was not given.
+    MissingAccount(usize),
+    /// A seed is the argument at this index, and its bytes were not given
+    /// or are not as wide as the integer.
+    MissingArgument(usize),
+    /// The seeds have no address: more than fifteen of them, one longer
+    /// than 32 bytes, or no bump that lands off the curve.
+    NoAddress,
+}
+
+impl InstructionDescriptor {
+    /// How a client comes by the account at `index`. An index past the
+    /// instruction's accounts is [`AccountPlacement::Asked`].
+    ///
+    /// A row with an address is fixed. A row with seeds is derived when
+    /// every seed is a byte literal with no escape in it, bytes written in
+    /// hexadecimal, another account of the instruction or an integer
+    /// argument. A seed that is a constant by name, or any other
+    /// expression, leaves the account to the caller: its value is not in
+    /// the row.
+    pub fn account_placement(&self, index: usize) -> AccountPlacement {
+        let Some(account) = self.accounts.get(index) else {
+            return AccountPlacement::Asked;
+        };
+        if let Some(address) = clientgen::account_fixed_address(account) {
+            return AccountPlacement::Fixed(address.0);
+        }
+        if clientgen::account_is_derived(self, account) {
+            AccountPlacement::Derived
+        } else {
+            AccountPlacement::Asked
+        }
+    }
+
+    /// The canonical address of the derived account at `index` under
+    /// `program_id`: the one the first bump from 255 down gives.
+    ///
+    /// `accounts` holds the address of each account of the instruction that
+    /// is known so far, in the manifest's order. `arguments` holds each
+    /// argument's wire bytes, in the manifest's order. A seed that is an
+    /// integer argument is its little-endian wire bytes, turned round when
+    /// the seed is spelled `to_be_bytes()`.
+    pub fn derive_account(
+        &self,
+        index: usize,
+        program_id: &[u8; 32],
+        accounts: &[Option<[u8; 32]>],
+        arguments: &[&[u8]],
+    ) -> Result<[u8; 32], DeriveError> {
+        if self.account_placement(index) != AccountPlacement::Derived {
+            return Err(DeriveError::NotDerived);
+        }
+        let entry = self.accounts.get(index).ok_or(DeriveError::NotDerived)?;
+        if entry.seeds.len() > MAX_SEEDS {
+            return Err(DeriveError::NoAddress);
+        }
+
+        let mut bytes = [[0u8; 32]; MAX_SEEDS];
+        let mut lens = [0usize; MAX_SEEDS];
+        for ((slot, len), seed) in bytes.iter_mut().zip(lens.iter_mut()).zip(entry.seeds) {
+            *len = match crate::classify_seed(seed) {
+                SeedPart::Literal(text) => {
+                    let text = text.as_bytes();
+                    slot.get_mut(..text.len())
+                        .ok_or(DeriveError::NoAddress)?
+                        .copy_from_slice(text);
+                    text.len()
+                }
+                SeedPart::Bytes(digits) => {
+                    let mut count = 0;
+                    for byte in crate::seed_hex_bytes(digits) {
+                        *slot.get_mut(count).ok_or(DeriveError::NoAddress)? = byte;
+                        count += 1;
+                    }
+                    count
+                }
+                SeedPart::Account(name) => {
+                    let at = self
+                        .accounts
+                        .iter()
+                        .position(|account| account.name == name)
+                        .ok_or(DeriveError::NotDerived)?;
+                    *slot = accounts
+                        .get(at)
+                        .copied()
+                        .flatten()
+                        .ok_or(DeriveError::MissingAccount(at))?;
+                    slot.len()
+                }
+                SeedPart::Arg(_) => {
+                    let integer =
+                        clientgen::integer_seed(self, seed).ok_or(DeriveError::NotDerived)?;
+                    let at = self
+                        .args
+                        .iter()
+                        .position(|arg| arg.name == integer.arg.name)
+                        .ok_or(DeriveError::NotDerived)?;
+                    let wire = arguments
+                        .get(at)
+                        .filter(|wire| wire.len() == integer.width)
+                        .ok_or(DeriveError::MissingArgument(at))?;
+                    let seed = slot
+                        .get_mut(..integer.width)
+                        .ok_or(DeriveError::NoAddress)?;
+                    seed.copy_from_slice(wire);
+                    if integer.big_endian {
+                        seed.reverse();
+                    }
+                    integer.width
+                }
+                SeedPart::Unknown(_) => return Err(DeriveError::NotDerived),
+            };
+        }
+
+        let mut seeds: [&[u8]; MAX_SEEDS] = [&[]; MAX_SEEDS];
+        for ((seed, slot), len) in seeds.iter_mut().zip(bytes.iter()).zip(lens) {
+            *seed = slot.get(..len).ok_or(DeriveError::NoAddress)?;
+        }
+        let seeds = seeds
+            .get(..entry.seeds.len())
+            .ok_or(DeriveError::NoAddress)?;
+        let program = hopper_runtime::address::Address::new_from_array(*program_id);
+        hopper_runtime::pda::try_find_program_address(seeds, &program)
+            .map(|(address, _)| *address.as_array())
+            .map_err(|_| DeriveError::NoAddress)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{AccountEntry, ArgDescriptor, ArgEncoding, ArgKind, Scalar};
+
+    const fn account(name: &'static str, seeds: &'static [&'static str]) -> AccountEntry {
+        AccountEntry {
+            name,
+            writable: false,
+            signer: false,
+            layout_ref: "",
+            seeds,
+            address: None,
+        }
+    }
+
+    static ARGS: [ArgDescriptor; 2] = [
+        ArgDescriptor {
+            name: "round",
+            canonical_type: "u32",
+            size: 4,
+            encoding: ArgEncoding::Fixed,
+            kind: ArgKind::Scalar(Scalar::U32),
+        },
+        ArgDescriptor {
+            name: "note",
+            canonical_type: "[u8;3]",
+            size: 3,
+            encoding: ArgEncoding::Fixed,
+            kind: ArgKind::Undeclared,
+        },
+    ];
+
+    static ACCOUNTS: [AccountEntry; 7] = [
+        account("keeper", &[]),
+        AccountEntry {
+            address: Some([7; 32]),
+            ..account("registry", &[])
+        },
+        account("ledger", &["b\"ledger\"", "keeper", "registry.key()"]),
+        account("page", &["0x70616765", "ledger", "round.to_be_bytes()"]),
+        account("line", &["b\"line\"", "&round.to_le_bytes()"]),
+        account("stamp", &["STAMP_SEED", "keeper"]),
+        account("margin", &["b\"margin\"", "note.to_le_bytes()"]),
+    ];
+
+    fn instruction() -> InstructionDescriptor {
+        InstructionDescriptor {
+            returns: None,
+            name: "file",
+            tag: 0,
+            discriminator: &[0],
+            args: &ARGS,
+            accounts: &ACCOUNTS,
+            remaining_accounts: None,
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate: 0,
+        }
+    }
+
+    const PROGRAM: [u8; 32] = [9; 32];
+    const KEEPER: [u8; 32] = [3; 32];
+
+    fn find(seeds: &[&[u8]]) -> [u8; 32] {
+        let program = hopper_runtime::address::Address::new_from_array(PROGRAM);
+        let (address, _) = hopper_runtime::pda::find_program_address(seeds, &program);
+        *address.as_array()
+    }
+
+    #[test]
+    fn a_row_is_asked_fixed_or_derived() {
+        let ix = instruction();
+        assert_eq!(ix.account_placement(0), AccountPlacement::Asked);
+        assert_eq!(ix.account_placement(1), AccountPlacement::Fixed([7; 32]));
+        assert_eq!(ix.account_placement(2), AccountPlacement::Derived);
+        assert_eq!(ix.account_placement(3), AccountPlacement::Derived);
+        assert_eq!(ix.account_placement(4), AccountPlacement::Derived);
+        // A constant by name has no value in the row, and an argument that
+        // is not an integer has no bytes a client can be sure of.
+        assert_eq!(ix.account_placement(5), AccountPlacement::Asked);
+        assert_eq!(ix.account_placement(6), AccountPlacement::Asked);
+        assert_eq!(ix.account_placement(7), AccountPlacement::Asked);
+    }
+
+    #[test]
+    fn a_derived_account_is_where_its_seeds_put_it() {
+        let ix = instruction();
+        let round = 0x0102_0304u32.to_le_bytes();
+        let arguments: [&[u8]; 2] = [&round, &[1, 2, 3]];
+        let mut known = [None; 7];
+        known[0] = Some(KEEPER);
+        known[1] = Some([7; 32]);
+
+        let ledger = ix.derive_account(2, &PROGRAM, &known, &arguments).unwrap();
+        assert_eq!(ledger, find(&[b"ledger", &KEEPER, &[7; 32]]));
+
+        // The page is seeded by the ledger, so it waits for it.
+        assert_eq!(
+            ix.derive_account(3, &PROGRAM, &known, &arguments),
+            Err(DeriveError::MissingAccount(2))
+        );
+        known[2] = Some(ledger);
+        // Hexadecimal bytes, a derived account and the big end first.
+        assert_eq!(
+            ix.derive_account(3, &PROGRAM, &known, &arguments),
+            Ok(find(&[b"page", &ledger, &[1, 2, 3, 4]]))
+        );
+        // The wire bytes as they are.
+        assert_eq!(
+            ix.derive_account(4, &PROGRAM, &known, &arguments),
+            Ok(find(&[b"line", &[4, 3, 2, 1]]))
+        );
+    }
+
+    #[test]
+    fn an_account_that_cannot_be_derived_says_why() {
+        let ix = instruction();
+        let known = [Some(KEEPER); 7];
+        let round = 5u32.to_le_bytes();
+        for index in [0, 1, 5, 6, 7] {
+            assert_eq!(
+                ix.derive_account(index, &PROGRAM, &known, &[&round, &[0; 3]]),
+                Err(DeriveError::NotDerived),
+                "{index}"
+            );
+        }
+        // No argument, and one of the wrong width.
+        assert_eq!(
+            ix.derive_account(4, &PROGRAM, &known, &[]),
+            Err(DeriveError::MissingArgument(0))
+        );
+        assert_eq!(
+            ix.derive_account(4, &PROGRAM, &known, &[&[5, 0], &[0; 3]]),
+            Err(DeriveError::MissingArgument(0))
+        );
+        // A literal too long to be a seed.
+        static LONG: [AccountEntry; 1] = [account(
+            "long",
+            &["b\"a seed of more than thirty-two bytes\""],
+        )];
+        let mut long = instruction();
+        long.accounts = &LONG;
+        assert_eq!(long.account_placement(0), AccountPlacement::Derived);
+        assert_eq!(
+            long.derive_account(0, &PROGRAM, &[None], &[]),
+            Err(DeriveError::NoAddress)
+        );
+    }
+}

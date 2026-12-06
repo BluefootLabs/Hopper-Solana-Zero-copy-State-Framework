@@ -709,6 +709,64 @@ of `<Instruction>Accounts`. The builder writes it with
 `Pubkey::new_from_array`, so nothing is decoded from base58 at run time, and
 a derived account that it seeds is derived from it.
 
+## Building from the manifest in Rust
+
+A Rust caller that links the program does not need a generated file.
+`hopper_sdk::builder::InstructionBuilder` reads the manifest at run time and
+asks for what a generated client asks for:
+
+```rust
+use hopper_sdk::builder::InstructionBuilder;
+
+let pay = InstructionBuilder::new(payroll::program_manifest(), PROGRAM_ID, "pay_crew")?
+    .arg(&rate.to_le_bytes())
+    .named("paymaster", paymaster)
+    .named("payroll", payroll_account)
+    .group("crew", &[first_sheet, first_wallet])
+    .group("crew", &[second_sheet, second_wallet])
+    .build()?;
+```
+
+`program_manifest!` writes `program_manifest()` next to `PROGRAM_MANIFEST`. It
+is the static with each [fixed address](#accounts-at-a-fixed-address) in its
+row. The addresses are read the first time it is called and kept. It is not in
+the on-chain build. The builder works from the plain static too, and then asks
+for the accounts whose address only the export knows.
+
+What the caller passes:
+
+- Nothing for an account at a fixed address. The builder writes it.
+- Nothing for an account whose seeds are bytes, other accounts of the
+  instruction or integer arguments. The builder derives it at the canonical
+  bump, a fixed or derived account included among the seeds.
+- `account(key)` for the next account that is left, in the manifest's order.
+  `named("payroll", key)` gives one by name, in any order, and
+  `asked_accounts()` lists what is left to give.
+- `named` on a derived account, when the program stores a bump of its own and
+  the canonical address is not the one it wants.
+- `absent("tug")` for an optional account the call leaves out.
+- `group("crew", &[sheet, wallet])` once for each group, and `remaining(meta)`
+  for each account after the groups.
+- `signer(key)` for an address that signs in this call and not in every call.
+  A group field that is a choice between a signer and an account that does not
+  sign is published without the flag, because which one was passed is the
+  caller's to say.
+
+`build()` refuses what the program would refuse, before anything is sent: a
+count of groups outside the bounds, part of a group, more remaining accounts
+than the handler takes, another address where the program takes one. Each is a
+`BuildError` that names the account or the call. An account the instruction
+declares it cannot touch goes read-only, as in the generated clients.
+
+A seed that is a constant by name leaves its account to the caller. The
+compiled row holds the name and not the value. The manifest export reads the
+value and writes the bytes, so a client generated from it derives that
+account.
+
+The rule is in `hopper_schema::placement`, where a tool of your own can read
+it: `InstructionDescriptor::account_placement(index)` says whether an account
+is asked for, fixed or derived, and `derive_account` finds a derived one.
+
 ## Usage
 
 ```bash
