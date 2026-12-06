@@ -21,7 +21,8 @@ Given a `ProgramManifest`, Hopper Manager can:
 4. **Inspect** layout fingerprints, segment metadata, and receipt payloads.
 5. **Compare** before/after account states against manifest metadata.
 6. **Simulate** instruction requirements from manifest-declared accounts, args, and policies.
-7. **Explore interactively** through the TUI.
+7. **Invoke** an instruction: build it from its manifest row, then print it, simulate it or send it.
+8. **Explore interactively** through the TUI.
 
 ## CLI Command Reference
 
@@ -41,6 +42,9 @@ hopper manager receipt <hex-64-or-72-bytes>
 hopper manager explain <manifest>
 hopper manager diff <manifest> <hex-before> <hex-after>
 hopper manager simulate <manifest> <instruction>
+hopper manager invoke <program-id> <instruction> [options]
+hopper manager crank list <manifest>
+hopper manager crank run <manifest> [options]
 hopper manager fetch <program-id> [--rpc <url>]
 hopper manager interactive <manifest>
 ```
@@ -86,6 +90,77 @@ hopper manager fetch <program-id>
 These commands do not read Program Metadata IDL records and do not imply that
 the program published a legacy manifest PDA. Start from a checked-in manifest
 unless application-specific tooling created that PDA.
+
+### Call an instruction
+
+```bash
+hopper manager invoke <program-id> pay \
+  --manifest hopper.manifest.json \
+  --account publisher=<address> \
+  --account press=<address> \
+  --group titles=book:<address>,author:<address> \
+  --group titles=book:<address>,author:<address> \
+  --arg cap=5000 \
+  --print
+```
+
+`invoke` builds one instruction from its row in the manifest. The row has the
+discriminator, the encoding of each argument, the order and flags of the
+accounts, their seeds and the account groups. The command line carries the
+values and nothing else. That call, against the press in
+[`bench/account-groups`](../bench/account-groups/README.md), prints:
+
+```text
+-- hopper manager invoke --
+program id    : EWn7dE93GeQJu72WEkEmC5MZpm5FhiJzkcJEf1xpRdWP
+instruction   : pay (tag 0)
+accounts      : 6 metas
+  [0] publisher                writable=false signer=true 4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi
+  [1] press                    writable=true signer=false 8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR
+  [2] titles[0].book           writable=true signer=false gBxS1f6uyyGPuW5MzGBukidSb71jdsCb5fZaoSzULE5
+  [3] titles[0].author         writable=true signer=false k7FaK87WHGVXzkaoHb7CdVPgkKDQhZ29VLDeBVbDfYn
+  [4] titles[1].book           writable=true signer=false p2Yicb86aZig616Eav2VWG9vuXR5mEqhtzshZYBxzsV
+  [5] titles[1].author         writable=true signer=false swqrv48gsrwpBFbftEwnP2vB4jckpvfGJfXkwaniLCC
+instruction data: 9 bytes
+  hex         : 008813000000000000
+```
+
+What each flag takes:
+
+- **`--arg name=value`** is read by the argument's type. `42`, `-7`, `0x2a`
+  and `1_000` are integers, and one the type cannot hold is refused. `true`
+  and `false` are booleans. An address is base58. A string is the text. A
+  vector is `a,b,c`. An option that is not set is `none`, or left out. Bytes
+  are `hex:..`, `base58:..`, `base64:..` or `utf8:..`, which is also how a
+  type the manifest only gives a size for is written.
+- **`--account name=<address>`** is one of the instruction's own accounts. An
+  account whose seeds the manifest gives is derived when you leave it out: a
+  literal, constant bytes, another account of the instruction, an integer
+  argument. Pass it anyway and your address is sent. If the seeds derive a
+  different one, a note says so.
+- **`--group field=name:<address>,..`** is one group of an account-group
+  field. Repeat it once for each group, in order. A count the program would
+  refuse is refused here.
+- **`--remaining <address>`** is one remaining account. `:w` after the
+  address passes it writable, `:s` as a signer, `:ws` both. The manifest
+  bounds how many there can be.
+- **`--signer <keypair.json>`** adds a keypair. The first one pays the fee,
+  and with none the Solana CLI's default keypair does. An address written
+  `@keypair.json` is that keypair's address, and the keypair signs.
+- **`--print`** stops once the instruction is built: no RPC call, and no
+  keypair is read. **`--dry-run`** simulates the transaction and prints its
+  logs. With neither, it is sent.
+
+Three things are left to you. A program or sysvar account has no address in
+the manifest, so pass it: `--account
+system_program=11111111111111111111111111111111`. A seed that is a constant
+whose bytes the manifest does not carry cannot be derived, and the error
+names the seed. And the transaction is a legacy one: no lookup tables, and a
+call that does not fit in 1,232 bytes is refused.
+
+`hopper manager crank list <manifest>` shows the instructions whose
+`capabilities` contain `"Crank"`. `crank run` sends each of them on an
+interval, signed by one keypair.
 
 ### Explore interactively
 

@@ -1,43 +1,44 @@
 //! `hopper manager invoke` and `hopper manager crank` subcommands.
 //!
-//! Uses a supplied manifest, or an application-provisioned legacy manifest
-//! PDA, as an inspection and invocation surface. Two capabilities:
+//! Both read a program's manifest, from a file or from the
+//! application-provisioned legacy manifest PDA, and build instructions
+//! from its rows.
 //!
-//! - `invoke`. Given a program id (and therefore a manifest), an
-//!   instruction name, a set of `--account` / `--arg` / `--signer`
-//!   flags, build the `Instruction`, sign it, and submit to the RPC
-//!   endpoint. The manifest's `InstructionDescriptor` drives account
-//!   ordering and arg layout; every unknown `--account` or `--arg`
-//!   the user passes is a hard error, not a silent acceptance.
+//! - `invoke` builds one instruction and sends it. The row gives the
+//!   whole discriminator, how each argument is encoded, the order and
+//!   flags of the accounts, the seeds of the accounts that can be
+//!   derived, the account groups and how many remaining accounts the
+//!   handler takes. A flag the row has no place for is refused before a
+//!   transaction exists. `--print` stops once the instruction is built:
+//!   no RPC call and no keypair.
 //!
-//! - `crank`. Enumerate crank-tagged instructions declared by the
-//!   program and run them in a polling loop. A crank is an
-//!   `InstructionDescriptor` whose `capabilities` slice contains
-//!   `"Crank"`. That marker is the extension point; no new schema
-//!   type is required today. When an indexer wants to surface "what
-//!   cranks does this program expose", it filters on the same
-//!   capability string.
+//! - `crank` lists the instructions whose `capabilities` contain
+//!   `"Crank"` and runs them in a polling loop. That marker is the
+//!   extension point; an indexer that wants to show which cranks a
+//!   program has filters on the same string.
 //!
-//! Wiring to the rest of the CLI is simple: `hopper manager invoke
-//! ...` and `hopper manager crank ...` route through this file from
-//! `main.rs`.
+//! `hopper manager invoke ...` and `hopper manager crank ...` route
+//! through this file from `main.rs`.
 //!
-//! ## Out of scope for this pass
+//! ## Out of scope
 //!
-//! - Priority-fee attachment. Caller can pass `--priority-fee`; the
-//!   command prefixes the transaction with
-//!   `ComputeBudget::SetComputeUnitPrice`.
-//! - Simulation round-trip. `--dry-run` builds the transaction,
-//!   simulates it, and prints logs plus consumed units without
-//!   submitting.
-//! - Crank leader election. Running the loop from two machines
-//!   against the same program is the user's call; we do no locking.
+//! - Versioned transactions and lookup tables. `invoke` sends a legacy
+//!   transaction and refuses one that does not fit.
+//! - Crank leader election. Running the loop from two machines against
+//!   the same program is the user's call; there is no locking.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process;
 use std::thread;
 use std::time::{Duration, Instant};
+
+use hopper_schema::{
+    classify_seed, seed_hex_bytes, seed_is_big_endian, AccountEntry, ArgDescriptor, ArgEncoding,
+    InstructionDescriptor, ProgramManifest, Scalar, SeedPart,
+};
+use solana_keypair::{read_keypair_file, Keypair};
+use solana_signer::Signer;
 
 pub fn cmd_manager_invoke(args: &[String]) {
     if args.iter().any(|a| matches!(a.as_str(), "--help" | "-h")) {
@@ -71,72 +72,85 @@ pub fn cmd_manager_crank(args: &[String]) {
 }
 
 // ----------------------------------------------------------------------------
-// invoke
+// invoke: the command line
 // ----------------------------------------------------------------------------
 
+#[derive(Default)]
 struct InvokeOpts {
     program_id: String,
     instruction: String,
     accounts: Vec<(String, String)>,
+    groups: Vec<(String, String)>,
+    remaining: Vec<String>,
     args_raw: Vec<(String, String)>,
-    signer: Option<PathBuf>,
+    signers: Vec<PathBuf>,
     rpc: Option<String>,
     dry_run: bool,
+    print: bool,
     priority_fee_micro_lamports: Option<u64>,
     manifest_path: Option<PathBuf>,
 }
 
+/// The value after the flag at `*i`.
+fn flag_value<'a>(argv: &'a [String], i: &mut usize, needs: &str) -> Result<&'a str, String> {
+    *i += 1;
+    argv.get(*i)
+        .map(String::as_str)
+        .ok_or_else(|| needs.to_string())
+}
+
+/// `name=value`, split at the first `=`.
+fn named(text: &str, expects: &str) -> Result<(String, String), String> {
+    let (name, value) = text.split_once('=').ok_or_else(|| expects.to_string())?;
+    Ok((name.to_string(), value.to_string()))
+}
+
 fn parse_invoke_args(argv: &[String]) -> Result<InvokeOpts, String> {
-    let mut opts = InvokeOpts {
-        program_id: String::new(),
-        instruction: String::new(),
-        accounts: Vec::new(),
-        args_raw: Vec::new(),
-        signer: None,
-        rpc: None,
-        dry_run: false,
-        priority_fee_micro_lamports: None,
-        manifest_path: None,
-    };
+    let mut opts = InvokeOpts::default();
     let mut positional: Vec<String> = Vec::new();
     let mut i = 0;
     while i < argv.len() {
         match argv[i].as_str() {
             "--account" => {
-                i += 1;
-                let v = argv.get(i).ok_or("`--account` requires `name=pubkey`")?;
-                let (n, k) = v.split_once('=').ok_or("`--account` expects name=pubkey")?;
-                opts.accounts.push((n.to_string(), k.to_string()));
+                let v = flag_value(argv, &mut i, "`--account` requires `name=address`")?;
+                opts.accounts
+                    .push(named(v, "`--account` expects name=address")?);
+            }
+            "--group" => {
+                let v = flag_value(argv, &mut i, "`--group` requires `field=name:address,..`")?;
+                opts.groups
+                    .push(named(v, "`--group` expects field=name:address,..")?);
+            }
+            "--remaining" => {
+                let v = flag_value(argv, &mut i, "`--remaining` requires an address")?;
+                opts.remaining.push(v.to_string());
             }
             "--arg" => {
-                i += 1;
-                let v = argv.get(i).ok_or("`--arg` requires `name=value`")?;
-                let (n, k) = v.split_once('=').ok_or("`--arg` expects name=value")?;
-                opts.args_raw.push((n.to_string(), k.to_string()));
+                let v = flag_value(argv, &mut i, "`--arg` requires `name=value`")?;
+                opts.args_raw.push(named(v, "`--arg` expects name=value")?);
             }
             "--signer" => {
-                i += 1;
-                opts.signer = Some(PathBuf::from(
-                    argv.get(i).ok_or("`--signer` requires a path")?,
-                ));
+                let v = flag_value(argv, &mut i, "`--signer` requires a path")?;
+                opts.signers.push(PathBuf::from(v));
             }
             "--rpc" => {
-                i += 1;
-                opts.rpc = Some(argv.get(i).cloned().ok_or("`--rpc` requires a URL")?);
+                let v = flag_value(argv, &mut i, "`--rpc` requires a URL")?;
+                opts.rpc = Some(v.to_string());
             }
+            "--print" => opts.print = true,
             "--dry-run" | "--simulate" => opts.dry_run = true,
             "--manifest" => {
-                i += 1;
-                opts.manifest_path = Some(PathBuf::from(
-                    argv.get(i).ok_or("`--manifest` requires a path")?,
-                ));
+                let v = flag_value(argv, &mut i, "`--manifest` requires a path")?;
+                opts.manifest_path = Some(PathBuf::from(v));
             }
             "--priority-fee" => {
-                i += 1;
+                let v = flag_value(
+                    argv,
+                    &mut i,
+                    "`--priority-fee` requires a u64 micro-lamport value",
+                )?;
                 opts.priority_fee_micro_lamports = Some(
-                    argv.get(i)
-                        .ok_or("`--priority-fee` requires a u64 micro-lamport value")?
-                        .parse()
+                    v.parse()
                         .map_err(|e| format!("`--priority-fee` parse: {e}"))?,
                 );
             }
@@ -155,113 +169,977 @@ fn parse_invoke_args(argv: &[String]) -> Result<InvokeOpts, String> {
     Ok(opts)
 }
 
+/// `address`, `address:w`, `address:s` or `address:ws`: one remaining
+/// account, whether it is passed writable and whether it signs.
+fn remaining_flags(text: &str) -> (&str, bool, bool) {
+    if let Some((address, flags)) = text.rsplit_once(':') {
+        if !flags.is_empty() && flags.chars().all(|flag| matches!(flag, 'w' | 's')) {
+            return (address, flags.contains('w'), flags.contains('s'));
+        }
+    }
+    (text, false, false)
+}
+
+// ----------------------------------------------------------------------------
+// invoke: one call, built from the manifest row
+// ----------------------------------------------------------------------------
+
+/// An address from the command line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct GivenKey {
+    key: [u8; 32],
+    /// It was given as a keypair file, so it signs.
+    signs: bool,
+}
+
+/// One remaining account, with the flags the caller gave it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct RemainingKey {
+    key: [u8; 32],
+    writable: bool,
+    signer: bool,
+}
+
+/// One group of an account-group field: its accounts by name.
+type GroupEntry = Vec<(String, GivenKey)>;
+
+/// What the flags of one `invoke` ask for, with every address read.
+#[derive(Default)]
+struct CallInput {
+    accounts: Vec<(String, GivenKey)>,
+    /// Each group with the field it belongs to, in the order given.
+    groups: Vec<(String, GroupEntry)>,
+    remaining: Vec<RemainingKey>,
+    args: Vec<(String, String)>,
+}
+
+/// One account of the built instruction.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct CallMeta {
+    /// Where it sits: `vault`, `titles[1].author`, `remaining[0]`.
+    label: String,
+    key: [u8; 32],
+    writable: bool,
+    signer: bool,
+    /// The address came from the account's seeds and not from a flag.
+    derived: bool,
+}
+
+/// One instruction, ready to sign.
+struct BuiltCall {
+    data: Vec<u8>,
+    metas: Vec<CallMeta>,
+    /// Things the caller should see that do not stop the call.
+    notes: Vec<String>,
+}
+
+/// The keypairs one call signs with. The first one pays the fee.
+#[derive(Default)]
+struct Signers {
+    pairs: Vec<Keypair>,
+}
+
+impl Signers {
+    /// Read a keypair file and hold it. A keypair already held is not
+    /// held twice.
+    fn add_file(&mut self, path: &Path) -> Result<[u8; 32], String> {
+        let pair =
+            read_keypair_file(path).map_err(|e| format!("read keypair {}: {e}", path.display()))?;
+        let key = pair.pubkey().to_bytes();
+        if !self.holds(&key) {
+            self.pairs.push(pair);
+        }
+        Ok(key)
+    }
+
+    fn holds(&self, key: &[u8; 32]) -> bool {
+        self.pairs
+            .iter()
+            .any(|pair| pair.pubkey().to_bytes() == *key)
+    }
+
+    /// Read an address: base58, or `@keypair.json` for the address of a
+    /// keypair that signs the transaction.
+    fn address(&mut self, text: &str, what: &str) -> Result<GivenKey, String> {
+        if let Some(path) = text.strip_prefix('@') {
+            let key = self.add_file(Path::new(path))?;
+            return Ok(GivenKey { key, signs: true });
+        }
+        let key = crate::rpc::decode_pubkey(text)
+            .map_err(|_| format!("{what}: `{text}` is not an address"))?;
+        Ok(GivenKey { key, signs: false })
+    }
+}
+
+/// Read every address the flags give. A keypair file among them is added
+/// to `signers`.
+fn read_call_input(opts: &InvokeOpts, signers: &mut Signers) -> Result<CallInput, String> {
+    let mut input = CallInput {
+        args: opts.args_raw.clone(),
+        ..CallInput::default()
+    };
+    for (name, text) in &opts.accounts {
+        let key = signers.address(text, &format!("--account {name}"))?;
+        input.accounts.push((name.clone(), key));
+    }
+    for (field, text) in &opts.groups {
+        let mut entry = GroupEntry::new();
+        for part in text.split(',') {
+            let (name, address) = part
+                .split_once(':')
+                .ok_or_else(|| format!("--group {field}: `{part}` is not name:address"))?;
+            let name = name.trim();
+            let key = signers.address(address.trim(), &format!("--group {field}, {name}"))?;
+            entry.push((name.to_string(), key));
+        }
+        input.groups.push((field.clone(), entry));
+    }
+    for text in &opts.remaining {
+        let (address, writable, signer) = remaining_flags(text);
+        let given = signers.address(address, "--remaining")?;
+        input.remaining.push(RemainingKey {
+            key: given.key,
+            writable,
+            signer: signer || given.signs,
+        });
+    }
+    Ok(input)
+}
+
+/// Build the instruction a manifest row describes from what the caller
+/// gave: the discriminator and the arguments, then the row's own accounts,
+/// its account groups and the remaining accounts, in the order the program
+/// takes them.
+fn build_call(
+    ix: &InstructionDescriptor,
+    program_id: &[u8; 32],
+    input: &CallInput,
+) -> Result<BuiltCall, String> {
+    let args = encode_args(ix, &input.args)?;
+    let mut data = ix.discriminator_bytes().to_vec();
+    for bytes in &args {
+        data.extend_from_slice(bytes);
+    }
+    let mut notes = Vec::new();
+    let mut metas = own_accounts(ix, program_id, &input.accounts, &args, &mut notes)?;
+    group_accounts(ix, &input.groups, &mut metas)?;
+    remaining_accounts(ix, &input.remaining, &mut metas)?;
+    Ok(BuiltCall { data, metas, notes })
+}
+
+// -- arguments ---------------------------------------------------------------
+
+/// The bytes of every argument, in the row's order.
+fn encode_args(
+    ix: &InstructionDescriptor,
+    given: &[(String, String)],
+) -> Result<Vec<Vec<u8>>, String> {
+    // A name the row does not have is a typo, and a typo must not send.
+    for (index, (name, _)) in given.iter().enumerate() {
+        if !ix.args.iter().any(|arg| arg.name == name) {
+            let known: Vec<&str> = ix.args.iter().map(|arg| arg.name).collect();
+            return Err(format!(
+                "`{}` has no argument `{name}`. it takes: {}",
+                ix.name,
+                if known.is_empty() {
+                    "none".to_string()
+                } else {
+                    known.join(", ")
+                }
+            ));
+        }
+        if given[..index].iter().any(|(earlier, _)| earlier == name) {
+            return Err(format!("--arg {name} is given twice"));
+        }
+    }
+    let mut out = Vec::with_capacity(ix.args.len());
+    for arg in ix.args {
+        let text = given
+            .iter()
+            .find(|(name, _)| name == arg.name)
+            .map(|(_, text)| text.as_str());
+        out.push(match text {
+            Some(text) => encode_arg(arg, text).map_err(|e| format!("--arg {}: {e}", arg.name))?,
+            None => absent_arg(arg)
+                .ok_or_else(|| format!("missing --arg {} ({})", arg.name, arg.canonical_type))?,
+        });
+    }
+    Ok(out)
+}
+
+/// The bytes of an argument the caller left out, when leaving it out says
+/// something: an option that is not set, or a rest of the data that is
+/// empty.
+fn absent_arg(arg: &ArgDescriptor) -> Option<Vec<u8>> {
+    match arg.encoding {
+        ArgEncoding::Rest => Some(Vec::new()),
+        ArgEncoding::Fixed if arg.size == 0 || arg.optional_value_type().is_some() => {
+            Some(vec![0u8; usize::from(arg.size)])
+        }
+        _ => None,
+    }
+}
+
+/// One argument's bytes from its text, read by what the row says it is.
+fn encode_arg(arg: &ArgDescriptor, text: &str) -> Result<Vec<u8>, String> {
+    match arg.encoding {
+        ArgEncoding::Fixed => encode_fixed(arg, text),
+        ArgEncoding::BoundedString { max_len } => {
+            if text.len() > usize::from(max_len) {
+                return Err(format!(
+                    "{} bytes of text, and the program takes at most {max_len}",
+                    text.len()
+                ));
+            }
+            let mut out = (text.len() as u16).to_le_bytes().to_vec();
+            out.extend_from_slice(text.as_bytes());
+            Ok(out)
+        }
+        ArgEncoding::BoundedVec {
+            max_len,
+            element_size,
+        } => {
+            let element = arg
+                .element_type()
+                .and_then(Scalar::spelled)
+                .filter(|scalar| scalar.size() == element_size);
+            // The elements written as one run of bytes, which is how a
+            // vector of bytes is usually at hand: `hex:0a0b0c`.
+            let one_run = match element {
+                Some(_) if !text.contains(',') => raw_bytes(text)?,
+                _ => None,
+            };
+            if let Some(bytes) = one_run {
+                let width = usize::from(element_size);
+                if !bytes.len().is_multiple_of(width) {
+                    return Err(format!(
+                        "{} bytes do not divide into elements of {width}",
+                        bytes.len()
+                    ));
+                }
+                let count = bytes.len() / width;
+                if count > usize::from(max_len) {
+                    return Err(format!(
+                        "{count} elements, and the program takes at most {max_len}"
+                    ));
+                }
+                let mut out = (count as u16).to_le_bytes().to_vec();
+                out.extend_from_slice(&bytes);
+                return Ok(out);
+            }
+            let items: Vec<&str> = if text.trim().is_empty() {
+                Vec::new()
+            } else {
+                text.split(',').map(str::trim).collect()
+            };
+            if items.len() > usize::from(max_len) {
+                return Err(format!(
+                    "{} elements, and the program takes at most {max_len}",
+                    items.len()
+                ));
+            }
+            let mut out = (items.len() as u16).to_le_bytes().to_vec();
+            for item in items {
+                let bytes = match element {
+                    Some(scalar) => encode_value(item, usize::from(element_size), Some(scalar))?,
+                    // An element the row gives only a ceiling for.
+                    None => {
+                        let bytes = raw_bytes(item)?.ok_or_else(|| {
+                            format!("element `{item}`: give its bytes as hex:.. or base58:..")
+                        })?;
+                        if bytes.len() > usize::from(element_size) {
+                            return Err(format!(
+                                "element `{item}` is {} bytes, and one takes at most {element_size}",
+                                bytes.len()
+                            ));
+                        }
+                        bytes
+                    }
+                };
+                out.extend_from_slice(&bytes);
+            }
+            Ok(out)
+        }
+        ArgEncoding::Rest => raw_bytes(text)?.ok_or_else(|| {
+            "it is the rest of the data: give it as hex:.., base58:.., base64:.. or utf8:.."
+                .to_string()
+        }),
+    }
+}
+
+/// A fixed argument: an option, a scalar, or bytes of the row's size.
+fn encode_fixed(arg: &ArgDescriptor, text: &str) -> Result<Vec<u8>, String> {
+    let size = usize::from(arg.size);
+    if let Some(value_type) = arg.optional_value_type() {
+        // An option keeps its size when it is not set.
+        if text == "none" {
+            return Ok(vec![0u8; size]);
+        }
+        let value =
+            Scalar::spelled(value_type).filter(|scalar| usize::from(scalar.size()) + 1 == size);
+        let mut out = vec![1u8];
+        out.extend_from_slice(&encode_value(text, size - 1, value)?);
+        return Ok(out);
+    }
+    if size == 0 && text.is_empty() {
+        return Ok(Vec::new());
+    }
+    encode_value(text, size, arg.scalar())
+}
+
+/// A value of `size` bytes. `declared` is the scalar the row says it is.
+fn encode_value(text: &str, size: usize, declared: Option<Scalar>) -> Result<Vec<u8>, String> {
+    if let Some(bytes) = raw_bytes(text)? {
+        if bytes.len() != size {
+            return Err(format!(
+                "`{text}` is {} bytes, and the value takes {size}",
+                bytes.len()
+            ));
+        }
+        return Ok(bytes);
+    }
+    if let Some((scalar, rest)) = typed_prefix(text) {
+        if usize::from(scalar.size()) != size {
+            return Err(format!(
+                "`{text}` is a {}, and the value takes {size} bytes",
+                scalar.name()
+            ));
+        }
+        return scalar_bytes(scalar, rest);
+    }
+    match declared {
+        Some(scalar) => scalar_bytes(scalar, text),
+        // A type the row gives only a size for. It reads as an integer
+        // when the size is one an integer has.
+        None if matches!(size, 1 | 2 | 4 | 8 | 16) => {
+            integer_bytes(text, size, text.starts_with('-')).map_err(|e| {
+                format!("{e}. its {size} bytes can be given as hex:.., base58:.. or base64:..")
+            })
+        }
+        None => Err(format!(
+            "give its {size} bytes as hex:.., base58:.. or base64:.."
+        )),
+    }
+}
+
+/// Bytes written as bytes: `hex:`, `base58:`, `base64:` or `utf8:`.
+/// `None` is a text with none of these in front.
+fn raw_bytes(text: &str) -> Result<Option<Vec<u8>>, String> {
+    if let Some(rest) = text.strip_prefix("hex:") {
+        return decode_hex(rest.strip_prefix("0x").unwrap_or(rest)).map(Some);
+    }
+    if let Some(rest) = text.strip_prefix("base58:") {
+        return bs58::decode(rest)
+            .into_vec()
+            .map(Some)
+            .map_err(|e| format!("invalid base58: {e}"));
+    }
+    if let Some(rest) = text.strip_prefix("base64:") {
+        use base64::Engine as _;
+        return base64::engine::general_purpose::STANDARD
+            .decode(rest)
+            .map(Some)
+            .map_err(|e| format!("invalid base64: {e}"));
+    }
+    if let Some(rest) = text.strip_prefix("utf8:") {
+        return Ok(Some(rest.as_bytes().to_vec()));
+    }
+    Ok(None)
+}
+
+/// A value written with its type in front: `u64:5`, `i32:-1`, `bool:true`.
+fn typed_prefix(text: &str) -> Option<(Scalar, &str)> {
+    let (prefix, rest) = text.split_once(':')?;
+    let scalar = Scalar::from_name(prefix)?;
+    (scalar != Scalar::Address).then_some((scalar, rest))
+}
+
+/// A scalar's bytes on the wire.
+fn scalar_bytes(scalar: Scalar, text: &str) -> Result<Vec<u8>, String> {
+    match scalar {
+        Scalar::Bool => match text {
+            "true" => Ok(vec![1]),
+            "false" => Ok(vec![0]),
+            _ => Err(format!("`{text}` is not true or false")),
+        },
+        Scalar::Address => crate::rpc::decode_pubkey(text)
+            .map(|key| key.to_vec())
+            .map_err(|_| format!("`{text}` is not an address")),
+        integer => integer_bytes(text, usize::from(integer.size()), integer.is_signed()),
+    }
+}
+
+/// An integer's little-endian bytes. Decimal, or hexadecimal after `0x`,
+/// with `_` allowed between digits. A value the width cannot hold is
+/// refused: cutting it down would send a different number.
+fn integer_bytes(text: &str, size: usize, signed: bool) -> Result<Vec<u8>, String> {
+    let bits = (size * 8) as u32;
+    let name = format!("{}{bits}", if signed { "i" } else { "u" });
+    let digits: String = text.chars().filter(|c| *c != '_').collect();
+    let (negative, magnitude) = match digits.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, digits.as_str()),
+    };
+    let magnitude = match magnitude.strip_prefix("0x") {
+        Some(hex) => u128::from_str_radix(hex, 16),
+        None => magnitude.parse::<u128>(),
+    }
+    .map_err(|_| format!("`{text}` is not an integer"))?;
+    let too_wide = || format!("`{text}` does not fit in a {name}");
+    let value = if signed {
+        // Two's complement holds one more below zero than above.
+        let limit = 1u128 << (bits - 1);
+        if magnitude > limit || (!negative && magnitude == limit) {
+            return Err(too_wide());
+        }
+        if negative {
+            magnitude.wrapping_neg()
+        } else {
+            magnitude
+        }
+    } else {
+        if (negative && magnitude != 0) || (bits < 128 && magnitude >> bits != 0) {
+            return Err(too_wide());
+        }
+        magnitude
+    };
+    Ok(value.to_le_bytes()[..size].to_vec())
+}
+
+// -- accounts ----------------------------------------------------------------
+
+/// What one seed of a manifest row is made of.
+enum Seed {
+    Bytes(Vec<u8>),
+    /// The address of the row's account at this index.
+    Account(usize),
+    /// The integer argument at this index, and whether its big end comes
+    /// first.
+    Arg(usize, bool),
+}
+
+/// Read one seed of a row. These are the seeds a generated client derives
+/// from. `None` is a seed whose bytes the manifest does not give.
+fn read_seed(ix: &InstructionDescriptor, seed: &str) -> Option<Seed> {
+    match classify_seed(seed) {
+        // The text keeps an escape as it was written, so its bytes are
+        // not the seed's.
+        SeedPart::Literal(text) if !text.contains('\\') => {
+            Some(Seed::Bytes(text.as_bytes().to_vec()))
+        }
+        SeedPart::Literal(_) | SeedPart::Unknown(_) => None,
+        SeedPart::Bytes(digits) => Some(Seed::Bytes(seed_hex_bytes(digits).collect())),
+        SeedPart::Account(name) => ix
+            .accounts
+            .iter()
+            .position(|account| account.name == name)
+            .map(Seed::Account),
+        SeedPart::Arg(name) => {
+            if ix.accounts.iter().any(|account| account.name == name) {
+                return None;
+            }
+            let at = ix.args.iter().position(|arg| arg.name == name)?;
+            ix.args[at].scalar().filter(|scalar| scalar.is_integer())?;
+            Some(Seed::Arg(at, seed_is_big_endian(seed)))
+        }
+    }
+}
+
+/// The address an account's seeds derive, when every seed is one this
+/// command reads and every account among them has its address.
+fn derive_account(
+    ix: &InstructionDescriptor,
+    account: &AccountEntry,
+    program_id: &[u8; 32],
+    keys: &[Option<GivenKey>],
+    args: &[Vec<u8>],
+) -> Option<[u8; 32]> {
+    if !account.is_pda() {
+        return None;
+    }
+    let mut seeds: Vec<Vec<u8>> = Vec::with_capacity(account.seeds.len());
+    for seed in account.seeds {
+        seeds.push(match read_seed(ix, seed)? {
+            Seed::Bytes(bytes) => bytes,
+            Seed::Account(at) => (*keys.get(at)?)?.key.to_vec(),
+            Seed::Arg(at, big_endian) => {
+                let mut bytes = args.get(at)?.clone();
+                if big_endian {
+                    bytes.reverse();
+                }
+                bytes
+            }
+        });
+    }
+    let slices: Vec<&[u8]> = seeds.iter().map(Vec::as_slice).collect();
+    crate::rpc::find_program_address(&slices, program_id).map(|(address, _bump)| address)
+}
+
+/// The address of each of the row's own accounts, in order: the one
+/// given, or the one the account's seeds derive. The flag says which were
+/// derived. `Err` names the accounts that have neither.
+fn own_keys(
+    ix: &InstructionDescriptor,
+    program_id: &[u8; 32],
+    given: &[(String, GivenKey)],
+    args: &[Vec<u8>],
+) -> Result<Vec<(GivenKey, bool)>, Vec<&'static str>> {
+    let mut keys: Vec<Option<GivenKey>> = ix
+        .accounts
+        .iter()
+        .map(|account| {
+            given
+                .iter()
+                .find(|(name, _)| name == account.name)
+                .map(|(_, key)| *key)
+        })
+        .collect();
+    let mut derived = vec![false; keys.len()];
+    // A seed can be an account that is itself derived, so this goes round
+    // until a pass adds nothing.
+    loop {
+        let mut added = false;
+        for index in 0..keys.len() {
+            if keys[index].is_some() {
+                continue;
+            }
+            if let Some(key) = derive_account(ix, &ix.accounts[index], program_id, &keys, args) {
+                keys[index] = Some(GivenKey { key, signs: false });
+                derived[index] = true;
+                added = true;
+            }
+        }
+        if !added {
+            break;
+        }
+    }
+    let missing: Vec<&'static str> = ix
+        .accounts
+        .iter()
+        .zip(&keys)
+        .filter(|(_, key)| key.is_none())
+        .map(|(account, _)| account.name)
+        .collect();
+    if !missing.is_empty() {
+        return Err(missing);
+    }
+    Ok(keys.into_iter().flatten().zip(derived).collect())
+}
+
+/// Say which accounts the caller still has to pass. An account that only
+/// waits on another missing one is left out: passing that one derives it.
+fn missing_accounts(ix: &InstructionDescriptor, missing: &[&'static str]) -> String {
+    let mut asked = Vec::new();
+    for account in ix
+        .accounts
+        .iter()
+        .filter(|account| missing.contains(&account.name))
+    {
+        let unread = account
+            .seeds
+            .iter()
+            .find(|seed| read_seed(ix, seed).is_none());
+        match unread {
+            Some(seed) => asked.push(format!(
+                "{} (its seed `{seed}` is not one this command can read)",
+                account.name
+            )),
+            None if !account.is_pda() => asked.push(account.name.to_string()),
+            None => {}
+        }
+    }
+    // Seeds that only lead to each other.
+    if asked.is_empty() {
+        asked = missing.iter().map(|name| name.to_string()).collect();
+    }
+    format!("`{}` needs --account for: {}", ix.name, asked.join(", "))
+}
+
+/// The row's own accounts, with the flags the row declares. An account
+/// given as a keypair signs whatever the row says, which is how a field
+/// that takes one of several account kinds is passed in its signing form.
+fn own_accounts(
+    ix: &InstructionDescriptor,
+    program_id: &[u8; 32],
+    given: &[(String, GivenKey)],
+    args: &[Vec<u8>],
+    notes: &mut Vec<String>,
+) -> Result<Vec<CallMeta>, String> {
+    for (index, (name, _)) in given.iter().enumerate() {
+        if !ix.accounts.iter().any(|account| account.name == name) {
+            let hint = if ix.typed_groups().iter().any(|group| group.name == name) {
+                ". it is an account group: pass each group with --group"
+            } else {
+                ""
+            };
+            return Err(format!("`{}` has no account `{name}`{hint}", ix.name));
+        }
+        if given[..index].iter().any(|(earlier, _)| earlier == name) {
+            return Err(format!("--account {name} is given twice"));
+        }
+    }
+    let keys =
+        own_keys(ix, program_id, given, args).map_err(|missing| missing_accounts(ix, &missing))?;
+    let resolved: Vec<Option<GivenKey>> = keys.iter().map(|(key, _)| Some(*key)).collect();
+    let mut metas = Vec::with_capacity(keys.len());
+    for (account, (key, derived)) in ix.accounts.iter().zip(&keys) {
+        // A given address goes out as given. When the seeds derive a
+        // different one the caller hears it, since that is usually a
+        // mistake and sometimes the point of the call.
+        if !derived {
+            if let Some(expected) = derive_account(ix, account, program_id, &resolved, args) {
+                if expected != key.key {
+                    notes.push(format!(
+                        "--account {} is {}, and its seeds derive {}",
+                        account.name,
+                        crate::rpc::encode_pubkey(&key.key),
+                        crate::rpc::encode_pubkey(&expected)
+                    ));
+                }
+            }
+        }
+        metas.push(CallMeta {
+            label: account.name.to_string(),
+            key: key.key,
+            writable: account.writable,
+            signer: account.signer || key.signs,
+            derived: *derived,
+        });
+    }
+    Ok(metas)
+}
+
+/// How many groups a field takes, in words.
+fn count_words(min: u16, max: u16) -> String {
+    if min == max {
+        format!("exactly {max}")
+    } else {
+        format!("{min} to {max}")
+    }
+}
+
+/// The accounts of the row's account groups, after its own: each group in
+/// the order given, each account with the flags its group declares. A
+/// count the program would refuse is refused here.
+fn group_accounts(
+    ix: &InstructionDescriptor,
+    given: &[(String, GroupEntry)],
+    metas: &mut Vec<CallMeta>,
+) -> Result<(), String> {
+    let groups = ix.typed_groups();
+    for (field, _) in given {
+        if groups.iter().any(|group| group.name == field) {
+            continue;
+        }
+        let unnamed = ix
+            .remaining_accounts
+            .is_some_and(|remaining| !remaining.groups.is_empty());
+        return Err(if groups.is_empty() && unnamed {
+            format!(
+                "the manifest does not name the accounts of `{}`'s groups: pass them one by one with --remaining",
+                ix.name
+            )
+        } else {
+            format!("`{}` has no account group `{field}`", ix.name)
+        });
+    }
+    for group in groups {
+        let entries: Vec<&GroupEntry> = given
+            .iter()
+            .filter(|(field, _)| field == group.name)
+            .map(|(_, entry)| entry)
+            .collect();
+        let count = entries.len();
+        if count < usize::from(group.min) || count > usize::from(group.max) {
+            return Err(format!(
+                "`{}` takes {} groups of `{}`, got {count}",
+                ix.name,
+                count_words(group.min, group.max),
+                group.name
+            ));
+        }
+        for (at, entry) in entries.iter().enumerate() {
+            let place = format!("--group {}, group {}", group.name, at + 1);
+            for (index, (name, _)) in entry.iter().enumerate() {
+                if !group.accounts.iter().any(|account| account.name == name) {
+                    return Err(format!("{place}: the group has no account `{name}`"));
+                }
+                if entry[..index].iter().any(|(earlier, _)| earlier == name) {
+                    return Err(format!("{place}: `{name}` is given twice"));
+                }
+            }
+            for account in group.accounts {
+                let (_, key) = entry
+                    .iter()
+                    .find(|(name, _)| name == account.name)
+                    .ok_or_else(|| format!("{place}: no `{}`", account.name))?;
+                metas.push(CallMeta {
+                    label: format!("{}[{at}].{}", group.name, account.name),
+                    key: key.key,
+                    writable: account.writable,
+                    signer: account.signer || key.signs,
+                    derived: false,
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The remaining accounts the handler leaves to the caller, after the
+/// groups, bounded by what the groups leave.
+fn remaining_accounts(
+    ix: &InstructionDescriptor,
+    given: &[RemainingKey],
+    metas: &mut Vec<CallMeta>,
+) -> Result<(), String> {
+    let most = match ix.free_remaining() {
+        Some(most) => usize::from(most),
+        None if given.is_empty() => return Ok(()),
+        None if ix.remaining_accounts.is_some() => {
+            return Err(format!(
+                "`{}` has no room for remaining accounts after its account groups",
+                ix.name
+            ));
+        }
+        None => return Err(format!("`{}` takes no remaining accounts", ix.name)),
+    };
+    if given.len() > most {
+        return Err(format!(
+            "`{}` takes at most {most} remaining accounts, got {}",
+            ix.name,
+            given.len()
+        ));
+    }
+    for (at, account) in given.iter().enumerate() {
+        metas.push(CallMeta {
+            label: format!("remaining[{at}]"),
+            key: account.key,
+            writable: account.writable,
+            signer: account.signer,
+            derived: false,
+        });
+    }
+    Ok(())
+}
+
+// ----------------------------------------------------------------------------
+// invoke: read the manifest, print, sign, send
+// ----------------------------------------------------------------------------
+
+/// Read a manifest the way the client generators do: every instruction
+/// row whole, with a constant seed written out as its bytes.
+fn read_manifest(json: &str) -> Result<ProgramManifest, String> {
+    crate::indexed_manifest::ManifestDocument::parse(json)
+        .map(|document| document.client_program())
+        .map_err(|e| format!("manifest: {e}"))
+}
+
+/// Find an instruction by name, or by its tag written as a number. Two
+/// instructions can start with the same byte, and a tag that names both
+/// names neither.
+fn find_instruction(
+    program: &ProgramManifest,
+    needle: &str,
+) -> Result<&'static InstructionDescriptor, String> {
+    if let Some(ix) = program.instructions.iter().find(|ix| ix.name == needle) {
+        return Ok(ix);
+    }
+    if let Ok(tag) = needle.parse::<u8>() {
+        let tagged: Vec<&'static InstructionDescriptor> = program
+            .instructions
+            .iter()
+            .filter(|ix| ix.tag == tag)
+            .collect();
+        match tagged.as_slice() {
+            [ix] => return Ok(ix),
+            [] => {}
+            several => {
+                let names: Vec<&str> = several.iter().map(|ix| ix.name).collect();
+                return Err(format!(
+                    "{} instructions start with tag {tag}: {}. name the one to call",
+                    several.len(),
+                    names.join(", ")
+                ));
+            }
+        }
+    }
+    let names: Vec<&str> = program.instructions.iter().map(|ix| ix.name).collect();
+    Err(format!(
+        "instruction `{needle}` not found in manifest. it has: {}",
+        names.join(", ")
+    ))
+}
+
+/// `tag 9` for a one-byte discriminator, the bytes for a longer one.
+fn discriminator_label(discriminator: &[u8]) -> String {
+    match discriminator {
+        [tag] => format!("tag {tag}"),
+        bytes => format!("discriminator 0x{}", hex(bytes)),
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// The endpoint as it is printed: scheme and host. A provider's key sits
+/// in the path, the query or the user part, and none of those belong in a
+/// terminal log.
+fn endpoint_label(url: &str) -> String {
+    let (scheme, rest) = match url.find("://") {
+        Some(at) => url.split_at(at + 3),
+        None => ("", url),
+    };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = host.rsplit('@').next().unwrap_or(host);
+    format!("{scheme}{host}")
+}
+
+fn print_call(opts: &InvokeOpts, ix: &InstructionDescriptor, call: &BuiltCall, rpc: Option<&str>) {
+    println!("-- hopper manager invoke --");
+    if let Some(rpc) = rpc {
+        println!("rpc           : {}", endpoint_label(rpc));
+    }
+    println!("program id    : {}", opts.program_id);
+    println!(
+        "instruction   : {} ({})",
+        ix.name,
+        discriminator_label(ix.discriminator_bytes())
+    );
+    println!("accounts      : {} metas", call.metas.len());
+    for (i, meta) in call.metas.iter().enumerate() {
+        println!(
+            "  [{}] {:<24} writable={} signer={} {}{}",
+            i,
+            meta.label,
+            meta.writable,
+            meta.signer,
+            crate::rpc::encode_pubkey(&meta.key),
+            if meta.derived { " (derived)" } else { "" }
+        );
+    }
+    println!("instruction data: {} bytes", call.data.len());
+    println!("  hex         : {}", hex(&call.data));
+    if let Some(fee) = opts.priority_fee_micro_lamports {
+        println!("priority-fee  : {} micro-lamports / CU", fee);
+    }
+    if rpc.is_some() {
+        println!("dry-run       : {}", opts.dry_run);
+    }
+    for note in &call.notes {
+        eprintln!("note: {note}");
+    }
+}
+
 fn run_invoke(opts: &InvokeOpts) -> Result<(), String> {
     use solana_client::rpc_client::RpcClient;
     use solana_client::rpc_config::RpcSimulateTransactionConfig;
     use solana_commitment_config::CommitmentConfig;
     use solana_compute_budget_interface::ComputeBudgetInstruction;
     use solana_instruction::{AccountMeta, Instruction};
-    use solana_keypair::read_keypair_file;
     use solana_pubkey::Pubkey;
-    use solana_signer::Signer;
     use solana_transaction::Transaction;
 
-    let rpc_url = opts
-        .rpc
-        .clone()
-        .unwrap_or_else(|| crate::rpc::resolve_rpc_url(None));
+    let program_id = crate::rpc::decode_pubkey(&opts.program_id)
+        .map_err(|_| format!("program id `{}` is not an address", opts.program_id))?;
 
-    // Resolve the manifest: explicit `--manifest` path wins; otherwise
-    // fetch from the program's on-chain PDA.
+    // `--print` with a manifest file touches no network, so the endpoint
+    // is resolved only by what needs it.
+    let resolve_rpc = || {
+        opts.rpc
+            .clone()
+            .unwrap_or_else(|| crate::rpc::resolve_rpc_url(None))
+    };
+
+    // An explicit `--manifest` path wins; otherwise the manifest comes
+    // from the program's legacy PDA.
     let manifest_json = match &opts.manifest_path {
         Some(p) => fs::read_to_string(p).map_err(|e| format!("read {}: {e}", p.display()))?,
-        None => fetch_on_chain_manifest(&rpc_url, &opts.program_id)?,
+        None => fetch_on_chain_manifest(&resolve_rpc(), &opts.program_id)?,
+    };
+    let program = read_manifest(&manifest_json)?;
+    let ix = find_instruction(&program, &opts.instruction)?;
+
+    // The first keypair pays the fee: the first `--signer`, or the Solana
+    // CLI's default keypair when there is none. Printing needs neither.
+    let mut signers = Signers::default();
+    for path in &opts.signers {
+        signers.add_file(path)?;
+    }
+    if signers.pairs.is_empty() && !opts.print {
+        if let Some(path) = default_signer_path() {
+            signers.add_file(&path)?;
+        }
+    }
+
+    let input = read_call_input(opts, &mut signers)?;
+    let call = build_call(ix, &program_id, &input)?;
+    policy_precheck(&program, ix)?;
+
+    let rpc_url = (!opts.print).then(resolve_rpc);
+    print_call(opts, ix, &call, rpc_url.as_deref());
+    let Some(rpc_url) = rpc_url else {
+        return Ok(());
     };
 
-    let ix_desc = find_instruction_in_manifest(&manifest_json, &opts.instruction)?;
+    let payer = signers.pairs.first().ok_or_else(|| {
+        "no --signer supplied and no default keypair at ~/.config/solana/id.json".to_string()
+    })?;
+    let payer_key = payer.pubkey();
+    // Every account that signs needs its keypair before anything is sent.
+    for meta in call.metas.iter().filter(|meta| meta.signer) {
+        if !signers.holds(&meta.key) {
+            return Err(format!(
+                "account `{}` signs, and there is no keypair for {}. pass --signer <keypair.json>, or write the account as @<keypair.json>",
+                meta.label,
+                crate::rpc::encode_pubkey(&meta.key)
+            ));
+        }
+    }
+    // A transaction is signed by exactly the keys its message names.
+    let mut signing: Vec<&Keypair> = Vec::new();
+    for (at, pair) in signers.pairs.iter().enumerate() {
+        let key = pair.pubkey().to_bytes();
+        if at == 0 || call.metas.iter().any(|meta| meta.signer && meta.key == key) {
+            signing.push(pair);
+        } else {
+            eprintln!(
+                "note: the keypair {} signs for no account of this call and is left out. write an account as @<keypair.json> to make it sign",
+                pair.pubkey()
+            );
+        }
+    }
 
-    // Policy-aware pre-submit validation. Cross-references the
-    // instruction's declared `policy_pack` with the manifest's
-    // `policies` array and rejects before submission when a required
-    // account is missing or a readonly slot was passed as writable.
-    policy_precheck(&manifest_json, &ix_desc, &opts.accounts)?;
-
-    let data = build_instruction_data(&ix_desc, &opts.args_raw)?;
-    let account_metas = build_account_metas(&ix_desc, &opts.accounts)?;
-
-    let program_pubkey: Pubkey = opts
-        .program_id
-        .parse()
-        .map_err(|e| format!("program-id is not a valid pubkey: {e}"))?;
-    let meta_list: Vec<AccountMeta> = account_metas
-        .iter()
-        .map(|(_, key, writable, signer)| {
-            let pk: Pubkey = key.parse().unwrap_or_default();
-            if *writable {
-                if *signer {
-                    AccountMeta::new(pk, true)
-                } else {
-                    AccountMeta::new(pk, false)
-                }
-            } else if *signer {
-                AccountMeta::new_readonly(pk, true)
-            } else {
-                AccountMeta::new_readonly(pk, false)
-            }
-        })
-        .collect();
-    let ix = Instruction {
-        program_id: program_pubkey,
-        accounts: meta_list,
-        data: data.clone(),
+    let instruction = Instruction {
+        program_id: Pubkey::new_from_array(program_id),
+        accounts: call
+            .metas
+            .iter()
+            .map(|meta| AccountMeta {
+                pubkey: Pubkey::new_from_array(meta.key),
+                is_signer: meta.signer,
+                is_writable: meta.writable,
+            })
+            .collect(),
+        data: call.data,
     };
 
-    // Print the tx shape up front. If --dry-run, stop here.
-    println!("-- hopper manager invoke --");
-    println!("rpc           : {}", rpc_url);
-    println!("program id    : {}", opts.program_id);
-    println!("instruction   : {} (tag {})", ix_desc.name, ix_desc.tag);
-    println!("accounts      : {} metas", account_metas.len());
-    for (i, (name, key, writ, sign)) in account_metas.iter().enumerate() {
-        println!(
-            "  [{}] {:<24} writable={} signer={} {}",
-            i, name, writ, sign, key
-        );
-    }
-    println!("instruction data: {} bytes", data.len());
-    if let Some(fee) = opts.priority_fee_micro_lamports {
-        println!("priority-fee  : {} micro-lamports / CU", fee);
-    }
-    println!("dry-run       : {}", opts.dry_run);
-
-    // Load the fee-payer keypair (doubles as the sole signer unless
-    // the instruction declared additional signers that the payer
-    // does not own, in which case submission returns an error from
-    // solana-sdk's Transaction::sign).
-    let signer_path = opts
-        .signer
-        .clone()
-        .or_else(default_signer_path)
-        .ok_or_else(|| {
-            "no --signer supplied and no default keypair at ~/.config/solana/id.json".to_string()
-        })?;
-    let payer = read_keypair_file(&signer_path)
-        .map_err(|e| format!("read signer {}: {e}", signer_path.display()))?;
-
-    // Build the transaction. Priority fee goes in as a ComputeBudget
-    // prefix instruction when requested.
+    // Priority fee goes in as a ComputeBudget prefix instruction when
+    // requested.
     let mut instructions: Vec<Instruction> = Vec::with_capacity(2);
     if let Some(fee) = opts.priority_fee_micro_lamports {
         instructions.push(ComputeBudgetInstruction::set_compute_unit_price(fee));
     }
-    instructions.push(ix);
+    instructions.push(instruction);
 
-    let rpc = RpcClient::new_with_commitment(rpc_url.clone(), CommitmentConfig::confirmed());
+    let rpc = RpcClient::new_with_commitment(rpc_url, CommitmentConfig::confirmed());
     let recent = rpc
         .get_latest_blockhash()
         .map_err(|e| format!("get_latest_blockhash: {e}"))?;
-    let mut tx = Transaction::new_with_payer(&instructions, Some(&payer.pubkey()));
-    tx.sign(&[&payer], recent);
+    let mut tx = Transaction::new_with_payer(&instructions, Some(&payer_key));
+    tx.try_sign(&signing, recent)
+        .map_err(|e| format!("sign: {e}"))?;
     super::transaction_limits::ensure_legacy_transaction_size(&tx, "hopper manager invoke")?;
 
     if opts.dry_run {
@@ -312,47 +1190,81 @@ pub fn try_fetch_manifest(rpc_url: &str, program_id: &str) -> Result<String, Str
     fetch_on_chain_manifest(rpc_url, program_id)
 }
 
-/// Look up an instruction by discriminator byte in a program's
-/// manifest JSON. Returns a human-readable one-liner describing the
-/// instruction, or `None` when no match is found. Exposed for
-/// `hopper tx explain`.
-pub fn lookup_instruction_by_tag(manifest_json: &str, tag: u8) -> Option<String> {
+/// The discriminator a manifest's instruction row declares: its
+/// `discriminatorBytes`, or its one-byte tag in a manifest written before
+/// that key.
+fn row_discriminator(ix: &serde_json::Value) -> Option<Vec<u8>> {
+    for key in ["discriminatorBytes", "discriminator_bytes"] {
+        let Some(bytes) = ix.get(key).and_then(|v| v.as_array()) else {
+            continue;
+        };
+        let bytes: Option<Vec<u8>> = bytes
+            .iter()
+            .map(|byte| byte.as_u64().and_then(|byte| u8::try_from(byte).ok()))
+            .collect();
+        match bytes {
+            Some(bytes) if !bytes.is_empty() => return Some(bytes),
+            _ => {}
+        }
+    }
+    let tag = ix.get("tag").and_then(|v| v.as_u64())?;
+    u8::try_from(tag).ok().map(|tag| vec![tag])
+}
+
+/// Look up the instruction a transaction's data calls in a program's
+/// manifest JSON: the row whose discriminator the data starts with, and
+/// the longest one when two rows share a first byte. Returns a
+/// human-readable one-liner describing the instruction, or `None` when no
+/// row matches. Exposed for `hopper tx explain`.
+pub fn lookup_instruction_by_data(manifest_json: &str, data: &[u8]) -> Option<String> {
     let value: serde_json::Value = serde_json::from_str(manifest_json).ok()?;
     let ixs = value.get("instructions")?.as_array()?;
+    let mut matched: Option<(&serde_json::Value, Vec<u8>)> = None;
     for ix in ixs {
-        let t = ix.get("tag").and_then(|v| v.as_u64())? as u8;
-        if t != tag {
+        let Some(discriminator) = row_discriminator(ix) else {
+            continue;
+        };
+        if !data.starts_with(&discriminator) {
             continue;
         }
-        let name = ix.get("name").and_then(|v| v.as_str()).unwrap_or("?");
-        let args: Vec<String> = ix
-            .get("args")
-            .and_then(|v| v.as_array())
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|a| {
-                        let n = a.get("name").and_then(|v| v.as_str())?;
-                        let s = a.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
-                        Some(format!("{}: {}B", n, s))
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        let policy = ix.get("policy_pack").and_then(|v| v.as_str()).unwrap_or("");
-        let rcpt = ix
-            .get("receipt_expected")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false);
-        return Some(format!(
-            "{} (tag {}) args=[{}] policy={} receipt={}",
-            name,
-            tag,
-            args.join(", "),
-            if policy.is_empty() { "-" } else { policy },
-            rcpt
-        ));
+        if matched
+            .as_ref()
+            .is_none_or(|(_, held)| discriminator.len() > held.len())
+        {
+            matched = Some((ix, discriminator));
+        }
     }
-    None
+    let (ix, discriminator) = matched?;
+    let name = ix.get("name").and_then(|v| v.as_str()).unwrap_or("?");
+    let args: Vec<String> = ix
+        .get("args")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|a| {
+                    let n = a.get("name").and_then(|v| v.as_str())?;
+                    let s = a.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
+                    Some(format!("{}: {}B", n, s))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let policy = ["policyPack", "policy_pack"]
+        .iter()
+        .find_map(|key| ix.get(*key).and_then(|v| v.as_str()))
+        .unwrap_or("");
+    let rcpt = ["receiptExpected", "receipt_expected"]
+        .iter()
+        .find_map(|key| ix.get(*key).and_then(|v| v.as_bool()))
+        .unwrap_or(false);
+    Some(format!(
+        "{} ({}) args=[{}] policy={} receipt={}",
+        name,
+        discriminator_label(&discriminator),
+        args.join(", "),
+        if policy.is_empty() { "-" } else { policy },
+        rcpt
+    ))
 }
 
 /// Fetch a program's application-provisioned legacy `MANIFEST_SEED` PDA and
@@ -394,77 +1306,36 @@ fn default_signer_path() -> Option<PathBuf> {
     }
 }
 
-/// Cross-check the supplied accounts against the manifest's policy
-/// declaration for this instruction. Surfaces three classes of
-/// error before the transaction ever leaves the client:
+/// Cross-check the instruction against the policy pack its row names,
+/// before the transaction leaves the client. An instruction that names no
+/// pack, which is every instruction the program macro writes today, has
+/// nothing to check.
 ///
-/// 1. An account the manifest marks `writable=true` was supplied
-///    without writable permission by the caller (unsupported today
-///    because account metas are derived from manifest flags; kept
-///    here as a guard for future manual-meta overrides).
-/// 2. An account the manifest marks `signer=true` is not a signer
-///    account on the caller side. Surfaces the same error
-///    `read_keypair_file` would raise later, but with a pointer at
-///    the exact field name, which saves a round-trip to the RPC.
-/// 3. A declared requirement in the instruction's `policy_pack`
-///    names an account that is not present in the supplied set.
-fn policy_precheck(
-    manifest_json: &str,
-    ix: &InstructionDescriptor,
-    supplied: &[(String, String)],
-) -> Result<(), String> {
-    // Every declared account must have a matching --account.
-    for declared in &ix.accounts {
-        if !supplied.iter().any(|(n, _)| n == &declared.name) {
-            return Err(format!(
-                "policy precheck: instruction `{}` requires account `{}` (writable={}, signer={}). pass it with --account {}=<pubkey>",
-                ix.name, declared.name, declared.writable, declared.signer, declared.name
-            ));
-        }
-    }
-
-    // Look up the policy pack for this instruction and cross-check
-    // its declared requirements. A requirement is a named capability
-    // the policy depends on (for example "WritableAuthority"); the
-    // manifest records them as free-form strings so a new policy can
-    // be added without a schema migration.
-    if ix.policy_pack.is_empty() {
+/// 1. A pack the manifest's `policies` do not declare is a manifest that
+///    contradicts itself, and it is refused.
+/// 2. A pack that requires `WritableAuthority` needs an account the row
+///    declares both writable and a signer.
+/// 3. A pack that requires `ReadOnlyProgramId` is noted when the row has
+///    no read-only program account, and goes on.
+///
+/// Requirement names are free-form strings, so a new policy needs no
+/// schema change. One this command has no check for is left alone.
+fn policy_precheck(program: &ProgramManifest, ix: &InstructionDescriptor) -> Result<(), String> {
+    if ix.policy_pack.is_empty() || program.policies.is_empty() {
         return Ok(());
     }
-    let value: serde_json::Value = match serde_json::from_str(manifest_json) {
-        Ok(v) => v,
-        Err(_) => return Ok(()), // manifest already parsed elsewhere; skip belt-and-suspenders
-    };
-    let policies = match value.get("policies").and_then(|v| v.as_array()) {
-        Some(p) => p,
-        None => return Ok(()),
-    };
-    let policy = policies
+    let Some(policy) = program
+        .policies
         .iter()
-        .find(|p| p.get("name").and_then(|v| v.as_str()) == Some(ix.policy_pack.as_str()));
-    let Some(policy) = policy else {
-        // Instruction references a policy that the manifest does not
-        // declare. That is a manifest-consistency bug worth surfacing
-        // so the program author catches it before deploy.
+        .find(|policy| policy.name == ix.policy_pack)
+    else {
         return Err(format!(
             "policy precheck: instruction `{}` references policy `{}` but the manifest has no such policy declared",
             ix.name, ix.policy_pack
         ));
     };
-    let requirements = policy
-        .get("requirements")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|v| v.as_str().map(String::from))
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
-    // Requirement names are conventional. The baseline three we
-    // match against here cover the lion's share of real programs;
-    // anything else becomes a warning on the output.
-    for req in &requirements {
-        match req.as_str() {
+    for requirement in policy.requirements {
+        match *requirement {
             "WritableAuthority" => {
                 let has_writable_authority = ix.accounts.iter().any(|a| a.signer && a.writable);
                 if !has_writable_authority {
@@ -480,21 +1351,16 @@ fn policy_precheck(
                     .iter()
                     .any(|a| !a.writable && !a.signer && a.name.contains("program"));
                 if !has_readonly_pid {
-                    // Soft warning: most programs imply a program id
-                    // through the `program_id` field on `Instruction`
-                    // rather than a separate account. No error.
+                    // Most programs imply a program id through the
+                    // `program_id` field on `Instruction` and not a
+                    // separate account. No error.
                     eprintln!(
                         "policy precheck: policy `{}` wants a read-only `program_id` account; not seen. assuming implicit.",
                         ix.policy_pack
                     );
                 }
             }
-            other => {
-                eprintln!(
-                    "policy precheck: unrecognized requirement `{}` on policy `{}`. honoured as informational.",
-                    other, ix.policy_pack
-                );
-            }
+            _ => {}
         }
     }
     Ok(())
@@ -503,23 +1369,52 @@ fn policy_precheck(
 fn print_invoke_usage() {
     eprintln!("Usage: hopper manager invoke <program-id> <instruction> [options]");
     eprintln!();
-    eprintln!("Build and submit a transaction against a deployed Hopper program.");
-    eprintln!("A supplied or application-provisioned legacy manifest drives account ordering and arg layout.");
+    eprintln!("Build one instruction from a program's manifest and send it.");
+    eprintln!("The manifest gives the discriminator, how each argument is encoded,");
+    eprintln!("the order and flags of the accounts, and the seeds of the accounts");
+    eprintln!("this command derives when they are left out.");
     eprintln!();
     eprintln!("Options:");
-    eprintln!("  --manifest <path>      Load the manifest from a local json file");
-    eprintln!("                         instead of the legacy MANIFEST_SEED PDA");
-    eprintln!("  --account name=pubkey  Supply one account meta (repeatable)");
-    eprintln!("  --arg name=value       Supply one instruction arg (repeatable)");
-    eprintln!("  --signer <path>        Keypair json for fee payer + signers");
-    eprintln!("  --rpc <url>            RPC endpoint (default: from `hopper config`)");
-    eprintln!("  --dry-run              Print the constructed tx without submitting");
-    eprintln!("  --priority-fee <u>     Priority fee in micro-lamports per CU");
+    eprintln!("  --manifest <path>        Read the manifest from a file instead of the");
+    eprintln!("                           legacy MANIFEST_SEED PDA");
+    eprintln!("  --account name=<address> One of the instruction's own accounts");
+    eprintln!("                           (repeatable)");
+    eprintln!("  --group field=a:<address>,b:<address>");
+    eprintln!("                           One group of an account-group field. Repeat");
+    eprintln!("                           it once for each group, in order.");
+    eprintln!("  --remaining <address>[:w|:s|:ws]");
+    eprintln!("                           One remaining account, in order. `w` passes");
+    eprintln!("                           it writable, `s` as a signer.");
+    eprintln!("  --arg name=value         One argument, read by its type: 42, -7, 0x2a,");
+    eprintln!("                           true, an address, text for a string, a,b,c for");
+    eprintln!("                           a vector, none for an option that is not set.");
+    eprintln!("                           Bytes are hex:.., base58:.., base64:.. or");
+    eprintln!("                           utf8:.. (repeatable)");
+    eprintln!("  --signer <path>          A keypair that signs (repeatable). The first");
+    eprintln!("                           one pays the fee.");
+    eprintln!("  --rpc <url>              RPC endpoint (default: from `hopper config`)");
+    eprintln!("  --print                  Print the instruction and stop: no RPC call");
+    eprintln!("                           and no keypair");
+    eprintln!("  --dry-run                Simulate the transaction and print its logs");
+    eprintln!("  --priority-fee <u>       Priority fee in micro-lamports per CU");
+    eprintln!();
+    eprintln!("An address written @<keypair.json> is that keypair's address, and the");
+    eprintln!("keypair signs.");
 }
 
 // ----------------------------------------------------------------------------
 // crank
 // ----------------------------------------------------------------------------
+
+/// The instructions a program marks as cranks: the ones whose
+/// `capabilities` contain `"Crank"`.
+fn cranks(program: &ProgramManifest) -> Vec<&'static InstructionDescriptor> {
+    program
+        .instructions
+        .iter()
+        .filter(|ix| ix.capabilities.contains(&"Crank"))
+        .collect()
+}
 
 fn cmd_crank_list(args: &[String]) {
     let manifest_path = args.first().map(PathBuf::from).unwrap_or_else(|| {
@@ -530,10 +1425,11 @@ fn cmd_crank_list(args: &[String]) {
         eprintln!("read {}: {e}", manifest_path.display());
         process::exit(1);
     });
-    let cranks = find_cranks_in_manifest(&text).unwrap_or_else(|e| {
+    let program = read_manifest(&text).unwrap_or_else(|e| {
         eprintln!("parse manifest: {e}");
         process::exit(1);
     });
+    let cranks = cranks(&program);
     if cranks.is_empty() {
         println!("no crank-tagged instructions found.");
         println!(
@@ -633,18 +1529,19 @@ fn cmd_crank_run(args: &[String]) {
         }
     };
 
-    let cranks = find_cranks_in_manifest(&manifest_json).unwrap_or_else(|e| {
+    let program = read_manifest(&manifest_json).unwrap_or_else(|e| {
         eprintln!("parse manifest: {e}");
         process::exit(1);
     });
+    let cranks = cranks(&program);
     if cranks.is_empty() {
         println!("no cranks to run. tag an instruction with \"Crank\" in its `capabilities` array to make it invokable from this loop.");
         return;
     }
-    let targets: Vec<CrankEntry> = cranks
+    let targets: Vec<&'static InstructionDescriptor> = cranks
         .into_iter()
         .filter(|c| match &filter {
-            Some(f) => c.name.contains(f),
+            Some(f) => c.name.contains(f.as_str()),
             None => true,
         })
         .collect();
@@ -654,13 +1551,13 @@ fn cmd_crank_run(args: &[String]) {
     }
 
     println!("-- hopper manager crank run --");
-    println!("rpc        : {rpc_url}");
+    println!("rpc        : {}", endpoint_label(&rpc_url));
     println!("interval   : {}s", interval.as_secs());
     println!(
         "cranks     : {}",
         targets
             .iter()
-            .map(|c| c.name.as_str())
+            .map(|c| c.name)
             .collect::<Vec<_>>()
             .join(", ")
     );
@@ -670,20 +1567,20 @@ fn cmd_crank_run(args: &[String]) {
 
     let start = Instant::now();
     let mut tick_index: u64 = 0;
-    let mut failures: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
+    let mut failures: std::collections::HashMap<&'static str, u32> =
+        std::collections::HashMap::new();
 
     loop {
         tick_index += 1;
         let tick_elapsed = start.elapsed().as_secs();
         for c in &targets {
-            let fail_count = *failures.get(&c.name).unwrap_or(&0);
+            let fail_count = *failures.get(c.name).unwrap_or(&0);
             if fail_count >= max_failures {
                 // Crank has exhausted its budget; skip silently.
                 continue;
             }
             let label = format!("tick#{tick_index} +{tick_elapsed}s {}", c.name);
             let outcome = crank_tick(
-                &label,
                 &rpc_url,
                 program_id.as_deref(),
                 &manifest_json,
@@ -693,9 +1590,6 @@ fn cmd_crank_run(args: &[String]) {
                 dry_run,
             );
             match outcome {
-                Ok(CrankOutcome::Skipped(reason)) => {
-                    println!("  [skip] {label}: {reason}");
-                }
                 Ok(CrankOutcome::DryRun(units)) => {
                     println!(
                         "  [sim ] {label}: would submit (CU budget {})",
@@ -703,12 +1597,12 @@ fn cmd_crank_run(args: &[String]) {
                     );
                 }
                 Ok(CrankOutcome::Submitted(sig)) => {
-                    failures.insert(c.name.clone(), 0);
+                    failures.insert(c.name, 0);
                     println!("  [ok  ] {label}: {sig}");
                 }
                 Err(e) => {
                     let next = fail_count + 1;
-                    failures.insert(c.name.clone(), next);
+                    failures.insert(c.name, next);
                     println!("  [fail] {label}: {e} (failure {}/{})", next, max_failures);
                 }
             }
@@ -723,36 +1617,29 @@ fn cmd_crank_run(args: &[String]) {
 }
 
 enum CrankOutcome {
-    #[allow(dead_code)]
-    Skipped(String),
     DryRun(Option<u64>),
     Submitted(String),
 }
 
-/// Execute a single crank tick. Handles account resolution, policy
-/// precheck, optional simulate-first, and the real `sendAndConfirm`.
-/// Returns a structured `CrankOutcome` so the driver can update its
-/// failure tallies and log cleanly.
-#[allow(clippy::too_many_arguments)]
+/// Execute a single crank tick. Handles account resolution, optional
+/// simulate-first, and the real `sendAndConfirm`. Returns a structured
+/// `CrankOutcome` so the driver can update its failure tallies and log
+/// cleanly.
 fn crank_tick(
-    label: &str,
     rpc_url: &str,
     program_id_cli: Option<&str>,
     manifest_json: &str,
-    crank: &CrankEntry,
+    crank: &InstructionDescriptor,
     signer_path: Option<&Path>,
     priority_fee: Option<u64>,
     dry_run: bool,
 ) -> Result<CrankOutcome, String> {
-    let _ = label;
     use solana_client::rpc_client::RpcClient;
     use solana_client::rpc_config::RpcSimulateTransactionConfig;
     use solana_commitment_config::CommitmentConfig;
     use solana_compute_budget_interface::ComputeBudgetInstruction;
     use solana_instruction::{AccountMeta, Instruction};
-    use solana_keypair::read_keypair_file;
     use solana_pubkey::Pubkey;
-    use solana_signer::Signer;
     use solana_transaction::Transaction;
 
     let program_id_str = program_id_cli
@@ -766,16 +1653,6 @@ fn crank_tick(
         .parse()
         .map_err(|e| format!("program id parse: {e}"))?;
 
-    // Full instruction descriptor for this crank. Gives us the
-    // account list and arg layout.
-    let ix_desc = find_instruction_in_manifest(manifest_json, &crank.name)?;
-
-    // Resolve accounts. A crank may declare `auto_accounts` in the
-    // manifest (PDAs derived from fixed seeds) or rely on the caller
-    // to pre-populate them; we walk each declared account and look
-    // for a `seeds_hint` entry, falling back to the signer's pubkey
-    // for accounts named `payer` or `authority`. Everything else is
-    // a hard error so the loop does not submit a malformed tx.
     let signer_path_resolved: PathBuf = signer_path
         .map(PathBuf::from)
         .or_else(default_signer_path)
@@ -785,37 +1662,9 @@ fn crank_tick(
     let payer = read_keypair_file(&signer_path_resolved)
         .map_err(|e| format!("read signer {}: {e}", signer_path_resolved.display()))?;
 
-    let mut meta_list: Vec<AccountMeta> = Vec::with_capacity(ix_desc.accounts.len());
-    for declared in &ix_desc.accounts {
-        let resolved = resolve_crank_account(
-            &declared.name,
-            manifest_json,
-            &program_pubkey,
-            &payer.pubkey(),
-        )
-        .ok_or_else(|| {
-            format!(
-                "crank `{}` could not auto-resolve account `{}`. add a `seeds_hint` entry to the manifest or name the field `payer` / `authority`.",
-                crank.name, declared.name
-            )
-        })?;
-        if declared.writable {
-            if declared.signer {
-                meta_list.push(AccountMeta::new(resolved, true));
-            } else {
-                meta_list.push(AccountMeta::new(resolved, false));
-            }
-        } else if declared.signer {
-            meta_list.push(AccountMeta::new_readonly(resolved, true));
-        } else {
-            meta_list.push(AccountMeta::new_readonly(resolved, false));
-        }
-    }
-
     // Cranks are invoked with zero user-supplied args; every declared
     // arg must be zero-length or the crank is not autonomous.
-    let data: Vec<u8> = vec![crank.tag];
-    for arg in &ix_desc.args {
+    for arg in crank.args {
         if arg.size != 0 {
             return Err(format!(
                 "crank `{}` declares arg `{}` of {} bytes; autonomous cranks cannot take args. use `hopper manager invoke` for arg-bearing instructions.",
@@ -824,10 +1673,55 @@ fn crank_tick(
         }
     }
 
+    // Resolve accounts. An account named `payer`, `fee_payer` or
+    // `authority` is the signer, and one with a `seeds_hint` entry in
+    // the manifest is derived from that. What is left is derived from
+    // the seeds its own manifest row gives. Anything still missing is a
+    // hard error so the loop does not submit a malformed tx.
+    let mut given: Vec<(String, GivenKey)> = Vec::new();
+    for declared in crank.accounts {
+        if let Some(key) = resolve_crank_account(
+            declared.name,
+            manifest_json,
+            &program_pubkey,
+            &payer.pubkey(),
+        ) {
+            given.push((
+                declared.name.to_string(),
+                GivenKey {
+                    key: key.to_bytes(),
+                    signs: false,
+                },
+            ));
+        }
+    }
+    let keys = own_keys(crank, &program_pubkey.to_bytes(), &given, &[]).map_err(|missing| {
+        format!(
+            "crank `{}` could not auto-resolve account `{}`. add a `seeds_hint` entry to the manifest or name the field `payer` / `authority`.",
+            crank.name,
+            missing.join("`, `")
+        )
+    })?;
+    let mut meta_list: Vec<AccountMeta> = Vec::with_capacity(keys.len());
+    for (declared, (key, _)) in crank.accounts.iter().zip(&keys) {
+        // The loop signs with one keypair.
+        if declared.signer && key.key != payer.pubkey().to_bytes() {
+            return Err(format!(
+                "crank `{}` needs `{}` to sign, and the loop signs with one keypair. use `hopper manager invoke` with --signer for it.",
+                crank.name, declared.name
+            ));
+        }
+        meta_list.push(AccountMeta {
+            pubkey: Pubkey::new_from_array(key.key),
+            is_signer: declared.signer,
+            is_writable: declared.writable,
+        });
+    }
+
     let ix = Instruction {
         program_id: program_pubkey,
         accounts: meta_list,
-        data,
+        data: crank.discriminator_bytes().to_vec(),
     };
     let mut instructions: Vec<Instruction> = Vec::with_capacity(2);
     if let Some(fee) = priority_fee {
@@ -840,7 +1734,8 @@ fn crank_tick(
         .get_latest_blockhash()
         .map_err(|e| format!("get_latest_blockhash: {e}"))?;
     let mut tx = Transaction::new_with_payer(&instructions, Some(&payer.pubkey()));
-    tx.sign(&[&payer], recent);
+    tx.try_sign(&[&payer], recent)
+        .map_err(|e| format!("sign: {e}"))?;
     super::transaction_limits::ensure_legacy_transaction_size(&tx, "hopper manager crank")?;
 
     if dry_run {
@@ -889,10 +1784,10 @@ fn program_id_from_manifest(manifest_json: &str) -> Option<String> {
 ///    (strings that either start with `b"..."` for UTF-8 literals or
 ///    are raw base58 pubkeys); in that case we derive the PDA and
 ///    return the result.
-/// 4. Otherwise, `None`.
+/// 4. Otherwise, `None`, and the caller tries the seeds the account's
+///    own manifest row gives.
 ///
-/// Real crank bots in production are expected to either embed
-/// `seeds_hint` entries for their PDAs or drop to
+/// A crank with an account none of these reach drops to
 /// `hopper manager invoke` with explicit `--account` flags.
 fn resolve_crank_account(
     name: &str,
@@ -944,300 +1839,6 @@ fn print_crank_usage() {
     eprintln!("`capabilities` array in the manifest.");
 }
 
-// ----------------------------------------------------------------------------
-// manifest parsing helpers
-//
-// Low-dependency JSON walkers that read only what the subcommands
-// need. Swapping these for a typed deserialize against
-// `hopper_schema::ProgramManifest` is a follow-up cleanup; the
-// minimal shape here keeps the command readable without
-// dragging a big serde-derive chain into this file.
-// ----------------------------------------------------------------------------
-
-struct InstructionDescriptor {
-    name: String,
-    tag: u8,
-    accounts: Vec<InstrAccountEntry>,
-    args: Vec<InstrArgEntry>,
-    #[allow(dead_code)]
-    policy_pack: String,
-    #[allow(dead_code)]
-    receipt_expected: bool,
-}
-
-struct InstrAccountEntry {
-    name: String,
-    writable: bool,
-    signer: bool,
-}
-
-struct InstrArgEntry {
-    name: String,
-    size: u16,
-}
-
-struct CrankEntry {
-    name: String,
-    tag: u8,
-    policy_pack: String,
-    receipt_expected: bool,
-}
-
-fn find_instruction_in_manifest(
-    manifest_json: &str,
-    instruction_name: &str,
-) -> Result<InstructionDescriptor, String> {
-    let value: serde_json::Value = serde_json::from_str(manifest_json)
-        .map_err(|e| format!("manifest is not valid json: {e}"))?;
-    let ixs = value
-        .get("instructions")
-        .and_then(|v| v.as_array())
-        .ok_or("manifest has no `instructions` array")?;
-    for ix in ixs {
-        let name = ix.get("name").and_then(|v| v.as_str()).unwrap_or_default();
-        if name == instruction_name || tag_matches(ix, instruction_name) {
-            return parse_instruction(ix);
-        }
-    }
-    Err(format!(
-        "instruction `{instruction_name}` not found in manifest"
-    ))
-}
-
-fn tag_matches(ix: &serde_json::Value, needle: &str) -> bool {
-    let Some(tag) = ix.get("tag").and_then(|v| v.as_u64()) else {
-        return false;
-    };
-    needle.parse::<u64>().map(|n| n == tag).unwrap_or(false)
-}
-
-fn parse_instruction(ix: &serde_json::Value) -> Result<InstructionDescriptor, String> {
-    let name = ix
-        .get("name")
-        .and_then(|v| v.as_str())
-        .unwrap_or("?")
-        .to_string();
-    let tag = ix
-        .get("tag")
-        .and_then(|v| v.as_u64())
-        .map(|n| n as u8)
-        .unwrap_or(0);
-    let mut accounts = Vec::new();
-    if let Some(arr) = ix.get("accounts").and_then(|v| v.as_array()) {
-        for a in arr {
-            accounts.push(InstrAccountEntry {
-                name: a
-                    .get("name")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("?")
-                    .to_string(),
-                writable: a.get("writable").and_then(|v| v.as_bool()).unwrap_or(false),
-                signer: a.get("signer").and_then(|v| v.as_bool()).unwrap_or(false),
-            });
-        }
-    }
-    let mut args = Vec::new();
-    if let Some(arr) = ix.get("args").and_then(|v| v.as_array()) {
-        for a in arr {
-            args.push(InstrArgEntry {
-                name: a
-                    .get("name")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("?")
-                    .to_string(),
-                size: a.get("size").and_then(|v| v.as_u64()).unwrap_or(0) as u16,
-            });
-        }
-    }
-    let policy_pack = ix
-        .get("policy_pack")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
-    let receipt_expected = ix
-        .get("receipt_expected")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false);
-    Ok(InstructionDescriptor {
-        name,
-        tag,
-        accounts,
-        args,
-        policy_pack,
-        receipt_expected,
-    })
-}
-
-fn find_cranks_in_manifest(manifest_json: &str) -> Result<Vec<CrankEntry>, String> {
-    let value: serde_json::Value = serde_json::from_str(manifest_json)
-        .map_err(|e| format!("manifest is not valid json: {e}"))?;
-    let ixs = value
-        .get("instructions")
-        .and_then(|v| v.as_array())
-        .ok_or("manifest has no `instructions` array")?;
-    let mut out = Vec::new();
-    for ix in ixs {
-        let caps = ix
-            .get("capabilities")
-            .and_then(|v| v.as_array())
-            .map(|a| {
-                a.iter()
-                    .filter_map(|v| v.as_str().map(String::from))
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_default();
-        if !caps.iter().any(|c| c == "Crank") {
-            continue;
-        }
-        let desc = parse_instruction(ix)?;
-        out.push(CrankEntry {
-            name: desc.name,
-            tag: desc.tag,
-            policy_pack: desc.policy_pack,
-            receipt_expected: desc.receipt_expected,
-        });
-    }
-    Ok(out)
-}
-
-// ----------------------------------------------------------------------------
-// arg + account wiring
-// ----------------------------------------------------------------------------
-
-fn build_instruction_data(
-    ix: &InstructionDescriptor,
-    supplied: &[(String, String)],
-) -> Result<Vec<u8>, String> {
-    // Leading discriminator byte mirrors the on-chain dispatch.
-    let mut out = Vec::with_capacity(1 + ix.args.iter().map(|a| a.size as usize).sum::<usize>());
-    out.push(ix.tag);
-    for declared in &ix.args {
-        let raw = supplied
-            .iter()
-            .find(|(n, _)| n == &declared.name)
-            .map(|(_, v)| v.clone())
-            .ok_or_else(|| format!("missing --arg {}", declared.name))?;
-        let bytes = encode_arg_value(&raw, declared.size)?;
-        if bytes.len() != declared.size as usize {
-            return Err(format!(
-                "arg `{}` expected {} bytes, produced {}",
-                declared.name,
-                declared.size,
-                bytes.len()
-            ));
-        }
-        out.extend_from_slice(&bytes);
-    }
-    // Warn about unused supplied args so typos do not silently no-op.
-    for (n, _) in supplied {
-        if !ix.args.iter().any(|a| &a.name == n) {
-            return Err(format!(
-                "supplied --arg {} has no matching declaration in the manifest",
-                n
-            ));
-        }
-    }
-    Ok(out)
-}
-
-fn build_account_metas(
-    ix: &InstructionDescriptor,
-    supplied: &[(String, String)],
-) -> Result<Vec<(String, String, bool, bool)>, String> {
-    let mut out: Vec<(String, String, bool, bool)> = Vec::with_capacity(ix.accounts.len());
-    for declared in &ix.accounts {
-        let pubkey = supplied
-            .iter()
-            .find(|(n, _)| n == &declared.name)
-            .map(|(_, v)| v.clone())
-            .ok_or_else(|| format!("missing --account {}", declared.name))?;
-        // Light validation of base58 shape without pulling a full
-        // Pubkey type in; a proper check runs inside the signer path.
-        if pubkey.len() < 32 || pubkey.len() > 44 {
-            return Err(format!(
-                "--account {} value is not a base58 pubkey: `{}`",
-                declared.name, pubkey
-            ));
-        }
-        out.push((
-            declared.name.clone(),
-            pubkey,
-            declared.writable,
-            declared.signer,
-        ));
-    }
-    for (n, _) in supplied {
-        if !ix.accounts.iter().any(|a| &a.name == n) {
-            return Err(format!(
-                "supplied --account {} has no matching declaration in the manifest",
-                n
-            ));
-        }
-    }
-    Ok(out)
-}
-
-/// Encode a single instruction arg value from its CLI string form into
-/// its `size`-byte packed form. Accepted shapes:
-///
-/// - `hex:0a1b2c` - hex bytes
-/// - `base58:Abc...` - base58 bytes
-/// - `u64:12345`, `u32:123`, `u16:55`, `u8:3`, `i64:-1` - little-endian
-///   integer encoding matched to declared size
-/// - `bool:true` / `bool:false`
-/// - Bare base-10 integer when `size` is 1, 2, 4, 8, or 16
-fn encode_arg_value(raw: &str, size: u16) -> Result<Vec<u8>, String> {
-    if let Some(rest) = raw.strip_prefix("hex:") {
-        return decode_hex(rest);
-    }
-    if let Some(rest) = raw.strip_prefix("base58:") {
-        return bs58::decode(rest)
-            .into_vec()
-            .map_err(|e| format!("invalid base58: {e}"));
-    }
-    if let Some(rest) = raw.strip_prefix("bool:") {
-        let b: bool = rest.parse().map_err(|_| format!("not a bool: {rest}"))?;
-        return Ok(vec![b as u8]);
-    }
-    for (prefix, width) in [
-        ("u8:", 1),
-        ("u16:", 2),
-        ("u32:", 4),
-        ("u64:", 8),
-        ("u128:", 16),
-    ] {
-        if let Some(rest) = raw.strip_prefix(prefix) {
-            let n: u128 = rest.parse().map_err(|e| format!("parse {prefix}: {e}"))?;
-            return Ok(n.to_le_bytes()[..width].to_vec());
-        }
-    }
-    for (prefix, width) in [
-        ("i8:", 1),
-        ("i16:", 2),
-        ("i32:", 4),
-        ("i64:", 8),
-        ("i128:", 16),
-    ] {
-        if let Some(rest) = raw.strip_prefix(prefix) {
-            let n: i128 = rest.parse().map_err(|e| format!("parse {prefix}: {e}"))?;
-            return Ok(n.to_le_bytes()[..width].to_vec());
-        }
-    }
-    // Bare integer: use declared size as the width.
-    if let Ok(n) = raw.parse::<u128>() {
-        return match size {
-            1 | 2 | 4 | 8 | 16 => Ok(n.to_le_bytes()[..size as usize].to_vec()),
-            other => Err(format!(
-                "bare integer arg cannot fit in declared size {other}; use an explicit prefix"
-            )),
-        };
-    }
-    Err(format!(
-        "cannot encode `{}`: supply hex:..., base58:..., u64:N, i32:N, or bool:true/false",
-        raw
-    ))
-}
-
 fn decode_hex(s: &str) -> Result<Vec<u8>, String> {
     if !s.len().is_multiple_of(2) {
         return Err("hex string must have even length".into());
@@ -1261,5 +1862,684 @@ fn from_hex(b: u8) -> Result<u8, String> {
     }
 }
 
-#[allow(dead_code)]
-fn _pin_path(_p: &Path) {}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A program with every shape `invoke` reads: a discriminator of
+    /// three bytes, a second instruction that shares its first byte, every
+    /// argument encoding, accounts derived from a literal, an account and
+    /// an argument, an account derived from a derived account, a seed the
+    /// manifest cannot give, an account group and room after it.
+    const PRESS: &str = r#"{
+      "name": "press", "version": "0.1.0", "layouts": [],
+      "instructions": [
+        {
+          "name": "pay", "tag": 9, "discriminatorBytes": [9, 200, 3],
+          "args": [
+            {"name": "round", "type": "u64", "size": 8},
+            {"name": "cap", "type": "Option<u64>", "size": 9},
+            {"name": "memo", "type": "BoundedString<16>", "size": 18,
+             "encoding": "boundedString", "maxLen": 16},
+            {"name": "pages", "type": "Pages", "size": 10, "encoding": "boundedVec",
+             "maxLen": 4, "elementSize": 2, "resolved": "BoundedVec<u16,4>"},
+            {"name": "tail", "type": "&[u8]", "size": 0, "encoding": "rest"}
+          ],
+          "accounts": [
+            {"name": "publisher", "writable": true, "signer": true},
+            {"name": "ledger", "writable": false, "signer": false,
+             "seeds": ["b\"ledger\"", "press"]},
+            {"name": "press", "writable": true, "signer": false,
+             "seeds": ["b\"press\"", "publisher", "round.to_le_bytes()"]}
+          ],
+          "remainingAccountsMax": 14,
+          "accountGroups": [
+            {"name": "titles", "group": "Title", "min": 1, "max": 6,
+             "accounts": [
+               {"name": "book", "writable": true, "signer": false},
+               {"name": "author", "writable": false, "signer": false}
+             ]}
+          ],
+          "policyPack": "PRINT", "receiptExpected": true
+        },
+        {"name": "reprint", "tag": 9, "discriminatorBytes": [9, 201],
+         "args": [], "accounts": [], "capabilities": ["Crank"]},
+        {
+          "name": "tally", "tag": 12,
+          "args": [
+            {"name": "delta", "type": "Delta", "size": 4, "resolved": "i32"},
+            {"name": "salt", "type": "[u8;4]", "size": 4}
+          ],
+          "accounts": [{"name": "press", "writable": true, "signer": false}]
+        },
+        {
+          "name": "mark", "tag": 13,
+          "args": [
+            {"name": "level", "type": "u8", "size": 1},
+            {"name": "on", "type": "bool", "size": 1},
+            {"name": "who", "type": "Address", "size": 32},
+            {"name": "ids", "type": "BoundedVec<[u8;3],2>", "size": 8,
+             "encoding": "boundedVec", "maxLen": 2, "elementSize": 3},
+            {"name": "era", "type": "u16", "size": 2}
+          ],
+          "accounts": [
+            {"name": "board", "writable": true, "signer": false,
+             "seeds": ["b\"board\"", "SERIES.to_be_bytes()"]},
+            {"name": "shelf", "writable": false, "signer": false,
+             "seeds": ["0x7368656c66", "era.to_be_bytes()"]}
+          ],
+          "remainingAccountsMax": 3
+        }
+      ]
+    }"#;
+
+    const PROGRAM: [u8; 32] = [7; 32];
+
+    fn ix(name: &str) -> &'static InstructionDescriptor {
+        let program = read_manifest(PRESS).expect("the test manifest reads");
+        find_instruction(&program, name).expect("the instruction is in the manifest")
+    }
+
+    fn key(byte: u8) -> GivenKey {
+        GivenKey {
+            key: [byte; 32],
+            signs: false,
+        }
+    }
+
+    fn pairs(given: &[(&str, &str)]) -> Vec<(String, String)> {
+        given
+            .iter()
+            .map(|(name, text)| (name.to_string(), text.to_string()))
+            .collect()
+    }
+
+    /// One argument of an instruction, encoded on its own.
+    fn one(instruction: &str, name: &str, text: &str) -> Result<Vec<u8>, String> {
+        let row = ix(instruction);
+        let arg = row
+            .args
+            .iter()
+            .find(|arg| arg.name == name)
+            .expect("the argument is in the row");
+        encode_arg(arg, text)
+    }
+
+    fn title(book: u8, author: u8) -> (String, GroupEntry) {
+        (
+            "titles".to_string(),
+            vec![
+                ("author".to_string(), key(author)),
+                ("book".to_string(), key(book)),
+            ],
+        )
+    }
+
+    #[test]
+    fn the_data_is_the_whole_discriminator_and_each_argument_by_its_type() {
+        let input = CallInput {
+            accounts: vec![("publisher".to_string(), key(1))],
+            groups: vec![title(20, 21)],
+            args: pairs(&[
+                ("tail", "hex:ff00"),
+                ("pages", "1, 0x0200"),
+                ("memo", "hello"),
+                ("cap", "1_000"),
+                ("round", "7"),
+            ]),
+            ..CallInput::default()
+        };
+        let call = build_call(ix("pay"), &PROGRAM, &input).expect("the call builds");
+
+        let mut expected = vec![9, 200, 3];
+        expected.extend_from_slice(&7u64.to_le_bytes());
+        expected.push(1);
+        expected.extend_from_slice(&1000u64.to_le_bytes());
+        expected.extend_from_slice(&[5, 0]);
+        expected.extend_from_slice(b"hello");
+        expected.extend_from_slice(&[2, 0, 1, 0, 0, 2]);
+        expected.extend_from_slice(&[0xff, 0x00]);
+        assert_eq!(call.data, expected);
+    }
+
+    #[test]
+    fn an_option_and_a_rest_can_be_left_out_and_nothing_else() {
+        let row = ix("pay");
+        let given = pairs(&[("round", "7"), ("memo", ""), ("pages", "")]);
+        let args = encode_args(row, &given).expect("cap and tail may be left out");
+        // An option that is not set keeps its nine bytes.
+        assert_eq!(args[1], vec![0u8; 9]);
+        assert_eq!(args[2], vec![0, 0]);
+        assert_eq!(args[3], vec![0, 0]);
+        assert!(args[4].is_empty());
+        assert_eq!(one("pay", "cap", "none").unwrap(), vec![0u8; 9]);
+
+        let error = encode_args(row, &pairs(&[("memo", ""), ("pages", "")])).unwrap_err();
+        assert_eq!(error, "missing --arg round (u64)");
+        let error = encode_args(row, &pairs(&[("rounds", "7")])).unwrap_err();
+        assert!(error.contains("has no argument `rounds`"), "{error}");
+        assert!(error.contains("round, cap, memo, pages, tail"), "{error}");
+        let error = encode_args(row, &pairs(&[("round", "7"), ("round", "8")])).unwrap_err();
+        assert_eq!(error, "--arg round is given twice");
+    }
+
+    #[test]
+    fn a_value_is_read_by_the_type_the_row_resolves_to() {
+        // `Delta` is an alias the row resolves to `i32`.
+        assert_eq!(one("tally", "delta", "-3").unwrap(), (-3i32).to_le_bytes());
+        assert_eq!(one("tally", "delta", "0x10").unwrap(), 16i32.to_le_bytes());
+        assert_eq!(
+            one("tally", "delta", "-2147483648").unwrap(),
+            i32::MIN.to_le_bytes()
+        );
+        assert_eq!(one("mark", "on", "true").unwrap(), vec![1]);
+        assert_eq!(one("mark", "on", "false").unwrap(), vec![0]);
+        let who = crate::rpc::encode_pubkey(&[5; 32]);
+        assert_eq!(one("mark", "who", &who).unwrap(), vec![5; 32]);
+        // A type the row gives only a size for is bytes, or an integer of
+        // that size.
+        assert_eq!(one("tally", "salt", "hex:01020304").unwrap(), [1, 2, 3, 4]);
+        assert_eq!(one("tally", "salt", "utf8:abcd").unwrap(), b"abcd");
+        assert_eq!(
+            one("tally", "salt", "base64:AQIDBA==").unwrap(),
+            [1, 2, 3, 4]
+        );
+        assert_eq!(one("tally", "salt", "7").unwrap(), [7, 0, 0, 0]);
+        // The forms with a type in front still read.
+        assert_eq!(one("tally", "delta", "i32:5").unwrap(), 5i32.to_le_bytes());
+        assert_eq!(one("tally", "delta", "u32:4294967295").unwrap(), [0xff; 4]);
+        assert_eq!(one("mark", "on", "bool:true").unwrap(), vec![1]);
+        // Elements the row gives only a ceiling for are bytes each.
+        assert_eq!(
+            one("mark", "ids", "hex:010203,hex:0405").unwrap(),
+            [2, 0, 1, 2, 3, 4, 5]
+        );
+        assert_eq!(one("pay", "tail", "utf8:hi").unwrap(), b"hi");
+        // A vector of scalars can be one run of bytes.
+        assert_eq!(
+            one("pay", "pages", "hex:01000002").unwrap(),
+            [2, 0, 1, 0, 0, 2]
+        );
+        assert_eq!(one("pay", "pages", "hex:").unwrap(), [0, 0]);
+    }
+
+    #[test]
+    fn a_value_the_type_cannot_hold_is_refused() {
+        for (instruction, name, text, says) in [
+            ("mark", "level", "300", "does not fit in a u8"),
+            ("mark", "level", "-1", "does not fit in a u8"),
+            ("tally", "delta", "2147483648", "does not fit in a i32"),
+            ("tally", "delta", "-2147483649", "does not fit in a i32"),
+            ("tally", "delta", "five", "is not an integer"),
+            ("tally", "delta", "u64:5", "the value takes 4 bytes"),
+            (
+                "tally",
+                "salt",
+                "hex:0102",
+                "is 2 bytes, and the value takes 4",
+            ),
+            ("mark", "on", "yes", "is not true or false"),
+            ("mark", "who", "not-an-address", "is not an address"),
+            ("mark", "ids", "1,2", "give its bytes as hex"),
+            ("mark", "ids", "hex:01020304", "one takes at most 3"),
+            ("mark", "ids", "hex:01,hex:02,hex:03", "takes at most 2"),
+            ("pay", "pages", "1,2,3,4,5", "takes at most 4"),
+            ("pay", "pages", "70000", "does not fit in a u16"),
+            (
+                "pay",
+                "pages",
+                "hex:010203",
+                "do not divide into elements of 2",
+            ),
+            (
+                "pay",
+                "pages",
+                "hex:01020304050607080910",
+                "takes at most 4",
+            ),
+            ("pay", "memo", "seventeen letters", "takes at most 16"),
+            ("pay", "tail", "plain", "it is the rest of the data"),
+            ("pay", "cap", "hex:01", "the value takes 8"),
+        ] {
+            let error = one(instruction, name, text).unwrap_err();
+            assert!(error.contains(says), "{name}={text}: {error}");
+        }
+    }
+
+    #[test]
+    fn an_account_the_seeds_give_is_derived_and_one_they_cannot_give_is_asked_for() {
+        let input = CallInput {
+            accounts: vec![("publisher".to_string(), key(1))],
+            groups: vec![title(20, 21)],
+            args: pairs(&[("round", "7"), ("memo", ""), ("pages", "")]),
+            ..CallInput::default()
+        };
+        let call = build_call(ix("pay"), &PROGRAM, &input).expect("the call builds");
+
+        let (press, _) = crate::rpc::find_program_address(
+            &[b"press", &[1u8; 32], &7u64.to_le_bytes()],
+            &PROGRAM,
+        )
+        .unwrap();
+        // The ledger's seed is the press, which is itself derived and
+        // comes after it in the row.
+        let (ledger, _) = crate::rpc::find_program_address(&[b"ledger", &press], &PROGRAM).unwrap();
+        assert_eq!(call.metas[0].key, [1; 32]);
+        assert!(!call.metas[0].derived);
+        assert!(call.metas[0].signer && call.metas[0].writable);
+        assert_eq!((call.metas[1].key, call.metas[1].derived), (ledger, true));
+        assert!(!call.metas[1].writable);
+        assert_eq!((call.metas[2].key, call.metas[2].derived), (press, true));
+        assert!(call.notes.is_empty());
+
+        // Without the publisher nothing can be derived, and the publisher
+        // is the only account to ask for.
+        let input = CallInput {
+            groups: vec![title(20, 21)],
+            args: pairs(&[("round", "7"), ("memo", ""), ("pages", "")]),
+            ..CallInput::default()
+        };
+        let error = build_call(ix("pay"), &PROGRAM, &input).err().unwrap();
+        assert_eq!(error, "`pay` needs --account for: publisher");
+    }
+
+    #[test]
+    fn a_seed_can_be_bytes_or_the_big_end_of_an_argument() {
+        let who = crate::rpc::encode_pubkey(&[5; 32]);
+        let args = pairs(&[
+            ("level", "1"),
+            ("on", "true"),
+            ("who", who.as_str()),
+            ("ids", ""),
+            ("era", "258"),
+        ]);
+        // The board's seed is a constant the manifest names and does not
+        // give, so the caller passes the board. The shelf is derived.
+        let input = CallInput {
+            accounts: vec![("board".to_string(), key(3))],
+            args: args.clone(),
+            ..CallInput::default()
+        };
+        let call = build_call(ix("mark"), &PROGRAM, &input).expect("the call builds");
+        let (shelf, _) = crate::rpc::find_program_address(&[b"shelf", &[1, 2]], &PROGRAM).unwrap();
+        assert_eq!((call.metas[1].key, call.metas[1].derived), (shelf, true));
+
+        let input = CallInput {
+            args,
+            ..CallInput::default()
+        };
+        let error = build_call(ix("mark"), &PROGRAM, &input).err().unwrap();
+        assert_eq!(
+            error,
+            "`mark` needs --account for: board (its seed `SERIES.to_be_bytes()` is not one this command can read)"
+        );
+    }
+
+    #[test]
+    fn a_given_address_the_seeds_do_not_give_is_sent_and_said() {
+        let input = CallInput {
+            accounts: vec![
+                ("publisher".to_string(), key(1)),
+                ("press".to_string(), key(2)),
+            ],
+            groups: vec![title(20, 21)],
+            args: pairs(&[("round", "7"), ("memo", ""), ("pages", "")]),
+            ..CallInput::default()
+        };
+        let call = build_call(ix("pay"), &PROGRAM, &input).expect("the call builds");
+        assert_eq!((call.metas[2].key, call.metas[2].derived), ([2; 32], false));
+        // The ledger follows the press that was given.
+        let (ledger, _) =
+            crate::rpc::find_program_address(&[b"ledger", &[2u8; 32]], &PROGRAM).unwrap();
+        assert_eq!(call.metas[1].key, ledger);
+        assert_eq!(call.notes.len(), 1);
+        assert!(
+            call.notes[0].starts_with("--account press is "),
+            "{}",
+            call.notes[0]
+        );
+
+        let mut input = input;
+        input.accounts.push(("titles".to_string(), key(9)));
+        let error = build_call(ix("pay"), &PROGRAM, &input).err().unwrap();
+        assert!(error.contains("pass each group with --group"), "{error}");
+        input.accounts.pop();
+        input.accounts.push(("press".to_string(), key(9)));
+        let error = build_call(ix("pay"), &PROGRAM, &input).err().unwrap();
+        assert_eq!(error, "--account press is given twice");
+    }
+
+    #[test]
+    fn groups_go_after_the_rows_accounts_in_order_with_their_flags() {
+        let args = pairs(&[("round", "7"), ("memo", ""), ("pages", "")]);
+        let build = |groups: Vec<(String, GroupEntry)>| {
+            let input = CallInput {
+                accounts: vec![("publisher".to_string(), key(1))],
+                groups,
+                args: args.clone(),
+                ..CallInput::default()
+            };
+            build_call(ix("pay"), &PROGRAM, &input)
+        };
+
+        let call = build(vec![title(20, 21), title(30, 31)]).expect("two titles");
+        let groups: Vec<(&str, [u8; 32], bool, bool)> = call.metas[3..]
+            .iter()
+            .map(|meta| (meta.label.as_str(), meta.key, meta.writable, meta.signer))
+            .collect();
+        // Each group is written in the order its accounts are declared,
+        // whatever order the flag gave them in.
+        assert_eq!(
+            groups,
+            [
+                ("titles[0].book", [20; 32], true, false),
+                ("titles[0].author", [21; 32], false, false),
+                ("titles[1].book", [30; 32], true, false),
+                ("titles[1].author", [31; 32], false, false),
+            ]
+        );
+
+        let error = build(Vec::new()).err().unwrap();
+        assert_eq!(error, "`pay` takes 1 to 6 groups of `titles`, got 0");
+        let error = build((0..7).map(|at| title(at, at)).collect())
+            .err()
+            .unwrap();
+        assert_eq!(error, "`pay` takes 1 to 6 groups of `titles`, got 7");
+
+        let lone = |entry: &[(&str, u8)]| {
+            let entry = entry
+                .iter()
+                .map(|(name, byte)| (name.to_string(), key(*byte)))
+                .collect();
+            build(vec![title(20, 21), ("titles".to_string(), entry)])
+                .err()
+                .unwrap()
+        };
+        assert_eq!(lone(&[("book", 1)]), "--group titles, group 2: no `author`");
+        assert_eq!(
+            lone(&[("book", 1), ("editor", 2)]),
+            "--group titles, group 2: the group has no account `editor`"
+        );
+        assert_eq!(
+            lone(&[("book", 1), ("book", 2)]),
+            "--group titles, group 2: `book` is given twice"
+        );
+        let error = build(vec![title(20, 21), ("shelves".to_string(), Vec::new())])
+            .err()
+            .unwrap();
+        assert_eq!(error, "`pay` has no account group `shelves`");
+    }
+
+    #[test]
+    fn remaining_accounts_are_bounded_by_what_the_groups_leave() {
+        let args = pairs(&[("round", "7"), ("memo", ""), ("pages", "")]);
+        let rest = |count: u8| -> Vec<RemainingKey> {
+            (0..count)
+                .map(|at| RemainingKey {
+                    key: [40 + at; 32],
+                    writable: at == 0,
+                    signer: at == 1,
+                })
+                .collect()
+        };
+        let build = |remaining: Vec<RemainingKey>| {
+            let input = CallInput {
+                accounts: vec![("publisher".to_string(), key(1))],
+                groups: vec![title(20, 21)],
+                remaining,
+                args: args.clone(),
+            };
+            build_call(ix("pay"), &PROGRAM, &input)
+        };
+
+        // Fourteen remaining accounts, twelve of them for six titles.
+        let call = build(rest(2)).expect("two fit");
+        let last: Vec<(&str, bool, bool)> = call.metas[5..]
+            .iter()
+            .map(|meta| (meta.label.as_str(), meta.writable, meta.signer))
+            .collect();
+        assert_eq!(
+            last,
+            [("remaining[0]", true, false), ("remaining[1]", false, true)]
+        );
+        let error = build(rest(3)).err().unwrap();
+        assert_eq!(error, "`pay` takes at most 2 remaining accounts, got 3");
+
+        // An instruction that declares none takes none.
+        let input = CallInput {
+            accounts: vec![("press".to_string(), key(2))],
+            remaining: rest(1),
+            args: pairs(&[("delta", "1"), ("salt", "0")]),
+            ..CallInput::default()
+        };
+        let error = build_call(ix("tally"), &PROGRAM, &input).err().unwrap();
+        assert_eq!(error, "`tally` takes no remaining accounts");
+    }
+
+    #[test]
+    fn an_address_given_as_a_keypair_file_signs() {
+        let pair = Keypair::new();
+        let path = std::env::temp_dir().join(format!(
+            "hopper-invoke-test-{}-{}.json",
+            process::id(),
+            pair.pubkey()
+        ));
+        solana_keypair::write_keypair_file(&pair, &path).expect("the keypair is written");
+
+        let mut signers = Signers::default();
+        let as_keypair = format!("@{}", path.display());
+        let opts = InvokeOpts {
+            accounts: pairs(&[("press", as_keypair.as_str())]),
+            remaining: vec![
+                format!("{}:w", crate::rpc::encode_pubkey(&[8; 32])),
+                as_keypair.clone(),
+            ],
+            args_raw: pairs(&[("delta", "1"), ("salt", "0")]),
+            ..InvokeOpts::default()
+        };
+        let input = read_call_input(&opts, &mut signers).expect("the flags read");
+        let _ = fs::remove_file(&path);
+
+        // One keypair, held once, however often it is named.
+        assert_eq!(signers.pairs.len(), 1);
+        assert!(signers.holds(&pair.pubkey().to_bytes()));
+        assert_eq!(
+            input.accounts[0].1,
+            GivenKey {
+                key: pair.pubkey().to_bytes(),
+                signs: true
+            }
+        );
+        assert_eq!(
+            input.remaining,
+            [
+                RemainingKey {
+                    key: [8; 32],
+                    writable: true,
+                    signer: false
+                },
+                RemainingKey {
+                    key: pair.pubkey().to_bytes(),
+                    writable: false,
+                    signer: true
+                },
+            ]
+        );
+
+        // The row does not say the press signs. Given as a keypair, it
+        // does.
+        let input = CallInput {
+            remaining: Vec::new(),
+            ..input
+        };
+        let call = build_call(ix("tally"), &PROGRAM, &input).expect("the call builds");
+        assert!(call.metas[0].signer);
+
+        let error = signers.address("11111", "--account press").unwrap_err();
+        assert_eq!(error, "--account press: `11111` is not an address");
+    }
+
+    #[test]
+    fn the_flags_read_as_written() {
+        let argv: Vec<String> = [
+            "Prog",
+            "pay",
+            "--account",
+            "publisher=A",
+            "--group",
+            "titles=book:B,author:C",
+            "--group",
+            "titles=book:D,author:E",
+            "--remaining",
+            "F:ws",
+            "--arg",
+            "memo=a=b",
+            "--signer",
+            "one.json",
+            "--signer",
+            "two.json",
+            "--print",
+        ]
+        .iter()
+        .map(|text| text.to_string())
+        .collect();
+        let opts = parse_invoke_args(&argv).expect("the flags parse");
+        assert_eq!(
+            (opts.program_id.as_str(), opts.instruction.as_str()),
+            ("Prog", "pay")
+        );
+        assert_eq!(opts.accounts, pairs(&[("publisher", "A")]));
+        assert_eq!(
+            opts.groups,
+            pairs(&[("titles", "book:B,author:C"), ("titles", "book:D,author:E")])
+        );
+        assert_eq!(opts.remaining, ["F:ws"]);
+        // A value keeps every `=` after the first.
+        assert_eq!(opts.args_raw, pairs(&[("memo", "a=b")]));
+        assert_eq!(opts.signers.len(), 2);
+        assert!(opts.print && !opts.dry_run);
+
+        assert_eq!(remaining_flags("Addr"), ("Addr", false, false));
+        assert_eq!(remaining_flags("Addr:w"), ("Addr", true, false));
+        assert_eq!(remaining_flags("Addr:s"), ("Addr", false, true));
+        assert_eq!(remaining_flags("Addr:sw"), ("Addr", true, true));
+        // A drive letter is not a flag.
+        assert_eq!(
+            remaining_flags("@C:\\keys\\a.json"),
+            ("@C:\\keys\\a.json", false, false)
+        );
+        assert_eq!(
+            remaining_flags("@C:\\keys\\a.json:w"),
+            ("@C:\\keys\\a.json", true, false)
+        );
+
+        let error = parse_invoke_args(&argv[..3]).err().unwrap();
+        assert_eq!(error, "`--account` requires `name=address`");
+    }
+
+    #[test]
+    fn an_instruction_is_found_by_name_and_a_tag_two_rows_share_is_refused() {
+        let program = read_manifest(PRESS).unwrap();
+        assert_eq!(
+            find_instruction(&program, "reprint").unwrap().name,
+            "reprint"
+        );
+        assert_eq!(find_instruction(&program, "12").unwrap().name, "tally");
+        let error = find_instruction(&program, "9").err().unwrap();
+        assert_eq!(
+            error,
+            "2 instructions start with tag 9: pay, reprint. name the one to call"
+        );
+        let error = find_instruction(&program, "burn").err().unwrap();
+        assert_eq!(
+            error,
+            "instruction `burn` not found in manifest. it has: pay, reprint, tally, mark"
+        );
+        assert_eq!(discriminator_label(&[9]), "tag 9");
+        assert_eq!(discriminator_label(&[9, 200, 3]), "discriminator 0x09c803");
+    }
+
+    #[test]
+    fn explain_matches_the_longest_discriminator_the_data_starts_with() {
+        assert_eq!(
+            lookup_instruction_by_data(PRESS, &[9, 201]).unwrap(),
+            "reprint (discriminator 0x09c9) args=[] policy=- receipt=false"
+        );
+        let line = lookup_instruction_by_data(PRESS, &[9, 200, 3, 7, 0]).unwrap();
+        assert!(
+            line.starts_with("pay (discriminator 0x09c803) args=[round: 8B, cap: 9B"),
+            "{line}"
+        );
+        // The row's keys are read as the manifest writes them.
+        assert!(line.ends_with("policy=PRINT receipt=true"), "{line}");
+        assert_eq!(
+            lookup_instruction_by_data(PRESS, &[12, 1, 0, 0, 0]).unwrap(),
+            "tally (tag 12) args=[delta: 4B, salt: 4B] policy=- receipt=false"
+        );
+        // The first byte alone names neither of the two that share it.
+        assert_eq!(lookup_instruction_by_data(PRESS, &[9, 7]), None);
+        assert_eq!(lookup_instruction_by_data(PRESS, &[]), None);
+
+        // A manifest from before `discriminatorBytes`, with its keys in
+        // snake case.
+        let old = r#"{"instructions": [
+            {"name": "sweep", "tag": 4, "policy_pack": "TREASURY", "receipt_expected": true}
+        ]}"#;
+        assert_eq!(
+            lookup_instruction_by_data(old, &[4, 1]).unwrap(),
+            "sweep (tag 4) args=[] policy=TREASURY receipt=true"
+        );
+    }
+
+    #[test]
+    fn a_crank_is_an_instruction_whose_capabilities_say_so() {
+        let program = read_manifest(PRESS).unwrap();
+        let names: Vec<&str> = cranks(&program).iter().map(|ix| ix.name).collect();
+        assert_eq!(names, ["reprint"]);
+    }
+
+    #[test]
+    fn a_policy_the_manifest_does_not_declare_is_refused() {
+        // No policies in the manifest: nothing to check against.
+        let program = read_manifest(PRESS).unwrap();
+        assert_eq!(policy_precheck(&program, ix("pay")), Ok(()));
+
+        let with = |policies: &str| {
+            let json = PRESS.replacen(
+                "\"layouts\": [],",
+                &format!("\"layouts\": [], \"policies\": [{policies}],"),
+                1,
+            );
+            let program = read_manifest(&json).expect("the manifest reads");
+            let pay = find_instruction(&program, "pay").unwrap();
+            policy_precheck(&program, pay)
+        };
+        assert_eq!(
+            with(r#"{"name": "PRINT", "requirements": ["WritableAuthority", "SnapshotCommit"]}"#),
+            Ok(())
+        );
+        let error = with(r#"{"name": "OTHER", "requirements": []}"#).unwrap_err();
+        assert!(error.contains("references policy `PRINT`"), "{error}");
+    }
+
+    #[test]
+    fn the_endpoint_is_printed_without_what_can_hold_a_key() {
+        assert_eq!(
+            endpoint_label("https://api.devnet.solana.com"),
+            "https://api.devnet.solana.com"
+        );
+        assert_eq!(
+            endpoint_label("https://rpc.example.com/?api-key=secret"),
+            "https://rpc.example.com"
+        );
+        assert_eq!(
+            endpoint_label("https://rpc.example.com/v2/secret"),
+            "https://rpc.example.com"
+        );
+        assert_eq!(
+            endpoint_label("https://user:secret@rpc.example.com:8899/x"),
+            "https://rpc.example.com:8899"
+        );
+        assert_eq!(endpoint_label("localhost:8899"), "localhost:8899");
+    }
+}

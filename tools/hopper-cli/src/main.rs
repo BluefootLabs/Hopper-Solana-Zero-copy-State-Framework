@@ -2593,6 +2593,8 @@ fn print_usage() {
     println!("    hopper manager explain <manifest|--program-id ...>     Aggregated summary");
     println!("    hopper manager diff <manifest|--program-id ...> <hex-old> <hex-new>  Semantic field diff");
     println!("    hopper manager simulate <manifest|--program-id ...> <instruction>  Preview requirements");
+    println!("    hopper manager invoke <program-id> <instruction> [options]  Build one instruction from the manifest and send it");
+    println!("    hopper manager crank list|run <manifest> [options]  List or run the instructions marked as cranks");
     println!();
     println!("  Fetch (application-provisioned legacy PDA; no generic Hopper publisher):");
     println!("    hopper fetch <program-id> [--rpc <url>]          Fetch legacy manifest PDA");
@@ -5124,6 +5126,8 @@ fn cmd_manager(args: &[String]) {
         eprintln!("  explain <manifest|--program-id ...>     Aggregated human-readable summary");
         eprintln!("  diff <manifest|--program-id ...> <hex-before> <hex-after>  Semantic field-level diff");
         eprintln!("  simulate <manifest|--program-id ...> <instruction>  Preview instruction requirements");
+        eprintln!("  invoke <program-id> <instruction> [options]  Build one instruction from the manifest and send it");
+        eprintln!("  crank list|run <manifest> [options]     List or run the instructions marked as cranks");
         eprintln!("  fetch <program-id> [--rpc <url>]        Fetch manifest from on-chain");
         eprintln!("  interactive <manifest|--program-id ...>  Interactive terminal explorer");
         process::exit(1);

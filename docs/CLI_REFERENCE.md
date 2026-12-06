@@ -466,6 +466,20 @@ not report independently observed schema-epoch migration history.
   bytes to a declared layout; it does not map a program ID to a name.
 - `manager decode <manifest> <hex-data>` decodes supplied headered account bytes
   against that layout; it does not fetch an account "under" a manager.
+- `manager invoke <program-id> <instruction> [options]` builds one instruction
+  from its manifest row and sends it. The row gives the whole discriminator,
+  each argument's encoding, the account order and flags, the seeds of the
+  accounts it derives, the account groups and the bound on remaining accounts.
+  The values come from `--arg name=value`, `--account name=<address>`,
+  `--group field=name:<address>,..` and `--remaining <address>[:w][:s]`, each
+  repeatable. `--signer <path>` adds a keypair, and the first one pays the
+  fee. `--print` stops once the instruction is built, with no RPC call and no
+  keypair, and `--dry-run` simulates. An address written `@keypair.json` is
+  that keypair's address, and the keypair signs. See
+  [HOPPER_MANAGER.md](HOPPER_MANAGER.md#call-an-instruction).
+- `manager crank list <manifest>` lists the instructions whose `capabilities`
+  contain `"Crank"`, and `manager crank run <manifest>` sends each on an
+  interval.
 
 ## Migrations
 
