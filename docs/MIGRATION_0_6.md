@@ -271,6 +271,24 @@ A handler may return a value. `-> Result<u64, ProgramError>` publishes the
 `Ok` value as return data and adds `returns` to the handler's manifest row;
 `ProgramResult` handlers are unchanged.
 
+A returned value behind a type alias is typed. With `type Level = u64` the
+return row keeps `"type": "Level"` and gains `"resolved": "u64"`, by the
+rule an argument's row follows. For such a value `decodeLevelReturn` in the
+two TypeScript clients returned a `Uint8Array` and returns a `bigint` now,
+and the Solana IDL projection names `u64` where it wrote an array of eight
+bytes. A `declare_program!` call of that instruction, from a manifest
+exported again, returns the `u64` where the caller named a type of that
+size. A return spelled `u64`, `WireU64` or `Address` changes nothing, and
+neither does an interface file you already have.
+
+The Rust, Kotlin, Python and C clients gain a decoder for each instruction
+that returns a value. In the client of a program that returns something,
+Rust's `ClientError` has a new variant,
+`ReturnDataLength { expected, actual }`, and the C header a new code,
+`HOPPER_CLIENT_RETURN_LENGTH = 8`. A `match` over `ClientError` with no
+wildcard arm needs the new arm. A program that returns nothing gets the
+client it got before.
+
 `#[hopper::error_code]` enums accept `#[msg("..")]` and expose
 `ERROR_DESCRIPTORS`. List the enum under `errors = [..]` in
 `hopper::program_manifest!` and its names, codes, and messages reach the

@@ -1151,7 +1151,13 @@ pub(crate) fn expand_program(
                             size as u16
                         },
                         encoding: ::hopper::hopper_schema::ArgEncoding::Fixed,
-                        kind: ::hopper::hopper_schema::ArgKind::Undeclared,
+                        // What the type declares it is, so a client reads
+                        // a value behind an alias as what it is.
+                        kind: {
+                            #[allow(unused_imports)]
+                            use ::hopper::__macro_support::UndeclaredReturn as _;
+                            ::hopper::__macro_support::ReturnKind::<#ty>::KIND
+                        },
                     })
                 }
             }

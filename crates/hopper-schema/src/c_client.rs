@@ -51,16 +51,28 @@ impl<'a> fmt::Display for CClientGen<'a> {
         writeln!(f, "    HOPPER_CLIENT_UNSUPPORTED_ENCODING = 4,")?;
         writeln!(f, "    HOPPER_CLIENT_ARGUMENT_TOO_LONG = 5,")?;
         // Only a program with account groups can be handed a wrong number
-        // of them, so every other header keeps the codes it had.
-        if prog
+        // of them, and only one with a handler that returns a value has
+        // return data to measure. Every other header keeps the codes it had.
+        let counts_accounts = prog
             .instructions
             .iter()
-            .any(|ix| !ix.typed_groups().is_empty())
-        {
-            writeln!(f, "    HOPPER_CLIENT_INVALID_UTF8 = 6,")?;
-            writeln!(f, "    HOPPER_CLIENT_ACCOUNT_COUNT = 7")?;
-        } else {
-            writeln!(f, "    HOPPER_CLIENT_INVALID_UTF8 = 6")?;
+            .any(|ix| !ix.typed_groups().is_empty());
+        let returns_values = prog.instructions.iter().any(|ix| ix.returns.is_some());
+        let comma = |more: bool| if more { "," } else { "" };
+        writeln!(
+            f,
+            "    HOPPER_CLIENT_INVALID_UTF8 = 6{}",
+            comma(counts_accounts || returns_values)
+        )?;
+        if counts_accounts {
+            writeln!(
+                f,
+                "    HOPPER_CLIENT_ACCOUNT_COUNT = 7{}",
+                comma(returns_values)
+            )?;
+        }
+        if returns_values {
+            writeln!(f, "    HOPPER_CLIENT_RETURN_LENGTH = 8")?;
         }
         writeln!(f, "}} HopperClientError;")?;
         writeln!(f)?;
@@ -821,7 +833,53 @@ fn write_instruction(
     writeln!(f, "    return HOPPER_CLIENT_OK;")?;
     writeln!(f, "}}")?;
     writeln!(f)?;
-    Ok(())
+    write_return_decoder(f, ix)
+}
+
+/// The decoder for the value a handler returns, for an instruction that
+/// returns one. The caller passes the return data of a simulation, after
+/// checking that this program is the one that set it. A value the manifest
+/// resolves to an integer of up to eight bytes, a boolean or an address is
+/// that type. Any other is its bytes, copied into a buffer of the length
+/// the header names.
+fn write_return_decoder(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fmt::Result {
+    let Some(returned) = ix.returns else {
+        return Ok(());
+    };
+    let snake = snake_case(ix.name);
+    let upper = upper_snake_case(ix.name);
+    let (out, read) = match crate::clientgen::returned_read_type(&returned) {
+        "u8" => ("uint8_t *out", "*out = data[0];"),
+        "i8" => ("int8_t *out", "*out = (int8_t)data[0];"),
+        "u16" => ("uint16_t *out", "*out = hopper_read_le_u16(data);"),
+        "i16" => ("int16_t *out", "*out = (int16_t)hopper_read_le_u16(data);"),
+        "u32" => ("uint32_t *out", "*out = hopper_read_le_u32(data);"),
+        "i32" => ("int32_t *out", "*out = (int32_t)hopper_read_le_u32(data);"),
+        "u64" => ("uint64_t *out", "*out = hopper_read_le_u64(data);"),
+        "i64" => ("int64_t *out", "*out = (int64_t)hopper_read_le_u64(data);"),
+        "bool" => ("bool *out", "*out = data[0] != 0;"),
+        "Address" => ("HopperPubkey *out", "memcpy(out->bytes, data, 32u);"),
+        // C has no integer of 16 bytes, so one goes out as its bytes, like
+        // a byte array or a struct.
+        _ => ("uint8_t *out", "memcpy(out, data, data_len);"),
+    };
+    writeln!(f, "#define HOPPER_{upper}_RETURN_LEN {}u", returned.size)?;
+    writeln!(
+        f,
+        "/* The value `{snake}` returns, from the instruction's return data. */"
+    )?;
+    writeln!(
+        f,
+        "static inline HopperClientError hopper_decode_{snake}_return(const uint8_t *data, size_t data_len, {out}) {{"
+    )?;
+    writeln!(
+        f,
+        "    if (data_len != HOPPER_{upper}_RETURN_LEN) return HOPPER_CLIENT_RETURN_LENGTH;"
+    )?;
+    writeln!(f, "    {read}")?;
+    writeln!(f, "    return HOPPER_CLIENT_OK;")?;
+    writeln!(f, "}}")?;
+    writeln!(f)
 }
 
 /// One fixed-size argument, optional or not, written into `base` at `offset`.

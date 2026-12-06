@@ -909,7 +909,7 @@ fn write_manifest_instructions(
             writeln!(f, ",")?;
             write_indent(f, 3)?;
             write!(f, "\"returns\": ")?;
-            write_anchor_type(f, returned.canonical_type, Some(returned.size.into()))?;
+            write_anchor_type(f, returned.value_type(), Some(returned.size.into()))?;
         }
         writeln!(f)?;
         write_indent(f, 2)?;

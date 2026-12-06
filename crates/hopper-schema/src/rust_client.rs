@@ -297,6 +297,17 @@ impl<'a> fmt::Display for RsClientGen<'a> {
                 writeln!(f, "{line}")?;
             }
         }
+        // Only a program with a handler that returns a value has return
+        // data to measure, so every other client keeps the enum it had.
+        let returns_values = prog.instructions.iter().any(|ix| ix.returns.is_some());
+        if returns_values {
+            for line in [
+                "    /// Return data that is not as long as the value the instruction returns.",
+                "    ReturnDataLength { expected: usize, actual: usize },",
+            ] {
+                writeln!(f, "{line}")?;
+            }
+        }
         writeln!(f, "}}")?;
         writeln!(f)?;
         writeln!(f, "impl core::fmt::Display for ClientError {{")?;
@@ -361,6 +372,15 @@ impl<'a> fmt::Display for RsClientGen<'a> {
             for line in [
                 "            Self::AccountCount { instruction, what, least, most, got } => {",
                 "                write!(f, \"hopper client: {} takes {} to {} {}, got {}\", instruction, least, most, what, got)",
+                "            }",
+            ] {
+                writeln!(f, "{line}")?;
+            }
+        }
+        if returns_values {
+            for line in [
+                "            Self::ReturnDataLength { expected, actual } => {",
+                "                write!(f, \"hopper client: return data is {} bytes, the value is {}\", actual, expected)",
                 "            }",
             ] {
                 writeln!(f, "{line}")?;
@@ -918,6 +938,7 @@ fn write_instruction_builder(
     }
 
     write_instruction_data_codec(f, ix)?;
+    write_return_decoder(f, ix)?;
 
     // The keys of each account group, written once for a group several
     // instructions take.
@@ -1439,6 +1460,51 @@ fn write_instruction_data_codec(
     }
 
     Ok(())
+}
+
+/// The decoder for the value a handler returns, for an instruction that
+/// returns one. The caller passes the return data of a simulation or of the
+/// CPI, after checking that this program is the one that set it. A value
+/// the manifest resolves to an integer, a boolean or an address is that
+/// type. Any other is its bytes.
+fn write_return_decoder(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> fmt::Result {
+    let Some(returned) = ix.returns else {
+        return Ok(());
+    };
+    let snake = snake_case(ix.name);
+    let upper = upper_snake_case(ix.name);
+    let size = returned.size as usize;
+    let read_as = crate::clientgen::returned_read_type(&returned);
+    let ty = rust_field_type(read_as, size);
+    writeln!(f, "/// Byte length of the value `{snake}` returns.")?;
+    writeln!(f, "pub const {upper}_RETURN_LEN: usize = {size};")?;
+    writeln!(f)?;
+    writeln!(
+        f,
+        "/// Decode the value `{snake}` returns from the instruction's return data."
+    )?;
+    writeln!(f, "///")?;
+    writeln!(
+        f,
+        "/// Pass the return data of a simulation or of the CPI, after checking that"
+    )?;
+    writeln!(f, "/// this program is the one that set it.")?;
+    writeln!(
+        f,
+        "pub fn decode_{snake}_return(data: &[u8]) -> Result<{ty}, ClientError> {{"
+    )?;
+    writeln!(f, "    if data.len() != {upper}_RETURN_LEN {{")?;
+    writeln!(
+        f,
+        "        return Err(ClientError::ReturnDataLength {{ expected: {upper}_RETURN_LEN, actual: data.len() }});"
+    )?;
+    writeln!(f, "    }}")?;
+    writeln!(f, "    let value = {{")?;
+    write_field_decode(f, read_as, 0, size)?;
+    writeln!(f, "    }};")?;
+    writeln!(f, "    Ok(value)")?;
+    writeln!(f, "}}")?;
+    writeln!(f)
 }
 
 // Call after checking that the input contains the entire prefix.

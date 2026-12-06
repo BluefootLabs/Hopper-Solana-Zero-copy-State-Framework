@@ -182,6 +182,36 @@ impl PublishNative for &Returned<'_, bool> {
     }
 }
 
+/// What a handler's returned value is, for a generated client.
+///
+/// The manifest row of a return value has the handler's spelling of its
+/// type, and a type alias hides what is behind it: `type Price = u64` is
+/// spelled `Price`. `#[program]` reads `ReturnKind::<T>::KIND` for the row,
+/// which is the kind `T` declares as an instruction argument, the same
+/// through an alias, a wire integer or an address. A type that declares
+/// none, a `#[hopper::pod]` struct or a byte array, falls back to
+/// [`UndeclaredReturn`], and a client reads its bytes.
+pub struct ReturnKind<T>(core::marker::PhantomData<T>);
+
+impl<T: DecodeInstructionArg<'static>> ReturnKind<T> {
+    // A returned value is one fixed value, so only a scalar says more than
+    // its bytes do.
+    pub const KIND: hopper_schema::ArgKind = match (T::ENCODING, T::KIND) {
+        (hopper_schema::ArgEncoding::Fixed, hopper_schema::ArgKind::Scalar(scalar)) => {
+            hopper_schema::ArgKind::Scalar(scalar)
+        }
+        _ => hopper_schema::ArgKind::Undeclared,
+    };
+}
+
+/// The kind of a returned value whose type declares none. See
+/// [`ReturnKind`].
+pub trait UndeclaredReturn {
+    const KIND: hopper_schema::ArgKind = hopper_schema::ArgKind::Undeclared;
+}
+
+impl<T> UndeclaredReturn for ReturnKind<T> {}
+
 /// Compile-time proof that the type a caller reads a returned value into is
 /// as large as the manifest says the value is. `declare_program!` names
 /// `MATCHES` for a return type it cannot spell itself, so a caller that
