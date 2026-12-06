@@ -1834,6 +1834,7 @@ mod tests {
             layout_ref: "",
             seeds: &[],
             address: None,
+            variants: &[],
         },
         AccountEntry {
             name: "counter",
@@ -1842,6 +1843,7 @@ mod tests {
             layout_ref: "CounterV2",
             seeds: &["counter", "authority"],
             address: None,
+            variants: &[],
         },
     ];
     static ARGS: &[ArgDescriptor] = &[ArgDescriptor {
@@ -1896,6 +1898,7 @@ mod tests {
             has_one: &[],
             expected_address: "",
             expected_owner: "",
+            variants: &[],
         },
         ContextAccountDescriptor {
             name: "counter",
@@ -1912,6 +1915,7 @@ mod tests {
             has_one: &["authority"],
             expected_address: "counter_address",
             expected_owner: "counter_owner",
+            variants: &[],
         },
     ];
     static CONTEXTS: &[ContextDescriptor] = &[ContextDescriptor {

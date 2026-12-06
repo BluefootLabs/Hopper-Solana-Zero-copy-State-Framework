@@ -293,12 +293,25 @@ impl AddressRecipes {
                 .collect::<Vec<_>>()
                 .join(" && ");
             writeln!(out, "  if ({explicit}) return ix.{name}({args}accounts as ix.{id}Accounts, programId{extra_arg});").unwrap();
-            if ix.typed_groups().is_empty() {
+            let names_variant = ix.accounts.iter().any(|account| {
+                !hopper_schema::clientgen::account_asked_variants(program, ix, account).is_empty()
+            });
+            let has_groups = !ix.typed_groups().is_empty();
+            if !has_groups && !names_variant {
                 out.push_str("  const keys: Record<string, PublicKey> = Object.create(null);\n  for (const [name, value] of Object.entries<PublicKey | null | undefined>(accounts)) if (value != null) keys[name] = value;\n");
             } else {
-                // A group field is a list of keys, not a key. It is no
-                // seed of anything and goes through to the builder as is.
-                out.push_str("  const keys: Record<string, PublicKey> = Object.create(null);\n  for (const [name, value] of Object.entries(accounts)) if (value != null && !Array.isArray(value)) keys[name] = value as PublicKey;\n");
+                // A group field is a list of keys, and the variant a
+                // choice is passed as is a name. Neither is a key. They
+                // are no seed of anything and go through to the builder
+                // as they are.
+                let mut skip = String::new();
+                if names_variant {
+                    skip.push_str(" && typeof value !== \"string\"");
+                }
+                if has_groups {
+                    skip.push_str(" && !Array.isArray(value)");
+                }
+                writeln!(out, "  const keys: Record<string, PublicKey> = Object.create(null);\n  for (const [name, value] of Object.entries(accounts)) if (value != null{skip}) keys[name] = value as PublicKey;").unwrap();
             }
             for line in keys {
                 writeln!(out, "{line}").unwrap();
@@ -572,39 +585,58 @@ pub(super) fn kit_typescript(
             out,
             "export async function resolve{id}Accounts({arg_decl}accounts: {id}ResolvableAccounts, programId: Address): Promise<{id}Accounts> {{"
         ).unwrap();
-        // A group field is a list of keys, not a key: it is set aside
-        // while the context's own accounts resolve and put back after.
+        // A group field is a list of keys, not a key, and the variant a
+        // choice is passed as is a name. Both are set aside while the
+        // context's own accounts resolve and put back after.
         let groups = ix
             .typed_groups()
             .iter()
             .map(|group| TsIdentifier::Member(group.name).to_string())
             .collect::<Vec<_>>();
-        if groups.is_empty() {
+        let variants = ix
+            .accounts
+            .iter()
+            .filter(|account| {
+                !hopper_schema::clientgen::account_asked_variants(program, ix, account).is_empty()
+            })
+            .map(|account| format!("{}As", TsIdentifier::Member(account.name)))
+            .collect::<Vec<_>>();
+        if groups.is_empty() && variants.is_empty() {
             writeln!(
                 out,
                 "  const resolved = await resolveKitAccounts(programId, {{...accounts}}, {arg_map}, {plan}, {optional});"
             ).unwrap();
             writeln!(out, "  return resolved as unknown as {id}Accounts;\n}}").unwrap();
         } else {
-            let names = groups.join(", ");
+            let names = groups
+                .iter()
+                .chain(&variants)
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .join(", ");
             let copies = groups
                 .iter()
                 .map(|name| format!("{name}: {name}.map(group => ({{...group}}))"))
                 .collect::<Vec<_>>()
                 .join(", ");
             writeln!(out, "  const {{{names}, ...own}} = accounts;").unwrap();
-            // The copy is taken before the first await, so a caller that
-            // changes its list while addresses derive changes nothing here.
-            writeln!(out, "  const groups = {{{copies}}};").unwrap();
+            let mut back = String::from("...resolved");
+            if !groups.is_empty() {
+                // The copy is taken before the first await, so a caller
+                // that changes its list while addresses derive changes
+                // nothing here.
+                writeln!(out, "  const groups = {{{copies}}};").unwrap();
+                back.push_str(", ...groups");
+            }
+            for name in &variants {
+                back.push_str(", ");
+                back.push_str(name);
+            }
             writeln!(
                 out,
                 "  const resolved = await resolveKitAccounts(programId, {{...own}}, {arg_map}, {plan}, {optional});"
             ).unwrap();
-            writeln!(
-                out,
-                "  return {{...resolved, ...groups}} as unknown as {id}Accounts;\n}}"
-            )
-            .unwrap();
+            writeln!(out, "  return {{{back}}} as unknown as {id}Accounts;\n}}").unwrap();
         }
 
         let remaining = ix.free_remaining().is_some();

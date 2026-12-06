@@ -3978,6 +3978,8 @@ struct OwnedAccount {
     seeds: Vec<String>,
     /// The address the program fixes for the account, when it does.
     address: Option<[u8; 32]>,
+    /// The variants of a choice: each name, and whether it signs.
+    variants: Vec<(String, bool)>,
 }
 
 /// One `accountGroups` entry of a manifest instruction.
@@ -3994,6 +3996,8 @@ struct OwnedGroupAccount {
     name: String,
     writable: bool,
     signer: bool,
+    /// The variants of a choice: each name, and whether it signs.
+    variants: Vec<(String, bool)>,
 }
 
 struct OwnedEvent {
@@ -4153,6 +4157,19 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
                 .ok_or_else(|| format!("{} must be an array", keys[0])),
             None => Ok(&[]),
         }
+    }
+    /// The `oneOf` of an account row: the variants of a choice.
+    fn variants(obj: &Map<String, Value>) -> Result<Vec<(String, bool)>, String> {
+        array(obj, &["oneOf", "one_of"])?
+            .iter()
+            .map(|value| {
+                let variant = object(value, "account variant")?;
+                Ok((
+                    required_string(variant, &["name"])?,
+                    boolean(variant, &["signer"], false)?,
+                ))
+            })
+            .collect()
     }
     fn strings(obj: &Map<String, Value>, keys: &[&str]) -> Result<Vec<String>, String> {
         array(obj, keys)?
@@ -4452,6 +4469,7 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
                 layout_ref: string(account, &["layoutRef", "layout_ref"], "")?,
                 seeds,
                 address,
+                variants: variants(account)?,
             });
         }
         let mut discriminator =
@@ -4489,6 +4507,7 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
                     name: required_string(account, &["name"])?,
                     writable: boolean(account, &["writable"], false)?,
                     signer: boolean(account, &["signer"], false)?,
+                    variants: variants(account)?,
                 });
             }
             let min = as_u16(number(group, &["min"], 0)?, "account group min")?;
@@ -4776,6 +4795,7 @@ fn to_program_manifest(m: &OwnedProgramManifest) -> ProgramManifest {
                                 && !context_account.is_some_and(|context| context.optional)
                         }),
                         seeds: Box::leak(seeds.into_boxed_slice()),
+                        variants: leak_variants(&account.variants),
                     }
                 })
                 .collect();
@@ -4833,6 +4853,7 @@ fn to_program_manifest(m: &OwnedProgramManifest) -> ProgramManifest {
                                     name: leak_str(&account.name),
                                     writable: account.writable,
                                     signer: account.signer,
+                                    variants: leak_variants(&account.variants),
                                 })
                                 .collect();
                             hopper_schema::AccountGroupDescriptor {
@@ -4929,6 +4950,7 @@ fn to_program_manifest(m: &OwnedProgramManifest) -> ProgramManifest {
                         has_one: Box::leak(has_one.into_boxed_slice()),
                         expected_address: leak_str(&account.expected_address),
                         expected_owner: leak_str(&account.expected_owner),
+                        variants: &[],
                     }
                 })
                 .collect();
@@ -6528,6 +6550,20 @@ fn leak_str(s: &str) -> &'static str {
     Box::leak(s.to_string().into_boxed_str())
 }
 
+/// Leak the variants of a choice to get a 'static slice.
+fn leak_variants(variants: &[(String, bool)]) -> &'static [hopper_schema::ChoiceVariant] {
+    Box::leak(
+        variants
+            .iter()
+            .map(|(name, signer)| hopper_schema::ChoiceVariant {
+                name: leak_str(name),
+                signer: *signer,
+            })
+            .collect::<Vec<_>>()
+            .into_boxed_slice(),
+    )
+}
+
 /// Leak a vec to get a 'static slice reference.
 fn leak_slice(v: &[FieldDescriptor]) -> &'static [FieldDescriptor] {
     Box::leak(v.to_vec().into_boxed_slice())
@@ -6678,6 +6714,7 @@ mod loader_write_set_tests {
                 layout_ref: "",
                 seeds: &[],
                 address: None,
+                variants: &[],
             },
             AccountEntry {
                 name: "state",
@@ -6686,6 +6723,7 @@ mod loader_write_set_tests {
                 layout_ref: "StateV2",
                 seeds: &[],
                 address: None,
+                variants: &[],
             },
         ];
         static INSTRUCTIONS: &[InstructionDescriptor] = &[InstructionDescriptor {
@@ -6743,6 +6781,7 @@ mod loader_write_set_tests {
                 has_one: &[],
                 expected_address: "",
                 expected_owner: "",
+                variants: &[],
             },
             ContextAccountDescriptor {
                 name: "state",
@@ -6759,6 +6798,7 @@ mod loader_write_set_tests {
                 has_one: &["payer"],
                 expected_address: "state-address",
                 expected_owner: "state-owner",
+                variants: &[],
             },
         ];
         static CONTEXT_RANGES: &[WriteRange] = &[WriteRange::new(1, 16, 8)];
@@ -6876,17 +6916,20 @@ mod loader_write_set_tests {
             name: "signoff",
             writable: false,
             signer: true,
+            variants: &[],
         }];
         static HAND: &[GroupAccountDescriptor] = &[
             GroupAccountDescriptor {
                 name: "sheet",
                 writable: true,
                 signer: false,
+                variants: &[],
             },
             GroupAccountDescriptor {
                 name: "wallet",
                 writable: true,
                 signer: false,
+                variants: &[],
             },
         ];
         static GROUPS: &[AccountGroupDescriptor] = &[

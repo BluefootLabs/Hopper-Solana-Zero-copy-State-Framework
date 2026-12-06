@@ -987,6 +987,7 @@ pub(crate) fn expand_program(
                         layout_ref: __src[__i].layout_ref,
                         seeds: __src[__i].seeds,
                         address: None,
+                        variants: __src[__i].variants,
                     };
                     __i += 1;
                 }

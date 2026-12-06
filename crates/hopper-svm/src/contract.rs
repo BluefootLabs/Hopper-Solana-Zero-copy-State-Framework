@@ -772,6 +772,7 @@ mod tests {
         layout_ref: "",
         seeds: &[],
         address: None,
+        variants: &[],
     }];
     static ROLES: &[ContextAccountDescriptor] = &[ContextAccountDescriptor {
         name: "vault",
@@ -788,6 +789,7 @@ mod tests {
         has_one: &[],
         expected_address: "",
         expected_owner: "",
+        variants: &[],
     }];
     static RANGES: &[WriteRange] = &[WriteRange::new(0, 0, 4)];
     static SELECTORS: &[ParametricWriteRange] =

@@ -445,10 +445,13 @@ Two things to know:
 
 - A `SystemAccount` variant admits any account the System program owns. That
   is a wallet as well as an account nobody has created.
-- The IDL and the clients generated from it carry one account entry per
-  field, with the flags the field declares. A variant that signs is not in
-  them, so a TypeScript or Kotlin caller sets that signer flag itself. The
-  Rust keys get it right.
+- The manifest carries one account row per field, with the flags the
+  field declares and the variants beside them, each with whether it signs.
+  A generated client asks which variant is passed when that decides who
+  signs: `approvalAs: "Warden"` beside `approval`.
+  [Every client has a form of it](CLIENT_GENERATION.md#a-choice-that-decides-who-signs).
+  The Rust keys name the variant already. The Go client and the Anchor IDL
+  do not carry it, and a caller there sets the signer flag itself.
 
 The choice works by hand as well. `Store::choose(account, program_id)` binds
 any account the handler has, and `Store::admit` makes the checks without
@@ -703,8 +706,9 @@ Things to know:
   repeats. A caller there appends them in order after the context's own,
   with the flags the group declares.
 - A `OneOf` field of a group is published with the flags the field
-  declares. The program's own key marks a variant that signs. The caller
-  of a generated client sets that signer flag itself.
+  declares and its variants. The program's own key marks a variant that
+  signs, and a generated client asks for the variant in the group's keys
+  when that decides who signs.
 
 What it costs, on the press in
 [`bench/account-groups`](../bench/account-groups/README.md), where a title

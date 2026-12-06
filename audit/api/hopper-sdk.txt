@@ -33,6 +33,7 @@ hopper_sdk::builder::BuildError::UnknownAccount { index: usize }
 hopper_sdk::builder::BuildError::UnknownGroup { index: usize }
 hopper_sdk::builder::BuildError::UnknownInstruction
 hopper_sdk::builder::BuildError::UnknownSigner { index: usize }
+hopper_sdk::builder::BuildError::UnknownVariant { index: usize }
 hopper_sdk::diff::DiffError::BufferTooShort
 hopper_sdk::diff::DiffError::LengthMismatch { before: usize, after: usize }
 hopper_sdk::receipt::CompatImpact::Append = 1
@@ -354,6 +355,7 @@ pub fn hopper_sdk::builder::InstructionBuilder::build(self) -> core::result::Res
 pub fn hopper_sdk::builder::InstructionBuilder::group(self, field: &'a str, addresses: &[[u8; 32]]) -> Self
 pub fn hopper_sdk::builder::InstructionBuilder::named(self, name: &'a str, pubkey: [u8; 32]) -> Self
 pub fn hopper_sdk::builder::InstructionBuilder::new(manifest: &'a hopper_schema::ProgramManifest, program_id: [u8; 32], ix_name: &str) -> core::result::Result<Self, hopper_sdk::builder::BuildError>
+pub fn hopper_sdk::builder::InstructionBuilder::passed_as(self, name: &'a str, variant: &'a str) -> Self
 pub fn hopper_sdk::builder::InstructionBuilder::remaining(self, account: hopper_sdk::builder::AccountMeta) -> Self
 pub fn hopper_sdk::builder::InstructionBuilder::signer(self, pubkey: [u8; 32]) -> Self
 pub fn hopper_sdk::diff::field_change_mask(before: &[u8], after: &[u8], manifest: &hopper_schema::LayoutManifest) -> u64

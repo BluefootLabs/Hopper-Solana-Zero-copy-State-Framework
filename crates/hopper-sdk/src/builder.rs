@@ -197,6 +197,12 @@ pub enum BuildError {
         /// Which `signer` call, counted from 0.
         index: usize,
     },
+    /// A [`InstructionBuilder::passed_as`] call names an account the
+    /// instruction does not have, or a variant its choice does not have.
+    UnknownVariant {
+        /// Which `passed_as` call, counted from 0.
+        index: usize,
+    },
 }
 
 /// Fluent builder over a manifest + one instruction.
@@ -215,6 +221,8 @@ pub struct InstructionBuilder<'a> {
     groups: Vec<(&'a str, Vec<[u8; 32]>)>,
     remaining: Vec<AccountMeta>,
     signers: Vec<[u8; 32]>,
+    // An account, and the variant of its choice it is passed as.
+    variants: Vec<(&'a str, &'a str)>,
 }
 
 impl<'a> InstructionBuilder<'a> {
@@ -241,6 +249,7 @@ impl<'a> InstructionBuilder<'a> {
             groups: Vec::new(),
             remaining: Vec::new(),
             signers: Vec::new(),
+            variants: Vec::new(),
         })
     }
 
@@ -317,6 +326,16 @@ impl<'a> InstructionBuilder<'a> {
         self
     }
 
+    /// Say which variant an account that is a choice is passed as:
+    /// `passed_as("approver", "Harbormaster")`. The manifest publishes the
+    /// variants of a `OneOf` field, each with whether it signs, and the
+    /// account signs in this call when the variant named does. An account
+    /// no variant is named for keeps the flag its field declares.
+    pub fn passed_as(mut self, name: &'a str, variant: &'a str) -> Self {
+        self.variants.push((name, variant));
+        self
+    }
+
     /// Finalize into a `BuiltInstruction`, validating shape.
     pub fn build(self) -> Result<BuiltInstruction, BuildError> {
         if self.args.len() != self.ix.args.len() {
@@ -343,6 +362,26 @@ impl<'a> InstructionBuilder<'a> {
         }
 
         let mut metas = self.declared_metas()?;
+        // The variant a choice is passed as says whether it signs. An
+        // optional account left out is the program's address, and signs
+        // nothing.
+        for (index, (name, variant)) in self.variants.iter().enumerate() {
+            let chosen = self
+                .ix
+                .accounts
+                .iter()
+                .position(|account| account.name == *name)
+                .and_then(|at| {
+                    let account = &self.ix.accounts[at];
+                    let named = account.variants.iter().find(|v| v.name == *variant)?;
+                    Some((at, account.signer || named.signer))
+                });
+            let Some((at, signs)) = chosen else {
+                return Err(BuildError::UnknownVariant { index });
+            };
+            let left_out = self.optional(at) && metas[at].pubkey == self.program_id;
+            metas[at].is_signer = signs && !left_out;
+        }
         self.push_group_metas(&mut metas)?;
 
         let room = self.ix.free_remaining().unwrap_or(0);
@@ -622,6 +661,7 @@ mod tests {
                 layout_ref: "Vault",
                 seeds: &[],
                 address: None,
+                variants: &[],
             },
             AccountEntry {
                 name: "authority",
@@ -630,6 +670,7 @@ mod tests {
                 layout_ref: "",
                 seeds: &[],
                 address: None,
+                variants: &[],
             },
         ];
         static IX: [InstructionDescriptor; 1] = [InstructionDescriptor {
@@ -847,6 +888,7 @@ mod tests {
             layout_ref: "",
             seeds,
             address: None,
+            variants: &[],
         }
     }
 
@@ -1075,17 +1117,20 @@ mod tests {
             name: "pad",
             writable: true,
             signer: false,
+            variants: &[],
         },
         GroupAccountDescriptor {
             name: "holder",
             writable: false,
             signer: false,
+            variants: &[],
         },
     ];
     static COURIER: [GroupAccountDescriptor; 1] = [GroupAccountDescriptor {
         name: "satchel",
         writable: true,
         signer: false,
+        variants: &[],
     }];
     static GROUPS: [AccountGroupDescriptor; 2] = [
         AccountGroupDescriptor {

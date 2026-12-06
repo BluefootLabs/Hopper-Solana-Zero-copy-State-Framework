@@ -1989,6 +1989,7 @@ mod tests {
             layout_ref: "",
             seeds: &[],
             address: None,
+            variants: &[],
         },
         AccountEntry {
             name: "vault_account",
@@ -1997,6 +1998,7 @@ mod tests {
             layout_ref: "Vault",
             seeds: &["b\"vault\"", "authority_key.key().as_ref()"],
             address: None,
+            variants: &[],
         },
     ];
 
@@ -2035,6 +2037,7 @@ mod tests {
             has_one: &[],
             expected_address: ADDRESS,
             expected_owner: "",
+            variants: &[],
         }];
 
     static MANIFEST_CONTEXTS: &[crate::accounts::ContextDescriptor] =
@@ -2187,6 +2190,7 @@ mod tests {
                 has_one: &[],
                 expected_address: "EXPECTED_AUTHORITY",
                 expected_owner: "",
+                variants: &[],
             }];
         static CONTEXTS: &[crate::accounts::ContextDescriptor] =
             &[crate::accounts::ContextDescriptor {
@@ -2273,6 +2277,7 @@ mod tests {
             layout_ref: "Vault",
             seeds: &["CONFIG_SEED"],
             address: None,
+            variants: &[],
         }];
         static INSTRUCTIONS: &[InstructionDescriptor] = &[InstructionDescriptor {
             returns: None,

@@ -139,6 +139,29 @@ as its second argument. The Go client is unchanged. A field of your own
 checked with `address = *ctx.program_id()` is placed the same way.
 [The program's own account](CLIENT_GENERATION.md#the-programs-own-account).
 
+A `OneOf` field that signs as one variant and not as another is asked for
+with its variant. After regenerating, `<Instruction>Accounts` has one more
+field beside that account: `approvalAs` in web3.js, Kit and Kotlin,
+`approval_as` in Rust and C, with an enum for it in the last three. A call
+that built the accounts without it does not compile until it names the
+variant, and one that set the signer flag on the instruction by hand drops
+that. Python's `account_metas` takes that account as `(variant, address)`
+and raises `ValueError` for a bare address. The C metas function of an
+instruction where such a choice is optional takes the program id as its
+second argument. A choice whose variants all sign or all do not is asked
+nothing, and the Go client is unchanged.
+[A choice that decides who signs](CLIENT_GENERATION.md#a-choice-that-decides-who-signs).
+
+The row of a choice whose every variant signs says `signer: true`. It said
+`false`, and a client built from it sent an account the program refused. No
+program in the tree has such a choice. One that does gets a new release
+binding with that row.
+
+Code that builds a `hopper_schema::AccountEntry`, `ContextAccountDescriptor`
+or `GroupAccountDescriptor` by hand adds `variants: &[]`. An `AccountChoice`
+written by hand compiles as it is: `VARIANTS` defaults to none, and its
+field is asked nothing.
+
 Code that matches on `hopper_schema::SeedPart::Arg` sees it for
 `&round.to_le_bytes()` as well as `round.to_le_bytes()`.
 `hopper_schema::seed_is_big_endian` says which end the seed puts first. The
@@ -164,7 +187,7 @@ in `expected`. Code that matches on `BuildError` needs arms for the new
 variants, or a wildcard: `UnknownAccount`, `AccountGivenTwice`,
 `FixedAccountMismatch`, `AccountNotOptional`, `AccountNotDerived`,
 `UnknownGroup`, `GroupSizeMismatch`, `GroupCountMismatch`,
-`RemainingCountMismatch` and `UnknownSigner`.
+`RemainingCountMismatch`, `UnknownSigner` and `UnknownVariant`.
 
 `program_manifest!` writes a function, `program_manifest()`, into the scope
 it is invoked in. A crate with a function of that name there renames its

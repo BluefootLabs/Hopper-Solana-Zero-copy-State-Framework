@@ -500,6 +500,71 @@ mod tests {
     }
 
     #[test]
+    fn a_named_variant_passes_through_the_builders_that_resolve_addresses() {
+        use serde_json::json;
+        let choice = json!([{"name":"Harbormaster","signer":true},{"name":"Board","signer":false}]);
+        let manifest = json!({"name":"marina","version":"1","layouts":[],
+        "instructions":[{"name":"inspect","tag":1,
+            "args":[{"name":"berth","type":"u16","size":2,"encoding":"fixed"}],
+            "accounts":[
+                {"name":"slip","seeds":["b\"slip\"","& berth.to_le_bytes()"]},
+                {"name":"witness","oneOf":choice},
+                {"name":"ledger","writable":true}
+            ]}],
+        "addressRecipes":{"schema":"hopper.address-recipes.v1","entries":[{
+            "instruction":"inspect","pda":{"role":"slip",
+                "program":{"executingProgram":true},
+                "seeds":[{"bytes":[115,108,105,112]},{"argument":0,"endian":"le","type":"u16"}]}
+        }]}});
+        let doc = ManifestDocument::parse(&manifest.to_string()).unwrap();
+
+        // The reader keeps the variants, so the builder asks which one is
+        // passed.
+        let kit = doc.kit_client();
+        assert!(
+            kit.contains("  witnessAs: \"Harbormaster\" | \"Board\";\n"),
+            "{kit}"
+        );
+        // Kit: the variant is a name, not an account. It is set aside
+        // while the slip derives and put back.
+        assert!(
+            kit.contains(
+                "  const {witnessAs, ...own} = accounts;\n  const resolved = await resolveKitAccounts(programId, {...own}, "
+            ),
+            "{kit}"
+        );
+        assert!(
+            kit.contains("  return {...resolved, witnessAs} as unknown as InspectAccounts;\n"),
+            "{kit}"
+        );
+        // The row is written back as it was read.
+        assert!(
+            doc.normalized().contains("\"oneOf\""),
+            "{}",
+            doc.normalized()
+        );
+        assert_eq!(
+            ManifestDocument::parse(&doc.normalized())
+                .unwrap()
+                .kit_client(),
+            kit
+        );
+
+        // web3.js: the name is no key either.
+        let web3 = doc.typescript();
+        assert!(
+            web3.contains(
+                "Object.entries(accounts)) if (value != null && typeof value !== \"string\") keys[name] = value as PublicKey;"
+            ),
+            "{web3}"
+        );
+        assert!(
+            web3.contains("  witnessAs: \"Harbormaster\" | \"Board\";\n"),
+            "{web3}"
+        );
+    }
+
+    #[test]
     fn observation_endpoints_survive_normalization_as_a_single_rule() {
         use serde_json::json;
         let mut manifest = json!({"name":"guard","version":"1","layouts":[],"instructions":[

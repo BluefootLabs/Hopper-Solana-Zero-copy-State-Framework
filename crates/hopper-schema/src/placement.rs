@@ -209,6 +209,7 @@ mod tests {
             layout_ref: "",
             seeds,
             address: None,
+            variants: &[],
         }
     }
 

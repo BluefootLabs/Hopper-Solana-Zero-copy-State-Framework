@@ -234,6 +234,7 @@ pub(crate) static GROUP_INSTRUCTIONS: [InstructionDescriptor; 4] = {
             name,
             writable,
             signer,
+            variants: &[],
         }
     }
     const fn group(
@@ -284,6 +285,7 @@ pub(crate) static GROUP_INSTRUCTIONS: [InstructionDescriptor; 4] = {
         layout_ref: "",
         seeds: &[],
         address: None,
+        variants: &[],
     }];
     static TITLE: [crate::GroupAccountDescriptor; 2] = [
         account("book", true, false),
@@ -337,6 +339,7 @@ pub(crate) static SEEDED_INSTRUCTIONS: [InstructionDescriptor; 1] = {
             layout_ref: "",
             seeds,
             address: None,
+            variants: &[],
         }
     }
     static SHELVE: [ArgDescriptor; 11] = [
@@ -433,6 +436,7 @@ pub(crate) static FIXED_INSTRUCTIONS: [InstructionDescriptor; 2] = {
             layout_ref: "",
             seeds,
             address,
+            variants: &[],
         }
     }
     const fn takes(
@@ -756,17 +760,19 @@ fn write_ts_group_keys(
     write_group_keys_name(f, prog, ix, group)?;
     writeln!(f, " {{")?;
     for account in group.accounts {
+        let asked = group_asked_variants(group, account);
         write!(f, "  ")?;
         write_camel(f, account.name)?;
         writeln!(
             f,
             ": {};",
-            match (kit, account.signer) {
+            match (kit, account.signer || !asked.is_empty()) {
                 (false, _) => "PublicKey",
                 (true, true) => "Address | TransactionSigner",
                 (true, false) => "Address",
             }
         )?;
+        write_ts_variant_field(f, account.name, false, asked)?;
     }
     writeln!(f, "}}")
 }
@@ -831,7 +837,8 @@ fn write_ts_group_metas(
             writeln!(
                 f,
                 ", programId, {}, {}, false),",
-                account.signer, account.writable
+                TsSigns::in_group(group, account),
+                account.writable
             )?;
         } else {
             write!(f, "      {{ pubkey: group.")?;
@@ -839,7 +846,8 @@ fn write_ts_group_metas(
             writeln!(
                 f,
                 ", isSigner: {}, isWritable: {} }},",
-                account.signer, account.writable
+                TsSigns::in_group(group, account),
+                account.writable
             )?;
         }
     }
@@ -939,6 +947,21 @@ pub(crate) fn account_is_program(
     }
 }
 
+/// Whether `acc` may be left out of a call. An account left out is passed
+/// as the program's own address, and signs nothing whatever variant is
+/// named for it.
+pub(crate) fn account_is_optional(
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+    acc: &crate::AccountEntry,
+) -> bool {
+    let Some(context) = prog.instruction_context(ix) else {
+        return false;
+    };
+    let mut rows = context.accounts.iter().filter(|row| row.name == acc.name);
+    matches!((rows.next(), rows.next()), (Some(row), None) if row.optional)
+}
+
 /// What a builder writes for an account it does not ask for and does not
 /// derive.
 #[derive(Clone, Copy)]
@@ -973,6 +996,126 @@ pub(crate) fn account_is_placed(
     acc: &crate::AccountEntry,
 ) -> bool {
     account_is_derived(ix, acc) || account_fixed(prog, ix, acc).is_some()
+}
+
+/// The variants a builder asks its caller to choose between for `acc`:
+/// [`crate::AccountEntry::asked_variants`], for an account the caller
+/// passes. A derived or fixed account is not passed, and an instruction
+/// that already has an account named `<name>_as` keeps that name.
+///
+/// A generated accounts type has a field beside the account for it, named
+/// after the account with `As` or `_as`. A tool that wraps a generated
+/// builder reads the same rule here.
+pub fn account_asked_variants(
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+    acc: &crate::AccountEntry,
+) -> &'static [crate::ChoiceVariant] {
+    let taken = |name: &str| name.strip_suffix("_as") == Some(acc.name);
+    if acc.is_pda()
+        || account_fixed(prog, ix, acc).is_some()
+        || ix.accounts.iter().any(|other| taken(other.name))
+        || ix.typed_groups().iter().any(|group| taken(group.name))
+    {
+        return &[];
+    }
+    acc.asked_variants()
+}
+
+/// The same for an account of an account group.
+pub fn group_asked_variants(
+    group: &crate::AccountGroupDescriptor,
+    account: &crate::GroupAccountDescriptor,
+) -> &'static [crate::ChoiceVariant] {
+    let taken = |name: &str| name.strip_suffix("_as") == Some(account.name);
+    if group.accounts.iter().any(|other| taken(other.name)) {
+        return &[];
+    }
+    crate::ChoiceVariant::asked(account.signer, account.variants)
+}
+
+/// How a TypeScript builder writes an account's signer flag: the flag its
+/// row carries, or a test of the variant the caller named.
+struct TsSigns {
+    /// What holds the field: `accounts`, or `group` inside a group.
+    owner: &'static str,
+    name: &'static str,
+    signer: bool,
+    asked: &'static [crate::ChoiceVariant],
+}
+
+impl TsSigns {
+    fn of(prog: &ProgramManifest, ix: &InstructionDescriptor, acc: &crate::AccountEntry) -> Self {
+        Self {
+            owner: "accounts",
+            name: acc.name,
+            signer: acc.signer,
+            asked: account_asked_variants(prog, ix, acc),
+        }
+    }
+
+    fn in_group(
+        group: &crate::AccountGroupDescriptor,
+        account: &crate::GroupAccountDescriptor,
+    ) -> Self {
+        Self {
+            owner: "group",
+            name: account.name,
+            signer: account.signer,
+            asked: group_asked_variants(group, account),
+        }
+    }
+}
+
+impl fmt::Display for TsSigns {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.asked.is_empty() {
+            return write!(f, "{}", self.signer);
+        }
+        let signing = self.asked.iter().filter(|variant| variant.signer);
+        let several = signing.clone().count() > 1;
+        if several {
+            write!(f, "(")?;
+        }
+        for (i, variant) in signing.enumerate() {
+            if i > 0 {
+                write!(f, " || ")?;
+            }
+            write!(f, "{}.", self.owner)?;
+            write_camel(f, self.name)?;
+            write!(f, "As === \"{}\"", variant.name)?;
+        }
+        if several {
+            write!(f, ")")?;
+        }
+        Ok(())
+    }
+}
+
+/// The field that names the variant an account is passed as, written after
+/// the account's own field. Nothing when no variant is asked for.
+fn write_ts_variant_field(
+    f: &mut fmt::Formatter<'_>,
+    name: &str,
+    optional: bool,
+    asked: &[crate::ChoiceVariant],
+) -> fmt::Result {
+    if asked.is_empty() {
+        return Ok(());
+    }
+    write!(f, "  /** Which variant `")?;
+    write_camel(f, name)?;
+    writeln!(f, "` is passed as. One that signs makes it a signer. */")?;
+    write!(f, "  ")?;
+    write_camel(f, name)?;
+    write!(f, "As{}: ", if optional { "?" } else { "" })?;
+    for (i, variant) in asked.iter().enumerate() {
+        if i > 0 {
+            write!(f, " | ")?;
+        }
+        write!(f, "\"{}\"", variant.name)?;
+    }
+    writeln!(f, ";")
 }
 
 /// Write a human-readable summary of an account's classified PDA seeds, e.g.
@@ -1468,6 +1611,12 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 } else {
                     writeln!(f, ": PublicKey;")?;
                 }
+                write_ts_variant_field(
+                    f,
+                    acc.name,
+                    optional(idx),
+                    account_asked_variants(prog, ix, acc),
+                )?;
             }
             for group in groups {
                 write_ts_group_field(f, prog, ix, group)?;
@@ -1626,7 +1775,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                     writeln!(
                         f,
                         ", {}, {}),",
-                        acc.signer,
+                        TsSigns::of(prog, ix, acc),
                         ix.effective_writable(idx, acc.writable)
                     )?;
                     continue;
@@ -1647,7 +1796,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 writeln!(
                     f,
                     ", isSigner: {}, isWritable: {} }},",
-                    acc.signer,
+                    TsSigns::of(prog, ix, acc),
                     ix.effective_writable(idx, acc.writable)
                 )?;
             }
@@ -1999,7 +2148,7 @@ impl fmt::Display for TsKitClient<'_> {
                     f,
                     "{}: {}",
                     if optional(idx) { "?" } else { "" },
-                    if acc.signer {
+                    if acc.signer || !account_asked_variants(prog, ix, acc).is_empty() {
                         "Address | TransactionSigner"
                     } else {
                         "Address"
@@ -2009,6 +2158,12 @@ impl fmt::Display for TsKitClient<'_> {
                     write!(f, " | null")?;
                 }
                 writeln!(f, ";")?;
+                write_ts_variant_field(
+                    f,
+                    acc.name,
+                    optional(idx),
+                    account_asked_variants(prog, ix, acc),
+                )?;
             }
             for group in groups {
                 write_ts_group_field(f, prog, ix, group)?;
@@ -2066,7 +2221,7 @@ impl fmt::Display for TsKitClient<'_> {
                 writeln!(
                     f,
                     ", programId, {}, {}, {}),",
-                    acc.signer,
+                    TsSigns::of(prog, ix, acc),
                     ix.effective_writable(idx, acc.writable),
                     optional(idx)
                 )?;
@@ -3720,6 +3875,159 @@ fn write_kt_group_count_check(
     check(f, "<=", "at most", group.max)
 }
 
+/// What the enum of an asked choice is named after, for a generator to
+/// spell in its own case in front of `Variant`: the instruction and the
+/// account.
+pub(crate) fn account_variant_name_parts(
+    ix: &InstructionDescriptor,
+    acc: &crate::AccountEntry,
+) -> [&'static str; 3] {
+    [ix.name, "", acc.name]
+}
+
+/// The same for an account of a group: what the group's keys are named
+/// after, and the field.
+pub(crate) fn group_variant_name_parts(
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+    group: &crate::AccountGroupDescriptor,
+    account: &crate::GroupAccountDescriptor,
+) -> [&'static str; 3] {
+    let (first, second) = group_keys_name_parts(prog, ix, group);
+    [first, second, account.name]
+}
+
+/// How a Kotlin builder writes an account's signer flag: the flag its row
+/// carries, or a test of the variant the caller named.
+struct KtSigns {
+    /// What holds the field: `accounts`, or `group` inside a group.
+    owner: &'static str,
+    name: &'static str,
+    signer: bool,
+    asked: &'static [crate::ChoiceVariant],
+    /// What the variant enum is named after.
+    named: [&'static str; 3],
+    /// Whether the account may be left out. Left out it is the program's
+    /// address, and signs nothing.
+    optional: bool,
+}
+
+impl KtSigns {
+    fn of(prog: &ProgramManifest, ix: &InstructionDescriptor, acc: &crate::AccountEntry) -> Self {
+        Self {
+            owner: "accounts",
+            name: acc.name,
+            signer: acc.signer,
+            asked: account_asked_variants(prog, ix, acc),
+            named: account_variant_name_parts(ix, acc),
+            optional: account_is_optional(prog, ix, acc),
+        }
+    }
+
+    fn in_group(
+        prog: &ProgramManifest,
+        ix: &InstructionDescriptor,
+        group: &crate::AccountGroupDescriptor,
+        account: &crate::GroupAccountDescriptor,
+    ) -> Self {
+        Self {
+            owner: "group",
+            name: account.name,
+            signer: account.signer,
+            asked: group_asked_variants(group, account),
+            named: group_variant_name_parts(prog, ix, group, account),
+            optional: false,
+        }
+    }
+}
+
+impl fmt::Display for KtSigns {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.asked.is_empty() {
+            return write!(f, "{}", self.signer);
+        }
+        if self.optional {
+            write!(f, "{}.", self.owner)?;
+            write_kt_camel(f, self.name)?;
+            write!(f, " != programId && ")?;
+        }
+        let signing = self.asked.iter().filter(|variant| variant.signer);
+        let several = signing.clone().count() > 1;
+        if several {
+            write!(f, "(")?;
+        }
+        for (i, variant) in signing.enumerate() {
+            if i > 0 {
+                write!(f, " || ")?;
+            }
+            write!(f, "{}.", self.owner)?;
+            write_kt_camel(f, self.name)?;
+            write!(f, "As == ")?;
+            for part in self.named {
+                write_kt_pascal(f, part)?;
+            }
+            write!(f, "Variant.{}", variant.name)?;
+        }
+        if several {
+            write!(f, ")")?;
+        }
+        Ok(())
+    }
+}
+
+/// The enum of the variants a caller chooses between. Nothing when no
+/// variant is asked for.
+fn write_kt_variant_enum(
+    f: &mut fmt::Formatter<'_>,
+    named: [&'static str; 3],
+    asked: &[crate::ChoiceVariant],
+) -> fmt::Result {
+    if asked.is_empty() {
+        return Ok(());
+    }
+    writeln!(
+        f,
+        "/** The account types `{}` may be passed as. */",
+        named[2]
+    )?;
+    write!(f, "enum class ")?;
+    for part in named {
+        write_kt_pascal(f, part)?;
+    }
+    write!(f, "Variant {{ ")?;
+    for (i, variant) in asked.iter().enumerate() {
+        if i > 0 {
+            write!(f, ", ")?;
+        }
+        write!(f, "{}", variant.name)?;
+    }
+    writeln!(f, " }}")?;
+    writeln!(f)
+}
+
+/// The property that names the variant an account is passed as, written
+/// after the account's own. Nothing when no variant is asked for.
+fn write_kt_variant_field(
+    f: &mut fmt::Formatter<'_>,
+    name: &str,
+    named: [&'static str; 3],
+    asked: &[crate::ChoiceVariant],
+) -> fmt::Result {
+    if asked.is_empty() {
+        return Ok(());
+    }
+    write!(f, "    /** Which variant `")?;
+    write_kt_camel(f, name)?;
+    writeln!(f, "` is passed as. One that signs makes it a signer. */")?;
+    write!(f, "    val ")?;
+    write_kt_camel(f, name)?;
+    write!(f, "As: ")?;
+    for part in named {
+        write_kt_pascal(f, part)?;
+    }
+    writeln!(f, "Variant,")
+}
+
 /// Generates Kotlin instruction builders from a `ProgramManifest`.
 pub struct KtInstructions<'a>(pub &'a ProgramManifest);
 
@@ -3812,9 +4120,31 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                     write!(f, "    val ")?;
                     write_kt_camel(f, account.name)?;
                     writeln!(f, ": PublicKey,")?;
+                    write_kt_variant_field(
+                        f,
+                        account.name,
+                        group_variant_name_parts(prog, ix, group, account),
+                        group_asked_variants(group, account),
+                    )?;
                 }
                 writeln!(f, ")")?;
                 writeln!(f)?;
+                for account in group.accounts {
+                    write_kt_variant_enum(
+                        f,
+                        group_variant_name_parts(prog, ix, group, account),
+                        group_asked_variants(group, account),
+                    )?;
+                }
+            }
+
+            // The variants of each choice the caller names.
+            for acc in ix.accounts.iter() {
+                write_kt_variant_enum(
+                    f,
+                    account_variant_name_parts(ix, acc),
+                    account_asked_variants(prog, ix, acc),
+                )?;
             }
 
             // Accounts data class: only caller-provided accounts. PDAs are
@@ -3837,11 +4167,13 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                 write!(f, "    val ")?;
                 write_kt_camel(f, acc.name)?;
                 write!(f, ": PublicKey")?;
-                if i + 1 < ix.accounts.len() || !groups.is_empty() {
+                let asked = account_asked_variants(prog, ix, acc);
+                if i + 1 < ix.accounts.len() || !groups.is_empty() || !asked.is_empty() {
                     writeln!(f, ",")?;
                 } else {
                     writeln!(f)?;
                 }
+                write_kt_variant_field(f, acc.name, account_variant_name_parts(ix, acc), asked)?;
             }
             for group in groups {
                 write!(f, "    val ")?;
@@ -4005,7 +4337,8 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                 writeln!(
                     f,
                     ", signer = {}, writable = {}),",
-                    acc.signer, acc.writable
+                    KtSigns::of(prog, ix, acc),
+                    acc.writable
                 )?;
             }
             writeln!(f, "    )")?;
@@ -4022,7 +4355,8 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                     writeln!(
                         f,
                         ", signer = {}, writable = {}))",
-                        account.signer, account.writable
+                        KtSigns::in_group(prog, ix, group, account),
+                        account.writable
                     )?;
                 }
                 writeln!(f, "    }}")?;
@@ -4380,6 +4714,7 @@ mod tests {
                 layout_ref: "",
                 seeds: &[],
                 address: None,
+                variants: &[],
             },
             AccountEntry {
                 name: "vault",
@@ -4388,6 +4723,7 @@ mod tests {
                 layout_ref: "vault",
                 seeds: &["b\"vault\"", "authority.key().as_ref()"],
                 address: None,
+                variants: &[],
             },
         ];
 
@@ -5016,17 +5352,20 @@ mod tests {
             name: "book",
             writable: true,
             signer: false,
+            variants: &[],
         },
         crate::GroupAccountDescriptor {
             name: "author_wallet",
             writable: true,
             signer: false,
+            variants: &[],
         },
     ];
     static WITNESS: &[crate::GroupAccountDescriptor] = &[crate::GroupAccountDescriptor {
         name: "witness",
         writable: false,
         signer: true,
+        variants: &[],
     }];
 
     /// An instruction with one account of its own, `press`, and the
@@ -5042,6 +5381,7 @@ mod tests {
             layout_ref: "",
             seeds: &[],
             address: None,
+            variants: &[],
         }];
         InstructionDescriptor {
             returns: None,
@@ -5067,6 +5407,134 @@ mod tests {
         let mut manifest = test_manifest();
         manifest.instructions = alloc::boxed::Box::leak(instructions.into_boxed_slice());
         manifest
+    }
+
+    /// A builder asks which variant is passed only where that decides who
+    /// signs, and never under a name the instruction already uses.
+    #[test]
+    fn a_variant_is_asked_for_only_where_it_decides_who_signs() {
+        const fn variant(name: &'static str, signer: bool) -> crate::ChoiceVariant {
+            crate::ChoiceVariant { name, signer }
+        }
+        const fn row(
+            name: &'static str,
+            signer: bool,
+            variants: &'static [crate::ChoiceVariant],
+        ) -> crate::AccountEntry {
+            crate::AccountEntry {
+                name,
+                writable: false,
+                signer,
+                layout_ref: "",
+                seeds: &[],
+                address: None,
+                variants,
+            }
+        }
+        static MIXED: &[crate::ChoiceVariant] = &[
+            variant("Captain", true),
+            variant("Mate", true),
+            variant("Log", false),
+        ];
+        static QUIET: &[crate::ChoiceVariant] = &[variant("Log", false), variant("Chart", false)];
+        static ACCOUNTS: &[crate::AccountEntry] = &[
+            // Two variants sign and one does not: asked.
+            row("watch", false, MIXED),
+            // No variant signs: the address says everything.
+            row("chart", false, QUIET),
+            // The field signs on its own, whichever variant is passed.
+            row("helm", true, MIXED),
+            // Derived: the caller does not pass it.
+            crate::AccountEntry {
+                seeds: &["b\"deck\""],
+                ..row("deck", false, MIXED)
+            },
+            // `pilot_as` is an account of the instruction already.
+            row("pilot", false, MIXED),
+            row("pilot_as", false, &[]),
+        ];
+        let manifest = manifest_of(alloc::vec![InstructionDescriptor {
+            accounts: ACCOUNTS,
+            remaining_accounts: None,
+            ..grouped(
+                "stand_watch",
+                crate::RemainingAccountsDescriptor {
+                    max: 0,
+                    groups: &[],
+                },
+            )
+        }]);
+        let ix = &manifest.instructions[0];
+        let asked = |account: &crate::AccountEntry| account_asked_variants(&manifest, ix, account);
+        assert_eq!(asked(&ix.accounts[0]), MIXED);
+        for account in &ix.accounts[1..] {
+            assert!(asked(account).is_empty(), "{}", account.name);
+        }
+
+        // Several variants that sign are one test.
+        let web3 = TsInstructions(&manifest).to_string();
+        assert!(
+            web3.contains("  watchAs: \"Captain\" | \"Mate\" | \"Log\";\n"),
+            "{web3}"
+        );
+        assert!(
+            web3.contains(
+                "{ pubkey: accounts.watch, isSigner: (accounts.watchAs === \"Captain\" || accounts.watchAs === \"Mate\"), isWritable: false },\n"
+            ),
+            "{web3}"
+        );
+        assert!(
+            web3.contains("{ pubkey: accounts.helm, isSigner: true, isWritable: false },\n"),
+            "{web3}"
+        );
+        for absent in ["chartAs", "helmAs", "deckAs"] {
+            assert!(!web3.contains(absent), "{absent}\n{web3}");
+        }
+        // `pilotAs` is the account, a key, and `pilot` asks nothing.
+        assert!(web3.contains("  pilotAs: PublicKey;\n"), "{web3}");
+        assert_eq!(web3.matches("pilotAs:").count(), 1, "{web3}");
+
+        let kotlin = KtInstructions(&manifest).to_string();
+        assert!(
+            kotlin.contains("enum class StandWatchWatchVariant { Captain, Mate, Log }\n"),
+            "{kotlin}"
+        );
+        assert!(
+            kotlin.contains(
+                "signer = (accounts.watchAs == StandWatchWatchVariant.Captain || accounts.watchAs == StandWatchWatchVariant.Mate), writable = false),\n"
+            ),
+            "{kotlin}"
+        );
+        assert_eq!(
+            kotlin.matches("enum class StandWatch").count(),
+            1,
+            "{kotlin}"
+        );
+
+        let rust = crate::rust_client::RsClientGen(&manifest).to_string();
+        assert!(
+            rust.contains(
+                "matches!(accounts.watch_as, StandWatchWatchVariant::Captain | StandWatchWatchVariant::Mate)"
+            ),
+            "{rust}"
+        );
+        assert_eq!(rust.matches("pub enum StandWatch").count(), 1, "{rust}");
+
+        let c = crate::c_client::CClientGen(&manifest).to_string();
+        assert!(
+            c.contains(
+                "    out[0].is_signer = accounts->watch_as == HOPPER_STAND_WATCH_WATCH_CAPTAIN || accounts->watch_as == HOPPER_STAND_WATCH_WATCH_MATE;\n"
+            ),
+            "{c}"
+        );
+        assert!(c.contains("    out[2].is_signer = true;\n"), "{c}");
+
+        let python = crate::python_client::PyInstructions(&manifest).to_string();
+        assert!(
+            python.contains("\"variants\": {\"Captain\": True, \"Mate\": True, \"Log\": False}"),
+            "{python}"
+        );
+        assert_eq!(python.matches("\"variants\": {").count(), 1, "{python}");
     }
 
     #[test]
@@ -5376,6 +5844,7 @@ mod tests {
             layout_ref: "",
             seeds: &[],
             address: None,
+            variants: &[],
         },
         AccountEntry {
             name: "vault",
@@ -5384,6 +5853,7 @@ mod tests {
             layout_ref: "",
             seeds: &[],
             address: None,
+            variants: &[],
         },
         AccountEntry {
             name: "config",
@@ -5392,6 +5862,7 @@ mod tests {
             layout_ref: "",
             seeds: &[],
             address: None,
+            variants: &[],
         },
     ];
     static WR_RANGES: &[crate::WriteRange] = &[crate::WriteRange::new(1, 16, 8)];

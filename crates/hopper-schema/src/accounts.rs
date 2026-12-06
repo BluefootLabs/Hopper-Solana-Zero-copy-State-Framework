@@ -52,6 +52,9 @@ pub struct ContextAccountDescriptor {
     /// Program owner the account must be owned by, if pinned via
     /// `owner = EXPR`. Empty string means "owned by the current program".
     pub expected_owner: &'static str,
+    /// The variants of a `OneOf` field, in the order the program tries
+    /// them. Empty for any other field.
+    pub variants: &'static [hopper_runtime::choice::ChoiceVariant],
 }
 
 /// Lifecycle role an account plays in one instruction.
@@ -335,6 +338,7 @@ mod tests {
             has_one: &[],
             expected_address: "",
             expected_owner: "",
+            variants: &[],
         },
         ContextAccountDescriptor {
             name: "vault",
@@ -351,6 +355,7 @@ mod tests {
             has_one: &["authority"],
             expected_address: "",
             expected_owner: "",
+            variants: &[],
         },
         ContextAccountDescriptor {
             name: "system_program",
@@ -367,6 +372,7 @@ mod tests {
             has_one: &[],
             expected_address: "",
             expected_owner: "",
+            variants: &[],
         },
     ];
 
@@ -466,6 +472,7 @@ mod tests {
             has_one: &[],
             expected_address: "",
             expected_owner: "",
+            variants: &[],
         };
         let s = format!("{}", opt);
         assert!(s.contains("[optional]"));
@@ -518,6 +525,7 @@ mod tests {
             has_one: &[],
             expected_address: "",
             expected_owner: "",
+            variants: &[],
         };
         assert_eq!(init_acc.lifecycle, AccountLifecycle::Init);
         assert_eq!(init_acc.payer, "authority");
@@ -542,6 +550,7 @@ mod tests {
             has_one: &[],
             expected_address: "",
             expected_owner: "",
+            variants: &[],
         };
         assert_eq!(close_acc.lifecycle.as_str(), "close");
     }

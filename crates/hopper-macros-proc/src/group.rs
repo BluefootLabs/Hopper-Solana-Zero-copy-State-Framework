@@ -404,41 +404,55 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
         let signer = rule.signer;
         let docs = &docs[index];
         let field_name = field.to_string();
-        let (key_ty, meta, signs) =
-            match choice_of(ty).map(|choice| (choice, choice_key_ty(choice))) {
-                // Which arm a choice binds is the caller's to say, and an arm
-                // that signs adds the signer flag.
-                Some((_, Some(key_ty))) => (
-                    key_ty,
-                    quote! { ::hopper::__runtime::choice_meta(&self.#field, #signer, #writable) },
-                    quote! { #signer },
-                ),
-                Some((choice, None)) => {
-                    return Err(syn::Error::new_spanned(
-                        choice,
-                        "the choice of a `OneOf<..>` field is named by a path, such as \
+        // A choice publishes its variants beside its own flags.
+        let variants = match choice_of(ty) {
+            Some(choice) => {
+                let choice = with_static(quote!(#choice), info);
+                quote! { <#choice as ::hopper::__runtime::AccountChoice<'static>>::VARIANTS }
+            }
+            None => quote! { &[] },
+        };
+        let (key_ty, meta, signs) = match choice_of(ty)
+            .map(|choice| (choice, choice_key_ty(choice)))
+        {
+            // Which arm a choice binds is the caller's to say, and an arm
+            // that signs adds the signer flag.
+            Some((_, Some(key_ty))) => (
+                key_ty,
+                quote! { ::hopper::__runtime::choice_meta(&self.#field, #signer, #writable) },
+                // The row signs when the field does, or every variant.
+                quote! {
+                    #signer
+                        || ::hopper::__runtime::choice::ChoiceVariant::every_one_signs(#variants)
+                },
+            ),
+            Some((choice, None)) => {
+                return Err(syn::Error::new_spanned(
+                    choice,
+                    "the choice of a `OneOf<..>` field is named by a path, such as \
                      `OneOf<Authority<'info>>`",
-                    ));
-                }
-                None => {
-                    let ty = with_static(quote!(#ty), info);
-                    let signs = quote! {
-                        #signer || <#ty as ::hopper::__runtime::ChoiceArm<'static>>::SIGNS
-                    };
-                    (
-                        quote! { ::hopper::__runtime::Address },
-                        quote! {
-                            ::hopper::__runtime::ix::Meta::new(self.#field, #signs, #writable)
-                        },
-                        signs,
-                    )
-                }
-            };
+                ));
+            }
+            None => {
+                let ty = with_static(quote!(#ty), info);
+                let signs = quote! {
+                    #signer || <#ty as ::hopper::__runtime::ChoiceArm<'static>>::SIGNS
+                };
+                (
+                    quote! { ::hopper::__runtime::Address },
+                    quote! {
+                        ::hopper::__runtime::ix::Meta::new(self.#field, #signs, #writable)
+                    },
+                    signs,
+                )
+            }
+        };
         key_accounts.push(quote! {
             ::hopper::__runtime::group::GroupAccount {
                 name: #field_name,
                 writable: #writable,
                 signer: #signs,
+                variants: #variants,
             }
         });
         key_fields.push(quote! { #(#docs)* pub #field: #key_ty });
@@ -581,21 +595,27 @@ mod tests {
         assert!(
             out.contains(
                 "GroupAccount{name:\"ledger\",writable:true,signer:false||<StateMut<'static,Ledger>\
-                 as::hopper::__runtime::ChoiceArm<'static>>::SIGNS,}"
+                 as::hopper::__runtime::ChoiceArm<'static>>::SIGNS,variants:&[],}"
             ),
             "{out}"
         );
         assert!(
             out.contains(
                 "GroupAccount{name:\"dock\",writable:false,signer:true||<UncheckedAccount<'static>\
-                 as::hopper::__runtime::ChoiceArm<'static>>::SIGNS,}"
+                 as::hopper::__runtime::ChoiceArm<'static>>::SIGNS,variants:&[],}"
             ),
             "{out}"
         );
         // A choice signs when the variant passed does, which only the
-        // caller knows.
+        // caller knows. The row carries the variants for a client to ask,
+        // and signs by itself when every one of them does.
         assert!(
-            out.contains("GroupAccount{name:\"agent\",writable:false,signer:false,}"),
+            out.contains(
+                "GroupAccount{name:\"agent\",writable:false,signer:false||::hopper::__runtime::\
+                 choice::ChoiceVariant::every_one_signs(<Agent<'static>as::hopper::__runtime::\
+                 AccountChoice<'static>>::VARIANTS),variants:<Agent<'static>\
+                 as::hopper::__runtime::AccountChoice<'static>>::VARIANTS,}"
+            ),
             "{out}"
         );
         // No field is marked, so nothing is compared.

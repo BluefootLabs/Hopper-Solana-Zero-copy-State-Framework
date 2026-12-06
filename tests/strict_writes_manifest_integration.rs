@@ -190,6 +190,7 @@ fn manifest_json_publishes_the_context_write_set() {
             layout_ref: "Ledger",
             seeds: &[],
             address: None,
+            variants: &[],
         },
         AccountEntry {
             name: "authority",
@@ -198,6 +199,7 @@ fn manifest_json_publishes_the_context_write_set() {
             layout_ref: "",
             seeds: &[],
             address: None,
+            variants: &[],
         },
     ];
     static CREDIT_IX: InstructionDescriptor = InstructionDescriptor {
@@ -258,6 +260,7 @@ static PAYOUT_ACCOUNTS: [AccountEntry; 4] = [
         layout_ref: "Ledger",
         seeds: &[],
         address: None,
+        variants: &[],
     },
     AccountEntry {
         name: "fee_sink",
@@ -266,6 +269,7 @@ static PAYOUT_ACCOUNTS: [AccountEntry; 4] = [
         layout_ref: "",
         seeds: &[],
         address: None,
+        variants: &[],
     },
     // Over-declared by the client: the context mutates config in
     // neither dimension, so demotion may trim exactly this flag.
@@ -276,6 +280,7 @@ static PAYOUT_ACCOUNTS: [AccountEntry; 4] = [
         layout_ref: "",
         seeds: &[],
         address: None,
+        variants: &[],
     },
     AccountEntry {
         name: "authority",
@@ -284,6 +289,7 @@ static PAYOUT_ACCOUNTS: [AccountEntry; 4] = [
         layout_ref: "",
         seeds: &[],
         address: None,
+        variants: &[],
     },
 ];
 

@@ -1108,9 +1108,12 @@ fn validate_in_turn_only<'info>(
 /// for the keys the Rust side asks for.
 #[test]
 fn the_manifest_says_what_each_group_is() {
-    use hopper::hopper_schema::clientgen::{TsInstructions, TsKitClient};
+    use hopper::hopper_schema::c_client::CClientGen;
+    use hopper::hopper_schema::clientgen::{KtInstructions, TsInstructions, TsKitClient};
     use hopper::hopper_schema::codama::ManifestJson;
-    use hopper::hopper_schema::GroupAccountDescriptor;
+    use hopper::hopper_schema::python_client::PyInstructions;
+    use hopper::hopper_schema::rust_client::RsClientGen;
+    use hopper::hopper_schema::{ChoiceVariant, GroupAccountDescriptor};
 
     let remaining = |name: &str| {
         PROGRAM_MANIFEST
@@ -1124,6 +1127,7 @@ fn the_manifest_says_what_each_group_is() {
         name,
         writable,
         signer,
+        variants: &[],
     };
     let hand = [
         account("sheet", true, false),
@@ -1151,8 +1155,8 @@ fn the_manifest_says_what_each_group_is() {
     assert_eq!(swap.group_room(), 2);
 
     // An array and a `Rest`, in the order the context declares them. A
-    // choice is published with the flags its field declares: which
-    // variant signs is the caller's to say.
+    // choice is published with the flags its field declares and with its
+    // variants: which one signs is the caller's to say, and a client asks.
     let muster = remaining("muster");
     assert_eq!(muster.max, 10);
     assert_eq!(muster.groups[0].name, "watches");
@@ -1161,7 +1165,19 @@ fn the_manifest_says_what_each_group_is() {
         muster.groups[0].accounts,
         &[
             account("sheet", false, false),
-            account("signoff", false, false),
+            GroupAccountDescriptor {
+                variants: &[
+                    ChoiceVariant {
+                        name: "Foreman",
+                        signer: true,
+                    },
+                    ChoiceVariant {
+                        name: "Roster",
+                        signer: false,
+                    },
+                ],
+                ..account("signoff", false, false)
+            },
             account("dock", false, false),
         ]
     );
@@ -1209,6 +1225,80 @@ fn the_manifest_says_what_each_group_is() {
     );
     // A context that is nothing but groups still has accounts to pass.
     assert!(kit.contains("  accounts: CountAccounts,\n"), "{kit}");
+
+    // A group's choice is asked the way a context's is: each watch says
+    // how its signoff is passed, in every client that has the group's keys.
+    assert!(
+        json.contains(
+            "{ \"name\": \"signoff\", \"writable\": false, \"signer\": false, \"oneOf\": \
+             [{ \"name\": \"Foreman\", \"signer\": true }, { \"name\": \"Roster\", \"signer\": false }] }"
+        ),
+        "{json}"
+    );
+    assert!(
+        web3.contains(
+            "export interface WatchKeys {\n  sheet: PublicKey;\n  signoff: PublicKey;\n  \
+             /** Which variant `signoff` is passed as. One that signs makes it a signer. */\n  \
+             signoffAs: \"Foreman\" | \"Roster\";\n  dock: PublicKey;\n}\n"
+        ),
+        "{web3}"
+    );
+    assert!(
+        web3.contains(
+            "      { pubkey: group.signoff, isSigner: group.signoffAs === \"Foreman\", isWritable: false },\n"
+        ),
+        "{web3}"
+    );
+    assert!(
+        kit.contains("  signoff: Address | TransactionSigner;\n"),
+        "{kit}"
+    );
+    assert!(
+        kit.contains(
+            "      kitAccountMeta(group.signoff, programId, group.signoffAs === \"Foreman\", false, false),\n"
+        ),
+        "{kit}"
+    );
+    let kotlin = KtInstructions(&PROGRAM_MANIFEST).to_string();
+    assert!(
+        kotlin.contains("enum class WatchSignoffVariant { Foreman, Roster }\n"),
+        "{kotlin}"
+    );
+    assert!(
+        kotlin.contains(
+            "        keys.add(AccountMeta(group.signoff, signer = group.signoffAs == WatchSignoffVariant.Foreman, writable = false))\n"
+        ),
+        "{kotlin}"
+    );
+    let rust = RsClientGen(&PROGRAM_MANIFEST).to_string();
+    assert!(
+        rust.contains("    pub signoff_as: WatchSignoffVariant,\n"),
+        "{rust}"
+    );
+    assert!(
+        rust.contains(
+            "        account_metas.push(AccountMeta::new_readonly(group.signoff, matches!(group.signoff_as, WatchSignoffVariant::Foreman)));\n"
+        ),
+        "{rust}"
+    );
+    let c = CClientGen(&PROGRAM_MANIFEST).to_string();
+    assert!(
+        c.contains("    HopperPubkey signoff;\n    HopperWatchSignoffVariant signoff_as;\n"),
+        "{c}"
+    );
+    assert!(
+        c.contains(
+            "        out[at].is_signer = accounts->watches[i].signoff_as == HOPPER_WATCH_SIGNOFF_FOREMAN;\n"
+        ),
+        "{c}"
+    );
+    let python = PyInstructions(&PROGRAM_MANIFEST).to_string();
+    assert!(
+        python.contains(
+            "        (\"signoff\", {\"writable\": False, \"signer\": False, \"variants\": {\"Foreman\": True, \"Roster\": False}}),\n"
+        ),
+        "{python}"
+    );
 }
 
 #[test]
