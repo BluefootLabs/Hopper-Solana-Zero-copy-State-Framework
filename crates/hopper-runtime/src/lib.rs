@@ -123,7 +123,8 @@ pub use borsh::BorshReader;
 pub use bounded_slice::BoundedSlice;
 pub use bounded_str::{parse_str_exact, parse_str_prefix, BoundedStr, MAX_STR_ARG_LEN};
 pub use choice::{
-    check_choice_flags, choice_meta, choose_for_field, AccountChoice, ChoiceArm, ChoiceKey, OneOf,
+    check_choice_flags, choice_meta, choose_for_field, AccountChoice, ChoiceArm, ChoiceKey,
+    ChoiceVariant, OneOf,
 };
 pub use compact::{CompactDynamicLayout, CompactLayout, COMPACT_BODY_OFFSET};
 #[cfg(any(not(target_os = "solana"), feature = "remaining-compute-units-syscall"))]

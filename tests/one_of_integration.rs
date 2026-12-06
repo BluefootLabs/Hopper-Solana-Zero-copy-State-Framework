@@ -132,6 +132,20 @@ pub struct Twice<'info> {
     pub seen: OneOf<Sighting<'info>>,
 }
 
+/// Either officer signs, so the slot signs whoever is passed.
+#[derive(OneOf)]
+pub enum Officer<'info> {
+    Harbormaster(Signer<'info>),
+    Deputy(Signer<'info>),
+}
+
+/// A context no handler takes: its row is what the test reads.
+#[derive(Accounts)]
+pub struct Relieve<'info> {
+    pub officer: OneOf<Officer<'info>>,
+    pub ledger: StateMut<'info, Ledger>,
+}
+
 #[program(entrypoint = false)]
 mod marina {
     use super::*;
@@ -654,4 +668,324 @@ fn the_context_says_what_it_checks_and_stays_out_of_nested_contexts() {
         described.contains("must be one of the account types `Approver<'_>` declares"),
         "{described}"
     );
+}
+
+hopper::program_manifest! {
+    program = marina,
+    layouts = [Mooring, Board, Ledger],
+    events = [],
+}
+
+/// The manifest publishes a choice's variants, and a client asks which one
+/// is passed when that changes the instruction: `approver` signs as the
+/// harbormaster and not as the board. Both variants of a slip pass the same
+/// flags, so a slip stays an address.
+#[test]
+fn a_client_names_the_variant_when_it_decides_who_signs() {
+    use hopper::hopper_schema::c_client::CClientGen;
+    use hopper::hopper_schema::clientgen::{KtInstructions, TsInstructions, TsKitClient};
+    use hopper::hopper_schema::codama::ManifestJson;
+    use hopper::hopper_schema::python_client::PyInstructions;
+    use hopper::hopper_schema::release_binding::interface_commitment;
+    use hopper::hopper_schema::rust_client::RsClientGen;
+    use hopper::hopper_schema::ChoiceVariant;
+    use hopper_sdk::builder::{AccountMeta, BuildError, InstructionBuilder};
+
+    let manifest = program_manifest();
+    let row = |ix: &str, account: &str| {
+        *manifest
+            .instructions
+            .iter()
+            .find(|instruction| instruction.name == ix)
+            .unwrap()
+            .accounts
+            .iter()
+            .find(|row| row.name == account)
+            .unwrap()
+    };
+    let approver = row("settle", "approver");
+    assert!(!approver.signer);
+    assert_eq!(
+        approver.variants,
+        [
+            ChoiceVariant {
+                name: "Harbormaster",
+                signer: true
+            },
+            ChoiceVariant {
+                name: "Board",
+                signer: false
+            },
+        ]
+    );
+    assert_eq!(approver.asked_variants(), approver.variants);
+    // A slip is published too, and asks nothing: neither variant signs.
+    let slip = row("settle", "slip");
+    assert_eq!(
+        slip.variants
+            .iter()
+            .map(|v| v.name)
+            .collect::<std::vec::Vec<_>>(),
+        ["Moored", "Vacant"]
+    );
+    assert!(slip.asked_variants().is_empty());
+    assert!(row("settle", "ledger").variants.is_empty());
+    assert!(row("sight", "seen").variants.is_empty());
+
+    // The row says it in the JSON, and the release binding is what it was
+    // without the variants.
+    let json: serde_json::Value =
+        serde_json::from_str(&ManifestJson(manifest).to_string()).unwrap();
+    assert_eq!(
+        json["instructions"][0]["accounts"][0]["oneOf"],
+        serde_json::json!([
+            { "name": "Harbormaster", "signer": true },
+            { "name": "Board", "signer": false },
+        ])
+    );
+    assert!(json["instructions"][0]["accounts"][2]
+        .get("oneOf")
+        .is_none());
+    let bare_rows: std::vec::Vec<hopper::hopper_schema::AccountEntry> = manifest.instructions[0]
+        .accounts
+        .iter()
+        .map(|row| hopper::hopper_schema::AccountEntry {
+            variants: &[],
+            ..*row
+        })
+        .collect();
+    let mut bare = *manifest;
+    let mut instructions = manifest.instructions.to_vec();
+    instructions[0].accounts = std::boxed::Box::leak(bare_rows.into_boxed_slice());
+    bare.instructions = std::boxed::Box::leak(instructions.into_boxed_slice());
+    assert_eq!(interface_commitment(&bare), interface_commitment(manifest));
+
+    // From the manifest at run time: the variant named decides.
+    let nights = 2u64.to_le_bytes();
+    let key = |address: Address| *address.as_array();
+    let settle_with = |approver: Address, variant: &'static str| {
+        InstructionBuilder::new(manifest, key(PROGRAM_ID), "settle")
+            .unwrap()
+            .arg(&nights)
+            .account(key(approver))
+            .account(key(MOORING))
+            .account(key(LEDGER))
+            .passed_as("approver", variant)
+            .build()
+    };
+    let by_wallet = settle_with(HARBORMASTER, "Harbormaster").unwrap();
+    assert_eq!(
+        by_wallet.accounts,
+        [
+            AccountMeta::new(key(HARBORMASTER), true, false),
+            AccountMeta::new(key(MOORING), false, true),
+            AccountMeta::new(key(LEDGER), false, true),
+        ]
+    );
+    // The same metas the program's own keys build.
+    let keys = settle(
+        ApproverKey::Harbormaster(HARBORMASTER),
+        SlipKey::Moored(MOORING),
+        2,
+    );
+    assert_eq!(by_wallet.data, keys.data());
+    for (built, meta) in by_wallet.accounts.iter().zip(keys.accounts()) {
+        assert_eq!(
+            (built.pubkey, built.is_signer, built.is_writable),
+            (*meta.address.as_array(), meta.is_signer, meta.is_writable)
+        );
+    }
+    let by_board = settle_with(BOARD, "Board").unwrap();
+    assert_eq!(
+        by_board.accounts[0],
+        AccountMeta::new(key(BOARD), false, false)
+    );
+    assert_eq!(
+        settle_with(BOARD, "Purser").map(|_| ()),
+        Err(BuildError::UnknownVariant { index: 0 })
+    );
+
+    // web3.js: a field beside the account names the variant.
+    let web3 = TsInstructions(manifest).to_string();
+    assert!(
+        web3.contains(
+            "export interface SettleAccounts {\n  approver: PublicKey;\n  /** Which variant `approver` is passed as. One that signs makes it a signer. */\n  approverAs: \"Harbormaster\" | \"Board\";\n  slip: PublicKey;\n  ledger: PublicKey;\n}\n"
+        ),
+        "{web3}"
+    );
+    assert!(
+        web3.contains(
+            "    { pubkey: accounts.approver, isSigner: accounts.approverAs === \"Harbormaster\", isWritable: false },\n"
+        ),
+        "{web3}"
+    );
+    // An optional choice names its variant when it is passed.
+    assert!(
+        web3.contains("  witnessAs?: \"Harbormaster\" | \"Board\";\n"),
+        "{web3}"
+    );
+    // Kit takes a signer there.
+    let kit = TsKitClient(manifest).to_string();
+    assert!(
+        kit.contains(
+            "  approver: Address | TransactionSigner;\n  /** Which variant `approver` is passed as. One that signs makes it a signer. */\n  approverAs: \"Harbormaster\" | \"Board\";\n  slip: Address;\n"
+        ),
+        "{kit}"
+    );
+    assert!(
+        kit.contains(
+            "    kitAccountMeta(accounts.approver, programId, accounts.approverAs === \"Harbormaster\", false, false),\n"
+        ),
+        "{kit}"
+    );
+    // Kotlin, Rust and C have an enum for it.
+    let kotlin = KtInstructions(manifest).to_string();
+    assert!(
+        kotlin.contains("enum class SettleApproverVariant { Harbormaster, Board }\n"),
+        "{kotlin}"
+    );
+    assert!(
+        kotlin.contains("    val approverAs: SettleApproverVariant,\n"),
+        "{kotlin}"
+    );
+    assert!(
+        kotlin.contains(
+            "        AccountMeta(accounts.approver, signer = accounts.approverAs == SettleApproverVariant.Harbormaster, writable = false),\n"
+        ),
+        "{kotlin}"
+    );
+    assert!(!kotlin.contains("SettleSlipVariant"), "{kotlin}");
+    let rust = RsClientGen(manifest).to_string();
+    assert!(
+        rust.contains(
+            "pub enum SettleApproverVariant {\n    /// Signs.\n    Harbormaster,\n    /// Does not sign.\n    Board,\n}\n"
+        ),
+        "{rust}"
+    );
+    assert!(
+        rust.contains("    pub approver_as: SettleApproverVariant,\n"),
+        "{rust}"
+    );
+    assert!(
+        rust.contains(
+            "        AccountMeta::new_readonly(accounts.approver, matches!(accounts.approver_as, SettleApproverVariant::Harbormaster)),\n"
+        ),
+        "{rust}"
+    );
+    let c = CClientGen(manifest).to_string();
+    assert!(
+        c.contains(
+            "typedef enum {\n    HOPPER_SETTLE_APPROVER_HARBORMASTER = 0, /* signs */\n    HOPPER_SETTLE_APPROVER_BOARD = 1 /* does not sign */\n} HopperSettleApproverVariant;\n"
+        ),
+        "{c}"
+    );
+    assert!(
+        c.contains("    HopperPubkey approver;\n    HopperSettleApproverVariant approver_as;\n"),
+        "{c}"
+    );
+    assert!(
+        c.contains(
+            "    out[0].is_signer = accounts->approver_as == HOPPER_SETTLE_APPROVER_HARBORMASTER;\n"
+        ),
+        "{c}"
+    );
+    // Python takes the variant with the address.
+    let python = PyInstructions(manifest).to_string();
+    assert!(
+        python.contains(
+            "    (\"approver\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"variants\": {\"Harbormaster\": True, \"Board\": False}}),\n"
+        ),
+        "{python}"
+    );
+    assert!(
+        python.contains("def _hopper_passed_as(name, flags, passed):"),
+        "{python}"
+    );
+
+    // A witness may be left out. Left out it is the program's address, and
+    // signs nothing whatever is named for it. Each client tests the
+    // address it is handed.
+    assert!(
+        web3.contains(
+            "    optionalMeta(accounts.witness, accounts.witnessAs === \"Harbormaster\", false),\n"
+        ),
+        "{web3}"
+    );
+    assert!(
+        kit.contains(
+            "    kitAccountMeta(accounts.witness, programId, accounts.witnessAs === \"Harbormaster\", false, true),\n"
+        ),
+        "{kit}"
+    );
+    assert!(
+        kotlin.contains(
+            "        AccountMeta(accounts.witness, signer = accounts.witness != programId && accounts.witnessAs == InspectWitnessVariant.Harbormaster, writable = false),\n"
+        ),
+        "{kotlin}"
+    );
+    assert!(
+        rust.contains(
+            "        AccountMeta::new_readonly(accounts.witness, accounts.witness != *program_id && matches!(accounts.witness_as, InspectWitnessVariant::Harbormaster)),\n"
+        ),
+        "{rust}"
+    );
+    // The C metas function is handed the program id to make that test.
+    assert!(
+        c.contains(
+            "static inline size_t hopper_inspect_account_metas(const HopperInspectAccounts *accounts, const HopperPubkey *program_id, HopperAccountMeta out[HOPPER_INSPECT_ACCOUNT_COUNT]) {\n"
+        ),
+        "{c}"
+    );
+    assert!(
+        c.contains(
+            "    out[1].is_signer = memcmp(accounts->witness.bytes, program_id->bytes, 32) != 0 && accounts->witness_as == HOPPER_INSPECT_WITNESS_HARBORMASTER;\n"
+        ),
+        "{c}"
+    );
+    assert!(
+        c.contains(
+            "static inline size_t hopper_settle_account_metas(const HopperSettleAccounts *accounts, HopperAccountMeta out[HOPPER_SETTLE_ACCOUNT_COUNT]) {\n"
+        ),
+        "{c}"
+    );
+    let berth = 7u16.to_le_bytes();
+    let inspect = |witness: Option<Address>| {
+        let builder = InstructionBuilder::new(manifest, key(PROGRAM_ID), "inspect")
+            .unwrap()
+            .arg(&berth)
+            .arg(&[255])
+            .named("ledger", key(LEDGER))
+            .passed_as("witness", "Harbormaster");
+        let builder = match witness {
+            Some(address) => builder.named("witness", key(address)),
+            None => builder.absent("witness"),
+        };
+        builder.build().unwrap()
+    };
+    assert_eq!(
+        inspect(Some(HARBORMASTER)).accounts[1],
+        AccountMeta::new(key(HARBORMASTER), true, false)
+    );
+    assert_eq!(
+        inspect(None).accounts[1],
+        AccountMeta::new(key(PROGRAM_ID), false, false)
+    );
+}
+
+/// A choice whose every variant signs is a signer whoever is passed. Its
+/// row says so, and nothing is left to ask.
+#[test]
+fn a_choice_whose_every_variant_signs_is_a_signer() {
+    use hopper::hopper_schema::ChoiceVariant;
+
+    let officer = &Relieve::SCHEMA_METADATA.accounts[0];
+    assert!(officer.signer);
+    assert_eq!(officer.variants.len(), 2);
+    assert!(ChoiceVariant::asked(officer.signer, officer.variants).is_empty());
+    // The approver signs only as the harbormaster, so its row does not,
+    // and a slip never signs.
+    let settle = Settle::SCHEMA_METADATA.accounts;
+    assert!(!settle[0].signer);
+    assert!(!ChoiceVariant::asked(settle[0].signer, settle[0].variants).is_empty());
+    assert!(!settle[1].signer);
 }

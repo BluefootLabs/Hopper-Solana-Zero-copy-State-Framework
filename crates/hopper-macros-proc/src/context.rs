@@ -6106,6 +6106,25 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 .map(|e| quote!(#e).to_string())
                 .unwrap_or_default();
 
+            // A choice publishes its variants. No `'info` is in scope
+            // where the row is written, so the choice is named `'static`.
+            // A choice whose every variant signs is a signer whoever is
+            // passed, and its row says so.
+            let (variants, signer) = match field_choice(&cf.ty) {
+                Some(choice) => {
+                    let choice = with_lifetimes(quote!(#choice), "static");
+                    let variants = quote! {
+                        <#choice as ::hopper::__runtime::AccountChoice<'static>>::VARIANTS
+                    };
+                    let signer = quote! {
+                        #signer
+                            || ::hopper::__runtime::choice::ChoiceVariant::every_one_signs(#variants)
+                    };
+                    (variants, signer)
+                }
+                None => (quote! { &[] }, quote! { #signer }),
+            };
+
             SchemaEntry::Leaf(quote! {
                 ::hopper::hopper_schema::accounts::ContextAccountDescriptor {
                     name: #name_lit,
@@ -6122,6 +6141,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     has_one: &[ #( #has_one_lits ),* ],
                     expected_address: #expected_address_lit,
                     expected_owner: #expected_owner_lit,
+                    variants: #variants,
                 }
             })
         }
@@ -6229,6 +6249,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         has_one: &[],
                         expected_address: "",
                         expected_owner: "",
+                        variants: &[],
                     };
                 let mut __out = [__EMPTY; #schema_accounts_len_ident];
                 let mut __n = 0;
@@ -10881,22 +10902,25 @@ fn field_choice(ty: &Type) -> Option<Type> {
 /// has no `'info` in scope, so the choice is named with the lifetime left
 /// for the compiler to find.
 fn with_inferred_lifetimes(tokens: TokenStream) -> TokenStream {
+    with_lifetimes(tokens, "_")
+}
+
+/// `tokens` with every named lifetime written `'<to>`.
+fn with_lifetimes(tokens: TokenStream, to: &str) -> TokenStream {
     let mut out = Vec::new();
     let mut after_tick = false;
     for token in tokens {
         match token {
             proc_macro2::TokenTree::Ident(ident) if after_tick && ident != "static" => {
                 out.push(proc_macro2::TokenTree::Ident(proc_macro2::Ident::new(
-                    "_",
+                    to,
                     ident.span(),
                 )));
                 after_tick = false;
             }
             proc_macro2::TokenTree::Group(group) => {
-                let mut inner = proc_macro2::Group::new(
-                    group.delimiter(),
-                    with_inferred_lifetimes(group.stream()),
-                );
+                let mut inner =
+                    proc_macro2::Group::new(group.delimiter(), with_lifetimes(group.stream(), to));
                 inner.set_span(group.span());
                 out.push(proc_macro2::TokenTree::Group(inner));
                 after_tick = false;

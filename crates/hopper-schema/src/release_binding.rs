@@ -672,6 +672,7 @@ mod tests {
         layout_ref: "Vault",
         seeds: &[],
         address: None,
+        variants: &[],
     }];
     static INSTRUCTIONS: &[InstructionDescriptor] = &[InstructionDescriptor {
         returns: None,
@@ -752,11 +753,13 @@ mod tests {
             name: "sheet",
             writable: true,
             signer: false,
+            variants: &[],
         }];
         static SIGNED_HAND: &[GroupAccountDescriptor] = &[GroupAccountDescriptor {
             name: "sheet",
             writable: true,
             signer: true,
+            variants: &[],
         }];
         fn with(groups: &'static [AccountGroupDescriptor]) -> [u8; 32] {
             let instruction = InstructionDescriptor {

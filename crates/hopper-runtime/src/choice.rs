@@ -254,11 +254,76 @@ impl<A> NoArmRules for &ArmRules<A> {
     type Arm = A;
 }
 
+/// One variant of a choice as a caller sees it: its name, and whether an
+/// account passed as that variant signs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ChoiceVariant {
+    /// The variant's name, as the enum spells it.
+    pub name: &'static str,
+    /// Whether an account passed as this variant signs.
+    pub signer: bool,
+}
+
+impl ChoiceVariant {
+    /// The variants a caller has to choose between, for a field that
+    /// declares `signer` itself and binds as one of `variants`. They are
+    /// `variants` when the answer changes the instruction: the field does
+    /// not sign on its own, one variant signs and another does not. Empty
+    /// otherwise, and then the address alone says everything.
+    pub const fn asked(
+        signer: bool,
+        variants: &'static [ChoiceVariant],
+    ) -> &'static [ChoiceVariant] {
+        if signer {
+            return &[];
+        }
+        let mut signs = false;
+        let mut does_not = false;
+        let mut i = 0;
+        while i < variants.len() {
+            if variants[i].signer {
+                signs = true;
+            } else {
+                does_not = true;
+            }
+            i += 1;
+        }
+        if signs && does_not {
+            variants
+        } else {
+            &[]
+        }
+    }
+
+    /// Whether an account signs whichever variant it is passed as: there
+    /// are variants, and every one signs. The row of such a field says
+    /// `signer`, so nothing is left to ask.
+    pub const fn every_one_signs(variants: &[ChoiceVariant]) -> bool {
+        if variants.is_empty() {
+            return false;
+        }
+        let mut i = 0;
+        while i < variants.len() {
+            if !variants[i].signer {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+}
+
 /// An enum of account types one slot may bind as. `#[derive(OneOf)]`
 /// implements it.
 pub trait AccountChoice<'info>: Sized {
     /// Whether any arm takes the account's data for writing.
     const WRITES: bool;
+
+    /// The variants in the order they are tried, as a program's manifest
+    /// publishes them. A client asks its caller which one it passes when
+    /// that changes the instruction. Empty for a choice written by hand
+    /// that does not say.
+    const VARIANTS: &'static [ChoiceVariant] = &[];
 
     /// Whether every arm does. Each such arm tests the writable flag
     /// itself, so a field whose arms all write makes no test of its own.
@@ -1211,5 +1276,40 @@ mod tests {
         let (_b, writable) = berth([6; 32], true);
         let refit = choose_for_field::<Refit<'_>, true>(&writable, &PROGRAM).unwrap();
         assert_eq!(refit.account().address(), writable.address());
+    }
+
+    #[test]
+    fn a_caller_is_asked_only_when_the_variant_decides_who_signs() {
+        const WALLET: ChoiceVariant = ChoiceVariant {
+            name: "Wallet",
+            signer: true,
+        };
+        const DEPUTY: ChoiceVariant = ChoiceVariant {
+            name: "Deputy",
+            signer: true,
+        };
+        const BOARD: ChoiceVariant = ChoiceVariant {
+            name: "Board",
+            signer: false,
+        };
+        static MIXED: [ChoiceVariant; 3] = [WALLET, DEPUTY, BOARD];
+        static SIGNING: [ChoiceVariant; 2] = [WALLET, DEPUTY];
+        static QUIET: [ChoiceVariant; 1] = [BOARD];
+
+        // One variant signs and another does not: the caller says which.
+        assert_eq!(ChoiceVariant::asked(false, &MIXED), &MIXED[..]);
+        // The field signs on its own, so the variant changes nothing.
+        assert!(ChoiceVariant::asked(true, &MIXED).is_empty());
+        // Every variant passes the same flag.
+        assert!(ChoiceVariant::asked(false, &SIGNING).is_empty());
+        assert!(ChoiceVariant::asked(false, &QUIET).is_empty());
+        assert!(ChoiceVariant::asked(false, &[]).is_empty());
+
+        // A slot signs whoever is passed when every variant does.
+        assert!(ChoiceVariant::every_one_signs(&SIGNING));
+        assert!(!ChoiceVariant::every_one_signs(&MIXED));
+        assert!(!ChoiceVariant::every_one_signs(&QUIET));
+        // A choice written by hand publishes nothing and claims nothing.
+        assert!(!ChoiceVariant::every_one_signs(&[]));
     }
 }

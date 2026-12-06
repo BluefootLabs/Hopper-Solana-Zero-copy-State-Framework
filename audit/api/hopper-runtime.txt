@@ -3,6 +3,7 @@
 # script. A line that changes or disappears is a breaking change.
 #[non_exhaustive] pub enum hopper_runtime::token_mint::MintExtension<'a>
 const hopper_runtime::AccountChoice::EVERY_ARM_WRITES: bool = false
+const hopper_runtime::AccountChoice::VARIANTS: &'static [hopper_runtime::ChoiceVariant]
 const hopper_runtime::AccountChoice::WRITES: bool
 const hopper_runtime::AccountGroup::COUNT: usize
 const hopper_runtime::AccountGroup::DISTINCT: &'static [usize]
@@ -198,6 +199,7 @@ hopper_runtime::write_policy::LamportPolicy::Undeclared
 impl core::clone::Clone for hopper_runtime::AccessKind
 impl core::clone::Clone for hopper_runtime::Address
 impl core::clone::Clone for hopper_runtime::BehaviorWrite
+impl core::clone::Clone for hopper_runtime::ChoiceVariant
 impl core::clone::Clone for hopper_runtime::DuplicateAccount
 impl core::clone::Clone for hopper_runtime::ExecutableChecked
 impl core::clone::Clone for hopper_runtime::FieldInfo
@@ -238,6 +240,7 @@ impl core::clone::Clone for hopper_runtime::write_policy::LamportPolicy
 impl core::cmp::Eq for hopper_runtime::AccessKind
 impl core::cmp::Eq for hopper_runtime::Address
 impl core::cmp::Eq for hopper_runtime::BehaviorWrite
+impl core::cmp::Eq for hopper_runtime::ChoiceVariant
 impl core::cmp::Eq for hopper_runtime::DuplicateAccount
 impl core::cmp::Eq for hopper_runtime::ExecutableChecked
 impl core::cmp::Eq for hopper_runtime::FieldInfo
@@ -274,6 +277,7 @@ impl core::cmp::Ord for hopper_runtime::Address
 impl core::cmp::PartialEq for hopper_runtime::AccessKind
 impl core::cmp::PartialEq for hopper_runtime::Address
 impl core::cmp::PartialEq for hopper_runtime::BehaviorWrite
+impl core::cmp::PartialEq for hopper_runtime::ChoiceVariant
 impl core::cmp::PartialEq for hopper_runtime::DuplicateAccount
 impl core::cmp::PartialEq for hopper_runtime::ExecutableChecked
 impl core::cmp::PartialEq for hopper_runtime::FieldInfo
@@ -334,6 +338,7 @@ impl core::default::Default for hopper_runtime::WritableChecked
 impl core::fmt::Debug for hopper_runtime::AccessKind
 impl core::fmt::Debug for hopper_runtime::Address
 impl core::fmt::Debug for hopper_runtime::BehaviorWrite
+impl core::fmt::Debug for hopper_runtime::ChoiceVariant
 impl core::fmt::Debug for hopper_runtime::DuplicateAccount
 impl core::fmt::Debug for hopper_runtime::ExecutableChecked
 impl core::fmt::Debug for hopper_runtime::FieldInfo
@@ -379,6 +384,7 @@ impl core::hash::Hash for hopper_runtime::Segment
 impl core::marker::Copy for hopper_runtime::AccessKind
 impl core::marker::Copy for hopper_runtime::Address
 impl core::marker::Copy for hopper_runtime::BehaviorWrite
+impl core::marker::Copy for hopper_runtime::ChoiceVariant
 impl core::marker::Copy for hopper_runtime::DuplicateAccount
 impl core::marker::Copy for hopper_runtime::ExecutableChecked
 impl core::marker::Copy for hopper_runtime::FieldInfo
@@ -415,6 +421,7 @@ impl core::marker::Copy for hopper_runtime::write_policy::LamportPolicy
 impl core::marker::Freeze for hopper_runtime::AccessKind [auto]
 impl core::marker::Freeze for hopper_runtime::Address [auto]
 impl core::marker::Freeze for hopper_runtime::BehaviorWrite [auto]
+impl core::marker::Freeze for hopper_runtime::ChoiceVariant [auto]
 impl core::marker::Freeze for hopper_runtime::DuplicateAccount [auto]
 impl core::marker::Freeze for hopper_runtime::ExecutableChecked [auto]
 impl core::marker::Freeze for hopper_runtime::FieldInfo [auto]
@@ -465,6 +472,7 @@ impl core::marker::Freeze for hopper_runtime::write_policy::LamportPolicy [auto]
 impl core::marker::Send for hopper_runtime::AccessKind [auto]
 impl core::marker::Send for hopper_runtime::Address [auto]
 impl core::marker::Send for hopper_runtime::BehaviorWrite [auto]
+impl core::marker::Send for hopper_runtime::ChoiceVariant [auto]
 impl core::marker::Send for hopper_runtime::DuplicateAccount [auto]
 impl core::marker::Send for hopper_runtime::ExecutableChecked [auto]
 impl core::marker::Send for hopper_runtime::FieldInfo [auto]
@@ -514,6 +522,7 @@ impl core::marker::Send for hopper_runtime::token_mint::MintInstructionData [aut
 impl core::marker::Send for hopper_runtime::write_policy::LamportPolicy [auto]
 impl core::marker::StructuralPartialEq for hopper_runtime::AccessKind
 impl core::marker::StructuralPartialEq for hopper_runtime::BehaviorWrite
+impl core::marker::StructuralPartialEq for hopper_runtime::ChoiceVariant
 impl core::marker::StructuralPartialEq for hopper_runtime::DuplicateAccount
 impl core::marker::StructuralPartialEq for hopper_runtime::ExecutableChecked
 impl core::marker::StructuralPartialEq for hopper_runtime::FieldInfo
@@ -549,6 +558,7 @@ impl core::marker::StructuralPartialEq for hopper_runtime::write_policy::Lamport
 impl core::marker::Sync for hopper_runtime::AccessKind [auto]
 impl core::marker::Sync for hopper_runtime::Address [auto]
 impl core::marker::Sync for hopper_runtime::BehaviorWrite [auto]
+impl core::marker::Sync for hopper_runtime::ChoiceVariant [auto]
 impl core::marker::Sync for hopper_runtime::DuplicateAccount [auto]
 impl core::marker::Sync for hopper_runtime::ExecutableChecked [auto]
 impl core::marker::Sync for hopper_runtime::FieldInfo [auto]
@@ -599,6 +609,7 @@ impl core::marker::Sync for hopper_runtime::write_policy::LamportPolicy [auto]
 impl core::marker::Unpin for hopper_runtime::AccessKind [auto]
 impl core::marker::Unpin for hopper_runtime::Address [auto]
 impl core::marker::Unpin for hopper_runtime::BehaviorWrite [auto]
+impl core::marker::Unpin for hopper_runtime::ChoiceVariant [auto]
 impl core::marker::Unpin for hopper_runtime::DuplicateAccount [auto]
 impl core::marker::Unpin for hopper_runtime::ExecutableChecked [auto]
 impl core::marker::Unpin for hopper_runtime::FieldInfo [auto]
@@ -649,6 +660,7 @@ impl core::marker::Unpin for hopper_runtime::write_policy::LamportPolicy [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::AccessKind [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::Address [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::BehaviorWrite [auto]
+impl core::marker::UnsafeUnpin for hopper_runtime::ChoiceVariant [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::DuplicateAccount [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::ExecutableChecked [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::FieldInfo [auto]
@@ -702,6 +714,7 @@ impl core::ops::drop::Drop for hopper_runtime::write_policy::LamportGateGuard<'_
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::AccessKind [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::Address [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::BehaviorWrite [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::ChoiceVariant [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::DuplicateAccount [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::ExecutableChecked [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::FieldInfo [auto]
@@ -752,6 +765,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::write_policy::L
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::AccessKind [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::Address [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::BehaviorWrite [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::ChoiceVariant [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::DuplicateAccount [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::ExecutableChecked [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::FieldInfo [auto]
@@ -2524,6 +2538,8 @@ pub const fn hopper_runtime::BoundedVec::is_empty(&self) -> bool
 pub const fn hopper_runtime::BoundedVec::is_full(&self) -> bool
 pub const fn hopper_runtime::BoundedVec::len(&self) -> usize
 pub const fn hopper_runtime::BoundedVec::remaining_capacity(&self) -> usize
+pub const fn hopper_runtime::ChoiceVariant::asked(signer: bool, variants: &'static [hopper_runtime::ChoiceVariant]) -> &'static [hopper_runtime::ChoiceVariant]
+pub const fn hopper_runtime::ChoiceVariant::every_one_signs(variants: &[hopper_runtime::ChoiceVariant]) -> bool
 pub const fn hopper_runtime::EnumByte::from_raw(byte: u8) -> Self
 pub const fn hopper_runtime::EnumByte::raw(&self) -> u8
 pub const fn hopper_runtime::ExternalBytes::new(data: hopper_runtime::Ref<'a, [u8]>) -> Self
@@ -4002,6 +4018,8 @@ pub fn hopper_runtime::write_tail_payload(data: &mut [u8], body_end: usize, payl
 pub hopper_runtime::BehaviorChecked::output: O
 pub hopper_runtime::BehaviorWrite::offset: u32
 pub hopper_runtime::BehaviorWrite::size: u32
+pub hopper_runtime::ChoiceVariant::name: &'static str
+pub hopper_runtime::ChoiceVariant::signer: bool
 pub hopper_runtime::Context::instruction_data: &'a [u8]
 pub hopper_runtime::Context::program_id: &'a hopper_runtime::Address
 pub hopper_runtime::DuplicateAccount::address: hopper_runtime::Address
@@ -4016,6 +4034,7 @@ pub hopper_runtime::ForeignManifest::program_id: hopper_runtime::Address
 pub hopper_runtime::ForeignManifest::supported_epochs: core::ops::range::RangeInclusive<u32>
 pub hopper_runtime::GroupAccount::name: &'static str
 pub hopper_runtime::GroupAccount::signer: bool
+pub hopper_runtime::GroupAccount::variants: &'static [hopper_runtime::ChoiceVariant]
 pub hopper_runtime::GroupAccount::writable: bool
 pub hopper_runtime::HopperHeader::disc: u8
 pub hopper_runtime::HopperHeader::flags: u16
@@ -4527,6 +4546,7 @@ pub struct hopper_runtime::BoundedSlice<'a, T: hopper_native::pod::Pod, const N:
 pub struct hopper_runtime::BoundedStr<'a, const N: usize> { .. }
 pub struct hopper_runtime::BoundedString<const N: usize> { .. }
 pub struct hopper_runtime::BoundedVec<T, const N: usize> where T: hopper_runtime::TailCodec + core::marker::Copy + core::default::Default { .. }
+pub struct hopper_runtime::ChoiceVariant {}
 pub struct hopper_runtime::Context<'a> { .. }
 pub struct hopper_runtime::CpiAccount<'a> { .. }
 pub struct hopper_runtime::DuplicateAccount {}
@@ -4635,6 +4655,7 @@ pub struct hopper_runtime::borrow::RefMut<'a, T: ?core::marker::Sized> { .. }
 pub struct hopper_runtime::borsh::BorshReader<'a> { .. }
 pub struct hopper_runtime::bounded_slice::BoundedSlice<'a, T: hopper_native::pod::Pod, const N: usize> { .. }
 pub struct hopper_runtime::bounded_str::BoundedStr<'a, const N: usize> { .. }
+pub struct hopper_runtime::choice::ChoiceVariant {}
 pub struct hopper_runtime::context::Context<'a> { .. }
 pub struct hopper_runtime::context::ScopedContext<'ctx, 'a> { .. }
 pub struct hopper_runtime::cpi::Seed<'a> { .. }

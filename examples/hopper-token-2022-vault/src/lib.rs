@@ -178,6 +178,7 @@ const fn manifest_account(
         layout_ref,
         seeds: &[],
         address: None,
+        variants: &[],
     }
 }
 

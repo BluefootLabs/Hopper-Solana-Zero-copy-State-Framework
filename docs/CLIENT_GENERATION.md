@@ -542,6 +542,63 @@ const emit = createEmitReceiptInstruction({ authority, vault }, programId);
 
 An optional program account is not this. Left out it is at the program's address and passed it is at another, so the caller still says which.
 
+### A choice that decides who signs
+
+A [`OneOf` field](WRITING_HOPPER_PROGRAMS.md#one-slot-several-account-types) binds as one of several account types. When one variant is a `Signer` and another is not, the same slot signs in one call and not in the next:
+
+```rust
+#[derive(OneOf)]
+pub enum Approval<'info> {
+    Warden(Signer<'info>),
+    Council(State<'info, Council>),
+}
+
+#[derive(Accounts)]
+pub struct Deliver<'info> {
+    pub approval: OneOf<Approval<'info>>,
+    #[account(mut)]
+    pub store: OneOf<Store<'info>>,
+}
+```
+
+The manifest publishes the variants on the account's row, in the order the program tries them, each with whether an account passed as it signs:
+
+```json
+{ "name": "approval", "writable": false, "signer": false, "oneOf": [{ "name": "Warden", "signer": true }, { "name": "Council", "signer": false }] }
+```
+
+`signer` is what the field declares on its own. A client asks which variant is passed only when the answer changes the instruction: the field does not sign by itself, one variant signs and another does not. Then the caller names the variant beside the account:
+
+```typescript
+const deliver = createDeliverInstruction(
+  { sacks: 40n },
+  { approval: warden, approvalAs: "Warden", store: silo },
+  programId,
+);
+```
+
+`store` is a choice too, a silo or a loft. Neither signs, so it stays an address and nothing is asked. A choice whose every variant signs is asked nothing either. Its row says `signer: true`.
+
+| Client | How the caller names the variant |
+| --- | --- |
+| web3.js | `approvalAs: "Warden" \| "Council"` in `DeliverAccounts` |
+| Kit | the same field, and `approval` takes `Address \| TransactionSigner` |
+| Kotlin | `approvalAs: DeliverApprovalVariant`, an `enum class` |
+| Rust | `approval_as: DeliverApprovalVariant`, an enum |
+| C | `approval_as`, a `HopperDeliverApprovalVariant` |
+| Python | the account as `("Warden", address)` |
+| `hopper_sdk` builder | `passed_as("approval", "Warden")` |
+| `hopper manager invoke` | `--account approval=@warden.json` signs, an address does not |
+| Go | not asked. The meta carries the field's own flag |
+
+An account of an [account group](WRITING_HOPPER_PROGRAMS.md#the-same-accounts-several-times) is asked the same way, in the group's keys: `{ sheet, signoff: foreman, signoffAs: "Foreman", dock }`. The enum is named after the group there, `WatchSignoffVariant`.
+
+An optional choice left out is at the program's own address, and signs nothing whatever is named for it. In web3.js and Kit the field is optional with the account. Kotlin, Rust and C take the program id in the account's place and the builder tests the address, so the C metas function of that instruction takes the program id after the accounts. Python has no such test. Pass `("Council", program_id)` there, a variant that does not sign.
+
+Nothing is asked for a choice the builder places itself, at its seeds or at a fixed address. An instruction that already has an account named `approval_as` keeps that name for it, and `approval` is then built with the field's own flag.
+
+The Kit builder refuses a `TransactionSigner` passed as a variant that does not sign. The builders that derive addresses carry the field through. The release binding does not commit to the variants, so adding them moved no program's binding. The Hopper IDL and the Codama projection carry `oneOf` on the same rows. The Anchor IDL has no place for it.
+
 ### Events
 
 Each event gets:
@@ -641,7 +698,10 @@ builder with `PublicKey.findProgramAddress`, so the caller does not pass it.
 An account [at a fixed address](#accounts-at-a-fixed-address) is a `val` in
 the builder, `PublicKey("..")`, and the accounts class does not have it.
 [The program's own account](#the-programs-own-account) is
-`val <name> = programId`.
+`val <name> = programId`. A
+[choice that decides who signs](#a-choice-that-decides-who-signs) is an
+`enum class <Instruction><Account>Variant` and a property `<account>As`
+after the account's.
 
 An instruction with account groups gets a `<Group>Keys` data class for each
 group and a `List` of them in its accounts class. The builder refuses a
@@ -669,7 +729,10 @@ builder. A builder whose instruction takes account groups also has
 `REMAINING_ACCOUNTS_MAX`. An account
 [at a fixed address](#accounts-at-a-fixed-address) has an `"address"` in its
 row, in base58, and [the program's own account](#the-programs-own-account)
-has `"program": True`. A module with any of the four has
+has `"program": True`. A
+[choice that decides who signs](#a-choice-that-decides-who-signs) has
+`"variants"`, each variant's name with whether it signs. A module with any
+of the five has
 `account_metas(builder, accounts, remaining_accounts=(), program_id=None)`.
 It returns
 `(address, signer, writable)` for every account of a call in the order the
@@ -691,6 +754,10 @@ Pass the account and yours is used.
 Give `program_id` and a row marked `"program"` gets it when the account is
 left out. Without `program_id` that account is asked for like any other, so
 a call written before the parameter existed builds what it built.
+
+Pass an account whose row has `"variants"` as `(variant, address)`:
+`{"approval": ("Warden", warden)}`. The variant decides its signer flag. A
+bare address, or a name the row does not have, raises `ValueError`.
 
 ## Go Generation
 
@@ -741,6 +808,13 @@ id after the accounts,
 `hopper_<instruction>_account_metas(accounts, program_id, out)`, and writes
 it.
 
+A [choice that decides who signs](#a-choice-that-decides-who-signs) is a
+`typedef enum`, `Hopper<Instruction><Account>Variant`, with a constant for
+each variant, numbered in the order the program tries them. The accounts
+struct has a member `<account>_as` after the account's. An instruction where
+such a choice is optional takes the program id too, to see an account that
+was left out.
+
 ## Rust Client Generation
 
 `hopper compile --emit rust-client` emits an off-chain Rust client using
@@ -763,6 +837,10 @@ of `<Instruction>Accounts`. The builder writes it with
 `Pubkey::new_from_array`, so nothing is decoded from base58 at run time, and
 a derived account that it seeds is derived from it.
 [The program's own account](#the-programs-own-account) is `*program_id`.
+
+A [choice that decides who signs](#a-choice-that-decides-who-signs) is an
+enum, `<Instruction><Account>Variant`, and a field `<account>_as` after the
+account's. Each variant's doc line says whether it signs.
 
 ## Building from the manifest in Rust
 
@@ -804,10 +882,13 @@ What the caller passes:
 - `absent("tug")` for an optional account the call leaves out.
 - `group("crew", &[sheet, wallet])` once for each group, and `remaining(meta)`
   for each account after the groups.
+- `passed_as("approval", "Warden")` for an account that is
+  [a choice](#a-choice-that-decides-who-signs). It signs when the variant
+  named does. An account the instruction does not have, or a variant the
+  choice does not have, is `BuildError::UnknownVariant`.
 - `signer(key)` for an address that signs in this call and not in every call.
-  A group field that is a choice between a signer and an account that does not
-  sign is published without the flag, because which one was passed is the
-  caller's to say.
+  That is how a group's choice is marked. A group is given as addresses, and
+  the one that signs is named by its address.
 
 `build()` refuses what the program would refuse, before anything is sent: a
 count of groups outside the bounds, part of a group, more remaining accounts

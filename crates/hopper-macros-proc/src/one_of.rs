@@ -214,6 +214,18 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
             }
         }
     });
+    // What the manifest says of each variant: its name, and whether an
+    // account passed as it signs.
+    let variant_rows = arms.iter().map(|arm_of| {
+        let ty = arm_of.ty;
+        let variant = arm_of.variant.to_string();
+        quote! {
+            ::hopper::__runtime::choice::ChoiceVariant {
+                name: #variant,
+                signer: <#ty as #arm>::SIGNS,
+            }
+        }
+    });
     let account_arms = arms.iter().map(|arm_of| {
         let ty = arm_of.ty;
         let variant = arm_of.variant;
@@ -269,6 +281,9 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
             };
 
             const EVERY_ARM_WRITES: bool = true #(&& #every_arm_writes)*;
+
+            const VARIANTS: &'static [::hopper::__runtime::choice::ChoiceVariant] =
+                &[#(#variant_rows),*];
 
             #[inline(always)]
             fn admit(

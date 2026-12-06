@@ -248,6 +248,119 @@ fn write_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest) -> fmt::Res
     Ok(())
 }
 
+/// `HopperDeliverApprovalVariant`: the enum of the variants a caller
+/// chooses between, named after `parts`.
+fn variant_enum_name(parts: [&'static str; 3]) -> String {
+    format!(
+        "Hopper{}{}{}Variant",
+        pascal_case(parts[0]),
+        pascal_case(parts[1]),
+        pascal_case(parts[2])
+    )
+}
+
+/// `HOPPER_DELIVER_APPROVAL_WARDEN`: one variant of that enum.
+fn variant_constant(parts: [&'static str; 3], variant: &str) -> String {
+    let mut out = String::from("HOPPER");
+    for part in parts.iter().filter(|part| !part.is_empty()) {
+        out.push('_');
+        out.push_str(&upper_snake_case(part));
+    }
+    out.push('_');
+    out.push_str(&upper_snake_case(variant));
+    out
+}
+
+/// The enum of an asked choice. Nothing when no variant is asked for.
+fn write_variant_enum(
+    f: &mut fmt::Formatter<'_>,
+    parts: [&'static str; 3],
+    asked: &[crate::ChoiceVariant],
+) -> fmt::Result {
+    if asked.is_empty() {
+        return Ok(());
+    }
+    writeln!(
+        f,
+        "/* The account types `{}` may be passed as. One that signs makes it a signer. */",
+        parts[2]
+    )?;
+    writeln!(f, "typedef enum {{")?;
+    for (i, variant) in asked.iter().enumerate() {
+        writeln!(
+            f,
+            "    {} = {}{} /* {} */",
+            variant_constant(parts, variant.name),
+            i,
+            if i + 1 < asked.len() { "," } else { "" },
+            if variant.signer {
+                "signs"
+            } else {
+                "does not sign"
+            }
+        )?;
+    }
+    writeln!(f, "}} {};", variant_enum_name(parts))?;
+    writeln!(f)
+}
+
+/// The member that names the variant an account is passed as, written
+/// after the account's own. Nothing when no variant is asked for.
+fn write_variant_member(
+    f: &mut fmt::Formatter<'_>,
+    name: &str,
+    parts: [&'static str; 3],
+    asked: &[crate::ChoiceVariant],
+) -> fmt::Result {
+    if asked.is_empty() {
+        return Ok(());
+    }
+    writeln!(
+        f,
+        "    {} {}_as;",
+        variant_enum_name(parts),
+        snake_case(name)
+    )
+}
+
+/// An account's signer flag as the metas function writes it: the flag its
+/// row carries, or a test of the variant the caller named. `member` is the
+/// account as the function reaches it, such as `accounts->approval`. An
+/// `optional` account left out is the program's address, and signs nothing.
+fn signs_expr(
+    member: &str,
+    signer: bool,
+    parts: [&'static str; 3],
+    asked: &[crate::ChoiceVariant],
+    optional: bool,
+) -> String {
+    if asked.is_empty() {
+        return String::from(c_bool(signer));
+    }
+    let several = asked.iter().filter(|variant| variant.signer).count() > 1;
+    let mut out = String::new();
+    if optional {
+        out.push_str(&format!(
+            "memcmp({member}.bytes, program_id->bytes, 32) != 0 && "
+        ));
+        if several {
+            out.push('(');
+        }
+    }
+    for (i, variant) in asked.iter().filter(|variant| variant.signer).enumerate() {
+        if i > 0 {
+            out.push_str(" || ");
+        }
+        out.push_str(member);
+        out.push_str("_as == ");
+        out.push_str(&variant_constant(parts, variant.name));
+    }
+    if optional && several {
+        out.push(')');
+    }
+    out
+}
+
 /// `HopperTitleKeys`: the struct that holds one group's addresses.
 fn group_keys_name(
     prog: &ProgramManifest,
@@ -405,6 +518,13 @@ fn write_instruction(
         if !crate::clientgen::group_keys_are_new(prog, ix, group) {
             continue;
         }
+        for account in group.accounts {
+            write_variant_enum(
+                f,
+                crate::clientgen::group_variant_name_parts(prog, ix, group, account),
+                crate::clientgen::group_asked_variants(group, account),
+            )?;
+        }
         writeln!(
             f,
             "/* The accounts of one group of `{}`, in the order the program takes them. */",
@@ -417,6 +537,12 @@ fn write_instruction(
         writeln!(f, "typedef struct {{")?;
         for account in group.accounts {
             writeln!(f, "    HopperPubkey {};", snake_case(account.name))?;
+            write_variant_member(
+                f,
+                account.name,
+                crate::clientgen::group_variant_name_parts(prog, ix, group, account),
+                crate::clientgen::group_asked_variants(group, account),
+            )?;
         }
         writeln!(f, "}} {};", group_keys_name(prog, ix, group))?;
         writeln!(f)?;
@@ -426,7 +552,17 @@ fn write_instruction(
     // writes it.
     let is_program =
         |account: &crate::AccountEntry| crate::clientgen::account_is_program(prog, ix, account);
-    let program_param = if ix.accounts.iter().any(is_program) {
+    // A choice that may be left out is the program's address when it is,
+    // and the function reads the id to see that it signs nothing.
+    let left_out_choice = |account: &crate::AccountEntry| {
+        crate::clientgen::account_is_optional(prog, ix, account)
+            && !crate::clientgen::account_asked_variants(prog, ix, account).is_empty()
+    };
+    let program_param = if ix
+        .accounts
+        .iter()
+        .any(|account| is_program(account) || left_out_choice(account))
+    {
         "const HopperPubkey *program_id, "
     } else {
         ""
@@ -435,6 +571,17 @@ fn write_instruction(
         writeln!(
             f,
             "/* `{}` is the program itself: the metas function takes its id */",
+            account.name
+        )?;
+    }
+    for account in ix
+        .accounts
+        .iter()
+        .filter(|account| left_out_choice(account))
+    {
+        writeln!(
+            f,
+            "/* `{}` may be left out: pass the program id for it. The metas function takes that id */",
             account.name
         )?;
     }
@@ -470,12 +617,26 @@ fn write_instruction(
     let asks = ix.accounts.iter().any(|account| {
         crate::clientgen::account_fixed_address(account).is_none() && !is_program(account)
     });
+    // The variants of each choice the caller names.
+    for account in ix.accounts.iter() {
+        write_variant_enum(
+            f,
+            crate::clientgen::account_variant_name_parts(ix, account),
+            crate::clientgen::account_asked_variants(prog, ix, account),
+        )?;
+    }
     writeln!(f, "typedef struct {{")?;
     for account in ix.accounts.iter() {
         if crate::clientgen::account_fixed_address(account).is_some() || is_program(account) {
             continue;
         }
         writeln!(f, "    HopperPubkey {};", snake_case(account.name))?;
+        write_variant_member(
+            f,
+            account.name,
+            crate::clientgen::account_variant_name_parts(ix, account),
+            crate::clientgen::account_asked_variants(prog, ix, account),
+        )?;
     }
     if !asks && groups.is_empty() {
         writeln!(
@@ -558,7 +719,18 @@ fn write_instruction(
                 snake_case(account.name)
             )?;
         }
-        writeln!(f, "    out[{}].is_signer = {};", i, c_bool(account.signer))?;
+        writeln!(
+            f,
+            "    out[{}].is_signer = {};",
+            i,
+            signs_expr(
+                &format!("accounts->{}", snake_case(account.name)),
+                account.signer,
+                crate::clientgen::account_variant_name_parts(ix, account),
+                crate::clientgen::account_asked_variants(prog, ix, account),
+                crate::clientgen::account_is_optional(prog, ix, account),
+            )
+        )?;
         writeln!(
             f,
             "    out[{}].is_writable = {};",
@@ -588,7 +760,17 @@ fn write_instruction(
                     "        out[at].pubkey = accounts->{field}[i].{};",
                     snake_case(account.name)
                 )?;
-                writeln!(f, "        out[at].is_signer = {};", c_bool(account.signer))?;
+                writeln!(
+                    f,
+                    "        out[at].is_signer = {};",
+                    signs_expr(
+                        &format!("accounts->{field}[i].{}", snake_case(account.name)),
+                        account.signer,
+                        crate::clientgen::group_variant_name_parts(prog, ix, group, account),
+                        crate::clientgen::group_asked_variants(group, account),
+                        false,
+                    )
+                )?;
                 writeln!(
                     f,
                     "        out[at].is_writable = {};",
@@ -1476,6 +1658,7 @@ mod tests {
                 layout_ref: "vault",
                 seeds: &["b\"vault\"", "authority.key().as_ref()"],
                 address: None,
+                variants: &[],
             },
             AccountEntry {
                 name: "authority",
@@ -1484,6 +1667,7 @@ mod tests {
                 layout_ref: "",
                 seeds: &[],
                 address: None,
+                variants: &[],
             },
         ];
         static IXS: &[InstructionDescriptor] = &[InstructionDescriptor {

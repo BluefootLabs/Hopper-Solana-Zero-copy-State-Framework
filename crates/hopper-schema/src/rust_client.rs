@@ -712,6 +712,97 @@ fn write_field_decode(
     }
 }
 
+/// `DeliverApprovalVariant`: the enum of the variants a caller chooses
+/// between, named after `parts`.
+fn variant_enum_name(parts: [&'static str; 3]) -> String {
+    format!(
+        "{}{}{}Variant",
+        pascal_case(parts[0]),
+        pascal_case(parts[1]),
+        pascal_case(parts[2])
+    )
+}
+
+/// The enum of an asked choice. Nothing when no variant is asked for.
+fn write_variant_enum(
+    f: &mut fmt::Formatter<'_>,
+    parts: [&'static str; 3],
+    asked: &[crate::ChoiceVariant],
+) -> fmt::Result {
+    if asked.is_empty() {
+        return Ok(());
+    }
+    writeln!(f, "/// The account types `{}` may be passed as.", parts[2])?;
+    writeln!(f, "#[derive(Clone, Copy, Debug, PartialEq, Eq)]")?;
+    writeln!(f, "pub enum {} {{", variant_enum_name(parts))?;
+    for variant in asked {
+        writeln!(
+            f,
+            "    /// {}",
+            if variant.signer {
+                "Signs."
+            } else {
+                "Does not sign."
+            }
+        )?;
+        writeln!(f, "    {},", variant.name)?;
+    }
+    writeln!(f, "}}")?;
+    writeln!(f)
+}
+
+/// The field that names the variant an account is passed as, written after
+/// the account's own. Nothing when no variant is asked for.
+fn write_variant_field(
+    f: &mut fmt::Formatter<'_>,
+    name: &str,
+    parts: [&'static str; 3],
+    asked: &[crate::ChoiceVariant],
+) -> fmt::Result {
+    if asked.is_empty() {
+        return Ok(());
+    }
+    let field = snake_case(name);
+    writeln!(
+        f,
+        "    /// Which variant `{field}` is passed as. One that signs makes it a signer."
+    )?;
+    writeln!(f, "    pub {field}_as: {},", variant_enum_name(parts))
+}
+
+/// An account's signer flag as the builder writes it: the flag its row
+/// carries, or a test of the variant the caller named. `owner` is what
+/// holds the field. An `optional` account left out is the program's
+/// address, and signs nothing.
+fn signs_expr(
+    owner: &str,
+    name: &str,
+    signer: bool,
+    parts: [&'static str; 3],
+    asked: &[crate::ChoiceVariant],
+    optional: bool,
+) -> String {
+    if asked.is_empty() {
+        return String::from(if signer { "true" } else { "false" });
+    }
+    let ty = variant_enum_name(parts);
+    let mut out = String::new();
+    if optional {
+        out.push_str(&format!("{owner}.{} != *program_id && ", snake_case(name)));
+    }
+    out.push_str(&format!("matches!({owner}.{}_as, ", snake_case(name)));
+    for (i, variant) in asked.iter().filter(|variant| variant.signer).enumerate() {
+        if i > 0 {
+            out.push_str(" | ");
+        }
+        out.push_str(&ty);
+        out.push_str("::");
+        out.push_str(variant.name);
+    }
+    out.push(')');
+    out
+}
+
 /// `TitleKeys`: the name of the struct that holds one group's addresses.
 fn group_keys_name(
     prog: &ProgramManifest,
@@ -847,9 +938,31 @@ fn write_instruction_builder(
         writeln!(f, "pub struct {} {{", group_keys_name(prog, ix, group))?;
         for account in group.accounts {
             writeln!(f, "    pub {}: Pubkey,", snake_case(account.name))?;
+            write_variant_field(
+                f,
+                account.name,
+                crate::clientgen::group_variant_name_parts(prog, ix, group, account),
+                crate::clientgen::group_asked_variants(group, account),
+            )?;
         }
         writeln!(f, "}}")?;
         writeln!(f)?;
+        for account in group.accounts {
+            write_variant_enum(
+                f,
+                crate::clientgen::group_variant_name_parts(prog, ix, group, account),
+                crate::clientgen::group_asked_variants(group, account),
+            )?;
+        }
+    }
+
+    // The variants of each choice the caller names.
+    for acc in ix.accounts.iter() {
+        write_variant_enum(
+            f,
+            crate::clientgen::account_variant_name_parts(ix, acc),
+            crate::clientgen::account_asked_variants(prog, ix, acc),
+        )?;
     }
 
     writeln!(
@@ -866,6 +979,12 @@ fn write_instruction_builder(
             continue;
         }
         writeln!(f, "    pub {}: Pubkey,", snake_case(acc.name))?;
+        write_variant_field(
+            f,
+            acc.name,
+            crate::clientgen::account_variant_name_parts(ix, acc),
+            crate::clientgen::account_asked_variants(prog, ix, acc),
+        )?;
     }
     for group in groups {
         let keys = group_keys_name(prog, ix, group);
@@ -1058,7 +1177,14 @@ fn write_instruction_builder(
         }
     )?;
     for (idx, acc) in ix.accounts.iter().enumerate() {
-        let signer_bool = if acc.signer { "true" } else { "false" };
+        let signer_bool = signs_expr(
+            "accounts",
+            acc.name,
+            acc.signer,
+            crate::clientgen::account_variant_name_parts(ix, acc),
+            crate::clientgen::account_asked_variants(prog, ix, acc),
+            crate::clientgen::account_is_optional(prog, ix, acc),
+        );
         // A derived account and one at a fixed address use the builder's
         // local; provided accounts come from the `accounts` struct.
         let pubkey_expr = if crate::clientgen::account_is_placed(prog, ix, acc) {
@@ -1103,7 +1229,14 @@ fn write_instruction_builder(
                     "new_readonly"
                 },
                 snake_case(account.name),
-                account.signer
+                signs_expr(
+                    "group",
+                    account.name,
+                    account.signer,
+                    crate::clientgen::group_variant_name_parts(prog, ix, group, account),
+                    crate::clientgen::group_asked_variants(group, account),
+                    false,
+                )
             )?;
         }
         writeln!(f, "    }}")?;
@@ -2087,6 +2220,7 @@ mod tests {
                 layout_ref: "Vault",
                 seeds: &["b\"vault\"", "authority.key().as_ref()"],
                 address: None,
+                variants: &[],
             },
             AccountEntry {
                 name: "authority",
@@ -2095,6 +2229,7 @@ mod tests {
                 layout_ref: "",
                 seeds: &[],
                 address: None,
+                variants: &[],
             },
         ];
         static DEPOSIT: InstructionDescriptor = InstructionDescriptor {
@@ -2373,6 +2508,7 @@ mod tests {
             layout_ref: "",
             seeds: &[],
             address: None,
+            variants: &[],
         },
         AccountEntry {
             name: "config",
@@ -2381,6 +2517,7 @@ mod tests {
             layout_ref: "",
             seeds: &[],
             address: None,
+            variants: &[],
         },
     ];
     static WR_RANGES: &[crate::WriteRange] = &[crate::WriteRange::new(0, 16, 8)];

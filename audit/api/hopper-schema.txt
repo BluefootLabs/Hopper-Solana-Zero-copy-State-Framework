@@ -1290,6 +1290,7 @@ impl<const N: usize> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::
 impl<const N: usize> core::panic::unwind_safe::UnwindSafe for hopper_schema::ManifestRegistry<N> [auto]
 impl<const N: usize> core::panic::unwind_safe::UnwindSafe for hopper_schema::SegmentMap<N> [auto]
 impl<const N: usize> core::panic::unwind_safe::UnwindSafe for hopper_schema::SegmentMigrationReport<N> [auto]
+pub const fn hopper_schema::AccountEntry::asked_variants(&self) -> &'static [hopper_runtime::choice::ChoiceVariant]
 pub const fn hopper_schema::AccountEntry::is_pda(&self) -> bool
 pub const fn hopper_schema::AccountResolverKind::as_str(self) -> &'static str
 pub const fn hopper_schema::ArgDescriptor::fixed_size(&self) -> core::option::Option<u16>
@@ -1522,6 +1523,8 @@ pub fn hopper_schema::anchor_idl::AnchorIdlWithConstants::validate(&self) -> cor
 pub fn hopper_schema::anchor_idl::validate_program_idl_projection(idl: &hopper_schema::ProgramIdl) -> core::result::Result<(), hopper_schema::anchor_idl::AnchorIdlProjectionError>
 pub fn hopper_schema::anchor_idl::validate_program_manifest_projection(manifest: &hopper_schema::ProgramManifest) -> core::result::Result<(), hopper_schema::anchor_idl::AnchorIdlProjectionError>
 pub fn hopper_schema::classify_seed(seed: &str) -> hopper_schema::SeedPart<'_>
+pub fn hopper_schema::clientgen::account_asked_variants(prog: &hopper_schema::ProgramManifest, ix: &hopper_schema::InstructionDescriptor, acc: &hopper_schema::AccountEntry) -> &'static [hopper_runtime::choice::ChoiceVariant]
+pub fn hopper_schema::clientgen::group_asked_variants(group: &hopper_schema::AccountGroupDescriptor, account: &hopper_runtime::group::GroupAccount) -> &'static [hopper_runtime::choice::ChoiceVariant]
 pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_contracts(self, calls: core::option::Option<&'a str>, recipes: core::option::Option<&'a str>, masks: &'a [core::option::Option<hopper_schema::MaskedLayoutIndex>], banks: &'a [core::option::Option<hopper_schema::BankedLayoutIndex>], facts: core::option::Option<&'a str>) -> impl core::fmt::Display + 'a
 pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_extensions(self, calls: core::option::Option<&'a str>, recipes: core::option::Option<&'a str>) -> impl core::fmt::Display + 'a
 pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_index_tables(self, calls: core::option::Option<&'a str>, recipes: core::option::Option<&'a str>, masks: &'a [core::option::Option<hopper_schema::MaskedLayoutIndex>], banks: &'a [core::option::Option<hopper_schema::BankedLayoutIndex>]) -> impl core::fmt::Display + 'a
@@ -1546,6 +1549,7 @@ pub hopper_schema::AccountEntry::layout_ref: &'static str
 pub hopper_schema::AccountEntry::name: &'static str
 pub hopper_schema::AccountEntry::seeds: &'static [&'static str]
 pub hopper_schema::AccountEntry::signer: bool
+pub hopper_schema::AccountEntry::variants: &'static [hopper_runtime::choice::ChoiceVariant]
 pub hopper_schema::AccountEntry::writable: bool
 pub hopper_schema::AccountGroupDescriptor::accounts: &'static [hopper_runtime::group::GroupAccount]
 pub hopper_schema::AccountGroupDescriptor::group: &'static str
@@ -1826,6 +1830,7 @@ pub hopper_schema::accounts::ContextAccountDescriptor::payer: &'static str
 pub hopper_schema::accounts::ContextAccountDescriptor::policy_ref: &'static str
 pub hopper_schema::accounts::ContextAccountDescriptor::seeds: &'static [&'static str]
 pub hopper_schema::accounts::ContextAccountDescriptor::signer: bool
+pub hopper_schema::accounts::ContextAccountDescriptor::variants: &'static [hopper_runtime::choice::ChoiceVariant]
 pub hopper_schema::accounts::ContextAccountDescriptor::writable: bool
 pub hopper_schema::accounts::ContextDescriptor::accounts: &'static [hopper_schema::accounts::ContextAccountDescriptor]
 pub hopper_schema::accounts::ContextDescriptor::instructions: &'static [&'static str]
@@ -1956,6 +1961,7 @@ pub trait hopper_schema::SchemaExport: hopper_runtime::layout::LayoutContract
 pub use hopper_schema::AccountCheck = hopper_core::manifest::AccountCheck
 pub use hopper_schema::AccountDescriptor = hopper_core::manifest::AccountDescriptor
 pub use hopper_schema::AccountExpectation = hopper_core::manifest::AccountExpectation
+pub use hopper_schema::ChoiceVariant = hopper_runtime::choice::ChoiceVariant
 pub use hopper_schema::CompatImpact = hopper_core::receipt::CompatImpact
 pub use hopper_schema::CostLint = hopper_core::manifest::CostLint
 pub use hopper_schema::CostProfile = hopper_core::manifest::CostProfile

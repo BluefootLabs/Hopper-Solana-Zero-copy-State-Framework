@@ -315,6 +315,9 @@ impl<'a> fmt::Display for PyInstructions<'a> {
                     .accounts
                     .iter()
                     .any(|account| crate::clientgen::account_fixed(self.0, ix, account).is_some())
+                || ix.accounts.iter().any(|account| {
+                    !crate::clientgen::account_asked_variants(self.0, ix, account).is_empty()
+                })
         }) {
             for line in ACCOUNT_METAS {
                 writeln!(f, "{line}")?;
@@ -324,10 +327,49 @@ impl<'a> fmt::Display for PyInstructions<'a> {
     }
 }
 
+/// `, "variants": {"Warden": True, "Council": False}` in an account's row:
+/// the variants a caller chooses between, each with whether it signs.
+/// Nothing when no variant is asked for.
+fn write_variants(f: &mut fmt::Formatter<'_>, asked: &[crate::ChoiceVariant]) -> fmt::Result {
+    if asked.is_empty() {
+        return Ok(());
+    }
+    write!(f, ", \"variants\": {{")?;
+    for (i, variant) in asked.iter().enumerate() {
+        if i > 0 {
+            write!(f, ", ")?;
+        }
+        write!(
+            f,
+            "\"{}\": {}",
+            variant.name,
+            if variant.signer { "True" } else { "False" }
+        )?;
+    }
+    write!(f, "}}")
+}
+
 /// `account_metas`: every account of one call in the order the program
 /// takes them, from the tables the builders carry. The client names no
 /// transport, so an account is `(address, signer, writable)`.
 const ACCOUNT_METAS: &[&str] = &[
+    "",
+    "def _hopper_passed_as(name, flags, passed):",
+    "    \"\"\"The address and the signer flag of one account as it is passed.\"\"\"",
+    "    variants = flags.get(\"variants\")",
+    "    if variants is None:",
+    "        return passed, flags[\"signer\"]",
+    "    if not (",
+    "        _hopper_builtins.isinstance(passed, _hopper_builtins.tuple)",
+    "        and _hopper_builtins.len(passed) == 2",
+    "        and passed[0] in variants",
+    "    ):",
+    "        raise _hopper_builtins.ValueError(",
+    "            \"%s is passed as (variant, address), the variant one of %s\"",
+    "            % (name, \", \".join(variants))",
+    "        )",
+    "    return passed[1], variants[passed[0]]",
+    "",
     "",
     "def account_metas(builder, accounts, remaining_accounts=(), program_id=None):",
     "    \"\"\"The accounts of one call, in the order the program takes them.",
@@ -343,6 +385,8 @@ const ACCOUNT_METAS: &[&str] = &[
     "    it out of `accounts` and the row's address goes in, as base58 text.",
     "    An account whose row says `program` is the program itself. Leave it",
     "    out and `program_id` goes in, when one is given.",
+    "    An account whose row has `variants` is one of several account types.",
+    "    Pass it as `(variant, address)`: a variant that signs makes it a signer.",
     "    \"\"\"",
     "    metas = []",
     "    for name, flags in _hopper_builtins.getattr(builder, \"ACCOUNT_ORDER\", ()):",
@@ -354,7 +398,8 @@ const ACCOUNT_METAS: &[&str] = &[
     "            address = program_id",
     "        else:",
     "            address = accounts[name]",
-    "        metas.append((address, flags[\"signer\"], flags[\"writable\"]))",
+    "        address, signer = _hopper_passed_as(name, flags, address)",
+    "        metas.append((address, signer, flags[\"writable\"]))",
     "    for name, group in _hopper_builtins.getattr(builder, \"ACCOUNT_GROUPS\", ()):",
     "        passed = accounts[name]",
     "        count = _hopper_builtins.len(passed)",
@@ -364,7 +409,8 @@ const ACCOUNT_METAS: &[&str] = &[
     "            )",
     "        for keys in passed:",
     "            for account, flags in group[\"accounts\"]:",
-    "                metas.append((keys[account], flags[\"signer\"], flags[\"writable\"]))",
+    "                address, signer = _hopper_passed_as(account, flags, keys[account])",
+    "                metas.append((address, signer, flags[\"writable\"]))",
     "    most = _hopper_builtins.getattr(builder, \"REMAINING_ACCOUNTS_MAX\", 0)",
     "    if _hopper_builtins.len(remaining_accounts) > most:",
     "        raise _hopper_builtins.ValueError(",
@@ -619,6 +665,9 @@ fn fmt_instruction(
             if crate::clientgen::account_is_program(prog, ix, ae) {
                 write!(f, ", \"program\": True")?;
             }
+            // A choice the caller names: each variant, and whether it
+            // signs.
+            write_variants(f, crate::clientgen::account_asked_variants(prog, ix, ae))?;
             writeln!(f, "}}),")?;
         }
         writeln!(f, ")")?;
@@ -642,13 +691,15 @@ fn fmt_instruction(
                 group.name, group.group, group.min, group.max
             )?;
             for account in group.accounts {
-                writeln!(
+                write!(
                     f,
-                    "        (\"{}\", {{\"writable\": {}, \"signer\": {}}}),",
+                    "        (\"{}\", {{\"writable\": {}, \"signer\": {}",
                     account.name,
                     py_bool(account.writable),
                     py_bool(account.signer),
                 )?;
+                write_variants(f, crate::clientgen::group_asked_variants(group, account))?;
+                writeln!(f, "}}),")?;
             }
             writeln!(f, "    )}}),")?;
         }
@@ -886,6 +937,7 @@ mod tests {
                 layout_ref: "vault",
                 seeds: &["b\"vault\"", "authority.key().as_ref()"],
                 address: None,
+                variants: &[],
             },
             // The account the vault's seed names.
             AccountEntry {
@@ -895,6 +947,7 @@ mod tests {
                 layout_ref: "",
                 seeds: &[],
                 address: None,
+                variants: &[],
             },
         ];
         static ARGS: [ArgDescriptor; 1] = [ArgDescriptor {

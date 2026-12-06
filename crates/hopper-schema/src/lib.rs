@@ -52,6 +52,7 @@ pub use hopper_core::policy::PolicyClass;
 // truth rather than a re-encoded copy.
 pub use hopper_runtime::write_policy::{ParametricWriteRange, WriteRange};
 
+pub use hopper_runtime::choice::ChoiceVariant;
 pub use placement::{AccountPlacement, DeriveError};
 
 // ---------------------------------------------------------------------------
@@ -2388,9 +2389,25 @@ pub struct AccountEntry {
     /// the manifest is exported, the one place a constant of the program has
     /// a value, and the release binding does not commit to it.
     pub address: Option<[u8; 32]>,
+    /// The variants of a `OneOf` field: the account types the slot may
+    /// bind as, in the order the program tries them, each with whether an
+    /// account passed as it signs. Empty for any other account.
+    ///
+    /// `signer` above is what the field declares on its own. A client asks
+    /// its caller which variant it passes when that changes the
+    /// instruction ([`AccountEntry::asked_variants`]). The release binding
+    /// does not commit to the variants.
+    pub variants: &'static [ChoiceVariant],
 }
 
 impl AccountEntry {
+    /// The variants a caller has to choose between: [`Self::variants`]
+    /// when the account does not sign on its own, one variant signs and
+    /// another does not. Empty when the address alone says everything.
+    pub const fn asked_variants(&self) -> &'static [ChoiceVariant] {
+        ChoiceVariant::asked(self.signer, self.variants)
+    }
+
     /// A caller-provided account (no PDA seeds). Spread it to keep existing
     /// literals concise: `AccountEntry { name, writable, signer, layout_ref,
     /// ..AccountEntry::PROVIDED }` is not possible for `&'static` consts, so
@@ -2402,6 +2419,7 @@ impl AccountEntry {
         layout_ref: "",
         seeds: &[],
         address: None,
+        variants: &[],
     };
 
     /// `true` when this account is a program-derived address (has seeds) and a
@@ -6865,6 +6883,7 @@ mod tests {
                 has_one: &[],
                 expected_address: "",
                 expected_owner: "",
+                variants: &[],
             },
             crate::accounts::ContextAccountDescriptor {
                 name: "vault",
@@ -6881,6 +6900,7 @@ mod tests {
                 has_one: &[],
                 expected_address: "",
                 expected_owner: "",
+                variants: &[],
             },
         ];
         static CONTEXTS: &[crate::accounts::ContextDescriptor] =
@@ -7958,6 +7978,7 @@ mod tests {
             layout_ref: "",
             seeds: &[],
             address: None,
+            variants: &[],
         };
         let pda = AccountEntry {
             name: "vault",
@@ -7966,6 +7987,7 @@ mod tests {
             layout_ref: "Vault",
             seeds: &["b\"vault\"", "authority.key().as_ref()"],
             address: None,
+            variants: &[],
         };
         assert!(!provided.is_pda());
         assert!(pda.is_pda());
@@ -8018,6 +8040,7 @@ mod tests {
                 layout_ref: "",
                 seeds: &[],
                 address: None,
+                variants: &[],
             },
             AccountEntry {
                 name: "vault",
@@ -8026,6 +8049,7 @@ mod tests {
                 layout_ref: "",
                 seeds: &["b\"vault\""],
                 address: None,
+                variants: &[],
             },
             AccountEntry {
                 name: "system_program",
@@ -8034,6 +8058,7 @@ mod tests {
                 layout_ref: "",
                 seeds: &[],
                 address: None,
+                variants: &[],
             },
         ];
         static INSTRUCTIONS: &[InstructionDescriptor] = &[
@@ -8140,6 +8165,7 @@ mod tests {
             layout_ref: "",
             seeds: &[],
             address: None,
+            variants: &[],
         },
         AccountEntry {
             name: "config",
@@ -8148,6 +8174,7 @@ mod tests {
             layout_ref: "Config",
             seeds: &[],
             address: None,
+            variants: &[],
         },
         AccountEntry {
             name: "fee_sink",
@@ -8156,6 +8183,7 @@ mod tests {
             layout_ref: "",
             seeds: &[],
             address: None,
+            variants: &[],
         },
         AccountEntry {
             name: "treasury",
@@ -8164,6 +8192,7 @@ mod tests {
             layout_ref: "",
             seeds: &[],
             address: None,
+            variants: &[],
         },
         AccountEntry {
             name: "clock",
@@ -8172,6 +8201,7 @@ mod tests {
             layout_ref: "",
             seeds: &[],
             address: None,
+            variants: &[],
         },
     ];
 

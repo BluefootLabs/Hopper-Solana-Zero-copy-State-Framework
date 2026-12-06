@@ -216,6 +216,7 @@ mod tests {
             layout_ref: "Vault",
             seeds: &[],
             address: None,
+            variants: &[],
         },
         AccountEntry {
             name: "authority",
@@ -224,6 +225,7 @@ mod tests {
             layout_ref: "",
             seeds: &[],
             address: None,
+            variants: &[],
         },
     ];
     static AMOUNT_ARGS: [ArgDescriptor; 1] = [ArgDescriptor {

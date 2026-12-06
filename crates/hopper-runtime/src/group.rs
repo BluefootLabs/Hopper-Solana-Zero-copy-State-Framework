@@ -120,6 +120,9 @@ pub struct GroupAccount {
     /// Whether the account signs. A `OneOf` field also signs when the
     /// variant passed does, which is the caller's to say.
     pub signer: bool,
+    /// The variants of a `OneOf` field, in the order they are tried.
+    /// Empty for any other field.
+    pub variants: &'static [crate::choice::ChoiceVariant],
 }
 
 /// The caller's side of a group: the addresses one group is made of.

@@ -337,6 +337,7 @@ mod tests {
             layout_ref: "",
             seeds: &[],
             address: None,
+            variants: &[],
         },
         AccountEntry {
             name: "config",
@@ -345,6 +346,7 @@ mod tests {
             layout_ref: "Config",
             seeds: &[],
             address: None,
+            variants: &[],
         },
         AccountEntry {
             name: "untouched",
@@ -353,6 +355,7 @@ mod tests {
             layout_ref: "",
             seeds: &[],
             address: None,
+            variants: &[],
         },
     ];
 

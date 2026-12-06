@@ -1077,6 +1077,28 @@ fn write_parametric_write_ranges_json(
     write!(f, "]")
 }
 
+/// `, "oneOf": [{ "name": "Warden", "signer": true }, ..]`: the variants
+/// of a choice, in the order the program tries them. Nothing for an
+/// account that is not a choice.
+fn write_variants_json(
+    f: &mut fmt::Formatter<'_>,
+    variants: &[crate::ChoiceVariant],
+) -> fmt::Result {
+    if variants.is_empty() {
+        return Ok(());
+    }
+    write!(f, ", \"oneOf\": [")?;
+    for (i, variant) in variants.iter().enumerate() {
+        if i > 0 {
+            write!(f, ", ")?;
+        }
+        write!(f, "{{ \"name\": ")?;
+        write_json_str(f, variant.name)?;
+        write!(f, ", \"signer\": {} }}", variant.signer)?;
+    }
+    write!(f, "]")
+}
+
 fn write_account_entry_array(
     f: &mut fmt::Formatter<'_>,
     accounts: &[crate::AccountEntry],
@@ -1106,6 +1128,7 @@ fn write_account_entry_array(
         if let Some(address) = a.address {
             write!(f, ", \"address\": \"{}\"", crate::Base58Address(address))?;
         }
+        write_variants_json(f, a.variants)?;
         write!(f, " }}")?;
         if i + 1 < accounts.len() {
             writeln!(f, ",")?;
@@ -1148,9 +1171,11 @@ fn write_account_groups_json(
             write_json_str(f, account.name)?;
             write!(
                 f,
-                ", \"writable\": {}, \"signer\": {} }}",
+                ", \"writable\": {}, \"signer\": {}",
                 account.writable, account.signer
             )?;
+            write_variants_json(f, account.variants)?;
+            write!(f, " }}")?;
         }
         write!(f, "] }}")?;
         if i + 1 < groups.len() {
@@ -2207,6 +2232,7 @@ mod tests {
             layout_ref: "Vault",
             seeds: &[],
             address: None,
+            variants: &[],
         }];
         static IX: &[InstructionDescriptor] = &[InstructionDescriptor {
             returns: None,
@@ -2272,6 +2298,7 @@ mod tests {
             layout_ref: "Vault",
             seeds: &[],
             address: None,
+            variants: &[],
         }];
         static IX: &[InstructionDescriptor] = &[InstructionDescriptor {
             returns: None,
@@ -2444,6 +2471,7 @@ mod tests {
             layout_ref: "",
             seeds: &[],
             address: None,
+            variants: &[],
         },
         crate::AccountEntry {
             name: "vault",
@@ -2452,6 +2480,7 @@ mod tests {
             layout_ref: "Vault",
             seeds: &[],
             address: None,
+            variants: &[],
         },
         crate::AccountEntry {
             name: "config",
@@ -2460,6 +2489,7 @@ mod tests {
             layout_ref: "Config",
             seeds: &[],
             address: None,
+            variants: &[],
         },
     ];
     // vault balance [16, 24) and nonce [24, 32), the same values the
@@ -2603,11 +2633,13 @@ mod tests {
                 name: "sheet",
                 writable: true,
                 signer: false,
+                variants: &[],
             },
             crate::GroupAccountDescriptor {
                 name: "foreman",
                 writable: false,
                 signer: true,
+                variants: &[],
             },
         ];
         static GROUPS: &[crate::AccountGroupDescriptor] = &[
