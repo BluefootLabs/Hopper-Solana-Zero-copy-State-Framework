@@ -1245,9 +1245,11 @@ pub(crate) fn expand_program(
     });
     items.push(syn::parse_quote! {
         /// Every account of every instruction whose address the program
-        /// fixes: the instruction, the account, the address.
-        #[cfg(test)]
+        /// fixes: the instruction, the account, the address. Off chain
+        /// only: `program_manifest()` reads it, and so does the export.
+        #[cfg(not(target_os = "solana"))]
         #[doc(hidden)]
+        #[allow(dead_code)]
         pub fn __hopper_visit_fixed_addresses(
             emit: &mut ::hopper::hopper_schema::ProgramFixedAddressSink<'_>,
         ) {

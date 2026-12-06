@@ -228,6 +228,9 @@ hopper-svm = { workspace = true }
 # unrelated tests reusing a fake address can spuriously collide into
 # `AccountBorrowFailed`. Dev-only; `cargo build` / SBF never see it.
 hopper-runtime = { workspace = true, features = ["thread-local-registry"] }
+# The manifest-driven builder, run against real programs: what it builds is
+# compared with what a context's keys build, and offered to the program.
+hopper-sdk = { workspace = true }
 serde_json = "1"
 trybuild = "1"
 

@@ -1236,3 +1236,114 @@ fn validate_takes_an_in_turn_field_to_its_end() {
         Err(PayrollError::NotThisHandsWallet.into())
     );
 }
+
+/// A caller with the manifest and no keys builds the same instruction.
+#[test]
+fn a_builder_working_from_the_manifest_builds_what_the_keys_build() {
+    use hopper_sdk::builder::{AccountMeta, BuildError, BuiltInstruction, InstructionBuilder};
+
+    fn same<const A: usize, const D: usize>(keys: &Built<A, D>, built: &BuiltInstruction) {
+        assert_eq!(built.program_id, *keys.program_id().as_array());
+        assert_eq!(built.data, keys.data());
+        let metas: std::vec::Vec<AccountMeta> = keys
+            .accounts()
+            .iter()
+            .map(|meta| {
+                AccountMeta::new(*meta.address.as_array(), meta.is_signer, meta.is_writable)
+            })
+            .collect();
+        assert_eq!(built.accounts, metas);
+    }
+    let key = |address: Address| *address.as_array();
+    let builder =
+        |name: &str| InstructionBuilder::new(program_manifest(), key(PROGRAM_ID), name).unwrap();
+    let hand_of = |n: u8| [key(sheet(n)), key(wallet(n))];
+
+    // A `Rest`: a group a call.
+    let rate = 3u64.to_le_bytes();
+    let built = builder("pay_crew")
+        .arg(&rate)
+        .account(key(PAYMASTER))
+        .account(key(PAYROLL))
+        .group("crew", &hand_of(1))
+        .group("crew", &hand_of(2))
+        .build()
+        .unwrap();
+    same(&pay(&[hand(1), hand(2)], 3), &built);
+
+    // An array, then the accounts the handler reads by hand.
+    let keys = SwapShiftKeys {
+        foreman: FOREMAN,
+        pair: [SheetKeys { sheet: sheet(1) }, SheetKeys { sheet: sheet(2) }],
+    };
+    let with_two = payroll::ix::swap_and_count(&PROGRAM_ID, keys)
+        .with_remaining(&[Meta::readonly(DOCK), Meta::readonly(ROSTER)])
+        .unwrap();
+    let swap_and_count = || {
+        builder("swap_and_count")
+            .account(key(FOREMAN))
+            .group("pair", &[key(sheet(1))])
+            .group("pair", &[key(sheet(2))])
+            .remaining(AccountMeta::new(key(DOCK), false, false))
+            .remaining(AccountMeta::new(key(ROSTER), false, false))
+    };
+    same(&with_two, &swap_and_count().build().unwrap());
+
+    // An array whose group holds a choice, then a `Rest`. The first watch
+    // is signed off by the foreman, who signs, and the second by the
+    // roster, which does not. Which one was passed is the caller's to say.
+    let built = builder("muster")
+        .account(key(PAYROLL))
+        .group("watches", &[key(sheet(1)), key(FOREMAN), key(DOCK)])
+        .group("watches", &[key(sheet(2)), key(ROSTER), key(DOCK)])
+        .group("crew", &hand_of(3))
+        .signer(key(FOREMAN))
+        .build()
+        .unwrap();
+    same(
+        &muster(
+            SignoffKey::Foreman(FOREMAN),
+            SignoffKey::Roster(ROSTER),
+            DOCK,
+            &[hand(3)],
+        ),
+        &built,
+    );
+
+    // A count the program would refuse is refused before it is sent: one
+    // sheet of a pair, a fifth hand, a third account after the pair.
+    let refused = |builder: InstructionBuilder<'_>| builder.build().map(|_| ()).unwrap_err();
+    assert_eq!(
+        refused(
+            builder("swap_and_count")
+                .account(key(FOREMAN))
+                .group("pair", &[key(sheet(1))])
+        ),
+        BuildError::GroupCountMismatch {
+            group: 0,
+            min: 2,
+            max: 2,
+            got: 1
+        }
+    );
+    let mut crowded = builder("pay_crew")
+        .arg(&rate)
+        .account(key(PAYMASTER))
+        .account(key(PAYROLL));
+    for n in 1..=5 {
+        crowded = crowded.group("crew", &hand_of(n));
+    }
+    assert_eq!(
+        refused(crowded),
+        BuildError::GroupCountMismatch {
+            group: 0,
+            min: 0,
+            max: 4,
+            got: 5
+        }
+    );
+    assert_eq!(
+        refused(swap_and_count().remaining(AccountMeta::new(key(PAYROLL), false, false))),
+        BuildError::RemainingCountMismatch { max: 2, got: 3 }
+    );
+}

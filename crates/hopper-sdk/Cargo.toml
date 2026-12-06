@@ -32,5 +32,9 @@ serde_json = ["std"]
 [dependencies]
 hopper-schema = { workspace = true, default-features = false }
 
+[dev-dependencies]
+# The reference a derived address is compared with in the builder's tests.
+hopper-runtime = { workspace = true }
+
 [lints]
 workspace = true

@@ -2581,6 +2581,7 @@ dependencies = [
  "hopper-multisig",
  "hopper-runtime",
  "hopper-schema",
+ "hopper-sdk",
  "hopper-solana",
  "hopper-staking",
  "hopper-svm",
@@ -2883,6 +2884,7 @@ dependencies = [
 name = "hopper-sdk"
 version = "0.6.0"
 dependencies = [
+ "hopper-runtime",
  "hopper-schema",
 ]
 

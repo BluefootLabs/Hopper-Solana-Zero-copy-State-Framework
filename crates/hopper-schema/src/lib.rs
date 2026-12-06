@@ -25,6 +25,7 @@ pub mod codama;
 #[cfg(feature = "fact-json")]
 pub mod fact_json;
 pub mod go_client;
+pub mod placement;
 pub mod python_client;
 pub mod release_binding;
 pub mod rust_client;
@@ -50,6 +51,8 @@ pub use hopper_core::policy::PolicyClass;
 // keeps the schema-layer projection byte-identical to the enforced source of
 // truth rather than a re-encoded copy.
 pub use hopper_runtime::write_policy::{ParametricWriteRange, WriteRange};
+
+pub use placement::{AccountPlacement, DeriveError};
 
 // ---------------------------------------------------------------------------
 // On-chain manifest storage constants

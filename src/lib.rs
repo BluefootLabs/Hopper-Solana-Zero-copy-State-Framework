@@ -1142,6 +1142,29 @@ macro_rules! program_manifest {
             } ),*)?
         ];
 
+        /// [`PROGRAM_MANIFEST`] with the address of each fixed account in
+        /// its row: the manifest an off-chain caller builds from.
+        ///
+        /// The static cannot hold those addresses, because a row is
+        /// compiled before a constant or a program type has a value.
+        /// This reads them once, the first time it is called, and it is
+        /// what `hopper compile --emit manifest` prints. It is not in
+        /// the program's on-chain build.
+        #[cfg(not(target_os = "solana"))]
+        #[allow(dead_code)]
+        pub fn program_manifest() -> &'static $crate::hopper_schema::ProgramManifest {
+            extern crate std;
+            static FILLED: std::sync::OnceLock<$crate::hopper_schema::ProgramManifest> =
+                std::sync::OnceLock::new();
+            FILLED.get_or_init(|| {
+                let mut fixed = std::vec::Vec::new();
+                $program_mod::__hopper_visit_fixed_addresses(&mut |name, role, address| {
+                    fixed.push((name, role, address));
+                });
+                PROGRAM_MANIFEST.with_account_addresses(&fixed)
+            })
+        }
+
         /// Manifest printer behind `hopper compile --emit manifest --package`.
         ///
         /// The CLI runs `cargo test --lib -- __hopper_print_manifest
@@ -1167,11 +1190,7 @@ macro_rules! program_manifest {
                 // The address of a program account, or of one checked
                 // against a constant, has a value here and not where the
                 // rows are compiled. It is written into the printed rows.
-                let mut fixed = std::vec::Vec::new();
-                super::$program_mod::__hopper_visit_fixed_addresses(&mut |name, role, address| {
-                    fixed.push((name, role, address));
-                });
-                let manifest = super::PROGRAM_MANIFEST.with_account_addresses(&fixed);
+                let manifest = *super::program_manifest();
                 let facts: &[(&str, &dyn $crate::hopper_core::check::DescribeAccountFact)] =
                     &[ $($( (stringify!($fact), &super::$fact) ),*)? ];
                 let facts_json = (!facts.is_empty()).then(|| {

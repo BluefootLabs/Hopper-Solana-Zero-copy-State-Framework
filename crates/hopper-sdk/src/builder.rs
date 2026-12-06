@@ -9,13 +9,36 @@
 //! There is no "regenerate the TypeScript types after you redeploy" step,
 //! because the source of truth is compiled into the program.
 //!
+//! # What the caller passes
+//!
+//! The builder asks for what the manifest cannot place, the way a generated
+//! client does:
+//!
+//! - An account the program takes at one address has that address in its
+//!   row, and the builder writes it.
+//! - An account at a program-derived address is found from its seeds, when
+//!   each seed is bytes, another account of the instruction or an integer
+//!   argument.
+//! - Every other account comes from [`InstructionBuilder::account`], in the
+//!   manifest's order, or from [`InstructionBuilder::named`], in any order.
+//! - Account groups come a group at a time from
+//!   [`InstructionBuilder::group`], and anything after them from
+//!   [`InstructionBuilder::remaining`].
+//!
+//! A count the program would refuse is refused by
+//! [`InstructionBuilder::build`]: too few or too many groups, a group that
+//! is not whole, more remaining accounts than the handler takes.
+//!
+//! ```ignore
+//! let deposit = InstructionBuilder::new(program_manifest(), PROGRAM_ID, "deposit")?
+//!     .arg(&amount.to_le_bytes())
+//!     .named("depositor", depositor)
+//!     .build()?;
+//! ```
+//!
 //! # Design notes
 //!
 //! - **Single source of truth**: no separate `.json` IDL file that drifts.
-//! - **Layout-id-verified account lookups**: if a caller supplies an account
-//!   for a slot whose `layout_ref` names a layout in the manifest, the
-//!   builder can validate on construction that the passed-in account bytes
-//!   match the expected fingerprint.
 //! - **Zero serde**: args are written to a byte vec and tested against the
 //!   `ArgDescriptor` size and encoding declarations in the manifest. A fixed
 //!   argument has to be its size exactly. A string or a vector is its
@@ -27,12 +50,15 @@
 extern crate alloc;
 
 use alloc::vec::Vec;
-use hopper_schema::{ArgDescriptor, ArgEncoding, InstructionDescriptor, ProgramManifest};
+use hopper_schema::{
+    AccountPlacement, ArgDescriptor, ArgEncoding, DeriveError, InstructionDescriptor,
+    ProgramManifest,
+};
 
 /// A Solana-compatible account meta. Re-defined locally so this crate does
 /// not pull in `solana-program` or `solana-sdk`. Consumers downshift to their
 /// preferred SDK's `AccountMeta` after construction.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AccountMeta {
     /// 32-byte Solana public key.
     pub pubkey: [u8; 32],
@@ -40,6 +66,17 @@ pub struct AccountMeta {
     pub is_signer: bool,
     /// Account is writable.
     pub is_writable: bool,
+}
+
+impl AccountMeta {
+    /// An account with the flags given.
+    pub const fn new(pubkey: [u8; 32], is_signer: bool, is_writable: bool) -> Self {
+        Self {
+            pubkey,
+            is_signer,
+            is_writable,
+        }
+    }
 }
 
 /// One built instruction ready for submission.
@@ -82,13 +119,83 @@ pub enum BuildError {
         /// Which arg index.
         index: usize,
     },
-    /// Caller supplied a different number of accounts than the manifest
-    /// declares for this instruction.
+    /// [`InstructionBuilder::account`] was called a different number of
+    /// times than the instruction has accounts to ask for.
     AccountCountMismatch {
-        /// Expected count.
+        /// How many accounts the manifest does not place and no
+        /// [`InstructionBuilder::named`] call gave.
         expected: usize,
-        /// Actual count.
+        /// How many came in order.
         got: usize,
+    },
+    /// A [`InstructionBuilder::named`] or [`InstructionBuilder::absent`]
+    /// call names no account of the instruction.
+    UnknownAccount {
+        /// Which of those calls, counted from 0.
+        index: usize,
+    },
+    /// An account was named twice.
+    AccountGivenTwice {
+        /// The account's place in the manifest.
+        index: usize,
+    },
+    /// The program takes one address for this account, and another was
+    /// passed.
+    FixedAccountMismatch {
+        /// The account's place in the manifest.
+        index: usize,
+    },
+    /// [`InstructionBuilder::absent`] named an account the program always
+    /// takes.
+    AccountNotOptional {
+        /// The account's place in the manifest.
+        index: usize,
+    },
+    /// The account's seeds have no address: one of them is an account that
+    /// is derived from this one, or no bump lands off the curve.
+    AccountNotDerived {
+        /// The account's place in the manifest.
+        index: usize,
+    },
+    /// A [`InstructionBuilder::group`] call names no account group of the
+    /// instruction.
+    UnknownGroup {
+        /// Which `group` call, counted from 0.
+        index: usize,
+    },
+    /// A [`InstructionBuilder::group`] call passed part of a group, or more
+    /// than one.
+    GroupSizeMismatch {
+        /// Which `group` call, counted from 0.
+        index: usize,
+        /// How many accounts one group is.
+        expected: usize,
+        /// How many were passed.
+        got: usize,
+    },
+    /// Fewer groups than the program takes, or more.
+    GroupCountMismatch {
+        /// Which account group of the instruction, counted from 0.
+        group: usize,
+        /// The fewest it takes.
+        min: u16,
+        /// The most.
+        max: u16,
+        /// How many were passed.
+        got: usize,
+    },
+    /// More remaining accounts than the handler takes.
+    RemainingCountMismatch {
+        /// The most it takes after its groups. 0 when it takes none.
+        max: u16,
+        /// How many were passed.
+        got: usize,
+    },
+    /// A [`InstructionBuilder::signer`] call names an address the
+    /// instruction does not pass.
+    UnknownSigner {
+        /// Which `signer` call, counted from 0.
+        index: usize,
     },
 }
 
@@ -97,8 +204,15 @@ pub enum BuildError {
 pub struct InstructionBuilder<'a> {
     program_id: [u8; 32],
     ix: &'a InstructionDescriptor,
+    // Whether each declared account is one the program can do without.
+    optional: Vec<bool>,
     args: Vec<&'a [u8]>,
     accounts: Vec<[u8; 32]>,
+    // `None` is an optional account left out.
+    named: Vec<(&'a str, Option<[u8; 32]>)>,
+    groups: Vec<(&'a str, Vec<[u8; 32]>)>,
+    remaining: Vec<AccountMeta>,
+    signers: Vec<[u8; 32]>,
 }
 
 impl<'a> InstructionBuilder<'a> {
@@ -112,9 +226,29 @@ impl<'a> InstructionBuilder<'a> {
         Ok(Self {
             program_id,
             ix,
+            optional: match manifest.instruction_context(ix) {
+                Some(context) => context.accounts.iter().map(|a| a.optional).collect(),
+                None => Vec::new(),
+            },
             args: Vec::with_capacity(ix.args.len()),
             accounts: Vec::with_capacity(ix.accounts.len()),
+            named: Vec::new(),
+            groups: Vec::new(),
+            remaining: Vec::new(),
+            signers: Vec::new(),
         })
+    }
+
+    /// The accounts [`account`](Self::account) supplies, in order: the ones
+    /// the manifest does not place.
+    pub fn asked_accounts(&self) -> Vec<&'static str> {
+        let ix = self.ix;
+        ix.accounts
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| ix.account_placement(*index) == AccountPlacement::Asked)
+            .map(|(_, account)| account.name)
+            .collect()
     }
 
     /// Add one arg's encoded bytes. Order must match the manifest. A string
@@ -125,9 +259,56 @@ impl<'a> InstructionBuilder<'a> {
         self
     }
 
-    /// Add one account pubkey. Order must match the manifest.
+    /// Add the next account the manifest does not place, in the manifest's
+    /// order: [`asked_accounts`](Self::asked_accounts) lists them. An
+    /// account given by [`named`](Self::named) is skipped.
+    ///
+    /// Passing every account of the instruction this way works too. An
+    /// address given for a derived account is then used as it is, and one
+    /// given for a fixed account has to be the address the program takes.
     pub fn account(mut self, pubkey: [u8; 32]) -> Self {
         self.accounts.push(pubkey);
+        self
+    }
+
+    /// Give the account the manifest calls `name`, wherever it comes in the
+    /// order. A derived account can be given this way, which is how a
+    /// caller passes an address at a bump that is not the canonical one.
+    pub fn named(mut self, name: &'a str, pubkey: [u8; 32]) -> Self {
+        self.named.push((name, Some(pubkey)));
+        self
+    }
+
+    /// Leave out the optional account the manifest calls `name`. The
+    /// program's own address goes in its place, read-only and unsigned,
+    /// which is how a Hopper program is told an account is not there.
+    pub fn absent(mut self, name: &'a str) -> Self {
+        self.named.push((name, None));
+        self
+    }
+
+    /// Add one group to the account-group field `field`: its addresses in
+    /// the order the group declares them. Call it once for each group. The
+    /// groups of a field go in the order they are added, and the fields in
+    /// the order the program declares them.
+    pub fn group(mut self, field: &'a str, addresses: &[[u8; 32]]) -> Self {
+        self.groups.push((field, addresses.to_vec()));
+        self
+    }
+
+    /// Add one account after the declared accounts and the groups, with the
+    /// flags the caller gives it.
+    pub fn remaining(mut self, account: AccountMeta) -> Self {
+        self.remaining.push(account);
+        self
+    }
+
+    /// Make `pubkey` sign wherever the instruction passes it. The manifest
+    /// already marks the accounts that always sign. This is for one that
+    /// signs in some calls: a field that is a choice between a signer and
+    /// an account that does not sign.
+    pub fn signer(mut self, pubkey: [u8; 32]) -> Self {
+        self.signers.push(pubkey);
         self
     }
 
@@ -139,23 +320,15 @@ impl<'a> InstructionBuilder<'a> {
                 got: self.args.len(),
             });
         }
-        if self.accounts.len() != self.ix.accounts.len() {
-            return Err(BuildError::AccountCountMismatch {
-                expected: self.ix.accounts.len(),
-                got: self.accounts.len(),
-            });
-        }
 
         // Data layout: the discriminator, which can be longer than one
         // byte, then each argument's bytes in order.
         let discriminator = self.ix.discriminator_bytes();
         let mut data_len: usize = discriminator.len();
-        let mut i = 0;
-        while i < self.args.len() {
-            let last = i + 1 == self.args.len();
-            check_arg(i, &self.ix.args[i], self.args[i], last)?;
-            data_len += self.args[i].len();
-            i += 1;
+        for (index, (arg, bytes)) in self.ix.args.iter().zip(&self.args).enumerate() {
+            let last = index + 1 == self.args.len();
+            check_arg(index, arg, bytes, last)?;
+            data_len += bytes.len();
         }
 
         let mut data = Vec::with_capacity(data_len);
@@ -164,16 +337,27 @@ impl<'a> InstructionBuilder<'a> {
             data.extend_from_slice(a);
         }
 
-        let mut metas = Vec::with_capacity(self.accounts.len());
-        let mut i = 0;
-        while i < self.accounts.len() {
-            let entry = &self.ix.accounts[i];
-            metas.push(AccountMeta {
-                pubkey: self.accounts[i],
-                is_signer: entry.signer,
-                is_writable: entry.writable,
+        let mut metas = self.declared_metas()?;
+        self.push_group_metas(&mut metas)?;
+
+        let room = self.ix.free_remaining().unwrap_or(0);
+        if self.remaining.len() > usize::from(room) {
+            return Err(BuildError::RemainingCountMismatch {
+                max: room,
+                got: self.remaining.len(),
             });
-            i += 1;
+        }
+        metas.extend_from_slice(&self.remaining);
+
+        for (index, signer) in self.signers.iter().enumerate() {
+            let mut passed = false;
+            for meta in metas.iter_mut().filter(|meta| meta.pubkey == *signer) {
+                meta.is_signer = true;
+                passed = true;
+            }
+            if !passed {
+                return Err(BuildError::UnknownSigner { index });
+            }
         }
 
         Ok(BuiltInstruction {
@@ -181,6 +365,149 @@ impl<'a> InstructionBuilder<'a> {
             data,
             accounts: metas,
         })
+    }
+
+    /// Whether the program can be told the account at `index` is not there.
+    fn optional(&self, index: usize) -> bool {
+        self.optional.get(index).copied().unwrap_or(false)
+    }
+
+    /// The address of each declared account, then its meta.
+    fn declared_metas(&self) -> Result<Vec<AccountMeta>, BuildError> {
+        let ix = self.ix;
+        let mut placed: Vec<Option<[u8; 32]>> = alloc::vec![None; ix.accounts.len()];
+
+        // By name first: those leave the order.
+        for (call, (name, pubkey)) in self.named.iter().enumerate() {
+            let index = ix
+                .accounts
+                .iter()
+                .position(|account| account.name == *name)
+                .ok_or(BuildError::UnknownAccount { index: call })?;
+            let slot = &mut placed[index];
+            if slot.is_some() {
+                return Err(BuildError::AccountGivenTwice { index });
+            }
+            *slot = Some(match pubkey {
+                Some(pubkey) => *pubkey,
+                None if self.optional(index) => self.program_id,
+                None => return Err(BuildError::AccountNotOptional { index }),
+            });
+        }
+
+        // Then in order: the accounts the manifest does not place, or
+        // every account that is left.
+        let open = || (0..ix.accounts.len()).filter(|index| placed[*index].is_none());
+        let asked =
+            || open().filter(|index| ix.account_placement(*index) == AccountPlacement::Asked);
+        let slots: Vec<usize> = if self.accounts.len() == asked().count() {
+            asked().collect()
+        } else if self.accounts.len() == open().count() {
+            open().collect()
+        } else {
+            return Err(BuildError::AccountCountMismatch {
+                expected: asked().count(),
+                got: self.accounts.len(),
+            });
+        };
+        for (index, pubkey) in slots.into_iter().zip(&self.accounts) {
+            placed[index] = Some(*pubkey);
+        }
+
+        // An address the program fixes, before the derived ones: it can be
+        // a seed of one of them.
+        for (index, slot) in placed.iter_mut().enumerate() {
+            if let AccountPlacement::Fixed(address) = ix.account_placement(index) {
+                match *slot {
+                    Some(passed) if passed != address => {
+                        return Err(BuildError::FixedAccountMismatch { index });
+                    }
+                    _ => *slot = Some(address),
+                }
+            }
+        }
+
+        // A derived account can be a seed of another, so go round until
+        // nothing more is found.
+        loop {
+            let mut found = false;
+            let mut waiting = None;
+            for index in 0..placed.len() {
+                if placed[index].is_some() {
+                    continue;
+                }
+                match ix.derive_account(index, &self.program_id, &placed, &self.args) {
+                    Ok(address) => {
+                        placed[index] = Some(address);
+                        found = true;
+                    }
+                    Err(DeriveError::MissingAccount(_)) => waiting = waiting.or(Some(index)),
+                    Err(_) => return Err(BuildError::AccountNotDerived { index }),
+                }
+            }
+            match waiting {
+                None => break,
+                Some(index) if !found => return Err(BuildError::AccountNotDerived { index }),
+                Some(_) => {}
+            }
+        }
+
+        let mut metas = Vec::with_capacity(placed.len() + self.remaining.len());
+        for (index, (entry, pubkey)) in ix.accounts.iter().zip(&placed).enumerate() {
+            let pubkey = pubkey.ok_or(BuildError::AccountNotDerived { index })?;
+            // An optional account at the program's own address is one the
+            // caller left out.
+            let there = !(self.optional(index) && pubkey == self.program_id);
+            metas.push(AccountMeta {
+                pubkey,
+                is_signer: there && entry.signer,
+                // An account the instruction declares it cannot touch goes
+                // read-only, as in every generated client.
+                is_writable: there && ix.effective_writable(index, entry.writable),
+            });
+        }
+        Ok(metas)
+    }
+
+    /// The groups, in the order the program declares their fields, each
+    /// account with the flags its group declares.
+    fn push_group_metas(&self, metas: &mut Vec<AccountMeta>) -> Result<(), BuildError> {
+        let declared = self.ix.typed_groups();
+        for (index, (field, addresses)) in self.groups.iter().enumerate() {
+            let group = declared
+                .iter()
+                .find(|group| group.name == *field)
+                .ok_or(BuildError::UnknownGroup { index })?;
+            if addresses.len() != group.accounts.len() {
+                return Err(BuildError::GroupSizeMismatch {
+                    index,
+                    expected: group.accounts.len(),
+                    got: addresses.len(),
+                });
+            }
+        }
+        for (at, group) in declared.iter().enumerate() {
+            let passed = || self.groups.iter().filter(|(field, _)| *field == group.name);
+            let got = passed().count();
+            if got < usize::from(group.min) || got > usize::from(group.max) {
+                return Err(BuildError::GroupCountMismatch {
+                    group: at,
+                    min: group.min,
+                    max: group.max,
+                    got,
+                });
+            }
+            for (_, addresses) in passed() {
+                for (pubkey, account) in addresses.iter().zip(group.accounts) {
+                    metas.push(AccountMeta {
+                        pubkey: *pubkey,
+                        is_signer: account.signer,
+                        is_writable: account.writable,
+                    });
+                }
+            }
+        }
+        Ok(())
     }
 }
 
@@ -478,5 +805,469 @@ mod tests {
         let m = sample_manifest();
         let err = InstructionBuilder::new(&m, [0u8; 32], "withdraw").unwrap_err();
         assert_eq!(err, BuildError::UnknownInstruction);
+    }
+
+    // ----- accounts the manifest places, groups and remaining accounts -----
+
+    use hopper_schema::{
+        AccountGroupDescriptor, GroupAccountDescriptor, RemainingAccountsDescriptor,
+    };
+
+    const PROGRAM: [u8; 32] = [9; 32];
+    const CLERK: [u8; 32] = [1; 32];
+    const ARCHIVE: [u8; 32] = [7; 32];
+
+    const fn row(
+        name: &'static str,
+        writable: bool,
+        signer: bool,
+        seeds: &'static [&'static str],
+    ) -> AccountEntry {
+        AccountEntry {
+            name,
+            writable,
+            signer,
+            layout_ref: "",
+            seeds,
+            address: None,
+        }
+    }
+
+    fn manifest_of(instruction: InstructionDescriptor) -> ProgramManifest {
+        let mut manifest = sample_manifest();
+        manifest.instructions = std::vec![instruction].leak();
+        manifest
+    }
+
+    fn instruction(
+        accounts: &'static [AccountEntry],
+        remaining_accounts: Option<RemainingAccountsDescriptor>,
+    ) -> InstructionDescriptor {
+        static ROUND: [ArgDescriptor; 1] = [ArgDescriptor {
+            name: "round",
+            canonical_type: "u16",
+            size: 2,
+            encoding: hopper_schema::ArgEncoding::Fixed,
+            kind: hopper_schema::ArgKind::Scalar(hopper_schema::Scalar::U16),
+        }];
+        InstructionDescriptor {
+            returns: None,
+            name: "file",
+            tag: 4,
+            discriminator: &[4],
+            args: &ROUND,
+            accounts,
+            remaining_accounts,
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate: 0,
+        }
+    }
+
+    fn find(seeds: &[&[u8]]) -> [u8; 32] {
+        let program = hopper_runtime::address::Address::new_from_array(PROGRAM);
+        *hopper_runtime::pda::find_program_address(seeds, &program)
+            .0
+            .as_array()
+    }
+
+    /// A clerk files a page. The folder is derived from the clerk and the
+    /// archive, the archive is at one address, and the page is derived from
+    /// the folder and the round.
+    static FILE: [AccountEntry; 5] = [
+        row("clerk", true, true, &[]),
+        row(
+            "page",
+            true,
+            false,
+            &["b\"page\"", "folder", "round.to_le_bytes()"],
+        ),
+        row("folder", true, false, &["b\"folder\"", "clerk", "archive"]),
+        AccountEntry {
+            address: Some(ARCHIVE),
+            ..row("archive", false, false, &[])
+        },
+        row("witness", false, false, &[]),
+    ];
+
+    fn file(manifest: &ProgramManifest) -> InstructionBuilder<'_> {
+        InstructionBuilder::new(manifest, PROGRAM, "file")
+            .unwrap()
+            .arg(&[3, 0])
+    }
+
+    #[test]
+    fn the_builder_asks_for_what_the_manifest_does_not_place() {
+        let manifest = manifest_of(instruction(&FILE, None));
+        let witness = [5; 32];
+        assert_eq!(file(&manifest).asked_accounts(), ["clerk", "witness"]);
+
+        let built = file(&manifest)
+            .account(CLERK)
+            .account(witness)
+            .build()
+            .unwrap();
+        let folder = find(&[b"folder", &CLERK, &ARCHIVE]);
+        let page = find(&[b"page", &folder, &[3, 0]]);
+        assert_eq!(
+            built.accounts,
+            [
+                AccountMeta::new(CLERK, true, true),
+                AccountMeta::new(page, false, true),
+                AccountMeta::new(folder, false, true),
+                AccountMeta::new(ARCHIVE, false, false),
+                AccountMeta::new(witness, false, false),
+            ]
+        );
+        assert_eq!(built.data, [4, 3, 0]);
+
+        // By name, in any order, and the two ways together.
+        let named = file(&manifest)
+            .named("witness", witness)
+            .named("clerk", CLERK)
+            .build()
+            .unwrap();
+        assert_eq!(named.accounts, built.accounts);
+        let mixed = file(&manifest)
+            .named("witness", witness)
+            .account(CLERK)
+            .build()
+            .unwrap();
+        assert_eq!(mixed.accounts, built.accounts);
+
+        // Every account in order, as a caller wrote before the manifest
+        // placed any. An address given for a derived account is used.
+        let other_page = [0x33; 32];
+        let whole = file(&manifest)
+            .account(CLERK)
+            .account(other_page)
+            .account(folder)
+            .account(ARCHIVE)
+            .account(witness)
+            .build()
+            .unwrap();
+        assert_eq!(whole.accounts[1].pubkey, other_page);
+        assert_eq!(whole.accounts[2..], built.accounts[2..]);
+        // So is one given by name.
+        let stored_bump = file(&manifest)
+            .named("page", other_page)
+            .account(CLERK)
+            .account(witness)
+            .build()
+            .unwrap();
+        assert_eq!(stored_bump.accounts, whole.accounts);
+    }
+
+    #[test]
+    fn an_account_the_program_would_refuse_is_refused() {
+        let manifest = manifest_of(instruction(&FILE, None));
+        let refused = |builder: InstructionBuilder<'_>| builder.build().map(|_| ()).unwrap_err();
+
+        // One account where two are asked for, and four where five are all.
+        assert_eq!(
+            refused(file(&manifest).account(CLERK)),
+            BuildError::AccountCountMismatch {
+                expected: 2,
+                got: 1
+            }
+        );
+        assert_eq!(
+            refused(file(&manifest).named("clerk", CLERK)),
+            BuildError::AccountCountMismatch {
+                expected: 1,
+                got: 0
+            }
+        );
+        // The archive is at one address.
+        assert_eq!(
+            refused(
+                file(&manifest)
+                    .named("archive", [8; 32])
+                    .account(CLERK)
+                    .account([5; 32])
+            ),
+            BuildError::FixedAccountMismatch { index: 3 }
+        );
+        assert_eq!(
+            refused(
+                file(&manifest)
+                    .named("clerk", CLERK)
+                    .named("usher", CLERK)
+                    .account([5; 32])
+            ),
+            BuildError::UnknownAccount { index: 1 }
+        );
+        assert_eq!(
+            refused(
+                file(&manifest)
+                    .named("clerk", CLERK)
+                    .named("clerk", CLERK)
+                    .account([5; 32])
+            ),
+            BuildError::AccountGivenTwice { index: 0 }
+        );
+        // Nothing in the manifest says the witness can be left out.
+        assert_eq!(
+            refused(file(&manifest).absent("witness").account(CLERK)),
+            BuildError::AccountNotOptional { index: 4 }
+        );
+        assert_eq!(
+            refused(
+                file(&manifest)
+                    .account(CLERK)
+                    .account([5; 32])
+                    .signer([6; 32])
+            ),
+            BuildError::UnknownSigner { index: 0 }
+        );
+        assert_eq!(
+            refused(
+                file(&manifest)
+                    .account(CLERK)
+                    .account([5; 32])
+                    .remaining(AccountMeta::new([6; 32], false, false))
+            ),
+            BuildError::RemainingCountMismatch { max: 0, got: 1 }
+        );
+
+        // Two accounts that are each a seed of the other have no address.
+        static RING: [AccountEntry; 2] = [
+            row("left", false, false, &["b\"left\"", "right"]),
+            row("right", false, false, &["b\"right\"", "left"]),
+        ];
+        let ring = manifest_of(instruction(&RING, None));
+        assert_eq!(
+            refused(file(&ring)),
+            BuildError::AccountNotDerived { index: 0 }
+        );
+        // Given one, the other follows.
+        let built = file(&ring).named("right", [4; 32]).build().unwrap();
+        assert_eq!(built.accounts[0].pubkey, find(&[b"left", &[4; 32]]));
+    }
+
+    /// A desk takes two stamps, then up to three couriers, then up to two
+    /// accounts the handler reads by hand.
+    static STAMP: [GroupAccountDescriptor; 2] = [
+        GroupAccountDescriptor {
+            name: "pad",
+            writable: true,
+            signer: false,
+        },
+        GroupAccountDescriptor {
+            name: "holder",
+            writable: false,
+            signer: false,
+        },
+    ];
+    static COURIER: [GroupAccountDescriptor; 1] = [GroupAccountDescriptor {
+        name: "satchel",
+        writable: true,
+        signer: false,
+    }];
+    static GROUPS: [AccountGroupDescriptor; 2] = [
+        AccountGroupDescriptor {
+            name: "stamps",
+            group: "Stamp",
+            accounts: &STAMP,
+            min: 2,
+            max: 2,
+        },
+        AccountGroupDescriptor {
+            name: "couriers",
+            group: "Courier",
+            accounts: &COURIER,
+            min: 0,
+            max: 3,
+        },
+    ];
+    static DESK: [AccountEntry; 1] = [row("clerk", false, true, &[])];
+
+    fn desk() -> ProgramManifest {
+        manifest_of(instruction(
+            &DESK,
+            Some(RemainingAccountsDescriptor {
+                max: 2 * 2 + 3 + 2,
+                groups: &GROUPS,
+            }),
+        ))
+    }
+
+    #[test]
+    fn groups_go_by_field_and_remaining_accounts_after_them() {
+        let manifest = desk();
+        let holder = [0x21; 32];
+        let built = file(&manifest)
+            .account(CLERK)
+            // The fields go in the program's order whatever order the
+            // calls come in.
+            .group("couriers", &[[0x30; 32]])
+            .group("stamps", &[[0x20; 32], holder])
+            .group("stamps", &[[0x22; 32], [0x23; 32]])
+            .group("couriers", &[[0x31; 32]])
+            .remaining(AccountMeta::new([0x40; 32], false, true))
+            // The holder of the first stamp signs in this call.
+            .signer(holder)
+            .build()
+            .unwrap();
+        assert_eq!(
+            built.accounts,
+            [
+                AccountMeta::new(CLERK, true, false),
+                AccountMeta::new([0x20; 32], false, true),
+                AccountMeta::new(holder, true, false),
+                AccountMeta::new([0x22; 32], false, true),
+                AccountMeta::new([0x23; 32], false, false),
+                AccountMeta::new([0x30; 32], false, true),
+                AccountMeta::new([0x31; 32], false, true),
+                AccountMeta::new([0x40; 32], false, true),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_count_the_program_would_refuse_is_refused() {
+        let manifest = desk();
+        let stamp = [[0x20; 32], [0x21; 32]];
+        let two_stamps = || {
+            file(&manifest)
+                .account(CLERK)
+                .group("stamps", &stamp)
+                .group("stamps", &stamp)
+        };
+        let refused = |builder: InstructionBuilder<'_>| builder.build().map(|_| ()).unwrap_err();
+        assert!(two_stamps().build().is_ok());
+
+        // One stamp where the program takes two, and three.
+        assert_eq!(
+            refused(file(&manifest).account(CLERK).group("stamps", &stamp)),
+            BuildError::GroupCountMismatch {
+                group: 0,
+                min: 2,
+                max: 2,
+                got: 1
+            }
+        );
+        assert_eq!(
+            refused(two_stamps().group("stamps", &stamp)),
+            BuildError::GroupCountMismatch {
+                group: 0,
+                min: 2,
+                max: 2,
+                got: 3
+            }
+        );
+        // A fourth courier.
+        let mut crowded = two_stamps();
+        for _ in 0..4 {
+            crowded = crowded.group("couriers", &[[0x30; 32]]);
+        }
+        assert_eq!(
+            refused(crowded),
+            BuildError::GroupCountMismatch {
+                group: 1,
+                min: 0,
+                max: 3,
+                got: 4
+            }
+        );
+        // Half a stamp, and a field the program does not have.
+        assert_eq!(
+            refused(two_stamps().group("stamps", &[[0x20; 32]])),
+            BuildError::GroupSizeMismatch {
+                index: 2,
+                expected: 2,
+                got: 1
+            }
+        );
+        assert_eq!(
+            refused(two_stamps().group("seals", &stamp)),
+            BuildError::UnknownGroup { index: 2 }
+        );
+        // Two accounts after the groups, and not a third.
+        let extra = AccountMeta::new([0x40; 32], false, false);
+        assert!(two_stamps()
+            .remaining(extra)
+            .remaining(extra)
+            .build()
+            .is_ok());
+        assert_eq!(
+            refused(
+                two_stamps()
+                    .remaining(extra)
+                    .remaining(extra)
+                    .remaining(extra)
+            ),
+            BuildError::RemainingCountMismatch { max: 2, got: 3 }
+        );
+
+        // Groups that do not say what their accounts are go one by one.
+        static BARE: [AccountGroupDescriptor; 1] = [AccountGroupDescriptor {
+            name: "stamps",
+            group: "",
+            accounts: &[],
+            min: 0,
+            max: 2,
+        }];
+        let bare = manifest_of(instruction(
+            &DESK,
+            Some(RemainingAccountsDescriptor {
+                max: 4,
+                groups: &BARE,
+            }),
+        ));
+        let by_hand = || {
+            let mut builder = file(&bare).account(CLERK);
+            for _ in 0..4 {
+                builder = builder.remaining(extra);
+            }
+            builder
+        };
+        assert_eq!(by_hand().build().unwrap().accounts.len(), 5);
+        assert_eq!(
+            refused(by_hand().remaining(extra)),
+            BuildError::RemainingCountMismatch { max: 4, got: 5 }
+        );
+        assert_eq!(
+            refused(by_hand().group("stamps", &stamp)),
+            BuildError::UnknownGroup { index: 0 }
+        );
+    }
+
+    /// An instruction that declares everything it writes: an account it
+    /// declares writable and never touches goes read-only.
+    #[test]
+    fn an_account_the_instruction_cannot_touch_goes_read_only() {
+        static PAIR: [AccountEntry; 2] = [
+            row("written", true, false, &[]),
+            row("untouched", true, false, &[]),
+        ];
+        static RANGES: [hopper_schema::WriteRange; 1] = [hopper_schema::WriteRange {
+            account_index: 0,
+            offset: 16,
+            size: 8,
+        }];
+        let mut complete = instruction(&PAIR, None);
+        let loose = manifest_of(complete);
+        complete.strict_writes = true;
+        complete.mutation_complete = true;
+        complete.write_ranges = &RANGES;
+        let complete = manifest_of(complete);
+
+        let writable = |manifest: &ProgramManifest| {
+            let built = file(manifest)
+                .account([1; 32])
+                .account([2; 32])
+                .build()
+                .unwrap();
+            [built.accounts[0].is_writable, built.accounts[1].is_writable]
+        };
+        assert_eq!(writable(&loose), [true, true]);
+        assert_eq!(writable(&complete), [true, false]);
     }
 }

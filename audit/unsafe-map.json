@@ -3581,7 +3581,7 @@
   {
    "id": "crates/hopper-macros-proc/src/program.rs::__hopper_exact_event_sink#1",
    "file": "crates/hopper-macros-proc/src/program.rs",
-   "line": 1369,
+   "line": 1371,
    "kind": "fn",
    "function": "__hopper_exact_event_sink",
    "type": null,
@@ -5700,6 +5700,7 @@
     "crates/hopper-runtime/src/borsh.rs (test module)",
     "crates/hopper-runtime/src/group.rs (test module)",
     "crates/hopper-runtime/src/lazy.rs (test module)",
+    "crates/hopper-sdk/src/builder.rs (test module)",
     "tests/account_groups_integration.rs"
    ],
    "reached_through": null,
