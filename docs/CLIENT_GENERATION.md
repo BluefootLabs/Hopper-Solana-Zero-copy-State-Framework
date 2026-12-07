@@ -797,6 +797,7 @@ On the wire an account that is left out is the program's own address, read-only 
 | C | `const HopperPubkey *steward;` | `NULL` |
 | Python | a row with `"optional": True` | leave the name out of the mapping, or map it to `None` |
 | `hopper_sdk` builder | `named("steward", key)` | `absent("steward")` |
+| `hopper manager invoke` | `--account steward=<address>` | `--account steward=none`, or no flag for it |
 | Go | an address | not handled. The flags are the field's, whatever is passed |
 
 The Rust builder writes one arm for each:
@@ -827,7 +828,7 @@ pub struct DrawAccounts {
 }
 ```
 
-Kotlin has `val foil: Boolean = true`, so a call that says nothing passes it. Python derives the counterfoil when the mapping says `"foil": True`, and leaves it out when the name is missing or `None`. C derives nothing, and the counterfoil is a pointer there like the other two.
+Kotlin has `val foil: Boolean = true`, so a call that says nothing passes it. Python derives the counterfoil when the mapping says `"foil": True`, and leaves it out when the name is missing or `None`. C derives nothing, and the counterfoil is a pointer there like the other two. `hopper manager invoke` finds the counterfoil when the command line says nothing of it, and `--account foil=none` leaves it out.
 
 The tally's seed is the steward. With no steward the program reads its own address in that slot, and so does the builder: `accounts.steward.as_ref().unwrap_or(program_id)` in Rust, `accounts.steward ?: programId` in Kotlin. Python's `account_metas` seeds the tally with the `program_id` it was given.
 
@@ -886,6 +887,7 @@ The treasury is in neither list. The manifest Hopper exports already has it read
 | C | `out[2].is_writable = false;` |
 | Python | `("treasury", {"writable": False, "signer": False, "layout": ""})` |
 | Go | `{Pubkey: accounts.Treasury, IsSigner: false, IsWritable: false, Layout: ""}` |
+| `hopper manager invoke` | `[2] treasury                 writable=false signer=false` |
 
 The rule is the manifest's, and it is narrow:
 

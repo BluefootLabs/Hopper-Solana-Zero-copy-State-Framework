@@ -134,13 +134,20 @@ What each flag takes:
   are `hex:..`, `base58:..`, `base64:..` or `utf8:..`, which is also how a
   type the manifest only gives a size for is written.
 - **`--account name=<address>`** is one of the instruction's own accounts. An
-  account whose seeds the manifest gives is derived when you leave it out: a
+  account whose seeds the manifest gives is derived when you do not pass it: a
   literal, constant bytes, another account of the instruction, an integer
   argument. Pass it anyway and your address is sent. If the seeds derive a
   different one, a note says so. An account the manifest gives an `address`,
   such as `system_program`, is filled in the same way, and a note says so
   when you pass another. The printout marks an address it filled in with
   `(derived)` or `(fixed)`.
+- **`--account name=none`** leaves out an account the program can do
+  without, one its context takes as an `Option`. On the wire that is the
+  program's own address, read-only and unsigned, and the printout marks it
+  `(left out)`. Say nothing of such an account and it is left out too,
+  unless its seeds find it. Then it is passed, and `none` is how you leave
+  it out. An account seeded by one that is left out is derived from the
+  program's address, because that is what the program reads in the slot.
 - **`--group field=name:<address>,..`** is one group of an account-group
   field. Repeat it once for each group, in order. A count the program would
   refuse is refused here. An account the group's row gives an `address` can
@@ -155,6 +162,13 @@ What each flag takes:
   keypair is read. **`--dry-run`** simulates the transaction and prints its
   logs. With neither, it is sent.
 
+The flags are the row's, with the two changes every generated client
+makes. An account that is left out is read-only and signs nothing. An
+account the row declares writable goes out read-only when the instruction
+says everything it changes, bytes and balances, and the account is in
+neither list. See [An account the write set
+clears](CLIENT_GENERATION.md#an-account-the-write-set-clears).
+
 Two things are left to you. A seed that is a constant whose bytes the
 manifest does not carry cannot be derived, and the error names the seed. And
 the transaction is a legacy one: no lookup tables, and a call that does not
@@ -166,7 +180,8 @@ system_program=11111111111111111111111111111111`.
 
 `hopper manager crank list <manifest>` shows the instructions whose
 `capabilities` contain `"Crank"`. `crank run` sends each of them on an
-interval, signed by one keypair.
+interval, signed by one keypair. It builds the accounts the way `invoke`
+does, and runs without an optional account it has no way to find.
 
 ### Explore interactively
 
