@@ -264,6 +264,12 @@ trait of the standard prelude. A layout called `String` compiled as long
 as no instruction took a string, and its struct is `String_` now. See
 [Two names of one spelling](CLIENT_GENERATION.md#two-names-of-one-spelling).
 
+The Python module is on the same roll. A program with an account and an
+event of one name got one class of that name, and it was the event's.
+`Vault` is the account's class now and the event's is `Vault_`. A caller
+that decoded events through `Vault` names `Vault_`, or goes through
+`EVENT_DECODERS`, which did not change.
+
 ## Runtime behavior
 
 Runtime hashes share the native boundary and its 20,000-slice ABI limit. This is

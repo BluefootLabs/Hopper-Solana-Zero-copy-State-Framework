@@ -297,6 +297,44 @@ const PYTHON_WORDS: &[&str] = &[
 /// What a generated dataclass defines beside its fields.
 const PYTHON_CLASS_MEMBERS: &[&str] = &["decode"];
 
+/// What the generated Python module binds at its top level whatever the
+/// program is, and the words of Python its text uses bare that a class
+/// can be called: `True`, `False`, `None` and the exceptions it raises.
+/// Python takes a second binding of a name without a word, so a class
+/// spelled as one of these would replace it: see [`crate::roll`].
+pub(crate) const PYTHON_KEPT: &[&str] = &[
+    // Imported.
+    "ClassVar",
+    "_hopper_builtins",
+    "_hopper_hashlib",
+    "dataclass",
+    "struct",
+    // The module's own.
+    "DISCRIMINATORS",
+    "EVENT_DECODERS",
+    "HEADER_LEN",
+    "HopperHeader",
+    "LAYOUT_ID_LENGTH",
+    "LAYOUT_ID_OFFSET",
+    "_HOPPER_BASE58",
+    "_HOPPER_D",
+    "_HOPPER_P",
+    "_hopper_address_bytes",
+    "_hopper_on_curve",
+    "_hopper_passed_as",
+    "_hopper_seed_account",
+    "account_metas",
+    "assert_layout_id",
+    "find_account",
+    "find_program_address",
+    // Python's.
+    "False",
+    "KeyError",
+    "None",
+    "True",
+    "ValueError",
+];
+
 /// What a generated `decode` reads before and between its fields: its
 /// parameters, the module it unpacks with and the builtins it calls. A
 /// local of one of these names would make the name local to the whole

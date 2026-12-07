@@ -11,6 +11,11 @@
 //!
 //! The client gives each name to the first that asks for it, and the
 //! later one takes an underscore.
+//!
+//! The program also logs a receipt for each pledge, in a module of its
+//! own, and calls that `Pledge` too. A Python module has one class for
+//! the account and one for the event, and Python lets the second class of
+//! a name replace the first without a word.
 
 use hopper::ix::Built;
 use hopper::layout::{write_header, HEADER_LEN};
@@ -28,6 +33,21 @@ pub struct Pledge {
     pub total: WireU64,
 }
 
+/// What the program logs.
+pub mod receipts {
+    use hopper::prelude::*;
+
+    /// A pledge that was made: how much was added and what it came to.
+    #[hopper::pod]
+    #[hopper::event(tag = 1)]
+    #[derive(Clone, Copy)]
+    #[repr(C)]
+    pub struct Pledge {
+        pub amount: WireU64,
+        pub total: WireU64,
+    }
+}
+
 #[derive(Accounts)]
 pub struct Give<'info> {
     pub backer: Signer<'info>,
@@ -43,9 +63,15 @@ pub mod fundraiser {
     #[instruction(0)]
     pub fn pledge(ctx: Ctx<Give>, amount: u64) -> ProgramResult {
         let pledge = &mut ctx.accounts.pledge;
-        let total = pledge.total.get();
-        pledge.total.set(total + amount);
-        Ok(())
+        let total = pledge.total.get() + amount;
+        pledge.total.set(total);
+        hopper::systems::emit_event_tagged(
+            1,
+            &receipts::Pledge {
+                amount: WireU64::new(amount),
+                total: WireU64::new(total),
+            },
+        )
     }
 }
 
@@ -54,6 +80,7 @@ hopper::program_manifest! {
     name = "fundraiser",
     version = "0.1.0",
     layouts = [Pledge],
+    events = [receipts::Pledge],
 }
 
 const PROGRAM: Address = Address::new_from_array([13; 32]);
@@ -177,5 +204,26 @@ fn the_go_file_writes_each_name_once() {
         "func BuildPledgeInstruction(programID Pubkey, accounts PledgeAccounts, args PledgeArgs) (Instruction, error) {\n",
     ] {
         assert_eq!(times(&go, line), 1, "{line}\n{go}");
+    }
+}
+
+/// The Python module had `class Pledge` twice. The second was the
+/// event's, so `Pledge.decode` of an account read it as a receipt. The
+/// account's class is first now and the event's takes the underscore.
+#[test]
+fn the_python_module_keeps_both_classes() {
+    use hopper::hopper_schema::python_client::PyClientGen;
+
+    let python = PyClientGen(program_manifest()).to_string();
+    for line in [
+        "class Pledge:\n    \"\"\"Decoder for the `Pledge` account. total_size=56\"\"\"\n",
+        "class Pledge_:\n    \"\"\"Event Pledge (tag=1)\"\"\"\n",
+        "    def decode(cls, buf: bytes) -> \"Pledge\":\n",
+        "    def decode(cls, buf: bytes) -> \"Pledge_\":\n",
+        "EVENT_DECODERS: dict[int, type] = {\n    1: Pledge_,\n}\n",
+        "    \"Pledge\": (61, bytes([",
+        "def build_pledge(amount: int) -> bytes:\n",
+    ] {
+        assert_eq!(times(&python, line), 1, "{line}\n{python}");
     }
 }
