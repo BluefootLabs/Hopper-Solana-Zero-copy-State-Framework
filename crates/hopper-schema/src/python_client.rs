@@ -38,6 +38,7 @@ use alloc::{
     vec::Vec,
 };
 
+use crate::roll::{self, Owner, Roll};
 use crate::{
     clientgen::layout_is_compact, ArgEncoding, EventDescriptor, InstructionDescriptor,
     LayoutManifest, ProgramManifest,
@@ -126,6 +127,59 @@ fn locals<'a>(names: impl Iterator<Item = &'a str>) -> Vec<String> {
         .collect()
 }
 
+/// The class a layout is in the module. It is a name at the top of the
+/// module, so the roll has it: see [`crate::roll`].
+fn layout_class(names: &Roll, layout: &LayoutManifest) -> String {
+    names.name(
+        Owner::layout(layout.name),
+        crate::clientgen::Rendered(|f: &mut fmt::Formatter<'_>| write_pascal(f, layout.name)),
+    )
+}
+
+/// The class an event is in the module.
+fn event_class(names: &Roll, event: &EventDescriptor) -> String {
+    names.name(
+        Owner::event(event.name),
+        crate::clientgen::Rendered(|f: &mut fmt::Formatter<'_>| write_pascal(f, event.name)),
+    )
+}
+
+/// The function that builds an instruction's data.
+fn builder(names: &Roll, ix: &InstructionDescriptor) -> String {
+    names.name(
+        Owner::instruction(ix.name),
+        format_args!("build_{}", snake(ix.name)),
+    )
+}
+
+/// The function that decodes what an instruction returns.
+fn return_decoder(names: &Roll, ix: &InstructionDescriptor) -> String {
+    names.name(
+        Owner::instruction(ix.name),
+        format_args!("decode_{}_return", snake(ix.name)),
+    )
+}
+
+/// The names of the whole module, settled. Every section is written with
+/// them, so a class has one name in `accounts.py`, in `events.py` and in
+/// the one-file client.
+fn module_names(prog: &ProgramManifest) -> Result<Roll, fmt::Error> {
+    roll::heard(crate::reserved::PYTHON_KEPT, &|f, names| {
+        write_module(f, prog, names)
+    })
+}
+
+/// The one-file client: every section, in the order the roll hears them.
+fn write_module(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, names: &Roll) -> fmt::Result {
+    write!(f, "{}", PyTypes(prog))?;
+    writeln!(f)?;
+    write_accounts(f, prog, names)?;
+    writeln!(f)?;
+    write_instructions(f, prog, names)?;
+    writeln!(f)?;
+    write_events(f, prog, names)
+}
+
 fn write_snake(f: &mut fmt::Formatter<'_>, name: &str) -> fmt::Result {
     for c in name.chars() {
         if c == '-' {
@@ -165,53 +219,57 @@ pub struct PyAccounts<'a>(pub &'a ProgramManifest);
 
 impl<'a> fmt::Display for PyAccounts<'a> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(
-            f,
-            "\"\"\"Hopper account decoders for program `{}`.",
-            self.0.name
-        )?;
-        writeln!(f)?;
-        writeln!(f, "Auto-generated. Do not edit.")?;
-        writeln!(f, "\"\"\"")?;
-        writeln!(f, "from dataclasses import dataclass")?;
-        writeln!(f, "from typing import ClassVar")?;
-        writeln!(f, "import struct")?;
-        writeln!(f)?;
-        writeln!(
-            f,
-            "LAYOUT_ID_OFFSET = 4  # bytes [4..12] of the Hopper header"
-        )?;
-        writeln!(f)?;
-
-        for layout in self.0.layouts {
-            fmt_layout(f, layout)?;
-            writeln!(f)?;
-        }
-
-        // DISCRIMINATORS map (one-per-layout)
-        writeln!(f, "DISCRIMINATORS: dict[str, tuple[int, bytes]] = {{")?;
-        for layout in self.0.layouts {
-            write!(f, "    \"")?;
-            write_pascal(f, layout.name)?;
-            write!(f, "\": ({}, bytes([", layout.disc)?;
-            for (i, b) in layout.layout_id.iter().enumerate() {
-                if i > 0 {
-                    write!(f, ", ")?;
-                }
-                write!(f, "0x{:02x}", b)?;
-            }
-            writeln!(f, "])),")?;
-        }
-        writeln!(f, "}}")?;
-        Ok(())
+        write_accounts(f, self.0, &module_names(self.0)?)
     }
 }
 
-fn fmt_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest) -> fmt::Result {
+fn write_accounts(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, names: &Roll) -> fmt::Result {
+    writeln!(
+        f,
+        "\"\"\"Hopper account decoders for program `{}`.",
+        prog.name
+    )?;
+    writeln!(f)?;
+    writeln!(f, "Auto-generated. Do not edit.")?;
+    writeln!(f, "\"\"\"")?;
+    writeln!(f, "from dataclasses import dataclass")?;
+    writeln!(f, "from typing import ClassVar")?;
+    writeln!(f, "import struct")?;
+    writeln!(f)?;
+    writeln!(
+        f,
+        "LAYOUT_ID_OFFSET = 4  # bytes [4..12] of the Hopper header"
+    )?;
+    writeln!(f)?;
+
+    for layout in prog.layouts {
+        fmt_layout(f, layout, names)?;
+        writeln!(f)?;
+    }
+
+    // DISCRIMINATORS map (one-per-layout). The key is text, so it is
+    // the program's name whatever the class is called.
+    writeln!(f, "DISCRIMINATORS: dict[str, tuple[int, bytes]] = {{")?;
+    for layout in prog.layouts {
+        write!(f, "    \"")?;
+        write_pascal(f, layout.name)?;
+        write!(f, "\": ({}, bytes([", layout.disc)?;
+        for (i, b) in layout.layout_id.iter().enumerate() {
+            if i > 0 {
+                write!(f, ", ")?;
+            }
+            write!(f, "0x{:02x}", b)?;
+        }
+        writeln!(f, "])),")?;
+    }
+    writeln!(f, "}}")?;
+    Ok(())
+}
+
+fn fmt_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest, names: &Roll) -> fmt::Result {
+    let class = layout_class(names, layout);
     writeln!(f, "@dataclass(frozen=True, slots=True)")?;
-    write!(f, "class ")?;
-    write_pascal(f, layout.name)?;
-    writeln!(f, ":")?;
+    writeln!(f, "class {class}:")?;
     writeln!(
         f,
         "    \"\"\"Decoder for the `{}` account. total_size={}\"\"\"",
@@ -248,9 +306,7 @@ fn fmt_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest) -> fmt::Resul
 
     writeln!(f)?;
     writeln!(f, "    @classmethod")?;
-    write!(f, "    def decode(cls, buf: bytes) -> \"")?;
-    write_pascal(f, layout.name)?;
-    writeln!(f, "\":")?;
+    writeln!(f, "    def decode(cls, buf: bytes) -> \"{class}\":")?;
     writeln!(f, "        if len(buf) < cls.TOTAL_SIZE:")?;
     writeln!(f, "            raise ValueError(f\"buffer too short: need {{cls.TOTAL_SIZE}}, got {{len(buf)}}\")")?;
     if layout_is_compact(layout) {
@@ -320,34 +376,42 @@ pub struct PyInstructions<'a>(pub &'a ProgramManifest);
 
 impl<'a> fmt::Display for PyInstructions<'a> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(
-            f,
-            "\"\"\"Instruction builders for program `{}`.\"\"\"",
-            self.0.name
-        )?;
-        writeln!(f, "import struct")?;
-        writeln!(f, "import builtins as _hopper_builtins")?;
-        let lays_out = lays_out_accounts(self.0);
-        if lays_out {
-            writeln!(f, "import hashlib as _hopper_hashlib")?;
-        }
-        writeln!(f)?;
-        for ix in self.0.instructions {
-            fmt_instruction(f, self.0, ix)?;
-            writeln!(f)?;
-        }
-        // The order of an instruction's accounts is a table until it takes
-        // accounts after its own. From there it depends on what is passed,
-        // so the module that has such an instruction can lay them out. So
-        // can one with an account at a fixed address, one that may be left
-        // out, or one the program derives: the function is what fills it in.
-        if lays_out {
-            for line in DERIVATION.iter().chain(ACCOUNT_METAS) {
-                writeln!(f, "{line}")?;
-            }
-        }
-        Ok(())
+        write_instructions(f, self.0, &module_names(self.0)?)
     }
+}
+
+fn write_instructions(
+    f: &mut fmt::Formatter<'_>,
+    prog: &ProgramManifest,
+    names: &Roll,
+) -> fmt::Result {
+    writeln!(
+        f,
+        "\"\"\"Instruction builders for program `{}`.\"\"\"",
+        prog.name
+    )?;
+    writeln!(f, "import struct")?;
+    writeln!(f, "import builtins as _hopper_builtins")?;
+    let lays_out = lays_out_accounts(prog);
+    if lays_out {
+        writeln!(f, "import hashlib as _hopper_hashlib")?;
+    }
+    writeln!(f)?;
+    for ix in prog.instructions {
+        fmt_instruction(f, prog, ix, names)?;
+        writeln!(f)?;
+    }
+    // The order of an instruction's accounts is a table until it takes
+    // accounts after its own. From there it depends on what is passed,
+    // so the module that has such an instruction can lay them out. So
+    // can one with an account at a fixed address, one that may be left
+    // out, or one the program derives: the function is what fills it in.
+    if lays_out {
+        for line in DERIVATION.iter().chain(ACCOUNT_METAS) {
+            writeln!(f, "{line}")?;
+        }
+    }
+    Ok(())
 }
 
 /// `, "variants": {"Warden": True, "Council": False}` in an account's row:
@@ -721,10 +785,10 @@ fn fmt_instruction(
     f: &mut fmt::Formatter<'_>,
     prog: &ProgramManifest,
     ix: &InstructionDescriptor,
+    names: &Roll,
 ) -> fmt::Result {
-    write!(f, "def build_")?;
-    write_snake(f, ix.name)?;
-    write!(f, "(")?;
+    let build = builder(names, ix);
+    write!(f, "def {build}(")?;
     for (i, a) in ix.args.iter().enumerate() {
         if i > 0 {
             write!(f, ", ")?;
@@ -893,9 +957,7 @@ fn fmt_instruction(
                 write!(f, " (`account_metas` derives it when it is left out)")?;
             }
         }
-        write!(f, "\nbuild_")?;
-        write_snake(f, ix.name)?;
-        writeln!(f, ".ACCOUNT_ORDER = (")?;
+        writeln!(f, "\n{build}.ACCOUNT_ORDER = (")?;
         for (idx, ae) in ix.accounts.iter().enumerate() {
             // An account a complete write set clears goes read-only, as
             // it does in every client.
@@ -944,9 +1006,7 @@ fn fmt_instruction(
         writeln!(f)?;
     }
     if !groups.is_empty() {
-        write!(f, "build_")?;
-        write_snake(f, ix.name)?;
-        writeln!(f, ".ACCOUNT_GROUPS = (")?;
+        writeln!(f, "{build}.ACCOUNT_GROUPS = (")?;
         for group in groups {
             writeln!(
                 f,
@@ -974,11 +1034,9 @@ fn fmt_instruction(
         writeln!(f, ")")?;
     }
     if ix.remaining_accounts.is_some() {
-        write!(f, "build_")?;
-        write_snake(f, ix.name)?;
         writeln!(
             f,
-            ".REMAINING_ACCOUNTS_MAX = {}",
+            "{build}.REMAINING_ACCOUNTS_MAX = {}",
             ix.free_remaining().unwrap_or(0)
         )?;
     }
@@ -988,9 +1046,12 @@ fn fmt_instruction(
     if let Some(returned) = ix.returns {
         let canonical = crate::clientgen::returned_read_type(&returned);
         writeln!(f)?;
-        write!(f, "def decode_")?;
-        write_snake(f, ix.name)?;
-        writeln!(f, "_return(data: bytes) -> {}:", py_type(canonical))?;
+        writeln!(
+            f,
+            "def {}(data: bytes) -> {}:",
+            return_decoder(names, ix),
+            py_type(canonical)
+        )?;
         writeln!(
             f,
             "    \"\"\"The value `{}` returns, from the instruction's return data.\"\"\"",
@@ -1017,37 +1078,34 @@ pub struct PyEvents<'a>(pub &'a ProgramManifest);
 
 impl<'a> fmt::Display for PyEvents<'a> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(
-            f,
-            "\"\"\"Event decoders for program `{}`.\"\"\"",
-            self.0.name
-        )?;
-        writeln!(f, "from dataclasses import dataclass")?;
-        writeln!(f, "from typing import ClassVar")?;
-        writeln!(f, "import struct")?;
-        writeln!(f)?;
-        for e in self.0.events {
-            fmt_event(f, e)?;
-            writeln!(f)?;
-        }
-
-        // Event tag → decoder table.
-        writeln!(f, "EVENT_DECODERS: dict[int, type] = {{")?;
-        for e in self.0.events {
-            write!(f, "    {}: ", e.tag)?;
-            write_pascal(f, e.name)?;
-            writeln!(f, ",")?;
-        }
-        writeln!(f, "}}")?;
-        Ok(())
+        write_events(f, self.0, &module_names(self.0)?)
     }
 }
 
-fn fmt_event(f: &mut fmt::Formatter<'_>, e: &EventDescriptor) -> fmt::Result {
+fn write_events(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, names: &Roll) -> fmt::Result {
+    writeln!(f, "\"\"\"Event decoders for program `{}`.\"\"\"", prog.name)?;
+    writeln!(f, "from dataclasses import dataclass")?;
+    writeln!(f, "from typing import ClassVar")?;
+    writeln!(f, "import struct")?;
+    writeln!(f)?;
+    for e in prog.events {
+        fmt_event(f, e, names)?;
+        writeln!(f)?;
+    }
+
+    // Event tag → decoder table.
+    writeln!(f, "EVENT_DECODERS: dict[int, type] = {{")?;
+    for e in prog.events {
+        writeln!(f, "    {}: {},", e.tag, event_class(names, e))?;
+    }
+    writeln!(f, "}}")?;
+    Ok(())
+}
+
+fn fmt_event(f: &mut fmt::Formatter<'_>, e: &EventDescriptor, names: &Roll) -> fmt::Result {
+    let class = event_class(names, e);
     writeln!(f, "@dataclass(frozen=True, slots=True)")?;
-    write!(f, "class ")?;
-    write_pascal(f, e.name)?;
-    writeln!(f, ":")?;
+    writeln!(f, "class {class}:")?;
     writeln!(f, "    \"\"\"Event {} (tag={})\"\"\"", e.name, e.tag)?;
     writeln!(f, "    TAG: ClassVar[int] = {}", e.tag)?;
     writeln!(f, "    DATA_LEN: ClassVar[int] = {}", event_data_len(e))?;
@@ -1057,9 +1115,7 @@ fn fmt_event(f: &mut fmt::Formatter<'_>, e: &EventDescriptor) -> fmt::Result {
 
     writeln!(f)?;
     writeln!(f, "    @classmethod")?;
-    write!(f, "    def decode(cls, buf: bytes) -> \"")?;
-    write_pascal(f, e.name)?;
-    writeln!(f, "\":")?;
+    writeln!(f, "    def decode(cls, buf: bytes) -> \"{class}\":")?;
     writeln!(f, "        if len(buf) < cls.DATA_LEN:")?;
     writeln!(
         f,
@@ -1198,14 +1254,10 @@ pub struct PyClientGen<'a>(pub &'a ProgramManifest);
 
 impl<'a> fmt::Display for PyClientGen<'a> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", PyTypes(self.0))?;
-        writeln!(f)?;
-        write!(f, "{}", PyAccounts(self.0))?;
-        writeln!(f)?;
-        write!(f, "{}", PyInstructions(self.0))?;
-        writeln!(f)?;
-        write!(f, "{}", PyEvents(self.0))?;
-        Ok(())
+        let prog = self.0;
+        roll::settled(f, crate::reserved::PYTHON_KEPT, |f, names| {
+            write_module(f, prog, names)
+        })
     }
 }
 
@@ -2001,5 +2053,169 @@ mod tests {
             ),
             "{out}"
         );
+    }
+
+    /// A program whose layouts are named as the module's own class, a
+    /// name it imports, a word of Python and an exception it raises.
+    fn shadowing_manifest() -> ProgramManifest {
+        const fn named(name: &'static str, disc: u8) -> LayoutManifest {
+            let mut layout = sample_layout_static();
+            layout.name = name;
+            layout.disc = disc;
+            layout
+        }
+        static LAYOUTS: [LayoutManifest; 5] = [
+            named("HopperHeader", 1),
+            named("ClassVar", 2),
+            named("True", 3),
+            named("ValueError", 4),
+            named("Vault", 5),
+        ];
+        let mut manifest = sample_manifest();
+        manifest.layouts = &LAYOUTS;
+        manifest
+    }
+
+    /// What a module binds at its top level, in the order it is written:
+    /// classes, functions, constants and imports.
+    fn top_level_names(out: &str) -> Vec<String> {
+        let ident = |text: &str| -> String {
+            text.chars()
+                .take_while(|c| c.is_alphanumeric() || *c == '_')
+                .collect()
+        };
+        let mut names = Vec::new();
+        for line in out.lines() {
+            if let Some(rest) = line.strip_prefix("class ").or(line.strip_prefix("def ")) {
+                names.push(ident(rest));
+            } else if let Some(rest) = line.strip_prefix("import ") {
+                let bound = rest.rsplit(" as ").next().unwrap();
+                names.push(ident(bound));
+            } else if line.starts_with("from ") {
+                let imported = line.split(" import ").nth(1).unwrap();
+                names.extend(imported.split(", ").map(ident));
+            } else {
+                // `NAME = ..` or `NAME: type = ..`. An attribute set on a
+                // builder (`build_open.ACCOUNT_ORDER = ..`) binds nothing.
+                let name = ident(line);
+                let rest = &line[name.len()..];
+                if !name.is_empty() && (rest.starts_with(" = ") || rest.starts_with(": ")) {
+                    names.push(name);
+                }
+            }
+        }
+        names
+    }
+
+    /// Python takes a second binding of a name without a word. An event
+    /// and an account of one name were both `class Stake`, and decoding
+    /// an account ran the event's decoder.
+    #[test]
+    fn two_names_of_one_spelling_are_set_apart() {
+        let out = alloc::format!("{}", PyClientGen(&crate::roll::crowded()));
+        for line in [
+            // The layout was first to ask for the class.
+            "class Stake:\n    \"\"\"Decoder for the `Stake` account. total_size=56\"\"\"\n",
+            "class Stake_:\n    \"\"\"Event stake (tag=5)\"\"\"\n",
+            "    def decode(cls, buf: bytes) -> \"Stake_\":\n",
+            "EVENT_DECODERS: dict[int, type] = {\n    5: Stake_,\n}\n",
+            // A key is text, and text is the program's name.
+            "    \"Stake\": (7, bytes([",
+            // Nothing is in the way of these.
+            "class Instruction:\n",
+            "class StakeArgs:\n",
+            "class Header:\n",
+            "def build_stake(amount: int) -> bytes:\n",
+            "build_stake.ACCOUNT_ORDER = (\n",
+        ] {
+            assert_eq!(out.matches(line).count(), 1, "{line}\n{out}");
+        }
+    }
+
+    /// A layout named as something the module has for itself takes the
+    /// underscore, and the module's own is still there.
+    #[test]
+    fn a_class_does_not_replace_what_the_module_has() {
+        let out = alloc::format!("{}", PyClientGen(&shadowing_manifest()));
+        for line in [
+            "class HopperHeader:\n    disc: int\n",
+            "class HopperHeader_:\n",
+            "    def decode(cls, buf: bytes) -> \"HopperHeader_\":\n",
+            "class ClassVar_:\n",
+            "class True_:\n",
+            "class ValueError_:\n",
+            "class Vault:\n",
+            "    \"HopperHeader\": (1, bytes([",
+            "    \"True\": (3, bytes([",
+        ] {
+            assert_eq!(out.matches(line).count(), 1, "{line}\n{out}");
+        }
+        // A section on its own has the names the whole module has.
+        let accounts = alloc::format!("{}", PyAccounts(&shadowing_manifest()));
+        assert!(accounts.contains("class HopperHeader_:\n"), "{accounts}");
+        assert!(!accounts.contains("class HopperHeader:\n"), "{accounts}");
+    }
+
+    /// Every name a module binds at the top is one it keeps for itself or
+    /// one the roll gave, and none of the program's is bound twice. Every
+    /// exception it raises or catches is kept.
+    #[test]
+    fn every_top_level_name_is_kept_or_given_by_the_roll() {
+        let kept = crate::reserved::PYTHON_KEPT;
+        let mut optional = sample_manifest();
+        optional.instructions = &crate::clientgen::OPTIONAL_INSTRUCTIONS;
+        optional.contexts = &crate::clientgen::OPTIONAL_CONTEXTS;
+        let mut groups = sample_manifest();
+        groups.instructions = &crate::clientgen::GROUP_INSTRUCTIONS;
+        let mut fixed = sample_manifest();
+        fixed.instructions = &crate::clientgen::FIXED_INSTRUCTIONS;
+        let manifests = [
+            sample_manifest(),
+            compact_manifest(),
+            dynamic_compact_manifest(),
+            optional,
+            groups,
+            fixed,
+            shadowing_manifest(),
+            crate::roll::crowded(),
+        ];
+        for manifest in &manifests {
+            let out = alloc::format!("{}", PyClientGen(manifest));
+            let given = module_names(manifest).unwrap().written();
+            let bound = top_level_names(&out);
+            assert!(bound.len() > 12, "{out}");
+            for (at, name) in bound.iter().enumerate() {
+                let is_kept = kept.contains(&name.as_str());
+                assert!(
+                    is_kept || given.contains(name),
+                    "`{name}` in {} is neither kept nor on the roll",
+                    manifest.name
+                );
+                assert!(
+                    is_kept || !bound[..at].contains(name),
+                    "`{name}` is bound twice in {}\n{out}",
+                    manifest.name
+                );
+            }
+            for name in kept {
+                assert!(
+                    !given.iter().any(|given| given == name),
+                    "`{name}` is kept and was given"
+                );
+            }
+            for word in ["raise ", "except "] {
+                for (at, _) in out.match_indices(word) {
+                    let raised: String = out[at + word.len()..]
+                        .chars()
+                        .take_while(|c| c.is_alphanumeric() || *c == '_')
+                        .collect();
+                    assert!(
+                        kept.contains(&raised.as_str()),
+                        "`{raised}` is raised or caught in {} and not kept",
+                        manifest.name
+                    );
+                }
+            }
+        }
     }
 }

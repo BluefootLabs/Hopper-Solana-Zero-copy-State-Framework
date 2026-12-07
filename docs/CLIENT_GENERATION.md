@@ -1090,13 +1090,24 @@ Three limits.
 
 ### Two names of one spelling
 
-A fundraiser keeps a pledge for each backer. The instruction that adds to one is called what the account is, and the pledge holds its `total`:
+A fundraiser keeps a pledge for each backer. The instruction that adds to one is called what the account is, the pledge holds its `total`, and the receipt the program logs is a `Pledge` too, in a module of its own:
 
 ```rust
 #[hopper::state(disc = 61, version = 1)]
 pub struct Pledge {
     pub backer: Address,
     pub total: WireU64,
+}
+
+pub mod receipts {
+    #[hopper::pod]
+    #[hopper::event(tag = 1)]
+    #[derive(Clone, Copy)]
+    #[repr(C)]
+    pub struct Pledge {
+        pub amount: WireU64,
+        pub total: WireU64,
+    }
 }
 
 #[derive(Accounts)]
@@ -1109,22 +1120,29 @@ pub struct Give<'info> {
 #[instruction(0)]
 pub fn pledge(ctx: Ctx<Give>, amount: u64) -> ProgramResult {
     let pledge = &mut ctx.accounts.pledge;
-    let total = pledge.total.get();
-    pledge.total.set(total + amount);
-    Ok(())
+    let total = pledge.total.get() + amount;
+    pledge.total.set(total);
+    hopper::systems::emit_event_tagged(
+        1,
+        &receipts::Pledge {
+            amount: WireU64::new(amount),
+            total: WireU64::new(total),
+        },
+    )
 }
 ```
 
-None of that troubles the program. One pledge is a type and the other a function. A generated client is one flat list of names, though, and there the two meet. `PLEDGE_DISC` is the account's discriminator and the instruction's tag. `PLEDGE_TOTAL_SIZE` is the size of the account and the size of its field.
+None of that troubles the program. One pledge is a type, one is a function, and the third is a type in another module. A generated client is one flat list of names, though, and there they meet. `PLEDGE_DISC` is the account's discriminator and the instruction's tag. `PLEDGE_TOTAL_SIZE` is the size of the account and the size of its field. In Python `Pledge` is the account's class and the receipt's.
 
 | Client | Generated as it used to be |
 | --- | --- |
 | Rust | `PLEDGE_DISC` and `PLEDGE_TOTAL_SIZE` are each defined twice, and the client does not compile |
 | C | `HOPPER_PLEDGE_DISC` is defined twice. gcc warns and goes on with the second, so the macro a caller checks an account against is 0, the instruction's tag, where the account holds 61 |
 | Go | `PledgeDisc` is declared twice, which Go does not allow |
-| web3.js, Kit, Kotlin, Python | compile |
+| Python | `class Pledge` is written twice. Python takes the second binding of a name without a word, so `Pledge` is the receipt and the account's decoder is gone: `Pledge.decode` of an account raises `event tag mismatch` |
+| web3.js, Kit, Kotlin | compile |
 
-The Rust, C and Go clients now keep a roll of the names at the top of the file. Each name is asked for by what it belongs to: a layout, a field of a layout, an instruction, an account or a group of an instruction, an event.
+The Rust, C, Go and Python clients now keep a roll of the names at the top of the file. Each name is asked for by what it belongs to: a layout, a field of a layout, an instruction, an account or a group of an instruction, an event.
 
 - A name only one of them asks for is written as asked.
 - When two ask for one name, the first has it. The later one takes an underscore, and another until the name is nobody's. Layouts ask first, then instructions, then events, each in the manifest's order.
@@ -1142,33 +1160,36 @@ pub const PLEDGE_DISC_: u8 = 0;
 pub const PLEDGE_DISCRIMINATOR: &[u8] = &[0];
 ```
 
-The header has `#define HOPPER_PLEDGE_DISC 61u` and `#define HOPPER_PLEDGE_DISC_ 0u`. The Go file has `const PledgeDisc byte = 61` and `const PledgeDisc_ byte = 0`. The names are settled before a line is written, so a use is spelled as its definition is: `decode_pledge` checks the length against `PLEDGE_TOTAL_SIZE`, and the decoder of a layout called `Instruction` returns `Instruction_`.
+The header has `#define HOPPER_PLEDGE_DISC 61u` and `#define HOPPER_PLEDGE_DISC_ 0u`. The Go file has `const PledgeDisc byte = 61` and `const PledgeDisc_ byte = 0`. The Python module has `class Pledge` for the account and `class Pledge_` for the receipt, and `EVENT_DECODERS` has `Pledge_` under tag 1. The names are settled before a line is written, so a use is spelled as its definition is: `decode_pledge` checks the length against `PLEDGE_TOTAL_SIZE`, and the decoder of a layout called `Instruction` returns `Instruction_`.
 
 | Client | The names it has for itself |
 | --- | --- |
 | Rust | The imports `AccountMeta`, `Instruction` and `Pubkey`. Its own `ClientError`, `HOPPER_HEADER_SIZE`, `LAYOUT_ID_OFFSET`, `LAYOUT_ID_LENGTH`, `V1Limits`, `v1_limits`, `read_layout_id`, `set_compute_unit_limit_ix` and `COMPUTE_BUDGET_PROGRAM_ID`. The types and traits of the standard prelude: `Option`, `Result`, `Vec`, `String`, `Box` and the rest |
 | C | `HopperPubkey`, `HopperAccountMeta`, `HopperClientError`, the nine `HOPPER_CLIENT_` results, `HOPPER_HEADER_SIZE`, `HOPPER_LAYOUT_ID_OFFSET`, `HOPPER_LAYOUT_ID_LENGTH` and the header's `hopper_` helpers |
 | Go | `Pubkey`, `AccountMeta`, `Instruction`, `HeaderSize`, `LayoutIDOffset`, `LayoutIDLength`, `LayoutMismatchError`, the six `Err` values and the four packages it imports |
+| Python | The imports `dataclass`, `ClassVar` and `struct`. Its own `HopperHeader`, `assert_layout_id`, `find_program_address`, `find_account`, `account_metas`, `DISCRIMINATORS`, `EVENT_DECODERS`, `HEADER_LEN`, `LAYOUT_ID_OFFSET` and `LAYOUT_ID_LENGTH`. Python's `True`, `False` and `None`, and the exceptions the module raises, `ValueError` and `KeyError` |
 
 So a layout called `Instruction` is `pub struct Instruction_` in Rust and `type Instruction_ struct` in Go, and every builder still returns the `Instruction` it returned. C puts `Hopper` before each name, so there that layout is `HopperInstruction` and nothing is in its way. The one that meets the header is a layout called `AccountMeta`, which is `HopperAccountMeta_`. A layout called `StakeArgs` beside an instruction `stake` keeps its name, and the instruction's arguments are `StakeArgs_`.
+
+In Python a layout called `HopperHeader` replaced the module's own class, and one called `ClassVar` the name every dataclass is written with. One called `True` did not parse. One called `ValueError` turned every refusal of the module into a `TypeError`, since `raise ValueError(..)` then built a dataclass. They are `HopperHeader_`, `ClassVar_`, `True_` and `ValueError_` now. The library can also write one section of the module on its own (`PyAccounts`, `PyInstructions`, `PyEvents`), and a class has the name there that it has in the whole module.
 
 The Rust prelude is kept whole. A layout called `String` compiled as long as no instruction took a string. It is `String_` now whatever else the program declares, so adding a string argument later does not rename a struct a caller already uses.
 
 Three things do not change.
 
 - A program with no two such names gets the clients it got. 28 manifests in the tree were generated before and after, and no file of any client differs.
-- The manifest says `pledge` for the account and for the instruction. A caller working from it writes `named("pledge", key)`. An underscore is a spelling inside one generated file and no part of the interface.
+- The manifest says `pledge` for the account and for the instruction. A caller working from it writes `named("pledge", key)`. An underscore is a spelling inside one generated file and no part of the interface. The Python module's `DISCRIMINATORS` is keyed by text, so its key is `"Pledge"` whatever the class is called.
 - A member is not on the roll. A field, a property or a parameter is spelled by the rules of the section above.
 
 Where this is behind.
 
-- The web3.js, Kit, Kotlin and Python clients are not on the roll yet. The fundraiser compiles in all four. A layout named as something the client has for itself still fails there: `PublicKey`, `Header` or `LayoutIdentity` in web3.js and Kotlin, `Instruction`, `Address` or `Rpc` in Kit, and a layout called `DrawArgs` beside an instruction `draw` in all three. A Python module with a layout called `HopperHeader` imports without a word, and the layout has replaced the module's own class.
+- The web3.js, Kit and Kotlin clients are not on the roll yet. The fundraiser compiles in all three. A layout named as something the client has for itself still fails there: `PublicKey`, `Header` or `LayoutIdentity` in web3.js and Kotlin, `Instruction`, `Address` or `Rpc` in Kit, and a layout called `DrawArgs` beside an instruction `draw` in all three.
 - Members are still not told apart. A struct with a `class` and a `class_` is refused by the client's compiler, as the section above says.
 - The Go file was not compiled. Its text was checked: 28 manifests, each with one name chosen to collide in some client, were written to Go before and after. Seven of the files declared a name twice before. None does now, and the 16 lines that changed are the ones with the underscore.
 
-`tests/crowded_names.rs` runs the fundraiser and pins these names in the Rust client, the header and the Go file. Each of the three writers also has a test that reads its own output, lists every name at the top of the file, and fails if one is neither on the roll nor the client's own, or is there twice. A name added to a writer later cannot go round the roll.
+`tests/crowded_names.rs` runs the fundraiser and pins these names in the Rust client, the header, the Go file and the Python module. Each of the four writers also has a test that reads its own output, lists every name at the top of the file, and fails if one is neither on the roll nor the client's own, or is there twice. A name added to a writer later cannot go round the roll. The Python writer's test also holds every exception the module raises to the list of names it keeps.
 
-Beyond the tree, ten manifests with one collision each were generated as Rust: a field called `total`, a layout named as an instruction and one named as its arguments, and layouts called `Instruction`, `Pubkey`, `AccountMeta`, `ClientError`, `Option`, `Result` and `Vec`. All ten failed to compile before, and all ten pass clippy with `-D warnings` now. The header of four of them compiles under `gcc -std=c11 -pedantic -Wall -Wextra -Wshadow -Wconversion -Werror` and under `g++`. The fundraiser's Rust client was run: it decodes a pledge under `PLEDGE_DISC` and builds the call with tag 0 and the two accounts the program takes. A C program built on its header reads 61 where the old header gave it 0.
+Beyond the tree, ten manifests with one collision each were generated as Rust: a field called `total`, a layout named as an instruction and one named as its arguments, and layouts called `Instruction`, `Pubkey`, `AccountMeta`, `ClientError`, `Option`, `Result` and `Vec`. All ten failed to compile before, and all ten pass clippy with `-D warnings` now. The header of four of them compiles under `gcc -std=c11 -pedantic -Wall -Wextra -Wshadow -Wconversion -Werror` and under `g++`. The fundraiser's Rust client was run: it decodes a pledge under `PLEDGE_DISC` and builds the call with tag 0 and the two accounts the program takes. A C program built on its header reads 61 where the old header gave it 0. The Python module was run before and after. Before, `Pledge` was the receipt's class, with the fields `amount` and `total`. Now it is the account's, an account decodes through it, and a receipt decodes through `Pledge_` and through `EVENT_DECODERS`. Six more modules have a class named `HopperHeader`, `ClassVar`, `True` or `ValueError`, or an event named as an account. Three of them bound a name twice before and one did not parse. All six import now, and no module binds a name of the program's twice.
 
 ### Events
 
