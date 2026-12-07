@@ -187,6 +187,7 @@ mod tests {
             size: 32,
             offset: 1,
             intent: FieldIntent::Authority,
+            kind: hopper_schema::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "balance",
@@ -194,6 +195,7 @@ mod tests {
             size: 8,
             offset: 33,
             intent: FieldIntent::Balance,
+            kind: hopper_schema::ArgKind::Undeclared,
         },
     ];
 

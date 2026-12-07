@@ -225,6 +225,7 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
                 size: arg.size,
                 offset: 0,
                 intent: crate::FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
             };
             match arg.encoding {
                 ArgEncoding::BoundedString { .. } => {
@@ -260,6 +261,7 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
                         size: arg.size - 1,
                         offset: 0,
                         intent: crate::FieldIntent::Custom,
+                        kind: crate::ArgKind::Undeclared,
                     };
                     writeln!(f, "\t{} *{}", pascal_case(arg.name), go_type(&inner))?;
                 }
@@ -387,7 +389,7 @@ fn write_field_decode_at(
 ) -> fmt::Result {
     let name = pascal_case(field.name);
     let end = offset + field.size as usize;
-    match crate::clientgen::canonical_wire_type(field.canonical_type) {
+    match crate::clientgen::canonical_wire_type(field.value_type()) {
         "u8" => writeln!(f, "\t{}{} = data[{}]", target_prefix, name, offset),
         "i8" => writeln!(f, "\t{}{} = int8(data[{}])", target_prefix, name, offset),
         "u16" => writeln!(
@@ -652,6 +654,7 @@ fn vec_element_go_type(arg: &crate::ArgDescriptor, element_size: u16) -> String 
             size: element_size,
             offset: 0,
             intent: crate::FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         }),
         None if element_size == 1 => "byte".into(),
         None => format!("[{element_size}]byte"),
@@ -659,7 +662,7 @@ fn vec_element_go_type(arg: &crate::ArgDescriptor, element_size: u16) -> String 
 }
 
 fn go_type(field: &FieldDescriptor) -> String {
-    match crate::clientgen::canonical_wire_type(field.canonical_type) {
+    match crate::clientgen::canonical_wire_type(field.value_type()) {
         "u8" => "byte".into(),
         "i8" => "int8".into(),
         "u16" => "uint16".into(),
@@ -1023,6 +1026,7 @@ mod tests {
             size,
             offset: 16,
             intent: FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         };
         assert_eq!(go_type(&field("Address", 32)), "Pubkey");
         assert_eq!(go_type(&field("WireU64", 8)), "uint64");
@@ -1039,6 +1043,7 @@ mod tests {
                 size: 32,
                 offset: 16,
                 intent: FieldIntent::Authority,
+                kind: crate::ArgKind::Undeclared,
             },
             FieldDescriptor {
                 name: "balance",
@@ -1046,6 +1051,7 @@ mod tests {
                 size: 8,
                 offset: 48,
                 intent: FieldIntent::Balance,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         static LAYOUTS: &[LayoutManifest] = &[LayoutManifest {
@@ -1109,6 +1115,7 @@ mod tests {
             size: 8,
             offset: 4,
             intent: FieldIntent::Balance,
+            kind: crate::ArgKind::Undeclared,
         }];
         static EVENTS: &[EventDescriptor] = &[EventDescriptor {
             name: "deposited",
@@ -1138,6 +1145,7 @@ mod tests {
             size: 8,
             offset: 1,
             intent: FieldIntent::Balance,
+            kind: crate::ArgKind::Undeclared,
         }];
         static LAYOUTS: &[LayoutManifest] = &[LayoutManifest {
             name: "compact_vault",

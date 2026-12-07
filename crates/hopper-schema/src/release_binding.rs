@@ -647,6 +647,7 @@ mod tests {
         size: 8,
         offset: 16,
         intent: FieldIntent::Balance,
+        kind: crate::ArgKind::Undeclared,
     }];
     static LAYOUTS: &[LayoutManifest] = &[LayoutManifest {
         name: "Vault",

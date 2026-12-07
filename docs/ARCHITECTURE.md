@@ -552,7 +552,7 @@ Guards: `check_not_expired()`, `check_expired()`, `check_within_window()`,
 Off-chain and on-chain schema tooling:
 
 - `LayoutManifest` -- name, disc, version, layout_id, total_size, fields
-- `FieldDescriptor` -- name, canonical_type, size, offset
+- `FieldDescriptor` -- name, canonical_type, size, offset, intent, kind
 - `is_append_compatible()` -- all old fields exist at same positions in new
 - `is_backward_readable()` -- V(N) code can read V(N+1) accounts (prefix match)
 - `requires_migration()` -- any structural change at all

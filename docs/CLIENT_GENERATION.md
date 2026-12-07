@@ -390,9 +390,9 @@ The release binding hashes the spelling, as it did before. Adding the key
 moves no program's binding.
 
 A handler's return value behind an alias is typed the same way. See
-[What a handler returns](#what-a-handler-returns). One thing still comes out
-as bytes: a field of an account layout behind an alias keeps the layout's
-rules, which this does not touch.
+[What a handler returns](#what-a-handler-returns). So is a field of an
+account or an event. See
+[A field behind a type alias](#a-field-behind-a-type-alias).
 
 A string is checked against its bound in bytes before anything is built, and
 a vector against its element count. Go and C also check that the string is
@@ -429,6 +429,59 @@ type-checks every file of a generated TypeScript SDK under `strict` and
 profiles one message of each kind through `transactions.ts`: legacy, version
 0, the version 1 message web3.js has from 1.99.0, and Kit's compiled version
 1 message. `profileMessage` and the scheduling built on it take any of them.
+
+### A field behind a type alias
+
+A layout field and an event field follow the same rule as an argument.
+
+```rust
+pub type Bushels = WireU64;
+pub type Warden = Address;
+
+#[hopper::state(disc = 12, version = 1)]
+pub struct Granary {
+    pub stored: Bushels,
+    pub warden: Warden,
+    pub capacity: WireU64,
+}
+```
+
+The manifest keeps the spelling and says what it resolves to:
+
+```json
+{ "name": "stored", "type": "Bushels", "size": 8, "offset": 16, "intent": "custom", "resolved": "u64" }
+{ "name": "warden", "type": "Warden", "size": 32, "offset": 24, "intent": "custom", "resolved": "Address" }
+{ "name": "capacity", "type": "WireU64", "size": 8, "offset": 56, "intent": "custom" }
+```
+
+Every client decodes `stored` as its 64-bit integer and `warden` as its
+address type. Before, both were bytes. Python has no address type, so
+`warden` stays `bytes` there.
+
+| Client | `stored` | `warden` |
+|---|---|---|
+| web3.js | `bigint` | `PublicKey` |
+| Kit | `bigint` | `Address` |
+| Rust | `u64` | `Pubkey` |
+| Kotlin | `ULong` | `PublicKey` |
+| Python | `int` | `bytes` |
+| Go | `uint64` | `Pubkey` |
+| C | `uint64_t` | `HopperPubkey` |
+
+The macro does not read the alias. It asks the type: every `Pod` type
+declares its wire shape, and a wire integer, `WireBool` and `Address`
+declare a scalar. `resolved` is always a scalar's name here, and it is
+written only where the spelling does not say it, so `capacity` above has
+none and a layout that spells its fields out writes the manifest it wrote
+before.
+
+`type` has to stay the spelling. The layout id hashes it, and so does the
+release binding. Neither reads `resolved`, so no id and no binding moves.
+
+A type that declares nothing stays bytes: a byte array, a `Pod` struct of
+your own, a `TypedAddress<T>` field. A row whose `resolved` is not of the
+row's size is refused by `hopper compile`, and a client never reads a field
+past its bytes.
 
 ### What a handler returns
 

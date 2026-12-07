@@ -1787,6 +1787,7 @@ mod tests {
         size: 8,
         offset: 16,
         intent: FieldIntent::Counter,
+        kind: hopper_schema::ArgKind::Undeclared,
     }];
     static FIELDS_V2: &[FieldDescriptor] = &[
         FieldDescriptor {
@@ -1795,6 +1796,7 @@ mod tests {
             size: 8,
             offset: 16,
             intent: FieldIntent::Counter,
+            kind: hopper_schema::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "authority",
@@ -1802,6 +1804,7 @@ mod tests {
             size: 32,
             offset: 24,
             intent: FieldIntent::Authority,
+            kind: hopper_schema::ArgKind::Undeclared,
         },
     ];
     static LAYOUTS: &[LayoutManifest] = &[

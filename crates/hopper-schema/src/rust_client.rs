@@ -496,7 +496,7 @@ fn write_layout_const_and_decoder(
             f,
             "    pub {}: {},",
             snake_case(field.name),
-            rust_field_type(field.canonical_type, field.size as usize)
+            rust_field_type(field.value_type(), field.size as usize)
         )?;
     }
     writeln!(f, "}}")?;
@@ -609,7 +609,7 @@ fn write_layout_const_and_decoder(
         writeln!(f, "    let {} = {{", snake_case(field.name))?;
         write_field_decode(
             f,
-            field.canonical_type,
+            field.value_type(),
             field.offset as usize,
             field.size as usize,
         )?;
@@ -1831,7 +1831,7 @@ fn write_event_decoder(f: &mut fmt::Formatter<'_>, event: &EventDescriptor) -> f
             f,
             "    pub {}: {},",
             snake_case(field.name),
-            rust_field_type(field.canonical_type, field.size as usize)
+            rust_field_type(field.value_type(), field.size as usize)
         )?;
     }
     writeln!(f, "}}")?;
@@ -1864,7 +1864,7 @@ fn write_event_decoder(f: &mut fmt::Formatter<'_>, event: &EventDescriptor) -> f
         writeln!(f, "    let {} = {{", snake_case(field.name))?;
         write_field_decode(
             f,
-            field.canonical_type,
+            field.value_type(),
             field.offset as usize + 1,
             field.size as usize,
         )?;
@@ -2251,6 +2251,7 @@ mod tests {
                 size: 32,
                 offset: 16,
                 intent: FieldIntent::Authority,
+                kind: crate::ArgKind::Undeclared,
             },
             FieldDescriptor {
                 name: "balance",
@@ -2258,6 +2259,7 @@ mod tests {
                 size: 8,
                 offset: 48,
                 intent: FieldIntent::Balance,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         static VAULT_LAYOUT: LayoutManifest = LayoutManifest {
@@ -2323,6 +2325,7 @@ mod tests {
             size: 8,
             offset: 4,
             intent: FieldIntent::Balance,
+            kind: crate::ArgKind::Undeclared,
         }];
         static DEPOSIT_EVENT: EventDescriptor = EventDescriptor {
             name: "deposit_event",
@@ -2355,6 +2358,7 @@ mod tests {
             size: 8,
             offset: 1,
             intent: FieldIntent::Balance,
+            kind: crate::ArgKind::Undeclared,
         }];
         static LAYOUTS: &[LayoutManifest] = &[LayoutManifest {
             name: "compact_vault",

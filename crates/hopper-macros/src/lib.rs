@@ -180,10 +180,17 @@ macro_rules! hopper_layout {
                 const SIZES: [u16; FIELD_COUNT] = [ $( $fsize ),+ ];
                 const NAMES: [&str; FIELD_COUNT] = [ $( stringify!($field) ),+ ];
                 const TYPES: [&str; FIELD_COUNT] = [ $( stringify!($fty) ),+ ];
+                // What each field's type declares it is, behind an alias or not.
+                const KINDS: [$crate::hopper_schema::ArgKind; FIELD_COUNT] = {
+                    #[allow(unused_imports)]
+                    use $crate::hopper_schema::UndeclaredFieldKind as _;
+                    [ $( $crate::hopper_schema::FieldKindOf::<$fty>::KIND ),+ ]
+                };
                 const FIELDS: [$crate::hopper_schema::FieldDescriptor; FIELD_COUNT] = {
                     let mut result = [$crate::hopper_schema::FieldDescriptor {
                         name: "", canonical_type: "", size: 0, offset: 0,
                         intent: $crate::hopper_schema::FieldIntent::Custom,
+                        kind: $crate::hopper_schema::ArgKind::Undeclared,
                     }; FIELD_COUNT];
                     let mut offset = $crate::hopper_core::account::HEADER_LEN as u16;
                     let mut index = 0;
@@ -194,6 +201,7 @@ macro_rules! hopper_layout {
                             size: SIZES[index],
                             offset,
                             intent: $crate::hopper_schema::FieldIntent::Custom,
+                            kind: KINDS[index],
                         };
                         offset += SIZES[index];
                         index += 1;
@@ -1083,11 +1091,18 @@ macro_rules! hopper_manifest {
             const SIZES: [u16; FIELD_COUNT] = [ $( $fsize ),+ ];
             const NAMES: [&str; FIELD_COUNT] = [ $( stringify!($field) ),+ ];
             const TYPES: [&str; FIELD_COUNT] = [ $( stringify!($fty) ),+ ];
+            // What each field's type declares it is, behind an alias or not.
+            const KINDS: [$crate::hopper_schema::ArgKind; FIELD_COUNT] = {
+                #[allow(unused_imports)]
+                use $crate::hopper_schema::UndeclaredFieldKind as _;
+                [ $( $crate::hopper_schema::FieldKindOf::<$fty>::KIND ),+ ]
+            };
             const FIELDS: [$crate::hopper_schema::FieldDescriptor; FIELD_COUNT] = {
                 let h = $crate::hopper_core::account::HEADER_LEN as u16;
                 let mut result = [$crate::hopper_schema::FieldDescriptor {
                     name: "", canonical_type: "", size: 0, offset: 0,
                     intent: $crate::hopper_schema::FieldIntent::Custom,
+                    kind: $crate::hopper_schema::ArgKind::Undeclared,
                 }; FIELD_COUNT];
                 let mut offset = h;
                 let mut i = 0;
@@ -1098,6 +1113,7 @@ macro_rules! hopper_manifest {
                         size: SIZES[i],
                         offset,
                         intent: $crate::hopper_schema::FieldIntent::Custom,
+                        kind: KINDS[i],
                     };
                     offset += SIZES[i];
                     i += 1;
@@ -1685,10 +1701,17 @@ macro_rules! hopper_interface {
                 const SIZES: [u16; FIELD_COUNT] = [ $( $fsize ),+ ];
                 const NAMES: [&str; FIELD_COUNT] = [ $( stringify!($field) ),+ ];
                 const TYPES: [&str; FIELD_COUNT] = [ $( stringify!($fty) ),+ ];
+                // What each field's type declares it is, behind an alias or not.
+                const KINDS: [$crate::hopper_schema::ArgKind; FIELD_COUNT] = {
+                    #[allow(unused_imports)]
+                    use $crate::hopper_schema::UndeclaredFieldKind as _;
+                    [ $( $crate::hopper_schema::FieldKindOf::<$fty>::KIND ),+ ]
+                };
                 const FIELDS: [$crate::hopper_schema::FieldDescriptor; FIELD_COUNT] = {
                     let mut result = [$crate::hopper_schema::FieldDescriptor {
                         name: "", canonical_type: "", size: 0, offset: 0,
                         intent: $crate::hopper_schema::FieldIntent::Custom,
+                        kind: $crate::hopper_schema::ArgKind::Undeclared,
                     }; FIELD_COUNT];
                     let mut offset = $crate::hopper_core::account::HEADER_LEN as u16;
                     let mut index = 0;
@@ -1699,6 +1722,7 @@ macro_rules! hopper_interface {
                             size: SIZES[index],
                             offset,
                             intent: $crate::hopper_schema::FieldIntent::Custom,
+                            kind: KINDS[index],
                         };
                         offset += SIZES[index];
                         index += 1;

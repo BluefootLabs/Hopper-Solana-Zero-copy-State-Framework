@@ -877,6 +877,13 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
                 const INTENTS: [::hopper::hopper_schema::FieldIntent; FIELD_COUNT] = [
                     #(#manifest_intents),*
                 ];
+                // What each field's type declares it is, so a client reads
+                // a field behind a type alias as what it is.
+                const KINDS: [::hopper::hopper_schema::ArgKind; FIELD_COUNT] = {
+                    #[allow(unused_imports)]
+                    use ::hopper::hopper_schema::UndeclaredFieldKind as _;
+                    [#(::hopper::hopper_schema::FieldKindOf::<#manifest_size_types>::KIND),*]
+                };
                 const FIELDS: [::hopper::hopper_schema::FieldDescriptor; FIELD_COUNT] = {
                     let mut result = [::hopper::hopper_schema::FieldDescriptor {
                         name: "",
@@ -884,6 +891,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
                         size: 0,
                         offset: 0,
                         intent: ::hopper::hopper_schema::FieldIntent::Custom,
+                        kind: ::hopper::hopper_schema::ArgKind::Undeclared,
                     }; FIELD_COUNT];
                     let mut offset = ::hopper::hopper_core::account::HEADER_LEN as u16;
                     let mut index = 0;
@@ -894,6 +902,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
                             size: SIZES[index],
                             offset,
                             intent: INTENTS[index],
+                            kind: KINDS[index],
                         };
                         offset += SIZES[index];
                         index += 1;
@@ -1729,6 +1738,13 @@ fn expand_compact(options: StateOptions, item: TokenStream) -> Result<TokenStrea
                 const INTENTS: [::hopper::hopper_schema::FieldIntent; FIELD_COUNT] = [
                     #(#field_intent_tokens),*
                 ];
+                // What each field's type declares it is, so a client reads
+                // a field behind a type alias as what it is.
+                const KINDS: [::hopper::hopper_schema::ArgKind; FIELD_COUNT] = {
+                    #[allow(unused_imports)]
+                    use ::hopper::hopper_schema::UndeclaredFieldKind as _;
+                    [#(::hopper::hopper_schema::FieldKindOf::<#field_types>::KIND),*]
+                };
                 const FIELDS: [::hopper::hopper_schema::FieldDescriptor; FIELD_COUNT] = {
                     let mut result = [::hopper::hopper_schema::FieldDescriptor {
                         name: "",
@@ -1736,6 +1752,7 @@ fn expand_compact(options: StateOptions, item: TokenStream) -> Result<TokenStrea
                         size: 0,
                         offset: 0,
                         intent: ::hopper::hopper_schema::FieldIntent::Custom,
+                        kind: ::hopper::hopper_schema::ArgKind::Undeclared,
                     }; FIELD_COUNT];
                     let mut offset = ::hopper::account::COMPACT_BODY_OFFSET as u16;
                     let mut index = 0;
@@ -1746,6 +1763,7 @@ fn expand_compact(options: StateOptions, item: TokenStream) -> Result<TokenStrea
                             size: SIZES[index],
                             offset,
                             intent: INTENTS[index],
+                            kind: KINDS[index],
                         };
                         offset += SIZES[index];
                         index += 1;

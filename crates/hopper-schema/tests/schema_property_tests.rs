@@ -12,6 +12,7 @@ fn prop_schema_same_manifest_noop() {
         size: 8,
         offset: 16,
         intent: FieldIntent::Custom,
+        kind: hopper_schema::ArgKind::Undeclared,
     }];
     let manifest = LayoutManifest {
         name: "Vault",
@@ -36,6 +37,7 @@ fn prop_schema_append_compatible() {
         size: 8,
         offset: 16,
         intent: FieldIntent::Custom,
+        kind: hopper_schema::ArgKind::Undeclared,
     }];
     let new_fields = &[
         FieldDescriptor {
@@ -44,6 +46,7 @@ fn prop_schema_append_compatible() {
             size: 8,
             offset: 16,
             intent: FieldIntent::Custom,
+            kind: hopper_schema::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "extra",
@@ -51,6 +54,7 @@ fn prop_schema_append_compatible() {
             size: 4,
             offset: 24,
             intent: FieldIntent::Custom,
+            kind: hopper_schema::ArgKind::Undeclared,
         },
     ];
     let old = LayoutManifest {
@@ -85,6 +89,7 @@ fn prop_schema_changed_type_requires_migration() {
         size: 8,
         offset: 16,
         intent: FieldIntent::Custom,
+        kind: hopper_schema::ArgKind::Undeclared,
     }];
     let new_fields = &[FieldDescriptor {
         name: "balance",
@@ -92,6 +97,7 @@ fn prop_schema_changed_type_requires_migration() {
         size: 16,
         offset: 16,
         intent: FieldIntent::Custom,
+        kind: hopper_schema::ArgKind::Undeclared,
     }];
     let old = LayoutManifest {
         name: "Vault",

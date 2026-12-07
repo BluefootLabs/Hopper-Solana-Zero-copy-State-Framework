@@ -443,6 +443,7 @@ fn write_instruction(
                 size: arg.size,
                 offset: 0,
                 intent: crate::FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
             };
             let name = snake_case(arg.name);
             match arg.encoding {
@@ -466,6 +467,7 @@ fn write_instruction(
                             size: element_size,
                             offset: 0,
                             intent: crate::FieldIntent::Custom,
+                            kind: crate::ArgKind::Undeclared,
                         };
                         writeln!(
                             f,
@@ -505,6 +507,7 @@ fn write_instruction(
                         size: arg.size - 1,
                         offset: 0,
                         intent: crate::FieldIntent::Custom,
+                        kind: crate::ArgKind::Undeclared,
                     };
                     writeln!(f, "    const {} *{};", c_type(&inner), snake_case(arg.name))?;
                 }
@@ -1142,7 +1145,7 @@ fn write_field_decode_at(
 ) -> fmt::Result {
     let name = snake_case(field.name);
     let end = offset + field.size as usize;
-    match crate::clientgen::canonical_wire_type(field.canonical_type) {
+    match crate::clientgen::canonical_wire_type(field.value_type()) {
         "u8" => writeln!(f, "    {}{} = data[{}];", target_prefix, name, offset),
         "i8" => writeln!(
             f,
@@ -1234,7 +1237,7 @@ fn write_arg_encode(
 }
 
 fn c_type(field: &FieldDescriptor) -> String {
-    match crate::clientgen::canonical_wire_type(field.canonical_type) {
+    match crate::clientgen::canonical_wire_type(field.value_type()) {
         "u8" => "uint8_t".into(),
         "i8" => "int8_t".into(),
         "u16" => "uint16_t".into(),
@@ -1250,7 +1253,7 @@ fn c_type(field: &FieldDescriptor) -> String {
 }
 
 fn write_c_decl(f: &mut fmt::Formatter<'_>, field: &FieldDescriptor, name: &str) -> fmt::Result {
-    match crate::clientgen::canonical_wire_type(field.canonical_type) {
+    match crate::clientgen::canonical_wire_type(field.value_type()) {
         "u8" | "i8" | "u16" | "i16" | "u32" | "i32" | "u64" | "i64" | "bool" | "Pubkey" => {
             writeln!(f, "    {} {};", c_type(field), name)
         }
@@ -1667,6 +1670,7 @@ mod tests {
             size,
             offset: 16,
             intent: FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         };
         assert_eq!(c_type(&field("Address", 32)), "HopperPubkey");
         assert_eq!(c_type(&field("WireU64", 8)), "uint64_t");
@@ -1682,6 +1686,7 @@ mod tests {
                 size: 32,
                 offset: 16,
                 intent: FieldIntent::Authority,
+                kind: crate::ArgKind::Undeclared,
             },
             FieldDescriptor {
                 name: "balance",
@@ -1689,6 +1694,7 @@ mod tests {
                 size: 8,
                 offset: 48,
                 intent: FieldIntent::Balance,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         static LAYOUTS: &[LayoutManifest] = &[LayoutManifest {
@@ -1752,6 +1758,7 @@ mod tests {
             size: 8,
             offset: 4,
             intent: FieldIntent::Balance,
+            kind: crate::ArgKind::Undeclared,
         }];
         static EVENTS: &[EventDescriptor] = &[EventDescriptor {
             name: "deposited",
@@ -1781,6 +1788,7 @@ mod tests {
             size: 8,
             offset: 1,
             intent: FieldIntent::Balance,
+            kind: crate::ArgKind::Undeclared,
         }];
         static LAYOUTS: &[LayoutManifest] = &[LayoutManifest {
             name: "compact_vault",

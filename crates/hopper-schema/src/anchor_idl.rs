@@ -1107,7 +1107,7 @@ fn write_fields(
         write!(f, "{{ \"name\": ")?;
         write_camel_json_str(f, field.name)?;
         write!(f, ", \"type\": ")?;
-        write_anchor_type(f, field.canonical_type, Some(field.size.into()))?;
+        write_anchor_type(f, field.value_type(), Some(field.size.into()))?;
         write!(f, " }}")?;
         if index + 1 == fields.len() {
             writeln!(f)?;
@@ -1907,6 +1907,7 @@ mod tests {
             size: 32,
             offset: 16,
             intent: FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "amount",
@@ -1914,6 +1915,7 @@ mod tests {
             size: 8,
             offset: 48,
             intent: FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         },
     ];
 
@@ -2798,6 +2800,7 @@ mod tests {
                 size: 640,
                 offset: 16,
                 intent: FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
             },
             FieldDescriptor {
                 name: "route_commitments",
@@ -2805,6 +2808,7 @@ mod tests {
                 size: 640,
                 offset: 656,
                 intent: FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         static COMPACT_FIELDS: &[FieldDescriptor] = &[FieldDescriptor {
@@ -2813,6 +2817,7 @@ mod tests {
             size: 8,
             offset: 1,
             intent: FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         }];
         static ACCOUNTS: &[LayoutManifest] = &[
             LayoutManifest {
@@ -2883,6 +2888,7 @@ mod tests {
                     size: 8,
                     offset: 1,
                     intent: FieldIntent::Custom,
+                    kind: crate::ArgKind::Undeclared,
                 }],
             },
             LayoutManifest {
@@ -2899,6 +2905,7 @@ mod tests {
                     size: 8,
                     offset: 16,
                     intent: FieldIntent::Custom,
+                    kind: crate::ArgKind::Undeclared,
                 }],
             },
         ];
@@ -2945,6 +2952,7 @@ mod tests {
             size: 8,
             offset: 16,
             intent: FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         }];
         static ACCOUNTS: &[LayoutManifest] = &[
             LayoutManifest {
