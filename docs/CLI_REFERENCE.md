@@ -166,11 +166,14 @@ CLI flags always override config values.
 
 ## Schema and IDL
 
-### `hopper schema export [--manifest <manifest> | --idl <manifest> | --codama <manifest> | --anchor-idl <manifest> --program-id <pubkey>]`
+### `hopper schema export [--manifest <manifest> | --idl <manifest> | --codama <manifest> --program-id <pubkey> | --anchor-idl <manifest> --program-id <pubkey>]`
 
 With no flag, print the static Hopper account-schema format reference. The
 flagged forms transform a supplied manifest into normalized Hopper manifest
-JSON, Hopper public IDL, Codama-shaped JSON, or current Solana IDL v0.1.0 JSON.
+JSON, Hopper public IDL, a Codama IDL, or current Solana IDL v0.1.0 JSON.
+The Codama IDL is a root node the Codama library and its renderers read. It
+names the program's address, so `--codama` takes `--program-id` too.
+[What it holds](CLIENT_GENERATION.md#codama-idl)
 Solana IDL export is conditional and fail-closed: it succeeds only when
 Hopper's wire and account surface is losslessly representable. It currently
 refuses Cicada because its u16-prefixed bounded `route_data` and
@@ -252,16 +255,24 @@ Targets:
 - `c` - C client header
 - `rust-client` - off-chain Rust client SDK
 - `idl` - Hopper public IDL JSON (not the Solana IDL v0.1 projection)
-- `codama` - Codama-shaped JSON
+- `codama` - Codama IDL, a root node the Codama library and its renderers read
 - `schema` - normalize an existing or fetched Hopper program manifest as JSON
 - `manifest` - generate `hopper.manifest.json` from package source (`--package` required)
 
-The six SDK targets, Hopper public IDL, Codama JSON, and conditional Solana IDL
+The six SDK targets, Hopper public IDL, Codama IDL, and conditional Solana IDL
 form nine interop formats. The full manifest/schema and lowered Rust audit
 preview are separate artifacts.
 
 Use `--out <path> --force` to write a file and `--lint` to run `hopper lint`
 after emitting.
+
+`--emit codama` names the program's address, and a manifest holds none. Pass
+`--address <pubkey>` beside a manifest or a package. A manifest fetched with
+`--program-id` has the address already, and `--address` beside it is refused.
+No other target takes `--address`. The target refuses a program version that
+is not three numbers such as `0.6.0`, which is the form Codama holds, and a
+layout with two fields that share a byte.
+[What the IDL holds](CLIENT_GENERATION.md#codama-idl)
 
 In the unreleased source workspace, `hopper compile --emit ts <manifest> --out-dir generated/shop` writes the SDK as importable modules. Choose a new or empty directory. Source manifests exported from a `#[program]` can include a `sourceCalls` section. Its generated client exposes `describeInstructionCalls(instruction, expectedProgramId)` for inspecting candidate calls, branch conditions and unresolved Rust expressions. [Escrow example](../examples/hopper-escrow/README.md#inspect-a-settlement-before-signing)
 

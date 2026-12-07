@@ -73,7 +73,9 @@ this verifies the supplied evidence and does not run its listed commands.
 ```
 Compile
   hopper compile --emit <rust|ts|kt|py|go|c|rust-client|idl|codama|schema|manifest> [<manifest>|--package <name>|--program-id ...]
-                                      Emit lowered Rust, client SDKs, Hopper public IDL, Codama, or manifest
+                                      Emit lowered Rust, client SDKs, Hopper public IDL, a Codama IDL, or manifest
+  hopper compile --emit codama <manifest> --address <pubkey>
+                                      Codama IDL: a root node the Codama library and its renderers read
   hopper compile --emit manifest --package <name>  Generate hopper.manifest.json (the Effect ABI carrier) from package source
 
 Verify
@@ -102,7 +104,7 @@ Schema
   hopper schema export                         Static account-schema format reference
   hopper schema export --manifest <manifest>   Normalize Hopper manifest JSON
   hopper schema export --idl <manifest>        Hopper public IDL JSON
-  hopper schema export --codama <manifest>     Codama-shaped JSON
+  hopper schema export --codama <manifest> --program-id <pubkey>  Codama IDL
   hopper schema export --anchor-idl <manifest> --program-id <pubkey>  Conditional current Solana IDL v0.1.0 projection
   hopper schema validate <manifest>  Validate a program manifest
   hopper schema diff @old-layout.json @new-layout.json  Field-level diff between versions

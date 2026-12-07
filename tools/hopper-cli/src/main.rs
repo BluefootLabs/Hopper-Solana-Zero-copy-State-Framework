@@ -243,7 +243,7 @@ fn cmd_schema_family(args: &[String]) {
         eprintln!();
         eprintln!("Subcommands:");
         eprintln!(
-            "  export [--manifest|--idl|--codama]  Export schema; --anchor-idl also requires --program-id"
+            "  export [--manifest|--idl]           Export schema; --codama and --anchor-idl also require --program-id"
         );
         eprintln!("  validate <manifest-json>            Validate a program manifest");
         eprintln!("  diff <old-json> <new-json>          Field-level diff between versions");
@@ -441,6 +441,9 @@ struct CompileOptions {
     filters: RustEmitFilters,
     out: Option<PathBuf>,
     out_dir: Option<PathBuf>,
+    /// The program's address, for a target that publishes it. A manifest
+    /// does not hold one.
+    address: Option<String>,
     force: bool,
     /// Inline `hopper lint` after the artifact emit. Errors fail the
     /// command; warnings are printed but pass.
@@ -476,7 +479,7 @@ fn cmd_compile(args: &[String]) {
         eprintln!("  c             C client header");
         eprintln!("  rust-client   Off-chain Rust client (solana-sdk types)");
         eprintln!("  idl           Hopper public IDL JSON");
-        eprintln!("  codama        Codama-flavored JSON");
+        eprintln!("  codama        Codama IDL, with --address <pubkey>");
         eprintln!("  schema        Hopper program manifest JSON (from an existing manifest)");
         eprintln!("  manifest      GENERATE hopper.manifest.json from the package source");
         eprintln!();
@@ -580,10 +583,29 @@ fn emit_compile_bundle(
             format!("{}", hopper_schema::codama::IdlJsonFromManifest(&prog)),
             "Hopper public IDL JSON",
         ),
-        "codama" => (
-            format!("{}", hopper_schema::codama::CodamaJsonFromManifest(&prog)),
-            "Codama JSON",
-        ),
+        "codama" => {
+            // The address is the one given, or the one the manifest was
+            // fetched for.
+            let address = match (&options.address, &options.source) {
+                (Some(address), _) => address.as_str(),
+                (None, CompileManifestSource::ProgramId { program_id, .. }) => program_id.as_str(),
+                (None, _) => {
+                    eprintln!(
+                        "hopper compile failed: a Codama IDL names the program's address: pass --address <pubkey>"
+                    );
+                    process::exit(1);
+                }
+            };
+            let idl = hopper_schema::codama_idl::CodamaIdl {
+                manifest: &resolved,
+                address,
+            };
+            if let Err(error) = idl.validate() {
+                eprintln!("hopper compile failed: {error}");
+                process::exit(1);
+            }
+            (format!("{idl}"), "Codama IDL")
+        }
         "schema" => (document.normalized(), "Hopper manifest JSON"),
         other => {
             eprintln!("Unsupported emit target: {}", other);
@@ -645,6 +667,7 @@ fn parse_compile_options(target: &str, args: &[String]) -> Result<CompileOptions
     let mut filters = RustEmitFilters::default();
     let mut out = None;
     let mut out_dir = None;
+    let mut address = None;
     let mut force = false;
     let mut lint = false;
     let mut lint_fail_on_warn = false;
@@ -652,6 +675,17 @@ fn parse_compile_options(target: &str, args: &[String]) -> Result<CompileOptions
 
     while i < args.len() {
         match args[i].as_str() {
+            "--address" => {
+                if target != "codama" || address.is_some() {
+                    return Err("--address is supported once with --emit codama".into());
+                }
+                let key = args
+                    .get(i + 1)
+                    .filter(|s| !s.trim().is_empty() && !s.starts_with('-'))
+                    .ok_or("--address requires a base58 program address")?;
+                address = Some(key.clone());
+                i += 2;
+            }
             "--features" => {
                 if target != "manifest" || features.is_some() {
                     return Err("--features is supported once with --emit manifest".into());
@@ -759,6 +793,9 @@ fn parse_compile_options(target: &str, args: &[String]) -> Result<CompileOptions
     if rpc_override.is_some() && program_id.is_none() {
         return Err("--rpc is only valid together with --program-id".to_string());
     }
+    if address.is_some() && program_id.is_some() {
+        return Err("--program-id is the address already: leave --address out".into());
+    }
 
     let source_count =
         explicit_manifest.is_some() as u8 + package.is_some() as u8 + program_id.is_some() as u8;
@@ -788,6 +825,7 @@ fn parse_compile_options(target: &str, args: &[String]) -> Result<CompileOptions
         filters,
         out,
         out_dir,
+        address,
         force,
         lint,
         lint_fail_on_warn,
@@ -2468,7 +2506,8 @@ fn print_compile_usage() {
     eprintln!("  c       C client header");
     eprintln!("  rust-client  Off-chain Rust client SDK");
     eprintln!("  idl     Hopper public IDL JSON");
-    eprintln!("  codama  Codama-flavored JSON");
+    eprintln!("  codama  Codama IDL: a root node the Codama library and its renderers read");
+    eprintln!("          --address <pubkey> names the program, unless --program-id fetched it");
     eprintln!("  schema  Normalize a supplied or fetched Hopper manifest as JSON");
     eprintln!("  manifest  Generate hopper.manifest.json from package source (--package required)");
     eprintln!();
@@ -2489,6 +2528,7 @@ fn print_compile_usage() {
     );
     eprintln!("  hopper compile --emit idl @hopper.manifest.json --out idl.json");
     eprintln!("  hopper compile --emit codama --program-id <program-id> --rpc <url>");
+    eprintln!("  hopper compile --emit codama @hopper.manifest.json --address <program-id>");
     eprintln!("  hopper compile --emit kt --package vault");
     eprintln!("  hopper compile --emit py --package vault --out vault_client.py --force");
     eprintln!("  hopper compile --emit go --package vault --out vault_client.go --force");
@@ -3677,12 +3717,27 @@ fn cmd_schema_export_family(args: &[String]) {
             println!("{}", hopper_schema::codama::IdlJsonFromManifest(&prog));
         }
         "--codama" => {
-            if args.len() < 2 {
-                eprintln!("Usage: hopper schema export --codama <manifest-json>");
+            if args.len() != 4 || args[2] != "--program-id" {
+                eprintln!(
+                    "Usage: hopper schema export --codama <manifest-json> --program-id <pubkey>"
+                );
                 process::exit(1);
             }
-            let prog = load_program_manifest(&args[1]);
-            println!("{}", hopper_schema::codama::CodamaJsonFromManifest(&prog));
+            let prog = indexed_manifest::ManifestDocument::from_input(&args[1])
+                .unwrap_or_else(|e| {
+                    eprintln!("schema export: {e}");
+                    process::exit(1)
+                })
+                .client_program();
+            let idl = hopper_schema::codama_idl::CodamaIdl {
+                manifest: &prog,
+                address: &args[3],
+            };
+            if let Err(error) = idl.validate() {
+                eprintln!("cannot export a Codama IDL: {error}");
+                process::exit(1);
+            }
+            println!("{idl}");
         }
         "--anchor-idl" => {
             if args.len() != 4 || args[2] != "--program-id" {
@@ -7603,5 +7658,72 @@ mod loader_write_set_tests {
             assert!(ix.lamport_accounts.is_empty());
             assert_eq!(ix.cu_estimate, 0);
         }
+    }
+}
+
+#[cfg(test)]
+mod codama_option_tests {
+    //! A Codama IDL names the program's address, and a manifest holds none.
+    //! `--address` gives it, to that target and to no other.
+
+    use super::*;
+
+    const KEY: &str = "BPFLoaderUpgradeab1e11111111111111111111111";
+
+    fn parse(target: &str, args: &[&str]) -> Result<CompileOptions, String> {
+        let args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
+        parse_compile_options(target, &args)
+    }
+
+    #[test]
+    fn the_address_is_taken_beside_a_manifest() {
+        let options = parse("codama", &["hopper.manifest.json", "--address", KEY]).unwrap();
+        assert_eq!(options.address.as_deref(), Some(KEY));
+        assert!(matches!(
+            options.source,
+            CompileManifestSource::Explicit(ref path) if path == "hopper.manifest.json"
+        ));
+    }
+
+    #[test]
+    fn the_address_is_for_a_codama_idl_only() {
+        for target in ["idl", "kit", "ts", "schema"] {
+            let refused = parse(target, &["hopper.manifest.json", "--address", KEY]);
+            assert_eq!(
+                refused.err().as_deref(),
+                Some("--address is supported once with --emit codama"),
+                "{target}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_address_is_given_once_and_has_a_value() {
+        let twice = parse("codama", &["--address", KEY, "--address", KEY]);
+        assert_eq!(
+            twice.err().as_deref(),
+            Some("--address is supported once with --emit codama")
+        );
+        for args in [&["--address"][..], &["--address", "--force"][..]] {
+            assert_eq!(
+                parse("codama", args).err().as_deref(),
+                Some("--address requires a base58 program address")
+            );
+        }
+    }
+
+    #[test]
+    fn a_program_fetched_by_its_id_needs_no_address() {
+        let both = parse("codama", &["--program-id", KEY, "--address", KEY]);
+        assert_eq!(
+            both.err().as_deref(),
+            Some("--program-id is the address already: leave --address out")
+        );
+        let fetched = parse("codama", &["--program-id", KEY]).unwrap();
+        assert_eq!(fetched.address, None);
+        assert!(matches!(
+            fetched.source,
+            CompileManifestSource::ProgramId { ref program_id, .. } if program_id == KEY
+        ));
     }
 }

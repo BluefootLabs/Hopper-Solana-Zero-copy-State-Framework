@@ -112,13 +112,13 @@ fn identifier_eq(left: &str, right: &str) -> bool {
     }
 }
 
-fn generic_inner<'a>(value: &'a str, name: &str) -> Option<&'a str> {
+pub(crate) fn generic_inner<'a>(value: &'a str, name: &str) -> Option<&'a str> {
     let rest = value.strip_prefix(name)?.trim_start();
     let inner = rest.strip_prefix('<')?.strip_suffix('>')?;
     Some(inner.trim())
 }
 
-fn parse_array_type(value: &str) -> Option<(&str, &str)> {
+pub(crate) fn parse_array_type(value: &str) -> Option<(&str, &str)> {
     let inner = value.trim().strip_prefix('[')?.strip_suffix(']')?;
     let (element, length) = inner.rsplit_once(';')?;
     Some((element.trim(), length.trim()))
@@ -156,7 +156,7 @@ fn primitive_width(canonical: &str) -> Option<usize> {
     }
 }
 
-fn fixed_type_width(canonical: &str) -> Option<usize> {
+pub(crate) fn fixed_type_width(canonical: &str) -> Option<usize> {
     let canonical = canonical.trim();
     if let Some(width) = primitive_width(canonical) {
         return Some(width);
@@ -422,7 +422,7 @@ fn base58_digit(byte: u8) -> Option<u8> {
 
 /// Validate a canonical Solana address without adding an allocator or a
 /// base58 dependency to this `no_std` schema crate.
-fn is_base58_pubkey(value: &str) -> bool {
+pub(crate) fn is_base58_pubkey(value: &str) -> bool {
     if value.is_empty() {
         return false;
     }

@@ -10,7 +10,7 @@ Hopper generates two Hopper-native schema layers:
 1. **Hopper Manifest** -- rich internal schema for tooling
 2. **Hopper IDL** -- lighter public schema for clients and integrations
 
-It also derives Codama JSON, a fail-closed Solana IDL v0.1 projection when the
+It also derives a Codama IDL, a fail-closed Solana IDL v0.1 projection when the
 wire contract is losslessly representable, and six SDK targets: TypeScript,
 Kotlin, Python, Go, C, and off-chain Rust. This keeps one truth while serving
 different consumers without calling every projection the same IDL.
@@ -153,7 +153,7 @@ Hopper's public IDL is a Hopper-native, lighter projection for:
 
 It is not the Solana Foundation IDL v0.1 projection used by
 `hopper schema export --anchor-idl` and `hopper publish-idl`, and it is not the
-Codama-shaped projection. All three derive from the same manifest.
+Codama IDL. All three derive from the same manifest.
 
 ### File format
 
@@ -212,20 +212,26 @@ These live in the Manifest only.
 
 ## Codama Compatibility
 
-Hopper is Codama-compatible where it improves developer experience:
+`hopper compile --emit codama` writes a Codama IDL: a root node the Codama
+library reads and its renderers generate clients from. It holds what Codama
+has a node for:
 
-- Client generation
-- Instruction/account metadata for explorers
-- TypeScript ecosystem interop
+- Accounts, with the Hopper header as the first bytes of the struct
+- Instructions with their accounts, arguments and discriminators
+- Fixed addresses and seeds, as default values and `pdas`
+- Account groups, as remaining accounts
+- Events and errors
 
 Hopper does not flatten its richer state model to fit Codama. The manifest
-preserves full richness; Hopper public IDL and Codama-shaped JSON are separate
-projections generated from that same manifest.
+preserves full richness; Hopper public IDL and the Codama IDL are separate
+projections generated from that same manifest. Returned values, write
+ranges, compute estimates and policies have no Codama node and stay in the
+other two. [What the IDL holds](CLIENT_GENERATION.md#codama-idl)
 
 ```bash
 hopper schema export --manifest @hopper.manifest.json  # Normalized manifest
 hopper schema export --idl @hopper.manifest.json       # Hopper public IDL
-hopper schema export --codama @hopper.manifest.json    # Codama-shaped JSON
+hopper schema export --codama @hopper.manifest.json --program-id <pubkey>  # Codama IDL
 ```
 
 ## Generation Pipeline
@@ -240,7 +246,7 @@ Schema extraction (hopper-schema crate)
 Hopper Manifest (canonical generated contract)
     |
     v
-Hopper public IDL + Codama JSON + conditional Solana IDL v0.1
+Hopper public IDL + Codama IDL + conditional Solana IDL v0.1
     |
     v
 TypeScript / Kotlin / Python / Go / C / off-chain Rust clients
