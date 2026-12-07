@@ -170,10 +170,19 @@ pub enum BuildError {
     GroupSizeMismatch {
         /// Which `group` call, counted from 0.
         index: usize,
-        /// How many accounts one group is.
+        /// How many accounts of one group a caller passes: the ones the
+        /// group does not fix the address of.
         expected: usize,
         /// How many were passed.
         got: usize,
+    },
+    /// A [`InstructionBuilder::group`] call passed a whole group, and the
+    /// program takes another address for one of its accounts.
+    GroupFixedAccountMismatch {
+        /// Which `group` call, counted from 0.
+        index: usize,
+        /// The account's place in the group.
+        account: usize,
     },
     /// Fewer groups than the program takes, or more.
     GroupCountMismatch {
@@ -307,6 +316,10 @@ impl<'a> InstructionBuilder<'a> {
     /// the order the group declares them. Call it once for each group. The
     /// groups of a field go in the order they are added, and the fields in
     /// the order the program declares them.
+    ///
+    /// An account the group fixes the address of is left out, and the
+    /// builder writes it. Passing every account of the group works too,
+    /// and the fixed one then has to be the address the program takes.
     pub fn group(mut self, field: &'a str, addresses: &[[u8; 32]]) -> Self {
         self.groups.push((field, addresses.to_vec()));
         self
@@ -531,21 +544,44 @@ impl<'a> InstructionBuilder<'a> {
     /// account with the flags its group declares.
     fn push_group_metas(&self, metas: &mut Vec<AccountMeta>) -> Result<(), BuildError> {
         let declared = self.ix.typed_groups();
+        // Each call's group in full: what was passed, and the address the
+        // group fixes wherever the caller left the account out.
+        let mut whole_groups: Vec<(&str, Vec<[u8; 32]>)> = Vec::with_capacity(self.groups.len());
         for (index, (field, addresses)) in self.groups.iter().enumerate() {
             let group = declared
                 .iter()
                 .find(|group| group.name == *field)
                 .ok_or(BuildError::UnknownGroup { index })?;
-            if addresses.len() != group.accounts.len() {
-                return Err(BuildError::GroupSizeMismatch {
-                    index,
-                    expected: group.accounts.len(),
-                    got: addresses.len(),
-                });
+            let short = BuildError::GroupSizeMismatch {
+                index,
+                expected: group.asked_len(),
+                got: addresses.len(),
+            };
+            let whole = addresses.len() == group.accounts.len();
+            if !whole && addresses.len() != group.asked_len() {
+                return Err(short);
             }
+            let mut given = addresses.iter().copied();
+            let mut filled = Vec::with_capacity(group.accounts.len());
+            for (account, row) in group.accounts.iter().enumerate() {
+                let fixed = group.fixed_address(row);
+                let pubkey = match fixed {
+                    Some(address) if !whole => address,
+                    _ => given.next().ok_or(short)?,
+                };
+                if fixed.is_some_and(|address| address != pubkey) {
+                    return Err(BuildError::GroupFixedAccountMismatch { index, account });
+                }
+                filled.push(pubkey);
+            }
+            whole_groups.push((*field, filled));
         }
         for (at, group) in declared.iter().enumerate() {
-            let passed = || self.groups.iter().filter(|(field, _)| *field == group.name);
+            let passed = || {
+                whole_groups
+                    .iter()
+                    .filter(|(field, _)| *field == group.name)
+            };
             let got = passed().count();
             if got < usize::from(group.min) || got > usize::from(group.max) {
                 return Err(BuildError::GroupCountMismatch {
@@ -1120,12 +1156,14 @@ mod tests {
             writable: true,
             signer: false,
             variants: &[],
+            address: None,
         },
         GroupAccountDescriptor {
             name: "holder",
             writable: false,
             signer: false,
             variants: &[],
+            address: None,
         },
     ];
     static COURIER: [GroupAccountDescriptor; 1] = [GroupAccountDescriptor {
@@ -1133,6 +1171,7 @@ mod tests {
         writable: true,
         signer: false,
         variants: &[],
+        address: None,
     }];
     static GROUPS: [AccountGroupDescriptor; 2] = [
         AccountGroupDescriptor {
@@ -1300,6 +1339,101 @@ mod tests {
         assert_eq!(
             refused(by_hand().group("stamps", &stamp)),
             BuildError::UnknownGroup { index: 0 }
+        );
+    }
+
+    /// A locker is its chest and its warder, and between them the registry
+    /// every locker is entered in.
+    #[test]
+    fn an_account_a_group_fixes_is_written_for_each_group() {
+        const REGISTRY: [u8; 32] = [0x55; 32];
+        const fn account(
+            name: &'static str,
+            writable: bool,
+            address: Option<[u8; 32]>,
+        ) -> GroupAccountDescriptor {
+            GroupAccountDescriptor {
+                name,
+                writable,
+                signer: false,
+                variants: &[],
+                address,
+            }
+        }
+        static LOCKER: [GroupAccountDescriptor; 3] = [
+            account("chest", true, None),
+            account("registry", false, Some(REGISTRY)),
+            account("warder", false, None),
+        ];
+        static LOCKERS: [AccountGroupDescriptor; 1] = [AccountGroupDescriptor {
+            name: "lockers",
+            group: "Locker",
+            accounts: &LOCKER,
+            min: 1,
+            max: 2,
+        }];
+        let manifest = manifest_of(instruction(
+            &DESK,
+            Some(RemainingAccountsDescriptor {
+                max: 6,
+                groups: &LOCKERS,
+            }),
+        ));
+        let refused = |builder: InstructionBuilder<'_>| builder.build().map(|_| ()).unwrap_err();
+        let one = || file(&manifest).account(CLERK);
+
+        let built = one()
+            // The chest and the warder are all a locker is asked for.
+            .group("lockers", &[[0x20; 32], [0x21; 32]])
+            // All three work too, with the registry the program takes.
+            .group("lockers", &[[0x30; 32], REGISTRY, [0x31; 32]])
+            .build()
+            .unwrap();
+        assert_eq!(
+            built.accounts,
+            [
+                AccountMeta::new(CLERK, true, false),
+                AccountMeta::new([0x20; 32], false, true),
+                AccountMeta::new(REGISTRY, false, false),
+                AccountMeta::new([0x21; 32], false, false),
+                AccountMeta::new([0x30; 32], false, true),
+                AccountMeta::new(REGISTRY, false, false),
+                AccountMeta::new([0x31; 32], false, false),
+            ]
+        );
+
+        // All three with another registry is refused before it is sent.
+        assert_eq!(
+            refused(
+                one()
+                    .group("lockers", &[[0x20; 32], [0x21; 32]])
+                    .group("lockers", &[[0x30; 32], [0x56; 32], [0x31; 32]])
+            ),
+            BuildError::GroupFixedAccountMismatch {
+                index: 1,
+                account: 1
+            }
+        );
+        // One account is part of a locker, and four is more than one.
+        for got in [1, 4] {
+            assert_eq!(
+                refused(one().group("lockers", &std::vec![[0x20; 32]; got])),
+                BuildError::GroupSizeMismatch {
+                    index: 0,
+                    expected: 2,
+                    got
+                }
+            );
+        }
+        // The count is of lockers, whichever way each was passed.
+        assert_eq!(
+            refused(one()),
+            BuildError::GroupCountMismatch {
+                group: 0,
+                min: 1,
+                max: 2,
+                got: 0
+            }
         );
     }
 

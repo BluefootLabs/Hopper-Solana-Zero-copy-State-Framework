@@ -332,7 +332,7 @@ fn build_call(
     }
     let mut notes = Vec::new();
     let mut metas = own_accounts(ix, program_id, &input.accounts, &args, &mut notes)?;
-    group_accounts(ix, &input.groups, &mut metas)?;
+    group_accounts(ix, &input.groups, &mut metas, &mut notes)?;
     remaining_accounts(ix, &input.remaining, &mut metas)?;
     Ok(BuiltCall { data, metas, notes })
 }
@@ -852,6 +852,7 @@ fn group_accounts(
     ix: &InstructionDescriptor,
     given: &[(String, GroupEntry)],
     metas: &mut Vec<CallMeta>,
+    notes: &mut Vec<String>,
 ) -> Result<(), String> {
     let groups = ix.typed_groups();
     for (field, _) in given {
@@ -896,16 +897,38 @@ fn group_accounts(
                 }
             }
             for account in group.accounts {
-                let (_, key) = entry
-                    .iter()
-                    .find(|(name, _)| name == account.name)
-                    .ok_or_else(|| format!("{place}: no `{}`", account.name))?;
+                let label = format!("{}[{at}].{}", group.name, account.name);
+                let passed = entry.iter().find(|(name, _)| name == account.name);
+                // An account the group fixes the address of is filled in
+                // when the group leaves it out. A given address goes out
+                // as given, and the caller hears when the program takes
+                // only another.
+                let fixed = group.fixed_address(account);
+                let (key, origin) = match (passed, fixed) {
+                    (Some((_, key)), _) => (*key, Origin::Given),
+                    (None, Some(address)) => (
+                        GivenKey {
+                            key: address,
+                            signs: false,
+                        },
+                        Origin::Fixed,
+                    ),
+                    (None, None) => return Err(format!("{place}: no `{}`", account.name)),
+                };
+                if let Some(expected) = account.address.filter(|expected| *expected != key.key) {
+                    notes.push(format!(
+                        "{place}: `{}` is {}, and the program takes only {} there",
+                        account.name,
+                        crate::rpc::encode_pubkey(&key.key),
+                        crate::rpc::encode_pubkey(&expected)
+                    ));
+                }
                 metas.push(CallMeta {
-                    label: format!("{}[{at}].{}", group.name, account.name),
+                    label,
                     key: key.key,
                     writable: account.writable,
                     signer: account.signer || key.signs,
-                    origin: Origin::Given,
+                    origin,
                 });
             }
         }
@@ -2643,5 +2666,75 @@ mod tests {
             "{:?}",
             call.notes
         );
+    }
+
+    #[test]
+    fn an_account_a_group_fixes_is_filled_in_for_every_group() {
+        // A print run: each job is its plate, and the hall every job is
+        // printed in.
+        const HALL: &str = "SysvarC1ock11111111111111111111111111111111";
+        let manifest = r#"{"name":"shop","version":"1","layouts":[],"instructions":[
+            {"name":"run","tag":2,"args":[],"accounts":[
+                {"name":"printer","signer":true,"writable":true}],
+             "remainingAccountsMax":6,
+             "accountGroups":[
+                {"name":"jobs","group":"Job","min":1,"max":3,"accounts":[
+                    {"name":"plate","writable":true,"signer":false},
+                    {"name":"hall","writable":false,"signer":false,
+                     "address":"SysvarC1ock11111111111111111111111111111111"}]}]}]}"#;
+        let program = read_manifest(manifest).expect("the manifest reads");
+        let run = find_instruction(&program, "run").expect("run is in the manifest");
+        let hall = crate::rpc::decode_pubkey(HALL).unwrap();
+        let job = |entry: &[(&str, u8)]| {
+            let entry: GroupEntry = entry
+                .iter()
+                .map(|(name, byte)| (name.to_string(), key(*byte)))
+                .collect();
+            ("jobs".to_string(), entry)
+        };
+        let build = |groups: Vec<(String, GroupEntry)>| {
+            let input = CallInput {
+                accounts: vec![("printer".to_string(), key(1))],
+                groups,
+                ..CallInput::default()
+            };
+            build_call(run, &PROGRAM, &input)
+        };
+
+        // The plate is all a job names. The hall goes in after each one.
+        let call = build(vec![job(&[("plate", 20)]), job(&[("plate", 30)])]).expect("two jobs");
+        let jobs: Vec<(&str, [u8; 32], bool, Origin)> = call.metas[1..]
+            .iter()
+            .map(|meta| (meta.label.as_str(), meta.key, meta.writable, meta.origin))
+            .collect();
+        assert_eq!(
+            jobs,
+            [
+                ("jobs[0].plate", [20; 32], true, Origin::Given),
+                ("jobs[0].hall", hall, false, Origin::Fixed),
+                ("jobs[1].plate", [30; 32], true, Origin::Given),
+                ("jobs[1].hall", hall, false, Origin::Fixed),
+            ]
+        );
+        assert!(call.notes.is_empty(), "{:?}", call.notes);
+
+        // A hall that is given goes out as given, and the caller hears
+        // which one the program takes.
+        let call = build(vec![job(&[("plate", 20), ("hall", 9)])]).expect("one job");
+        assert_eq!(
+            (call.metas[2].key, call.metas[2].origin),
+            ([9; 32], Origin::Given)
+        );
+        assert_eq!(call.notes.len(), 1, "{:?}", call.notes);
+        assert!(
+            call.notes[0].starts_with("--group jobs, group 1: `hall` is ")
+                && call.notes[0].ends_with(&format!("the program takes only {HALL} there")),
+            "{:?}",
+            call.notes
+        );
+
+        // The plate is still the caller's to name.
+        let error = build(vec![job(&[])]).err().unwrap();
+        assert_eq!(error, "--group jobs, group 1: no `plate`");
     }
 }

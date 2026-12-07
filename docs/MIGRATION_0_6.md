@@ -126,6 +126,18 @@ takes one that is passed. The same holds for an account checked with
 optional program account is still passed, and the Go client still takes
 every account. [Which accounts are fixed](CLIENT_GENERATION.md#accounts-at-a-fixed-address).
 
+An account of an account group at one address is written the same way.
+After regenerating, `<Group>Keys` no longer has that account in the
+web3.js, Kit, Kotlin, Rust and C clients, so a call that named it in each
+group drops it. The C header has `HOPPER_<GROUP>_KEYS_<ACCOUNT>_ADDRESS`.
+Python's `account_metas` fills it in when a group's mapping leaves it out
+and still takes one that is passed. A choice in a group is still asked
+for, and so is every account of a group whose accounts are all fixed.
+`InstructionBuilder::group` takes the accounts that are left, or the whole
+group as before, and `BuildError::GroupSizeMismatch` counts the ones that
+are left in `expected`.
+[A fixed address inside an account group](CLIENT_GENERATION.md#a-fixed-address-inside-an-account-group).
+
 The two accounts `#[accounts(event_cpi)]` appends are placed too. After
 regenerating, the web3.js, Kotlin and Rust builders derive `event_authority`
 and write the program id for `event_program`. `<Instruction>Accounts` has
@@ -158,7 +170,8 @@ program in the tree has such a choice. One that does gets a new release
 binding with that row.
 
 Code that builds a `hopper_schema::AccountEntry`, `ContextAccountDescriptor`
-or `GroupAccountDescriptor` by hand adds `variants: &[]`. An `AccountChoice`
+or `GroupAccountDescriptor` by hand adds `variants: &[]`, and a
+`GroupAccountDescriptor` adds `address: None` as well. An `AccountChoice`
 written by hand compiles as it is: `VARIANTS` defaults to none, and its
 field is asked nothing.
 
@@ -186,7 +199,8 @@ accounts that are left, and `BuildError::AccountCountMismatch` counts those
 in `expected`. Code that matches on `BuildError` needs arms for the new
 variants, or a wildcard: `UnknownAccount`, `AccountGivenTwice`,
 `FixedAccountMismatch`, `AccountNotOptional`, `AccountNotDerived`,
-`UnknownGroup`, `GroupSizeMismatch`, `GroupCountMismatch`,
+`UnknownGroup`, `GroupSizeMismatch`, `GroupFixedAccountMismatch`,
+`GroupCountMismatch`,
 `RemainingCountMismatch`, `UnknownSigner` and `UnknownVariant`.
 
 `program_manifest!` writes a function, `program_manifest()`, into the scope

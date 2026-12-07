@@ -1190,7 +1190,15 @@ macro_rules! program_manifest {
             $program_mod::__hopper_visit_fixed_addresses(&mut |name, role, address| {
                 fixed.push((name, role, address));
             });
-            PROGRAM_MANIFEST.with_account_addresses(&fixed)
+            let mut grouped = std::vec::Vec::new();
+            $program_mod::__hopper_visit_group_addresses(
+                &mut |name, group, account, address| {
+                    grouped.push((name, group, account, address));
+                },
+            );
+            PROGRAM_MANIFEST
+                .with_account_addresses(&fixed)
+                .with_group_addresses(&grouped)
         }
 
         /// Manifest printer behind `hopper compile --emit manifest --package`.

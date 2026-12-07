@@ -755,12 +755,14 @@ mod tests {
             writable: true,
             signer: false,
             variants: &[],
+            address: None,
         }];
         static SIGNED_HAND: &[GroupAccountDescriptor] = &[GroupAccountDescriptor {
             name: "sheet",
             writable: true,
             signer: true,
             variants: &[],
+            address: None,
         }];
         fn with(groups: &'static [AccountGroupDescriptor]) -> [u8; 32] {
             let instruction = InstructionDescriptor {

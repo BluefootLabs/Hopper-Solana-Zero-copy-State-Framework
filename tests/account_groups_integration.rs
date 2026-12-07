@@ -1128,6 +1128,7 @@ fn the_manifest_says_what_each_group_is() {
         writable,
         signer,
         variants: &[],
+        address: None,
     };
     let hand = [
         account("sheet", true, false),

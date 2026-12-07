@@ -118,6 +118,43 @@ fn choice_key_ty(choice: &Type) -> Option<TokenStream> {
     Some(quote! { #path })
 }
 
+/// `P` of a field spelled `Program<'info, P>`, which binds only the
+/// account at `P`'s address.
+fn program_of(ty: &Type) -> Option<&Type> {
+    let Type::Path(TypePath { qself: None, path }) = ty else {
+        return None;
+    };
+    let last = path.segments.last()?;
+    if last.ident != "Program" {
+        return None;
+    }
+    let PathArguments::AngleBracketed(args) = &last.arguments else {
+        return None;
+    };
+    args.args.iter().find_map(|arg| match arg {
+        syn::GenericArgument::Type(program) => Some(program),
+        _ => None,
+    })
+}
+
+/// The one address an `address = ..` rule allows, as an expression that
+/// has a value where the manifest is exported: a `hopper::address!`
+/// literal, or a constant by its name. Any other expression reads an
+/// account, and is a different address from one group to the next.
+fn fixed_address(expected: &Expr, fields: &[&Ident]) -> Option<TokenStream> {
+    use crate::context::address_recipes::{address_literal, inner, spelled_as_constant};
+    if let Some(bytes) = address_literal(expected) {
+        let bytes = bytes.iter();
+        return Some(quote!([#(#bytes),*]));
+    }
+    match inner(expected) {
+        Expr::Path(path) if spelled_as_constant(path, |name| fields.contains(&name)) => {
+            Some(quote!(#path))
+        }
+        _ => None,
+    }
+}
+
 /// Why a field's type cannot be one account of a group, when the reason is
 /// visible in how the type is spelled.
 fn refuse_field_type(field: &Ident, ty: &Type) -> Result<()> {
@@ -387,6 +424,41 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
         }
     };
 
+    // The accounts whose address the group fixes, for the manifest export
+    // to write into the group's row: an `address = ..` that is a literal or
+    // a constant, and the program a `Program<'info, P>` field is. A choice
+    // is never one, since which variant it is passed as is the caller's to
+    // say.
+    let fixed_visits: Vec<TokenStream> = names
+        .iter()
+        .zip(&types)
+        .zip(&rules)
+        .filter(|((_, ty), _)| choice_of(ty).is_none())
+        .filter_map(|((field, ty), rule)| {
+            let address = match &rule.address {
+                Some((expected, _)) => fixed_address(expected, &names)?,
+                None => {
+                    let program = program_of(ty)?;
+                    quote! { <#program as ::hopper::__runtime::ProgramId>::ID }
+                }
+            };
+            let field_name = field.to_string();
+            Some(quote! {
+                emit(#field_name, ::core::convert::AsRef::<[u8]>::as_ref(&(#address)));
+            })
+        })
+        .collect();
+    let fixed_addresses = if fixed_visits.is_empty() {
+        TokenStream::new()
+    } else {
+        quote! {
+            #[cfg(not(target_os = "solana"))]
+            fn fixed_addresses(emit: &mut dyn FnMut(&'static str, &[u8])) {
+                #(#fixed_visits)*
+            }
+        }
+    };
+
     // The caller's side: one address per field, or the variant passed for
     // a field that is a choice.
     let keys_name = format_ident!("{}Keys", name);
@@ -453,6 +525,7 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
                 writable: #writable,
                 signer: #signs,
                 variants: #variants,
+                address: ::core::option::Option::None,
             }
         });
         key_fields.push(quote! { #(#docs)* pub #field: #key_ty });
@@ -503,6 +576,8 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
             fn metas(&self, out: &mut [::hopper::__runtime::ix::Meta]) {
                 #(#key_metas)*
             }
+
+            #fixed_addresses
         }
     })
 }
@@ -595,14 +670,14 @@ mod tests {
         assert!(
             out.contains(
                 "GroupAccount{name:\"ledger\",writable:true,signer:false||<StateMut<'static,Ledger>\
-                 as::hopper::__runtime::ChoiceArm<'static>>::SIGNS,variants:&[],}"
+                 as::hopper::__runtime::ChoiceArm<'static>>::SIGNS,variants:&[],address:::core::option::Option::None,}"
             ),
             "{out}"
         );
         assert!(
             out.contains(
                 "GroupAccount{name:\"dock\",writable:false,signer:true||<UncheckedAccount<'static>\
-                 as::hopper::__runtime::ChoiceArm<'static>>::SIGNS,variants:&[],}"
+                 as::hopper::__runtime::ChoiceArm<'static>>::SIGNS,variants:&[],address:::core::option::Option::None,}"
             ),
             "{out}"
         );
@@ -614,7 +689,7 @@ mod tests {
                 "GroupAccount{name:\"agent\",writable:false,signer:false||::hopper::__runtime::\
                  choice::ChoiceVariant::every_one_signs(<Agent<'static>as::hopper::__runtime::\
                  AccountChoice<'static>>::VARIANTS),variants:<Agent<'static>\
-                 as::hopper::__runtime::AccountChoice<'static>>::VARIANTS,}"
+                 as::hopper::__runtime::AccountChoice<'static>>::VARIANTS,address:::core::option::Option::None,}"
             ),
             "{out}"
         );
@@ -683,6 +758,74 @@ mod tests {
         let address = out.find("ifkeeper.address()!=").unwrap();
         let bound = out.find("letkeeper:Signer<'info>=").unwrap();
         assert!(address < bound, "{out}");
+    }
+
+    /// The export is told each account the group fixes the address of: a
+    /// constant, a literal, and the program a `Program` field is. An
+    /// address that reads another account is not one, and neither is a
+    /// choice.
+    #[test]
+    fn the_keys_report_the_addresses_the_group_fixes() {
+        let out = expanded(quote! {
+            struct Sluice<'info> {
+                #[account(mut)]
+                gate: StateMut<'info, Gate>,
+                #[account(address = TOLL_HOUSE)]
+                toll_house: UncheckedAccount<'info>,
+                #[account(address = hopper::address!("11111111111111111111111111111111"))]
+                ledger_of_record: UncheckedAccount<'info>,
+                #[account(address = gate.keeper)]
+                keeper: UncheckedAccount<'info>,
+                #[account(address = canal::WARDEN)]
+                warden: OneOf<Warden<'info>>,
+                pump: Program<'info, Pump>,
+            }
+        });
+        assert!(
+            out.contains(
+                "#[cfg(not(target_os=\"solana\"))]fnfixed_addresses(emit:&mutdynFnMut(&'staticstr,&[u8])){"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "emit(\"toll_house\",::core::convert::AsRef::<[u8]>::as_ref(&(TOLL_HOUSE)));"
+            ),
+            "{out}"
+        );
+        let zeros = "0u8,".repeat(32);
+        let zeros = zeros.trim_end_matches(',');
+        assert!(
+            out.contains(&format!(
+                "emit(\"ledger_of_record\",::core::convert::AsRef::<[u8]>::as_ref(&([{zeros}])));"
+            )),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "emit(\"pump\",::core::convert::AsRef::<[u8]>::as_ref(&(<Pumpas::hopper::__runtime::ProgramId>::ID)));"
+            ),
+            "{out}"
+        );
+        assert!(!out.contains("emit(\"keeper\""), "{out}");
+        assert!(!out.contains("emit(\"warden\""), "{out}");
+        assert!(!out.contains("emit(\"gate\""), "{out}");
+        // Every row is compiled without an address. The export writes it.
+        assert_eq!(
+            out.matches("address:::core::option::Option::None,").count(),
+            6
+        );
+
+        // A group that fixes nothing keeps the trait's own hook.
+        let plain = expanded(quote! {
+            struct Berth<'info> {
+                #[account(mut)]
+                ledger: StateMut<'info, Ledger>,
+                #[account(address = ledger.keeper)]
+                keeper: Signer<'info>,
+            }
+        });
+        assert!(!plain.contains("fixed_addresses"), "{plain}");
     }
 
     #[test]

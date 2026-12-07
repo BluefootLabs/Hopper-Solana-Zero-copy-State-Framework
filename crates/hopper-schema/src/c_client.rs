@@ -383,6 +383,26 @@ fn group_keys_name(
     format!("Hopper{}{}Keys", pascal_case(first), pascal_case(second))
 }
 
+/// `HOPPER_TITLE_KEYS_CLOCK_ADDRESS`: the constant that holds the address
+/// a group fixes for one of its accounts, named after the group's keys.
+fn group_address_name(
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+    group: &crate::AccountGroupDescriptor,
+    account: &crate::GroupAccountDescriptor,
+) -> String {
+    let (first, second) = crate::clientgen::group_keys_name_parts(prog, ix, group);
+    let mut name = format!("HOPPER_{}", upper_snake_case(first));
+    if !second.is_empty() {
+        name.push('_');
+        name.push_str(&upper_snake_case(second));
+    }
+    name.push_str("_KEYS_");
+    name.push_str(&upper_snake_case(account.name));
+    name.push_str("_ADDRESS");
+    name
+}
+
 fn write_instruction(
     f: &mut fmt::Formatter<'_>,
     prog: &ProgramManifest,
@@ -551,6 +571,11 @@ fn write_instruction(
         )?;
         writeln!(f, "typedef struct {{")?;
         for account in group.accounts {
+            // An account at a fixed address is the metas function's to
+            // write.
+            if crate::clientgen::group_account_fixed(group, account).is_some() {
+                continue;
+            }
             writeln!(f, "    HopperPubkey {};", snake_case(account.name))?;
             write_variant_member(
                 f,
@@ -561,6 +586,30 @@ fn write_instruction(
         }
         writeln!(f, "}} {};", group_keys_name(prog, ix, group))?;
         writeln!(f)?;
+        // An account the group fixes the address of is a constant of the
+        // header, written once beside the keys it is left out of.
+        for account in group.accounts {
+            if let Some(address) = crate::clientgen::group_account_fixed(group, account) {
+                writeln!(
+                    f,
+                    "/* `{}` is at one address in every group: {address} */",
+                    account.name
+                )?;
+                write!(
+                    f,
+                    "static const HopperPubkey {} = {{{{",
+                    group_address_name(prog, ix, group, account)
+                )?;
+                for (n, byte) in address.0.iter().enumerate() {
+                    if n > 0 {
+                        write!(f, ", ")?;
+                    }
+                    write!(f, "{byte}u")?;
+                }
+                writeln!(f, "}}}};")?;
+                writeln!(f)?;
+            }
+        }
     }
     // The program's own account is at the id the caller builds for. The
     // metas function of an instruction that has one is handed that id and
@@ -770,11 +819,18 @@ fn write_instruction(
                 )?;
             }
             for account in group.accounts {
-                writeln!(
-                    f,
-                    "        out[at].pubkey = accounts->{field}[i].{};",
-                    snake_case(account.name)
-                )?;
+                match crate::clientgen::group_account_fixed(group, account) {
+                    Some(_) => writeln!(
+                        f,
+                        "        out[at].pubkey = {};",
+                        group_address_name(prog, ix, group, account)
+                    )?,
+                    None => writeln!(
+                        f,
+                        "        out[at].pubkey = accounts->{field}[i].{};",
+                        snake_case(account.name)
+                    )?,
+                }
                 writeln!(
                     f,
                     "        out[at].is_signer = {};",

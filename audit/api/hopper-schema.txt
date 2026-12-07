@@ -1435,6 +1435,8 @@ pub enum hopper_schema::clientgen::TsIdentifier<'a>
 pub enum hopper_schema::cost_model::SlotTimeRegime
 pub enum hopper_schema::placement::AccountPlacement
 pub enum hopper_schema::placement::DeriveError
+pub fn hopper_schema::AccountGroupDescriptor::asked_len(&self) -> usize
+pub fn hopper_schema::AccountGroupDescriptor::fixed_address(&self, account: &hopper_runtime::group::GroupAccount) -> core::option::Option<[u8; 32]>
 pub fn hopper_schema::ArgDescriptor::element_type(&self) -> core::option::Option<&'static str>
 pub fn hopper_schema::ArgDescriptor::is_resolved(&self) -> bool
 pub fn hopper_schema::ArgDescriptor::optional_value_type(&self) -> core::option::Option<&'static str>

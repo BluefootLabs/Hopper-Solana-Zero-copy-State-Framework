@@ -366,6 +366,23 @@ pub(super) fn schema_items(groups: &[GroupField]) -> Result<Vec<TokenStream>> {
         .collect()
 }
 
+/// One call for each group field: every account its group fixes the
+/// address of, handed on under the field's name.
+pub(super) fn address_visitors(groups: &[GroupField]) -> Result<Vec<TokenStream>> {
+    groups
+        .iter()
+        .map(|field| {
+            let name = field.name.to_string();
+            let keys = field.keys_ty()?;
+            Ok(quote! {
+                <#keys as ::hopper::__runtime::group::GroupKeys>::fixed_addresses(
+                    &mut |account, bytes| emit(#name, account, bytes),
+                );
+            })
+        })
+        .collect()
+}
+
 pub(super) struct GroupKeyItems {
     /// The fields of the keys struct, one per group field.
     pub(super) declarations: Vec<TokenStream>,

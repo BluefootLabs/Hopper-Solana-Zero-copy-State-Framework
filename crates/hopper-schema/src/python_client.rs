@@ -383,6 +383,7 @@ const ACCOUNT_METAS: &[&str] = &[
     "",
     "    An account whose row has an `address` is one the program fixes. Leave",
     "    it out of `accounts` and the row's address goes in, as base58 text.",
+    "    The same holds for an account of a group: leave it out of each group.",
     "    An account whose row says `program` is the program itself. Leave it",
     "    out and `program_id` goes in, when one is given.",
     "    An account whose row has `variants` is one of several account types.",
@@ -409,7 +410,11 @@ const ACCOUNT_METAS: &[&str] = &[
     "            )",
     "        for keys in passed:",
     "            for account, flags in group[\"accounts\"]:",
-    "                address, signer = _hopper_passed_as(account, flags, keys[account])",
+    "                if account in keys or \"address\" not in flags:",
+    "                    given = keys[account]",
+    "                else:",
+    "                    given = flags[\"address\"]",
+    "                address, signer = _hopper_passed_as(account, flags, given)",
     "                metas.append((address, signer, flags[\"writable\"]))",
     "    most = _hopper_builtins.getattr(builder, \"REMAINING_ACCOUNTS_MAX\", 0)",
     "    if _hopper_builtins.len(remaining_accounts) > most:",
@@ -698,6 +703,11 @@ fn fmt_instruction(
                     py_bool(account.writable),
                     py_bool(account.signer),
                 )?;
+                // The address the group fixes for the account, in base58.
+                // `account_metas` uses it when a group names no other.
+                if let Some(address) = crate::clientgen::group_account_fixed(group, account) {
+                    write!(f, ", \"address\": \"{address}\"")?;
+                }
                 write_variants(f, crate::clientgen::group_asked_variants(group, account))?;
                 writeln!(f, "}}),")?;
             }

@@ -898,6 +898,7 @@ pub(crate) fn expand_program(
     let mut instruction_rows: Vec<TokenStream> = Vec::new();
     let mut address_visitors = Vec::new();
     let mut fixed_visitors = Vec::new();
+    let mut group_visitors = Vec::new();
     let mut seed_visitors = Vec::new();
     for handler in &handlers {
         if key_forms.contains_key(&handler.fn_name) {
@@ -943,6 +944,15 @@ pub(crate) fn expand_program(
                     if #accounts_arr_ident.iter().filter(|a| a.name == role).count() == 1 {
                         emit(#fn_name_str, role, address);
                     }
+                }
+            });
+        });
+        // A group field is one row of the instruction's groups, and an
+        // account one row of that group, by the names the derive gave them.
+        group_visitors.push(quote! {
+            #spec::__hopper_visit_group_addresses(&mut |group, account, bytes| {
+                if let Ok(address) = <[u8; 32] as ::core::convert::TryFrom<&[u8]>>::try_from(bytes) {
+                    emit(#fn_name_str, group, account, address);
                 }
             });
         });
@@ -1282,6 +1292,23 @@ pub(crate) fn expand_program(
             use ::hopper::hopper_schema::DefaultFixedAddresses as _;
             let _ = &emit;
             #(#fixed_visitors)*
+        }
+    });
+    items.push(syn::parse_quote! {
+        /// Every account of every instruction's account groups whose
+        /// address its group fixes: the instruction, the group field, the
+        /// account, the address. Off chain only: `program_manifest()`
+        /// reads it, and so does the export.
+        #[cfg(not(target_os = "solana"))]
+        #[doc(hidden)]
+        #[allow(dead_code)]
+        pub fn __hopper_visit_group_addresses(
+            emit: &mut ::hopper::hopper_schema::ProgramGroupAddressSink<'_>,
+        ) {
+            #[allow(unused_imports)]
+            use ::hopper::hopper_schema::DefaultGroupAddresses as _;
+            let _ = &emit;
+            #(#group_visitors)*
         }
     });
     items.push(syn::parse_quote! {

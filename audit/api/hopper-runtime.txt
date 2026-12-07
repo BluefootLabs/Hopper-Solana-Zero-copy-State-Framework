@@ -4032,6 +4032,7 @@ pub hopper_runtime::ForeignManifest::expected_disc: u8
 pub hopper_runtime::ForeignManifest::expected_wire_fp: u64
 pub hopper_runtime::ForeignManifest::program_id: hopper_runtime::Address
 pub hopper_runtime::ForeignManifest::supported_epochs: core::ops::range::RangeInclusive<u32>
+pub hopper_runtime::GroupAccount::address: core::option::Option<[u8; 32]>
 pub hopper_runtime::GroupAccount::name: &'static str
 pub hopper_runtime::GroupAccount::signer: bool
 pub hopper_runtime::GroupAccount::variants: &'static [hopper_runtime::ChoiceVariant]

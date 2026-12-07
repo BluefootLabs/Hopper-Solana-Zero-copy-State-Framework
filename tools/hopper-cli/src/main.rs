@@ -4001,6 +4001,8 @@ struct OwnedGroupAccount {
     signer: bool,
     /// The variants of a choice: each name, and whether it signs.
     variants: Vec<(String, bool)>,
+    /// The one address the account can have, when the group fixes it.
+    address: Option<[u8; 32]>,
 }
 
 struct OwnedEvent {
@@ -4539,11 +4541,21 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
             let mut group_accounts = Vec::new();
             for value in array(group, &["accounts"])? {
                 let account = object(value, "account group account")?;
+                let account_name = required_string(account, &["name"])?;
+                let address = match string(account, &["address"], "")?.as_str() {
+                    "" => None,
+                    text => Some(crate::rpc::decode_pubkey(text).map_err(|_| {
+                        format!(
+                            "account group `{name}` of `{ix_name}` has an `address` for `{account_name}` that is not a base58 address: `{text}`"
+                        )
+                    })?),
+                };
                 group_accounts.push(OwnedGroupAccount {
-                    name: required_string(account, &["name"])?,
+                    name: account_name,
                     writable: boolean(account, &["writable"], false)?,
                     signer: boolean(account, &["signer"], false)?,
                     variants: variants(account)?,
+                    address,
                 });
             }
             let min = as_u16(number(group, &["min"], 0)?, "account group min")?;
@@ -4891,6 +4903,7 @@ fn to_program_manifest(m: &OwnedProgramManifest) -> ProgramManifest {
                                     writable: account.writable,
                                     signer: account.signer,
                                     variants: leak_variants(&account.variants),
+                                    address: account.address,
                                 })
                                 .collect();
                             hopper_schema::AccountGroupDescriptor {
@@ -7160,6 +7173,7 @@ mod loader_write_set_tests {
             writable: false,
             signer: true,
             variants: &[],
+            address: None,
         }];
         static HAND: &[GroupAccountDescriptor] = &[
             GroupAccountDescriptor {
@@ -7167,12 +7181,15 @@ mod loader_write_set_tests {
                 writable: true,
                 signer: false,
                 variants: &[],
+                address: None,
             },
             GroupAccountDescriptor {
                 name: "wallet",
                 writable: true,
                 signer: false,
                 variants: &[],
+                // The crew is paid into one wallet, which the group fixes.
+                address: Some([0x21; 32]),
             },
         ];
         static GROUPS: &[AccountGroupDescriptor] = &[
@@ -7238,6 +7255,24 @@ mod loader_write_set_tests {
         assert_eq!(
             hopper_schema::release_binding::interface_commitment(&loaded),
             hopper_schema::release_binding::interface_commitment(&source)
+        );
+
+        // The address a group fixes is read back as the bytes it was, and
+        // text that is no address is refused where it is read.
+        let crew = &loaded.instructions[0].remaining_accounts.unwrap().groups[1];
+        assert_eq!(crew.accounts[1].address, Some([0x21; 32]));
+        assert_eq!(crew.asked_len(), 1);
+        let fixed = "\"address\": \"3EKkiwNLWqoUbzFkPrmKbtUB4EweE6f4STzevYUmezeL\"";
+        assert_eq!(json.matches(fixed).count(), 1, "{json}");
+        let garbled = json.replace(fixed, "\"address\": \"not-an-address\"");
+        let error = parse_program_manifest_json(&garbled)
+            .err()
+            .expect("an address that is not base58 is refused");
+        assert!(
+            error.contains(
+                "has an `address` for `wallet` that is not a base58 address: `not-an-address`"
+            ),
+            "{error}"
         );
 
         // Groups that take more accounts than the ceiling contradict it.

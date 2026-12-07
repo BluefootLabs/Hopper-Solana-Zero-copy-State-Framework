@@ -601,9 +601,71 @@ An account that can be at more than one address gets none, and the caller still 
 
 A fixed account can be a seed. Give that context a `ledger` under `seeds = [b"ledger", token_program]` and the builder derives it from the token program's address. The caller passes neither. A recipe that names a fixed account reads the address the same way, so an associated token account under a fixed token program derives from the wallet and the mint.
 
-The Kit builder writes the same accounts with `address("..")`, and its resolved builder reads the address where a recipe names the account. The Kotlin, Python, C and Rust sections below say what each of those does. The Go generator still asks for every account, and an account inside an account group is passed with its group, fixed or not.
+The Kit builder writes the same accounts with `address("..")`, and its resolved builder reads the address where a recipe names the account. The Kotlin, Python, C and Rust sections below say what each of those does. The Go generator still asks for every account.
 
 On the token fixture in [`bench/token-init`](../bench/token-init/program/src/lib.rs), 19 accounts over 11 instructions are no longer asked for.
+
+### A fixed address inside an account group
+
+An [account group](WRITING_HOPPER_PROGRAMS.md#the-same-accounts-several-times) fixes an address in the same three ways, and the account is then the same one in every group a call passes:
+
+```rust
+#[derive(AccountGroup)]
+pub struct Hive<'info> {
+    #[account(mut)]
+    pub comb: StateMut<'info, Comb>,
+    #[account(address = comb.keeper @ ApiaryError::NotTheKeeper)]
+    pub keeper: UncheckedAccount<'info>,
+    #[account(mut, address = HONEY_HOUSE @ ApiaryError::NotTheHoneyHouse)]
+    pub honey_house: UncheckedAccount<'info>,
+    #[account(address = hopper::address!("SysvarC1ock11111111111111111111111111111111"))]
+    pub clock: UncheckedAccount<'info>,
+    pub system_program: Program<'info, System>,
+}
+```
+
+The export writes the address on the account's row of the group:
+
+```json
+{ "name": "hives", "group": "Hive", "min": 0, "max": 3, "accounts": [
+  { "name": "comb", "writable": true, "signer": false },
+  { "name": "keeper", "writable": false, "signer": false },
+  { "name": "honey_house", "writable": true, "signer": false, "address": "8EKdKDq6GunEvgmJfxuK8fad7zWY4oTjnfKDEfo6weWe" },
+  { "name": "clock", "writable": false, "signer": false, "address": "SysvarC1ock11111111111111111111111111111111" },
+  { "name": "system_program", "writable": false, "signer": false, "address": "11111111111111111111111111111111" } ] }
+```
+
+The group's keys leave those three out, and the builder writes them for every group, each in its place among the others:
+
+```typescript
+// HiveKeys is { comb, keeper }. Three hives are six addresses, where they were fifteen.
+const harvest = createHarvestInstruction(
+  { frames },
+  { beekeeper, hives: [first, second, third] },
+  programId,
+);
+```
+
+`keeper` is still asked for. Its address is read from the comb, so no manifest can say it. Two more kinds of group account are asked for whatever their row says:
+
+- A [choice that decides who signs](#a-choice-that-decides-who-signs). The variant is the caller's to name.
+- Every account of a group whose accounts are all fixed. Keys with nothing in them are not a struct C can write, and a caller hands over something for each group it passes.
+
+What each client does with an account the group fixes:
+
+| Client | The account |
+| --- | --- |
+| web3.js | `new PublicKey("..")` in the group's metas |
+| Kit | `address("..")` |
+| Kotlin | `PublicKey("..")` |
+| Rust | `let fixed_<field>_<account> = Pubkey::new_from_array([..])`, once, before the groups |
+| C | `HOPPER_<GROUP>_KEYS_<ACCOUNT>_ADDRESS`, a `static const HopperPubkey` beside the keys struct |
+| Python | `"address"` on the account's row of `ACCOUNT_GROUPS`, written when a group's mapping leaves the account out |
+| `hopper_sdk` builder | `group("hives", &[comb, keeper])`. All five work too, and a fixed one the program would refuse is `BuildError::GroupFixedAccountMismatch` |
+| `hopper manager invoke` | `--group hives=comb:<address>,keeper:<address>`. The printout marks the rest `(fixed)` |
+| Go | takes no account groups |
+
+The program's own `ix` builders still take every account of a group. [`tests/group_fixed_addresses.rs`](../tests/group_fixed_addresses.rs) runs that group through the program and checks each client's text.
 
 ### The program's own account
 
@@ -695,7 +757,7 @@ const deliver = createDeliverInstruction(
 | `hopper manager invoke` | `--account approval=@warden.json` signs, an address does not |
 | Go | not asked. The meta carries the field's own flag |
 
-An account of an [account group](WRITING_HOPPER_PROGRAMS.md#the-same-accounts-several-times) is asked the same way, in the group's keys: `{ sheet, signoff: foreman, signoffAs: "Foreman", dock }`. The enum is named after the group there, `WatchSignoffVariant`.
+An account of an [account group](WRITING_HOPPER_PROGRAMS.md#the-same-accounts-several-times) is asked the same way, in the group's keys: `{ sheet, signoff: foreman, signoffAs: "Foreman" }`. The enum is named after the group there, `WatchSignoffVariant`. That group also has a dock at a fixed address, which its keys leave out.
 
 An optional choice left out is at the program's own address, and signs nothing whatever is named for it. In web3.js and Kit the field is optional with the account. Kotlin, Rust and C take the program id in the account's place and the builder tests the address, so the C metas function of that instruction takes the program id after the accounts. Python has no such test. Pass `("Council", program_id)` there, a variant that does not sign.
 
@@ -814,7 +876,9 @@ group and a `List` of them in its accounts class. The builder refuses a
 wrong count with `require` and sets each account's flags. Remaining accounts
 that a handler leaves to the caller are a last parameter,
 `remainingAccounts: List<AccountMeta> = emptyList()`, checked against the
-handler's bound.
+handler's bound. An account the group
+[fixes the address of](#a-fixed-address-inside-an-account-group) is not in
+the data class. The builder adds it with `PublicKey("..")`.
 
 ## Python Generation
 
@@ -857,7 +921,10 @@ metas = account_metas(
 Leave an account with an `"address"` out of `accounts` and its row's address
 goes in. It goes in as the base58 text, because the module picks no key
 type: hand it to your library's parser, `Pubkey.from_string` in `solders`.
-Pass the account and yours is used.
+Pass the account and yours is used. The same holds for an account a group
+[fixes the address of](#a-fixed-address-inside-an-account-group): its row of
+`ACCOUNT_GROUPS` has the `"address"`, and each group's mapping leaves the
+account out.
 
 Give `program_id` and a row marked `"program"` gets it when the account is
 left out. Without `program_id` that account is asked for like any other, so
@@ -905,7 +972,11 @@ with a `<field>_count` for a range. Its metas function takes a
 `size_t *written`, returns `HOPPER_CLIENT_ACCOUNT_COUNT` for a count the
 program would refuse and needs room for `HOPPER_<INSTRUCTION>_ACCOUNT_ROOM`
 entries. `HOPPER_<INSTRUCTION>_REMAINING_MAX` is how many accounts the caller
-may append after the ones it wrote.
+may append after the ones it wrote. An account the group
+[fixes the address of](#a-fixed-address-inside-an-account-group) is not a
+member of `Hopper<Group>Keys`. The header has
+`HOPPER_<GROUP>_KEYS_<ACCOUNT>_ADDRESS` beside the struct, and the metas
+function writes it for each group.
 
 An account [at a fixed address](#accounts-at-a-fixed-address) is not a member
 of the accounts struct. The header has
@@ -943,7 +1014,11 @@ builder that can be handed a wrong count returns
 `Result<Instruction, ClientError>` and refuses it with
 `ClientError::AccountCount`, which names the instruction, what was counted,
 the bounds and the count it got. A count that is in the type, an array and
-nothing after it, leaves the builder returning the `Instruction` itself.
+nothing after it, leaves the builder returning the `Instruction` itself. An
+account the group
+[fixes the address of](#a-fixed-address-inside-an-account-group) is not a
+field of `<Group>Keys`. The builder binds it once and writes it for each
+group.
 
 An account [at a fixed address](#accounts-at-a-fixed-address) is not a field
 of `<Instruction>Accounts`. The builder writes it with
@@ -996,7 +1071,10 @@ What the caller passes:
   the canonical address is not the one it wants.
 - `absent("tug")` for an optional account the call leaves out.
 - `group("crew", &[sheet, wallet])` once for each group, and `remaining(meta)`
-  for each account after the groups.
+  for each account after the groups. A group is the accounts it is asked
+  for, in order, without the ones the group
+  [fixes the address of](#a-fixed-address-inside-an-account-group). Every
+  account of the group works as well.
 - `passed_as("approval", "Warden")` for an account that is
   [a choice](#a-choice-that-decides-who-signs). It signs when the variant
   named does. An account the instruction does not have, or a variant the
