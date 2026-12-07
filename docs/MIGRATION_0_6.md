@@ -255,6 +255,15 @@ client generated from the old manifest sent it read-only and was refused.
 See
 [What a role makes writable](WRITING_HOPPER_PROGRAMS.md#what-a-role-makes-writable).
 
+A name at the top of the generated Rust, C or Go client that two things
+asked for, or that the client has for itself, has an underscore after it
+for all but the first: `PLEDGE_DISC_`, `Instruction_`. Those clients did
+not compile, or in C compiled with the wrong value, so no working caller
+is renamed, with one exception. The Rust client keeps every type and
+trait of the standard prelude. A layout called `String` compiled as long
+as no instruction took a string, and its struct is `String_` now. See
+[Two names of one spelling](CLIENT_GENERATION.md#two-names-of-one-spelling).
+
 ## Runtime behavior
 
 Runtime hashes share the native boundary and its 20,000-slice ABI limit. This is

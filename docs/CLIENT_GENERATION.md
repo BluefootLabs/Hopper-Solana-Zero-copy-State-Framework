@@ -1081,12 +1081,94 @@ A word that is no keyword needs no prefix. If it gets one, write it the same way
 Three limits.
 
 - Members are not told apart. A struct with a `class` and a `class_` gets two members named `class_` in Python and in C, and the client's compiler refuses it.
-- Type names are not escaped. A layout called `Option` or `Instruction` meets the client's own imports.
+- A type name is kept clear of the client's own in Rust, C and Go: see [Two names of one spelling](#two-names-of-one-spelling). In TypeScript, Kotlin and Python it is not yet, and a layout called `PublicKey` or `Header` meets the client's own names.
 - The declarative `hopper_layout!` macro writes a raw field name down with its prefix. `#[hopper::state]` does not.
 
 `tests/reserved_names.rs` runs the office, builds its instructions from the manifest by the program's names, and pins each spelling above. Beyond it, every reserved word of the five languages, 246 of them, was put in every place a name goes: a field, an argument, an account in each role, a group and a group's account, 248 instructions in all. web3.js and Kit compile under `tsc --strict`, the header under `gcc -std=c11 -pedantic -Wall -Wextra -Wshadow -Wconversion -Werror` and under `g++`, Kotlin under `-Werror`, Rust under clippy with `-D warnings`, and the Python module imports, builds and decodes. The Go client was read and not compiled.
 
 `tests/raw_identifiers.rs` runs a rugby club written with raw names and pins the spellings above. Its clients go through the same compilers, and the Python and Rust clients build the bytes the program took. One place was left out of the 246 words: the name of an instruction. 128 words are each the name of one now, half of them with an account group, and every client compiles. An instruction's name is only ever part of another name: `createClassInstruction`, `build_class`, `class_ix`.
+
+### Two names of one spelling
+
+A fundraiser keeps a pledge for each backer. The instruction that adds to one is called what the account is, and the pledge holds its `total`:
+
+```rust
+#[hopper::state(disc = 61, version = 1)]
+pub struct Pledge {
+    pub backer: Address,
+    pub total: WireU64,
+}
+
+#[derive(Accounts)]
+pub struct Give<'info> {
+    pub backer: Signer<'info>,
+    #[account(mut, has_one = backer)]
+    pub pledge: StateMut<'info, Pledge>,
+}
+
+#[instruction(0)]
+pub fn pledge(ctx: Ctx<Give>, amount: u64) -> ProgramResult {
+    let pledge = &mut ctx.accounts.pledge;
+    let total = pledge.total.get();
+    pledge.total.set(total + amount);
+    Ok(())
+}
+```
+
+None of that troubles the program. One pledge is a type and the other a function. A generated client is one flat list of names, though, and there the two meet. `PLEDGE_DISC` is the account's discriminator and the instruction's tag. `PLEDGE_TOTAL_SIZE` is the size of the account and the size of its field.
+
+| Client | Generated as it used to be |
+| --- | --- |
+| Rust | `PLEDGE_DISC` and `PLEDGE_TOTAL_SIZE` are each defined twice, and the client does not compile |
+| C | `HOPPER_PLEDGE_DISC` is defined twice. gcc warns and goes on with the second, so the macro a caller checks an account against is 0, the instruction's tag, where the account holds 61 |
+| Go | `PledgeDisc` is declared twice, which Go does not allow |
+| web3.js, Kit, Kotlin, Python | compile |
+
+The Rust, C and Go clients now keep a roll of the names at the top of the file. Each name is asked for by what it belongs to: a layout, a field of a layout, an instruction, an account or a group of an instruction, an event.
+
+- A name only one of them asks for is written as asked.
+- When two ask for one name, the first has it. The later one takes an underscore, and another until the name is nobody's. Layouts ask first, then instructions, then events, each in the manifest's order.
+- A name the client has for itself is never given. Whoever asks for it takes the underscore.
+
+The fundraiser's Rust client now reads:
+
+```rust
+pub const PLEDGE_DISC: u8 = 61;
+pub const PLEDGE_TOTAL_SIZE: usize = 56;
+pub const PLEDGE_TOTAL_OFFSET: usize = 48;
+pub const PLEDGE_TOTAL_SIZE_: usize = 8;
+
+pub const PLEDGE_DISC_: u8 = 0;
+pub const PLEDGE_DISCRIMINATOR: &[u8] = &[0];
+```
+
+The header has `#define HOPPER_PLEDGE_DISC 61u` and `#define HOPPER_PLEDGE_DISC_ 0u`. The Go file has `const PledgeDisc byte = 61` and `const PledgeDisc_ byte = 0`. The names are settled before a line is written, so a use is spelled as its definition is: `decode_pledge` checks the length against `PLEDGE_TOTAL_SIZE`, and the decoder of a layout called `Instruction` returns `Instruction_`.
+
+| Client | The names it has for itself |
+| --- | --- |
+| Rust | The imports `AccountMeta`, `Instruction` and `Pubkey`. Its own `ClientError`, `HOPPER_HEADER_SIZE`, `LAYOUT_ID_OFFSET`, `LAYOUT_ID_LENGTH`, `V1Limits`, `v1_limits`, `read_layout_id`, `set_compute_unit_limit_ix` and `COMPUTE_BUDGET_PROGRAM_ID`. The types and traits of the standard prelude: `Option`, `Result`, `Vec`, `String`, `Box` and the rest |
+| C | `HopperPubkey`, `HopperAccountMeta`, `HopperClientError`, the nine `HOPPER_CLIENT_` results, `HOPPER_HEADER_SIZE`, `HOPPER_LAYOUT_ID_OFFSET`, `HOPPER_LAYOUT_ID_LENGTH` and the header's `hopper_` helpers |
+| Go | `Pubkey`, `AccountMeta`, `Instruction`, `HeaderSize`, `LayoutIDOffset`, `LayoutIDLength`, `LayoutMismatchError`, the six `Err` values and the four packages it imports |
+
+So a layout called `Instruction` is `pub struct Instruction_` in Rust and `type Instruction_ struct` in Go, and every builder still returns the `Instruction` it returned. C puts `Hopper` before each name, so there that layout is `HopperInstruction` and nothing is in its way. The one that meets the header is a layout called `AccountMeta`, which is `HopperAccountMeta_`. A layout called `StakeArgs` beside an instruction `stake` keeps its name, and the instruction's arguments are `StakeArgs_`.
+
+The Rust prelude is kept whole. A layout called `String` compiled as long as no instruction took a string. It is `String_` now whatever else the program declares, so adding a string argument later does not rename a struct a caller already uses.
+
+Three things do not change.
+
+- A program with no two such names gets the clients it got. 28 manifests in the tree were generated before and after, and no file of any client differs.
+- The manifest says `pledge` for the account and for the instruction. A caller working from it writes `named("pledge", key)`. An underscore is a spelling inside one generated file and no part of the interface.
+- A member is not on the roll. A field, a property or a parameter is spelled by the rules of the section above.
+
+Where this is behind.
+
+- The web3.js, Kit, Kotlin and Python clients are not on the roll yet. The fundraiser compiles in all four. A layout named as something the client has for itself still fails there: `PublicKey`, `Header` or `LayoutIdentity` in web3.js and Kotlin, `Instruction`, `Address` or `Rpc` in Kit, and a layout called `DrawArgs` beside an instruction `draw` in all three. A Python module with a layout called `HopperHeader` imports without a word, and the layout has replaced the module's own class.
+- Members are still not told apart. A struct with a `class` and a `class_` is refused by the client's compiler, as the section above says.
+- The Go file was not compiled. Its text was checked: 28 manifests, each with one name chosen to collide in some client, were written to Go before and after. Seven of the files declared a name twice before. None does now, and the 16 lines that changed are the ones with the underscore.
+
+`tests/crowded_names.rs` runs the fundraiser and pins these names in the Rust client, the header and the Go file. Each of the three writers also has a test that reads its own output, lists every name at the top of the file, and fails if one is neither on the roll nor the client's own, or is there twice. A name added to a writer later cannot go round the roll.
+
+Beyond the tree, ten manifests with one collision each were generated as Rust: a field called `total`, a layout named as an instruction and one named as its arguments, and layouts called `Instruction`, `Pubkey`, `AccountMeta`, `ClientError`, `Option`, `Result` and `Vec`. All ten failed to compile before, and all ten pass clippy with `-D warnings` now. The header of four of them compiles under `gcc -std=c11 -pedantic -Wall -Wextra -Wshadow -Wconversion -Werror` and under `g++`. The fundraiser's Rust client was run: it decodes a pledge under `PLEDGE_DISC` and builds the call with tag 0 and the two accounts the program takes. A C program built on its header reads 61 where the old header gave it 0.
 
 ### Events
 
