@@ -32,6 +32,7 @@ mod group;
 mod init_space;
 mod key_argument;
 mod migrate;
+mod names;
 mod observation;
 mod one_of;
 mod outcomes;

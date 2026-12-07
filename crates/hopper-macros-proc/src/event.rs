@@ -97,7 +97,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         .iter()
         .enumerate()
         .map(|(index, f)| match &f.ident {
-            Some(name) => LitStr::new(&name.to_string(), name.span()),
+            Some(name) => LitStr::new(&crate::names::plain(name), name.span()),
             None => LitStr::new(&index.to_string(), ident.span()),
         })
         .collect();

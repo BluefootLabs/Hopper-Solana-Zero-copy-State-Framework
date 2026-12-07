@@ -70,8 +70,8 @@ impl Parse for Outcome {
 
 impl Outcome {
     pub(crate) fn description(&self) -> serde_json::Value {
-        let mut rule = serde_json::json!({"role":self.role.to_string(), "field":self.field.to_string(),
-            "relation":self.relation.to_string(), "argument":self.argument.to_string()});
+        let mut rule = serde_json::json!({"role":crate::names::plain(&self.role), "field":crate::names::plain(&self.field),
+            "relation":self.relation.to_string(), "argument":crate::names::plain(&self.argument)});
         if let Some((namespace, id)) = &self.record {
             rule["record"] =
                 serde_json::json!({"namespace":namespace.to_string(), "id":id.to_string()});
