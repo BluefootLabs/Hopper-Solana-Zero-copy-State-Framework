@@ -212,6 +212,15 @@ name. The static says `LANTERN` and the function says `b"lantern"`, so a
 builder can derive the account. The release binding is of the static. Code
 that computes it in process calls `interface_commitment(&PROGRAM_MANIFEST)`.
 
+A field, an argument or an account named with a word the client's language
+keeps is spelled so the language takes it: `from_` in Python, `long_` in C,
+`` `object` `` in Kotlin, `r#type` in Rust. Those clients did not compile,
+so no working caller is renamed, with one exception. The C header escapes
+C++ keywords and the lowercase macros of common headers as well. A member
+called `class`, `new`, `this`, `delete`, `template` or `interface` compiled
+as C and has an underscore after it now: `accounts.new_`. See
+[A name the client's language keeps](CLIENT_GENERATION.md#a-name-the-clients-language-keeps).
+
 ## Runtime behavior
 
 Runtime hashes share the native boundary and its 20,000-slice ABI limit. This is

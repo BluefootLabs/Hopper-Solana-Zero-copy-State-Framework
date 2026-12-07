@@ -37,6 +37,7 @@ extern crate alloc;
 
 use alloc::format;
 use alloc::string::String;
+use alloc::vec::Vec;
 use core::fmt;
 
 use crate::{
@@ -495,7 +496,7 @@ fn write_layout_const_and_decoder(
         writeln!(
             f,
             "    pub {}: {},",
-            snake_case(field.name),
+            member(field.name),
             rust_field_type(field.value_type(), field.size as usize)
         )?;
     }
@@ -605,8 +606,9 @@ fn write_layout_const_and_decoder(
         upper
     )?;
     writeln!(f, "    }}")?;
-    for field in layout.fields.iter() {
-        writeln!(f, "    let {} = {{", snake_case(field.name))?;
+    let bound = locals(layout.fields.iter().map(|field| field.name));
+    for (field, local) in layout.fields.iter().zip(&bound) {
+        writeln!(f, "    let {local} = {{")?;
         write_field_decode(
             f,
             field.value_type(),
@@ -616,8 +618,8 @@ fn write_layout_const_and_decoder(
         writeln!(f, "    }};")?;
     }
     writeln!(f, "    Ok({} {{", pascal)?;
-    for field in layout.fields.iter() {
-        writeln!(f, "        {},", snake_case(field.name))?;
+    for (field, local) in layout.fields.iter().zip(&bound) {
+        writeln!(f, "        {},", literal_field(field.name, local))?;
     }
     writeln!(f, "    }})")?;
     writeln!(f, "}}")?;
@@ -808,7 +810,7 @@ fn signs_expr(
     let ty = variant_enum_name(parts);
     let mut out = String::new();
     if optional {
-        out.push_str(&format!("{owner}.{} != *program_id && ", snake_case(name)));
+        out.push_str(&format!("{owner}.{} != *program_id && ", member(name)));
     }
     out.push_str(&format!("matches!({owner}.{}_as, ", snake_case(name)));
     for (i, variant) in asked.iter().filter(|variant| variant.signer).enumerate() {
@@ -918,7 +920,7 @@ fn write_instruction_builder(
             writeln!(
                 f,
                 "    pub {}: {},",
-                snake_case(arg.name),
+                member(arg.name),
                 match arg.encoding {
                     ArgEncoding::Fixed => match crate::clientgen::option_value_type(arg) {
                         Some(value) =>
@@ -962,7 +964,7 @@ fn write_instruction_builder(
             if crate::clientgen::group_account_fixed(group, account).is_some() {
                 continue;
             }
-            writeln!(f, "    pub {}: Pubkey,", snake_case(account.name))?;
+            writeln!(f, "    pub {}: Pubkey,", member(account.name))?;
             write_variant_field(
                 f,
                 account.name,
@@ -1003,7 +1005,7 @@ fn write_instruction_builder(
         if crate::clientgen::account_is_placed(prog, ix, acc) {
             continue;
         }
-        writeln!(f, "    pub {}: Pubkey,", snake_case(acc.name))?;
+        writeln!(f, "    pub {}: Pubkey,", member(acc.name))?;
         write_variant_field(
             f,
             acc.name,
@@ -1013,7 +1015,7 @@ fn write_instruction_builder(
     }
     for group in groups {
         let keys = group_keys_name(prog, ix, group);
-        let field = snake_case(group.name);
+        let field = member(group.name);
         if group.min == group.max {
             writeln!(f, "    /// The program takes exactly {}.", group.max)?;
             writeln!(f, "    pub {field}: [{keys}; {}],", group.max)?;
@@ -1072,12 +1074,11 @@ fn write_instruction_builder(
         }
     )?;
     for group in groups.iter().filter(|group| group.min != group.max) {
-        let field = snake_case(group.name);
         write_count_check(
             f,
             &snake,
-            &field,
-            &format!("accounts.{field}.len()"),
+            &snake_case(group.name),
+            &format!("accounts.{}.len()", member(group.name)),
             group.min,
             group.max,
         )?;
@@ -1102,20 +1103,19 @@ fn write_instruction_builder(
             if dynamic { "?" } else { "" }
         )?;
     }
+    // What the builder calls each account it places. One named as the
+    // builder names its own (`data`, `args`) is set apart from it.
+    let placed = locals(ix.accounts.iter().map(|acc| acc.name));
     // An address the program fixes, before the derived ones: it can be a
     // seed of one of them.
-    for acc in ix.accounts.iter() {
+    for (acc, local) in ix.accounts.iter().zip(&placed) {
         // The program itself, which the caller already passes.
         if crate::clientgen::account_is_program(prog, ix, acc) {
-            writeln!(f, "    let {} = *program_id;", snake_case(acc.name))?;
+            writeln!(f, "    let {local} = *program_id;")?;
         }
         if let Some(address) = crate::clientgen::account_fixed_address(acc) {
             writeln!(f, "    // {address}")?;
-            write!(
-                f,
-                "    let {} = Pubkey::new_from_array([",
-                snake_case(acc.name)
-            )?;
+            write!(f, "    let {local} = Pubkey::new_from_array([")?;
             for (n, byte) in address.0.iter().enumerate() {
                 if n > 0 {
                     write!(f, ", ")?;
@@ -1127,15 +1127,11 @@ fn write_instruction_builder(
     }
     // Resolve program-derived addresses from their on-chain seeds, so the
     // caller passes only the accounts it actually owns.
-    for acc in ix.accounts.iter() {
+    for (acc, local) in ix.accounts.iter().zip(&placed) {
         if !crate::clientgen::account_is_derived(ix, acc) {
             continue;
         }
-        writeln!(
-            f,
-            "    let ({}, _) = Pubkey::find_program_address(",
-            snake_case(acc.name)
-        )?;
+        writeln!(f, "    let ({local}, _) = Pubkey::find_program_address(")?;
         write!(f, "        &[")?;
         for (i, seed) in acc.seeds.iter().enumerate() {
             if i > 0 {
@@ -1164,13 +1160,12 @@ fn write_instruction_builder(
                     write!(f, "][..]")?;
                 }
                 crate::SeedPart::Account(name) => {
-                    let refs_pda = ix.accounts.iter().any(|a| {
+                    let refs_pda = ix.accounts.iter().zip(&placed).find(|(a, _)| {
                         a.name == name && crate::clientgen::account_is_placed(prog, ix, a)
                     });
-                    if refs_pda {
-                        write!(f, "{}.as_ref()", snake_case(name))?;
-                    } else {
-                        write!(f, "accounts.{}.as_ref()", snake_case(name))?;
+                    match refs_pda {
+                        Some((_, local)) => write!(f, "{local}.as_ref()")?,
+                        None => write!(f, "accounts.{}.as_ref()", member(name))?,
                     }
                 }
                 crate::SeedPart::Arg(_) => {
@@ -1179,7 +1174,7 @@ fn write_instruction_builder(
                         write!(
                             f,
                             "&args.{}.to_{}_bytes()[..]",
-                            snake_case(integer.arg.name),
+                            member(integer.arg.name),
                             if integer.big_endian { "be" } else { "le" }
                         )?;
                     }
@@ -1201,7 +1196,7 @@ fn write_instruction_builder(
             "mut "
         }
     )?;
-    for (idx, acc) in ix.accounts.iter().enumerate() {
+    for (idx, (acc, local)) in ix.accounts.iter().zip(&placed).enumerate() {
         let signer_bool = signs_expr(
             "accounts",
             acc.name,
@@ -1213,9 +1208,9 @@ fn write_instruction_builder(
         // A derived account and one at a fixed address use the builder's
         // local; provided accounts come from the `accounts` struct.
         let pubkey_expr = if crate::clientgen::account_is_placed(prog, ix, acc) {
-            snake_case(acc.name)
+            local.clone()
         } else {
-            format!("accounts.{}", snake_case(acc.name))
+            format!("accounts.{}", member(acc.name))
         };
         // `effective_writable` passes through unless the
         // instruction is `mutation_complete` (strict_writes + declared
@@ -1267,7 +1262,7 @@ fn write_instruction_builder(
         writeln!(
             f,
             "    for group in accounts.{}.iter() {{",
-            snake_case(group.name)
+            member(group.name)
         )?;
         for account in group.accounts {
             writeln!(
@@ -1280,7 +1275,7 @@ fn write_instruction_builder(
                 },
                 match crate::clientgen::group_account_fixed(group, account) {
                     Some(_) => fixed_name(account),
-                    None => format!("group.{}", snake_case(account.name)),
+                    None => format!("group.{}", member(account.name)),
                 },
                 signs_expr(
                     "group",
@@ -1476,15 +1471,16 @@ fn write_instruction_data_codec(
         writeln!(f, "    }}")?;
         write_prefix_check(f, &upper)?;
         let mut offset = ix.discriminator.len();
-        for arg in ix.args.iter() {
-            writeln!(f, "    let {} = {{", snake_case(arg.name))?;
+        let bound = locals(ix.args.iter().map(|arg| arg.name));
+        for (arg, local) in ix.args.iter().zip(&bound) {
+            writeln!(f, "    let {local} = {{")?;
             write_fixed_arg_decode(f, arg, offset)?;
             writeln!(f, "    }};")?;
             offset += arg.size as usize;
         }
         writeln!(f, "    Ok({}Args {{", pascal)?;
-        for arg in ix.args.iter() {
-            writeln!(f, "        {},", snake_case(arg.name))?;
+        for (arg, local) in ix.args.iter().zip(&bound) {
+            writeln!(f, "        {},", literal_field(arg.name, local))?;
         }
         writeln!(f, "    }})")?;
         writeln!(f, "}}")?;
@@ -1590,13 +1586,13 @@ fn write_dynamic_instruction_data_codec(
                 max_len
             }
         };
-        let name = snake_case(arg.name);
+        let name = member(arg.name);
         writeln!(f, "    if args.{name}.len() > {max} {{ return Err(ClientError::InvalidInstructionData); }}")?;
     }
     writeln!(f, "    let mut data = Vec::new();")?;
     writeln!(f, "    data.extend_from_slice({upper}_DISCRIMINATOR);")?;
     for arg in ix.args {
-        let name = snake_case(arg.name);
+        let name = member(arg.name);
         match arg.encoding {
             ArgEncoding::Fixed => write_fixed_arg_encode(f, arg)?,
             ArgEncoding::BoundedVec { element_size, .. } => {
@@ -1655,9 +1651,9 @@ fn write_dynamic_instruction_data_codec(
     writeln!(f, "    let mut offset = {upper}_DISCRIMINATOR.len();")?;
     writeln!(f, "    if data.len() < offset {{ return Err(ClientError::BufferTooSmall {{ need: offset, got: data.len() }}); }}")?;
     write_prefix_check(f, &upper)?;
-    for arg in ix.args {
-        let name = snake_case(arg.name);
-        writeln!(f, "    let {name} = {{")?;
+    let bound = locals(ix.args.iter().map(|arg| arg.name));
+    for (arg, local) in ix.args.iter().zip(&bound) {
+        writeln!(f, "    let {local} = {{")?;
         match arg.encoding {
             ArgEncoding::Fixed => {
                 writeln!(f, "        let end = offset.checked_add({}).ok_or(ClientError::InvalidInstructionData)?;", arg.size)?;
@@ -1732,8 +1728,8 @@ fn write_dynamic_instruction_data_codec(
         "    if offset != data.len() {{ return Err(ClientError::InvalidInstructionData); }}"
     )?;
     writeln!(f, "    Ok({pascal}Args {{")?;
-    for arg in ix.args {
-        writeln!(f, "        {},", snake_case(arg.name))?;
+    for (arg, local) in ix.args.iter().zip(&bound) {
+        writeln!(f, "        {},", literal_field(arg.name, local))?;
     }
     writeln!(f, "    }})\n}}\n")
 }
@@ -1789,7 +1785,7 @@ fn write_fixed_arg_decode(
 /// A fixed-size argument. An optional one is `Option<T>`: one tag byte, then
 /// the value's bytes, which are zero when it is absent.
 fn write_fixed_arg_encode(f: &mut fmt::Formatter<'_>, arg: &crate::ArgDescriptor) -> fmt::Result {
-    let name = snake_case(arg.name);
+    let name = member(arg.name);
     let Some(value) = crate::clientgen::option_value_type(arg) else {
         return write_arg_encode(f, arg.value_type(), &name);
     };
@@ -1862,7 +1858,7 @@ fn write_event_decoder(f: &mut fmt::Formatter<'_>, event: &EventDescriptor) -> f
         writeln!(
             f,
             "    pub {}: {},",
-            snake_case(field.name),
+            member(field.name),
             rust_field_type(field.value_type(), field.size as usize)
         )?;
     }
@@ -1892,8 +1888,9 @@ fn write_event_decoder(f: &mut fmt::Formatter<'_>, event: &EventDescriptor) -> f
         upper
     )?;
     writeln!(f, "    }}")?;
-    for field in event.fields.iter() {
-        writeln!(f, "    let {} = {{", snake_case(field.name))?;
+    let bound = locals(event.fields.iter().map(|field| field.name));
+    for (field, local) in event.fields.iter().zip(&bound) {
+        writeln!(f, "    let {local} = {{")?;
         write_field_decode(
             f,
             field.value_type(),
@@ -1903,8 +1900,8 @@ fn write_event_decoder(f: &mut fmt::Formatter<'_>, event: &EventDescriptor) -> f
         writeln!(f, "    }};")?;
     }
     writeln!(f, "    Ok({}Event {{", pascal)?;
-    for field in event.fields.iter() {
-        writeln!(f, "        {},", snake_case(field.name))?;
+    for (field, local) in event.fields.iter().zip(&bound) {
+        writeln!(f, "        {},", literal_field(field.name, local))?;
     }
     writeln!(f, "    }})")?;
     writeln!(f, "}}")?;
@@ -1956,6 +1953,35 @@ fn pascal_case(s: &str) -> String {
         }
     }
     out
+}
+
+/// A program's name as a member of the generated client: a field of a
+/// struct, and the same field behind a dot. A word Rust reserves is
+/// written raw (`r#type`).
+fn member(name: &str) -> String {
+    crate::reserved::rust_member(&snake_case(name))
+}
+
+/// What a generated function calls the local it binds for each of `names`,
+/// in their order. One named as the function names its own (`data`,
+/// `offset`) is set apart from it and from the others.
+fn locals<'a>(names: impl Iterator<Item = &'a str>) -> Vec<String> {
+    let snakes: Vec<String> = names.map(snake_case).collect();
+    snakes
+        .iter()
+        .map(|name| crate::reserved::rust_local(name, &snakes))
+        .collect()
+}
+
+/// A struct literal's line for the member `name` and the local bound for
+/// it: the one word when the two are spelled alike.
+fn literal_field(name: &str, local: &str) -> String {
+    let member = member(name);
+    if member == local {
+        member
+    } else {
+        format!("{member}: {local}")
+    }
 }
 
 fn snake_case(s: &str) -> String {

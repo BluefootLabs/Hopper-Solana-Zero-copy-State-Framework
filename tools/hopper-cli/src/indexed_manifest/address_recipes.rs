@@ -554,15 +554,29 @@ pub(super) fn kit_typescript(
             ).unwrap();
             writeln!(out, "  return resolved as unknown as {id}Accounts;\n}}").unwrap();
         } else {
-            let names = groups
+            // Each is bound to a local of its own name, unless the name
+            // is a word the language keeps or one this function uses.
+            let members = groups.iter().chain(&variants).collect::<Vec<_>>();
+            let locals = hopper_schema::clientgen::typescript_locals(
+                members.iter().map(|member| member.as_str()),
+            );
+            let bind = |member: &String, local: &String| {
+                if member == local {
+                    member.clone()
+                } else {
+                    format!("{member}: {local}")
+                }
+            };
+            let names = members
                 .iter()
-                .chain(&variants)
-                .map(String::as_str)
+                .zip(&locals)
+                .map(|(member, local)| bind(member, local))
                 .collect::<Vec<_>>()
                 .join(", ");
             let copies = groups
                 .iter()
-                .map(|name| format!("{name}: {name}.map(group => ({{...group}}))"))
+                .zip(&locals)
+                .map(|(name, local)| format!("{name}: {local}.map(group => ({{...group}}))"))
                 .collect::<Vec<_>>()
                 .join(", ");
             writeln!(out, "  const {{{names}, ...own}} = accounts;").unwrap();
@@ -574,9 +588,9 @@ pub(super) fn kit_typescript(
                 writeln!(out, "  const groups = {{{copies}}};").unwrap();
                 back.push_str(", ...groups");
             }
-            for name in &variants {
+            for (name, local) in variants.iter().zip(&locals[groups.len()..]) {
                 back.push_str(", ");
-                back.push_str(name);
+                back.push_str(&bind(name, local));
             }
             writeln!(
                 out,

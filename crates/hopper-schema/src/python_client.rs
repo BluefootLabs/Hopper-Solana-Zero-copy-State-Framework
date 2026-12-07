@@ -35,6 +35,7 @@ extern crate alloc;
 use alloc::{
     format,
     string::{String, ToString},
+    vec::Vec,
 };
 
 use crate::{
@@ -91,6 +92,38 @@ fn read_expr(canonical: &str, size: u16, offset: usize) -> String {
             offset
         ),
     }
+}
+
+/// `name` in the case the client writes it.
+fn snake(name: &str) -> String {
+    format!(
+        "{}",
+        crate::clientgen::Rendered(|f: &mut fmt::Formatter<'_>| write_snake(f, name))
+    )
+}
+
+/// A program's name as a field of a generated dataclass. A keyword gets
+/// an underscore after it (`from_`), and so does `decode`, which the
+/// dataclass defines.
+fn field(name: &str) -> String {
+    crate::reserved::python_field(&snake(name))
+}
+
+/// A program's name as a parameter of a generated builder, which a caller
+/// may pass by name.
+fn parameter(name: &str) -> String {
+    crate::reserved::python_parameter(&snake(name))
+}
+
+/// What a generated `decode` calls the local it binds for each of
+/// `names`, in their order. One named as `decode` names its own (`buf`,
+/// `struct`, `len`) is set apart from it and from the others.
+fn locals<'a>(names: impl Iterator<Item = &'a str>) -> Vec<String> {
+    let snakes: Vec<String> = names.map(snake).collect();
+    snakes
+        .iter()
+        .map(|name| crate::reserved::python_local(name, &snakes))
+        .collect()
 }
 
 fn write_snake(f: &mut fmt::Formatter<'_>, name: &str) -> fmt::Result {
@@ -210,9 +243,7 @@ fn fmt_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest) -> fmt::Resul
 
     // Typed fields (dataclass attributes)
     for fd in layout.fields {
-        write!(f, "    ")?;
-        write_snake(f, fd.name)?;
-        writeln!(f, ": {}", py_type(fd.value_type()))?;
+        writeln!(f, "    {}: {}", field(fd.name), py_type(fd.value_type()))?;
     }
 
     writeln!(f)?;
@@ -243,24 +274,21 @@ fn fmt_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest) -> fmt::Resul
         writeln!(f, "            raise ValueError(f\"layout_id mismatch: expected {{cls.LAYOUT_ID.hex()}}, got {{actual_id.hex()}}\")")?;
     }
 
-    for fd in layout.fields {
-        write!(f, "        ")?;
-        write_snake(f, fd.name)?;
+    let bound = locals(layout.fields.iter().map(|fd| fd.name));
+    for (fd, local) in layout.fields.iter().zip(&bound) {
         writeln!(
             f,
-            " = {}",
+            "        {local} = {}",
             read_expr(fd.value_type(), fd.size, fd.offset as usize)
         )?;
     }
 
     write!(f, "        return cls(")?;
-    for (i, fd) in layout.fields.iter().enumerate() {
+    for (i, (fd, local)) in layout.fields.iter().zip(&bound).enumerate() {
         if i > 0 {
             write!(f, ", ")?;
         }
-        write_snake(f, fd.name)?;
-        write!(f, "=")?;
-        write_snake(f, fd.name)?;
+        write!(f, "{}={local}", field(fd.name))?;
     }
     writeln!(f, ")")?;
 
@@ -480,7 +508,7 @@ fn fmt_instruction(
         if i > 0 {
             write!(f, ", ")?;
         }
-        write_snake(f, a.name)?;
+        write!(f, "{}", parameter(a.name))?;
         let optional = crate::clientgen::option_value_type(a);
         let ty = match a.encoding {
             // A list of numbers or booleans when the manifest spells the
@@ -513,8 +541,7 @@ fn fmt_instruction(
     )?;
     write!(f, "    _hopper_args = (")?;
     for arg in ix.args {
-        write_snake(f, arg.name)?;
-        write!(f, ", ")?;
+        write!(f, "{}, ", parameter(arg.name))?;
     }
     writeln!(f, ")")?;
     writeln!(f, "    import builtins as _hopper_builtins")?;
@@ -794,9 +821,7 @@ fn fmt_event(f: &mut fmt::Formatter<'_>, e: &EventDescriptor) -> fmt::Result {
     writeln!(f, "    TAG: ClassVar[int] = {}", e.tag)?;
     writeln!(f, "    DATA_LEN: ClassVar[int] = {}", event_data_len(e))?;
     for fd in e.fields {
-        write!(f, "    ")?;
-        write_snake(f, fd.name)?;
-        writeln!(f, ": {}", py_type(fd.value_type()))?;
+        writeln!(f, "    {}: {}", field(fd.name), py_type(fd.value_type()))?;
     }
 
     writeln!(f)?;
@@ -811,20 +836,21 @@ fn fmt_event(f: &mut fmt::Formatter<'_>, e: &EventDescriptor) -> fmt::Result {
     )?;
     writeln!(f, "        if buf[0] != cls.TAG:")?;
     writeln!(f, "            raise ValueError(\"event tag mismatch\")")?;
-    for fd in e.fields {
+    let bound = locals(e.fields.iter().map(|fd| fd.name));
+    for (fd, local) in e.fields.iter().zip(&bound) {
         let offset = fd.offset as usize + 1;
-        write!(f, "        ")?;
-        write_snake(f, fd.name)?;
-        writeln!(f, " = {}", read_expr(fd.value_type(), fd.size, offset))?;
+        writeln!(
+            f,
+            "        {local} = {}",
+            read_expr(fd.value_type(), fd.size, offset)
+        )?;
     }
     write!(f, "        return cls(")?;
-    for (i, fd) in e.fields.iter().enumerate() {
+    for (i, (fd, local)) in e.fields.iter().zip(&bound).enumerate() {
         if i > 0 {
             write!(f, ", ")?;
         }
-        write_snake(f, fd.name)?;
-        write!(f, "=")?;
-        write_snake(f, fd.name)?;
+        write!(f, "{}={local}", field(fd.name))?;
     }
     writeln!(f, ")")?;
     Ok(())
