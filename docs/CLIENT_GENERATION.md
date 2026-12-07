@@ -8,7 +8,7 @@ In the 0.6 source workspace, the generated TypeScript client can derive a wallet
 
 The optional `hopper.address-recipes.v1` manifest section describes canonical PDAs using constant bytes, public keys, account roles and primitive integer arguments with explicit width and byte order. A PDA can belong to the executing program’s address space, a constant program ID, or a program ID supplied by an account role. The helper resolves dependencies before building the instruction. A recipe is written whatever the bump form: `bump`, `seeds = [..]` with no bump on a typed account, or `bump = <expr>`. It gives the canonical address, which is where `init` puts an account. A program that keeps an account at another bump takes it as an account the caller passes. Seed expressions the compiler cannot read use the base builder's account contract. Cycles or dependencies on optional roles retain the explicit builder. Supplying every named PDA preserves the original explicit builder. If an address is omitted, Hopper derives it from the available keys. An explicit remaining-account list, including an empty list, takes precedence over automatic record pages. The manifest extension guides clients outside the program’s interface commitment.
 
-A seed that is a constant of the program reaches every client as its bytes. Take `pub const BEACON: &[u8] = b"beacon";` and `seeds = [BEACON, keeper]`. A manifest carries a seed as it is written, and `BEACON` says nothing about its value, so every client left that account for the caller to pass. The recipe now names the constant by its place, and the manifest export, which runs the program's own code on the build host, writes the bytes in. The TypeScript and Kit builders derive the address from the recipe. For Kotlin, Rust, the seed plans of Python, Go and C, and the Solana IDL projection, the CLI writes the bytes into the seed text those generators read: a literal when the bytes are plain text, `0x` and hexadecimal otherwise.
+A seed that is a constant of the program reaches every client as its bytes. Take `pub const BEACON: &[u8] = b"beacon";` and `seeds = [BEACON, keeper]`. A manifest carries a seed as it is written, and `BEACON` says nothing about its value, so every client left that account for the caller to pass. The recipe now names the constant by its place, and the manifest export, which runs the program's own code on the build host, writes the bytes in. The TypeScript and Kit builders derive the address from the recipe. For Kotlin, Rust, Python, the seed plans of Go and C, and the Solana IDL projection, the CLI writes the bytes into the seed text those generators read: a literal when the bytes are plain text, `0x` and hexadecimal otherwise.
 
 ```rust
 pub const BEACON: &[u8] = b"beacon";
@@ -65,7 +65,7 @@ val leaf = PublicKey.findProgramAddress(
 ).publicKey
 ```
 
-Python, Go and C carry no derivation. They print the plan beside the builder, and it now says which argument, what integer and which end comes first: `PDA leaf: literal "leaf", account authority, arg shelf as u16 little-endian, arg serial as u64 big-endian`. The TypeScript SDK and the Kit client derived these from the address recipe already. The builder in `instructions.ts` still takes the address.
+Python derives it in `account_metas`, from the same seeds in the account's row. [Python Generation](#python-generation) has the call. Go and C carry no derivation. They print the plan beside the builder, and it says which argument, what integer and which end comes first: `PDA leaf: literal "leaf", account authority, arg shelf as u16 little-endian, arg serial as u64 big-endian`. The TypeScript SDK and the Kit client derived these from the address recipe already. The builder in `instructions.ts` still takes the address.
 
 What a client needs to do this:
 
@@ -702,7 +702,7 @@ const emit = createEmitReceiptInstruction({ authority, vault }, programId);
 | Rust | derived by the builder | written |
 | `hopper_sdk` builder | derived | written |
 | `hopper manager invoke` | derived | written |
-| Python | asked for | written by `account_metas`, given `program_id` |
+| Python | derived by `account_metas`, given `program_id` | written by `account_metas`, given `program_id` |
 | C | asked for | written by the metas function, given `program_id` |
 | Go | asked for | asked for |
 
@@ -827,9 +827,9 @@ pub struct DrawAccounts {
 }
 ```
 
-Kotlin has `val foil: Boolean = true`, so a call that says nothing passes it. C and Python derive nothing, and the counterfoil is a pointer and a name there like the other two.
+Kotlin has `val foil: Boolean = true`, so a call that says nothing passes it. Python derives the counterfoil when the mapping says `"foil": True`, and leaves it out when the name is missing or `None`. C derives nothing, and the counterfoil is a pointer there like the other two.
 
-The tally's seed is the steward. With no steward the program reads its own address in that slot, and so does the builder: `accounts.steward.as_ref().unwrap_or(program_id)` in Rust, `accounts.steward ?: programId` in Kotlin.
+The tally's seed is the steward. With no steward the program reads its own address in that slot, and so does the builder: `accounts.steward.as_ref().unwrap_or(program_id)` in Rust, `accounts.steward ?: programId` in Kotlin. Python's `account_metas` seeds the tally with the `program_id` it was given.
 
 Before this, the Rust, Kotlin, C and Python clients took an address for the steward and wrote it as a signer whatever it was. Passing the program id by hand gave a transaction the program would have to sign. The table went out writable the same way, and the Rust and Kotlin builders always passed the counterfoil.
 
@@ -1147,9 +1147,9 @@ builder. A builder whose instruction takes account groups also has
 row, in base58, and [the program's own account](#the-programs-own-account)
 has `"program": True`. A
 [choice that decides who signs](#a-choice-that-decides-who-signs) has
-`"variants"`, each variant's name with whether it signs. A module with any
-of the five has
-`account_metas(builder, accounts, remaining_accounts=(), program_id=None)`.
+`"variants"`, each variant's name with whether it signs. An account the
+program derives has `"seeds"`. A module with any of the six has
+`account_metas(builder, accounts, remaining_accounts=(), program_id=None, args=None)`.
 It returns
 `(address, signer, writable)` for every account of a call in the order the
 program takes them, and raises `ValueError` for a count the program would
@@ -1182,6 +1182,67 @@ raises `ValueError`.
 Pass an account whose row has `"variants"` as `(variant, address)`:
 `{"approval": ("Warden", warden)}`. The variant decides its signer flag. A
 bare address, or a name the row does not have, raises `ValueError`.
+
+A row with `"seeds"` is an account at an address the program derives.
+The seeds are the ones the Rust and Kotlin builders derive from: literal
+bytes, accounts of the instruction and integer arguments.
+
+```python
+build_draw.ACCOUNT_ORDER = (
+    ("keeper", {"writable": False, "signer": True, "layout": ""}),
+    ("drum", {"writable": True, "signer": False, "layout": "Drum"}),
+    ..
+    ("foil", {.., "optional": True, "seeds": (("bytes", b"foil"), ("account", "drum"), ("arg", "ticket", 4, "little", False),)}),
+    ("tally", {.., "seeds": (("bytes", b"tally"), ("account", "steward"),)}),
+)
+```
+
+Leave such an account out of `accounts` and `account_metas` derives it.
+That takes `program_id`, and `args` when a seed is an argument. `args`
+maps each argument to its value by the name the builder takes it by, so
+one mapping serves both calls:
+
+```python
+args = {"ticket": 317}
+data = build_draw(**args)
+metas = account_metas(
+    build_draw,
+    {"keeper": keeper, "drum": drum, "foil": True},
+    program_id=program_id,
+    args=args,
+)
+```
+
+The tally is left out, so it is derived. The counterfoil may also be left
+out of the call, and a missing name already means that, so it is derived
+when the mapping says `True`. An address you pass is used as it is. A
+derived address comes back as 32 bytes. A seed that names an account left
+out of the call is the program's own address, which is what the program
+reads in that slot.
+
+The module does the search with `hashlib` and integers and nothing else:
+SHA-256 over the seeds, a bump, the program and a marker, from bump 255
+down, until the hash is not a point of the ed25519 curve. Two functions
+give it to a caller directly. `find_program_address(seeds, program_id)`
+is the search for any seeds. `find_account(builder, name, accounts,
+program_id, args)` is one account's address and bump without the rest of
+the call, for a program that takes the bump as an argument. `program_id`
+is 32 bytes or base58 text in both.
+
+[`scripts/check-python-derivation.py`](../scripts/check-python-derivation.py)
+holds a generated module to a table the Solana SDK wrote with
+`Pubkey::find_program_address` and `Pubkey::is_on_curve`: 152 addresses
+with none to fifteen seeds and bumps down to 246, and 500 byte strings
+with whether each is a point of the curve, the ends of the field among
+them. `cargo test -p hopper-runtime` holds the SDK and Hopper's Rust search
+to the same table. The tombola's accounts came out the same as the Rust
+client's for each of the eight ways its three optional accounts are passed
+or left out.
+
+```text
+python scripts/check-python-derivation.py client.py
+client.py: 152 addresses and 500 curve tests match the table; 2 derived accounts in 1 instruction
+```
 
 ## Go Generation
 

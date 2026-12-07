@@ -320,6 +320,20 @@ fn every_client_lets_a_caller_leave_one_out() {
         &python,
         "        if flags.get(\"optional\") and accounts.get(name) is None:\n",
     );
+    // It derives what the Rust and Kotlin builders derive, from the seeds
+    // in the row: the counterfoil when asked, the tally when left out.
+    has(
+        &python,
+        "    (\"foil\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"optional\": True, \
+         \"seeds\": ((\"bytes\", b\"foil\"), (\"account\", \"drum\"), (\"arg\", \"ticket\", 4, \
+         \"little\", False),)}),\n",
+    );
+    has(
+        &python,
+        "    (\"tally\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"seeds\": \
+         ((\"bytes\", b\"tally\"), (\"account\", \"steward\"),)}),\n",
+    );
+    has(&python, "def find_program_address(seeds, program_id):\n");
 
     // Kotlin: nullable, and a flag that says yes unless told otherwise.
     let kotlin = KtClientGen(manifest).to_string();

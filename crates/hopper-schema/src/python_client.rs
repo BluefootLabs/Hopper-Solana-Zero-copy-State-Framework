@@ -327,6 +327,10 @@ impl<'a> fmt::Display for PyInstructions<'a> {
         )?;
         writeln!(f, "import struct")?;
         writeln!(f, "import builtins as _hopper_builtins")?;
+        let lays_out = lays_out_accounts(self.0);
+        if lays_out {
+            writeln!(f, "import hashlib as _hopper_hashlib")?;
+        }
         writeln!(f)?;
         for ix in self.0.instructions {
             fmt_instruction(f, self.0, ix)?;
@@ -335,23 +339,10 @@ impl<'a> fmt::Display for PyInstructions<'a> {
         // The order of an instruction's accounts is a table until it takes
         // accounts after its own. From there it depends on what is passed,
         // so the module that has such an instruction can lay them out. So
-        // can one with an account at a fixed address, or one that may be
-        // left out: the function is what fills it in.
-        if self.0.instructions.iter().any(|ix| {
-            ix.remaining_accounts.is_some()
-                || ix
-                    .accounts
-                    .iter()
-                    .any(|account| crate::clientgen::account_fixed(self.0, ix, account).is_some())
-                || ix.accounts.iter().any(|account| {
-                    !crate::clientgen::account_asked_variants(self.0, ix, account).is_empty()
-                })
-                || ix
-                    .accounts
-                    .iter()
-                    .any(|account| crate::clientgen::account_is_optional(self.0, ix, account))
-        }) {
-            for line in ACCOUNT_METAS {
+        // can one with an account at a fixed address, one that may be left
+        // out, or one the program derives: the function is what fills it in.
+        if lays_out {
+            for line in DERIVATION.iter().chain(ACCOUNT_METAS) {
                 writeln!(f, "{line}")?;
             }
         }
@@ -381,6 +372,210 @@ fn write_variants(f: &mut fmt::Formatter<'_>, asked: &[crate::ChoiceVariant]) ->
     write!(f, "}}")
 }
 
+/// Whether the module lays an instruction's accounts out: one of its
+/// instructions takes accounts after its own, or has an account at a fixed
+/// address, one of several types, one that may be left out, or one the
+/// program derives.
+fn lays_out_accounts(prog: &ProgramManifest) -> bool {
+    prog.instructions.iter().any(|ix| {
+        ix.remaining_accounts.is_some()
+            || ix.accounts.iter().any(|account| {
+                crate::clientgen::account_fixed(prog, ix, account).is_some()
+                    || !crate::clientgen::account_asked_variants(prog, ix, account).is_empty()
+                    || crate::clientgen::account_is_optional(prog, ix, account)
+                    || crate::clientgen::account_is_derived(ix, account)
+            })
+    })
+}
+
+/// `, "seeds": (("bytes", b"foil"), ("account", "drum"), ("arg", "ticket",
+/// 4, "little", False),)` in the row of an account the Rust and Kotlin
+/// builders derive ([`crate::clientgen::account_is_derived`]). An argument
+/// is the name its builder takes it by, its width in bytes, which end
+/// comes first and whether it is signed.
+fn write_row_seeds(
+    f: &mut fmt::Formatter<'_>,
+    ix: &InstructionDescriptor,
+    account: &crate::AccountEntry,
+) -> fmt::Result {
+    write!(f, ", \"seeds\": (")?;
+    for (n, seed) in account.seeds.iter().enumerate() {
+        if n > 0 {
+            write!(f, ", ")?;
+        }
+        match crate::classify_seed(seed) {
+            crate::SeedPart::Literal(text) => {
+                // Python takes only ASCII between the quotes of a byte
+                // string. `account_is_derived` has refused a backslash.
+                if text
+                    .bytes()
+                    .all(|byte| (0x20..0x7f).contains(&byte) && byte != b'"')
+                {
+                    write!(f, "(\"bytes\", b\"{text}\")")?;
+                } else {
+                    write!(f, "(\"bytes\", _hopper_builtins.bytes.fromhex(\"")?;
+                    for byte in text.bytes() {
+                        write!(f, "{byte:02x}")?;
+                    }
+                    write!(f, "\"))")?;
+                }
+            }
+            crate::SeedPart::Bytes(digits) => {
+                write!(f, "(\"bytes\", _hopper_builtins.bytes.fromhex(\"")?;
+                for byte in crate::seed_hex_bytes(digits) {
+                    write!(f, "{byte:02x}")?;
+                }
+                write!(f, "\"))")?;
+            }
+            crate::SeedPart::Account(name) => write!(f, "(\"account\", \"{name}\")")?,
+            crate::SeedPart::Arg(_) => {
+                // `account_is_derived` admits an argument only as an
+                // integer of a known width.
+                if let Some(integer) = crate::clientgen::integer_seed(ix, seed) {
+                    write!(
+                        f,
+                        "(\"arg\", \"{}\", {}, \"{}\", {})",
+                        parameter(integer.arg.name),
+                        integer.width,
+                        if integer.big_endian { "big" } else { "little" },
+                        if integer.kind.starts_with('i') {
+                            "True"
+                        } else {
+                            "False"
+                        }
+                    )?;
+                }
+            }
+            // `account_is_derived` admits none.
+            crate::SeedPart::Unknown(_) => {}
+        }
+    }
+    // The comma makes one seed a tuple of one.
+    write!(f, ",)")
+}
+
+/// `find_program_address` and `find_account`: the address a program
+/// derives, found the way the runtime finds it, with nothing but the
+/// standard library. An address is the hash of the seeds, a bump, the
+/// program and a marker, for the highest bump whose hash is not a point of
+/// the ed25519 curve.
+const DERIVATION: &[&str] = &[
+    "",
+    "_HOPPER_P = 2**255 - 19",
+    "_HOPPER_D = -121665 * _hopper_builtins.pow(121666, _HOPPER_P - 2, _HOPPER_P) % _HOPPER_P",
+    "_HOPPER_BASE58 = \"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz\"",
+    "",
+    "",
+    "def _hopper_address_bytes(address):",
+    "    \"\"\"An address as its 32 bytes. Base58 text is decoded.\"\"\"",
+    "    if _hopper_builtins.isinstance(address, _hopper_builtins.str):",
+    "        number = 0",
+    "        for digit in address:",
+    "            number = number * 58 + _HOPPER_BASE58.index(digit)",
+    "        zeros = _hopper_builtins.len(address) - _hopper_builtins.len(address.lstrip(\"1\"))",
+    "        raw = _hopper_builtins.bytes(zeros) + number.to_bytes(",
+    "            (number.bit_length() + 7) // 8, \"big\"",
+    "        )",
+    "    elif _hopper_builtins.isinstance(address, _hopper_builtins.int):",
+    "        raise _hopper_builtins.ValueError(\"an address is 32 bytes, not a number\")",
+    "    else:",
+    "        raw = _hopper_builtins.bytes(address)",
+    "    if _hopper_builtins.len(raw) != 32:",
+    "        raise _hopper_builtins.ValueError(\"an address is 32 bytes\")",
+    "    return raw",
+    "",
+    "",
+    "def _hopper_on_curve(key):",
+    "    \"\"\"Whether 32 bytes are a point of the ed25519 curve.\"\"\"",
+    "    y = _hopper_builtins.int.from_bytes(key, \"little\") % (1 << 255) % _HOPPER_P",
+    "    u = (y * y - 1) % _HOPPER_P",
+    "    v = (_HOPPER_D * y * y + 1) % _HOPPER_P",
+    "    ratio = u * _hopper_builtins.pow(v, _HOPPER_P - 2, _HOPPER_P) % _HOPPER_P",
+    "    return ratio == 0 or _hopper_builtins.pow(ratio, (_HOPPER_P - 1) // 2, _HOPPER_P) == 1",
+    "",
+    "",
+    "def find_program_address(seeds, program_id):",
+    "    \"\"\"The address `program_id` derives from `seeds`, and its bump.",
+    "",
+    "    `seeds` are byte strings, at most 15 of at most 32 bytes each, and",
+    "    `program_id` is 32 bytes or base58 text. Returns `(address, bump)`,",
+    "    the address as 32 bytes. This is the search the runtime makes: the",
+    "    highest bump whose hash is not a point of the ed25519 curve.",
+    "    \"\"\"",
+    "    program = _hopper_address_bytes(program_id)",
+    "    seeds = _hopper_builtins.list(seeds)",
+    "    if _hopper_builtins.len(seeds) > 15 or _hopper_builtins.any(",
+    "        _hopper_builtins.len(seed) > 32 for seed in seeds",
+    "    ):",
+    "        raise _hopper_builtins.ValueError(\"at most 15 seeds of at most 32 bytes each\")",
+    "    head = b\"\".join(seeds)",
+    "    for bump in _hopper_builtins.range(255, 0, -1):",
+    "        found = _hopper_hashlib.sha256(",
+    "            head + _hopper_builtins.bytes([bump]) + program + b\"ProgramDerivedAddress\"",
+    "        ).digest()",
+    "        if not _hopper_on_curve(found):",
+    "            return found, bump",
+    "    raise _hopper_builtins.ValueError(\"no bump gives an address off the curve\")",
+    "",
+    "",
+    "def _hopper_seed_account(builder, name, accounts, program_id, args, pending):",
+    "    \"\"\"The address of one account of a call, for a seed that names it.",
+    "",
+    "    One left out of the call is the program's own address, which is what",
+    "    the program reads there.",
+    "    \"\"\"",
+    "    flags = _hopper_builtins.dict(builder.ACCOUNT_ORDER)[name]",
+    "    passed = accounts.get(name)",
+    "    if passed is not None and passed is not True:",
+    "        return _hopper_address_bytes(_hopper_passed_as(name, flags, passed)[0])",
+    "    left_out = flags.get(\"optional\") and passed is None",
+    "    if \"seeds\" in flags and not left_out:",
+    "        return find_account(builder, name, accounts, program_id, args, pending)[0]",
+    "    if \"address\" in flags and not left_out:",
+    "        return _hopper_address_bytes(flags[\"address\"])",
+    "    if left_out or flags.get(\"program\"):",
+    "        return _hopper_address_bytes(program_id)",
+    "    raise _hopper_builtins.KeyError(name)",
+    "",
+    "",
+    "def find_account(builder, name, accounts, program_id, args=None, _pending=()):",
+    "    \"\"\"The address the program derives for the account `name`, and its bump.",
+    "",
+    "    `builder` is one of the `build_` functions, and `name` an account",
+    "    whose row in its `ACCOUNT_ORDER` has `seeds`. `accounts` maps the",
+    "    accounts those seeds name to their addresses, and `args` the",
+    "    arguments they name, as the builder takes them, to their values.",
+    "    Returns `(address, bump)`, the address as 32 bytes. A seed that",
+    "    names an account left out of the call is the program's own address,",
+    "    which is what the program reads.",
+    "    \"\"\"",
+    "    flags = _hopper_builtins.dict(builder.ACCOUNT_ORDER)[name]",
+    "    if program_id is None:",
+    "        raise _hopper_builtins.ValueError(",
+    "            \"%s is derived, which takes the program_id\" % name",
+    "        )",
+    "    if name in _pending:",
+    "        raise _hopper_builtins.ValueError(\"%s is derived from itself\" % name)",
+    "    seeds = []",
+    "    for seed in flags[\"seeds\"]:",
+    "        if seed[0] == \"bytes\":",
+    "            seeds.append(seed[1])",
+    "        elif seed[0] == \"account\":",
+    "            seeds.append(",
+    "                _hopper_seed_account(",
+    "                    builder, seed[1], accounts, program_id, args, _pending + (name,)",
+    "                )",
+    "            )",
+    "        else:",
+    "            if args is None or seed[1] not in args:",
+    "                raise _hopper_builtins.ValueError(",
+    "                    \"%s is derived from the argument %s\" % (name, seed[1])",
+    "                )",
+    "            seeds.append(args[seed[1]].to_bytes(seed[2], seed[3], signed=seed[4]))",
+    "    return find_program_address(seeds, program_id)",
+    "",
+];
+
 /// `account_metas`: every account of one call in the order the program
 /// takes them, from the tables the builders carry. The client names no
 /// transport, so an account is `(address, signer, writable)`.
@@ -403,7 +598,7 @@ const ACCOUNT_METAS: &[&str] = &[
     "    return passed[1], variants[passed[0]]",
     "",
     "",
-    "def account_metas(builder, accounts, remaining_accounts=(), program_id=None):",
+    "def account_metas(builder, accounts, remaining_accounts=(), program_id=None, args=None):",
     "    \"\"\"The accounts of one call, in the order the program takes them.",
     "",
     "    `builder` is one of the `build_` functions. `accounts` maps each name",
@@ -423,6 +618,12 @@ const ACCOUNT_METAS: &[&str] = &[
     "    An account whose row says `optional` may be left out. Leave it out of",
     "    `accounts`, or map it to `None`, and `program_id` goes in its place,",
     "    read-only and unsigned. That takes a `program_id`.",
+    "    An account whose row has `seeds` is at an address the program derives.",
+    "    Leave it out, or map it to `True`, and it is derived here, as 32",
+    "    bytes. That takes a `program_id`, and `args` when a seed is an",
+    "    argument: `args` maps each argument, by the name the builder takes",
+    "    it by, to its value. One that may also be left out is derived for",
+    "    `True` only.",
     "    \"\"\"",
     "    metas = []",
     "    for name, flags in _hopper_builtins.getattr(builder, \"ACCOUNT_ORDER\", ()):",
@@ -432,6 +633,12 @@ const ACCOUNT_METAS: &[&str] = &[
     "                    \"%s is left out, which takes the program_id\" % name",
     "                )",
     "            metas.append((program_id, False, False))",
+    "            continue",
+    "        if \"seeds\" in flags and (",
+    "            accounts.get(name) is None or accounts.get(name) is True",
+    "        ):",
+    "            address = find_account(builder, name, accounts, program_id, args)[0]",
+    "            metas.append((address, flags[\"signer\"], flags[\"writable\"]))",
     "            continue",
     "        if name in accounts:",
     "            address = accounts[name]",
@@ -677,16 +884,13 @@ fn fmt_instruction(
     // Account ordering doc. helpful for consumers since Python has no
     // statically typed AccountMeta.
     if !ix.accounts.is_empty() {
-        // Program-derived accounts: this dependency-free client carries no PDA
-        // crypto, so document the seed plan for host-side derivation.
+        // Program-derived accounts: the seed plan, in words. The row below
+        // carries the same seeds for `account_metas` to derive from.
         for ae in ix.accounts {
             if crate::clientgen::account_is_derived(ix, ae) {
                 write!(f, "\n# PDA ")?;
                 crate::clientgen::write_seed_plan(f, ix, ae)?;
-                write!(
-                    f,
-                    " (derive host-side via solders Pubkey.find_program_address)"
-                )?;
+                write!(f, " (`account_metas` derives it when it is left out)")?;
             }
         }
         write!(f, "\nbuild_")?;
@@ -718,6 +922,11 @@ fn fmt_instruction(
             // the program id in its place.
             if crate::clientgen::account_is_optional(prog, ix, ae) {
                 write!(f, ", \"optional\": True")?;
+            }
+            // The seeds of an address the program derives. `account_metas`
+            // derives from them when the caller names no address.
+            if crate::clientgen::account_is_derived(ix, ae) {
+                write_row_seeds(f, ix, ae)?;
             }
             // A choice the caller names: each variant, and whether it
             // signs.
@@ -1380,19 +1589,20 @@ mod tests {
         assert!(!out.contains("rest width mismatch"), "{out}");
     }
 
-    /// This client derives nothing itself. It prints the seeds of an
-    /// address seeded by integer arguments for a host that does: which
-    /// argument, the integer it is and which end comes first. An address
-    /// with a seed the client cannot name prints no plan.
+    /// The seeds of an address seeded by integer arguments, in words
+    /// above the table and in the row `account_metas` derives from: which
+    /// argument, how wide it is, which end comes first and whether it is
+    /// signed. An address with a seed the client cannot name has neither,
+    /// and stays the caller's to pass.
     #[test]
     fn the_seed_plan_names_integer_arguments() {
         let mut m = sample_manifest();
         m.instructions = &crate::clientgen::SEEDED_INSTRUCTIONS;
         let out = PyClientGen(&m).to_string();
         for line in [
-            "leaf: literal \"leaf\", account clerk, arg aisle as u16 little-endian, arg serial as u64 big-endian (derive host-side",
-            "tray: account leaf, arg tilt as i32 little-endian, arg mass as u128 big-endian, arg grade as u8 little-endian (derive host-side",
-            "rack: arg nudge as i8 big-endian, arg drift as i16 big-endian, arg count as u32 little-endian, arg delta as i64 little-endian, arg debt as i128 little-endian (derive host-side",
+            "leaf: literal \"leaf\", account clerk, arg aisle as u16 little-endian, arg serial as u64 big-endian (`account_metas` derives it when it is left out)\n",
+            "tray: account leaf, arg tilt as i32 little-endian, arg mass as u128 big-endian, arg grade as u8 little-endian (`account_metas` derives it when it is left out)\n",
+            "rack: arg nudge as i8 big-endian, arg drift as i16 big-endian, arg count as u32 little-endian, arg delta as i64 little-endian, arg debt as i128 little-endian (`account_metas` derives it when it is left out)\n",
         ] {
             assert!(out.contains(line), "{line}\n{out}");
         }
@@ -1400,6 +1610,140 @@ mod tests {
             assert!(!out.contains(absent), "{absent}\n{out}");
         }
         assert_eq!(out.matches("# PDA ").count(), 3, "{out}");
+        for row in [
+            "    (\"leaf\", {\"writable\": True, \"signer\": False, \"layout\": \"\", \"seeds\": ((\"bytes\", b\"leaf\"), (\"account\", \"clerk\"), (\"arg\", \"aisle\", 2, \"little\", False), (\"arg\", \"serial\", 8, \"big\", False),)}),\n",
+            "    (\"tray\", {\"writable\": True, \"signer\": False, \"layout\": \"\", \"seeds\": ((\"account\", \"leaf\"), (\"arg\", \"tilt\", 4, \"little\", True), (\"arg\", \"mass\", 16, \"big\", False), (\"arg\", \"grade\", 1, \"little\", False),)}),\n",
+            "    (\"rack\", {\"writable\": True, \"signer\": False, \"layout\": \"\", \"seeds\": ((\"arg\", \"nudge\", 1, \"big\", True), (\"arg\", \"drift\", 2, \"big\", True), (\"arg\", \"count\", 4, \"little\", False), (\"arg\", \"delta\", 8, \"little\", True), (\"arg\", \"debt\", 16, \"little\", True),)}),\n",
+            "    (\"chit\", {\"writable\": True, \"signer\": False, \"layout\": \"\"}),\n",
+            "    (\"stub\", {\"writable\": True, \"signer\": False, \"layout\": \"\"}),\n",
+            "    (\"slip\", {\"writable\": True, \"signer\": False, \"layout\": \"\"}),\n",
+        ] {
+            assert!(out.contains(row), "{row}\n{out}");
+        }
+        assert_eq!(out.matches("\"seeds\": (").count(), 3, "{out}");
+    }
+
+    /// The module derives an address the way the runtime does, with the
+    /// standard library alone: the hash of the seeds, a bump, the program
+    /// and a marker, for the highest bump whose hash is off the curve. An
+    /// account left out of the call is derived, and so is one mapped to
+    /// `True`, which is how an account that may also be left out asks.
+    #[test]
+    fn a_derived_address_is_found_by_the_module() {
+        let mut manifest = sample_manifest();
+        manifest.instructions = &crate::clientgen::OPTIONAL_INSTRUCTIONS;
+        manifest.contexts = &crate::clientgen::OPTIONAL_CONTEXTS;
+        let out = PyInstructions(&manifest).to_string();
+        assert!(
+            out.contains(
+                "    (\"berth\", {\"writable\": True, \"signer\": False, \"layout\": \"\", \"seeds\": ((\"bytes\", b\"berth\"), (\"account\", \"pilot\"),)}),\n"
+            ),
+            "{out}"
+        );
+        for line in [
+            "import hashlib as _hopper_hashlib\n",
+            "_HOPPER_P = 2**255 - 19\n",
+            "def find_program_address(seeds, program_id):\n",
+            "    for bump in _hopper_builtins.range(255, 0, -1):\n",
+            "            head + _hopper_builtins.bytes([bump]) + program + b\"ProgramDerivedAddress\"\n",
+            "        if not _hopper_on_curve(found):\n            return found, bump\n",
+            "def find_account(builder, name, accounts, program_id, args=None, _pending=()):\n",
+            "def account_metas(builder, accounts, remaining_accounts=(), program_id=None, args=None):\n",
+            "            address = find_account(builder, name, accounts, program_id, args)[0]\n",
+        ] {
+            assert_eq!(out.matches(line).count(), 1, "{line}\n{out}");
+        }
+        // Left out, then derived, then what the caller passes: an account
+        // that may be left out is never derived unasked, and an address
+        // the caller names is used as it is.
+        let left_out = out
+            .find("        if flags.get(\"optional\") and accounts.get(name) is None:\n")
+            .expect("the rule");
+        let derived = out
+            .find("        if \"seeds\" in flags and (\n            accounts.get(name) is None or accounts.get(name) is True\n        ):\n")
+            .expect("the rule");
+        let passed = out
+            .find("        if name in accounts:\n")
+            .expect("the rule");
+        assert!(left_out < derived && derived < passed, "{out}");
+        // A seed that names an account left out is the program's address.
+        assert!(
+            out.contains(
+                "    if left_out or flags.get(\"program\"):\n        return _hopper_address_bytes(program_id)\n"
+            ),
+            "{out}"
+        );
+        // Every builtin goes through the module's own name for them, so a
+        // program's `bytes` or `range` shadows nothing.
+        for bare in [
+            " range(",
+            " bytes(",
+            " len(",
+            " isinstance(",
+            " pow(",
+            " any(",
+        ] {
+            let helpers = &out[out.find("_HOPPER_P = ").expect("the helpers")..];
+            assert!(!helpers.contains(bare), "{bare}\n{out}");
+        }
+    }
+
+    /// A seed that is not printable ASCII is written as hex, and so are
+    /// the bytes of a hex seed.
+    #[test]
+    fn a_seed_python_cannot_quote_is_hex() {
+        static ACCOUNTS: [crate::AccountEntry; 2] = [
+            crate::AccountEntry {
+                name: "hold",
+                writable: true,
+                signer: false,
+                layout_ref: "",
+                seeds: &["b\"caf\u{e9}\"", "0xDEAD"],
+                address: None,
+                variants: &[],
+            },
+            crate::AccountEntry {
+                name: "lid",
+                writable: false,
+                signer: false,
+                layout_ref: "",
+                seeds: &["b\"lid\""],
+                address: None,
+                variants: &[],
+            },
+        ];
+        let mut m = sample_manifest();
+        static STOW: [InstructionDescriptor; 1] = [InstructionDescriptor {
+            returns: None,
+            name: "stow",
+            tag: 3,
+            discriminator: &[3],
+            args: &[],
+            accounts: &ACCOUNTS,
+            remaining_accounts: None,
+            capabilities: &[],
+            policy_pack: "",
+            receipt_expected: false,
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+            cu_estimate: 0,
+        }];
+        m.instructions = &STOW;
+        let out = PyInstructions(&m).to_string();
+        assert!(
+            out.contains(
+                "\"seeds\": ((\"bytes\", _hopper_builtins.bytes.fromhex(\"636166c3a9\")), (\"bytes\", _hopper_builtins.bytes.fromhex(\"dead\")),)}),\n"
+            ),
+            "{out}"
+        );
+        // One seed is still a tuple.
+        assert!(
+            out.contains("\"seeds\": ((\"bytes\", b\"lid\"),)}),\n"),
+            "{out}"
+        );
     }
 
     /// A vector whose element the manifest spells as a number or a boolean
@@ -1472,15 +1816,20 @@ mod tests {
 
     #[test]
     fn instructions_document_pda_seed_plan() {
-        // Python is dependency-free (no PDA crypto), so the classified seed
-        // plan is surfaced as a comment for host-side derivation.
+        // The seed plan is a comment above the table, and the row carries
+        // the same seeds for `account_metas`.
         let m = sample_manifest();
         let out = alloc::format!("{}", PyInstructions(&m));
         assert!(out.contains(
-            "# PDA vault: literal \"vault\", account authority (derive host-side via solders Pubkey.find_program_address)"
+            "# PDA vault: literal \"vault\", account authority (`account_metas` derives it when it is left out)\n"
         ));
-        // The account stays in ACCOUNT_ORDER for the caller.
-        assert!(out.contains("(\"vault\", {\"writable\": True, \"signer\": False"));
+        // The account stays in ACCOUNT_ORDER: a caller may still pass it.
+        assert!(
+            out.contains(
+                "(\"vault\", {\"writable\": True, \"signer\": False, \"layout\": \"vault\", \"seeds\": ((\"bytes\", b\"vault\"), (\"account\", \"authority\"),)}),\n"
+            ),
+            "{out}"
+        );
     }
 
     #[test]
@@ -1550,7 +1899,7 @@ mod tests {
         // One function lays out any of them.
         assert_eq!(
             out.matches(
-                "def account_metas(builder, accounts, remaining_accounts=(), program_id=None):"
+                "def account_metas(builder, accounts, remaining_accounts=(), program_id=None, args=None):"
             )
             .count(),
             1,
@@ -1560,8 +1909,13 @@ mod tests {
 
     #[test]
     fn a_module_with_no_remaining_accounts_is_what_it_was() {
-        let out = alloc::format!("{}", PyInstructions(&sample_manifest()));
+        // Every account of this one is the caller's to pass.
+        let mut m = sample_manifest();
+        m.instructions = &crate::clientgen::CLEARED_INSTRUCTIONS;
+        let out = alloc::format!("{}", PyInstructions(&m));
         assert!(!out.contains("account_metas"), "{out}");
+        assert!(!out.contains("find_program_address"), "{out}");
+        assert!(!out.contains("hashlib"), "{out}");
         assert!(!out.contains("ACCOUNT_GROUPS"), "{out}");
         assert!(!out.contains("REMAINING_ACCOUNTS_MAX"), "{out}");
     }
@@ -1573,7 +1927,7 @@ mod tests {
         let out = alloc::format!("{}", PyInstructions(&m));
         assert!(
             out.contains(
-                "build_open.ACCOUNT_ORDER = (\n    (\"payer\", {\"writable\": True, \"signer\": True, \"layout\": \"\"}),\n    (\"ledger\", {\"writable\": True, \"signer\": False, \"layout\": \"\"}),\n    (\"token_program\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"address\": \"TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA\"}),\n    (\"system_program\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"address\": \"11111111111111111111111111111111\"}),\n)\n"
+                "build_open.ACCOUNT_ORDER = (\n    (\"payer\", {\"writable\": True, \"signer\": True, \"layout\": \"\"}),\n    (\"ledger\", {\"writable\": True, \"signer\": False, \"layout\": \"\", \"seeds\": ((\"bytes\", b\"ledger\"), (\"account\", \"token_program\"),)}),\n    (\"token_program\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"address\": \"TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA\"}),\n    (\"system_program\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"address\": \"11111111111111111111111111111111\"}),\n)\n"
             ),
             "{out}"
         );
@@ -1581,7 +1935,7 @@ mod tests {
         // address in. One the caller names wins.
         assert_eq!(
             out.matches(
-                "def account_metas(builder, accounts, remaining_accounts=(), program_id=None):"
+                "def account_metas(builder, accounts, remaining_accounts=(), program_id=None, args=None):"
             )
             .count(),
             1,
