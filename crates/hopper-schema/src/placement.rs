@@ -89,6 +89,11 @@ impl InstructionDescriptor {
     /// expression, leaves the account to the caller: its value is not in
     /// the row. A program's `program_manifest()` writes the bytes of each
     /// constant into its rows, and there such an account is derived.
+    ///
+    /// A seed can name an account the row lists later:
+    /// [`derive_account`](Self::derive_account) waits for that one. An
+    /// account whose seeds lead back to it, through itself or through an
+    /// account it seeds, has no address to find and is asked for.
     pub fn account_placement(&self, index: usize) -> AccountPlacement {
         let Some(account) = self.accounts.get(index) else {
             return AccountPlacement::Asked;
@@ -316,6 +321,58 @@ mod tests {
         assert_eq!(
             ix.derive_account(4, &PROGRAM, &known, &arguments),
             Ok(find(&[b"line", &[4, 3, 2, 1]]))
+        );
+    }
+
+    /// A seed can name an account the row lists later, and the address is
+    /// found once that one is known. An account whose seeds lead back to
+    /// it has no address to find, and is asked for.
+    #[test]
+    fn a_seed_names_an_account_the_row_lists_later() {
+        use AccountPlacement::{Asked, Derived};
+        // captain, baton, leg, team, mirror, glass, echo, shade.
+        let ix = &crate::clientgen::RELAY_INSTRUCTIONS[0];
+        let want = [
+            Asked, Derived, Derived, Derived, Asked, Asked, Asked, Derived,
+        ];
+        for (index, placement) in want.iter().enumerate() {
+            assert_eq!(ix.account_placement(index), *placement, "{index}");
+        }
+
+        let mut known = [None; 8];
+        known[0] = Some(KEEPER);
+        // The baton waits for the leg, and the leg for the team.
+        assert_eq!(
+            ix.derive_account(1, &PROGRAM, &known, &[]),
+            Err(DeriveError::MissingAccount(2))
+        );
+        assert_eq!(
+            ix.derive_account(2, &PROGRAM, &known, &[]),
+            Err(DeriveError::MissingAccount(3))
+        );
+        let team = ix.derive_account(3, &PROGRAM, &known, &[]).unwrap();
+        assert_eq!(team, find(&[b"team", &KEEPER]));
+        known[3] = Some(team);
+        let leg = ix.derive_account(2, &PROGRAM, &known, &[]).unwrap();
+        known[2] = Some(leg);
+        assert_eq!(
+            ix.derive_account(1, &PROGRAM, &known, &[]),
+            Ok(find(&[b"baton", &leg]))
+        );
+
+        // The mirror and the glass seed each other, and the echo itself.
+        for index in [4, 5, 6] {
+            assert_eq!(
+                ix.derive_account(index, &PROGRAM, &known, &[]),
+                Err(DeriveError::NotDerived),
+                "{index}"
+            );
+        }
+        // The shade is found from the mirror the caller passed.
+        known[4] = Some([8; 32]);
+        assert_eq!(
+            ix.derive_account(7, &PROGRAM, &known, &[]),
+            Ok(find(&[b"shade", &[8; 32]]))
         );
     }
 

@@ -666,6 +666,60 @@ pub(crate) static SOUNDING_CONTEXTS: [crate::accounts::ContextDescriptor; 1] = {
     }]
 };
 
+/// One instruction whose seeds name accounts declared after the ones
+/// they seed, for every generator's tests. A relay team hands a baton
+/// on. The `baton` is seeded by the `leg`, the `leg` by the `team` and
+/// the `team` by the captain, and the row lists the baton first. The
+/// `mirror` and the `glass` are seeded by each other and the `echo` by
+/// itself, so no address can be found for any of the three. The `shade`
+/// is seeded by the mirror.
+#[cfg(test)]
+pub(crate) static RELAY_INSTRUCTIONS: [InstructionDescriptor; 1] = {
+    const fn account(
+        name: &'static str,
+        signer: bool,
+        seeds: &'static [&'static str],
+    ) -> crate::AccountEntry {
+        crate::AccountEntry {
+            name,
+            writable: false,
+            signer,
+            layout_ref: "",
+            seeds,
+            address: None,
+            variants: &[],
+        }
+    }
+    static HAND_ON: [crate::AccountEntry; 8] = [
+        account("captain", true, &[]),
+        account("baton", false, &["b\"baton\"", "leg"]),
+        account("leg", false, &["b\"leg\"", "team"]),
+        account("team", false, &["b\"team\"", "captain"]),
+        account("mirror", false, &["b\"mirror\"", "glass"]),
+        account("glass", false, &["b\"glass\"", "mirror"]),
+        account("echo", false, &["b\"echo\"", "echo"]),
+        account("shade", false, &["b\"shade\"", "mirror"]),
+    ];
+    [InstructionDescriptor {
+        returns: None,
+        name: "hand_on",
+        tag: 6,
+        discriminator: &[6],
+        args: &[],
+        accounts: &HAND_ON,
+        remaining_accounts: None,
+        capabilities: &[],
+        policy_pack: "",
+        receipt_expected: false,
+        strict_writes: false,
+        write_ranges: &[],
+        parametric_write_ranges: &[],
+        mutation_complete: false,
+        lamport_accounts: &[],
+        cu_estimate: 0,
+    }]
+};
+
 /// Two instructions with accounts at addresses the program fixes, for
 /// every generator's tests. `open` has a payer the caller names, a ledger
 /// derived from a text and the token program's address, and the token and
@@ -920,8 +974,132 @@ fn seed_is_plain(ix: &InstructionDescriptor, seed: &str) -> bool {
 /// The SDK above the builder derives an argument seed from the address
 /// recipe and hands the builder the address. The other generators ask
 /// [`account_is_derived`].
+///
+/// An account whose seeds lead back to it ([`seeds_lead_back`]) has no
+/// address a builder can find, and is the caller's to pass.
 pub(crate) fn account_is_auto_pda(ix: &InstructionDescriptor, acc: &crate::AccountEntry) -> bool {
+    seeds_are_plain(ix, acc) && !seeds_lead_back(ix, acc, seeds_are_plain)
+}
+
+/// Whether `acc` has seeds and every one of them is plain
+/// ([`seed_is_plain`]).
+fn seeds_are_plain(ix: &InstructionDescriptor, acc: &crate::AccountEntry) -> bool {
     acc.is_pda() && acc.seeds.iter().all(|seed| seed_is_plain(ix, seed))
+}
+
+/// Whether `acc` has seeds and a builder can read every one of them:
+/// plain ([`seed_is_plain`]) or an integer argument of the instruction
+/// ([`integer_seed`]).
+fn seeds_are_read(ix: &InstructionDescriptor, acc: &crate::AccountEntry) -> bool {
+    acc.is_pda()
+        && acc
+            .seeds
+            .iter()
+            .all(|seed| seed_is_plain(ix, seed) || integer_seed(ix, seed).is_some())
+}
+
+/// Whether the seeds of `acc` lead back to `acc`: one of them names it,
+/// or names an account whose own seeds do, through the accounts `found`
+/// says a builder would find from their seeds.
+///
+/// No address can be found for such an account, because its address is a
+/// seed of its own: `seeds = [b"left", right]` beside
+/// `seeds = [b"right", left]`. A program that declares the pair checks
+/// both and no caller can pass it, but a builder still has to compile.
+fn seeds_lead_back(
+    ix: &InstructionDescriptor,
+    acc: &crate::AccountEntry,
+    found: fn(&InstructionDescriptor, &crate::AccountEntry) -> bool,
+) -> bool {
+    fn walk(
+        ix: &InstructionDescriptor,
+        from: &crate::AccountEntry,
+        target: &str,
+        found: fn(&InstructionDescriptor, &crate::AccountEntry) -> bool,
+        seen: &mut [u64; 4],
+    ) -> bool {
+        for seed in from.seeds {
+            let crate::SeedPart::Account(name) = crate::classify_seed(seed) else {
+                continue;
+            };
+            if name == target {
+                return true;
+            }
+            let Some((at, next)) = ix
+                .accounts
+                .iter()
+                .enumerate()
+                .find(|(_, account)| account.name == name)
+            else {
+                continue;
+            };
+            // One the caller passes ends the walk: its address is given.
+            if !found(ix, next) {
+                continue;
+            }
+            // More accounts than an instruction can take. Nothing is
+            // claimed for those.
+            let Some(word) = seen.get_mut(at / 64) else {
+                return true;
+            };
+            let bit = 1u64 << (at % 64);
+            if *word & bit != 0 {
+                continue;
+            }
+            *word |= bit;
+            if walk(ix, next, target, found, seen) {
+                return true;
+            }
+        }
+        false
+    }
+    walk(ix, acc, acc.name, found, &mut [0; 4])
+}
+
+/// The accounts of `ix` that `derived` picks, by index, in an order a
+/// builder can find them in: each one after every picked account its
+/// seeds name.
+///
+/// A program reads every account before it checks a seed, so a context
+/// can declare the log before the flare that seeds it. A builder writes
+/// one address after another and cannot. Where the seeds leave a choice
+/// the row's order is kept, so a row that declares each account after the
+/// ones that seed it comes back as it stands.
+pub(crate) fn derive_order(
+    ix: &InstructionDescriptor,
+    derived: fn(&InstructionDescriptor, &crate::AccountEntry) -> bool,
+) -> alloc::vec::Vec<usize> {
+    let picked: alloc::vec::Vec<bool> = ix.accounts.iter().map(|acc| derived(ix, acc)).collect();
+    let mut placed = alloc::vec![false; picked.len()];
+    // Whether every picked account the seeds of `acc` name is placed.
+    let ready = |acc: &crate::AccountEntry, placed: &[bool]| {
+        acc.seeds
+            .iter()
+            .all(|seed| match crate::classify_seed(seed) {
+                crate::SeedPart::Account(name) => ix
+                    .accounts
+                    .iter()
+                    .zip(picked.iter().zip(placed))
+                    .all(|(other, (picked, placed))| other.name != name || !picked || *placed),
+                _ => true,
+            })
+    };
+    let mut order = alloc::vec::Vec::with_capacity(picked.len());
+    loop {
+        let next = ix
+            .accounts
+            .iter()
+            .enumerate()
+            .position(|(at, acc)| picked[at] && !placed[at] && ready(acc, &placed));
+        match next {
+            Some(at) => {
+                placed[at] = true;
+                order.push(at);
+            }
+            None => break,
+        }
+    }
+    order
 }
 
 /// Whether a group's keys go by the group's own name: it has one, and the
@@ -1174,12 +1352,12 @@ pub(crate) fn integer_seed<'a>(
 /// The Rust and Kotlin builders derive these, and the Python module does
 /// in `account_metas`. The Go and C clients print the seeds for a host
 /// that does. The TypeScript builder stays on [`account_is_auto_pda`].
+///
+/// An account whose seeds lead back to it ([`seeds_lead_back`]) has no
+/// address a builder can find, and is the caller's to pass. A builder
+/// writes the rest in the order [`derive_order`] gives.
 pub(crate) fn account_is_derived(ix: &InstructionDescriptor, acc: &crate::AccountEntry) -> bool {
-    acc.is_pda()
-        && acc
-            .seeds
-            .iter()
-            .all(|seed| seed_is_plain(ix, seed) || integer_seed(ix, seed).is_some())
+    seeds_are_read(ix, acc) && !seeds_lead_back(ix, acc, seeds_are_read)
 }
 
 /// The address the manifest fixes for `acc`, in base58. The account is at
@@ -2013,10 +2191,10 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                     f,
                     "  // Program-derived addresses, resolved from on-chain seeds."
                 )?;
-                for (idx, acc) in ix.accounts.iter().enumerate() {
-                    if !is_auto_pda(acc) {
-                        continue;
-                    }
+                // Each after the ones that seed it, wherever the
+                // context declares them.
+                for idx in derive_order(ix, account_is_auto_pda) {
+                    let acc = &ix.accounts[idx];
                     write!(f, "  const [{}] = ", placed[idx])?;
                     if optional(idx) {
                         write!(f, "accounts.")?;
@@ -4610,10 +4788,10 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                     f,
                     "    // Program-derived addresses, resolved from on-chain seeds."
                 )?;
-                for (acc, local) in ix.accounts.iter().zip(&placed) {
-                    if !account_is_derived(ix, acc) {
-                        continue;
-                    }
+                // Each after the ones that seed it, wherever the
+                // context declares them.
+                for at in derive_order(ix, account_is_derived) {
+                    let (acc, local) = (&ix.accounts[at], &placed[at]);
                     writeln!(f, "    val {local} = PublicKey.findProgramAddress(")?;
                     writeln!(f, "        listOf(")?;
                     for (i, seed) in acc.seeds.iter().enumerate() {
@@ -5951,6 +6129,108 @@ mod tests {
         );
         // The address is no longer what says an account was left out.
         assert!(!out.contains("!= programId"), "{out}");
+    }
+
+    /// A builder finds each derived account after the ones that seed it,
+    /// though the row lists the baton before the leg and the leg before
+    /// the team.
+    #[test]
+    fn derived_accounts_are_written_after_the_accounts_that_seed_them() {
+        let ix = &RELAY_INSTRUCTIONS[0];
+        // captain 0, baton 1, leg 2, team 3, mirror 4, glass 5, echo 6,
+        // shade 7.
+        assert_eq!(derive_order(ix, account_is_derived), [3, 2, 1, 7]);
+        assert_eq!(derive_order(ix, account_is_auto_pda), [3, 2, 1, 7]);
+        // A row that is already in order comes back as it stands.
+        let sound = &SOUNDING_INSTRUCTIONS[0];
+        assert_eq!(derive_order(sound, account_is_derived), [1, 2, 4]);
+
+        let mut manifest = test_manifest();
+        manifest.instructions = &RELAY_INSTRUCTIONS;
+        let after = |out: &str, names: [&str; 3]| {
+            let at = names.map(|text| out.find(text).unwrap_or_else(|| panic!("{text}\n{out}")));
+            assert!(at[0] < at[1] && at[1] < at[2], "{at:?}\n{out}");
+        };
+        let kotlin = KtInstructions(&manifest).to_string();
+        after(
+            &kotlin,
+            [
+                "    val team = PublicKey.findProgramAddress(",
+                "    val leg = PublicKey.findProgramAddress(",
+                "    val baton = PublicKey.findProgramAddress(",
+            ],
+        );
+        let web3 = TsInstructions(&manifest).to_string();
+        after(
+            &web3,
+            [
+                "  const [team] = PublicKey.findProgramAddressSync(",
+                "  const [leg] = PublicKey.findProgramAddressSync(",
+                "  const [baton] = PublicKey.findProgramAddressSync(",
+            ],
+        );
+    }
+
+    /// An account seeded by itself, or by one that it seeds, has no
+    /// address a builder can find. The caller passes it, and an account
+    /// it seeds is found from what the caller passed.
+    #[test]
+    fn an_account_whose_seeds_lead_back_to_it_is_asked_for() {
+        let ix = &RELAY_INSTRUCTIONS[0];
+        let derived: alloc::vec::Vec<(&str, bool, bool)> = ix
+            .accounts
+            .iter()
+            .map(|acc| {
+                (
+                    acc.name,
+                    account_is_derived(ix, acc),
+                    account_is_auto_pda(ix, acc),
+                )
+            })
+            .collect();
+        assert_eq!(
+            derived,
+            [
+                ("captain", false, false),
+                ("baton", true, true),
+                ("leg", true, true),
+                ("team", true, true),
+                ("mirror", false, false),
+                ("glass", false, false),
+                ("echo", false, false),
+                ("shade", true, true),
+            ]
+        );
+
+        let mut manifest = test_manifest();
+        manifest.instructions = &RELAY_INSTRUCTIONS;
+        let kotlin = KtInstructions(&manifest).to_string();
+        for asked in [
+            "    val mirror: PublicKey,\n",
+            "    val glass: PublicKey,\n",
+            "    val echo: PublicKey,\n",
+            // The shade is found from the mirror the caller passed.
+            "            PublicKey(\"shade\".toByteArray(Charsets.UTF_8)),\n            accounts.mirror\n",
+        ] {
+            assert!(kotlin.contains(asked), "{asked}\n{kotlin}");
+        }
+        for found in ["mirror", "glass", "echo"] {
+            let line = alloc::format!("    val {found} = PublicKey.findProgramAddress(");
+            assert!(!kotlin.contains(&line), "{line}\n{kotlin}");
+        }
+        let web3 = TsInstructions(&manifest).to_string();
+        for asked in [
+            "  mirror: PublicKey;\n",
+            "  glass: PublicKey;\n",
+            "  echo: PublicKey;\n",
+        ] {
+            assert!(web3.contains(asked), "{asked}\n{web3}");
+        }
+        assert!(
+            web3.contains("[Buffer.from(\"shade\"), accounts.mirror.toBuffer()],"),
+            "{web3}"
+        );
+        assert!(!web3.contains("const [mirror]"), "{web3}");
     }
 
     /// A seed that names an account the builder places, and that the
