@@ -5999,10 +5999,10 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             account_schema_entries.push(SchemaEntry::Composite(composite_spec_ty(&cf.ty)?));
             continue;
         }
-        account_schema_entries.push(build_leaf_schema_entry(cf));
+        account_schema_entries.push(build_leaf_schema_entry(&ctx_fields, cf));
     }
 
-    fn build_leaf_schema_entry(cf: &ContextField) -> SchemaEntry {
+    fn build_leaf_schema_entry(siblings: &[ContextField], cf: &ContextField) -> SchemaEntry {
         {
             let name_lit = crate::names::plain(&cf.name);
             let layout_ty = layout_type_for_field(cf);
@@ -6030,9 +6030,11 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // wrapper-declared signer in SCHEMA_METADATA, and through
             // it in every generated manifest row. An account the context
             // creates at an address with a keypair behind it signs too:
-            // the System program refuses the creation otherwise. The
-            // instruction builders read the same pair.
-            let (writable, signer) = ix_keys::leaf_privileges(cf);
+            // the System program refuses the creation otherwise. A role
+            // a sibling gives the field counts the same way: a payer and
+            // the account a `close` or a `sweep` pays into are written.
+            // The instruction builders read the same pair.
+            let (writable, signer) = ix_keys::asked_privileges(siblings, cf);
             let optional = option_inner_type(&cf.ty).is_some();
             // A `seeds::program = X` PDA is derived under a foreign program.
             // The descriptor has no slot for that program, and generated

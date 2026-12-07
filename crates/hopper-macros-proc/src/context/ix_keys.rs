@@ -43,6 +43,38 @@ pub(super) fn leaf_privileges(cf: &ContextField) -> (bool, bool) {
     (writable, signer)
 }
 
+/// Whether a sibling names this field for a role that writes its account,
+/// whatever the field itself declares.
+///
+/// The payer of a creation or of a growth is debited by the System
+/// program, which refuses a payer that is not writable. The account a
+/// `close` or a `sweep` pays into is credited, and `validate()` refuses it
+/// read-only. The payer and the mint of a Metaplex creation are handed
+/// over writable by the call the context writes.
+pub(super) fn written_for_a_sibling(fields: &[ContextField], cf: &ContextField) -> bool {
+    let named = |role: &Option<Ident>| role.as_ref() == Some(&cf.name);
+    fields.iter().any(|other| {
+        let attr = &other.attr;
+        ((attr.init || attr.init_if_needed) && named(&attr.payer))
+            || (attr.realloc.is_some() && named(&attr.realloc_payer))
+            || named(&attr.close)
+            || named(&attr.sweep)
+            || (super::metadata_cpi_helper_declared(attr) && named(&attr.metadata_payer))
+            || (super::master_edition_cpi_helper_declared(attr)
+                && (named(&attr.master_edition_payer) || named(&attr.master_edition_mint)))
+    })
+}
+
+/// What an instruction asks of a leaf field's account once the roles its
+/// siblings give it are counted: `(writable, signer)`. This is what the
+/// manifest row and the instruction builder say. The field's own checks
+/// and the alias plan read [`leaf_privileges`], which is what the field
+/// declares.
+pub(super) fn asked_privileges(fields: &[ContextField], cf: &ContextField) -> (bool, bool) {
+    let (writable, signer) = leaf_privileges(cf);
+    (writable || written_for_a_sibling(fields, cf), signer)
+}
+
 /// `Foo<'info>` to `FooKeys`, module path kept.
 fn composite_keys_ty(ty: &Type) -> Result<TokenStream> {
     match ty {
@@ -416,7 +448,7 @@ pub(super) fn generate(
             continue;
         }
 
-        let (writable, signer) = leaf_privileges(cf);
+        let (writable, signer) = asked_privileges(fields, cf);
         let asks = match (signer, writable) {
             (true, true) => "Signs and is written.",
             (true, false) => "Signs.",
