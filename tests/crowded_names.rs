@@ -1,0 +1,181 @@
+#![cfg(feature = "proc-macros")]
+
+//! Two names of one spelling.
+//!
+//! A fundraiser keeps a pledge for each backer, and the instruction that
+//! adds to one is called what the account is: `pledge`. The pledge holds
+//! its `total`. Nothing about that troubles the program. A generated
+//! client is one flat list of names, though, and there `PLEDGE_DISC` is
+//! the account's discriminator and the instruction's tag, and
+//! `PLEDGE_TOTAL_SIZE` is the size of the account and of its field.
+//!
+//! The client gives each name to the first that asks for it, and the
+//! later one takes an underscore.
+
+use hopper::ix::Built;
+use hopper::layout::{write_header, HEADER_LEN};
+use hopper::prelude::*;
+use hopper_svm::{AccountFixture, HopperSvm};
+
+/// What one backer has promised.
+#[derive(Clone, Copy)]
+#[repr(C)]
+#[hopper::state(disc = 61, version = 1)]
+pub struct Pledge {
+    /// Who made it.
+    pub backer: Address,
+    /// Everything promised so far.
+    pub total: WireU64,
+}
+
+#[derive(Accounts)]
+pub struct Give<'info> {
+    pub backer: Signer<'info>,
+    #[account(mut, has_one = backer)]
+    pub pledge: StateMut<'info, Pledge>,
+}
+
+#[hopper::program(entrypoint = false)]
+pub mod fundraiser {
+    use super::*;
+
+    /// Promise `amount` more.
+    #[instruction(0)]
+    pub fn pledge(ctx: Ctx<Give>, amount: u64) -> ProgramResult {
+        let pledge = &mut ctx.accounts.pledge;
+        let total = pledge.total.get();
+        pledge.total.set(total + amount);
+        Ok(())
+    }
+}
+
+hopper::program_manifest! {
+    program = fundraiser,
+    name = "fundraiser",
+    version = "0.1.0",
+    layouts = [Pledge],
+}
+
+const PROGRAM: Address = Address::new_from_array([13; 32]);
+const SYSTEM: Address = Address::new_from_array([0; 32]);
+const BACKER: Address = Address::new_from_array([2; 32]);
+const PLEDGE: Address = Address::new_from_array([0x70; 32]);
+const BODY: usize = HEADER_LEN;
+const PROMISED: u64 = 4_000;
+
+fn books() -> std::vec::Vec<AccountFixture> {
+    let plain = |address: Address| AccountFixture::new(address, SYSTEM, 1, 0);
+    let mut data = vec![0u8; Pledge::LEN];
+    write_header(&mut data, Pledge::DISC, Pledge::VERSION, &Pledge::LAYOUT_ID).unwrap();
+    data[BODY..BODY + 32].copy_from_slice(BACKER.as_array());
+    data[BODY + 32..BODY + 40].copy_from_slice(&PROMISED.to_le_bytes());
+    vec![
+        plain(PROGRAM),
+        plain(BACKER),
+        AccountFixture::with_data(PLEDGE, PROGRAM, 1_000_000, data),
+    ]
+}
+
+fn drive<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    instruction_data: &'info [u8],
+) -> ProgramResult {
+    fundraiser::process_instruction(&mut Context::new(program_id, accounts, instruction_data))
+}
+
+/// The program's own builder.
+fn give(amount: u64) -> Built<2, 9> {
+    let keys = GiveKeys {
+        backer: BACKER,
+        pledge: PLEDGE,
+    };
+    fundraiser::ix::pledge(&PROGRAM, keys, amount)
+}
+
+/// An account and an instruction of one name are nothing to the program.
+#[test]
+fn the_program_takes_a_pledge_called_pledge() {
+    let result = HopperSvm::new().process_built(&give(250), &books(), drive);
+    assert_eq!(result.program_result, Ok(()), "{result:?}");
+    let pledge = result
+        .resulting_accounts
+        .iter()
+        .find(|account| account.address == PLEDGE)
+        .expect("the pledge was passed");
+    assert_eq!(
+        pledge.data[BODY + 32..BODY + 40],
+        (PROMISED + 250).to_le_bytes()
+    );
+}
+
+/// How often `line` is in `client`.
+fn times(client: &str, line: &str) -> usize {
+    client.matches(line).count()
+}
+
+/// The Rust client keeps the account's discriminator and size under the
+/// names they had, and the instruction's tag and the field's size take an
+/// underscore. Both of each used to be written under one name, and the
+/// client did not compile.
+#[test]
+fn the_rust_client_writes_each_name_once() {
+    use hopper::hopper_schema::rust_client::RsClientGen;
+
+    let rust = RsClientGen(program_manifest()).to_string();
+    for line in [
+        "pub const PLEDGE_DISC: u8 = 61;\n",
+        "pub const PLEDGE_DISC_: u8 = 0;\n",
+        "pub const PLEDGE_DISCRIMINATOR: &[u8] = &[0];\n",
+        "pub const PLEDGE_TOTAL_SIZE: usize = 56;\n",
+        "pub const PLEDGE_TOTAL_OFFSET: usize = 48;\n",
+        "pub const PLEDGE_TOTAL_SIZE_: usize = 8;\n",
+        "    if data.len() < PLEDGE_TOTAL_SIZE {\n",
+        "pub struct Pledge {\n    pub backer: Pubkey,\n    pub total: u64,\n}\n",
+        "pub struct PledgeArgs {\n    pub amount: u64,\n}\n",
+        "pub fn pledge_ix(\n",
+        "pub fn decode_pledge(data: &[u8]) -> Result<Pledge, ClientError> {\n",
+    ] {
+        assert_eq!(times(&rust, line), 1, "{line}\n{rust}");
+    }
+}
+
+/// The C header had the same two macros of one name. A compiler that
+/// only warns of a macro defined twice went on with the instruction's
+/// tag where the account's discriminator was meant.
+#[test]
+fn the_c_header_writes_each_name_once() {
+    use hopper::hopper_schema::c_client::CClientGen;
+
+    let header = CClientGen(program_manifest()).to_string();
+    for line in [
+        "#define HOPPER_PLEDGE_DISC 61u\n",
+        "#define HOPPER_PLEDGE_DISC_ 0u\n",
+        "#define HOPPER_PLEDGE_TOTAL_SIZE 56u\n",
+        "#define HOPPER_PLEDGE_DATA_LEN 9u\n",
+        "} HopperPledge;\n",
+        "} HopperPledgeArgs;\n",
+    ] {
+        assert_eq!(times(&header, line), 1, "{line}\n{header}");
+    }
+}
+
+/// The Go file declared `PledgeDisc` twice, which Go refuses. Now the
+/// account's is first and the instruction's takes the underscore.
+#[test]
+fn the_go_file_writes_each_name_once() {
+    use hopper::hopper_schema::go_client::GoClientGen;
+
+    let go = GoClientGen(program_manifest()).to_string();
+    for line in [
+        "const PledgeDisc byte = 61\n",
+        "const PledgeDisc_ byte = 0\n",
+        "const PledgeTotalSize = 56\n",
+        "const PledgeDataLen = 9\n",
+        "type Pledge struct {\n",
+        "type PledgeArgs struct {\n",
+        "func BuildPledgeInstruction(programID Pubkey, accounts PledgeAccounts, args PledgeArgs) (Instruction, error) {\n",
+    ] {
+        assert_eq!(times(&go, line), 1, "{line}\n{go}");
+    }
+}

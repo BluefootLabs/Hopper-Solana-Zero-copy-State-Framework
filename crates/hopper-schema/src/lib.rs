@@ -29,6 +29,7 @@ pub mod placement;
 pub mod python_client;
 pub mod release_binding;
 mod reserved;
+mod roll;
 pub mod rust_client;
 
 use core::fmt;

@@ -57,6 +57,122 @@ const RUST_LOCALS: &[&str] = &[
     "remaining_accounts",
 ];
 
+/// What the generated Rust module names at its top level whatever the
+/// program is: what it imports, what it defines for itself, and the types
+/// and traits of the standard prelude, which its text uses bare. A name
+/// spelled from the program's that comes out as one of these takes an
+/// underscore: see [`crate::roll`].
+pub(crate) const RUST_KEPT: &[&str] = &[
+    // Imported.
+    "AccountMeta",
+    "Instruction",
+    "Pubkey",
+    // The client's own.
+    "COMPUTE_BUDGET_PROGRAM_ID",
+    "ClientError",
+    "HOPPER_HEADER_SIZE",
+    "LAYOUT_ID_LENGTH",
+    "LAYOUT_ID_OFFSET",
+    "V1Limits",
+    "read_layout_id",
+    "set_compute_unit_limit_ix",
+    "v1_limits",
+    // The standard prelude.
+    "AsMut",
+    "AsRef",
+    "Box",
+    "Clone",
+    "Copy",
+    "Default",
+    "DoubleEndedIterator",
+    "Drop",
+    "Eq",
+    "ExactSizeIterator",
+    "Extend",
+    "Fn",
+    "FnMut",
+    "FnOnce",
+    "From",
+    "FromIterator",
+    "Future",
+    "Into",
+    "IntoFuture",
+    "IntoIterator",
+    "Iterator",
+    "Option",
+    "Ord",
+    "PartialEq",
+    "PartialOrd",
+    "Result",
+    "Send",
+    "Sized",
+    "String",
+    "Sync",
+    "ToOwned",
+    "ToString",
+    "TryFrom",
+    "TryInto",
+    "Unpin",
+    "Vec",
+];
+
+/// What the generated C header names whatever the program is. Each name
+/// it spells from the program's starts `Hopper`, `HOPPER_` or `hopper_`,
+/// so only the header's own names can be in the way: an instruction
+/// called `client` wants `HOPPER_CLIENT_ACCOUNT_COUNT`, which is one of
+/// the errors.
+pub(crate) const C_KEPT: &[&str] = &[
+    "HOPPER_CLIENT_ACCOUNT_COUNT",
+    "HOPPER_CLIENT_ARGUMENT_TOO_LONG",
+    "HOPPER_CLIENT_BUFFER_TOO_SMALL",
+    "HOPPER_CLIENT_INVALID_UTF8",
+    "HOPPER_CLIENT_LAYOUT_MISMATCH",
+    "HOPPER_CLIENT_OK",
+    "HOPPER_CLIENT_RETURN_LENGTH",
+    "HOPPER_CLIENT_TAG_MISMATCH",
+    "HOPPER_CLIENT_UNSUPPORTED_ENCODING",
+    "HOPPER_HEADER_SIZE",
+    "HOPPER_LAYOUT_ID_LENGTH",
+    "HOPPER_LAYOUT_ID_OFFSET",
+    "HopperAccountMeta",
+    "HopperClientError",
+    "HopperPubkey",
+    "hopper_assert_layout_id",
+    "hopper_read_le_u16",
+    "hopper_read_le_u32",
+    "hopper_read_le_u64",
+    "hopper_utf8_valid",
+    "hopper_write_le_u16",
+    "hopper_write_le_u32",
+    "hopper_write_le_u64",
+];
+
+/// What the generated Go file names whatever the program is, and the
+/// packages it imports. Every name it spells from the program's starts
+/// with a capital, so only the capitals here can be in the way: a layout
+/// called `Instruction` wants the name of the type every builder returns.
+pub(crate) const GO_KEPT: &[&str] = &[
+    "AccountMeta",
+    "ErrArgumentTooLong",
+    "ErrBufferTooSmall",
+    "ErrCompactSizeMismatch",
+    "ErrDiscriminatorMismatch",
+    "ErrInvalidString",
+    "ErrTagMismatch",
+    "HeaderSize",
+    "Instruction",
+    "LayoutIDLength",
+    "LayoutIDOffset",
+    "LayoutMismatchError",
+    "Pubkey",
+    "assertLayoutID",
+    "binary",
+    "errors",
+    "fmt",
+    "readLayoutID",
+    "utf8",
+];
+
 /// The words of C through C23 and of C++ through C++23, since the header
 /// is read by both, and the lowercase macros of headers a host program
 /// commonly has above it: `stdbool.h`, `stddef.h`, `errno.h`, `stdio.h`,
