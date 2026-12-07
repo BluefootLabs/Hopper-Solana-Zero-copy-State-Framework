@@ -227,3 +227,28 @@ fn the_python_module_keeps_both_classes() {
         assert_eq!(times(&python, line), 1, "{line}\n{python}");
     }
 }
+
+/// Kotlin puts `Args` after an instruction and `Event` after an event, so
+/// the three pledges are three names there and none takes an underscore.
+/// The four files are one package all the same, and are on the roll.
+#[test]
+fn the_kotlin_package_declares_each_name_once() {
+    use hopper::hopper_schema::clientgen::KtClientGen;
+
+    let kotlin = KtClientGen(program_manifest()).to_string();
+    for line in [
+        "data class Pledge(\n",
+        "const val PLEDGE_DISC: Byte = 61\n",
+        "const val PLEDGE_SIZE: Int = 56\n",
+        "fun decodePledge(data: ByteArray): Pledge {\n",
+        "data class PledgeArgs(\n",
+        "data class PledgeAccounts(\n",
+        "fun createPledgeInstruction(\n",
+        "data class PledgeEvent(\n",
+        "const val PLEDGE_EVENT_DISC: Byte = 1\n",
+        "fun decodePledgeEvent(data: ByteArray): PledgeEvent {\n",
+    ] {
+        assert_eq!(times(&kotlin, line), 1, "{line}\n{kotlin}");
+    }
+    assert!(!kotlin.contains("_("), "{kotlin}");
+}

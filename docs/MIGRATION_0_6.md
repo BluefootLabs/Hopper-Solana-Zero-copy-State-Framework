@@ -270,6 +270,12 @@ event of one name got one class of that name, and it was the event's.
 that decoded events through `Vault` names `Vault_`, or goes through
 `EVENT_DECODERS`, which did not change.
 
+The Kotlin client is on it too. What it renames did not compile, with
+three exceptions. A layout called `AccountMeta` or `Instruction` is
+`AccountMeta_` or `Instruction_` now. A layout called `Compact` has
+`assertCompactLayout_` where it had an `assertCompactLayout` of its own
+beside the client's.
+
 ## Runtime behavior
 
 Runtime hashes share the native boundary and its 20,000-slice ABI limit. This is
