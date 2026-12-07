@@ -312,13 +312,15 @@ fn write_instruction(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) -> 
         }
     }
     writeln!(f, "\tmetas := []AccountMeta{{")?;
-    for account in ix.accounts.iter() {
+    for (idx, account) in ix.accounts.iter().enumerate() {
         writeln!(
             f,
             "\t\t{{Pubkey: accounts.{}, IsSigner: {}, IsWritable: {}, Layout: \"{}\"}},",
             pascal_case(account.name),
             account.signer,
-            account.writable,
+            // An account a complete write set clears goes read-only, as
+            // it does in every client.
+            ix.effective_writable(idx, account.writable),
             account.layout_ref
         )?;
     }
@@ -1223,6 +1225,20 @@ mod tests {
         assert!(out.contains("const DepositedEventDataLen = 13"));
         assert!(out.contains("data[0] != DepositedEventTag"));
         assert!(out.contains("out.Amount = binary.LittleEndian.Uint64(data[5:13])"));
+    }
+
+    #[test]
+    fn a_cleared_account_goes_read_only() {
+        let mut manifest = manifest();
+        manifest.instructions = &crate::clientgen::CLEARED_INSTRUCTIONS;
+        manifest.contexts = &[];
+        let out = GoClientGen(&manifest).to_string();
+        assert!(
+            out.contains(
+                "\t\t{Pubkey: accounts.Till, IsSigner: false, IsWritable: true, Layout: \"\"},\n\t\t{Pubkey: accounts.Rules, IsSigner: false, IsWritable: false, Layout: \"\"},\n"
+            ),
+            "{out}"
+        );
     }
 
     #[test]

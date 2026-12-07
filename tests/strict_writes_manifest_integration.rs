@@ -476,6 +476,153 @@ fn runtime_gate_refuses_undeclared_lamport_mutation_for_bound_scope() {
     );
 }
 
+// What the write set clears, every client sends read-only.
+
+fn payout_as_sent<'info>(
+    program_id: &'info Address,
+    accounts: &'info [AccountView<'info>],
+    instruction_data: &'info [u8],
+) -> ProgramResult {
+    let mut ctx = Context::new(program_id, accounts, instruction_data);
+    let _bound = Payout::bind(&mut ctx)?;
+    // The declared lamport target takes a credit and gives it back.
+    let before = accounts[1].lamports();
+    accounts[1].try_set_lamports(before + 7)?;
+    accounts[1].try_set_lamports(before)?;
+    // The config came read-only, which is all the context asks of it.
+    assert!(!accounts[2].is_writable());
+    Ok(())
+}
+
+/// The payout manifest marks `config` writable, and the context writes it
+/// in neither dimension. Every generated client sends it read-only, and
+/// so does a builder working from the manifest. The program takes the
+/// call that way.
+#[test]
+fn every_client_sends_the_cleared_account_read_only() {
+    use hopper::hopper_schema::c_client::CClientGen;
+    use hopper::hopper_schema::clientgen::{KtClientGen, TsClientGen, TsKitClient};
+    use hopper::hopper_schema::go_client::GoClientGen;
+    use hopper::hopper_schema::python_client::PyClientGen;
+    use hopper::hopper_schema::rust_client::RsClientGen;
+    use hopper_sdk::builder::InstructionBuilder;
+
+    static INSTRUCTIONS: [InstructionDescriptor; 1] = [PAYOUT_IX];
+    static CONTEXTS: [ContextDescriptor; 1] = [Payout::SCHEMA_METADATA];
+    let manifest = ProgramManifest {
+        errors: &[],
+        name: "cleared_accounts_it",
+        version: "0.0.1",
+        description: "a manifest that marks a cleared account writable",
+        layouts: &[],
+        layout_metadata: &[],
+        instructions: &INSTRUCTIONS,
+        events: &[],
+        policies: &[],
+        compatibility_pairs: &[],
+        tooling_hints: &[],
+        contexts: &CONTEXTS,
+    };
+
+    // The fee sink is paid, so it stays writable. The config is cleared.
+    let sends = |text: &str, rows: &str| assert!(text.contains(rows), "{rows}\n{text}");
+    sends(
+        &TsClientGen(&manifest).to_string(),
+        "    { pubkey: accounts.feeSink, isSigner: false, isWritable: true },\n    { pubkey: accounts.config, isSigner: false, isWritable: false },\n",
+    );
+    sends(
+        &TsKitClient(&manifest).to_string(),
+        "    kitAccountMeta(accounts.feeSink, programId, false, true, false),\n    kitAccountMeta(accounts.config, programId, false, false, false),\n",
+    );
+    sends(
+        &RsClientGen(&manifest).to_string(),
+        "        AccountMeta::new(accounts.fee_sink, false),\n        AccountMeta::new_readonly(accounts.config, false),\n",
+    );
+    sends(
+        &KtClientGen(&manifest).to_string(),
+        "        AccountMeta(accounts.feeSink, signer = false, writable = true),\n        AccountMeta(accounts.config, signer = false, writable = false),\n",
+    );
+    let c = CClientGen(&manifest).to_string();
+    sends(
+        &c,
+        "    out[1].pubkey = accounts->fee_sink;\n    out[1].is_signer = false;\n    out[1].is_writable = true;\n",
+    );
+    sends(
+        &c,
+        "    out[2].pubkey = accounts->config;\n    out[2].is_signer = false;\n    out[2].is_writable = false;\n",
+    );
+    sends(
+        &PyClientGen(&manifest).to_string(),
+        "    (\"fee_sink\", {\"writable\": True, \"signer\": False, \"layout\": \"\"}),\n    (\"config\", {\"writable\": False, \"signer\": False, \"layout\": \"\"}),\n",
+    );
+    sends(
+        &GoClientGen(&manifest).to_string(),
+        "\t\t{Pubkey: accounts.FeeSink, IsSigner: false, IsWritable: true, Layout: \"\"},\n\t\t{Pubkey: accounts.Config, IsSigner: false, IsWritable: false, Layout: \"\"},\n",
+    );
+
+    // A builder working from the manifest writes the same four accounts.
+    let program_id = Address::new_from_array([9u8; 32]);
+    let built = InstructionBuilder::new(&manifest, [9u8; 32], "payout")
+        .unwrap()
+        .named("ledger", [1u8; 32])
+        .named("fee_sink", [2u8; 32])
+        .named("config", [3u8; 32])
+        .named("authority", [4u8; 32])
+        .build()
+        .unwrap();
+    let sent: std::vec::Vec<_> = built
+        .accounts
+        .iter()
+        .map(|meta| (meta.pubkey[0], meta.is_signer, meta.is_writable))
+        .collect();
+    assert_eq!(
+        sent,
+        [
+            (1, false, true),
+            (2, false, true),
+            (3, false, false),
+            (4, true, false),
+        ]
+    );
+
+    // And the program takes them as sent.
+    let mut ledger_data = vec![0u8; Ledger::LEN];
+    write_header(
+        &mut ledger_data,
+        Ledger::DISC,
+        Ledger::VERSION,
+        &Ledger::LAYOUT_ID,
+    )
+    .unwrap();
+    let accounts: std::vec::Vec<AccountFixture> = built
+        .accounts
+        .iter()
+        .enumerate()
+        .map(|(at, meta)| {
+            let address = Address::new_from_array(meta.pubkey);
+            let mut account = if at == 0 {
+                AccountFixture::with_data(address, program_id, 1_000_000, ledger_data.clone())
+            } else {
+                AccountFixture::new(address, Address::new_from_array([0u8; 32]), 1_000_000, 0)
+            };
+            if meta.is_writable {
+                account = account.writable();
+            }
+            if meta.is_signer {
+                account = account.signer();
+            }
+            account
+        })
+        .collect();
+    let result =
+        HopperSvm::new().process_instruction(program_id, &built.data, &accounts, payout_as_sent);
+    assert!(
+        result.program_result.is_ok(),
+        "the program refused the accounts as sent: {:?}",
+        result.program_result
+    );
+}
+
 // `sweep = target` end-to-end under the gate.
 //
 // The generated sweep helper drains through the runtime lamport funnel
