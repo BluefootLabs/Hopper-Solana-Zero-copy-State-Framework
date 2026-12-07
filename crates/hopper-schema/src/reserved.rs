@@ -383,6 +383,55 @@ const KOTLIN_WORDS: &[&str] = &[
     "while",
 ];
 
+/// What the four generated Kotlin files name whatever the program is,
+/// and the types their text uses bare: the ones they import and the ones
+/// Kotlin gives every file. The files are one package, and a class of
+/// the package comes before Kotlin's own of its name, so a layout called
+/// `String` would be the type of every `String` the files write: see
+/// [`crate::roll`].
+pub(crate) const KOTLIN_KEPT: &[&str] = &[
+    // Imported.
+    "AccountMeta",
+    "BaseInstruction",
+    "ByteBuffer",
+    "ByteOrder",
+    "Instruction",
+    "PublicKey",
+    // The package's own.
+    "AccountEncoding",
+    "COMPACT_BODY_OFFSET",
+    "Discriminators",
+    "HEADER_SIZE",
+    "HopperHeader",
+    "LAYOUT_ID_LENGTH",
+    "LAYOUT_ID_OFFSET",
+    "LayoutIdentity",
+    "LayoutMismatchException",
+    "TYPES_HEADER_SIZE",
+    "TYPES_LAYOUT_ID_LENGTH",
+    "TYPES_LAYOUT_ID_OFFSET",
+    "assertCompactLayout",
+    "assertLayoutId",
+    "decodeHeader",
+    "layoutFingerprint",
+    // Kotlin's.
+    "Boolean",
+    "Byte",
+    "ByteArray",
+    "Charsets",
+    "Int",
+    "List",
+    "Long",
+    "RuntimeException",
+    "Short",
+    "String",
+    "StringBuilder",
+    "UByte",
+    "UInt",
+    "ULong",
+    "UShort",
+];
+
 /// What the generated Kotlin functions call their own parameters,
 /// variables and lambda parameters.
 const KOTLIN_LOCALS: &[&str] = &[
