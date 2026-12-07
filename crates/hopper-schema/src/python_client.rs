@@ -623,7 +623,7 @@ const ACCOUNT_METAS: &[&str] = &[
     "    bytes. That takes a `program_id`, and `args` when a seed is an",
     "    argument: `args` maps each argument, by the name the builder takes",
     "    it by, to its value. One that may also be left out is derived for",
-    "    `True` only.",
+    "    `True` only, and `True` passes an optional account at its `address`.",
     "    \"\"\"",
     "    metas = []",
     "    for name, flags in _hopper_builtins.getattr(builder, \"ACCOUNT_ORDER\", ()):",
@@ -640,7 +640,7 @@ const ACCOUNT_METAS: &[&str] = &[
     "            address = find_account(builder, name, accounts, program_id, args)[0]",
     "            metas.append((address, flags[\"signer\"], flags[\"writable\"]))",
     "            continue",
-    "        if name in accounts:",
+    "        if name in accounts and accounts[name] is not True:",
     "            address = accounts[name]",
     "        elif \"address\" in flags:",
     "            address = flags[\"address\"]",
@@ -1663,7 +1663,7 @@ mod tests {
             .find("        if \"seeds\" in flags and (\n            accounts.get(name) is None or accounts.get(name) is True\n        ):\n")
             .expect("the rule");
         let passed = out
-            .find("        if name in accounts:\n")
+            .find("        if name in accounts and accounts[name] is not True:\n")
             .expect("the rule");
         assert!(left_out < derived && derived < passed, "{out}");
         // A seed that names an account left out is the program's address.
@@ -1686,6 +1686,40 @@ mod tests {
             let helpers = &out[out.find("_HOPPER_P = ").expect("the helpers")..];
             assert!(!helpers.contains(bare), "{bare}\n{out}");
         }
+    }
+
+    /// A seed can name an account that may be left out and that the
+    /// module places: one it derives, or one at an address the program
+    /// fixes. The rows say which, and the module reads the mapping: `True`
+    /// is the account at the place the module knows, and nothing or `None`
+    /// is the program's address, in the account's slot and in the seed.
+    #[test]
+    fn a_seed_names_a_placed_account_that_is_left_out() {
+        let mut m = sample_manifest();
+        m.instructions = &crate::clientgen::SOUNDING_INSTRUCTIONS;
+        m.contexts = &crate::clientgen::SOUNDING_CONTEXTS;
+        let out = PyInstructions(&m).to_string();
+        for row in [
+            "    (\"lead\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"optional\": True, \"seeds\": ((\"bytes\", b\"lead\"), (\"account\", \"mate\"),)}),\n",
+            "    (\"log\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"seeds\": ((\"bytes\", b\"log\"), (\"account\", \"lead\"),)}),\n",
+            "    (\"chart\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"address\": \"US517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx\", \"optional\": True}),\n",
+            "    (\"mark\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"seeds\": ((\"bytes\", b\"mark\"), (\"account\", \"chart\"),)}),\n",
+        ] {
+            assert!(out.contains(row), "{row}\n{out}");
+        }
+        // What a seed's account is: the address passed, then the place
+        // the module knows unless it is left out, then the program.
+        assert!(
+            out.contains(
+                "    left_out = flags.get(\"optional\") and passed is None\n    if \"seeds\" in flags and not left_out:\n        return find_account(builder, name, accounts, program_id, args, pending)[0]\n    if \"address\" in flags and not left_out:\n        return _hopper_address_bytes(flags[\"address\"])\n    if left_out or flags.get(\"program\"):\n        return _hopper_address_bytes(program_id)\n"
+            ),
+            "{out}"
+        );
+        // `True` is not an address: it asks for the row's.
+        assert!(
+            out.contains("        if name in accounts and accounts[name] is not True:\n"),
+            "{out}"
+        );
     }
 
     /// A seed that is not printable ASCII is written as hex, and so are
@@ -1943,7 +1977,7 @@ mod tests {
         );
         assert!(
             out.contains(
-                "        if name in accounts:\n            address = accounts[name]\n        elif \"address\" in flags:\n            address = flags[\"address\"]\n        elif flags.get(\"program\") and program_id is not None:\n            address = program_id\n        else:\n            address = accounts[name]\n"
+                "        if name in accounts and accounts[name] is not True:\n            address = accounts[name]\n        elif \"address\" in flags:\n            address = flags[\"address\"]\n        elif flags.get(\"program\") and program_id is not None:\n            address = program_id\n        else:\n            address = accounts[name]\n"
             ),
             "{out}"
         );

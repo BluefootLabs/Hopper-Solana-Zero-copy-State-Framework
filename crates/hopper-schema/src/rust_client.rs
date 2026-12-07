@@ -1191,6 +1191,13 @@ fn write_instruction_builder(
                         a.name == name && crate::clientgen::account_is_optional(prog, ix, a)
                     });
                     match refs_pda {
+                        // One the builder places is still the program's
+                        // when the caller's flag leaves it out.
+                        Some((_, local)) if left_out => write!(
+                            f,
+                            "(if accounts.{} {{ &{local} }} else {{ program_id }}).as_ref()",
+                            member(name)
+                        )?,
                         Some((_, local)) => write!(f, "{local}.as_ref()")?,
                         None if left_out => write!(
                             f,
@@ -2915,6 +2922,27 @@ mod tests {
         );
         // The address is no longer what says an account was left out.
         assert!(!out.contains("!= *program_id"), "{out}");
+    }
+
+    /// A seed that names an account the builder places, and that the
+    /// caller's flag leaves out, is the program's address: that is what
+    /// the program reads in the account's slot.
+    #[test]
+    fn a_seed_names_a_placed_account_that_is_left_out() {
+        let mut manifest = test_manifest();
+        manifest.instructions = &crate::clientgen::SOUNDING_INSTRUCTIONS;
+        manifest.contexts = &crate::clientgen::SOUNDING_CONTEXTS;
+        let out = RsClientGen(&manifest).to_string();
+        for seed in [
+            "        &[&b\"log\"[..], (if accounts.lead { &lead } else { program_id }).as_ref()],\n",
+            "        &[&b\"mark\"[..], (if accounts.chart { &chart } else { program_id }).as_ref()],\n",
+            // The lead's own seed is an account the caller always passes.
+            "        &[&b\"lead\"[..], accounts.mate.as_ref()],\n",
+        ] {
+            assert!(out.contains(seed), "{seed}\n{out}");
+        }
+        assert!(out.contains("    pub lead: bool,\n"), "{out}");
+        assert!(out.contains("    pub chart: bool,\n"), "{out}");
     }
 
     fn group_manifest() -> ProgramManifest {
