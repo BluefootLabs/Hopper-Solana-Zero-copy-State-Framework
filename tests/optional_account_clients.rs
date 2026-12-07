@@ -29,7 +29,8 @@ pub struct Drum {
     /// The last ticket drawn.
     pub last: WireU32,
     /// Who was there for the last draw: the steward is bit 0, the prize
-    /// table bit 1, the counterfoil bit 2.
+    /// table bit 1, the counterfoil bit 2. After a claim, bit 3 says the
+    /// winner handed the stub in.
     pub there: u8,
 }
 
@@ -54,6 +55,24 @@ pub struct Draw<'info> {
     pub tally: UncheckedAccount<'info>,
 }
 
+/// A prize is claimed. The winner hands in the stub of the ticket when
+/// they still have it.
+#[derive(Accounts)]
+pub struct Claim<'info> {
+    /// Whoever keeps the drum.
+    pub keeper: Signer<'info>,
+    #[account(mut, has_one = keeper)]
+    pub drum: StateMut<'info, Drum>,
+    /// The stub of the winning ticket. It is at an address the drum
+    /// gives it, and it may be lost.
+    #[account(seeds = [b"stub", drum], bump)]
+    pub stub: Option<UncheckedAccount<'info>>,
+    /// The page of the prize book the claim goes on: the stub's, or the
+    /// fete's own when the stub is lost.
+    #[account(seeds = [b"page", stub], bump)]
+    pub page: UncheckedAccount<'info>,
+}
+
 #[hopper::program(entrypoint = false)]
 pub mod tombola {
     use super::*;
@@ -69,6 +88,14 @@ pub mod tombola {
         drum.drawn.set(drawn + 1);
         drum.last.set(ticket);
         drum.there = there;
+        Ok(())
+    }
+
+    /// Claim the prize and note whether the stub was handed in.
+    #[instruction(1)]
+    pub fn claim(ctx: Ctx<Claim>) -> ProgramResult {
+        let handed_in = ctx.accounts.stub.is_some();
+        ctx.accounts.drum.there = u8::from(handed_in) << 3;
         Ok(())
     }
 }
@@ -92,6 +119,7 @@ const TICKET: u32 = 317;
 const STEWARD_THERE: u8 = 1;
 const TABLE_THERE: u8 = 2;
 const FOIL_THERE: u8 = 4;
+const STUB_THERE: u8 = 8;
 
 fn foil() -> Address {
     DrawKeys::find_foil(&PROGRAM, &DRUM, TICKET).0
@@ -100,6 +128,15 @@ fn foil() -> Address {
 /// The tally of a steward, or of the fete when `steward` is the program.
 fn tally(steward: Address) -> Address {
     DrawKeys::find_tally(&PROGRAM, &steward).0
+}
+
+fn stub() -> Address {
+    ClaimKeys::find_stub(&PROGRAM, &DRUM).0
+}
+
+/// The page of a stub, or of the fete when `stub` is the program.
+fn page(stub: Address) -> Address {
+    ClaimKeys::find_page(&PROGRAM, &stub).0
 }
 
 fn fete() -> std::vec::Vec<AccountFixture> {
@@ -115,6 +152,9 @@ fn fete() -> std::vec::Vec<AccountFixture> {
         plain(foil()),
         plain(tally(STEWARD)),
         plain(tally(PROGRAM)),
+        plain(stub()),
+        plain(page(stub())),
+        plain(page(PROGRAM)),
         AccountFixture::with_data(DRUM, PROGRAM, 1_000_000, data),
     ]
 }
@@ -153,6 +193,18 @@ fn draw(who: u8) -> Built<6, 5> {
         tally: tally(steward.unwrap_or(PROGRAM)),
     };
     tombola::ix::draw(&PROGRAM, keys, TICKET)
+}
+
+/// The program's own builder for a claim, with the stub or without, on
+/// the page given.
+fn claim(handed_in: bool, page: Address) -> Built<4, 1> {
+    let keys = ClaimKeys {
+        keeper: KEEPER,
+        drum: DRUM,
+        stub: handed_in.then_some(stub()),
+        page,
+    };
+    tombola::ix::claim(&PROGRAM, keys)
 }
 
 fn manifest_json() -> serde_json::Value {
@@ -251,6 +303,104 @@ fn a_builder_working_from_the_manifest_leaves_them_out_by_name() {
             .collect();
         assert_eq!(built, own, "who {who}");
     }
+}
+
+/// The page is seeded by the stub, and the stub is itself derived and may
+/// be left out. Left out, the stub's slot holds the program's address, and
+/// that is the seed the program reads: the claim goes on the fete's page.
+/// The page of the stub's own address is refused then, though a client
+/// that derives the stub knows that address whether it is passed or not.
+#[test]
+fn a_seed_names_a_derived_account_that_is_left_out() {
+    let handed_in = run(&claim(true, page(stub())));
+    assert_eq!(handed_in.program_result, Ok(()), "{handed_in:?}");
+    assert_eq!(there(&handed_in), STUB_THERE);
+
+    let lost = claim(false, page(PROGRAM));
+    assert_eq!(lost.accounts()[2].address, PROGRAM);
+    let result = run(&lost);
+    assert_eq!(result.program_result, Ok(()), "{result:?}");
+    assert_eq!(there(&result), 0);
+
+    // The stub is lost, and the page is still the stub's.
+    let wrong = run(&claim(false, page(stub())));
+    assert!(wrong.program_result.is_err(), "{wrong:?}");
+    // The stub is handed in, and the page is the fete's.
+    let wrong = run(&claim(true, page(PROGRAM)));
+    assert!(wrong.program_result.is_err(), "{wrong:?}");
+}
+
+/// A builder working from the manifest derives the stub and the page, and
+/// the page of a stub left out is the fete's.
+#[test]
+fn a_builder_working_from_the_manifest_seeds_the_page_either_way() {
+    use hopper_sdk::builder::InstructionBuilder;
+
+    let manifest = program_manifest();
+    let key = |address: Address| *address.as_array();
+    for handed_in in [true, false] {
+        let mut builder = InstructionBuilder::new(manifest, key(PROGRAM), "claim")
+            .unwrap()
+            .named("keeper", key(KEEPER))
+            .named("drum", key(DRUM));
+        if !handed_in {
+            builder = builder.absent("stub");
+        }
+        let built = builder.build().unwrap();
+        let own = claim(handed_in, page(if handed_in { stub() } else { PROGRAM }));
+        assert_eq!(built.data, own.data());
+        let built: std::vec::Vec<_> = built
+            .accounts
+            .iter()
+            .map(|meta| (meta.pubkey, meta.is_signer, meta.is_writable))
+            .collect();
+        let own: std::vec::Vec<_> = own
+            .accounts()
+            .iter()
+            .map(|meta| (key(meta.address), meta.is_signer, meta.is_writable))
+            .collect();
+        assert_eq!(built, own, "handed in: {handed_in}");
+    }
+}
+
+/// The clients that derive the stub seed the page with it only when it is
+/// passed.
+#[test]
+fn a_client_that_derives_seeds_from_what_is_on_the_wire() {
+    use hopper::hopper_schema::clientgen::KtClientGen;
+    use hopper::hopper_schema::python_client::PyClientGen;
+    use hopper::hopper_schema::rust_client::RsClientGen;
+
+    let manifest = program_manifest();
+    let has = |client: &str, text: &str| assert!(client.contains(text), "{text}\n{client}");
+
+    let rust = RsClientGen(manifest).to_string();
+    has(&rust, "    pub stub: bool,\n");
+    has(
+        &rust,
+        "        &[&b\"page\"[..], (if accounts.stub { &stub } else { program_id }).as_ref()],\n",
+    );
+
+    let kotlin = KtClientGen(manifest).to_string();
+    has(&kotlin, "    val stub: Boolean = true,\n");
+    has(
+        &kotlin,
+        "            PublicKey(\"page\".toByteArray(Charsets.UTF_8)),\n            \
+         if (accounts.stub) stub else programId\n",
+    );
+
+    // Python reads the mapping: `True` derives the stub, and a stub left
+    // out is the program's address wherever a seed names it.
+    let python = PyClientGen(manifest).to_string();
+    has(
+        &python,
+        "    (\"page\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"seeds\": \
+         ((\"bytes\", b\"page\"), (\"account\", \"stub\"),)}),\n",
+    );
+    has(
+        &python,
+        "    left_out = flags.get(\"optional\") and passed is None\n",
+    );
 }
 
 /// Each client lets its caller say an account is left out, and writes the

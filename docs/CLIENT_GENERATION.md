@@ -831,6 +831,28 @@ Kotlin has `val foil: Boolean = true`, so a call that says nothing passes it. Py
 
 The tally's seed is the steward. With no steward the program reads its own address in that slot, and so does the builder: `accounts.steward.as_ref().unwrap_or(program_id)` in Rust, `accounts.steward ?: programId` in Kotlin. Python's `account_metas` seeds the tally with the `program_id` it was given.
 
+The same holds when the seed is an account the builder places. The tombola's `claim` has a stub at an address the drum gives it, which may be lost, and a page seeded by the stub:
+
+```rust
+    #[account(seeds = [b"stub", drum], bump)]
+    pub stub: Option<UncheckedAccount<'info>>,
+    #[account(seeds = [b"page", stub], bump)]
+    pub page: UncheckedAccount<'info>,
+```
+
+The builder knows the stub's address whether the stub is passed or not. The program does not read it from there. With the stub left out, the stub's slot holds the program's address, and that is the seed of the page. So the builder seeds the page by the flag:
+
+```rust
+    let (page, _) = Pubkey::find_program_address(
+        &[&b"page"[..], (if accounts.stub { &stub } else { program_id }).as_ref()],
+        program_id,
+    );
+```
+
+Kotlin writes `if (accounts.stub) stub else programId`. Python reads its mapping: `"stub": True` seeds the page with the stub, and a stub left out seeds it with `program_id`. The builder working from the manifest does the same after `absent("stub")`. An optional account at a fixed address that seeds another account follows the same rule.
+
+Before this the Rust and Kotlin builders seeded the page with the stub's address either way. A claim built with `stub: false` named a page the program refused. [`tests/optional_account_clients.rs`](../tests/optional_account_clients.rs) runs the claim both ways and shows the program refusing the stub's page when the stub is left out.
+
 Before this, the Rust, Kotlin, C and Python clients took an address for the steward and wrote it as a signer whatever it was. Passing the program id by hand gave a transaction the program would have to sign. The table went out writable the same way, and the Rust and Kotlin builders always passed the counterfoil.
 
 `tests/optional_account_clients.rs` runs the tombola through all eight ways the three can be there or not, builds each from the manifest, and pins the lines above. The four clients were each compiled and run through the eight, and wrote what the program's own builder writes.
@@ -1177,7 +1199,8 @@ a call written before the parameter existed builds what it built.
 A row marked `"optional"` is an account the call may leave out. Leave the
 name out of the mapping, or map it to `None`, and `program_id` goes in its
 place, read-only and unsigned. Leaving one out without a `program_id`
-raises `ValueError`.
+raises `ValueError`. An optional account the module places, at an
+`"address"` or from `"seeds"`, is passed by mapping it to `True`.
 
 Pass an account whose row has `"variants"` as `(variant, address)`:
 `{"approval": ("Warden", warden)}`. The variant decides its signer flag. A

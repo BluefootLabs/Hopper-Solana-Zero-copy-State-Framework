@@ -565,6 +565,107 @@ pub(crate) static OPTIONAL_CONTEXTS: [crate::accounts::ContextDescriptor; 1] = {
     }]
 };
 
+/// One instruction whose seeds name accounts that may be left out and
+/// that the builder places, for every generator's tests, with its
+/// context. A leadsman takes a sounding. The `lead` is derived from the
+/// mate and may be left out, and the `log` is seeded by the lead. The
+/// `chart` is at an address the program fixes and may be left out, and
+/// the `mark` is seeded by the chart. Left out, either is the program's
+/// own address on the wire, and that is the seed the program reads.
+#[cfg(test)]
+pub(crate) static SOUNDING_INSTRUCTIONS: [InstructionDescriptor; 1] = {
+    const fn account(
+        name: &'static str,
+        signer: bool,
+        seeds: &'static [&'static str],
+        address: Option<[u8; 32]>,
+    ) -> crate::AccountEntry {
+        crate::AccountEntry {
+            name,
+            writable: false,
+            signer,
+            layout_ref: "",
+            seeds,
+            address,
+            variants: &[],
+        }
+    }
+    static SOUND: [crate::AccountEntry; 5] = [
+        account("mate", true, &[], None),
+        account("lead", false, &["b\"lead\"", "mate"], None),
+        account("log", false, &["b\"log\"", "lead"], None),
+        account("chart", false, &[], Some([7; 32])),
+        account("mark", false, &["b\"mark\"", "chart"], None),
+    ];
+    [InstructionDescriptor {
+        returns: None,
+        name: "sound",
+        tag: 5,
+        discriminator: &[5],
+        args: &[],
+        accounts: &SOUND,
+        remaining_accounts: None,
+        capabilities: &[],
+        policy_pack: "",
+        receipt_expected: false,
+        strict_writes: false,
+        write_ranges: &[],
+        parametric_write_ranges: &[],
+        mutation_complete: false,
+        lamport_accounts: &[],
+        cu_estimate: 0,
+    }]
+};
+
+/// The context of [`SOUNDING_INSTRUCTIONS`]: the lead and the chart may
+/// be left out.
+#[cfg(test)]
+pub(crate) static SOUNDING_CONTEXTS: [crate::accounts::ContextDescriptor; 1] = {
+    const fn row(
+        name: &'static str,
+        signer: bool,
+        optional: bool,
+    ) -> crate::accounts::ContextAccountDescriptor {
+        crate::accounts::ContextAccountDescriptor {
+            name,
+            kind: "UncheckedAccount",
+            writable: false,
+            signer,
+            layout_ref: "",
+            policy_ref: "",
+            seeds: &[],
+            optional,
+            lifecycle: crate::accounts::AccountLifecycle::Existing,
+            payer: "",
+            init_space: 0,
+            has_one: &[],
+            expected_address: "",
+            expected_owner: "",
+            variants: &[],
+        }
+    }
+    static ROWS: [crate::accounts::ContextAccountDescriptor; 5] = [
+        row("mate", true, false),
+        row("lead", false, true),
+        row("log", false, false),
+        row("chart", false, true),
+        row("mark", false, false),
+    ];
+    [crate::accounts::ContextDescriptor {
+        name: "Sound",
+        instructions: &["sound"],
+        accounts: &ROWS,
+        policies: &[],
+        receipts_expected: false,
+        mutation_classes: &[],
+        strict_writes: false,
+        write_ranges: &[],
+        parametric_write_ranges: &[],
+        mutation_complete: false,
+        lamport_accounts: &[],
+    }]
+};
+
 /// Two instructions with accounts at addresses the program fixes, for
 /// every generator's tests. `open` has a payer the caller names, a ledger
 /// derived from a text and the token program's address, and the token and
@@ -4547,6 +4648,14 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                                     .iter()
                                     .any(|a| a.name == name && account_is_optional(prog, ix, a));
                                 match refs_pda {
+                                    // One the builder places is still
+                                    // the program's when the caller's
+                                    // flag leaves it out.
+                                    Some(at) if left_out => {
+                                        write!(f, "if (accounts.")?;
+                                        write_kt_member(f, name)?;
+                                        write!(f, ") {} else programId", placed[at])?;
+                                    }
                                     Some(at) => write!(f, "{}", placed[at])?,
                                     None if left_out => {
                                         write!(f, "(accounts.")?;
@@ -5842,6 +5951,25 @@ mod tests {
         );
         // The address is no longer what says an account was left out.
         assert!(!out.contains("!= programId"), "{out}");
+    }
+
+    /// A seed that names an account the builder places, and that the
+    /// caller's flag leaves out, is the program's address: that is what
+    /// the program reads in the account's slot.
+    #[test]
+    fn kt_a_seed_names_a_placed_account_that_is_left_out() {
+        let mut manifest = test_manifest();
+        manifest.instructions = &SOUNDING_INSTRUCTIONS;
+        manifest.contexts = &SOUNDING_CONTEXTS;
+        let out = KtInstructions(&manifest).to_string();
+        for seed in [
+            "            PublicKey(\"log\".toByteArray(Charsets.UTF_8)),\n            if (accounts.lead) lead else programId\n",
+            "            PublicKey(\"mark\".toByteArray(Charsets.UTF_8)),\n            if (accounts.chart) chart else programId\n",
+            // The lead's own seed is an account the caller always passes.
+            "            PublicKey(\"lead\".toByteArray(Charsets.UTF_8)),\n            accounts.mate\n",
+        ] {
+            assert!(out.contains(seed), "{seed}\n{out}");
+        }
     }
 
     /// A builder asks which variant is passed only where that decides who
