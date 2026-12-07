@@ -240,6 +240,13 @@ account writable, so this only changes clients generated from a manifest
 written by hand. See
 [An account the write set clears](CLIENT_GENERATION.md#an-account-the-write-set-clears).
 
+A payer or a recipient that a context names without `#[account(mut)]` on
+its own field is writable in the regenerated manifest and in
+`<Context>Keys`. A caller that passed it writable by hand keeps working. A
+client generated from the old manifest sent it read-only and was refused.
+See
+[What a role makes writable](WRITING_HOPPER_PROGRAMS.md#what-a-role-makes-writable).
+
 ## Runtime behavior
 
 Runtime hashes share the native boundary and its 20,000-slice ABI limit. This is

@@ -288,6 +288,43 @@ A composite with no unresolved cross-group pairs emits no cross-group
 alias comparisons. The existing single-level composite restriction
 still applies; this does not make nested composite containers embeddable.
 
+### What a role makes writable
+
+A payer is debited and a recipient is credited, so both are written. The
+attribute that names the role says so already, and the field does not have
+to say `mut`:
+
+```rust
+#[derive(Accounts)]
+pub struct TakeBack<'info> {
+    pub guest: Signer<'info>,
+    #[account(has_one = guest, close = guest)]
+    pub ticket: StateMut<'info, Ticket>,
+}
+```
+
+The ticket closes into the guest's account, so the guest signs and is
+written: in the manifest, in every generated client and in `TakeBackKeys`.
+The roles that do this:
+
+- `payer = x` on an `init` or `init_if_needed` field, and `realloc_payer = x`
+- `close = x` and `sweep = x`
+- the payer of a `metadata::` or `master_edition::` creation, and the mint
+  of a `master_edition::` one
+
+`#[account(mut)]` on the field is still allowed, and adds what `mut` always
+adds. The flag is tested when the context binds, the field joins the
+duplicate guard between mutable roles, and under `strict_writes` its bytes
+are granted too. Without it a recipient is still tested at bind, by the
+`close` or `sweep` that names it, and a read-only payer is refused at the
+call that debits it.
+
+Before this the row said read-only unless the field also said `mut`, and
+the program's own builder wrote an instruction the program then refused.
+`tests/roles_decide_flags.rs` runs a creation, a growth, a close and a
+sweep written with no `mut` at all, each built by the program's own
+builder.
+
 ## Rules Between Accounts
 
 `has_one = keeper` says a field of the layout holds another account's
