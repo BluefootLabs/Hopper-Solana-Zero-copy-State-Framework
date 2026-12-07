@@ -596,15 +596,13 @@ fn emit_compile_bundle(
                     process::exit(1);
                 }
             };
-            let idl = hopper_schema::codama_idl::CodamaIdl {
-                manifest: &resolved,
-                address,
-            };
-            if let Err(error) = idl.validate() {
-                eprintln!("hopper compile failed: {error}");
-                process::exit(1);
+            match document.codama_idl(address) {
+                Ok(idl) => (idl, "Codama IDL"),
+                Err(error) => {
+                    eprintln!("hopper compile failed: {error}");
+                    process::exit(1);
+                }
             }
-            (format!("{idl}"), "Codama IDL")
         }
         "schema" => (document.normalized(), "Hopper manifest JSON"),
         other => {
@@ -3723,21 +3721,18 @@ fn cmd_schema_export_family(args: &[String]) {
                 );
                 process::exit(1);
             }
-            let prog = indexed_manifest::ManifestDocument::from_input(&args[1])
-                .unwrap_or_else(|e| {
+            let document =
+                indexed_manifest::ManifestDocument::from_input(&args[1]).unwrap_or_else(|e| {
                     eprintln!("schema export: {e}");
                     process::exit(1)
-                })
-                .client_program();
-            let idl = hopper_schema::codama_idl::CodamaIdl {
-                manifest: &prog,
-                address: &args[3],
-            };
-            if let Err(error) = idl.validate() {
-                eprintln!("cannot export a Codama IDL: {error}");
-                process::exit(1);
+                });
+            match document.codama_idl(&args[3]) {
+                Ok(idl) => println!("{idl}"),
+                Err(error) => {
+                    eprintln!("cannot export a Codama IDL: {error}");
+                    process::exit(1);
+                }
             }
-            println!("{idl}");
         }
         "--anchor-idl" => {
             if args.len() != 4 || args[2] != "--program-id" {

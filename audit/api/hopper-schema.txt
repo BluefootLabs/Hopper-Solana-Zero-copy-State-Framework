@@ -143,6 +143,13 @@ hopper_schema::cost_model::SlotTimeRegime::Ms250
 hopper_schema::cost_model::SlotTimeRegime::Ms300
 hopper_schema::cost_model::SlotTimeRegime::Ms350
 hopper_schema::cost_model::SlotTimeRegime::Ms400
+hopper_schema::placement::RecipeProgram::Account(&'a str)
+hopper_schema::placement::RecipeProgram::Address([u8; 32])
+hopper_schema::placement::RecipeProgram::Executing
+hopper_schema::placement::RecipeSeed::Account(&'a str)
+hopper_schema::placement::RecipeSeed::Address([u8; 32])
+hopper_schema::placement::RecipeSeed::Bytes(&'a [u8])
+hopper_schema::placement::RecipeSeed::Integer { argument: usize, bits: u8, signed: bool, big_endian: bool }
 impl !core::marker::Freeze for hopper_schema::clientgen::TsNames [auto]
 impl !core::marker::Sync for hopper_schema::clientgen::TsNames [auto]
 impl !core::panic::unwind_safe::RefUnwindSafe for hopper_schema::clientgen::TsNames [auto]
@@ -974,9 +981,21 @@ impl<'a> core::clone::Clone for hopper_schema::FieldCompatEntry<'a>
 impl<'a> core::clone::Clone for hopper_schema::MigrationStep<'a>
 impl<'a> core::clone::Clone for hopper_schema::SeedPart<'a>
 impl<'a> core::clone::Clone for hopper_schema::codama_idl::CodamaIdl<'a>
+impl<'a> core::clone::Clone for hopper_schema::placement::AddressRecipe<'a>
+impl<'a> core::clone::Clone for hopper_schema::placement::RecipeProgram<'a>
+impl<'a> core::clone::Clone for hopper_schema::placement::RecipeSeed<'a>
 impl<'a> core::cmp::Eq for hopper_schema::SeedPart<'a>
+impl<'a> core::cmp::Eq for hopper_schema::placement::AddressRecipe<'a>
+impl<'a> core::cmp::Eq for hopper_schema::placement::RecipeProgram<'a>
+impl<'a> core::cmp::Eq for hopper_schema::placement::RecipeSeed<'a>
 impl<'a> core::cmp::PartialEq for hopper_schema::SeedPart<'a>
+impl<'a> core::cmp::PartialEq for hopper_schema::placement::AddressRecipe<'a>
+impl<'a> core::cmp::PartialEq for hopper_schema::placement::RecipeProgram<'a>
+impl<'a> core::cmp::PartialEq for hopper_schema::placement::RecipeSeed<'a>
 impl<'a> core::fmt::Debug for hopper_schema::SeedPart<'a>
+impl<'a> core::fmt::Debug for hopper_schema::placement::AddressRecipe<'a>
+impl<'a> core::fmt::Debug for hopper_schema::placement::RecipeProgram<'a>
+impl<'a> core::fmt::Debug for hopper_schema::placement::RecipeSeed<'a>
 impl<'a> core::fmt::Display for hopper_schema::MigrationStep<'a>
 impl<'a> core::fmt::Display for hopper_schema::c_client::CClientGen<'a>
 impl<'a> core::fmt::Display for hopper_schema::clientgen::KtAccounts<'a>
@@ -1011,6 +1030,9 @@ impl<'a> core::marker::Copy for hopper_schema::FieldCompatEntry<'a>
 impl<'a> core::marker::Copy for hopper_schema::MigrationStep<'a>
 impl<'a> core::marker::Copy for hopper_schema::SeedPart<'a>
 impl<'a> core::marker::Copy for hopper_schema::codama_idl::CodamaIdl<'a>
+impl<'a> core::marker::Copy for hopper_schema::placement::AddressRecipe<'a>
+impl<'a> core::marker::Copy for hopper_schema::placement::RecipeProgram<'a>
+impl<'a> core::marker::Copy for hopper_schema::placement::RecipeSeed<'a>
 impl<'a> core::marker::Freeze for hopper_schema::DecodedField<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::FieldCompatEntry<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::MigrationStep<'a> [auto]
@@ -1045,6 +1067,9 @@ impl<'a> core::marker::Freeze for hopper_schema::codama::ManifestJsonWithIndexes
 impl<'a> core::marker::Freeze for hopper_schema::codama::ManifestJsonWithRules<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::codama_idl::CodamaIdl<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::go_client::GoClientGen<'a> [auto]
+impl<'a> core::marker::Freeze for hopper_schema::placement::AddressRecipe<'a> [auto]
+impl<'a> core::marker::Freeze for hopper_schema::placement::RecipeProgram<'a> [auto]
+impl<'a> core::marker::Freeze for hopper_schema::placement::RecipeSeed<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::python_client::PyAccounts<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::python_client::PyClientGen<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_schema::python_client::PyEvents<'a> [auto]
@@ -1086,6 +1111,9 @@ impl<'a> core::marker::Send for hopper_schema::codama::ManifestJsonWithIndexes<'
 impl<'a> core::marker::Send for hopper_schema::codama::ManifestJsonWithRules<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::codama_idl::CodamaIdl<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::go_client::GoClientGen<'a> [auto]
+impl<'a> core::marker::Send for hopper_schema::placement::AddressRecipe<'a> [auto]
+impl<'a> core::marker::Send for hopper_schema::placement::RecipeProgram<'a> [auto]
+impl<'a> core::marker::Send for hopper_schema::placement::RecipeSeed<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::python_client::PyAccounts<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::python_client::PyClientGen<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::python_client::PyEvents<'a> [auto]
@@ -1094,6 +1122,9 @@ impl<'a> core::marker::Send for hopper_schema::python_client::PyInstructions<'a>
 impl<'a> core::marker::Send for hopper_schema::python_client::PyTypes<'a> [auto]
 impl<'a> core::marker::Send for hopper_schema::rust_client::RsClientGen<'a> [auto]
 impl<'a> core::marker::StructuralPartialEq for hopper_schema::SeedPart<'a>
+impl<'a> core::marker::StructuralPartialEq for hopper_schema::placement::AddressRecipe<'a>
+impl<'a> core::marker::StructuralPartialEq for hopper_schema::placement::RecipeProgram<'a>
+impl<'a> core::marker::StructuralPartialEq for hopper_schema::placement::RecipeSeed<'a>
 impl<'a> core::marker::Sync for hopper_schema::DecodedField<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::FieldCompatEntry<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::MigrationStep<'a> [auto]
@@ -1128,6 +1159,9 @@ impl<'a> core::marker::Sync for hopper_schema::codama::ManifestJsonWithIndexes<'
 impl<'a> core::marker::Sync for hopper_schema::codama::ManifestJsonWithRules<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::codama_idl::CodamaIdl<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::go_client::GoClientGen<'a> [auto]
+impl<'a> core::marker::Sync for hopper_schema::placement::AddressRecipe<'a> [auto]
+impl<'a> core::marker::Sync for hopper_schema::placement::RecipeProgram<'a> [auto]
+impl<'a> core::marker::Sync for hopper_schema::placement::RecipeSeed<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::python_client::PyAccounts<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::python_client::PyClientGen<'a> [auto]
 impl<'a> core::marker::Sync for hopper_schema::python_client::PyEvents<'a> [auto]
@@ -1169,6 +1203,9 @@ impl<'a> core::marker::Unpin for hopper_schema::codama::ManifestJsonWithIndexes<
 impl<'a> core::marker::Unpin for hopper_schema::codama::ManifestJsonWithRules<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::codama_idl::CodamaIdl<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::go_client::GoClientGen<'a> [auto]
+impl<'a> core::marker::Unpin for hopper_schema::placement::AddressRecipe<'a> [auto]
+impl<'a> core::marker::Unpin for hopper_schema::placement::RecipeProgram<'a> [auto]
+impl<'a> core::marker::Unpin for hopper_schema::placement::RecipeSeed<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::python_client::PyAccounts<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::python_client::PyClientGen<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_schema::python_client::PyEvents<'a> [auto]
@@ -1210,6 +1247,9 @@ impl<'a> core::marker::UnsafeUnpin for hopper_schema::codama::ManifestJsonWithIn
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::codama::ManifestJsonWithRules<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::codama_idl::CodamaIdl<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::go_client::GoClientGen<'a> [auto]
+impl<'a> core::marker::UnsafeUnpin for hopper_schema::placement::AddressRecipe<'a> [auto]
+impl<'a> core::marker::UnsafeUnpin for hopper_schema::placement::RecipeProgram<'a> [auto]
+impl<'a> core::marker::UnsafeUnpin for hopper_schema::placement::RecipeSeed<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::python_client::PyAccounts<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::python_client::PyClientGen<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_schema::python_client::PyEvents<'a> [auto]
@@ -1251,6 +1291,9 @@ impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::codama::Mani
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::codama::ManifestJsonWithRules<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::codama_idl::CodamaIdl<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::go_client::GoClientGen<'a> [auto]
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::placement::AddressRecipe<'a> [auto]
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::placement::RecipeProgram<'a> [auto]
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::placement::RecipeSeed<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::python_client::PyAccounts<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::python_client::PyClientGen<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::python_client::PyEvents<'a> [auto]
@@ -1292,6 +1335,9 @@ impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::codama::Manifes
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::codama::ManifestJsonWithRules<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::codama_idl::CodamaIdl<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::go_client::GoClientGen<'a> [auto]
+impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::placement::AddressRecipe<'a> [auto]
+impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::placement::RecipeProgram<'a> [auto]
+impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::placement::RecipeSeed<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::python_client::PyAccounts<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::python_client::PyClientGen<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::python_client::PyEvents<'a> [auto]
@@ -1470,6 +1516,8 @@ pub enum hopper_schema::codama_idl::CodamaIdlError
 pub enum hopper_schema::cost_model::SlotTimeRegime
 pub enum hopper_schema::placement::AccountPlacement
 pub enum hopper_schema::placement::DeriveError
+pub enum hopper_schema::placement::RecipeProgram<'a>
+pub enum hopper_schema::placement::RecipeSeed<'a>
 pub fn hopper_schema::AccountGroupDescriptor::asked_len(&self) -> usize
 pub fn hopper_schema::AccountGroupDescriptor::fixed_address(&self, account: &hopper_runtime::group::GroupAccount) -> core::option::Option<[u8; 32]>
 pub fn hopper_schema::ArgDescriptor::element_type(&self) -> core::option::Option<&'static str>
@@ -1907,6 +1955,11 @@ pub hopper_schema::anchor_idl::AnchorIdlWithConstants::constants: &'a [hopper_sc
 pub hopper_schema::anchor_idl::AnchorIdlWithConstants::idl: &'a hopper_schema::ProgramIdl
 pub hopper_schema::codama_idl::CodamaIdl::address: &'a str
 pub hopper_schema::codama_idl::CodamaIdl::manifest: &'a hopper_schema::ProgramManifest
+pub hopper_schema::codama_idl::CodamaIdl::recipes: &'a [hopper_schema::placement::AddressRecipe<'a>]
+pub hopper_schema::placement::AddressRecipe::account: &'a str
+pub hopper_schema::placement::AddressRecipe::instruction: &'a str
+pub hopper_schema::placement::AddressRecipe::program: hopper_schema::placement::RecipeProgram<'a>
+pub hopper_schema::placement::AddressRecipe::seeds: &'a [hopper_schema::placement::RecipeSeed<'a>]
 pub mod hopper_schema::accounts
 pub mod hopper_schema::anchor_idl
 pub mod hopper_schema::c_client
@@ -2006,6 +2059,7 @@ pub struct hopper_schema::codama::ManifestJsonWithIndexes<'a>(pub &'a hopper_sch
 pub struct hopper_schema::codama::ManifestJsonWithRules<'a>(pub &'a hopper_schema::ProgramManifest, pub &'a [hopper_schema::LayoutRules])
 pub struct hopper_schema::codama_idl::CodamaIdl<'a> {}
 pub struct hopper_schema::go_client::GoClientGen<'a>(pub &'a hopper_schema::ProgramManifest)
+pub struct hopper_schema::placement::AddressRecipe<'a> {}
 pub struct hopper_schema::python_client::PyAccounts<'a>(pub &'a hopper_schema::ProgramManifest)
 pub struct hopper_schema::python_client::PyClientGen<'a>(pub &'a hopper_schema::ProgramManifest)
 pub struct hopper_schema::python_client::PyEvents<'a>(pub &'a hopper_schema::ProgramManifest)

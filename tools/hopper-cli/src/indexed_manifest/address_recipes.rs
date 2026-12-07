@@ -457,6 +457,72 @@ impl AddressRecipes {
     }
 }
 
+/// One recipe as a writer of the schema crate reads it: the instruction,
+/// the account, the program and the seeds.
+pub(super) type WriterRecipe<'a> = (
+    &'a str,
+    &'a str,
+    hopper_schema::placement::RecipeProgram<'a>,
+    Vec<hopper_schema::placement::RecipeSeed<'a>>,
+);
+
+impl AddressRecipes {
+    /// These recipes for a writer of the schema crate, which reads no
+    /// JSON. One that `validate` passed is whole. One that names what is
+    /// no address or no integer is left out, and its account stays with
+    /// the caller.
+    pub(super) fn for_writers(&self) -> Vec<WriterRecipe<'_>> {
+        use hopper_schema::placement::{RecipeProgram, RecipeSeed};
+        fn address(text: &str) -> Option<[u8; 32]> {
+            text.parse::<solana_pubkey::Pubkey>()
+                .ok()
+                .map(|key| key.to_bytes())
+        }
+        self.entries
+            .iter()
+            .filter_map(|entry| {
+                let pda = &entry.pda;
+                let program = match &pda.program {
+                    Operand::Executing { .. } => RecipeProgram::Executing,
+                    Operand::Address { address: text } => RecipeProgram::Address(address(text)?),
+                    Operand::Account { account } => RecipeProgram::Account(account),
+                    Operand::Bytes { .. } | Operand::Integer { .. } => return None,
+                };
+                let seeds = pda
+                    .seeds
+                    .iter()
+                    .map(|seed| {
+                        Some(match seed {
+                            Operand::Bytes { bytes } => RecipeSeed::Bytes(bytes),
+                            Operand::Address { address: text } => {
+                                RecipeSeed::Address(address(text)?)
+                            }
+                            Operand::Account { account } => RecipeSeed::Account(account),
+                            Operand::Integer {
+                                argument,
+                                endian,
+                                kind,
+                            } => RecipeSeed::Integer {
+                                argument: *argument,
+                                bits: kind.get(1..)?.parse().ok()?,
+                                signed: kind.starts_with('i'),
+                                big_endian: matches!(endian, Endian::Big),
+                            },
+                            Operand::Executing { .. } => return None,
+                        })
+                    })
+                    .collect::<Option<Vec<_>>>()?;
+                Some((
+                    entry.instruction.as_str(),
+                    pda.role.as_str(),
+                    program,
+                    seeds,
+                ))
+            })
+            .collect()
+    }
+}
+
 /// Generate optional, asynchronous account resolution wrappers around the
 /// synchronous Kit builders. Both local literal/account seeds and validated
 /// address-recipe extensions use the same resolver.

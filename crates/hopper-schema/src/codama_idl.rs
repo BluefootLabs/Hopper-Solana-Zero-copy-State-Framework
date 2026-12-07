@@ -23,6 +23,11 @@
 //!   seeded by an optional account: a Codama client fills a default in
 //!   whenever the account is not passed, and leaving an optional account
 //!   out says it is absent.
+//! - An address under another program is in no row. A manifest document
+//!   says where it is in its address recipes, and [`CodamaIdl::recipes`]
+//!   holds them: an associated token account is a `pdaNode` with the
+//!   token account program as its `programId`. A recipe is for an account
+//!   its row does not place.
 //! - An account group is a `remainingAccounts` entry named as the group's
 //!   field.
 //! - Events and errors are `eventNode`s and `errorNode`s.
@@ -44,7 +49,7 @@ use alloc::vec::Vec;
 use core::fmt;
 
 use crate::anchor_idl::{fixed_type_width, generic_inner, parse_array_type};
-use crate::placement::AccountPlacement;
+use crate::placement::{AccountPlacement, AddressRecipe, RecipeProgram, RecipeSeed};
 use crate::{
     classify_seed, clientgen, seed_hex_bytes, ArgDescriptor, ArgEncoding, Base58Address,
     EventDescriptor, FieldDescriptor, InstructionDescriptor, LayoutManifest, ProgramManifest,
@@ -627,6 +632,8 @@ fn event_node(event: &EventDescriptor, name: &str) -> Json {
 enum Seed {
     /// Bytes the manifest holds.
     Bytes(Vec<u8>),
+    /// The 32 bytes of an address the manifest holds.
+    Address([u8; 32]),
     /// The address of the instruction's account of this name.
     Account(String),
     /// An integer argument of this name, as Codama spells the integer.
@@ -637,11 +644,30 @@ enum Seed {
     },
 }
 
+/// The program an address is derived under.
+#[derive(Clone, Debug, PartialEq)]
+enum PdaProgram {
+    /// The program itself.
+    Own,
+    /// The program at this address.
+    Address([u8; 32]),
+    /// The program passed as the instruction's account of this name.
+    Account(String),
+}
+
 /// A program-derived address the program's instructions use.
 #[derive(Clone, Debug, PartialEq)]
 struct Pda {
     name: String,
+    program: PdaProgram,
     seeds: Vec<Seed>,
+}
+
+fn public_key_value(address: [u8; 32]) -> Json {
+    node(
+        "publicKeyValueNode",
+        vec![("publicKey", Json::Text(Base58Address(address).to_string()))],
+    )
 }
 
 impl Pda {
@@ -653,6 +679,13 @@ impl Pda {
                 Seed::Bytes(bytes) => node(
                     "constantPdaSeedNode",
                     vec![("type", bytes_type()), ("value", bytes_value(bytes))],
+                ),
+                Seed::Address(address) => node(
+                    "constantPdaSeedNode",
+                    vec![
+                        ("type", node("publicKeyTypeNode", vec![])),
+                        ("value", public_key_value(*address)),
+                    ],
                 ),
                 Seed::Account(name) => node(
                     "variablePdaSeedNode",
@@ -674,14 +707,80 @@ impl Pda {
                 ),
             })
             .collect();
-        node(
-            "pdaNode",
-            vec![
-                ("name", Json::text(&self.name)),
-                ("seeds", Json::List(seeds)),
-            ],
-        )
+        // A program passed as an account is named where the address is
+        // used, in the account's default. Only a fixed one is said here.
+        let mut fields = vec![("name", Json::text(&self.name))];
+        if let PdaProgram::Address(address) = &self.program {
+            fields.push(("programId", Json::Text(Base58Address(*address).to_string())));
+        }
+        fields.push(("seeds", Json::List(seeds)));
+        node("pdaNode", fields)
     }
+}
+
+/// What the recipe for `recipe.account` derives, with each account and
+/// argument under the name the instruction node gives it. A recipe that
+/// names something the instruction does not have, or seeds that have no
+/// address, gives nothing and the account is the caller's to pass.
+fn recipe_seeds(
+    ix: &InstructionDescriptor,
+    recipe: &AddressRecipe<'_>,
+    accounts: &[String],
+    arguments: &[String],
+) -> Option<(PdaProgram, Vec<Seed>)> {
+    let account = |name: &str| {
+        let at = ix.accounts.iter().position(|a| a.name == name)?;
+        accounts.get(at).cloned()
+    };
+    let program = match recipe.program {
+        RecipeProgram::Executing => PdaProgram::Own,
+        RecipeProgram::Address(address) => PdaProgram::Address(address),
+        RecipeProgram::Account(name) => PdaProgram::Account(account(name)?),
+    };
+    if recipe.seeds.len() > 15 {
+        return None;
+    }
+    let mut seeds = Vec::new();
+    for seed in recipe.seeds {
+        seeds.push(match *seed {
+            RecipeSeed::Bytes(bytes) if bytes.len() <= 32 => Seed::Bytes(bytes.to_vec()),
+            RecipeSeed::Bytes(_) => return None,
+            RecipeSeed::Address(address) => Seed::Address(address),
+            RecipeSeed::Account(name) => Seed::Account(account(name)?),
+            RecipeSeed::Integer {
+                argument,
+                bits,
+                signed,
+                big_endian,
+            } => {
+                let format = match (bits, signed) {
+                    (8, false) => "u8",
+                    (8, true) => "i8",
+                    (16, false) => "u16",
+                    (16, true) => "i16",
+                    (32, false) => "u32",
+                    (32, true) => "i32",
+                    (64, false) => "u64",
+                    (64, true) => "i64",
+                    (128, false) => "u128",
+                    (128, true) => "i128",
+                    _ => return None,
+                };
+                // The seed is the argument's own bytes, so the argument is
+                // that integer.
+                let arg = ix.args.get(argument)?;
+                if number_format(arg.value_type()) != Some(format) {
+                    return None;
+                }
+                Seed::Argument {
+                    name: arguments.get(argument)?.clone(),
+                    format,
+                    big_endian,
+                }
+            }
+        });
+    }
+    Some((program, seeds))
 }
 
 /// The seeds of the derived account at `index` of `ix`, with each account
@@ -717,11 +816,20 @@ fn seeds_of(
     Some(seeds)
 }
 
-/// The name of the address with `seeds` among `pdas`, added when it is not
-/// there. The first address an account name is used for has that name. A
+/// The name of the address with `seeds` under `program` among `pdas`, added
+/// when it is not there. The first address an account name is used for has that name. A
 /// second one, with other seeds, has the instruction's name before it.
-fn pda_name(pdas: &mut Vec<Pda>, account: &str, instruction: &str, seeds: Vec<Seed>) -> String {
-    if let Some(pda) = pdas.iter().find(|pda| pda.seeds == seeds) {
+fn pda_name(
+    pdas: &mut Vec<Pda>,
+    account: &str,
+    instruction: &str,
+    program: PdaProgram,
+    seeds: Vec<Seed>,
+) -> String {
+    if let Some(pda) = pdas
+        .iter()
+        .find(|pda| pda.program == program && pda.seeds == seeds)
+    {
         return pda.name.clone();
     }
     let mut taken: Vec<String> = pdas.iter().map(|pda| pda.name.clone()).collect();
@@ -738,6 +846,7 @@ fn pda_name(pdas: &mut Vec<Pda>, account: &str, instruction: &str, seeds: Vec<Se
     };
     pdas.push(Pda {
         name: name.clone(),
+        program,
         seeds,
     });
     name
@@ -749,6 +858,7 @@ fn pda_name(pdas: &mut Vec<Pda>, account: &str, instruction: &str, seeds: Vec<Se
 
 fn instruction_node(
     program: &ProgramManifest,
+    recipes: &[AddressRecipe<'_>],
     ix: &InstructionDescriptor,
     name: &str,
     pdas: &mut Vec<Pda>,
@@ -805,31 +915,42 @@ fn instruction_node(
                 ));
             }
         }
+        // The row says where the account is. Where it places nothing, a
+        // recipe of the manifest document may.
+        let derived = match placement {
+            AccountPlacement::Derived => seeds_of(ix, index, &account_names, &argument_names)
+                .map(|seeds| (PdaProgram::Own, seeds)),
+            AccountPlacement::Asked => recipes
+                .iter()
+                .find(|recipe| recipe.instruction == ix.name && recipe.account == account.name)
+                .and_then(|recipe| recipe_seeds(ix, recipe, &account_names, &argument_names)),
+            _ => None,
+        };
         let default = match placement {
-            AccountPlacement::Asked => None,
             AccountPlacement::Fixed(_) | AccountPlacement::Program if optional[index] => None,
-            AccountPlacement::Fixed(address) => Some(node(
-                "publicKeyValueNode",
-                vec![("publicKey", Json::Text(Base58Address(address).to_string()))],
-            )),
+            AccountPlacement::Fixed(address) => Some(public_key_value(address)),
             AccountPlacement::Program => Some(node("programIdValueNode", vec![])),
-            AccountPlacement::Derived => {
-                seeds_of(ix, index, &account_names, &argument_names).and_then(|seeds| {
+            AccountPlacement::Asked | AccountPlacement::Derived => {
+                derived.and_then(|(under, seeds)| {
                     // Codama derives nothing from an account that may be
                     // left out, so the address is in `pdas` for a caller
                     // to find and the account has no default.
+                    let may_be_absent = |name: &String| {
+                        account_names
+                            .iter()
+                            .position(|account| account == name)
+                            .is_some_and(|at| optional[at])
+                    };
                     let asks_optional = optional[index]
                         || seeds.iter().any(|seed| match seed {
-                            Seed::Account(seed) => account_names
-                                .iter()
-                                .position(|name| name == seed)
-                                .is_some_and(|at| optional[at]),
+                            Seed::Account(seed) => may_be_absent(seed),
                             _ => false,
-                        });
+                        })
+                        || matches!(&under, PdaProgram::Account(name) if may_be_absent(name));
                     let values = seeds
                         .iter()
                         .filter_map(|seed| match seed {
-                            Seed::Bytes(_) => None,
+                            Seed::Bytes(_) | Seed::Address(_) => None,
                             Seed::Account(seed) => Some(node(
                                 "pdaSeedValueNode",
                                 vec![
@@ -852,15 +973,23 @@ fn instruction_node(
                             )),
                         })
                         .collect();
-                    let pda = pda_name(pdas, account_name, name, seeds);
+                    let passed_program = match &under {
+                        PdaProgram::Account(name) => Some(name.clone()),
+                        _ => None,
+                    };
+                    let pda = pda_name(pdas, account_name, name, under, seeds);
                     (!asks_optional).then(|| {
-                        node(
-                            "pdaValueNode",
-                            vec![
-                                ("pda", node("pdaLinkNode", vec![("name", Json::Text(pda))])),
-                                ("seeds", Json::List(values)),
-                            ],
-                        )
+                        let mut fields = vec![
+                            ("pda", node("pdaLinkNode", vec![("name", Json::Text(pda))])),
+                            ("seeds", Json::List(values)),
+                        ];
+                        if let Some(program) = passed_program {
+                            fields.push((
+                                "programId",
+                                node("accountValueNode", vec![("name", Json::Text(program))]),
+                            ));
+                        }
+                        node("pdaValueNode", fields)
                     })
                 })
             }
@@ -1102,6 +1231,10 @@ pub struct CodamaIdl<'a> {
     pub manifest: &'a ProgramManifest,
     /// The program's address, in base58.
     pub address: &'a str,
+    /// What the manifest document says beside its rows about where
+    /// accounts are: addresses under another program, an associated token
+    /// account for one. Empty when the document says nothing.
+    pub recipes: &'a [AddressRecipe<'a>],
 }
 
 impl CodamaIdl<'_> {
@@ -1153,7 +1286,7 @@ impl CodamaIdl<'_> {
             .instructions
             .iter()
             .zip(&instruction_names)
-            .map(|(ix, name)| instruction_node(program, ix, name, &mut pdas))
+            .map(|(ix, name)| instruction_node(program, self.recipes, ix, name, &mut pdas))
             .collect();
         let events: Vec<Json> = {
             let mut taken = Vec::new();
@@ -1470,6 +1603,7 @@ mod tests {
         let out = CodamaIdl {
             manifest: &manifest(),
             address: PROGRAM,
+            recipes: &[],
         }
         .to_string();
         for text in [
@@ -1499,6 +1633,7 @@ mod tests {
         let out = CodamaIdl {
             manifest: &manifest(),
             address: PROGRAM,
+            recipes: &[],
         }
         .to_string();
         for text in [
@@ -1523,7 +1658,8 @@ mod tests {
         assert_eq!(
             CodamaIdl {
                 manifest: &good,
-                address: PROGRAM
+                address: PROGRAM,
+                recipes: &[],
             }
             .validate(),
             Ok(())
@@ -1531,7 +1667,8 @@ mod tests {
         assert_eq!(
             CodamaIdl {
                 manifest: &good,
-                address: "not-a-key"
+                address: "not-a-key",
+                recipes: &[],
             }
             .validate(),
             Err(CodamaIdlError::ProgramAddress {
@@ -1545,7 +1682,8 @@ mod tests {
         assert_eq!(
             CodamaIdl {
                 manifest: &dated,
-                address: PROGRAM
+                address: PROGRAM,
+                recipes: &[],
             }
             .validate(),
             Err(CodamaIdlError::ProgramVersion {
@@ -1587,7 +1725,8 @@ mod tests {
         assert_eq!(
             CodamaIdl {
                 manifest: &overlaid,
-                address: PROGRAM
+                address: PROGRAM,
+                recipes: &[],
             }
             .validate(),
             Err(CodamaIdlError::OverlappingFields {
@@ -1599,6 +1738,7 @@ mod tests {
         let out = CodamaIdl {
             manifest: &overlaid,
             address: PROGRAM,
+            recipes: &[],
         }
         .to_string();
         assert!(out.contains(r#""name": "body""#), "{out}");
@@ -1721,6 +1861,7 @@ mod tests {
         let out = CodamaIdl {
             manifest: &ferry(),
             address: PROGRAM,
+            recipes: &[],
         }
         .to_string();
         // Every address is in `pdas`, whoever may be left out.
@@ -1749,9 +1890,229 @@ mod tests {
         let out = CodamaIdl {
             manifest: &ferry(),
             address: PROGRAM,
+            recipes: &[],
         }
         .to_string();
         assert!(out.contains(r#""name": "boardAccount""#), "{out}");
         assert_eq!(out.matches(r#""name": "board""#).count(), 1, "{out}");
+    }
+
+    // The toll at the quay. The purse is the payer's token account, found
+    // under the token account program. The booth is found under the
+    // harbour, a program passed as an account. The chart is seeded by a
+    // pilot who may be left ashore, and the row itself places the berth.
+    static TOLL_ACCOUNTS: [AccountEntry; 8] = [
+        passed("payer", true, &[], None),
+        passed("mint", false, &[], None),
+        passed("purse", false, &[], None),
+        passed("harbour", false, &[], None),
+        passed("booth", false, &[], None),
+        passed("pilot", true, &[], None),
+        passed("chart", false, &[], None),
+        passed("berth", false, &["b\"berth\"", "payer"], None),
+    ];
+
+    static TOLL_ARGS: [ArgDescriptor; 1] = [ArgDescriptor {
+        name: "lane",
+        canonical_type: "u16",
+        size: 2,
+        encoding: ArgEncoding::Fixed,
+        kind: ArgKind::Undeclared,
+    }];
+
+    static TOLL: [InstructionDescriptor; 1] = [InstructionDescriptor {
+        returns: None,
+        name: "toll",
+        tag: 3,
+        discriminator: &[3],
+        args: &TOLL_ARGS,
+        accounts: &TOLL_ACCOUNTS,
+        remaining_accounts: None,
+        capabilities: &[],
+        policy_pack: "",
+        receipt_expected: false,
+        strict_writes: false,
+        write_ranges: &[],
+        parametric_write_ranges: &[],
+        mutation_complete: false,
+        lamport_accounts: &[],
+        cu_estimate: 0,
+    }];
+
+    static TOLL_ROLES: [ContextAccountDescriptor; 8] = [
+        role("payer", false),
+        role("mint", false),
+        role("purse", false),
+        role("harbour", false),
+        role("booth", false),
+        role("pilot", true),
+        role("chart", false),
+        role("berth", false),
+    ];
+
+    static TOLL_CONTEXT: [ContextDescriptor; 1] = [ContextDescriptor {
+        name: "Toll",
+        instructions: &["toll"],
+        accounts: &TOLL_ROLES,
+        policies: &[],
+        receipts_expected: false,
+        mutation_classes: &[],
+        strict_writes: false,
+        write_ranges: &[],
+        parametric_write_ranges: &[],
+        mutation_complete: false,
+        lamport_accounts: &[],
+    }];
+
+    fn quay() -> ProgramManifest {
+        ProgramManifest {
+            name: "quay",
+            layouts: &[],
+            instructions: &TOLL,
+            contexts: &TOLL_CONTEXT,
+            ..manifest()
+        }
+    }
+
+    const TOKEN_ACCOUNTS: [u8; 32] = [7; 32];
+    const TOKENS: [u8; 32] = [9; 32];
+
+    fn found(account: &'static str, program: RecipeProgram<'static>) -> AddressRecipe<'static> {
+        const PURSE: [RecipeSeed<'static>; 3] = [
+            RecipeSeed::Account("payer"),
+            RecipeSeed::Address(TOKENS),
+            RecipeSeed::Account("mint"),
+        ];
+        const BOOTH: [RecipeSeed<'static>; 3] = [
+            RecipeSeed::Bytes(b"booth"),
+            RecipeSeed::Account("payer"),
+            RecipeSeed::Integer {
+                argument: 0,
+                bits: 16,
+                signed: false,
+                big_endian: true,
+            },
+        ];
+        const CHART: [RecipeSeed<'static>; 1] = [RecipeSeed::Account("pilot")];
+        const BERTH: [RecipeSeed<'static>; 1] = [RecipeSeed::Bytes(b"elsewhere")];
+        AddressRecipe {
+            instruction: "toll",
+            account,
+            program,
+            seeds: match account {
+                "purse" => &PURSE,
+                "booth" => &BOOTH,
+                "chart" => &CHART,
+                _ => &BERTH,
+            },
+        }
+    }
+
+    fn tolled(recipes: &[AddressRecipe<'_>]) -> String {
+        CodamaIdl {
+            manifest: &quay(),
+            address: PROGRAM,
+            recipes,
+        }
+        .to_string()
+    }
+
+    #[test]
+    fn an_address_under_another_program_is_found_there() {
+        let out = tolled(&[found("purse", RecipeProgram::Address(TOKEN_ACCOUNTS))]);
+        // The address is a PDA of the other program, by that program's
+        // address, and the token program is a constant among the seeds.
+        let under = format!(r#""programId": "{}""#, Base58Address(TOKEN_ACCOUNTS));
+        assert_eq!(out.matches(&under).count(), 1, "{out}");
+        let constant = format!(
+            r#"{{ "kind": "publicKeyValueNode", "publicKey": "{}" }}"#,
+            Base58Address(TOKENS)
+        );
+        assert_eq!(out.matches(&constant).count(), 1, "{out}");
+        // The purse is found for the caller, from the payer and the mint.
+        let link = r#""pda": { "kind": "pdaLinkNode", "name": "purse" }"#;
+        assert!(out.contains(link), "{out}");
+        assert!(
+            out.contains(r#""value": { "kind": "accountValueNode", "name": "mint" }"#),
+            "{out}"
+        );
+        // With no recipe the purse is the caller's to pass, as it was.
+        let bare = tolled(&[]);
+        assert!(!bare.contains(link), "{bare}");
+        assert_eq!(bare.matches(r#""kind": "pdaNode""#).count(), 1, "{bare}");
+    }
+
+    #[test]
+    fn a_program_passed_as_an_account_is_named_where_the_address_is_used() {
+        let out = tolled(&[found("booth", RecipeProgram::Account("harbour"))]);
+        // The PDA names no program. The account's default does.
+        assert!(!out.contains(r#""programId": ""#), "{out}");
+        assert!(
+            out.contains(r#""programId": { "kind": "accountValueNode", "name": "harbour" }"#),
+            "{out}"
+        );
+        // The lane is the argument's two bytes, the high one first. The
+        // argument itself is written low byte first.
+        let high_first = r#"{ "kind": "numberTypeNode", "format": "u16", "endian": "be" }"#;
+        assert_eq!(out.matches(high_first).count(), 1, "{out}");
+        assert!(
+            out.contains(r#""value": { "kind": "argumentValueNode", "name": "lane" }"#),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn a_recipe_gives_way_to_an_account_that_may_be_left_out() {
+        // The chart is seeded by a pilot who may be left ashore. Its
+        // address is in `pdas` for the caller, and it has no default.
+        let out = tolled(&[found("chart", RecipeProgram::Executing)]);
+        assert_eq!(out.matches(r#""kind": "pdaNode""#).count(), 2, "{out}");
+        assert_eq!(out.matches(r#""kind": "pdaValueNode""#).count(), 1, "{out}");
+        assert!(
+            !out.contains(r#"{ "kind": "pdaLinkNode", "name": "chart" }"#),
+            "{out}"
+        );
+        // So is the booth under a harbour that may be: the pilot stands
+        // in for one here.
+        let out = tolled(&[found("booth", RecipeProgram::Account("pilot"))]);
+        assert_eq!(out.matches(r#""kind": "pdaValueNode""#).count(), 1, "{out}");
+    }
+
+    #[test]
+    fn a_recipe_that_does_not_hold_leaves_the_account_with_the_caller() {
+        let bare = tolled(&[]);
+        // The row places the berth, and the row is followed.
+        let other = found("berth", RecipeProgram::Address(TOKEN_ACCOUNTS));
+        assert_eq!(tolled(&[other]), bare);
+        // A program that is no account of the instruction.
+        let stranger = found("purse", RecipeProgram::Account("nobody"));
+        assert_eq!(tolled(&[stranger]), bare);
+        // An integer wider than the argument, and bytes longer than a
+        // seed may be.
+        let long = [0u8; 33];
+        for seeds in [
+            &[RecipeSeed::Integer {
+                argument: 0,
+                bits: 64,
+                signed: false,
+                big_endian: false,
+            }][..],
+            &[RecipeSeed::Bytes(&long)][..],
+            &[RecipeSeed::Account("nobody")][..],
+        ] {
+            let recipe = AddressRecipe {
+                instruction: "toll",
+                account: "purse",
+                program: RecipeProgram::Executing,
+                seeds,
+            };
+            assert_eq!(tolled(&[recipe]), bare, "{seeds:?}");
+        }
+        // A recipe for another instruction's purse.
+        let elsewhere = AddressRecipe {
+            instruction: "moor",
+            ..found("purse", RecipeProgram::Executing)
+        };
+        assert_eq!(tolled(&[elsewhere]), bare);
     }
 }

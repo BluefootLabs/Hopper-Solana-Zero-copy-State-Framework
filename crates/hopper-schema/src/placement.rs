@@ -30,6 +30,64 @@ pub enum AccountPlacement {
     Derived,
 }
 
+/// An address a client finds from more than the account's row holds.
+///
+/// A row holds seed text, and seed text is derived under the program
+/// itself. A manifest document can say more beside its rows, in
+/// `addressRecipes`: an address derived under another program, an
+/// associated token account for one, or a seed that is an address. This is
+/// one of those entries in the form a writer of this crate reads. The
+/// command line reads the document and hands them over.
+///
+/// A recipe is for an account whose row places nothing, one that
+/// [`ProgramManifest::account_placement`] calls [`AccountPlacement::Asked`].
+/// Where the row does place the account, the row is what a writer follows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AddressRecipe<'a> {
+    /// The instruction, by the name the manifest gives it.
+    pub instruction: &'a str,
+    /// The account of that instruction the recipe finds.
+    pub account: &'a str,
+    /// The program the address is derived under.
+    pub program: RecipeProgram<'a>,
+    /// The seeds in order, the bump not among them.
+    pub seeds: &'a [RecipeSeed<'a>],
+}
+
+/// The program an [`AddressRecipe`] derives under.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecipeProgram<'a> {
+    /// The program the instruction is built for.
+    Executing,
+    /// The program at this address.
+    Address([u8; 32]),
+    /// The program passed as this account of the instruction.
+    Account(&'a str),
+}
+
+/// One seed of an [`AddressRecipe`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecipeSeed<'a> {
+    /// These bytes.
+    Bytes(&'a [u8]),
+    /// The 32 bytes of this address.
+    Address([u8; 32]),
+    /// The address of this account of the instruction.
+    Account(&'a str),
+    /// The integer argument at this index of the instruction's arguments,
+    /// `bits` wide, in the byte order the seed is written in.
+    Integer {
+        /// The argument's index.
+        argument: usize,
+        /// 8, 16, 32, 64 or 128.
+        bits: u8,
+        /// Whether the integer is signed.
+        signed: bool,
+        /// Whether the seed is the integer's big-endian bytes.
+        big_endian: bool,
+    },
+}
+
 /// Why [`InstructionDescriptor::derive_account`] has no address.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DeriveError {

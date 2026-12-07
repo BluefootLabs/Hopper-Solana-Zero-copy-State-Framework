@@ -1664,6 +1664,7 @@ What a manifest holds and the node it becomes:
 | An account at one address | A `publicKeyValueNode` default. |
 | The program's own account | A `programIdValueNode` default. |
 | A seeded account | A `pdaNode` in the program's `pdas`, and a `pdaValueNode` default that says which account or argument each seed is. An integer argument keeps its width and its byte order. |
+| An address found under another program, an associated token account for one | A `pdaNode` with that program's address as its `programId`, and the same default. A seed that is an address, the token program for one, is a constant of the node. A program passed as an account is named in the default. |
 | A `OneOf` account that signs as one variant and not as another | `isSigner: "either"`. |
 | An account group, and free remaining accounts | One `instructionRemainingAccountsNode` each. |
 | An event, an error | An `eventNode`, an `errorNode`. |
@@ -1691,11 +1692,14 @@ instruction returns, write ranges, compute estimates, policies and the
 variant a `OneOf` account is passed as. They are in `--emit idl` and in
 the manifest.
 
+An address under another program is not in an account's row. It is in the
+manifest document's `addressRecipes`, which `hopper compile --emit manifest`
+writes and the command line reads. In Rust they are
+`hopper_schema::placement::AddressRecipe`, handed to `CodamaIdl` beside the
+manifest. A manifest with no recipes asks the caller for those accounts.
+
 What is left to the caller:
 
-- An address the manifest's recipes derive under another program, an
-  associated token account for one. Hopper's TypeScript clients find it.
-  The IDL asks for it.
 - The bound of a bounded string or vector. The IDL has the `u16` count and
   not the most it may hold, and the program refuses a longer one.
 - A version that is not three numbers. Codama's is `1.2.3`, so `1` or
@@ -1725,11 +1729,11 @@ one of the names above and compile once renamed. For the other 69 the
 rendered client was run beside Hopper's Kit client. It wrote the same
 program, data, addresses and roles in all 522 instruction cases, with
 every optional value and account passed and again with none. It derived
-the same 41 addresses, and the 97 it leaves to the caller came out
-of its `find<Name>Pda` functions the same. Six more are derived under
-another program, an associated token account in five of them, and stay
-with the caller. 97 accounts and 15 events decoded to the
-same values. The one difference is the group flag:
+the same 47 addresses, six of them under another program and five of
+those associated token accounts. The 97 it leaves to the caller came
+out of its `find<Name>Pda` functions the same. 97 accounts and
+15 events decoded to the same values. The one difference is the
+group flag:
 48 group accounts were passed writable where Hopper passes them
 read-only.
 
