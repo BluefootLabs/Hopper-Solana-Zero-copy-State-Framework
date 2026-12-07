@@ -224,6 +224,36 @@ impl ManifestDocument {
         }
     }
 
+    /// The program as a Codama IDL, for the program at `address`: the rows,
+    /// and the address recipes for the accounts no row places. The error
+    /// is why the program has no such IDL.
+    pub fn codama_idl(&self, address: &str) -> Result<String, String> {
+        let program = self.client_program();
+        let parts = self
+            .address_recipes
+            .as_ref()
+            .map(AddressRecipes::for_writers)
+            .unwrap_or_default();
+        let recipes: Vec<_> = parts
+            .iter()
+            .map(
+                |(instruction, account, program, seeds)| hopper_schema::placement::AddressRecipe {
+                    instruction,
+                    account,
+                    program: *program,
+                    seeds,
+                },
+            )
+            .collect();
+        let idl = hopper_schema::codama_idl::CodamaIdl {
+            manifest: &program,
+            address,
+            recipes: &recipes,
+        };
+        idl.validate().map_err(|error| error.to_string())?;
+        Ok(idl.to_string())
+    }
+
     pub fn kit_client(&self) -> String {
         let mut output = hopper_schema::clientgen::TsKitClient(&self.program).to_string();
         output.push_str(&address_recipes::kit_typescript(
@@ -1567,5 +1597,166 @@ mod tests {
         let c = hopper_schema::c_client::CClientGen(&program).to_string();
         has(&c, "    HopperPubkey owner;\n");
         has(&c, "    uint64_t coins;\n");
+    }
+
+    /// The address a Codama IDL places `account` of its first instruction
+    /// at, worked out from the IDL alone: the account's default, the PDA
+    /// it links, and the values given for the accounts and the arguments.
+    fn placed_by_the_idl(
+        idl: &serde_json::Value,
+        account: &str,
+        accounts: &[(&str, solana_pubkey::Pubkey)],
+        arguments: &[(&str, u64)],
+    ) -> Option<solana_pubkey::Pubkey> {
+        use solana_pubkey::Pubkey;
+        let key = |name: &str| accounts.iter().find(|(n, _)| *n == name).map(|(_, k)| *k);
+        let program = &idl["program"];
+        let default = program["instructions"][0]["accounts"]
+            .as_array()?
+            .iter()
+            .find(|a| a["name"] == account)?
+            .get("defaultValue")?;
+        assert_eq!(default["kind"], "pdaValueNode");
+        let pda = program["pdas"]
+            .as_array()?
+            .iter()
+            .find(|pda| pda["name"] == default["pda"]["name"])?;
+        let under = match (default.get("programId"), pda.get("programId")) {
+            (Some(passed), _) => {
+                assert_eq!(passed["kind"], "accountValueNode");
+                key(passed["name"].as_str()?)?
+            }
+            (None, Some(fixed)) => fixed.as_str()?.parse().ok()?,
+            (None, None) => program["publicKey"].as_str()?.parse().ok()?,
+        };
+        let mut seeds: Vec<Vec<u8>> = Vec::new();
+        for seed in pda["seeds"].as_array()? {
+            if seed["kind"] == "constantPdaSeedNode" {
+                seeds.push(match seed["value"]["kind"].as_str()? {
+                    "publicKeyValueNode" => seed["value"]["publicKey"]
+                        .as_str()?
+                        .parse::<Pubkey>()
+                        .ok()?
+                        .to_bytes()
+                        .to_vec(),
+                    _ => {
+                        assert_eq!(seed["value"]["encoding"], "base16");
+                        let digits = seed["value"]["data"].as_str()?;
+                        (0..digits.len())
+                            .step_by(2)
+                            .map(|at| u8::from_str_radix(&digits[at..at + 2], 16).unwrap())
+                            .collect()
+                    }
+                });
+                continue;
+            }
+            let value = &default["seeds"]
+                .as_array()?
+                .iter()
+                .find(|value| value["name"] == seed["name"])?["value"];
+            seeds.push(match value["kind"].as_str()? {
+                "accountValueNode" => key(value["name"].as_str()?)?.to_bytes().to_vec(),
+                _ => {
+                    let name = value["name"].as_str()?;
+                    let number = arguments.iter().find(|(n, _)| *n == name)?.1;
+                    let width = match seed["type"]["format"].as_str()? {
+                        "u8" => 1,
+                        "u16" => 2,
+                        "u32" => 4,
+                        _ => 8,
+                    };
+                    let mut bytes = number.to_le_bytes()[..width].to_vec();
+                    if seed["type"]["endian"] == "be" {
+                        bytes.reverse();
+                    }
+                    bytes
+                }
+            });
+        }
+        let slices: Vec<&[u8]> = seeds.iter().map(Vec::as_slice).collect();
+        Some(Pubkey::find_program_address(&slices, &under).0)
+    }
+
+    #[test]
+    fn a_codama_idl_finds_the_addresses_the_recipes_find() {
+        use serde_json::{json, Value};
+        use solana_pubkey::Pubkey;
+        const TOKEN_ACCOUNTS: &str = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
+        const TOKENS: &str = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+        // A skipper settles the dues of a berth. The purse is the
+        // skipper's token account for the coin. The dues are kept by the
+        // harbour, another program, under the skipper and the berth.
+        let rows = json!({"name":"quayside","version":"0.2.0","layouts":[],
+        "instructions":[{"name":"settle","tag":4,"discriminatorBytes":[4],
+            "args":[{"name":"berth","type":"u16","size":2,"encoding":"fixed"}],
+            "accounts":[
+                {"name":"skipper","signer":true},
+                {"name":"coin"},
+                {"name":"purse","writable":true},
+                {"name":"harbour"},
+                {"name":"dues","writable":true}
+            ]}]});
+        let mut with_recipes = rows.clone();
+        with_recipes["addressRecipes"] = json!({"schema":"hopper.address-recipes.v1","entries":[
+            {"instruction":"settle","pda":{"role":"purse",
+                "program":{"address":TOKEN_ACCOUNTS},
+                "seeds":[{"account":"skipper"},{"address":TOKENS},{"account":"coin"}]}},
+            {"instruction":"settle","pda":{"role":"dues",
+                "program":{"account":"harbour"},
+                "seeds":[{"bytes":[100,117,101,115]},{"account":"skipper"},
+                    {"argument":0,"type":"u16","endian":"be"}]}}
+        ]});
+
+        let program = Pubkey::new_from_array([9; 32]);
+        let skipper = Pubkey::new_from_array([1; 32]);
+        let coin = Pubkey::new_from_array([2; 32]);
+        let harbour = Pubkey::new_from_array([3; 32]);
+        let accounts = [("skipper", skipper), ("coin", coin), ("harbour", harbour)];
+        let berth: u16 = 0x0102;
+        let arguments = [("berth", u64::from(berth))];
+        let idl = |manifest: &Value| -> Value {
+            let doc = ManifestDocument::parse(&manifest.to_string()).unwrap();
+            serde_json::from_str(&doc.codama_idl(&program.to_string()).unwrap()).unwrap()
+        };
+
+        // With the rows alone both accounts are the caller's to pass.
+        let bare = idl(&rows);
+        assert_eq!(bare["program"]["pdas"], json!([]));
+        assert_eq!(
+            placed_by_the_idl(&bare, "purse", &accounts, &arguments),
+            None
+        );
+        assert_eq!(
+            placed_by_the_idl(&bare, "dues", &accounts, &arguments),
+            None
+        );
+
+        // With the recipes the IDL finds both where the programs do.
+        let idl = idl(&with_recipes);
+        let token_accounts: Pubkey = TOKEN_ACCOUNTS.parse().unwrap();
+        let tokens: Pubkey = TOKENS.parse().unwrap();
+        let purse = Pubkey::find_program_address(
+            &[skipper.as_ref(), tokens.as_ref(), coin.as_ref()],
+            &token_accounts,
+        )
+        .0;
+        assert_eq!(
+            placed_by_the_idl(&idl, "purse", &accounts, &arguments),
+            Some(purse)
+        );
+        let dues = Pubkey::find_program_address(
+            &[b"dues", skipper.as_ref(), &berth.to_be_bytes()],
+            &harbour,
+        )
+        .0;
+        assert_eq!(
+            placed_by_the_idl(&idl, "dues", &accounts, &arguments),
+            Some(dues)
+        );
+        // The purse is a PDA of the token account program, by its address.
+        let pdas = idl["program"]["pdas"].as_array().unwrap();
+        assert_eq!(pdas.len(), 2);
+        assert_eq!(pdas[0]["programId"], TOKEN_ACCOUNTS);
+        assert_eq!(pdas[1].get("programId"), None);
     }
 }
