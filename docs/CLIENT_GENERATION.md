@@ -759,11 +759,81 @@ const deliver = createDeliverInstruction(
 
 An account of an [account group](WRITING_HOPPER_PROGRAMS.md#the-same-accounts-several-times) is asked the same way, in the group's keys: `{ sheet, signoff: foreman, signoffAs: "Foreman" }`. The enum is named after the group there, `WatchSignoffVariant`. That group also has a dock at a fixed address, which its keys leave out.
 
-An optional choice left out is at the program's own address, and signs nothing whatever is named for it. In web3.js and Kit the field is optional with the account. Kotlin, Rust and C take the program id in the account's place and the builder tests the address, so the C metas function of that instruction takes the program id after the accounts. Python has no such test. Pass `("Council", program_id)` there, a variant that does not sign.
+An optional choice is left out like any other optional account, and the variant named for it is not read then. In web3.js and Kit the field is optional with the account. Rust takes `None`, Kotlin `null`, C `NULL`, and Python the name left out. See [An account a call may leave out](#an-account-a-call-may-leave-out).
 
 Nothing is asked for a choice the builder places itself, at its seeds or at a fixed address. An instruction that already has an account named `approval_as` keeps that name for it, and `approval` is then built with the field's own flag.
 
 The Kit builder refuses a `TransactionSigner` passed as a variant that does not sign. The builders that derive addresses carry the field through. The release binding does not commit to the variants, so adding them moved no program's binding. The Hopper IDL and the Codama projection carry `oneOf` on the same rows. The Anchor IDL has no place for it.
+
+### An account a call may leave out
+
+A program takes an account that may not be there as an `Option`. A tombola draws a ticket. A steward may stand by and sign, the prize table is written when the ticket wins, and the buyer may have kept the counterfoil:
+
+```rust
+#[derive(Accounts)]
+#[instruction(ticket: u32)]
+pub struct Draw<'info> {
+    pub keeper: Signer<'info>,
+    #[account(mut, has_one = keeper)]
+    pub drum: StateMut<'info, Drum>,
+    pub steward: Option<Signer<'info>>,
+    #[account(mut)]
+    pub table: Option<UncheckedAccount<'info>>,
+    #[account(seeds = [b"foil", drum, &ticket.to_le_bytes()], bump)]
+    pub foil: Option<UncheckedAccount<'info>>,
+    #[account(seeds = [b"tally", steward], bump)]
+    pub tally: UncheckedAccount<'info>,
+}
+```
+
+On the wire an account that is left out is the program's own address, read-only and unsigned. A caller does not write that. It says the account is not there, and the client writes the rest.
+
+| Client | The steward | Left out |
+| --- | --- | --- |
+| web3.js | `steward?: PublicKey \| null` | leave it out, or `null` |
+| Kit | `steward?: Address \| TransactionSigner \| null` | leave it out, or `null` |
+| Rust | `pub steward: Option<Pubkey>` | `None` |
+| Kotlin | `val steward: PublicKey? = null` | `null`, which is the default |
+| C | `const HopperPubkey *steward;` | `NULL` |
+| Python | a row with `"optional": True` | leave the name out of the mapping, or map it to `None` |
+| `hopper_sdk` builder | `named("steward", key)` | `absent("steward")` |
+| Go | an address | not handled. The flags are the field's, whatever is passed |
+
+The Rust builder writes one arm for each:
+
+```rust
+        match accounts.steward {
+            Some(key) => AccountMeta::new_readonly(key, true),
+            None => AccountMeta::new_readonly(*program_id, false),
+        },
+        match accounts.table {
+            Some(key) => AccountMeta::new(key, false),
+            None => AccountMeta::new_readonly(*program_id, false),
+        },
+```
+
+The C metas function of such an instruction takes the program id after the accounts, since it has to write it: `hopper_draw_account_metas(&accounts, &program_id, out)`. Python's `account_metas` takes it as `program_id=`, and refuses to leave an account out without one.
+
+The Rust and Kotlin builders derive the counterfoil, so there is no address to pass. The field is a flag, and the builder still finds the address:
+
+```rust
+pub struct DrawAccounts {
+    pub keeper: Pubkey,
+    pub drum: Pubkey,
+    pub steward: Option<Pubkey>,
+    pub table: Option<Pubkey>,
+    /// Whether `foil` is passed.
+    pub foil: bool,
+}
+```
+
+Kotlin has `val foil: Boolean = true`, so a call that says nothing passes it. C and Python derive nothing, and the counterfoil is a pointer and a name there like the other two.
+
+The tally's seed is the steward. With no steward the program reads its own address in that slot, and so does the builder: `accounts.steward.as_ref().unwrap_or(program_id)` in Rust, `accounts.steward ?: programId` in Kotlin.
+
+Before this, the Rust, Kotlin, C and Python clients took an address for the steward and wrote it as a signer whatever it was. Passing the program id by hand gave a transaction the program would have to sign. The table went out writable the same way, and the Rust and Kotlin builders always passed the counterfoil.
+
+`tests/optional_account_clients.rs` runs the tombola through all eight ways the three can be there or not, builds each from the manifest, and pins the lines above. The four clients were each compiled and run through the eight, and wrote what the program's own builder writes.
 
 ### A name the client's language keeps
 
@@ -1062,6 +1132,11 @@ account out.
 Give `program_id` and a row marked `"program"` gets it when the account is
 left out. Without `program_id` that account is asked for like any other, so
 a call written before the parameter existed builds what it built.
+
+A row marked `"optional"` is an account the call may leave out. Leave the
+name out of the mapping, or map it to `None`, and `program_id` goes in its
+place, read-only and unsigned. Leaving one out without a `program_id`
+raises `ValueError`.
 
 Pass an account whose row has `"variants"` as `(variant, address)`:
 `{"approval": ("Warden", warden)}`. The variant decides its signer flag. A

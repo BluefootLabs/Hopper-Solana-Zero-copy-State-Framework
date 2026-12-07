@@ -221,6 +221,18 @@ called `class`, `new`, `this`, `delete`, `template` or `interface` compiled
 as C and has an underscore after it now: `accounts.new_`. See
 [A name the client's language keeps](CLIENT_GENERATION.md#a-name-the-clients-language-keeps).
 
+An account a call may leave out changes type in four generated clients.
+The Rust field is `Option<Pubkey>`, the Kotlin property `PublicKey?`, the C
+member `const HopperPubkey *`, and the Python mapping may leave the name
+out. A call that passed the program id for such an account passes `None`,
+`null` or `NULL`. One that passed an address wraps it: `Some(key)` in Rust,
+`&key` in C. The C `hopper_<instruction>_account_metas` of such an
+instruction takes the program id after the accounts, and Python's
+`account_metas` needs `program_id` to leave one out. An optional account
+the Rust or Kotlin builder derives is a new field, a flag that says whether
+it is passed: `foil: true`. web3.js and Kit do not change. See
+[An account a call may leave out](CLIENT_GENERATION.md#an-account-a-call-may-leave-out).
+
 ## Runtime behavior
 
 Runtime hashes share the native boundary and its 20,000-slice ABI limit. This is

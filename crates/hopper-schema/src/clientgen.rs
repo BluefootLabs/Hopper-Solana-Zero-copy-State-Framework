@@ -413,6 +413,115 @@ pub(crate) static SEEDED_INSTRUCTIONS: [InstructionDescriptor; 1] = {
     }]
 };
 
+/// One instruction whose accounts may be left out, for every generator's
+/// tests, with the context that says so. A ship comes in to moor. The
+/// `pilot` may be left out and is one of two account types, of which one
+/// signs. The `almanac` may be left out and is at an address the program
+/// fixes. The `berth` is always passed and is derived from the pilot.
+#[cfg(test)]
+pub(crate) static OPTIONAL_INSTRUCTIONS: [InstructionDescriptor; 1] = {
+    const fn account(
+        name: &'static str,
+        signer: bool,
+        seeds: &'static [&'static str],
+        address: Option<[u8; 32]>,
+        variants: &'static [crate::ChoiceVariant],
+    ) -> crate::AccountEntry {
+        crate::AccountEntry {
+            name,
+            writable: !seeds.is_empty(),
+            signer,
+            layout_ref: "",
+            seeds,
+            address,
+            variants,
+        }
+    }
+    static PILOTS: [crate::ChoiceVariant; 2] = [
+        crate::ChoiceVariant {
+            name: "Harbour",
+            signer: true,
+        },
+        crate::ChoiceVariant {
+            name: "Deckhand",
+            signer: false,
+        },
+    ];
+    static MOOR: [crate::AccountEntry; 4] = [
+        account("master", true, &[], None, &[]),
+        account("pilot", false, &[], None, &PILOTS),
+        account("almanac", false, &[], Some([7; 32]), &[]),
+        account("berth", false, &["b\"berth\"", "pilot"], None, &[]),
+    ];
+    [InstructionDescriptor {
+        returns: None,
+        name: "moor",
+        tag: 4,
+        discriminator: &[4],
+        args: &[],
+        accounts: &MOOR,
+        remaining_accounts: None,
+        capabilities: &[],
+        policy_pack: "",
+        receipt_expected: false,
+        strict_writes: false,
+        write_ranges: &[],
+        parametric_write_ranges: &[],
+        mutation_complete: false,
+        lamport_accounts: &[],
+        cu_estimate: 0,
+    }]
+};
+
+/// The context of [`OPTIONAL_INSTRUCTIONS`]: which of its accounts may be
+/// left out.
+#[cfg(test)]
+pub(crate) static OPTIONAL_CONTEXTS: [crate::accounts::ContextDescriptor; 1] = {
+    const fn row(
+        name: &'static str,
+        signer: bool,
+        writable: bool,
+        optional: bool,
+    ) -> crate::accounts::ContextAccountDescriptor {
+        crate::accounts::ContextAccountDescriptor {
+            name,
+            kind: "UncheckedAccount",
+            writable,
+            signer,
+            layout_ref: "",
+            policy_ref: "",
+            seeds: &[],
+            optional,
+            lifecycle: crate::accounts::AccountLifecycle::Existing,
+            payer: "",
+            init_space: 0,
+            has_one: &[],
+            expected_address: "",
+            expected_owner: "",
+            variants: &[],
+        }
+    }
+    static ROWS: [crate::accounts::ContextAccountDescriptor; 4] = [
+        row("master", true, false, false),
+        row("pilot", false, false, true),
+        row("almanac", false, false, true),
+        row("berth", false, true, false),
+    ];
+    [crate::accounts::ContextDescriptor {
+        name: "Moor",
+        instructions: &["moor"],
+        accounts: &ROWS,
+        policies: &[],
+        receipts_expected: false,
+        mutation_classes: &[],
+        strict_writes: false,
+        write_ranges: &[],
+        parametric_write_ranges: &[],
+        mutation_complete: false,
+        lamport_accounts: &[],
+    }]
+};
+
 /// Two instructions with accounts at addresses the program fixes, for
 /// every generator's tests. `open` has a payer the caller names, a ledger
 /// derived from a text and the token program's address, and the token and
@@ -3991,7 +4100,9 @@ pub(crate) fn group_variant_name_parts(
 }
 
 /// How a Kotlin builder writes an account's signer flag: the flag its row
-/// carries, or a test of the variant the caller named.
+/// carries, or a test of the variant the caller named. An account that is
+/// left out never gets here: the builder writes the program's address for
+/// it, which signs nothing.
 struct KtSigns {
     /// What holds the field: `accounts`, or `group` inside a group.
     owner: &'static str,
@@ -4000,9 +4111,6 @@ struct KtSigns {
     asked: &'static [crate::ChoiceVariant],
     /// What the variant enum is named after.
     named: [&'static str; 3],
-    /// Whether the account may be left out. Left out it is the program's
-    /// address, and signs nothing.
-    optional: bool,
 }
 
 impl KtSigns {
@@ -4013,7 +4121,6 @@ impl KtSigns {
             signer: acc.signer,
             asked: account_asked_variants(prog, ix, acc),
             named: account_variant_name_parts(ix, acc),
-            optional: account_is_optional(prog, ix, acc),
         }
     }
 
@@ -4029,7 +4136,6 @@ impl KtSigns {
             signer: account.signer,
             asked: group_asked_variants(group, account),
             named: group_variant_name_parts(prog, ix, group, account),
-            optional: false,
         }
     }
 }
@@ -4038,11 +4144,6 @@ impl fmt::Display for KtSigns {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.asked.is_empty() {
             return write!(f, "{}", self.signer);
-        }
-        if self.optional {
-            write!(f, "{}.", self.owner)?;
-            write_kt_member(f, self.name)?;
-            write!(f, " != programId && ")?;
         }
         let signing = self.asked.iter().filter(|variant| variant.signer);
         let several = signing.clone().count() > 1;
@@ -4248,10 +4349,9 @@ impl<'a> fmt::Display for KtInstructions<'a> {
             // Accounts data class: only caller-provided accounts. PDAs are
             // derived in the builder, so callers never pass (or mis-derive) them.
             if !groups.is_empty()
-                || ix
-                    .accounts
-                    .iter()
-                    .any(|acc| !account_is_placed(prog, ix, acc))
+                || ix.accounts.iter().any(|acc| {
+                    !account_is_placed(prog, ix, acc) || account_is_optional(prog, ix, acc)
+                })
             {
                 write!(f, "data ")?;
             }
@@ -4259,12 +4359,32 @@ impl<'a> fmt::Display for KtInstructions<'a> {
             write_kt_pascal(f, ix.name)?;
             writeln!(f, "Accounts(")?;
             for (i, acc) in ix.accounts.iter().enumerate() {
+                let optional = account_is_optional(prog, ix, acc);
+                // Whether an account that may be left out is passed is the
+                // caller's to say, also when the builder finds its address.
                 if account_is_placed(prog, ix, acc) {
+                    if optional {
+                        write!(f, "    /** Whether `")?;
+                        write_kt_camel(f, acc.name)?;
+                        writeln!(
+                            f,
+                            "` is passed. The builder finds its address. `false` leaves it out: the program's own address takes its place. */"
+                        )?;
+                        write!(f, "    val ")?;
+                        write_kt_member(f, acc.name)?;
+                        writeln!(f, ": Boolean = true,")?;
+                    }
                     continue;
+                }
+                if optional {
+                    writeln!(
+                        f,
+                        "    /** `null` leaves it out: the program's own address takes its place. */"
+                    )?;
                 }
                 write!(f, "    val ")?;
                 write_kt_member(f, acc.name)?;
-                write!(f, ": PublicKey")?;
+                write!(f, ": PublicKey{}", if optional { "? = null" } else { "" })?;
                 let asked = account_asked_variants(prog, ix, acc);
                 if i + 1 < ix.accounts.len() || !groups.is_empty() || !asked.is_empty() {
                     writeln!(f, ",")?;
@@ -4376,8 +4496,20 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                                     .accounts
                                     .iter()
                                     .position(|a| a.name == name && account_is_placed(prog, ix, a));
+                                // An account that is left out is the
+                                // program's address on the wire, and that
+                                // is the seed the program reads.
+                                let left_out = ix
+                                    .accounts
+                                    .iter()
+                                    .any(|a| a.name == name && account_is_optional(prog, ix, a));
                                 match refs_pda {
                                     Some(at) => write!(f, "{}", placed[at])?,
+                                    None if left_out => {
+                                        write!(f, "(accounts.")?;
+                                        write_kt_member(f, name)?;
+                                        write!(f, " ?: programId)")?;
+                                    }
                                     None => {
                                         write!(f, "accounts.")?;
                                         write_kt_member(f, name)?;
@@ -4430,6 +4562,32 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                 }
             )?;
             for (acc, local) in ix.accounts.iter().zip(&placed) {
+                // An account that is left out is the program's own address,
+                // which signs nothing and is not written.
+                let left_out = "AccountMeta(programId, signer = false, writable = false)";
+                if account_is_optional(prog, ix, acc) {
+                    if account_is_placed(prog, ix, acc) {
+                        write!(f, "        if (accounts.")?;
+                        write_kt_member(f, acc.name)?;
+                        write!(f, ") AccountMeta({local}")?;
+                    } else {
+                        write!(f, "        accounts.")?;
+                        write_kt_member(f, acc.name)?;
+                        write!(f, "?.let {{ AccountMeta(it")?;
+                    }
+                    write!(
+                        f,
+                        ", signer = {}, writable = {})",
+                        KtSigns::of(prog, ix, acc),
+                        acc.writable
+                    )?;
+                    if account_is_placed(prog, ix, acc) {
+                        writeln!(f, " else {left_out},")?;
+                    } else {
+                        writeln!(f, " }} ?: {left_out},")?;
+                    }
+                    continue;
+                }
                 if account_is_placed(prog, ix, acc) {
                     write!(f, "        AccountMeta({local}")?;
                 } else {
@@ -5550,6 +5708,48 @@ mod tests {
         let mut manifest = test_manifest();
         manifest.instructions = alloc::boxed::Box::leak(instructions.into_boxed_slice());
         manifest
+    }
+
+    /// An account a call may leave out is nullable, or a flag when the
+    /// builder finds its address. Left out, it is the program's address,
+    /// which signs nothing and is not written.
+    #[test]
+    fn kt_an_account_may_be_left_out() {
+        let mut manifest = test_manifest();
+        manifest.instructions = &OPTIONAL_INSTRUCTIONS;
+        manifest.contexts = &OPTIONAL_CONTEXTS;
+        let out = KtInstructions(&manifest).to_string();
+        assert!(
+            out.contains(
+                "data class MoorAccounts(\n    val master: PublicKey,\n    /** `null` leaves it out: the program's own address takes its place. */\n    val pilot: PublicKey? = null,\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("    val pilotAs: MoorPilotVariant,\n"),
+            "{out}"
+        );
+        assert!(out.contains("    val almanac: Boolean = true,\n"), "{out}");
+        // The berth is derived from the pilot, or from the program when
+        // there is none.
+        assert!(
+            out.contains("            (accounts.pilot ?: programId)\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "        accounts.pilot?.let { AccountMeta(it, signer = accounts.pilotAs == MoorPilotVariant.Harbour, writable = false) } ?: AccountMeta(programId, signer = false, writable = false),\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "        if (accounts.almanac) AccountMeta(almanac, signer = false, writable = false) else AccountMeta(programId, signer = false, writable = false),\n"
+            ),
+            "{out}"
+        );
+        // The address is no longer what says an account was left out.
+        assert!(!out.contains("!= programId"), "{out}");
     }
 
     /// A builder asks which variant is passed only where that decides who
