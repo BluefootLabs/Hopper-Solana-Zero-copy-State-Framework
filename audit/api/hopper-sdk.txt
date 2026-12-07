@@ -27,6 +27,7 @@ hopper_sdk::builder::BuildError::ArgEncodingMismatch { index: usize }
 hopper_sdk::builder::BuildError::ArgSizeMismatch { index: usize, expected: u16, got: usize }
 hopper_sdk::builder::BuildError::FixedAccountMismatch { index: usize }
 hopper_sdk::builder::BuildError::GroupCountMismatch { group: usize, min: u16, max: u16, got: usize }
+hopper_sdk::builder::BuildError::GroupFixedAccountMismatch { index: usize, account: usize }
 hopper_sdk::builder::BuildError::GroupSizeMismatch { index: usize, expected: usize, got: usize }
 hopper_sdk::builder::BuildError::RemainingCountMismatch { max: u16, got: usize }
 hopper_sdk::builder::BuildError::UnknownAccount { index: usize }

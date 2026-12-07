@@ -643,6 +643,25 @@ pub trait DefaultFixedAddresses {
 }
 impl<T> DefaultFixedAddresses for T {}
 
+/// What a context hands each account of its account groups with a fixed
+/// address to: the group field, the account and the bytes of the address.
+#[doc(hidden)]
+pub type GroupAddressSink<'a> = dyn FnMut(&'static str, &'static str, &[u8]) + 'a;
+
+/// What a program hands each of those to: the instruction, the group
+/// field, the account and the address.
+#[doc(hidden)]
+pub type ProgramGroupAddressSink<'a> =
+    dyn FnMut(&'static str, &'static str, &'static str, [u8; 32]) + 'a;
+
+/// Fallback for manually implemented context specifications, which take no
+/// account groups.
+#[doc(hidden)]
+pub trait DefaultGroupAddresses {
+    fn __hopper_visit_group_addresses(_: &mut GroupAddressSink<'_>) {}
+}
+impl<T> DefaultGroupAddresses for T {}
+
 /// What a context hands each derived account with a seed whose text does
 /// not say its bytes to: the account and then the accounts its seeds name,
 /// and each such seed as its place among the account's seeds and its bytes.
@@ -2945,6 +2964,37 @@ pub struct AccountGroupDescriptor {
     pub max: u16,
 }
 
+impl AccountGroupDescriptor {
+    /// The address a client writes for `account`, one of this group's
+    /// accounts, without asking for it: the one its row fixes. It is the
+    /// same account in every group passed, so the group's keys leave it
+    /// out.
+    ///
+    /// Two kinds of account are asked for all the same. A choice the
+    /// caller names a variant for, since the variant is the caller's to
+    /// say. And every account of a group whose rows all carry an address:
+    /// its keys would hold nothing, and a caller hands over something for
+    /// each group it passes.
+    pub fn fixed_address(&self, account: &GroupAccountDescriptor) -> Option<[u8; 32]> {
+        let fixed = |account: &GroupAccountDescriptor| {
+            account.address.is_some() && clientgen::group_asked_variants(self, account).is_empty()
+        };
+        if !fixed(account) || self.accounts.iter().all(fixed) {
+            return None;
+        }
+        account.address
+    }
+
+    /// How many accounts of one group a caller passes: the ones the group
+    /// does not fix the address of.
+    pub fn asked_len(&self) -> usize {
+        self.accounts
+            .iter()
+            .filter(|account| self.fixed_address(account).is_none())
+            .count()
+    }
+}
+
 /// Contract for the variadic account suffix consumed by an instruction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RemainingAccountsDescriptor {
@@ -4700,6 +4750,86 @@ impl ProgramManifest {
                     .collect();
                 InstructionDescriptor {
                     accounts: Box::leak(accounts.into_boxed_slice()),
+                    ..*ix
+                }
+            })
+            .collect();
+        self.instructions = Box::leak(instructions.into_boxed_slice());
+        self
+    }
+
+    /// This manifest with each fixed address written into its row of an
+    /// account group.
+    ///
+    /// `fixed` is the instruction, the group field, the account of the
+    /// group and the address. A name that matches no row is left out, and
+    /// so is an instruction whose groups do not say what their accounts
+    /// are.
+    ///
+    /// The manifest export calls this with what the program's groups
+    /// report, for the reason [`Self::with_account_addresses`] gives. The
+    /// release binding reads a group account's name and flags and not its
+    /// address, so the binding is the same before and after.
+    #[doc(hidden)]
+    pub fn with_group_addresses(mut self, fixed: &[(&str, &str, &str, [u8; 32])]) -> Self {
+        extern crate alloc;
+        use alloc::{boxed::Box, vec::Vec};
+        if fixed.is_empty() {
+            return self;
+        }
+        let instructions: Vec<InstructionDescriptor> = self
+            .instructions
+            .iter()
+            .map(|ix| {
+                let Some(remaining) = ix.remaining_accounts else {
+                    return *ix;
+                };
+                if !fixed.iter().any(|(name, ..)| *name == ix.name) {
+                    return *ix;
+                }
+                let groups: Vec<AccountGroupDescriptor> = remaining
+                    .groups
+                    .iter()
+                    .map(|group| {
+                        let address_of = |account: &GroupAccountDescriptor| {
+                            fixed
+                                .iter()
+                                .find(|(name, field, role, _)| {
+                                    *name == ix.name
+                                        && *field == group.name
+                                        && *role == account.name
+                                })
+                                .map(|(.., address)| *address)
+                        };
+                        if !group
+                            .accounts
+                            .iter()
+                            .any(|account| address_of(account).is_some())
+                        {
+                            return *group;
+                        }
+                        let accounts: Vec<GroupAccountDescriptor> = group
+                            .accounts
+                            .iter()
+                            .map(|account| match address_of(account) {
+                                Some(address) => GroupAccountDescriptor {
+                                    address: Some(address),
+                                    ..*account
+                                },
+                                None => *account,
+                            })
+                            .collect();
+                        AccountGroupDescriptor {
+                            accounts: Box::leak(accounts.into_boxed_slice()),
+                            ..*group
+                        }
+                    })
+                    .collect();
+                InstructionDescriptor {
+                    remaining_accounts: Some(RemainingAccountsDescriptor {
+                        groups: Box::leak(groups.into_boxed_slice()),
+                        ..remaining
+                    }),
                     ..*ix
                 }
             })
@@ -8353,6 +8483,160 @@ mod tests {
             1,
             "{json}"
         );
+    }
+
+    #[test]
+    fn the_export_writes_a_fixed_address_into_a_group_row() {
+        extern crate alloc;
+        const fn account(
+            name: &'static str,
+            variants: &'static [ChoiceVariant],
+        ) -> GroupAccountDescriptor {
+            GroupAccountDescriptor {
+                name,
+                writable: false,
+                signer: false,
+                variants,
+                address: None,
+            }
+        }
+        const fn group(
+            name: &'static str,
+            group: &'static str,
+            accounts: &'static [GroupAccountDescriptor],
+        ) -> AccountGroupDescriptor {
+            AccountGroupDescriptor {
+                name,
+                group,
+                accounts,
+                min: 0,
+                max: 2,
+            }
+        }
+        const fn instruction(
+            name: &'static str,
+            tag: u8,
+            groups: &'static [AccountGroupDescriptor],
+        ) -> InstructionDescriptor {
+            InstructionDescriptor {
+                returns: None,
+                name,
+                tag,
+                discriminator: &[],
+                args: &[],
+                accounts: &[],
+                remaining_accounts: Some(RemainingAccountsDescriptor { max: 16, groups }),
+                capabilities: &[],
+                policy_pack: "",
+                receipt_expected: false,
+                strict_writes: false,
+                write_ranges: &[],
+                parametric_write_ranges: &[],
+                mutation_complete: false,
+                lamport_accounts: &[],
+                cu_estimate: 0,
+            }
+        }
+        // A market stall: its till, the warden who may or may not sign,
+        // and a scale and a bell that every stall shares.
+        static EITHER: &[ChoiceVariant] = &[
+            ChoiceVariant {
+                name: "Sworn",
+                signer: true,
+            },
+            ChoiceVariant {
+                name: "Named",
+                signer: false,
+            },
+        ];
+        static STALL: &[GroupAccountDescriptor] = &[
+            account("till", &[]),
+            account("warden", EITHER),
+            account("scale", &[]),
+            account("bell", &[]),
+        ];
+        static GATE: &[GroupAccountDescriptor] = &[account("post", &[]), account("lamp", &[])];
+        static OPEN: &[AccountGroupDescriptor] = &[
+            group("stalls", "Stall", STALL),
+            group("gates", "Gate", GATE),
+            // Its keys do not say what its accounts are.
+            group("carts", "", &[]),
+        ];
+        static SHUT: &[AccountGroupDescriptor] = &[group("stalls", "Stall", STALL)];
+        static INSTRUCTIONS: &[InstructionDescriptor] =
+            &[instruction("open", 0, OPEN), instruction("shut", 1, SHUT)];
+        let mut manifest = ProgramManifest::empty();
+        manifest.instructions = INSTRUCTIONS;
+        // Nothing to write leaves the rows the program compiled.
+        let same = manifest.with_group_addresses(&[]);
+        assert!(core::ptr::eq(same.instructions, INSTRUCTIONS));
+
+        let written = manifest.with_group_addresses(&[
+            ("open", "stalls", "scale", [5; 32]),
+            ("open", "stalls", "bell", [0; 32]),
+            // A hand-written row may fix a choice. It is asked for anyway.
+            ("open", "stalls", "warden", [9; 32]),
+            ("open", "gates", "post", [6; 32]),
+            ("open", "gates", "lamp", [7; 32]),
+            // No such account, group or instruction.
+            ("open", "stalls", "stranger", [1; 32]),
+            ("open", "pens", "scale", [2; 32]),
+            ("open", "carts", "scale", [3; 32]),
+            ("sweep", "stalls", "scale", [4; 32]),
+        ]);
+        let groups = |index: usize| {
+            written.instructions[index]
+                .remaining_accounts
+                .unwrap()
+                .groups
+        };
+        let stalls = &groups(0)[0];
+        let addresses: alloc::vec::Vec<_> = stalls.accounts.iter().map(|a| a.address).collect();
+        assert_eq!(
+            addresses,
+            [None, Some([9; 32]), Some([5; 32]), Some([0; 32])]
+        );
+        // The names, flags and variants are the ones the program compiled.
+        assert_eq!(stalls.accounts[1].variants, EITHER);
+        assert_eq!((stalls.min, stalls.max, stalls.group), (0, 2, "Stall"));
+
+        // A client writes the scale and the bell and asks for the rest.
+        let fixed: alloc::vec::Vec<_> = stalls
+            .accounts
+            .iter()
+            .map(|account| stalls.fixed_address(account))
+            .collect();
+        assert_eq!(fixed, [None, None, Some([5; 32]), Some([0; 32])]);
+        assert_eq!(stalls.asked_len(), 2);
+
+        // Every account of a gate is fixed, so every one is asked for: its
+        // keys would hold nothing otherwise.
+        let gates = &groups(0)[1];
+        assert_eq!(gates.accounts[0].address, Some([6; 32]));
+        assert_eq!(gates.accounts[1].address, Some([7; 32]));
+        assert!(gates
+            .accounts
+            .iter()
+            .all(|account| gates.fixed_address(account).is_none()));
+        assert_eq!(gates.asked_len(), 2);
+
+        // A group that does not say its accounts is as it was, and so is
+        // the instruction nothing named.
+        assert!(core::ptr::eq(groups(0)[2].accounts, OPEN[2].accounts));
+        assert!(core::ptr::eq(groups(1), SHUT));
+        assert_eq!(SHUT[0].asked_len(), 4);
+        // And the rows the program compiled are as they were.
+        assert!(STALL.iter().all(|account| account.address.is_none()));
+
+        let json = alloc::format!("{}", crate::codama::ManifestJson(&written));
+        assert!(
+            json.contains(
+                "{ \"name\": \"scale\", \"writable\": false, \"signer\": false, \
+                 \"address\": \"LbUiWL3xVV8hTFYBVdbTNrpDo41NKS6o3LHHuDzjfcY\" }"
+            ),
+            "{json}"
+        );
+        assert_eq!(json.matches("\"address\": \"").count(), 5, "{json}");
     }
 
     #[test]

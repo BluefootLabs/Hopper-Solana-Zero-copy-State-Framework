@@ -123,6 +123,12 @@ pub struct GroupAccount {
     /// The variants of a `OneOf` field, in the order they are tried.
     /// Empty for any other field.
     pub variants: &'static [crate::choice::ChoiceVariant],
+    /// The one address the account can have, when the group fixes it: a
+    /// field declared `address = ..` with a literal or a constant, or a
+    /// `Program<'info, P>` field. `None` in a compiled row. A program's
+    /// manifest export writes it in, and a client then fills the account
+    /// in and does not ask for it.
+    pub address: Option<[u8; 32]>,
 }
 
 /// The caller's side of a group: the addresses one group is made of.
@@ -145,6 +151,14 @@ pub trait GroupKeys {
     /// Write one [`Meta`] per account of the group, in the order the group
     /// declares them. `out` holds exactly [`COUNT`](Self::COUNT) entries.
     fn metas(&self, out: &mut [Meta]);
+
+    /// Hand `emit` each account of the group whose address the group
+    /// fixes: the field's name and the bytes of the address. Off chain
+    /// only, where a program's manifest export reads it. Keys written by
+    /// hand that fix no address leave it as it is.
+    #[cfg(not(target_os = "solana"))]
+    #[doc(hidden)]
+    fn fixed_addresses(_emit: &mut dyn FnMut(&'static str, &[u8])) {}
 }
 
 /// The groups a transaction brings after a context's own accounts: none,

@@ -574,7 +574,11 @@ does a `OneOf<..>`. `#[account(..)]` on a group field takes five things:
 - `mut`: the account is written. A `StateMut` field has to say it, and
   leaving it off is a compile error.
 - `signer`: the account signs. A `Signer` field already does.
-- `address = <expr>`, with `@ error` if you want your own.
+- `address = <expr>`, with `@ error` if you want your own. A literal or a
+  constant is one address for every group, and so is a `Program<'info, P>`
+  field. A generated client
+  [writes those](CLIENT_GENERATION.md#a-fixed-address-inside-an-account-group)
+  and asks for the rest.
 - `constraint = <expr>`, with `@ error`. It runs once the whole group is
   bound, and each name in it is the field as its wrapper. So
   `book.author` is the book's field, read through the hold, and

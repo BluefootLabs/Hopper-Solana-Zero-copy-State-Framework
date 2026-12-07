@@ -143,7 +143,8 @@ What each flag takes:
   `(derived)` or `(fixed)`.
 - **`--group field=name:<address>,..`** is one group of an account-group
   field. Repeat it once for each group, in order. A count the program would
-  refuse is refused here.
+  refuse is refused here. An account the group's row gives an `address` can
+  be left out of the group. It is filled in and marked `(fixed)`.
 - **`--remaining <address>`** is one remaining account. `:w` after the
   address passes it writable, `:s` as a signer, `:ws` both. The manifest
   bounds how many there can be.

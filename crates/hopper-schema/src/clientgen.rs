@@ -235,6 +235,7 @@ pub(crate) static GROUP_INSTRUCTIONS: [InstructionDescriptor; 4] = {
             writable,
             signer,
             variants: &[],
+            address: None,
         }
     }
     const fn group(
@@ -760,6 +761,10 @@ fn write_ts_group_keys(
     write_group_keys_name(f, prog, ix, group)?;
     writeln!(f, " {{")?;
     for account in group.accounts {
+        // An account at a fixed address is the builder's to write.
+        if group_account_fixed(group, account).is_some() {
+            continue;
+        }
         let asked = group_asked_variants(group, account);
         write!(f, "  ")?;
         write_camel(f, account.name)?;
@@ -831,9 +836,15 @@ fn write_ts_group_metas(
     writeln!(f, ") {{")?;
     writeln!(f, "    {}.push(", if kit { "metas" } else { "keys" })?;
     for account in group.accounts {
+        let fixed = group_account_fixed(group, account);
         if kit {
-            write!(f, "      kitAccountMeta(group.")?;
-            write_camel(f, account.name)?;
+            match fixed {
+                Some(address) => write!(f, "      kitAccountMeta(address(\"{address}\")")?,
+                None => {
+                    write!(f, "      kitAccountMeta(group.")?;
+                    write_camel(f, account.name)?;
+                }
+            }
             writeln!(
                 f,
                 ", programId, {}, {}, false),",
@@ -841,8 +852,13 @@ fn write_ts_group_metas(
                 account.writable
             )?;
         } else {
-            write!(f, "      {{ pubkey: group.")?;
-            write_camel(f, account.name)?;
+            match fixed {
+                Some(address) => write!(f, "      {{ pubkey: new PublicKey(\"{address}\")")?,
+                None => {
+                    write!(f, "      {{ pubkey: group.")?;
+                    write_camel(f, account.name)?;
+                }
+            }
             writeln!(
                 f,
                 ", isSigner: {}, isWritable: {} }},",
@@ -1032,6 +1048,16 @@ pub fn group_asked_variants(
         return &[];
     }
     crate::ChoiceVariant::asked(account.signer, account.variants)
+}
+
+/// The address a builder writes for `account` of `group` without asking,
+/// in base58: [`crate::AccountGroupDescriptor::fixed_address`], which has
+/// the rule.
+pub(crate) fn group_account_fixed(
+    group: &crate::AccountGroupDescriptor,
+    account: &crate::GroupAccountDescriptor,
+) -> Option<crate::Base58Address> {
+    group.fixed_address(account).map(crate::Base58Address)
 }
 
 /// How a TypeScript builder writes an account's signer flag: the flag its
@@ -4125,6 +4151,11 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                 write_kt_group_keys_name(f, prog, ix, group)?;
                 writeln!(f, "(")?;
                 for account in group.accounts {
+                    // An account at a fixed address is the builder's to
+                    // write.
+                    if group_account_fixed(group, account).is_some() {
+                        continue;
+                    }
                     write!(f, "    val ")?;
                     write_kt_camel(f, account.name)?;
                     writeln!(f, ": PublicKey,")?;
@@ -4358,8 +4389,15 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                 write_kt_camel(f, group.name)?;
                 writeln!(f, ") {{")?;
                 for account in group.accounts {
-                    write!(f, "        keys.add(AccountMeta(group.")?;
-                    write_kt_camel(f, account.name)?;
+                    match group_account_fixed(group, account) {
+                        Some(address) => {
+                            write!(f, "        keys.add(AccountMeta(PublicKey(\"{address}\")")?
+                        }
+                        None => {
+                            write!(f, "        keys.add(AccountMeta(group.")?;
+                            write_kt_camel(f, account.name)?;
+                        }
+                    }
                     writeln!(
                         f,
                         ", signer = {}, writable = {}))",
@@ -5394,12 +5432,14 @@ mod tests {
             writable: true,
             signer: false,
             variants: &[],
+            address: None,
         },
         crate::GroupAccountDescriptor {
             name: "author_wallet",
             writable: true,
             signer: false,
             variants: &[],
+            address: None,
         },
     ];
     static WITNESS: &[crate::GroupAccountDescriptor] = &[crate::GroupAccountDescriptor {
@@ -5407,6 +5447,7 @@ mod tests {
         writable: false,
         signer: true,
         variants: &[],
+        address: None,
     }];
 
     /// An instruction with one account of its own, `press`, and the

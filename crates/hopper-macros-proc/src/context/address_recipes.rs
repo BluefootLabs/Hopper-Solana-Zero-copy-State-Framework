@@ -7,7 +7,7 @@ use syn::{Expr, Lit, UnOp};
 const ATA: &str = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
 const TOKEN: &str = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 
-fn inner(expr: &Expr) -> &Expr {
+pub(crate) fn inner(expr: &Expr) -> &Expr {
     match expr {
         Expr::Paren(e) => inner(&e.expr),
         Expr::Group(e) => inner(&e.expr),
@@ -62,12 +62,12 @@ enum Seed {
     Constant,
 }
 
-/// Whether `path` names a constant: its last segment is spelled like one,
-/// and it is not an account of the context or an argument.
-fn names_constant(
+/// Whether `path` is spelled the way a constant is: its last segment has
+/// capitals and no small letters. `local` says whether a name on its own is
+/// something else where the path is written, an account or an argument.
+pub(crate) fn spelled_as_constant(
     path: &syn::ExprPath,
-    fields: &[ContextField],
-    arguments: &[InstructionArgDecl],
+    local: impl Fn(&syn::Ident) -> bool,
 ) -> bool {
     let segments = &path.path.segments;
     let (Some(first), Some(last)) = (segments.first(), segments.last()) else {
@@ -76,11 +76,21 @@ fn names_constant(
     let name = last.ident.to_string();
     let spelled = name.chars().any(|c| c.is_ascii_uppercase())
         && !name.chars().any(|c| c.is_ascii_lowercase());
-    let local = segments.len() == 1
-        && (fields.iter().any(|f| f.name == last.ident)
-            || arguments.iter().any(|a| a.name == last.ident));
+    let local = segments.len() == 1 && local(&last.ident);
     // `Self` is another type where the recipe is emitted.
     path.qself.is_none() && spelled && !local && first.ident != "Self"
+}
+
+/// Whether `path` names a constant: its last segment is spelled like one,
+/// and it is not an account of the context or an argument.
+fn names_constant(
+    path: &syn::ExprPath,
+    fields: &[ContextField],
+    arguments: &[InstructionArgDecl],
+) -> bool {
+    spelled_as_constant(path, |name| {
+        fields.iter().any(|f| f.name == *name) || arguments.iter().any(|a| a.name == *name)
+    })
 }
 
 fn seed(expr: &Expr, fields: &[ContextField], arguments: &[InstructionArgDecl]) -> Option<Seed> {
@@ -226,7 +236,7 @@ fn recipe(
 }
 
 /// The bytes of a `hopper::address!("..")` literal.
-fn address_literal(expr: &Expr) -> Option<[u8; 32]> {
+pub(crate) fn address_literal(expr: &Expr) -> Option<[u8; 32]> {
     let Expr::Macro(m) = inner(expr) else {
         return None;
     };

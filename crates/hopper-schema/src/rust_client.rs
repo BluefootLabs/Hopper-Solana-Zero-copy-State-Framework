@@ -958,6 +958,10 @@ fn write_instruction_builder(
         writeln!(f, "#[derive(Clone, Copy, Debug, PartialEq, Eq)]")?;
         writeln!(f, "pub struct {} {{", group_keys_name(prog, ix, group))?;
         for account in group.accounts {
+            // An account at a fixed address is the builder's to write.
+            if crate::clientgen::group_account_fixed(group, account).is_some() {
+                continue;
+            }
             writeln!(f, "    pub {}: Pubkey,", snake_case(account.name))?;
             write_variant_field(
                 f,
@@ -1235,6 +1239,31 @@ fn write_instruction_builder(
     // with the flags its group declares. Then what the caller passes by
     // hand.
     for group in groups {
+        // An address the group fixes is the same in every group passed.
+        let fixed_name = |account: &crate::GroupAccountDescriptor| {
+            format!(
+                "fixed_{}_{}",
+                snake_case(group.name),
+                snake_case(account.name)
+            )
+        };
+        for account in group.accounts {
+            if let Some(address) = crate::clientgen::group_account_fixed(group, account) {
+                writeln!(f, "    // {address}")?;
+                write!(
+                    f,
+                    "    let {} = Pubkey::new_from_array([",
+                    fixed_name(account)
+                )?;
+                for (n, byte) in address.0.iter().enumerate() {
+                    if n > 0 {
+                        write!(f, ", ")?;
+                    }
+                    write!(f, "{byte}")?;
+                }
+                writeln!(f, "]);")?;
+            }
+        }
         writeln!(
             f,
             "    for group in accounts.{}.iter() {{",
@@ -1243,13 +1272,16 @@ fn write_instruction_builder(
         for account in group.accounts {
             writeln!(
                 f,
-                "        account_metas.push(AccountMeta::{}(group.{}, {}));",
+                "        account_metas.push(AccountMeta::{}({}, {}));",
                 if account.writable {
                     "new"
                 } else {
                     "new_readonly"
                 },
-                snake_case(account.name),
+                match crate::clientgen::group_account_fixed(group, account) {
+                    Some(_) => fixed_name(account),
+                    None => format!("group.{}", snake_case(account.name)),
+                },
                 signs_expr(
                     "group",
                     account.name,

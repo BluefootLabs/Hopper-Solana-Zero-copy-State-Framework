@@ -1156,6 +1156,8 @@ fn write_account_entry_array(
 /// Each entry is `{ "name": "<field>", "group": "<type>", "min": N,
 /// "max": N, "accounts": [{ "name", "writable", "signer" }] }`. `min` and
 /// `max` count groups, and are equal for an array. `accounts` is one group.
+/// An account the group fixes the address of has it as `"address"`, in
+/// base58, and it is the same account in every group passed.
 fn write_account_groups_json(
     f: &mut fmt::Formatter<'_>,
     groups: &[crate::AccountGroupDescriptor],
@@ -1184,6 +1186,9 @@ fn write_account_groups_json(
                 ", \"writable\": {}, \"signer\": {}",
                 account.writable, account.signer
             )?;
+            if let Some(address) = account.address {
+                write!(f, ", \"address\": \"{}\"", crate::Base58Address(address))?;
+            }
             write_variants_json(f, account.variants)?;
             write!(f, " }}")?;
         }
@@ -2649,12 +2654,14 @@ mod tests {
                 writable: true,
                 signer: false,
                 variants: &[],
+                address: None,
             },
             crate::GroupAccountDescriptor {
                 name: "foreman",
                 writable: false,
                 signer: true,
                 variants: &[],
+                address: None,
             },
         ];
         static GROUPS: &[crate::AccountGroupDescriptor] = &[

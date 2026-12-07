@@ -10,7 +10,7 @@
 //! All generated accessors are `#[inline(always)]` with const segment offsets.
 
 use proc_macro2::TokenStream;
-mod address_recipes;
+pub(crate) mod address_recipes;
 mod alias_plan;
 mod cpi_slots;
 mod groups;
@@ -7854,6 +7854,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     };
     let groups_take_the_rest = group_fields.iter().any(|group| group.takes_the_rest());
     let group_schema_items = groups::schema_items(&group_fields)?;
+    let group_address_visitors = groups::address_visitors(&group_fields)?;
     // Read inside the bound context's own `impl`, where `Self` is the
     // bound type and the room is the declared context's.
     let remaining_from_expr: TokenStream = if has_groups {
@@ -8389,6 +8390,20 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 use ::hopper::hopper_schema::DefaultFixedAddresses as _;
                 let _ = &emit;
                 #(#fixed_visitors)*
+            }
+
+            /// Every account of the context's account groups whose address
+            /// its group fixes: the group field, the account and the bytes
+            /// of the address. The manifest export writes them into the
+            /// group rows, so a client fills the account in for every
+            /// group it passes.
+            #[cfg(not(target_os = "solana"))]
+            #[doc(hidden)]
+            pub fn __hopper_visit_group_addresses(
+                emit: &mut ::hopper::hopper_schema::GroupAddressSink<'_>,
+            ) {
+                let _ = &emit;
+                #(#group_address_visitors)*
             }
 
             /// Schema metadata for lifecycle role, PDA
