@@ -8,6 +8,11 @@
 //! ```
 //!
 //! All formatters use `core::fmt::Write` so they work in `#![no_std]`.
+//!
+//! The interop tier is a reduced projection under Hopper's own key names.
+//! Its name is older than the format: it is not a Codama IDL, and the
+//! Codama library does not read it. [`crate::codama_idl::CodamaIdl`]
+//! writes one from a manifest.
 
 use core::fmt;
 
@@ -239,6 +244,9 @@ fn write_pda_seeds_json(
 }
 
 /// Wrapper for JSON formatting of `CodamaProjection`.
+///
+/// This is the interop subset under Hopper's own key names, not a Codama
+/// IDL. [`CodamaIdl`](crate::codama_idl::CodamaIdl) writes one.
 pub struct CodamaJson<'a>(pub &'a CodamaProjection);
 
 impl<'a> fmt::Display for CodamaJson<'a> {
@@ -1733,11 +1741,13 @@ impl<'a> fmt::Display for IdlJsonFromManifest<'a> {
     }
 }
 
-/// Projects a `ProgramManifest` to Codama-level JSON (interop subset).
+/// Projects a `ProgramManifest` to the interop subset: instructions
+/// (name, discriminator, args, accounts), account types (name,
+/// discriminator, size, fields) and events, under Hopper's own key names.
 ///
-/// Only the minimal fields needed for Codama/Kinobi tooling:
-/// instructions (name, discriminator, args, accounts), account types
-/// (name, discriminator, size, fields), and events.
+/// The Codama library does not read this. For a Codama IDL, the root node
+/// its renderers generate clients from, use
+/// [`CodamaIdl`](crate::codama_idl::CodamaIdl).
 pub struct CodamaJsonFromManifest<'a>(pub &'a ProgramManifest);
 
 impl<'a> fmt::Display for CodamaJsonFromManifest<'a> {

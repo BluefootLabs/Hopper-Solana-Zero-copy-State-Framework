@@ -5,7 +5,7 @@ Schema export, ABI fingerprinting, and migration tooling for Hopper.
 Part of the **[Hopper](https://hopperzero.dev)** framework.
 
 This crate is how Hopper programs talk to the outside world. It turns layout
-definitions into manifests, IDLs, and Codama-compatible schema that clients,
+definitions into manifests, IDLs, and a Codama IDL that clients,
 CLIs, and explorers can consume. It also handles version diffing and migration
 planning between layout versions.
 
@@ -47,7 +47,7 @@ encodings. See the [migration guide](https://hopperzero.dev/docs/migration-0-6).
 - **Release-interface commitments** - A canonical, const-evaluable SHA-256 commitment used by `hopper::program_manifest!` and `hopper verify --release` to bind manifest-projected interface/effect declarations to compiled ELFs.
 - **Manager metadata** - `SchemaExport` and `ManagerMetadata` bridge runtime layout identity into tooling metadata.
 - **Solana IDL projection** - Current specification v0.1.0 with an explicit expected program address, exact Hopper wire discriminators, current account flags, PDA seed hints, and custom zero-copy account serialization. Export fails closed when Hopper's wire or account contract cannot be represented losslessly.
-- **Codama projection** - Ecosystem-compatible format for Kinobi/Umi client generators.
+- **Codama IDL** - `codama_idl::CodamaIdl` writes a Codama root node, the document the Codama library reads and its renderers generate clients from. `CodamaProjection` is the older interop subset under Hopper's own key names, and the Codama library does not read that one.
 - **Schema diff** - Field-level diffing between layout versions.
 - **Compatibility classification** - Identical, WireCompatible, AppendSafe, MigrationRequired, or Incompatible.
 - **Migration planner** - Segment-role-aware migration steps between layout versions.
@@ -61,7 +61,8 @@ encodings. See the [migration guide](https://hopperzero.dev/docs/migration-0-6).
 ```
 ProgramManifest      Rich Hopper tooling declaration
    |-- ProgramIdl           Hopper public subset
-   |-- CodamaProjection     Codama-shaped ecosystem interop
+   |-- CodamaIdl            Codama root node, read by the Codama library
+   |-- CodamaProjection     Interop subset under Hopper's own key names
    `-- Solana IDL v0.1.0    Lossless-only external projection
 ```
 

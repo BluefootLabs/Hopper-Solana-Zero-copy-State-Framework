@@ -22,6 +22,7 @@ pub mod anchor_idl;
 pub mod c_client;
 pub mod clientgen;
 pub mod codama;
+pub mod codama_idl;
 #[cfg(feature = "fact-json")]
 pub mod fact_json;
 pub mod go_client;
@@ -4573,12 +4574,11 @@ impl fmt::Display for ProgramIdl {
 }
 
 // ---------------------------------------------------------------------------
-// Codama Projection -- ecosystem interop subset
+// Interop projection -- the public subset, under Hopper's own key names
 // ---------------------------------------------------------------------------
 
-/// Codama-compatible instruction descriptor.
-///
-/// Only the fields needed for Codama/Kinobi IDL generation.
+/// An instruction of the interop subset: its name, tag, arguments and
+/// accounts.
 #[derive(Clone, Copy)]
 pub struct CodamaInstruction {
     pub name: &'static str,
@@ -4587,7 +4587,7 @@ pub struct CodamaInstruction {
     pub accounts: &'static [IdlAccountEntry],
 }
 
-/// Codama-compatible account descriptor.
+/// An account type of the interop subset.
 #[derive(Clone, Copy)]
 pub struct CodamaAccount {
     pub name: &'static str,
@@ -4596,7 +4596,7 @@ pub struct CodamaAccount {
     pub fields: &'static [FieldDescriptor],
 }
 
-/// Codama-compatible event descriptor.
+/// An event of the interop subset.
 #[derive(Clone, Copy)]
 pub struct CodamaEvent {
     pub name: &'static str,
@@ -4604,13 +4604,15 @@ pub struct CodamaEvent {
     pub fields: &'static [FieldDescriptor],
 }
 
-/// Codama-compatible projection of a Hopper program.
-///
-/// This is a **bridge**, not a prison. It maps the clean public subset
-/// of a Hopper program into a shape that Codama/Kinobi tooling can consume.
+/// The interop subset of a Hopper program: its instructions, account
+/// types and events.
 ///
 /// Does NOT include: internal policy logic, migration planner hints,
 /// trust internals, unsafe metadata, segment roles, or manager hints.
+///
+/// The name is older than the format. This is not a Codama IDL, and the
+/// Codama library does not read it: [`codama_idl::CodamaIdl`] writes one
+/// from a manifest.
 ///
 /// ## Layering
 ///

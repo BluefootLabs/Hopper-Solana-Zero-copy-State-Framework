@@ -285,6 +285,17 @@ named as an instruction's arguments, `MakeArgs` beside `make`, was one
 interface with them. The layout keeps the name and the arguments are
 `MakeArgs_`.
 
+`hopper compile --emit codama` and `hopper schema export --codama` write a
+Codama IDL now, and both need the program's address: `--address <pubkey>`
+for the first, `--program-id <pubkey>` for the second. What they wrote
+before was part of the Hopper IDL under other key names, and the Codama
+library did not read it. A tool that read that output reads `--emit idl`
+now, which has the same facts and more. In Rust,
+`hopper_schema::codama_idl::CodamaIdl` writes the new document.
+`CodamaJson`, `CodamaJsonFromManifest` and `CodamaProjection` are
+unchanged and still write the old one.
+[Codama IDL](CLIENT_GENERATION.md#codama-idl)
+
 ## Runtime behavior
 
 Runtime hashes share the native boundary and its 20,000-slice ABI limit. This is
@@ -707,8 +718,9 @@ match on the name hash for that byte, on the fingerprint when two layouts
 share a name, and report `Breaking` when they cannot tell.
 `ProgramManifestView::find_account_type` looks a row up by name. The
 Anchor IDL names a headered layout under `0x5D` by its first twelve header
-bytes, the Codama projection adds them as `discriminatorPrefix`, and the
-CLI matches on the fingerprint.
+bytes, the interop projection adds them as `discriminatorPrefix`, the
+Codama IDL has the header's discriminator, version and layout id as the
+account's discriminators, and the CLI matches on the fingerprint.
 
 ### A shrink zeroes what it cuts off
 

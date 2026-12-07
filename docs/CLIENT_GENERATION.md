@@ -87,8 +87,10 @@ The address is the canonical one, as for every derived account. A context that c
 In the unreleased 0.6 workspace, instruction builders use the complete one- to eight-byte discriminator from the manifest. This lets two handlers share a first byte and still produce distinct messages. Rust checks the full prefix when decoding. Every generated client writes strings, vectors, optional values and a trailing byte slice after that prefix: TypeScript, Python, Rust, Kotlin, Go and C.
 
 Hopper `0.3.1` generates TypeScript, Kotlin, Python,
-Go, C header-only, and off-chain Rust clients, plus Hopper public IDL, Codama
-JSON, and a lossless-only Solana IDL v0.1.0 projection. `compile --emit idl`
+Go, C header-only, and off-chain Rust clients, plus Hopper public IDL,
+Codama-shaped JSON, and a lossless-only Solana IDL v0.1.0 projection. In the
+unreleased 0.6 workspace `--emit codama` writes a Codama IDL in its place:
+[Codama IDL](#codama-idl). `compile --emit idl`
 emits Hopper's public subset; Solana IDL is the separate `schema export
 --anchor-idl <manifest> --program-id <pubkey>` path. That projection preserves
 Hopper's wire discriminators and declares custom `hopper-zero-copy-v1` account
@@ -1623,6 +1625,113 @@ account is asked for, fixed, derived or the program itself, and
 `derive_account` finds a derived one.
 `InstructionDescriptor::account_placement(index)` answers from the row alone.
 It cannot name the program's own account, which only the context says.
+
+## Codama IDL
+
+`hopper compile --emit codama` writes a Codama IDL: a `rootNode` at Codama
+spec 1.9.2, the document the Codama library reads and its renderers
+generate clients from.
+
+```bash
+hopper compile --emit codama hopper.manifest.json --address <program-id> --out idl.json
+```
+
+A Codama program names its address and a manifest holds none, so
+`--address` is required beside a manifest. A manifest fetched with
+`--program-id` has it already. `hopper schema export --codama <manifest>
+--program-id <pubkey>` prints the same document.
+
+Codama takes it as it is:
+
+```js
+import { readFileSync } from "node:fs";
+import { createFromJson } from "codama";
+import { renderVisitor } from "@codama/renderers-js";
+
+const codama = createFromJson(readFileSync("idl.json", "utf8"));
+await codama.accept(renderVisitor("clients/js/src/generated"));
+```
+
+What a manifest holds and the node it becomes:
+
+| In the manifest | In the IDL |
+|---|---|
+| A layout | An `accountNode` with its size. Its struct starts with the bytes every account of the layout starts with: the 16-byte header, or the one discriminator byte of a compact layout. The header's discriminator, version and layout id are the account's discriminators, so two layouts that share a byte are still told apart. |
+| An instruction | An `instructionNode`. Its tag is the first argument, with the bytes as its default. |
+| A bounded string or vector | A `u16` count, then the text or the elements. |
+| An optional value | One byte, then the value's bytes whether or not it is there. |
+| A trailing `&[u8]` | The bytes that are left. |
+| An account at one address | A `publicKeyValueNode` default. |
+| The program's own account | A `programIdValueNode` default. |
+| A seeded account | A `pdaNode` in the program's `pdas`, and a `pdaValueNode` default that says which account or argument each seed is. An integer argument keeps its width and its byte order. |
+| A `OneOf` account that signs as one variant and not as another | `isSigner: "either"`. |
+| An account group, and free remaining accounts | One `instructionRemainingAccountsNode` each. |
+| An event, an error | An `eventNode`, an `errorNode`. |
+
+Names are in Codama's camel case. Three rules are worth knowing before you
+render:
+
+- An optional account has no default, and neither has an account seeded by
+  one. A Codama client fills a default in whenever the account is not
+  passed, so a default would make the account impossible to leave out. The
+  seeds are still in `pdas`, and the rendered client has a `find<Name>Pda`
+  function for them. An optional account at a fixed address says the
+  address in its docs.
+- An account with the name of an instruction is `<name>Account`. Codama's
+  JavaScript renderer exports one discriminator name for both.
+- A group is one flat list with one writable flag and one signer flag. The
+  writable flag is set when any account of the group is writable. The
+  node's docs say what is true of each account, which addresses are fixed
+  and how many groups the program takes. The rendered JavaScript client
+  takes an account meta with its own role, so a caller who wants the
+  read-only accounts read-only passes them that way.
+
+What is not in it, because Codama has no node for it: the value an
+instruction returns, write ranges, compute estimates, policies and the
+variant a `OneOf` account is passed as. They are in `--emit idl` and in
+the manifest.
+
+What is left to the caller:
+
+- An address the manifest's recipes derive under another program, an
+  associated token account for one. Hopper's TypeScript clients find it.
+  The IDL asks for it.
+- The bound of a bounded string or vector. The IDL has the `u16` count and
+  not the most it may hold, and the program refuses a longer one.
+- A version that is not three numbers. Codama's is `1.2.3`, so `1` or
+  `0.6.0-rc.1` is refused with the reason. So is a layout with two fields
+  that share a byte, which a Codama struct cannot say.
+
+Codama's JavaScript renderer keeps a few names for itself. A layout called
+`Address`, `Instruction`, `Promise` or `Bytes` renders a client that does
+not compile, and so does a layout `VaultEvent` beside an event `Vault`. The
+IDL is valid either way. Rename the account with Codama's own visitor
+before you render:
+
+```js
+import { updateAccountsVisitor } from "codama";
+
+codama.update(updateAccountsVisitor({ address: { name: "addressBook" } }));
+```
+
+How it is checked. `tests/codama_idl.rs` writes instruction bytes and finds
+addresses from the IDL's JSON alone, and holds them against the program's
+own builders. Then 75 manifests went through Codama 1.11.0,
+`@codama/renderers-js` 2.9.1 and `tsc --strict`: the examples, the fixture
+programs and 45 programs with crowded names. The library read all but
+one, which has the version `1` and is refused before Codama sees it,
+and had nothing to report but that the program has no origin. Five have
+one of the names above and compile once renamed. For the other 69 the
+rendered client was run beside Hopper's Kit client. It wrote the same
+program, data, addresses and roles in all 522 instruction cases, with
+every optional value and account passed and again with none. It derived
+the same 41 addresses, and the 97 it leaves to the caller came out
+of its `find<Name>Pda` functions the same. Six more are derived under
+another program, an associated token account in five of them, and stay
+with the caller. 97 accounts and 15 events decoded to the
+same values. The one difference is the group flag:
+48 group accounts were passed writable where Hopper passes them
+read-only.
 
 ## Usage
 

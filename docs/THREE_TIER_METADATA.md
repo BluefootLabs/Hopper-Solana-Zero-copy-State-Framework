@@ -155,7 +155,7 @@ bounds-checked iteration, `find_by_disc`, and hash verification.
 ## Tier 3 -- Off-chain generated metadata
 
 The richest tier is generated, never on the hot path: the Hopper manifest;
-Hopper public IDL; Codama JSON; conditional, fail-closed Solana IDL v0.1;
+Hopper public IDL; a Codama IDL; conditional, fail-closed Solana IDL v0.1;
 TypeScript, Kotlin, Python, Go, C, and off-chain Rust SDKs; Manager inputs;
 audit artifacts; and docs. These live in `hopper-schema` and the codegen
 modules. The binary registry data model includes a `schema_hash` that a future
