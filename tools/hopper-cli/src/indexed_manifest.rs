@@ -251,7 +251,7 @@ impl ManifestDocument {
         let observations = self
             .source_calls
             .as_ref()
-            .and_then(SourceCalls::observation_builders);
+            .and_then(|calls| calls.observation_builders(&self.program));
         if observations.is_some() {
             index.push_str("\nexport * from \"./observations\";\n");
         }
@@ -284,6 +284,8 @@ impl ManifestDocument {
             module
         });
         let mut imported = false;
+        let ts = hopper_schema::clientgen::TsNames::web3(&self.program)
+            .expect("a roll is settled in memory");
         for instruction in self.program.instructions {
             if self
                 .source_calls
@@ -291,7 +293,7 @@ impl ManifestDocument {
                 .is_some_and(|calls| calls.has_record_builder(instruction.name))
             {
                 let name = hopper_schema::clientgen::TsIdentifier::Type(instruction.name);
-                let builder = format!("create{name}Instruction");
+                let builder = ts.builder(instruction);
                 if resolved_names.contains(&builder) {
                     continue;
                 }

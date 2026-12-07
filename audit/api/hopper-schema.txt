@@ -140,6 +140,9 @@ hopper_schema::cost_model::SlotTimeRegime::Ms250
 hopper_schema::cost_model::SlotTimeRegime::Ms300
 hopper_schema::cost_model::SlotTimeRegime::Ms350
 hopper_schema::cost_model::SlotTimeRegime::Ms400
+impl !core::marker::Freeze for hopper_schema::clientgen::TsNames [auto]
+impl !core::marker::Sync for hopper_schema::clientgen::TsNames [auto]
+impl !core::panic::unwind_safe::RefUnwindSafe for hopper_schema::clientgen::TsNames [auto]
 impl core::clone::Clone for hopper_schema::AccountEntry
 impl core::clone::Clone for hopper_schema::AccountGroupDescriptor
 impl core::clone::Clone for hopper_schema::AccountPlacement
@@ -552,6 +555,7 @@ impl core::marker::Send for hopper_schema::accounts::AccountLifecycle [auto]
 impl core::marker::Send for hopper_schema::accounts::ContextAccountDescriptor [auto]
 impl core::marker::Send for hopper_schema::accounts::ContextDescriptor [auto]
 impl core::marker::Send for hopper_schema::anchor_idl::AnchorIdlProjectionError [auto]
+impl core::marker::Send for hopper_schema::clientgen::TsNames [auto]
 impl core::marker::Send for hopper_schema::cost_model::SlotTimeRegime [auto]
 impl core::marker::StructuralPartialEq for hopper_schema::AccountGroupDescriptor
 impl core::marker::StructuralPartialEq for hopper_schema::AccountPlacement
@@ -720,6 +724,7 @@ impl core::marker::Unpin for hopper_schema::accounts::AccountLifecycle [auto]
 impl core::marker::Unpin for hopper_schema::accounts::ContextAccountDescriptor [auto]
 impl core::marker::Unpin for hopper_schema::accounts::ContextDescriptor [auto]
 impl core::marker::Unpin for hopper_schema::anchor_idl::AnchorIdlProjectionError [auto]
+impl core::marker::Unpin for hopper_schema::clientgen::TsNames [auto]
 impl core::marker::Unpin for hopper_schema::cost_model::SlotTimeRegime [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::AccountEntry [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::AccountGroupDescriptor [auto]
@@ -790,6 +795,7 @@ impl core::marker::UnsafeUnpin for hopper_schema::accounts::AccountLifecycle [au
 impl core::marker::UnsafeUnpin for hopper_schema::accounts::ContextAccountDescriptor [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::accounts::ContextDescriptor [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::anchor_idl::AnchorIdlProjectionError [auto]
+impl core::marker::UnsafeUnpin for hopper_schema::clientgen::TsNames [auto]
 impl core::marker::UnsafeUnpin for hopper_schema::cost_model::SlotTimeRegime [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::AccountEntry [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_schema::AccountGroupDescriptor [auto]
@@ -930,6 +936,7 @@ impl core::panic::unwind_safe::UnwindSafe for hopper_schema::accounts::AccountLi
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::accounts::ContextAccountDescriptor [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::accounts::ContextDescriptor [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::anchor_idl::AnchorIdlProjectionError [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_schema::clientgen::TsNames [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::cost_model::SlotTimeRegime [auto]
 impl<'a, const N: usize> core::fmt::Display for hopper_schema::MigrationPlan<'a, N>
 impl<'a, const N: usize> core::marker::Freeze for hopper_schema::FieldCompatReport<'a, N> [auto]
@@ -1529,6 +1536,14 @@ pub fn hopper_schema::anchor_idl::AnchorIdlWithConstants::validate(&self) -> cor
 pub fn hopper_schema::anchor_idl::validate_program_idl_projection(idl: &hopper_schema::ProgramIdl) -> core::result::Result<(), hopper_schema::anchor_idl::AnchorIdlProjectionError>
 pub fn hopper_schema::anchor_idl::validate_program_manifest_projection(manifest: &hopper_schema::ProgramManifest) -> core::result::Result<(), hopper_schema::anchor_idl::AnchorIdlProjectionError>
 pub fn hopper_schema::classify_seed(seed: &str) -> hopper_schema::SeedPart<'_>
+pub fn hopper_schema::clientgen::TsNames::accounts(&self, ix: &hopper_schema::InstructionDescriptor) -> alloc::string::String
+pub fn hopper_schema::clientgen::TsNames::args(&self, ix: &hopper_schema::InstructionDescriptor) -> alloc::string::String
+pub fn hopper_schema::clientgen::TsNames::builder(&self, ix: &hopper_schema::InstructionDescriptor) -> alloc::string::String
+pub fn hopper_schema::clientgen::TsNames::kit(prog: &hopper_schema::ProgramManifest) -> core::result::Result<Self, core::fmt::Error>
+pub fn hopper_schema::clientgen::TsNames::resolvable_accounts(&self, ix: &hopper_schema::InstructionDescriptor) -> alloc::string::String
+pub fn hopper_schema::clientgen::TsNames::resolver(&self, ix: &hopper_schema::InstructionDescriptor) -> alloc::string::String
+pub fn hopper_schema::clientgen::TsNames::resolving_builder(&self, ix: &hopper_schema::InstructionDescriptor) -> alloc::string::String
+pub fn hopper_schema::clientgen::TsNames::web3(prog: &hopper_schema::ProgramManifest) -> core::result::Result<Self, core::fmt::Error>
 pub fn hopper_schema::clientgen::account_asked_variants(prog: &hopper_schema::ProgramManifest, ix: &hopper_schema::InstructionDescriptor, acc: &hopper_schema::AccountEntry) -> &'static [hopper_runtime::choice::ChoiceVariant]
 pub fn hopper_schema::clientgen::group_asked_variants(group: &hopper_schema::AccountGroupDescriptor, account: &hopper_runtime::group::GroupAccount) -> &'static [hopper_runtime::choice::ChoiceVariant]
 pub fn hopper_schema::clientgen::typescript_locals<'a>(names: impl core::iter::traits::iterator::Iterator<Item = &'a str>) -> alloc::vec::Vec<alloc::string::String>
@@ -1945,6 +1960,7 @@ pub struct hopper_schema::clientgen::TsEvents<'a>(pub &'a hopper_schema::Program
 pub struct hopper_schema::clientgen::TsIndex<'a>(pub &'a hopper_schema::ProgramManifest)
 pub struct hopper_schema::clientgen::TsInstructions<'a>(pub &'a hopper_schema::ProgramManifest)
 pub struct hopper_schema::clientgen::TsKitClient<'a>(pub &'a hopper_schema::ProgramManifest)
+pub struct hopper_schema::clientgen::TsNames(_)
 pub struct hopper_schema::clientgen::TsTypes<'a>(pub &'a hopper_schema::ProgramManifest)
 pub struct hopper_schema::codama::CodamaJson<'a>(pub &'a hopper_schema::CodamaProjection)
 pub struct hopper_schema::codama::CodamaJsonFromManifest<'a>(pub &'a hopper_schema::ProgramManifest)

@@ -1159,22 +1159,140 @@ pub(crate) fn group_keys_name_parts(
 
 /// `TitleKeys` for a group named `Title`, and the instruction and field in
 /// its place when the group's name cannot be used: `ReprintTitlesKeys`.
-fn write_group_keys_name(
-    f: &mut fmt::Formatter<'_>,
+fn ts_group_keys_name(
+    names: &Roll,
     prog: &ProgramManifest,
     ix: &InstructionDescriptor,
     group: &crate::AccountGroupDescriptor,
-) -> fmt::Result {
+) -> alloc::string::String {
     let (first, second) = group_keys_name_parts(prog, ix, group);
-    write_pascal(f, first)?;
-    write_pascal(f, second)?;
-    write!(f, "Keys")
+    names.name(
+        Owner::group(first, second),
+        format_args!(
+            "{}{}Keys",
+            TsIdentifier::Type(first),
+            TsIdentifier::Type(second)
+        ),
+    )
+}
+
+/// An owner's name as TypeScript writes a type, a value and a constant.
+fn ts_cases(name: &str) -> [alloc::string::String; 3] {
+    let cased = |write: fn(&mut fmt::Formatter<'_>, &str) -> fmt::Result| {
+        alloc::format!("{}", Rendered(|f: &mut fmt::Formatter<'_>| write(f, name)))
+    };
+    [
+        cased(write_pascal),
+        cased(write_camel),
+        cased(write_upper_snake),
+    ]
+}
+
+/// The names of the web3.js modules, settled. `index.ts` exports every
+/// module's names from one place, so the modules are one list of names,
+/// and a module written on its own has the names it has beside the
+/// others.
+fn ts_names(prog: &ProgramManifest) -> Result<Roll, fmt::Error> {
+    roll::heard(crate::reserved::TYPESCRIPT_KEPT, &|f, names| {
+        write_ts_client(f, prog, names)
+    })
+}
+
+/// The names of the Kit client, settled.
+fn kit_names(prog: &ProgramManifest) -> Result<Roll, fmt::Error> {
+    roll::heard(crate::reserved::KIT_KEPT, &|f, names| {
+        write!(f, "{}", TsKitClientNamed(prog, names))
+    })
+}
+
+/// The web3.js bundle: every module, in the order the roll hears them.
+fn write_ts_client(
+    f: &mut fmt::Formatter<'_>,
+    prog: &ProgramManifest,
+    names: &Roll,
+) -> fmt::Result {
+    writeln!(f, "=== types.ts ===")?;
+    write!(f, "{}", TsTypes(prog))?;
+    writeln!(f)?;
+
+    writeln!(f, "=== accounts.ts ===")?;
+    write!(f, "{}", TsAccountsNamed(prog, names))?;
+    writeln!(f)?;
+
+    writeln!(f, "=== instructions.ts ===")?;
+    write!(f, "{}", TsInstructionsNamed(prog, names))?;
+    writeln!(f)?;
+
+    writeln!(f, "=== events.ts ===")?;
+    write!(f, "{}", TsEventsNamed(prog, names))?;
+    writeln!(f)?;
+
+    writeln!(f, "=== index.ts ===")?;
+    write!(f, "{}", TsIndex(prog))?;
+    writeln!(f)?;
+    writeln!(f, "=== transactions.ts ===")?;
+    f.write_str(TS_TRANSACTIONS_MODULE)
+}
+
+/// What a generated TypeScript client calls an instruction's arguments,
+/// its accounts and its builder. The CLI writes modules of its own beside
+/// the client's and names these through it, so a use there is spelled as
+/// the definition is.
+pub struct TsNames(Roll);
+
+impl TsNames {
+    /// The names of the web3.js modules.
+    pub fn web3(prog: &ProgramManifest) -> Result<Self, fmt::Error> {
+        ts_names(prog).map(Self)
+    }
+
+    /// The names of the Kit client.
+    pub fn kit(prog: &ProgramManifest) -> Result<Self, fmt::Error> {
+        kit_names(prog).map(Self)
+    }
+
+    fn of(&self, ix: &InstructionDescriptor) -> Spelled<'_> {
+        Spelled::new(&self.0, Owner::instruction(ix.name), ts_cases(ix.name))
+    }
+
+    /// `DrawArgs`, for an instruction that takes arguments.
+    pub fn args(&self, ix: &InstructionDescriptor) -> alloc::string::String {
+        self.of(ix).pascal("", "Args")
+    }
+
+    /// `DrawAccounts`.
+    pub fn accounts(&self, ix: &InstructionDescriptor) -> alloc::string::String {
+        self.of(ix).pascal("", "Accounts")
+    }
+
+    /// `createDrawInstruction`.
+    pub fn builder(&self, ix: &InstructionDescriptor) -> alloc::string::String {
+        self.of(ix).pascal("create", "Instruction")
+    }
+
+    /// `DrawResolvableAccounts`, which the CLI writes after the Kit client
+    /// when it finds addresses for the instruction.
+    pub fn resolvable_accounts(&self, ix: &InstructionDescriptor) -> alloc::string::String {
+        self.of(ix).pascal("", "ResolvableAccounts")
+    }
+
+    /// `resolveDrawAccounts`, written with the type above.
+    pub fn resolver(&self, ix: &InstructionDescriptor) -> alloc::string::String {
+        self.of(ix).pascal("resolve", "Accounts")
+    }
+
+    /// `createDrawInstructionResolved`, the Kit builder that finds the
+    /// addresses first.
+    pub fn resolving_builder(&self, ix: &InstructionDescriptor) -> alloc::string::String {
+        self.of(ix).pascal("create", "InstructionResolved")
+    }
 }
 
 /// The caller's side of one account group in TypeScript: a key for each
 /// account, named as the group's fields are.
 fn write_ts_group_keys(
     f: &mut fmt::Formatter<'_>,
+    names: &Roll,
     prog: &ProgramManifest,
     ix: &InstructionDescriptor,
     group: &crate::AccountGroupDescriptor,
@@ -1190,7 +1308,7 @@ fn write_ts_group_keys(
         }
     )?;
     write!(f, "export interface ")?;
-    write_group_keys_name(f, prog, ix, group)?;
+    f.write_str(&ts_group_keys_name(names, prog, ix, group))?;
     writeln!(f, " {{")?;
     for account in group.accounts {
         // An account at a fixed address is the builder's to write.
@@ -1217,6 +1335,7 @@ fn write_ts_group_keys(
 /// The field of an instruction's accounts that takes one run of groups.
 fn write_ts_group_field(
     f: &mut fmt::Formatter<'_>,
+    names: &Roll,
     prog: &ProgramManifest,
     ix: &InstructionDescriptor,
     group: &crate::AccountGroupDescriptor,
@@ -1224,7 +1343,7 @@ fn write_ts_group_field(
     write!(f, "  ")?;
     write_camel(f, group.name)?;
     write!(f, ": readonly ")?;
-    write_group_keys_name(f, prog, ix, group)?;
+    f.write_str(&ts_group_keys_name(names, prog, ix, group))?;
     writeln!(f, "[];")
 }
 
@@ -1681,6 +1800,15 @@ pub struct TsAccounts<'a>(pub &'a ProgramManifest);
 
 impl<'a> fmt::Display for TsAccounts<'a> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", TsAccountsNamed(self.0, &ts_names(self.0)?))
+    }
+}
+
+/// `accounts.ts`, written with the names the modules settled on.
+struct TsAccountsNamed<'a>(&'a ProgramManifest, &'a Roll);
+
+impl fmt::Display for TsAccountsNamed<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let prog = self.0;
 
         writeln!(f, "// Auto-generated by hopper client gen --ts")?;
@@ -1690,11 +1818,16 @@ impl<'a> fmt::Display for TsAccounts<'a> {
         writeln!(f, "import {{ PublicKey }} from \"@solana/web3.js\";")?;
         writeln!(f)?;
 
-        write_ts_accounts(f, prog, false)
+        write_ts_accounts(f, prog, self.1, false)
     }
 }
 
-fn write_ts_accounts(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, kit: bool) -> fmt::Result {
+fn write_ts_accounts(
+    f: &mut fmt::Formatter<'_>,
+    prog: &ProgramManifest,
+    names: &Roll,
+    kit: bool,
+) -> fmt::Result {
     // Header/compact account constants
     writeln!(f, "/** Hopper account header size in bytes. */")?;
     writeln!(f, "export const HEADER_SIZE = {};", HOPPER_HEADER_SIZE)?;
@@ -1829,9 +1962,10 @@ fn write_ts_accounts(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, kit: bo
     writeln!(f)?;
 
     for layout in prog.layouts.iter() {
+        let n = Spelled::new(names, Owner::layout(layout.name), ts_cases(layout.name));
         // Interface
         write!(f, "export interface ")?;
-        write_pascal(f, layout.name)?;
+        f.write_str(&n.pascal("", ""))?;
         writeln!(f, " {{")?;
         for field in layout.fields.iter() {
             write!(f, "  ")?;
@@ -1850,8 +1984,8 @@ fn write_ts_accounts(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, kit: bo
         // runtime's `T::LAYOUT_ID` so the client and the program
         // agree on the ABI byte-for-byte.
         write!(f, "export const ")?;
-        write_upper_snake(f, layout.name)?;
-        write!(f, "_LAYOUT_ID = \"")?;
+        f.write_str(&n.upper("", "_LAYOUT_ID"))?;
+        write!(f, " = \"")?;
         for b in layout.layout_id.iter() {
             write!(f, "{:02x}", b)?;
         }
@@ -1859,13 +1993,13 @@ fn write_ts_accounts(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, kit: bo
         writeln!(f)?;
 
         write!(f, "export const ")?;
-        write_upper_snake(f, layout.name)?;
-        writeln!(f, "_SIZE = {};", layout.total_size)?;
+        f.write_str(&n.upper("", "_SIZE"))?;
+        writeln!(f, " = {};", layout.total_size)?;
         write!(f, "export const ")?;
-        write_upper_snake(f, layout.name)?;
+        f.write_str(&n.upper("", "_ACCOUNT_ENCODING"))?;
         writeln!(
             f,
-            "_ACCOUNT_ENCODING: AccountEncoding = \"{}\";",
+            ": AccountEncoding = \"{}\";",
             if layout_is_compact(layout) {
                 "compact"
             } else {
@@ -1876,43 +2010,43 @@ fn write_ts_accounts(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, kit: bo
 
         // Discriminator constant
         write!(f, "export const ")?;
-        write_upper_snake(f, layout.name)?;
-        writeln!(f, "_DISC = {};", layout.disc)?;
+        f.write_str(&n.upper("", "_DISC"))?;
+        writeln!(f, " = {};", layout.disc)?;
         writeln!(f)?;
 
         write!(f, "export const ")?;
-        write_upper_snake(f, layout.name)?;
-        writeln!(f, "_LAYOUT: LayoutIdentity = {{")?;
+        f.write_str(&n.upper("", "_LAYOUT"))?;
+        writeln!(f, ": LayoutIdentity = {{")?;
         writeln!(f, "  name: \"{}\",", layout.name)?;
         write!(f, "  encoding: ")?;
-        write_upper_snake(f, layout.name)?;
-        writeln!(f, "_ACCOUNT_ENCODING,")?;
+        f.write_str(&n.upper("", "_ACCOUNT_ENCODING"))?;
+        writeln!(f, ",")?;
         write!(f, "  disc: ")?;
-        write_upper_snake(f, layout.name)?;
-        writeln!(f, "_DISC,")?;
+        f.write_str(&n.upper("", "_DISC"))?;
+        writeln!(f, ",")?;
         write!(f, "  size: ")?;
-        write_upper_snake(f, layout.name)?;
-        writeln!(f, "_SIZE,")?;
+        f.write_str(&n.upper("", "_SIZE"))?;
+        writeln!(f, ",")?;
         writeln!(f, "  hasDynamicTail: {},", layout.has_dynamic_tail)?;
         write!(f, "  layoutId: ")?;
-        write_upper_snake(f, layout.name)?;
-        writeln!(f, "_LAYOUT_ID,")?;
+        f.write_str(&n.upper("", "_LAYOUT_ID"))?;
+        writeln!(f, ",")?;
         writeln!(f, "}};")?;
         writeln!(f)?;
 
         // Per-layout assertion helper. Thin wrapper over
         // the headered or compact assertion for convenience at call sites.
-        write!(f, "export function assert")?;
-        write_pascal(f, layout.name)?;
-        writeln!(f, "Layout(data: Uint8Array): void {{")?;
+        write!(f, "export function ")?;
+        f.write_str(&n.pascal("assert", "Layout"))?;
+        writeln!(f, "(data: Uint8Array): void {{")?;
         if layout_is_compact(layout) {
             write!(f, "  assertCompactLayout(data, ")?;
-            write_upper_snake(f, layout.name)?;
-            writeln!(f, "_LAYOUT);")?;
+            f.write_str(&n.upper("", "_LAYOUT"))?;
+            writeln!(f, ");")?;
         } else {
             write!(f, "  assertLayoutId(data, ")?;
-            write_upper_snake(f, layout.name)?;
-            writeln!(f, "_LAYOUT_ID);")?;
+            f.write_str(&n.upper("", "_LAYOUT_ID"))?;
+            writeln!(f, ");")?;
             writeln!(
                 f,
                 "  if (data[0] !== {} || data[1] !== {}) throw new Error(\"Hopper discriminator or version mismatch\");",
@@ -1923,15 +2057,15 @@ fn write_ts_accounts(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, kit: bo
         writeln!(f)?;
 
         // Decoder
-        write!(f, "export function decode")?;
-        write_pascal(f, layout.name)?;
+        write!(f, "export function ")?;
+        f.write_str(&n.pascal("decode", ""))?;
         writeln!(f, "(data: Uint8Array): ")?;
         write!(f, "  ")?;
-        write_pascal(f, layout.name)?;
+        f.write_str(&n.pascal("", ""))?;
         writeln!(f, " {{")?;
-        write!(f, "  assert")?;
-        write_pascal(f, layout.name)?;
-        writeln!(f, "Layout(data);")?;
+        write!(f, "  ")?;
+        f.write_str(&n.pascal("assert", "Layout"))?;
+        writeln!(f, "(data);")?;
         writeln!(f, "  if (data.length < {}) {{", layout.total_size)?;
         writeln!(
             f,
@@ -1961,32 +2095,35 @@ fn write_ts_accounts(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, kit: bo
         writeln!(f, "}}")?;
         writeln!(f)?;
         if kit {
-            let name = TsIdentifier::Type(layout.name);
+            let fetch = n.pascal("fetch", "");
+            let fetch_maybe = n.pascal("fetchMaybe", "");
+            let fetch_all = n.pascal("fetchAll", "");
+            let decode = n.pascal("decode", "");
             writeln!(
                 f,
-                "export function fetch{name}(rpc: Rpc<GetAccountInfoApi>, account: Address, programId: Address, config?: FetchAccountConfig) {{"
+                "export function {fetch}(rpc: Rpc<GetAccountInfoApi>, account: Address, programId: Address, config?: FetchAccountConfig) {{"
             )?;
             writeln!(
                 f,
-                "  return fetchKitAccount(rpc, account, programId, decode{name}, config);"
-            )?;
-            writeln!(f, "}}")?;
-            writeln!(
-                f,
-                "export function fetchMaybe{name}(rpc: Rpc<GetAccountInfoApi>, account: Address, programId: Address, config?: FetchAccountConfig) {{"
-            )?;
-            writeln!(
-                f,
-                "  return fetchMaybeKitAccount(rpc, account, programId, decode{name}, config);"
+                "  return fetchKitAccount(rpc, account, programId, {decode}, config);"
             )?;
             writeln!(f, "}}")?;
             writeln!(
                 f,
-                "export function fetchAll{name}(rpc: Rpc<GetMultipleAccountsApi>, accounts: readonly Address[], programId: Address, config?: FetchAccountsConfig) {{"
+                "export function {fetch_maybe}(rpc: Rpc<GetAccountInfoApi>, account: Address, programId: Address, config?: FetchAccountConfig) {{"
             )?;
             writeln!(
                 f,
-                "  return fetchKitAccounts(rpc, accounts, programId, decode{name}, config);"
+                "  return fetchMaybeKitAccount(rpc, account, programId, {decode}, config);"
+            )?;
+            writeln!(f, "}}")?;
+            writeln!(
+                f,
+                "export function {fetch_all}(rpc: Rpc<GetMultipleAccountsApi>, accounts: readonly Address[], programId: Address, config?: FetchAccountsConfig) {{"
+            )?;
+            writeln!(
+                f,
+                "  return fetchKitAccounts(rpc, accounts, programId, {decode}, config);"
             )?;
             writeln!(f, "}}")?;
             writeln!(f)?;
@@ -2004,7 +2141,17 @@ pub struct TsInstructions<'a>(pub &'a ProgramManifest);
 
 impl<'a> fmt::Display for TsInstructions<'a> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", TsInstructionsNamed(self.0, &ts_names(self.0)?))
+    }
+}
+
+/// `instructions.ts`, written with the names the modules settled on.
+struct TsInstructionsNamed<'a>(&'a ProgramManifest, &'a Roll);
+
+impl fmt::Display for TsInstructionsNamed<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let prog = self.0;
+        let names = self.1;
 
         writeln!(f, "// Auto-generated by hopper client gen --ts")?;
         writeln!(f, "// Program: {} v{}", prog.name, prog.version)?;
@@ -2026,14 +2173,15 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             writeln!(f, "{}", include_str!("clientgen/optional_plans.ts"))?;
         }
         for ix in prog.instructions.iter() {
+            let n = Spelled::new(names, Owner::instruction(ix.name), ts_cases(ix.name));
             // Args interface
             let ctx = prog.instruction_context(ix);
             let optional = |idx: usize| ctx.is_some_and(|c| c.accounts[idx].optional);
             let has_optional = ctx.is_some_and(|c| c.accounts.iter().any(|a| a.optional));
             if !ix.args.is_empty() {
                 write!(f, "export interface ")?;
-                write_pascal(f, ix.name)?;
-                writeln!(f, "Args {{")?;
+                f.write_str(&n.pascal("", "Args"))?;
+                writeln!(f, " {{")?;
                 for arg in ix.args.iter() {
                     write!(f, "  ")?;
                     write_camel(f, arg.name)?;
@@ -2063,7 +2211,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             let free = ix.free_remaining();
             for group in groups {
                 if group_keys_are_new(prog, ix, group) {
-                    write_ts_group_keys(f, prog, ix, group, false)?;
+                    write_ts_group_keys(f, names, prog, ix, group, false)?;
                     writeln!(f)?;
                 }
             }
@@ -2071,8 +2219,8 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             // Accounts interface: only caller-provided accounts. PDAs are
             // derived in the builder, so callers never pass (or mis-derive) them.
             write!(f, "export interface ")?;
-            write_pascal(f, ix.name)?;
-            writeln!(f, "Accounts {{")?;
+            f.write_str(&n.pascal("", "Accounts"))?;
+            writeln!(f, " {{")?;
             for (idx, acc) in ix.accounts.iter().enumerate() {
                 if (is_auto_pda(acc) && !optional(idx)) || is_fixed(idx, acc) {
                     continue;
@@ -2102,19 +2250,19 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 )?;
             }
             for group in groups {
-                write_ts_group_field(f, prog, ix, group)?;
+                write_ts_group_field(f, names, prog, ix, group)?;
             }
             writeln!(f, "}}")?;
             writeln!(f)?;
 
             // Builder function
-            write!(f, "export function create")?;
-            write_pascal(f, ix.name)?;
-            writeln!(f, "Instruction(")?;
+            write!(f, "export function ")?;
+            f.write_str(&n.pascal("create", "Instruction"))?;
+            writeln!(f, "(")?;
             if !ix.args.is_empty() {
                 write!(f, "  args: ")?;
-                write_pascal(f, ix.name)?;
-                writeln!(f, "Args,")?;
+                f.write_str(&n.pascal("", "Args"))?;
+                writeln!(f, ",")?;
             }
             write!(
                 f,
@@ -2125,8 +2273,8 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                     "accounts"
                 }
             )?;
-            write_pascal(f, ix.name)?;
-            writeln!(f, "Accounts,")?;
+            f.write_str(&n.pascal("", "Accounts"))?;
+            writeln!(f, ",")?;
             writeln!(f, "  programId: PublicKey,")?;
             if free.is_some() {
                 writeln!(f, "  remainingAccounts: readonly AccountMeta[] = [],")?;
@@ -2308,8 +2456,8 @@ impl<'a> fmt::Display for TsInstructions<'a> {
 
             if let Some(context) = ctx.filter(|_| has_optional) {
                 write!(f, "const ")?;
-                write_camel(f, ix.name)?;
-                write!(f, "OptionalSlots = {{")?;
+                f.write_str(&n.snake("", "OptionalSlots"))?;
+                write!(f, " = {{")?;
                 for (slot, role) in context
                     .accounts
                     .iter()
@@ -2321,23 +2469,20 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                     write!(f, "\"]: {slot},")?;
                 }
                 writeln!(f, "}} as const;")?;
-                write!(f, "export function create")?;
-                write_pascal(f, ix.name)?;
-                write!(
-                    f,
-                    "AccountPlans(omissions: readonly (readonly (keyof typeof "
-                )?;
-                write_camel(f, ix.name)?;
-                write!(f, "OptionalSlots)[])[], ...input: Parameters<typeof create")?;
-                write_pascal(f, ix.name)?;
-                writeln!(f, "Instruction>) {{")?;
+                write!(f, "export function ")?;
+                f.write_str(&n.pascal("create", "AccountPlans"))?;
+                write!(f, "(omissions: readonly (readonly (keyof typeof ")?;
+                f.write_str(&n.snake("", "OptionalSlots"))?;
+                write!(f, ")[])[], ...input: Parameters<typeof ")?;
+                f.write_str(&n.pascal("create", "Instruction"))?;
+                writeln!(f, ">) {{")?;
                 write!(f, "  return buildAccountPlans(")?;
                 write_ts_string(f, ix.name)?;
-                write!(f, ", create")?;
-                write_pascal(f, ix.name)?;
-                write!(f, "Instruction(...input), ")?;
-                write_camel(f, ix.name)?;
-                writeln!(f, "OptionalSlots, omissions);")?;
+                write!(f, ", ")?;
+                f.write_str(&n.pascal("create", "Instruction"))?;
+                write!(f, "(...input), ")?;
+                f.write_str(&n.snake("", "OptionalSlots"))?;
+                writeln!(f, ", omissions);")?;
                 writeln!(f, "}}\n")?;
             }
             // Generate the compute-budget companion only when the
@@ -2354,8 +2499,8 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 write_camel(f, ix.name)?;
                 writeln!(f, "` (author-published, conservative). */")?;
                 write!(f, "export const ")?;
-                write_upper_snake(f, ix.name)?;
-                writeln!(f, "_CU_ESTIMATE = {};", ix.cu_estimate)?;
+                f.write_str(&n.upper("", "_CU_ESTIMATE"))?;
+                writeln!(f, " = {};", ix.cu_estimate)?;
                 writeln!(f)?;
                 write!(f, "/**\n * Compute units to request for `")?;
                 write_camel(f, ix.name)?;
@@ -2366,12 +2511,12 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 )?;
                 writeln!(f, " */")?;
                 write!(f, "export const ")?;
-                write_upper_snake(f, ix.name)?;
-                writeln!(f, "_CU_LIMIT = {};", budget)?;
+                f.write_str(&n.upper("", "_CU_LIMIT"))?;
+                writeln!(f, " = {};", budget)?;
                 writeln!(f)?;
-                write!(f, "/**\n * Like `create")?;
-                write_pascal(f, ix.name)?;
-                writeln!(f, "Instruction`, but prepends a")?;
+                write!(f, "/**\n * Like `")?;
+                f.write_str(&n.pascal("create", "Instruction"))?;
+                writeln!(f, "`, but prepends a")?;
                 writeln!(
                     f,
                     " * `SetComputeUnitLimit({})` (estimate + 10% margin + the 150 units",
@@ -2391,20 +2536,20 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                     " * ignores this instruction and runs with the limits in its header,"
                 )?;
                 write!(f, " * so use `")?;
-                write_upper_snake(f, ix.name)?;
-                writeln!(f, "_CU_LIMIT` with `v1Limits` there.")?;
+                f.write_str(&n.upper("", "_CU_LIMIT"))?;
+                writeln!(f, "` with `v1Limits` there.")?;
                 writeln!(f, " */")?;
-                write!(f, "export function create")?;
-                write_pascal(f, ix.name)?;
-                writeln!(f, "InstructionWithBudget(")?;
+                write!(f, "export function ")?;
+                f.write_str(&n.pascal("create", "InstructionWithBudget"))?;
+                writeln!(f, "(")?;
                 if !ix.args.is_empty() {
                     write!(f, "  args: ")?;
-                    write_pascal(f, ix.name)?;
-                    writeln!(f, "Args,")?;
+                    f.write_str(&n.pascal("", "Args"))?;
+                    writeln!(f, ",")?;
                 }
                 write!(f, "  accounts: ")?;
-                write_pascal(f, ix.name)?;
-                writeln!(f, "Accounts,")?;
+                f.write_str(&n.pascal("", "Accounts"))?;
+                writeln!(f, ",")?;
                 writeln!(f, "  programId: PublicKey,")?;
                 if free.is_some() {
                     writeln!(f, "  remainingAccounts: readonly AccountMeta[] = [],")?;
@@ -2425,17 +2570,20 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 )?;
                 writeln!(f, "    data: Buffer.from(budgetData.buffer),")?;
                 writeln!(f, "  }});")?;
-                write!(f, "  return [budgetIx, create")?;
-                write_pascal(f, ix.name)?;
+                write!(
+                    f,
+                    "  return [budgetIx, {}",
+                    n.pascal("create", "Instruction")
+                )?;
                 let rest = if free.is_some() {
                     ", remainingAccounts"
                 } else {
                     ""
                 };
                 if ix.args.is_empty() {
-                    writeln!(f, "Instruction(accounts, programId{rest})];")?;
+                    writeln!(f, "(accounts, programId{rest})];")?;
                 } else {
-                    writeln!(f, "Instruction(args, accounts, programId{rest})];")?;
+                    writeln!(f, "(args, accounts, programId{rest})];")?;
                 }
                 writeln!(f, "}}")?;
                 writeln!(f)?;
@@ -2530,13 +2678,14 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             let Some(returned) = ix.returns else {
                 continue;
             };
+            let n = Spelled::new(names, Owner::instruction(ix.name), ts_cases(ix.name));
             let canonical = canonical_wire_type(returned.value_type());
             let size = usize::from(returned.size);
             write!(f, "/** Decode the value `{}` returns", ix.name)?;
             writeln!(f, " from the instruction's return data. */")?;
-            write!(f, "export function decode")?;
-            write_pascal(f, ix.name)?;
-            writeln!(f, "Return(data: Uint8Array): {} {{", ts_type(canonical))?;
+            write!(f, "export function ")?;
+            f.write_str(&n.pascal("decode", "Return"))?;
+            writeln!(f, "(data: Uint8Array): {} {{", ts_type(canonical))?;
             writeln!(f, "  if (data.length !== {size}) {{")?;
             writeln!(
                 f,
@@ -2596,11 +2745,33 @@ pub struct TsKitClient<'a>(pub &'a ProgramManifest);
 
 impl fmt::Display for TsKitClient<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let prog = self.0;
+        roll::settled(f, crate::reserved::KIT_KEPT, |f, names| {
+            write!(f, "{}", TsKitClientNamed(prog, names))
+        })
+    }
+}
+
+/// The Kit client, written with the names it settled on.
+struct TsKitClientNamed<'a>(&'a ProgramManifest, &'a Roll);
+
+impl fmt::Display for TsKitClientNamed<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(include_str!("clientgen/kit.ts"))?;
         let prog = self.0;
+        let names = self.1;
         writeln!(f)?;
-        write_ts_accounts(f, prog, true)?;
+        write_ts_accounts(f, prog, names, true)?;
         for ix in prog.instructions {
+            let n = Spelled::new(names, Owner::instruction(ix.name), ts_cases(ix.name));
+            // The CLI writes these three after the client when it finds
+            // addresses for the instruction. They are names of this file
+            // all the same, so the roll hears them here.
+            let _ = (
+                n.pascal("", "ResolvableAccounts"),
+                n.pascal("resolve", "Accounts"),
+                n.pascal("create", "InstructionResolved"),
+            );
             let ctx = prog.instruction_context(ix);
             let optional = |idx: usize| {
                 ctx.and_then(|c| c.accounts.get(idx))
@@ -2608,8 +2779,8 @@ impl fmt::Display for TsKitClient<'_> {
             };
             if !ix.args.is_empty() {
                 write!(f, "\nexport interface ")?;
-                write_pascal(f, ix.name)?;
-                writeln!(f, "Args {{")?;
+                f.write_str(&n.pascal("", "Args"))?;
+                writeln!(f, " {{")?;
                 for arg in ix.args {
                     write!(f, "  ")?;
                     write_camel(f, arg.name)?;
@@ -2624,7 +2795,7 @@ impl fmt::Display for TsKitClient<'_> {
             for group in groups {
                 if group_keys_are_new(prog, ix, group) {
                     writeln!(f)?;
-                    write_ts_group_keys(f, prog, ix, group, true)?;
+                    write_ts_group_keys(f, names, prog, ix, group, true)?;
                 }
             }
             // An account at an address the program fixes is written by the
@@ -2633,8 +2804,8 @@ impl fmt::Display for TsKitClient<'_> {
                 account_fixed(prog, ix, acc).filter(|_| !optional(idx))
             };
             write!(f, "\nexport interface ")?;
-            write_pascal(f, ix.name)?;
-            writeln!(f, "Accounts {{")?;
+            f.write_str(&n.pascal("", "Accounts"))?;
+            writeln!(f, " {{")?;
             for (idx, acc) in ix.accounts.iter().enumerate() {
                 if fixed(idx, acc).is_some() {
                     continue;
@@ -2663,16 +2834,16 @@ impl fmt::Display for TsKitClient<'_> {
                 )?;
             }
             for group in groups {
-                write_ts_group_field(f, prog, ix, group)?;
+                write_ts_group_field(f, names, prog, ix, group)?;
             }
             writeln!(f, "}}")?;
-            write!(f, "\nexport function create")?;
-            write_pascal(f, ix.name)?;
-            writeln!(f, "Instruction(")?;
+            write!(f, "\nexport function ")?;
+            f.write_str(&n.pascal("create", "Instruction"))?;
+            writeln!(f, "(")?;
             if !ix.args.is_empty() {
                 write!(f, "  args: ")?;
-                write_pascal(f, ix.name)?;
-                writeln!(f, "Args,")?;
+                f.write_str(&n.pascal("", "Args"))?;
+                writeln!(f, ",")?;
             }
             let asks = ix
                 .accounts
@@ -2688,8 +2859,8 @@ impl fmt::Display for TsKitClient<'_> {
                     "accounts"
                 }
             )?;
-            write_pascal(f, ix.name)?;
-            writeln!(f, "Accounts,")?;
+            f.write_str(&n.pascal("", "Accounts"))?;
+            writeln!(f, ",")?;
             writeln!(f, "  programId: Address,")?;
             if free.is_some() {
                 writeln!(f, "  remainingAccounts: readonly AccountMeta[] = [],")?;
@@ -2737,20 +2908,22 @@ impl fmt::Display for TsKitClient<'_> {
             writeln!(f, "}}")?;
             if let Some(budget) = ix.cu_budget_with_margin() {
                 write!(f, "\nexport const ")?;
-                write_upper_snake(f, ix.name)?;
-                writeln!(f, "_CU_LIMIT = {budget};")?;
+                f.write_str(&n.upper("", "_CU_LIMIT"))?;
+                writeln!(f, " = {budget};")?;
             }
             if let Some(returned) = ix.returns {
                 let canonical = canonical_wire_type(returned.value_type());
                 let size = usize::from(returned.size);
-                write!(f, "\nexport function decode")?;
-                write_pascal(f, ix.name)?;
                 let ty = if canonical == "Pubkey" {
                     "Address"
                 } else {
                     ts_type(canonical)
                 };
-                writeln!(f, "Return(data: Uint8Array): {ty} {{")?;
+                writeln!(
+                    f,
+                    "\nexport function {}(data: Uint8Array): {ty} {{",
+                    n.pascal("decode", "Return")
+                )?;
                 writeln!(f, "  if (data.length !== {size}) throw new RangeError(\"Incorrect return data length\");")?;
                 writeln!(
                     f,
@@ -2780,7 +2953,17 @@ pub struct TsEvents<'a>(pub &'a ProgramManifest);
 
 impl<'a> fmt::Display for TsEvents<'a> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", TsEventsNamed(self.0, &ts_names(self.0)?))
+    }
+}
+
+/// `events.ts`, written with the names the modules settled on.
+struct TsEventsNamed<'a>(&'a ProgramManifest, &'a Roll);
+
+impl fmt::Display for TsEventsNamed<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let prog = self.0;
+        let names = self.1;
 
         writeln!(f, "// Auto-generated by hopper client gen --ts")?;
         writeln!(f, "// Program: {} v{}", prog.name, prog.version)?;
@@ -2797,10 +2980,11 @@ impl<'a> fmt::Display for TsEvents<'a> {
         }
 
         for event in prog.events.iter() {
+            let n = Spelled::new(names, Owner::event(event.name), ts_cases(event.name));
             // Interface
             write!(f, "export interface ")?;
-            write_pascal(f, event.name)?;
-            writeln!(f, "Event {{")?;
+            f.write_str(&n.pascal("", "Event"))?;
+            writeln!(f, " {{")?;
             for field in event.fields.iter() {
                 write!(f, "  ")?;
                 write_camel(f, field.name)?;
@@ -2811,39 +2995,39 @@ impl<'a> fmt::Display for TsEvents<'a> {
 
             // Discriminator constant
             write!(f, "export const ")?;
-            write_upper_snake(f, event.name)?;
-            writeln!(f, "_EVENT_DISC = {};", event.tag)?;
+            f.write_str(&n.upper("", "_EVENT_DISC"))?;
+            writeln!(f, " = {};", event.tag)?;
             write!(f, "export const ")?;
-            write_upper_snake(f, event.name)?;
-            writeln!(f, "_EVENT_DATA_LEN = {};", event_data_size(event))?;
+            f.write_str(&n.upper("", "_EVENT_DATA_LEN"))?;
+            writeln!(f, " = {};", event_data_size(event))?;
             writeln!(f)?;
 
             // Decoder
-            write!(f, "export function decode")?;
-            write_pascal(f, event.name)?;
-            writeln!(f, "Event(data: Uint8Array): ")?;
+            write!(f, "export function ")?;
+            f.write_str(&n.pascal("decode", "Event"))?;
+            writeln!(f, "(data: Uint8Array): ")?;
             write!(f, "  ")?;
-            write_pascal(f, event.name)?;
-            writeln!(f, "Event {{")?;
+            f.write_str(&n.pascal("", "Event"))?;
+            writeln!(f, " {{")?;
             write!(f, "  if (data.length < ")?;
-            write_upper_snake(f, event.name)?;
-            writeln!(f, "_EVENT_DATA_LEN) {{")?;
+            f.write_str(&n.upper("", "_EVENT_DATA_LEN"))?;
+            writeln!(f, ") {{")?;
             write!(
                 f,
                 "    throw new Error(`Hopper event too short: ${{data.length}} < ${{"
             )?;
-            write_upper_snake(f, event.name)?;
-            writeln!(f, "_EVENT_DATA_LEN}}`);")?;
+            f.write_str(&n.upper("", "_EVENT_DATA_LEN"))?;
+            writeln!(f, "}}`);")?;
             writeln!(f, "  }}")?;
             write!(f, "  if (data[0] !== ")?;
-            write_upper_snake(f, event.name)?;
-            writeln!(f, "_EVENT_DISC) {{")?;
+            f.write_str(&n.upper("", "_EVENT_DISC"))?;
+            writeln!(f, ") {{")?;
             write!(
                 f,
                 "    throw new Error(`Hopper event tag mismatch: ${{data[0]}} !== ${{"
             )?;
-            write_upper_snake(f, event.name)?;
-            writeln!(f, "_EVENT_DISC}}`);")?;
+            f.write_str(&n.upper("", "_EVENT_DISC"))?;
+            writeln!(f, "}}`);")?;
             writeln!(f, "  }}")?;
             writeln!(
                 f,
@@ -3143,30 +3327,9 @@ pub struct TsClientGen<'a>(pub &'a ProgramManifest);
 impl<'a> fmt::Display for TsClientGen<'a> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let prog = self.0;
-
-        writeln!(f, "=== types.ts ===")?;
-        write!(f, "{}", TsTypes(prog))?;
-        writeln!(f)?;
-
-        writeln!(f, "=== accounts.ts ===")?;
-        write!(f, "{}", TsAccounts(prog))?;
-        writeln!(f)?;
-
-        writeln!(f, "=== instructions.ts ===")?;
-        write!(f, "{}", TsInstructions(prog))?;
-        writeln!(f)?;
-
-        writeln!(f, "=== events.ts ===")?;
-        write!(f, "{}", TsEvents(prog))?;
-        writeln!(f)?;
-
-        writeln!(f, "=== index.ts ===")?;
-        write!(f, "{}", TsIndex(prog))?;
-        writeln!(f)?;
-        writeln!(f, "=== transactions.ts ===")?;
-        f.write_str(TS_TRANSACTIONS_MODULE)?;
-
-        Ok(())
+        roll::settled(f, crate::reserved::TYPESCRIPT_KEPT, |f, names| {
+            write_ts_client(f, prog, names)
+        })
     }
 }
 
@@ -8198,5 +8361,255 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// What TypeScript binds at the top of a module, in the order it is
+    /// written: what it imports, what it declares, and what it exports
+    /// from another module by name.
+    fn ts_top_level_names(out: &str) -> alloc::vec::Vec<alloc::string::String> {
+        let ident = |text: &str| -> alloc::string::String {
+            text.chars()
+                .take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '$')
+                .collect()
+        };
+        // `type Name`, `Name as Other` and `Name` inside braces.
+        let listed = |names: &mut alloc::vec::Vec<alloc::string::String>, list: &str| {
+            for part in list.split(',') {
+                let part = part.trim();
+                let part = part.strip_prefix("type ").unwrap_or(part);
+                let bound = part.rsplit(" as ").next().unwrap().trim();
+                if !bound.is_empty() {
+                    names.push(ident(bound));
+                }
+            }
+        };
+        let mut names = alloc::vec::Vec::new();
+        let mut open = false;
+        for line in out.lines() {
+            if open {
+                match line.split_once('}') {
+                    Some((list, _)) => {
+                        listed(&mut names, list);
+                        open = false;
+                    }
+                    None => listed(&mut names, line),
+                }
+                continue;
+            }
+            let from_other = line.starts_with("import ")
+                || line.starts_with("export {")
+                || line.starts_with("export type {");
+            if from_other {
+                match line.split_once('{') {
+                    Some((_, rest)) => match rest.split_once('}') {
+                        Some((list, _)) => listed(&mut names, list),
+                        None => {
+                            listed(&mut names, rest);
+                            open = true;
+                        }
+                    },
+                    // `import * as name from ..`
+                    None => {
+                        let bound = line.split(" from ").next().unwrap();
+                        names.push(ident(bound.rsplit(' ').next().unwrap()));
+                    }
+                }
+                continue;
+            }
+            let mut rest = line;
+            for word in ["export ", "declare ", "abstract ", "async "] {
+                rest = rest.strip_prefix(word).unwrap_or(rest);
+            }
+            if let Some(name) = [
+                "const ",
+                "let ",
+                "function ",
+                "class ",
+                "interface ",
+                "type ",
+                "enum ",
+            ]
+            .iter()
+            .find_map(|word| rest.strip_prefix(word))
+            {
+                names.push(ident(name));
+            }
+        }
+        names
+    }
+
+    /// The names `index.ts` puts in one place, as one text: the four
+    /// modules it exports whole, and of the index itself the lines that
+    /// export. What it imports or declares for its own use is out of
+    /// every other module's sight, and so is `transactions.ts` but for
+    /// the names the index lists.
+    fn ts_modules(manifest: &ProgramManifest) -> alloc::string::String {
+        let out = TsClientGen(manifest).to_string();
+        let index = out.find("=== index.ts ===").unwrap();
+        let end = out.find("=== transactions.ts ===").unwrap();
+        let mut modules = out[..index].to_string();
+        for line in out[index..end].lines() {
+            if line.starts_with("export ") && !line.starts_with("export *") {
+                modules.push_str(line);
+                modules.push('\n');
+            }
+        }
+        modules
+    }
+
+    fn roll_fixtures() -> [ProgramManifest; 8] {
+        let mut optional = test_manifest();
+        optional.instructions = &OPTIONAL_INSTRUCTIONS;
+        optional.contexts = &OPTIONAL_CONTEXTS;
+        let mut groups = test_manifest();
+        groups.instructions = &GROUP_INSTRUCTIONS;
+        [
+            test_manifest(),
+            compact_manifest(),
+            dynamic_compact_manifest(),
+            optional,
+            groups,
+            fixed_manifest(),
+            kt_shadowing_manifest(),
+            crate::roll::crowded(),
+        ]
+    }
+
+    /// Every name a client binds at the top is one it keeps for itself or
+    /// one the roll gave, and none of the program's is bound twice.
+    fn assert_names_are_kept_or_given(
+        manifest: &ProgramManifest,
+        out: &str,
+        kept: &[&str],
+        given: &[alloc::string::String],
+    ) {
+        let bound = ts_top_level_names(out);
+        assert!(bound.len() > 30, "{out}");
+        for (at, name) in bound.iter().enumerate() {
+            let is_kept = kept.contains(&name.as_str());
+            assert!(
+                is_kept || given.contains(name),
+                "`{name}` in {} is neither kept nor on the roll\n{out}",
+                manifest.name
+            );
+            assert!(
+                is_kept || !bound[..at].contains(name),
+                "`{name}` is bound twice in {}\n{out}",
+                manifest.name
+            );
+        }
+        for name in kept {
+            assert!(
+                !given.iter().any(|given| given == name),
+                "`{name}` is kept and was given"
+            );
+        }
+    }
+
+    #[test]
+    fn ts_every_top_level_name_is_kept_or_given_by_the_roll() {
+        for manifest in &roll_fixtures() {
+            assert_names_are_kept_or_given(
+                manifest,
+                &ts_modules(manifest),
+                crate::reserved::TYPESCRIPT_KEPT,
+                &ts_names(manifest).unwrap().written(),
+            );
+        }
+    }
+
+    #[test]
+    fn kit_every_top_level_name_is_kept_or_given_by_the_roll() {
+        for manifest in &roll_fixtures() {
+            assert_names_are_kept_or_given(
+                manifest,
+                &TsKitClient(manifest).to_string(),
+                crate::reserved::KIT_KEPT,
+                &kit_names(manifest).unwrap().written(),
+            );
+        }
+    }
+
+    /// `index.ts` exports every module's names from one place, and a
+    /// name two modules export is an error there. A layout named as an
+    /// instruction's arguments are, or as a type a module imports, did
+    /// not compile.
+    #[test]
+    fn ts_two_names_of_one_spelling_are_set_apart() {
+        let out = TsClientGen(&crate::roll::crowded()).to_string();
+        for line in [
+            // A layout named as the instruction's arguments are. The
+            // layout was first to ask.
+            "export interface StakeArgs {\n  count: number;\n}\n",
+            "export interface StakeArgs_ {\n  amount: bigint;\n}\n",
+            "  args: StakeArgs_,\n",
+            // Layouts named as types a module imports.
+            "export interface PublicKey_ {\n",
+            "export interface AccountMeta_ {\n",
+            "export interface Stake {\n  owner: PublicKey;\n",
+            // A layout whose size and decoder are named as the header's.
+            "export const HEADER_SIZE = 16;\n",
+            "export const HEADER_SIZE_ = 20;\n",
+            "export function decodeHeader(data: Uint8Array): HopperHeader {\n",
+            "export function decodeHeader_(data: Uint8Array): \n  Header {\n",
+            // Nothing is in the way of these. web3.js has no type called
+            // `Instruction`.
+            "export interface Instruction {\n",
+            "export interface Header {\n",
+            "export const STAKE_DISC = 7;\n",
+            "export interface StakeAccounts {\n",
+            "export function createStakeInstruction(\n",
+            "export interface StakeEvent {\n",
+            "export const STAKE_EVENT_DISC = 5;\n",
+        ] {
+            assert_eq!(out.matches(line).count(), 1, "{line}\n{out}");
+        }
+        // A module on its own has the names it has beside the others.
+        let instructions = TsInstructions(&crate::roll::crowded()).to_string();
+        assert!(
+            instructions.contains("export interface StakeArgs_ {\n"),
+            "{instructions}"
+        );
+        assert!(
+            !instructions.contains("export interface StakeArgs {\n"),
+            "{instructions}"
+        );
+    }
+
+    /// The Kit client is one file, and it imports `Instruction` and
+    /// `AccountMeta`. It has no `PublicKey`, so a layout may be one.
+    #[test]
+    fn kit_two_names_of_one_spelling_are_set_apart() {
+        let out = TsKitClient(&crate::roll::crowded()).to_string();
+        for line in [
+            "export interface StakeArgs {\n  count: number;\n}\n",
+            "\nexport interface StakeArgs_ {\n  amount: bigint;\n}\n",
+            "  args: StakeArgs_,\n",
+            "export interface Instruction_ {\n",
+            "export function decodeInstruction(data: Uint8Array): \n  Instruction_ {\n",
+            "export interface AccountMeta_ {\n",
+            "export const HEADER_SIZE = 16;\n",
+            "export const HEADER_SIZE_ = 20;\n",
+            "export interface PublicKey {\n",
+            "export interface Stake {\n",
+            "export function fetchStake(rpc: Rpc<GetAccountInfoApi>, account: Address, programId: Address, config?: FetchAccountConfig) {\n",
+            "\nexport function createStakeInstruction(\n",
+            "): Instruction {\n",
+        ] {
+            assert_eq!(out.matches(line).count(), 1, "{line}\n{out}");
+        }
+        // The CLI writes three more names for an instruction after the
+        // client, and asks for them here.
+        let names = TsNames::kit(&crate::roll::crowded()).unwrap();
+        let stake = &crate::roll::crowded().instructions[0];
+        assert_eq!(names.args(stake), "StakeArgs_");
+        assert_eq!(names.accounts(stake), "StakeAccounts");
+        assert_eq!(names.builder(stake), "createStakeInstruction");
+        assert_eq!(names.resolvable_accounts(stake), "StakeResolvableAccounts");
+        assert_eq!(names.resolver(stake), "resolveStakeAccounts");
+        assert_eq!(
+            names.resolving_builder(stake),
+            "createStakeInstructionResolved"
+        );
     }
 }

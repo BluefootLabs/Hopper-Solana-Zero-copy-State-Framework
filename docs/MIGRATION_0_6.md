@@ -276,6 +276,15 @@ three exceptions. A layout called `AccountMeta` or `Instruction` is
 `assertCompactLayout_` where it had an `assertCompactLayout` of its own
 beside the client's.
 
+The web3.js and Kit clients are on it as well. What they rename did not
+compile, with these exceptions. Both keep the 21 globals the files
+write, so a layout called `Error`, `Map` or `String` is `Error_`, `Map_`
+or `String_` now. In web3.js a layout called `AccountMeta`, `Buffer`,
+`Omit`, `Promise` or `Record` takes the underscore too. In Kit a layout
+named as an instruction's arguments, `MakeArgs` beside `make`, was one
+interface with them. The layout keeps the name and the arguments are
+`MakeArgs_`.
+
 ## Runtime behavior
 
 Runtime hashes share the native boundary and its 20,000-slice ABI limit. This is

@@ -252,3 +252,48 @@ fn the_kotlin_package_declares_each_name_once() {
     }
     assert!(!kotlin.contains("_("), "{kotlin}");
 }
+
+/// TypeScript puts `Args` after an instruction and `Event` after an
+/// event, as Kotlin does, so nothing takes an underscore here either. The
+/// web3.js modules are one list of names all the same, since the index
+/// exports every one of them, and the Kit client is one file.
+#[test]
+fn the_typescript_clients_write_each_name_once() {
+    use hopper::hopper_schema::clientgen::{TsClientGen, TsKitClient, TsNames};
+
+    let web3 = TsClientGen(program_manifest()).to_string();
+    for line in [
+        "export interface Pledge {\n",
+        "export const PLEDGE_DISC = 61;\n",
+        "export const PLEDGE_SIZE = 56;\n",
+        "export interface PledgeArgs {\n",
+        "export interface PledgeAccounts {\n",
+        "export function createPledgeInstruction(\n",
+        "export interface PledgeEvent {\n",
+        "export const PLEDGE_EVENT_DISC = 1;\n",
+    ] {
+        assert_eq!(times(&web3, line), 1, "{line}\n{web3}");
+    }
+
+    let kit = TsKitClient(program_manifest()).to_string();
+    for line in [
+        "export interface Pledge {\n",
+        "export const PLEDGE_DISC = 61;\n",
+        "export interface PledgeArgs {\n",
+        "export interface PledgeAccounts {\n",
+        "export function createPledgeInstruction(\n",
+    ] {
+        assert_eq!(times(&kit, line), 1, "{line}\n{kit}");
+    }
+
+    // What the CLI writes beside the clients is named through these.
+    let pledge = &program_manifest().instructions[0];
+    for names in [
+        TsNames::web3(program_manifest()).unwrap(),
+        TsNames::kit(program_manifest()).unwrap(),
+    ] {
+        assert_eq!(names.args(pledge), "PledgeArgs");
+        assert_eq!(names.accounts(pledge), "PledgeAccounts");
+        assert_eq!(names.builder(pledge), "createPledgeInstruction");
+    }
+}

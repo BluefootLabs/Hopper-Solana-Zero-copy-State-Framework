@@ -448,6 +448,162 @@ const KOTLIN_LOCALS: &[&str] = &[
     "remainingAccounts",
 ];
 
+/// What TypeScript and its runtime give every module, of the names the
+/// generated clients write bare. A type of the module comes before the
+/// global of its name, so a layout called `Promise` would be what every
+/// `Promise<..>` the client writes means.
+macro_rules! typescript_globals {
+    ($($own:literal),* $(,)?) => {
+        &[
+            $($own,)*
+            // TypeScript's.
+            "Array",
+            "BigInt",
+            "DataView",
+            "Error",
+            "Map",
+            "Math",
+            "Number",
+            "Object",
+            "Omit",
+            "Parameters",
+            "Partial",
+            "Pick",
+            "Promise",
+            "RangeError",
+            "Readonly",
+            "Record",
+            "ReturnType",
+            "Set",
+            "String",
+            "TextEncoder",
+            "Uint8Array",
+        ]
+    };
+}
+
+/// What the generated web3.js modules name whatever the program is.
+/// `index.ts` exports the names of `types.ts`, `accounts.ts`,
+/// `instructions.ts` and `events.ts` from one place, beside two of its
+/// own and the ones it takes from `transactions.ts`, so the modules are
+/// one list of names: see [`crate::roll`]. What the index imports or
+/// declares and does not export is no part of that list.
+pub(crate) const TYPESCRIPT_KEPT: &[&str] = typescript_globals![
+    // Imported by the four modules.
+    "AccountMeta",
+    "Buffer",
+    "PublicKey",
+    "TransactionInstruction",
+    // The four modules' own.
+    "AccountEncoding",
+    "COMPACT_BODY_OFFSET",
+    "Discriminators",
+    "HEADER_SIZE",
+    "HOPPER_TOUCH_MAP_MAGIC",
+    "HOPPER_TOUCH_MAP_VERSION",
+    "HopperHeader",
+    "HopperTouchMap",
+    "HopperTouchRecord",
+    "LAYOUT_ID_LENGTH",
+    "LAYOUT_ID_OFFSET",
+    "LayoutIdentity",
+    "ProgramErrors",
+    "V1Limits",
+    "assertCompactLayout",
+    "assertLayoutId",
+    "buildAccountPlans",
+    "decodeHeader",
+    "decodeHopperTouchMap",
+    "describeError",
+    "layoutFingerprint",
+    "v1Limits",
+    // What `index.ts` exports of its own and from `transactions.ts`.
+    "TransactionPlanRequest",
+    "compareTransactionPlans",
+    "AccountFactBinding",
+    "AccountFactBodyLayout",
+    "AccountFactExpectation",
+    "AccountFactStep",
+    "AccountFactTree",
+    "AccountFactTreeBinding",
+    "TransactionScheduleInput",
+    "bindAccountFact",
+    "findAccountFact",
+    "linkAccountFacts",
+    "planAccountTable",
+    "scheduleTransactions",
+];
+
+/// What the generated Kit client names whatever the program is. It is
+/// one file.
+pub(crate) const KIT_KEPT: &[&str] = typescript_globals![
+    // Imported.
+    "AccountMeta",
+    "AccountRole",
+    "Address",
+    "Blockhash",
+    "FetchAccountConfig",
+    "FetchAccountsConfig",
+    "GetAccountInfoApi",
+    "GetMultipleAccountsApi",
+    "Instruction",
+    "MaybeEncodedAccount",
+    "Rpc",
+    "SolanaRpcApi",
+    "TransactionSigner",
+    "address",
+    "appendTransactionMessageInstructions",
+    "compileTransaction",
+    "createTransactionMessage",
+    "fetchEncodedAccount",
+    "fetchEncodedAccounts",
+    "getAddressDecoder",
+    "getAddressEncoder",
+    "getBase64EncodedWireTransaction",
+    "getCompiledTransactionMessageDecoder",
+    "getProgramDerivedAddress",
+    "getTransactionEncoder",
+    "setTransactionMessageConfig",
+    "setTransactionMessageFeePayer",
+    "setTransactionMessageFeePayerSigner",
+    "setTransactionMessageLifetimeUsingBlockhash",
+    // The client's own.
+    "AccountEncoding",
+    "COMPACT_BODY_OFFSET",
+    "Grant",
+    "HEADER_SIZE",
+    "KitAccountInput",
+    "KitPdaOperand",
+    "KitPdaRecipe",
+    "LAYOUT_ID_LENGTH",
+    "LAYOUT_ID_OFFSET",
+    "LayoutIdentity",
+    "V1EstimateOptions",
+    "V1Lifetime",
+    "V1PlanRequest",
+    "V1ResourceConfig",
+    "assertCompactLayout",
+    "assertLayoutId",
+    "checkedConfig",
+    "checkedMargin",
+    "compareV1TransactionPlans",
+    "createV1Message",
+    "decodeOwnedKitAccount",
+    "encodeKitAddress",
+    "fetchKitAccount",
+    "fetchKitAccounts",
+    "fetchMaybeKitAccount",
+    "kitAccountMeta",
+    "kitIntegerSeed",
+    "layoutFingerprint",
+    "measuredResource",
+    "prepareEstimatedV1Transaction",
+    "prepareV1Transaction",
+    "resolveKitAccounts",
+    "sizeV1ResourceLimits",
+    "strictlyFewerGrants",
+];
+
 /// The words a module in strict mode cannot bind. A property may be any
 /// of them, so a TypeScript member is never escaped.
 const TYPESCRIPT_WORDS: &[&str] = &[
