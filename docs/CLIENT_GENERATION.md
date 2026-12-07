@@ -858,6 +858,61 @@ Before this, the Rust, Kotlin, C and Python clients took an address for the stew
 
 `tests/optional_account_clients.rs` runs the tombola through all eight ways the three can be there or not, builds each from the manifest, and pins the lines above. The four clients were each compiled and run through the eight, and wrote what the program's own builder writes.
 
+### A seed that names an account declared later
+
+A program reads every account before it checks a seed, so a context can declare an account above the one that seeds it. A chain of beacons along a coast: the watch lights a flare, the flare is at an address its beacon gives it, and the night log has a page for the flare. The context names the log first:
+
+```rust
+#[derive(Accounts)]
+#[instruction(number: u16)]
+pub struct Light<'info> {
+    pub watch: Signer<'info>,
+    #[account(mut, has_one = watch)]
+    pub station: StateMut<'info, Station>,
+    #[account(seeds = [b"log", flare], bump)]
+    pub log: UncheckedAccount<'info>,
+    #[account(seeds = [b"flare", beacon], bump)]
+    pub flare: UncheckedAccount<'info>,
+    #[account(seeds = [b"beacon", station, &number.to_be_bytes()], bump)]
+    pub beacon: UncheckedAccount<'info>,
+}
+```
+
+A builder writes one address after another. It has to find the beacon first, then the flare, then the log, and it does, whatever order the fields are in:
+
+```rust
+    let (beacon, _) = Pubkey::find_program_address(
+        &[&b"beacon"[..], accounts.station.as_ref(), &args.number.to_be_bytes()[..]],
+        program_id,
+    );
+    let (flare, _) = Pubkey::find_program_address(
+        &[&b"flare"[..], beacon.as_ref()],
+        program_id,
+    );
+    let (log, _) = Pubkey::find_program_address(
+        &[&b"log"[..], flare.as_ref()],
+        program_id,
+    );
+```
+
+The accounts still go on the wire in the order the context declares them: the log, the flare, the beacon.
+
+| Client | How it gets the order |
+| --- | --- |
+| Rust, Kotlin, web3.js | the builder writes each address after the ones that seed it |
+| Kit | `resolveKitAccounts` resolves an account a seed names before the account it seeds |
+| Python | `find_account` finds the account a seed names first |
+| `hopper_sdk` builder | goes round the accounts until nothing more is found |
+| `hopper manager invoke` | the same |
+
+Where the seeds leave a choice the context's order is kept. A context that declares each account below the ones that seed it generates what it did.
+
+Two accounts that seed each other have no address anyone can find: `seeds = [b"left", right]` beside `seeds = [b"right", left]`. Nor has an account seeded by itself. A builder asks the caller for those, and an account they seed is found from the address the caller passes. `account_placement` says `Asked` for them.
+
+Before this the Rust, Kotlin and web3.js builders wrote the addresses in the context's order. For the context above the Rust client stopped with ``cannot find value `flare` in this scope``, the Kotlin one with an unresolved reference, and the web3.js one used `flare` before its declaration. `hopper_sdk`'s builder, given one of two accounts that seed each other, found the other from it. It asks for both now, like the rest.
+
+[`tests/seed_order_clients.rs`](../tests/seed_order_clients.rs) runs the program with the three declared log first, builds the call from the manifest, and pins the order in the three builders. The Rust, Kotlin, web3.js and Python clients of that program were each compiled and run, and each wrote the five accounts the program takes.
+
 ### An account the write set clears
 
 A context can say everything it changes: `strict_writes` for the bytes, `lamports(..)` for the balances. An account in neither list is one the program cannot change, so there is no reason to lock it for writing. A write lock is a flat 300 CU, and it makes every transaction that touches the account wait for yours.

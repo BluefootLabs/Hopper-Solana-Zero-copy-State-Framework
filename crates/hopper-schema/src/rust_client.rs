@@ -1148,11 +1148,10 @@ fn write_instruction_builder(
         }
     }
     // Resolve program-derived addresses from their on-chain seeds, so the
-    // caller passes only the accounts it actually owns.
-    for (acc, local) in ix.accounts.iter().zip(&placed) {
-        if !crate::clientgen::account_is_derived(ix, acc) {
-            continue;
-        }
+    // caller passes only the accounts it actually owns. Each comes after
+    // the ones that seed it, wherever the context declares them.
+    for at in crate::clientgen::derive_order(ix, crate::clientgen::account_is_derived) {
+        let (acc, local) = (&ix.accounts[at], &placed[at]);
         writeln!(f, "    let ({local}, _) = Pubkey::find_program_address(")?;
         write!(f, "        &[")?;
         for (i, seed) in acc.seeds.iter().enumerate() {
@@ -2943,6 +2942,40 @@ mod tests {
         }
         assert!(out.contains("    pub lead: bool,\n"), "{out}");
         assert!(out.contains("    pub chart: bool,\n"), "{out}");
+    }
+
+    /// The builder finds each derived account after the ones that seed
+    /// it, though the row lists the baton before the leg and the leg
+    /// before the team. An account whose seeds lead back to it is the
+    /// caller's to pass.
+    #[test]
+    fn derived_accounts_are_found_after_the_accounts_that_seed_them() {
+        let mut manifest = test_manifest();
+        manifest.instructions = &crate::clientgen::RELAY_INSTRUCTIONS;
+        let out = RsClientGen(&manifest).to_string();
+        let at = [
+            "    let (team, _) = Pubkey::find_program_address(",
+            "    let (leg, _) = Pubkey::find_program_address(",
+            "    let (baton, _) = Pubkey::find_program_address(",
+        ]
+        .map(|text| out.find(text).unwrap_or_else(|| panic!("{text}\n{out}")));
+        assert!(at[0] < at[1] && at[1] < at[2], "{at:?}\n{out}");
+        for text in [
+            "        &[&b\"leg\"[..], team.as_ref()],\n",
+            "        &[&b\"baton\"[..], leg.as_ref()],\n",
+            // The mirror and the glass seed each other and the echo
+            // itself: the caller passes all three.
+            "    pub mirror: Pubkey,\n",
+            "    pub glass: Pubkey,\n",
+            "    pub echo: Pubkey,\n",
+            "        &[&b\"shade\"[..], accounts.mirror.as_ref()],\n",
+        ] {
+            assert!(out.contains(text), "{text}\n{out}");
+        }
+        for found in ["mirror", "glass", "echo"] {
+            let line = format!("    let ({found}, _) = Pubkey::find_program_address(");
+            assert!(!out.contains(&line), "{line}\n{out}");
+        }
     }
 
     fn group_manifest() -> ProgramManifest {

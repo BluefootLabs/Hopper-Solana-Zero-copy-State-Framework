@@ -1722,6 +1722,26 @@ mod tests {
         );
     }
 
+    /// An account seeded by itself, or by one that it seeds, has a row
+    /// with no seeds: the caller passes it. A row whose seed is listed
+    /// later keeps its seeds, and `find_account` goes to that one first.
+    #[test]
+    fn an_account_whose_seeds_lead_back_to_it_has_no_seeds() {
+        let mut m = sample_manifest();
+        m.instructions = &crate::clientgen::RELAY_INSTRUCTIONS;
+        let out = PyInstructions(&m).to_string();
+        for row in [
+            "    (\"baton\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"seeds\": ((\"bytes\", b\"baton\"), (\"account\", \"leg\"),)}),\n",
+            "    (\"leg\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"seeds\": ((\"bytes\", b\"leg\"), (\"account\", \"team\"),)}),\n",
+            "    (\"mirror\", {\"writable\": False, \"signer\": False, \"layout\": \"\"}),\n",
+            "    (\"glass\", {\"writable\": False, \"signer\": False, \"layout\": \"\"}),\n",
+            "    (\"echo\", {\"writable\": False, \"signer\": False, \"layout\": \"\"}),\n",
+            "    (\"shade\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"seeds\": ((\"bytes\", b\"shade\"), (\"account\", \"mirror\"),)}),\n",
+        ] {
+            assert!(out.contains(row), "{row}\n{out}");
+        }
+    }
+
     /// A seed that is not printable ASCII is written as hex, and so are
     /// the bytes of a hex seed.
     #[test]

@@ -153,8 +153,8 @@ pub enum BuildError {
         /// The account's place in the manifest.
         index: usize,
     },
-    /// The account's seeds have no address: one of them is an account that
-    /// is derived from this one, or no bump lands off the curve.
+    /// The account's seeds have no address: an argument one of them names
+    /// is not in the call, or no bump lands off the curve.
     AccountNotDerived {
         /// The account's place in the manifest.
         index: usize,
@@ -1133,19 +1133,37 @@ mod tests {
             BuildError::RemainingCountMismatch { max: 0, got: 1 }
         );
 
-        // Two accounts that are each a seed of the other have no address.
-        static RING: [AccountEntry; 2] = [
+        // Two accounts that are each a seed of the other have no address to
+        // find, so the builder asks for both, as every client does.
+        static RING: [AccountEntry; 3] = [
             row("left", false, false, &["b\"left\"", "right"]),
             row("right", false, false, &["b\"right\"", "left"]),
+            row("tail", false, false, &["b\"tail\"", "left"]),
         ];
         let ring = manifest_of(instruction(&RING, None));
         assert_eq!(
             refused(file(&ring)),
-            BuildError::AccountNotDerived { index: 0 }
+            BuildError::AccountCountMismatch {
+                expected: 2,
+                got: 0
+            }
         );
-        // Given one, the other follows.
-        let built = file(&ring).named("right", [4; 32]).build().unwrap();
-        assert_eq!(built.accounts[0].pubkey, find(&[b"left", &[4; 32]]));
+        assert_eq!(
+            refused(file(&ring).named("right", [4; 32])),
+            BuildError::AccountCountMismatch {
+                expected: 1,
+                got: 0
+            }
+        );
+        // What one of them seeds is found from the address passed.
+        let built = file(&ring)
+            .account([3; 32])
+            .account([4; 32])
+            .build()
+            .unwrap();
+        assert_eq!(built.accounts[0].pubkey, [3; 32]);
+        assert_eq!(built.accounts[1].pubkey, [4; 32]);
+        assert_eq!(built.accounts[2].pubkey, find(&[b"tail", &[3; 32]]));
     }
 
     /// A desk takes two stamps, then up to three couriers, then up to two
