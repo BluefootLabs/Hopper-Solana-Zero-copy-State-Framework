@@ -1070,9 +1070,9 @@ pub(crate) fn integer_seed<'a>(
 /// ([`seed_is_plain`]) or an integer argument of the instruction
 /// ([`integer_seed`]).
 ///
-/// The Rust and Kotlin builders derive these, and the Python, Go and C
-/// clients print the seeds for a host that does. The TypeScript builder
-/// stays on [`account_is_auto_pda`].
+/// The Rust and Kotlin builders derive these, and the Python module does
+/// in `account_metas`. The Go and C clients print the seeds for a host
+/// that does. The TypeScript builder stays on [`account_is_auto_pda`].
 pub(crate) fn account_is_derived(ix: &InstructionDescriptor, acc: &crate::AccountEntry) -> bool {
     acc.is_pda()
         && acc

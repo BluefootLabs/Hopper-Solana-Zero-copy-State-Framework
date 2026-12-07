@@ -235,3 +235,81 @@ fn a_const_pda_is_the_address_the_cluster_derives() {
     let (vault, bump) = Pubkey::find_program_address(&[b"vault", program.as_ref()], &program);
     assert_eq!((VAULT.0.as_array(), VAULT.1), (&vault.to_bytes(), bump));
 }
+
+/// The bytes a line of the table spells in hexadecimal.
+fn unhex(text: &str) -> Vec<u8> {
+    assert_eq!(text.len() % 2, 0, "{text}");
+    (0..text.len())
+        .step_by(2)
+        .map(|at| u8::from_str_radix(&text[at..at + 2], 16).expect("hexadecimal"))
+        .collect()
+}
+
+/// `tests/fixtures/program_address_vectors.txt` is a table for a search
+/// written in another language to be checked against: addresses with
+/// their seeds and bumps, and byte strings with whether each is a point.
+/// `scripts/check-python-derivation.py` runs a generated Python client
+/// over it. This holds the table itself to the Solana SDK, line by line,
+/// and Hopper's own search to the same lines.
+#[test]
+fn the_table_of_addresses_is_what_the_sdk_finds() {
+    let table = include_str!("../tests/fixtures/program_address_vectors.txt");
+    let (mut addresses, mut probes, mut points, mut lowest) = (0, 0, 0, u8::MAX);
+    let mut seed_counts = [0usize; 16];
+    let (mut empty, mut full) = (0, 0);
+    for line in table.lines().filter(|line| !line.starts_with('#')) {
+        let mut fields = line.split(' ');
+        let kind = fields.next().expect("a kind");
+        let mut column = || fields.next().expect("a column");
+        match kind {
+            "pda" => {
+                let program: [u8; 32] = unhex(column()).try_into().expect("32 bytes");
+                let bump: u8 = column().parse().expect("a bump");
+                let address: [u8; 32] = unhex(column()).try_into().expect("32 bytes");
+                let seeds: Vec<Vec<u8>> = match column() {
+                    "none" => Vec::new(),
+                    list => list
+                        .split(',')
+                        .map(|seed| if seed == "-" { Vec::new() } else { unhex(seed) })
+                        .collect(),
+                };
+                let borrowed: Vec<&[u8]> = seeds.iter().map(Vec::as_slice).collect();
+                assert_eq!(
+                    Pubkey::find_program_address(&borrowed, &Pubkey::new_from_array(program)),
+                    (Pubkey::new_from_array(address), bump),
+                    "{line}"
+                );
+                assert_eq!(
+                    pda::find_program_address(&borrowed, &Address::new_from_array(program)),
+                    (Address::new_from_array(address), bump),
+                    "{line}"
+                );
+                addresses += 1;
+                lowest = lowest.min(bump);
+                seed_counts[seeds.len()] += 1;
+                empty += seeds.iter().filter(|seed| seed.is_empty()).count();
+                full += seeds.iter().filter(|seed| seed.len() == 32).count();
+            }
+            "curve" => {
+                let bytes: [u8; 32] = unhex(column()).try_into().expect("32 bytes");
+                let point = column() == "1";
+                assert_eq!(Pubkey::new_from_array(bytes).is_on_curve(), point, "{line}");
+                assert_eq!(is_on_curve(&bytes), point, "{line}");
+                probes += 1;
+                points += usize::from(point);
+            }
+            other => panic!("{other}: {line}"),
+        }
+    }
+    // What the table says it covers: every count of seeds from none to
+    // fifteen, empty seeds and full ones, searches that went ten bumps
+    // down, and both answers of the curve test.
+    assert_eq!((addresses, probes), (152, 500));
+    assert!(
+        seed_counts.iter().all(|&count| count >= 8),
+        "{seed_counts:?}"
+    );
+    assert!(empty > 100 && full > 100, "{empty} empty, {full} full");
+    assert_eq!(lowest, 246);
+    assert_eq!(points, 246);
+}

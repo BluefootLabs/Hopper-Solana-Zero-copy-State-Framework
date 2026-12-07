@@ -105,8 +105,16 @@ The Kotlin and Rust builders derive that account too. With
 `seeds = [b"leaf", &shelf.to_le_bytes()]` and `shelf: u16` in the handler,
 `<Instruction>Accounts` loses `leaf` after regenerating, and a call that
 passed it drops the field. The integer can sit behind a type alias:
-`type Shelf = u16` derives the same account. Python, Go and C still take the
+`type Shelf = u16` derives the same account. Go and C still take the
 address and print what to derive.
+
+Python's `account_metas` derives the same accounts when they are left out
+of the mapping. It has a fifth parameter, `args=None`, for the arguments a
+seed names, and needs `program_id` to derive. A call that passes the
+address builds what it built. A call that left a derived account out
+raised `KeyError` before and gets the address now. An optional account
+with seeds is derived when the mapping says `True`. See
+[Python Generation](CLIENT_GENERATION.md#python-generation).
 
 A seed that names something other than an account of the instruction, such
 as `seeds = [b"stub", owner]` for an `owner: Address` argument, no longer
