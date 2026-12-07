@@ -8,7 +8,8 @@
 //!   whole discriminator, how each argument is encoded, the order and
 //!   flags of the accounts, the seeds of the accounts that can be
 //!   derived, the account groups and how many remaining accounts the
-//!   handler takes. A flag the row has no place for is refused before a
+//!   handler takes. The row's context says which accounts a call can
+//!   leave out. A flag the row has no place for is refused before a
 //!   transaction exists. `--print` stops once the instruction is built:
 //!   no RPC call and no keypair.
 //!
@@ -207,6 +208,8 @@ type GroupEntry = Vec<(String, GivenKey)>;
 #[derive(Default)]
 struct CallInput {
     accounts: Vec<(String, GivenKey)>,
+    /// The accounts the caller leaves out by name: `--account name=none`.
+    left_out: Vec<String>,
     /// Each group with the field it belongs to, in the order given.
     groups: Vec<(String, GroupEntry)>,
     remaining: Vec<RemainingKey>,
@@ -233,6 +236,8 @@ enum Origin {
     Seeds,
     /// The program takes one address there, and the manifest says which.
     Fixed,
+    /// The call leaves it out, so it is the program's own address.
+    LeftOut,
 }
 
 /// One instruction, ready to sign.
@@ -289,6 +294,11 @@ fn read_call_input(opts: &InvokeOpts, signers: &mut Signers) -> Result<CallInput
         ..CallInput::default()
     };
     for (name, text) in &opts.accounts {
+        // `none` is no address. It leaves an optional account out.
+        if text == "none" {
+            input.left_out.push(name.clone());
+            continue;
+        }
         let key = signers.address(text, &format!("--account {name}"))?;
         input.accounts.push((name.clone(), key));
     }
@@ -321,6 +331,7 @@ fn read_call_input(opts: &InvokeOpts, signers: &mut Signers) -> Result<CallInput
 /// its account groups and the remaining accounts, in the order the program
 /// takes them.
 fn build_call(
+    program: &ProgramManifest,
     ix: &InstructionDescriptor,
     program_id: &[u8; 32],
     input: &CallInput,
@@ -331,7 +342,8 @@ fn build_call(
         data.extend_from_slice(bytes);
     }
     let mut notes = Vec::new();
-    let mut metas = own_accounts(ix, program_id, &input.accounts, &args, &mut notes)?;
+    let optional = optional_accounts(program, ix);
+    let mut metas = own_accounts(ix, program_id, &optional, input, &args, &mut notes)?;
     group_accounts(ix, &input.groups, &mut metas, &mut notes)?;
     remaining_accounts(ix, &input.remaining, &mut metas)?;
     Ok(BuiltCall { data, metas, notes })
@@ -685,14 +697,36 @@ fn derive_account(
     crate::rpc::find_program_address(&slices, program_id).map(|(address, _bump)| address)
 }
 
+/// Which of the row's own accounts a call may leave out, in the row's
+/// order. The instruction's context says so, and a row with no context
+/// has none.
+fn optional_accounts(program: &ProgramManifest, ix: &InstructionDescriptor) -> Vec<bool> {
+    match program.instruction_context(ix) {
+        Some(context) => context
+            .accounts
+            .iter()
+            .map(|account| account.optional)
+            .collect(),
+        None => vec![false; ix.accounts.len()],
+    }
+}
+
 /// The address of each of the row's own accounts, in order: the one
-/// given, the one the manifest fixes, or the one the account's seeds
-/// derive, with which of the three it was. `Err` names the accounts that
-/// have none.
+/// given, the one the manifest fixes, the one the account's seeds derive,
+/// or the program's own for an account the call leaves out, with which of
+/// the four it was. `Err` names the accounts that have none.
+///
+/// An optional account is left out when `left_out` names it, when it is
+/// given as the program's address, which is what it is on the wire, and
+/// when nothing is said of it and its row has nothing to find it by. The
+/// program reads its own address in that slot, so that is what an account
+/// seeded by it derives from.
 fn own_keys(
     ix: &InstructionDescriptor,
     program_id: &[u8; 32],
+    optional: &[bool],
     given: &[(String, GivenKey)],
+    left_out: &[String],
     args: &[Vec<u8>],
 ) -> Result<Vec<(GivenKey, Origin)>, Vec<&'static str>> {
     let mut keys: Vec<Option<GivenKey>> = ix
@@ -706,7 +740,25 @@ fn own_keys(
         })
         .collect();
     let mut origins = vec![Origin::Given; keys.len()];
-    // A fixed address first: it can be a seed of another account.
+    // What is left out goes first: it can be a seed of another account.
+    for (index, account) in ix.accounts.iter().enumerate() {
+        if !optional.get(index).copied().unwrap_or(false) {
+            continue;
+        }
+        let named = left_out.iter().any(|name| name == account.name);
+        let unsaid = match keys[index] {
+            Some(given) => given.key == *program_id,
+            None => account.address.is_none() && !account.is_pda(),
+        };
+        if named || unsaid {
+            keys[index] = Some(GivenKey {
+                key: *program_id,
+                signs: false,
+            });
+            origins[index] = Origin::LeftOut;
+        }
+    }
+    // Then a fixed address, for the same reason.
     for (index, account) in ix.accounts.iter().enumerate() {
         if let (None, Some(key)) = (keys[index], account.address) {
             keys[index] = Some(GivenKey { key, signs: false });
@@ -745,21 +797,32 @@ fn own_keys(
 }
 
 /// Say which accounts the caller still has to pass. An account that only
-/// waits on another missing one is left out: passing that one derives it.
-fn missing_accounts(ix: &InstructionDescriptor, missing: &[&'static str]) -> String {
+/// waits on another missing one is not named: passing that one derives
+/// it. An optional account is asked for only when it has a seed this
+/// command cannot read, and the caller hears that `none` leaves it out.
+fn missing_accounts(
+    ix: &InstructionDescriptor,
+    optional: &[bool],
+    missing: &[&'static str],
+) -> String {
     let mut asked = Vec::new();
-    for account in ix
+    for (index, account) in ix
         .accounts
         .iter()
-        .filter(|account| missing.contains(&account.name))
+        .enumerate()
+        .filter(|(_, account)| missing.contains(&account.name))
     {
         let unread = account
             .seeds
             .iter()
             .find(|seed| read_seed(ix, seed).is_none());
+        let or_none = match optional.get(index) {
+            Some(true) => format!(", and --account {}=none leaves it out", account.name),
+            _ => String::new(),
+        };
         match unread {
             Some(seed) => asked.push(format!(
-                "{} (its seed `{seed}` is not one this command can read)",
+                "{} (its seed `{seed}` is not one this command can read{or_none})",
                 account.name
             )),
             None if !account.is_pda() => asked.push(account.name.to_string()),
@@ -773,33 +836,71 @@ fn missing_accounts(ix: &InstructionDescriptor, missing: &[&'static str]) -> Str
     format!("`{}` needs --account for: {}", ix.name, asked.join(", "))
 }
 
-/// The row's own accounts, with the flags the row declares. An account
-/// given as a keypair signs whatever the row says, which is how a field
-/// that takes one of several account kinds is passed in its signing form.
+/// The row's own accounts as they go out, from the address each one has.
+/// The flags are the row's, with the two things every generated client
+/// does to them. An account the call leaves out is read-only and signs
+/// nothing. An account the row declares writable is read-only when the
+/// instruction's write set is whole and never touches it.
+///
+/// An account given as a keypair signs whatever the row says, which is
+/// how a field that takes one of several account kinds is passed in its
+/// signing form.
+fn own_metas(ix: &InstructionDescriptor, keys: &[(GivenKey, Origin)]) -> Vec<CallMeta> {
+    let mut metas = Vec::with_capacity(keys.len());
+    for (index, (account, (key, origin))) in ix.accounts.iter().zip(keys).enumerate() {
+        let there = *origin != Origin::LeftOut;
+        metas.push(CallMeta {
+            label: account.name.to_string(),
+            key: key.key,
+            writable: there && ix.effective_writable(index, account.writable),
+            signer: there && (account.signer || key.signs),
+            origin: *origin,
+        });
+    }
+    metas
+}
+
+/// The row's own accounts, from what the caller gave and left out.
+/// `optional` says which of them a call can do without.
 fn own_accounts(
     ix: &InstructionDescriptor,
     program_id: &[u8; 32],
-    given: &[(String, GivenKey)],
+    optional: &[bool],
+    input: &CallInput,
     args: &[Vec<u8>],
     notes: &mut Vec<String>,
 ) -> Result<Vec<CallMeta>, String> {
-    for (index, (name, _)) in given.iter().enumerate() {
-        if !ix.accounts.iter().any(|account| account.name == name) {
-            let hint = if ix.typed_groups().iter().any(|group| group.name == name) {
+    let given = &input.accounts;
+    let named: Vec<&str> = given
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .chain(input.left_out.iter().map(String::as_str))
+        .collect();
+    for (index, name) in named.iter().enumerate() {
+        if !ix.accounts.iter().any(|account| account.name == *name) {
+            let hint = if ix.typed_groups().iter().any(|group| group.name == *name) {
                 ". it is an account group: pass each group with --group"
             } else {
                 ""
             };
             return Err(format!("`{}` has no account `{name}`{hint}", ix.name));
         }
-        if given[..index].iter().any(|(earlier, _)| earlier == name) {
+        if named[..index].contains(name) {
             return Err(format!("--account {name} is given twice"));
         }
     }
-    let keys =
-        own_keys(ix, program_id, given, args).map_err(|missing| missing_accounts(ix, &missing))?;
+    for name in &input.left_out {
+        let at = ix.accounts.iter().position(|account| account.name == name);
+        if !at.is_some_and(|at| optional.get(at).copied().unwrap_or(false)) {
+            return Err(format!(
+                "--account {name}=none: the manifest does not make `{name}` optional in `{}`",
+                ix.name
+            ));
+        }
+    }
+    let keys = own_keys(ix, program_id, optional, given, &input.left_out, args)
+        .map_err(|missing| missing_accounts(ix, optional, &missing))?;
     let resolved: Vec<Option<GivenKey>> = keys.iter().map(|(key, _)| Some(*key)).collect();
-    let mut metas = Vec::with_capacity(keys.len());
     for (account, (key, origin)) in ix.accounts.iter().zip(&keys) {
         // A given address goes out as given. When the seeds derive a
         // different one, or the program takes only another, the caller
@@ -825,15 +926,8 @@ fn own_accounts(
                 ));
             }
         }
-        metas.push(CallMeta {
-            label: account.name.to_string(),
-            key: key.key,
-            writable: account.writable,
-            signer: account.signer || key.signs,
-            origin: *origin,
-        });
     }
-    Ok(metas)
+    Ok(own_metas(ix, &keys))
 }
 
 /// How many groups a field takes, in words.
@@ -1070,6 +1164,7 @@ fn print_call(opts: &InvokeOpts, ix: &InstructionDescriptor, call: &BuiltCall, r
                 Origin::Given => "",
                 Origin::Seeds => " (derived)",
                 Origin::Fixed => " (fixed)",
+                Origin::LeftOut => " (left out)",
             }
         );
     }
@@ -1129,7 +1224,7 @@ fn run_invoke(opts: &InvokeOpts) -> Result<(), String> {
     }
 
     let input = read_call_input(opts, &mut signers)?;
-    let call = build_call(ix, &program_id, &input)?;
+    let call = build_call(&program, ix, &program_id, &input)?;
     policy_precheck(&program, ix)?;
 
     let rpc_url = (!opts.print).then(resolve_rpc);
@@ -1427,13 +1522,14 @@ fn print_invoke_usage() {
     eprintln!("Build one instruction from a program's manifest and send it.");
     eprintln!("The manifest gives the discriminator, how each argument is encoded,");
     eprintln!("the order and flags of the accounts, and the seeds of the accounts");
-    eprintln!("this command derives when they are left out.");
+    eprintln!("this command derives when you do not pass them.");
     eprintln!();
     eprintln!("Options:");
     eprintln!("  --manifest <path>        Read the manifest from a file instead of the");
     eprintln!("                           legacy MANIFEST_SEED PDA");
     eprintln!("  --account name=<address> One of the instruction's own accounts");
-    eprintln!("                           (repeatable)");
+    eprintln!("                           (repeatable). name=none leaves out an");
+    eprintln!("                           account the program can do without.");
     eprintln!("  --group field=a:<address>,b:<address>");
     eprintln!("                           One group of an account-group field. Repeat");
     eprintln!("                           it once for each group, in order.");
@@ -1736,50 +1832,20 @@ fn crank_tick(
         }
     }
 
-    // Resolve accounts. An account named `payer`, `fee_payer` or
-    // `authority` is the signer, and one with a `seeds_hint` entry in
-    // the manifest is derived from that. What is left is derived from
-    // the seeds its own manifest row gives. Anything still missing is a
-    // hard error so the loop does not submit a malformed tx.
-    let mut given: Vec<(String, GivenKey)> = Vec::new();
-    for declared in crank.accounts {
-        if let Some(key) = resolve_crank_account(
-            declared.name,
-            manifest_json,
-            &program_pubkey,
-            &payer.pubkey(),
-        ) {
-            given.push((
-                declared.name.to_string(),
-                GivenKey {
-                    key: key.to_bytes(),
-                    signs: false,
-                },
-            ));
-        }
-    }
-    let keys = own_keys(crank, &program_pubkey.to_bytes(), &given, &[]).map_err(|missing| {
-        format!(
-            "crank `{}` could not auto-resolve account `{}`. add a `seeds_hint` entry to the manifest or name the field `payer` / `authority`.",
-            crank.name,
-            missing.join("`, `")
-        )
-    })?;
-    let mut meta_list: Vec<AccountMeta> = Vec::with_capacity(keys.len());
-    for (declared, (key, _)) in crank.accounts.iter().zip(&keys) {
-        // The loop signs with one keypair.
-        if declared.signer && key.key != payer.pubkey().to_bytes() {
-            return Err(format!(
-                "crank `{}` needs `{}` to sign, and the loop signs with one keypair. use `hopper manager invoke` with --signer for it.",
-                crank.name, declared.name
-            ));
-        }
-        meta_list.push(AccountMeta {
-            pubkey: Pubkey::new_from_array(key.key),
-            is_signer: declared.signer,
-            is_writable: declared.writable,
-        });
-    }
+    let meta_list: Vec<AccountMeta> = crank_accounts(
+        &placed,
+        crank,
+        manifest_json,
+        &program_pubkey.to_bytes(),
+        &payer.pubkey().to_bytes(),
+    )?
+    .iter()
+    .map(|meta| AccountMeta {
+        pubkey: Pubkey::new_from_array(meta.key),
+        is_signer: meta.signer,
+        is_writable: meta.writable,
+    })
+    .collect();
 
     let ix = Instruction {
         program_id: program_pubkey,
@@ -1821,6 +1887,58 @@ fn crank_tick(
         .send_and_confirm_transaction(&tx)
         .map_err(|e| format!("send_and_confirm: {e}"))?;
     Ok(CrankOutcome::Submitted(sig.to_string()))
+}
+
+/// The accounts of one crank call, with the flags `invoke` gives them.
+///
+/// An account named `payer`, `fee_payer` or `authority` is the signer,
+/// and one with a `seeds_hint` entry in the manifest is derived from
+/// that. What is left is derived from the seeds its own manifest row
+/// gives, and an optional account none of these reach is left out.
+/// Anything still missing is a hard error, so the loop does not submit a
+/// malformed tx.
+fn crank_accounts(
+    program: &ProgramManifest,
+    crank: &InstructionDescriptor,
+    manifest_json: &str,
+    program_id: &[u8; 32],
+    payer: &[u8; 32],
+) -> Result<Vec<CallMeta>, String> {
+    use solana_pubkey::Pubkey;
+
+    let program_pubkey = Pubkey::new_from_array(*program_id);
+    let payer_pubkey = Pubkey::new_from_array(*payer);
+    let mut given: Vec<(String, GivenKey)> = Vec::new();
+    for declared in crank.accounts {
+        if let Some(key) =
+            resolve_crank_account(declared.name, manifest_json, &program_pubkey, &payer_pubkey)
+        {
+            given.push((
+                declared.name.to_string(),
+                GivenKey {
+                    key: key.to_bytes(),
+                    signs: false,
+                },
+            ));
+        }
+    }
+    let optional = optional_accounts(program, crank);
+    let keys = own_keys(crank, program_id, &optional, &given, &[], &[]).map_err(|missing| {
+        format!(
+            "crank `{}` could not auto-resolve account `{}`. add a `seeds_hint` entry to the manifest or name the field `payer` / `authority`.",
+            crank.name,
+            missing.join("`, `")
+        )
+    })?;
+    let metas = own_metas(crank, &keys);
+    // The loop signs with one keypair.
+    if let Some(meta) = metas.iter().find(|meta| meta.signer && meta.key != *payer) {
+        return Err(format!(
+            "crank `{}` needs `{}` to sign, and the loop signs with one keypair. use `hopper manager invoke` with --signer for it.",
+            crank.name, meta.label
+        ));
+    }
+    Ok(metas)
 }
 
 /// Pull `program_id` out of the manifest when it is embedded there
@@ -1998,9 +2116,12 @@ mod tests {
 
     const PROGRAM: [u8; 32] = [7; 32];
 
+    fn press_program() -> ProgramManifest {
+        read_manifest(PRESS).expect("the test manifest reads")
+    }
+
     fn ix(name: &str) -> &'static InstructionDescriptor {
-        let program = read_manifest(PRESS).expect("the test manifest reads");
-        find_instruction(&program, name).expect("the instruction is in the manifest")
+        find_instruction(&press_program(), name).expect("the instruction is in the manifest")
     }
 
     fn key(byte: u8) -> GivenKey {
@@ -2052,7 +2173,8 @@ mod tests {
             ]),
             ..CallInput::default()
         };
-        let call = build_call(ix("pay"), &PROGRAM, &input).expect("the call builds");
+        let call =
+            build_call(&press_program(), ix("pay"), &PROGRAM, &input).expect("the call builds");
 
         let mut expected = vec![9, 200, 3];
         expected.extend_from_slice(&7u64.to_le_bytes());
@@ -2177,7 +2299,8 @@ mod tests {
             args: pairs(&[("round", "7"), ("memo", ""), ("pages", "")]),
             ..CallInput::default()
         };
-        let call = build_call(ix("pay"), &PROGRAM, &input).expect("the call builds");
+        let call =
+            build_call(&press_program(), ix("pay"), &PROGRAM, &input).expect("the call builds");
 
         let (press, _) = crate::rpc::find_program_address(
             &[b"press", &[1u8; 32], &7u64.to_le_bytes()],
@@ -2208,7 +2331,9 @@ mod tests {
             args: pairs(&[("round", "7"), ("memo", ""), ("pages", "")]),
             ..CallInput::default()
         };
-        let error = build_call(ix("pay"), &PROGRAM, &input).err().unwrap();
+        let error = build_call(&press_program(), ix("pay"), &PROGRAM, &input)
+            .err()
+            .unwrap();
         assert_eq!(error, "`pay` needs --account for: publisher");
     }
 
@@ -2229,7 +2354,8 @@ mod tests {
             args: args.clone(),
             ..CallInput::default()
         };
-        let call = build_call(ix("mark"), &PROGRAM, &input).expect("the call builds");
+        let call =
+            build_call(&press_program(), ix("mark"), &PROGRAM, &input).expect("the call builds");
         let (shelf, _) = crate::rpc::find_program_address(&[b"shelf", &[1, 2]], &PROGRAM).unwrap();
         assert_eq!(
             (call.metas[1].key, call.metas[1].origin),
@@ -2240,7 +2366,9 @@ mod tests {
             args,
             ..CallInput::default()
         };
-        let error = build_call(ix("mark"), &PROGRAM, &input).err().unwrap();
+        let error = build_call(&press_program(), ix("mark"), &PROGRAM, &input)
+            .err()
+            .unwrap();
         assert_eq!(
             error,
             "`mark` needs --account for: board (its seed `SERIES.to_be_bytes()` is not one this command can read)"
@@ -2258,7 +2386,8 @@ mod tests {
             args: pairs(&[("round", "7"), ("memo", ""), ("pages", "")]),
             ..CallInput::default()
         };
-        let call = build_call(ix("pay"), &PROGRAM, &input).expect("the call builds");
+        let call =
+            build_call(&press_program(), ix("pay"), &PROGRAM, &input).expect("the call builds");
         assert_eq!(
             (call.metas[2].key, call.metas[2].origin),
             ([2; 32], Origin::Given)
@@ -2276,11 +2405,15 @@ mod tests {
 
         let mut input = input;
         input.accounts.push(("titles".to_string(), key(9)));
-        let error = build_call(ix("pay"), &PROGRAM, &input).err().unwrap();
+        let error = build_call(&press_program(), ix("pay"), &PROGRAM, &input)
+            .err()
+            .unwrap();
         assert!(error.contains("pass each group with --group"), "{error}");
         input.accounts.pop();
         input.accounts.push(("press".to_string(), key(9)));
-        let error = build_call(ix("pay"), &PROGRAM, &input).err().unwrap();
+        let error = build_call(&press_program(), ix("pay"), &PROGRAM, &input)
+            .err()
+            .unwrap();
         assert_eq!(error, "--account press is given twice");
     }
 
@@ -2294,7 +2427,7 @@ mod tests {
                 args: args.clone(),
                 ..CallInput::default()
             };
-            build_call(ix("pay"), &PROGRAM, &input)
+            build_call(&press_program(), ix("pay"), &PROGRAM, &input)
         };
 
         let call = build(vec![title(20, 21), title(30, 31)]).expect("two titles");
@@ -2363,8 +2496,9 @@ mod tests {
                 groups: vec![title(20, 21)],
                 remaining,
                 args: args.clone(),
+                ..CallInput::default()
             };
-            build_call(ix("pay"), &PROGRAM, &input)
+            build_call(&press_program(), ix("pay"), &PROGRAM, &input)
         };
 
         // Fourteen remaining accounts, twelve of them for six titles.
@@ -2387,7 +2521,9 @@ mod tests {
             args: pairs(&[("delta", "1"), ("salt", "0")]),
             ..CallInput::default()
         };
-        let error = build_call(ix("tally"), &PROGRAM, &input).err().unwrap();
+        let error = build_call(&press_program(), ix("tally"), &PROGRAM, &input)
+            .err()
+            .unwrap();
         assert_eq!(error, "`tally` takes no remaining accounts");
     }
 
@@ -2447,7 +2583,8 @@ mod tests {
             remaining: Vec::new(),
             ..input
         };
-        let call = build_call(ix("tally"), &PROGRAM, &input).expect("the call builds");
+        let call =
+            build_call(&press_program(), ix("tally"), &PROGRAM, &input).expect("the call builds");
         assert!(call.metas[0].signer);
 
         let error = signers.address("11111", "--account press").unwrap_err();
@@ -2631,7 +2768,7 @@ mod tests {
             accounts: vec![("payer".to_string(), key(1))],
             ..CallInput::default()
         };
-        let call = build_call(open, &PROGRAM, &input).expect("the call builds");
+        let call = build_call(&program, open, &PROGRAM, &input).expect("the call builds");
         // The fixed address goes in first, so the vault it seeds derives.
         let (vault, _) =
             crate::rpc::find_program_address(&[b"vault", &[0u8; 32]], &PROGRAM).unwrap();
@@ -2655,7 +2792,7 @@ mod tests {
             ],
             ..CallInput::default()
         };
-        let call = build_call(open, &PROGRAM, &input).expect("the call builds");
+        let call = build_call(&program, open, &PROGRAM, &input).expect("the call builds");
         assert_eq!(
             (call.metas[2].key, call.metas[2].origin),
             ([9; 32], Origin::Given)
@@ -2698,7 +2835,7 @@ mod tests {
                 groups,
                 ..CallInput::default()
             };
-            build_call(run, &PROGRAM, &input)
+            build_call(&program, run, &PROGRAM, &input)
         };
 
         // The plate is all a job names. The hall goes in after each one.
@@ -2736,5 +2873,336 @@ mod tests {
         // The plate is still the caller's to name.
         let error = build(vec![job(&[])]).err().unwrap();
         assert_eq!(error, "--group jobs, group 1: no `plate`");
+    }
+
+    /// A canal lock with every account a call can do without: a pilot who
+    /// may sign, a log that is written when there is one, a pass at an
+    /// address the chamber gives it, a toll seeded by the pilot and a berth
+    /// seeded by the pass. The gauge is declared writable, and the write
+    /// set of `fill` never touches it. The pennant of `hoist` has a seed
+    /// the manifest cannot give, and `sluice` is a crank.
+    const LOCK: &str = r#"{
+      "name": "lock", "version": "0.1.0", "layouts": [],
+      "instructions": [
+        {
+          "name": "fill", "tag": 2, "args": [],
+          "accounts": [
+            {"name": "keeper", "writable": false, "signer": true},
+            {"name": "chamber", "writable": true, "signer": false},
+            {"name": "pilot", "writable": false, "signer": true},
+            {"name": "log", "writable": true, "signer": false},
+            {"name": "pass", "writable": true, "signer": false,
+             "seeds": ["b\"pass\"", "chamber"]},
+            {"name": "toll", "writable": false, "signer": false,
+             "seeds": ["b\"toll\"", "pilot"]},
+            {"name": "berth", "writable": false, "signer": false,
+             "seeds": ["b\"berth\"", "pass"]},
+            {"name": "gauge", "writable": true, "signer": false}
+          ],
+          "strictWrites": true, "mutationComplete": true,
+          "lamportAccounts": [3, 4],
+          "writeRanges": [{"accountIndex": 1, "offset": 16, "size": 8}]
+        },
+        {
+          "name": "hoist", "tag": 3, "args": [],
+          "accounts": [
+            {"name": "keeper", "writable": false, "signer": true},
+            {"name": "pennant", "writable": false, "signer": false,
+             "seeds": ["b\"pennant\"", "COLOUR.as_ref()"]}
+          ]
+        },
+        {
+          "name": "sluice", "tag": 4, "args": [], "capabilities": ["Crank"],
+          "accounts": [
+            {"name": "payer", "writable": true, "signer": true},
+            {"name": "weir", "writable": true, "signer": false, "seeds": ["b\"weir\""]},
+            {"name": "watch", "writable": false, "signer": true},
+            {"name": "spill", "writable": true, "signer": false,
+             "seeds": ["b\"spill\"", "watch"]}
+          ],
+          "strictWrites": true, "mutationComplete": true,
+          "lamportAccounts": [0],
+          "writeRanges": [{"accountIndex": 1, "offset": 16, "size": 8}]
+        }
+      ],
+      "contexts": [
+        {"name": "Fill", "instructions": ["fill"], "accounts": [
+          {"name": "keeper", "kind": "Signer", "signer": true},
+          {"name": "chamber", "kind": "HopperAccount", "writable": true},
+          {"name": "pilot", "kind": "Signer", "signer": true, "optional": true},
+          {"name": "log", "kind": "UncheckedAccount", "writable": true, "optional": true},
+          {"name": "pass", "kind": "UncheckedAccount", "writable": true, "optional": true,
+           "seeds": ["b\"pass\"", "chamber"]},
+          {"name": "toll", "kind": "UncheckedAccount", "seeds": ["b\"toll\"", "pilot"]},
+          {"name": "berth", "kind": "UncheckedAccount", "seeds": ["b\"berth\"", "pass"]},
+          {"name": "gauge", "kind": "UncheckedAccount", "writable": true}
+        ]},
+        {"name": "Hoist", "instructions": ["hoist"], "accounts": [
+          {"name": "keeper", "kind": "Signer", "signer": true},
+          {"name": "pennant", "kind": "UncheckedAccount", "optional": true,
+           "seeds": ["b\"pennant\"", "COLOUR.as_ref()"]}
+        ]},
+        {"name": "Sluice", "instructions": ["sluice"], "accounts": [
+          {"name": "payer", "kind": "Signer", "signer": true, "writable": true},
+          {"name": "weir", "kind": "HopperAccount", "writable": true,
+           "seeds": ["b\"weir\""]},
+          {"name": "watch", "kind": "Signer", "signer": true, "optional": true},
+          {"name": "spill", "kind": "UncheckedAccount", "writable": true,
+           "seeds": ["b\"spill\"", "watch"]}
+        ]}
+      ]
+    }"#;
+
+    fn canal() -> ProgramManifest {
+        read_manifest(LOCK).expect("the lock's manifest reads")
+    }
+
+    /// Build one call of the lock from the addresses given and the
+    /// accounts left out by name.
+    fn lock_call(
+        instruction: &str,
+        given: &[(&str, [u8; 32])],
+        left_out: &[&str],
+    ) -> Result<BuiltCall, String> {
+        let program = canal();
+        let row = find_instruction(&program, instruction).expect("the instruction is there");
+        let input = CallInput {
+            accounts: given
+                .iter()
+                .map(|(name, key)| {
+                    let key = GivenKey {
+                        key: *key,
+                        signs: false,
+                    };
+                    (name.to_string(), key)
+                })
+                .collect(),
+            left_out: left_out.iter().map(|name| name.to_string()).collect(),
+            ..CallInput::default()
+        };
+        build_call(&program, row, &PROGRAM, &input)
+    }
+
+    /// One account of a built call: address, writable, signer, origin.
+    fn sent(call: &BuiltCall, label: &str) -> ([u8; 32], bool, bool, Origin) {
+        let meta = call
+            .metas
+            .iter()
+            .find(|meta| meta.label == label)
+            .expect("the account is in the call");
+        (meta.key, meta.writable, meta.signer, meta.origin)
+    }
+
+    fn found(seeds: &[&[u8]]) -> [u8; 32] {
+        crate::rpc::find_program_address(seeds, &PROGRAM)
+            .expect("the seeds have an address")
+            .0
+    }
+
+    #[test]
+    fn an_optional_account_nothing_is_said_of_is_left_out_or_found() {
+        let error = lock_call("fill", &[("keeper", [1; 32]), ("chamber", [2; 32])], &[])
+            .err()
+            .unwrap();
+        // The gauge is not optional, so it is still asked for.
+        assert_eq!(error, "`fill` needs --account for: gauge");
+
+        let given = [
+            ("keeper", [1; 32]),
+            ("chamber", [2; 32]),
+            ("gauge", [6; 32]),
+        ];
+        let call = lock_call("fill", &given, &[]).expect("the call builds");
+        // The pilot and the log have nothing to find them by: they are
+        // the program's address, and they neither sign nor are written.
+        assert_eq!(
+            sent(&call, "pilot"),
+            (PROGRAM, false, false, Origin::LeftOut)
+        );
+        assert_eq!(sent(&call, "log"), (PROGRAM, false, false, Origin::LeftOut));
+        // The pass has seeds, so it is found and passed.
+        let pass = found(&[b"pass", &[2; 32]]);
+        assert_eq!(sent(&call, "pass"), (pass, true, false, Origin::Seeds));
+        // With no pilot the program reads its own address in that slot,
+        // and that is what seeds the toll.
+        let toll = found(&[b"toll", &PROGRAM]);
+        assert_eq!(sent(&call, "toll"), (toll, false, false, Origin::Seeds));
+        let berth = found(&[b"berth", &pass]);
+        assert_eq!(sent(&call, "berth"), (berth, false, false, Origin::Seeds));
+        assert!(call.notes.is_empty(), "{:?}", call.notes);
+
+        // Passed, each goes out with the flags its row declares.
+        let all = [
+            ("keeper", [1; 32]),
+            ("chamber", [2; 32]),
+            ("gauge", [6; 32]),
+            ("pilot", [3; 32]),
+            ("log", [4; 32]),
+        ];
+        let call = lock_call("fill", &all, &[]).expect("the call builds");
+        assert_eq!(sent(&call, "pilot"), ([3; 32], false, true, Origin::Given));
+        assert_eq!(sent(&call, "log"), ([4; 32], true, false, Origin::Given));
+        let toll = found(&[b"toll", &[3; 32]]);
+        assert_eq!(sent(&call, "toll"), (toll, false, false, Origin::Seeds));
+    }
+
+    #[test]
+    fn none_leaves_an_optional_account_out_and_its_seed_is_the_program() {
+        let given = [
+            ("keeper", [1; 32]),
+            ("chamber", [2; 32]),
+            ("gauge", [6; 32]),
+        ];
+        let call = lock_call("fill", &given, &["pass", "pilot"]).expect("the call builds");
+        assert_eq!(
+            sent(&call, "pass"),
+            (PROGRAM, false, false, Origin::LeftOut)
+        );
+        assert_eq!(
+            sent(&call, "pilot"),
+            (PROGRAM, false, false, Origin::LeftOut)
+        );
+        // The berth follows the slot, not the address the pass would have.
+        let berth = found(&[b"berth", &PROGRAM]);
+        assert_eq!(sent(&call, "berth"), (berth, false, false, Origin::Seeds));
+        assert!(call.notes.is_empty(), "{:?}", call.notes);
+
+        // The program's own address is the same account on the wire, so
+        // an optional account given it is left out, with nothing to say.
+        let with_program = [
+            ("keeper", [1; 32]),
+            ("chamber", [2; 32]),
+            ("gauge", [6; 32]),
+            ("pass", PROGRAM),
+            ("pilot", PROGRAM),
+        ];
+        let same = lock_call("fill", &with_program, &[]).expect("the call builds");
+        assert_eq!(same.metas, call.metas);
+        assert!(same.notes.is_empty(), "{:?}", same.notes);
+
+        // An account the program takes on every call cannot go.
+        let no_chamber = [("keeper", [1; 32]), ("gauge", [6; 32])];
+        let error = lock_call("fill", &no_chamber, &["chamber"]).err().unwrap();
+        assert_eq!(
+            error,
+            "--account chamber=none: the manifest does not make `chamber` optional in `fill`"
+        );
+        let error = lock_call("fill", &given, &["toll"]).err().unwrap();
+        assert_eq!(
+            error,
+            "--account toll=none: the manifest does not make `toll` optional in `fill`"
+        );
+        let error = lock_call("fill", &given, &["gauge"]).err().unwrap();
+        assert_eq!(error, "--account gauge is given twice");
+        let error = lock_call("fill", &given, &["lantern"]).err().unwrap();
+        assert_eq!(error, "`fill` has no account `lantern`");
+    }
+
+    #[test]
+    fn an_optional_account_with_a_seed_that_cannot_be_read_is_asked_for() {
+        let keeper = [("keeper", [1; 32])];
+        let error = lock_call("hoist", &keeper, &[]).err().unwrap();
+        assert_eq!(
+            error,
+            "`hoist` needs --account for: pennant (its seed `COLOUR.as_ref()` is not one this command can read, and --account pennant=none leaves it out)"
+        );
+        let call = lock_call("hoist", &keeper, &["pennant"]).expect("the call builds");
+        assert_eq!(
+            sent(&call, "pennant"),
+            (PROGRAM, false, false, Origin::LeftOut)
+        );
+        let call = lock_call("hoist", &[("keeper", [1; 32]), ("pennant", [5; 32])], &[])
+            .expect("the call builds");
+        assert_eq!(
+            sent(&call, "pennant"),
+            ([5; 32], false, false, Origin::Given)
+        );
+    }
+
+    #[test]
+    fn an_account_the_write_set_never_touches_goes_out_read_only() {
+        let given = [
+            ("keeper", [1; 32]),
+            ("chamber", [2; 32]),
+            ("gauge", [6; 32]),
+            ("log", [4; 32]),
+        ];
+        let call = lock_call("fill", &given, &[]).expect("the call builds");
+        // The chamber has a range and the log may take lamports.
+        assert!(sent(&call, "chamber").1);
+        assert!(sent(&call, "log").1);
+        assert!(sent(&call, "pass").1);
+        // The row says the gauge is writable. Nothing `fill` declares
+        // writes it, and every generated client sends it read-only.
+        let program = canal();
+        let fill = find_instruction(&program, "fill").unwrap();
+        assert!(fill.accounts[7].writable);
+        assert_eq!(sent(&call, "gauge"), ([6; 32], false, false, Origin::Given));
+
+        // A row with no proven write set keeps what it declares.
+        let call = build_call(
+            &press_program(),
+            ix("tally"),
+            &PROGRAM,
+            &CallInput {
+                accounts: vec![("press".to_string(), key(2))],
+                args: pairs(&[("delta", "1"), ("salt", "0")]),
+                ..CallInput::default()
+            },
+        )
+        .expect("the call builds");
+        assert!(call.metas[0].writable);
+    }
+
+    #[test]
+    fn none_on_the_command_line_is_an_account_left_out() {
+        let mut signers = Signers::default();
+        let chamber = crate::rpc::encode_pubkey(&[2; 32]);
+        let opts = InvokeOpts {
+            accounts: pairs(&[("chamber", chamber.as_str()), ("pilot", "none")]),
+            ..InvokeOpts::default()
+        };
+        let input = read_call_input(&opts, &mut signers).expect("the flags read");
+        assert_eq!(input.accounts, [("chamber".to_string(), key(2))]);
+        assert_eq!(input.left_out, ["pilot"]);
+        assert!(signers.pairs.is_empty());
+    }
+
+    #[test]
+    fn a_crank_leaves_out_what_it_can_do_without() {
+        let program = canal().with_program_accounts(PROGRAM);
+        let sluice = find_instruction(&program, "sluice").unwrap();
+        let payer = [9; 32];
+        let metas =
+            crank_accounts(&program, sluice, LOCK, &PROGRAM, &payer).expect("the crank resolves");
+        let sent: Vec<(&str, [u8; 32], bool, bool, Origin)> = metas
+            .iter()
+            .map(|meta| {
+                (
+                    meta.label.as_str(),
+                    meta.key,
+                    meta.writable,
+                    meta.signer,
+                    meta.origin,
+                )
+            })
+            .collect();
+        assert_eq!(
+            sent,
+            [
+                ("payer", payer, true, true, Origin::Given),
+                ("weir", found(&[b"weir"]), true, false, Origin::Seeds),
+                // Nothing finds the watch, and the loop goes on without it.
+                ("watch", PROGRAM, false, false, Origin::LeftOut),
+                // Declared writable and never written.
+                (
+                    "spill",
+                    found(&[b"spill", &PROGRAM]),
+                    false,
+                    false,
+                    Origin::Seeds
+                ),
+            ]
+        );
     }
 }

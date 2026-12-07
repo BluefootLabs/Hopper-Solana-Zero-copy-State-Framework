@@ -473,7 +473,8 @@ not report independently observed schema-epoch migration history.
   account groups and the bound on remaining accounts.
   The values come from `--arg name=value`, `--account name=<address>`,
   `--group field=name:<address>,..` and `--remaining <address>[:w][:s]`, each
-  repeatable. `--signer <path>` adds a keypair, and the first one pays the
+  repeatable. `--account name=none` leaves out an account the program takes
+  as an `Option`. `--signer <path>` adds a keypair, and the first one pays the
   fee. `--print` stops once the instruction is built, with no RPC call and no
   keypair, and `--dry-run` simulates. An address written `@keypair.json` is
   that keypair's address, and the keypair signs. See
