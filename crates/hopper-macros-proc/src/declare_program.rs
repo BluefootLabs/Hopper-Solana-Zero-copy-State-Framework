@@ -513,7 +513,7 @@ fn build_instruction(
     }
     let prefix_len = discriminator.len();
 
-    let name_ident = format_ident!("{}", camel_to_snake(name));
+    let name_ident = spelled(&camel_to_snake(name));
     let args_struct_ident = format_ident!("{}Args", name);
     let accounts_struct_ident = format_ident!("{}Accounts", name);
     let account_specs_ident = format_ident!("{}_ACCOUNT_SPECS", upper_snake(name));
@@ -599,7 +599,7 @@ fn build_instruction(
         if shape == ArgShape::Unknown {
             callable = false;
         }
-        let field = format_ident!("{}", aname);
+        let field = spelled(aname);
         let (ty, serialize_stmt) =
             arg_type_for_descriptor(size, canonical_type, &quote! { __args.#field });
         args_fields.push(quote! { pub #field: #ty, });
@@ -640,7 +640,7 @@ fn build_instruction(
             .get("signer")
             .and_then(|v| v.as_bool())
             .unwrap_or(false);
-        let field = format_ident!("{}", aname);
+        let field = spelled(aname);
         account_fields.push(quote! { pub #field: ::hopper::__runtime::Address, });
         role_indices
             .push(quote!(#[allow(non_upper_case_globals)] pub const #field: usize = #index;));
@@ -1122,7 +1122,7 @@ fn build_call(
     let mut metas: Vec<TokenStream> = Vec::new();
     let mut views: Vec<TokenStream> = Vec::new();
     for (account, writable, signer, optional) in accounts {
-        let field = format_ident!("{}", account);
+        let field = spelled(account);
         let role = match (writable, signer) {
             (true, true) => "writable, signer",
             (true, false) => "writable",
@@ -1176,7 +1176,7 @@ fn build_call(
         let field = if accounts.iter().any(|(account, ..)| account == arg) {
             format_ident!("{}_arg", arg)
         } else {
-            format_ident!("{}", arg)
+            spelled(arg)
         };
         let (ty, statement) =
             arg_type_for_descriptor(row.size, row.canonical.as_deref(), &quote! { self.#field });
@@ -1924,6 +1924,30 @@ fn camel_to_snake(s: &str) -> String {
 /// Convert an instruction name into a stable SCREAMING_SNAKE const prefix.
 fn upper_snake(s: &str) -> String {
     camel_to_snake(s).to_ascii_uppercase()
+}
+
+/// The words Rust keeps, in every edition. An interface written in another
+/// language, or in Rust behind `r#`, may name an instruction, an account or
+/// an argument with one.
+const RUST_WORDS: &[&str] = &[
+    "abstract", "as", "async", "await", "become", "box", "break", "const", "continue", "do", "dyn",
+    "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if", "impl", "in", "let",
+    "loop", "macro", "match", "mod", "move", "mut", "override", "priv", "pub", "ref", "return",
+    "static", "struct", "trait", "true", "try", "type", "typeof", "unsafe", "unsized", "use",
+    "virtual", "where", "while", "yield",
+];
+
+/// `name` as an item or a field of the generated module. A word Rust keeps
+/// is written raw, `r#type`, which reads as `type` everywhere but in the
+/// source. The four words with no raw form take an underscore.
+fn spelled(name: &str) -> Ident {
+    if matches!(name, "crate" | "self" | "Self" | "super") {
+        format_ident!("{}_", name)
+    } else if RUST_WORDS.contains(&name) {
+        Ident::new_raw(name, proc_macro2::Span::call_site())
+    } else {
+        format_ident!("{}", name)
+    }
 }
 
 fn json_str<'a>(value: &'a serde_json::Value, key: &str) -> &'a str {
@@ -2694,5 +2718,20 @@ mod tests {
         // The length depends on which are there, so there is no builder
         // that writes one fixed length.
         assert!(!items.contains("AdjustArgs"));
+    }
+
+    #[test]
+    fn a_word_rust_keeps_is_written_raw() {
+        assert_eq!(spelled("amount").to_string(), "amount");
+        assert_eq!(spelled("type").to_string(), "r#type");
+        assert_eq!(spelled("move").to_string(), "r#move");
+        // Kept from the 2024 edition on. Raw, it reads the same in every
+        // edition.
+        assert_eq!(spelled("gen").to_string(), "r#gen");
+        for word in ["crate", "self", "Self", "super"] {
+            assert_eq!(spelled(word).to_string(), format!("{word}_"));
+        }
+        // In order and each once, so a word is found or is not there.
+        assert!(RUST_WORDS.windows(2).all(|pair| pair[0] < pair[1]));
     }
 }

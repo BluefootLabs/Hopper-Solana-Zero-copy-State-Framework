@@ -28,6 +28,7 @@ pub mod go_client;
 pub mod placement;
 pub mod python_client;
 pub mod release_binding;
+mod reserved;
 pub mod rust_client;
 
 use core::fmt;

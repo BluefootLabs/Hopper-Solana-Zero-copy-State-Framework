@@ -1,0 +1,21 @@
+{
+  "name": "ChessClub",
+  "program_id": "Chess11111111111111111111111111111111111111",
+  "instructions": [
+    {
+      "name": "Move",
+      "tag": 3,
+      "accounts": [
+        { "name": "match", "writable": true, "signer": false },
+        { "name": "self", "writable": false, "signer": true },
+        { "name": "ref", "writable": false, "signer": false }
+      ],
+      "args": [
+        { "name": "type", "type": "u8", "size": 1 },
+        { "name": "move", "type": "u16", "size": 2 },
+        { "name": "final", "type": "bool", "size": 1 },
+        { "name": "match", "type": "u32", "size": 4 }
+      ]
+    }
+  ]
+}

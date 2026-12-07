@@ -1200,6 +1200,31 @@ fn write_camel(f: &mut fmt::Formatter<'_>, name: &str) -> fmt::Result {
     Ok(())
 }
 
+/// `name` in camel case.
+fn camel_case(name: &str) -> alloc::string::String {
+    alloc::format!(
+        "{}",
+        Rendered(|f: &mut fmt::Formatter<'_>| write_camel(f, name))
+    )
+}
+
+/// What a generated TypeScript function calls the local it binds for each
+/// of `names`, in their order: the name in camel case, unless that is a
+/// word the language keeps or one the generated functions use themselves
+/// (`data`, `view`, `accounts`). Such a name takes underscores after it
+/// until it is none of the others.
+///
+/// A property is never escaped: any word is a legal one.
+pub fn typescript_locals<'a>(
+    names: impl Iterator<Item = &'a str>,
+) -> alloc::vec::Vec<alloc::string::String> {
+    let camels: alloc::vec::Vec<alloc::string::String> = names.map(camel_case).collect();
+    camels
+        .iter()
+        .map(|name| crate::reserved::typescript_local(name, &camels))
+        .collect()
+}
+
 /// Render a name using the same conventions as the generated TypeScript SDK.
 pub enum TsIdentifier<'a> {
     Type(&'a str),
@@ -1675,6 +1700,10 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                 writeln!(f, "  remainingAccounts: readonly AccountMeta[] = [],")?;
             }
             writeln!(f, "): TransactionInstruction {{")?;
+            // What the builder calls each account it places. One named as
+            // the builder names its own (`data`, `view`), or as a word the
+            // language keeps, is set apart from it.
+            let placed = typescript_locals(ix.accounts.iter().map(|acc| acc.name));
             if has_optional {
                 writeln!(f, "  const accounts = {{ ...inputAccounts,")?;
                 for (idx, acc) in ix.accounts.iter().enumerate() {
@@ -1713,8 +1742,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                     writeln!(f, "  // Addresses the program fixes.")?;
                     wrote_fixed = true;
                 }
-                write!(f, "  const ")?;
-                write_camel(f, acc.name)?;
+                write!(f, "  const {}", placed[idx])?;
                 match fixed {
                     Fixed::Address(address) => writeln!(f, " = new PublicKey(\"{address}\");")?,
                     // The program itself, which the caller already passes.
@@ -1736,9 +1764,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                     if !is_auto_pda(acc) {
                         continue;
                     }
-                    write!(f, "  const [")?;
-                    write_camel(f, acc.name)?;
-                    write!(f, "] = ")?;
+                    write!(f, "  const [{}] = ", placed[idx])?;
                     if optional(idx) {
                         write!(f, "accounts.")?;
                         write_camel(f, acc.name)?;
@@ -1763,13 +1789,17 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                                 // Reference the local when the seed points at
                                 // another PDA or at a fixed address; otherwise
                                 // the caller-provided account.
-                                let refs_pda = ix.accounts.iter().enumerate().any(|(at, a)| {
-                                    a.name == name && (is_auto_pda(a) || is_fixed(at, a))
-                                });
-                                if !refs_pda {
-                                    write!(f, "accounts.")?;
+                                let refs_pda =
+                                    ix.accounts.iter().enumerate().position(|(at, a)| {
+                                        a.name == name && (is_auto_pda(a) || is_fixed(at, a))
+                                    });
+                                match refs_pda {
+                                    Some(at) => write!(f, "{}", placed[at])?,
+                                    None => {
+                                        write!(f, "accounts.")?;
+                                        write_camel(f, name)?;
+                                    }
                                 }
-                                write_camel(f, name)?;
                                 write!(f, ".toBuffer()")?;
                             }
                             crate::SeedPart::Arg(_) | crate::SeedPart::Unknown(_) => {
@@ -1794,10 +1824,12 @@ impl<'a> fmt::Display for TsInstructions<'a> {
             for (idx, acc) in ix.accounts.iter().enumerate() {
                 if optional(idx) {
                     write!(f, "    optionalMeta(")?;
-                    if !is_auto_pda(acc) {
+                    if is_auto_pda(acc) {
+                        write!(f, "{}", placed[idx])?;
+                    } else {
                         write!(f, "accounts.")?;
+                        write_camel(f, acc.name)?;
                     }
-                    write_camel(f, acc.name)?;
                     writeln!(
                         f,
                         ", {}, {}),",
@@ -1807,8 +1839,7 @@ impl<'a> fmt::Display for TsInstructions<'a> {
                     continue;
                 }
                 if is_auto_pda(acc) || is_fixed(idx, acc) {
-                    write!(f, "    {{ pubkey: ")?;
-                    write_camel(f, acc.name)?;
+                    write!(f, "    {{ pubkey: {}", placed[idx])?;
                 } else {
                     write!(f, "    {{ pubkey: accounts.")?;
                     write_camel(f, acc.name)?;
@@ -3195,7 +3226,7 @@ fn write_kt_integer_seed(f: &mut fmt::Formatter<'_>, seed: &IntegerSeed<'_>) -> 
     let (put, cast) = match seed.kind {
         "u8" | "i8" => {
             write!(f, "PublicKey(byteArrayOf(args.")?;
-            write_kt_camel(f, seed.arg.name)?;
+            write_kt_member(f, seed.arg.name)?;
             return write!(f, "{}))", if seed.kind == "u8" { ".toByte()" } else { "" });
         }
         "u16" => ("putShort", ".toShort()"),
@@ -3206,7 +3237,7 @@ fn write_kt_integer_seed(f: &mut fmt::Formatter<'_>, seed: &IntegerSeed<'_>) -> 
         "i64" => ("putLong", ""),
         _ => {
             write!(f, "PublicKey(args.")?;
-            write_kt_camel(f, seed.arg.name)?;
+            write_kt_member(f, seed.arg.name)?;
             return write!(
                 f,
                 "{})",
@@ -3229,7 +3260,7 @@ fn write_kt_integer_seed(f: &mut fmt::Formatter<'_>, seed: &IntegerSeed<'_>) -> 
         },
         put
     )?;
-    write_kt_camel(f, seed.arg.name)?;
+    write_kt_member(f, seed.arg.name)?;
     write!(f, "{}).array())", cast)
 }
 
@@ -3241,6 +3272,26 @@ fn write_kt_pascal(f: &mut fmt::Formatter<'_>, name: &str) -> fmt::Result {
 /// Write camelCase (used for Kotlin properties/functions).
 fn write_kt_camel(f: &mut fmt::Formatter<'_>, name: &str) -> fmt::Result {
     write_camel(f, name)
+}
+
+/// A program's name as a member of generated Kotlin: a property, and the
+/// same property behind a dot or as a named argument. A word Kotlin keeps
+/// goes in backticks (`` `object` ``).
+fn write_kt_member(f: &mut fmt::Formatter<'_>, name: &str) -> fmt::Result {
+    f.write_str(&crate::reserved::kotlin_member(&camel_case(name)))
+}
+
+/// What a generated Kotlin function calls the local it binds for each of
+/// `names`, in their order. One named as the function names its own
+/// (`data`, `offset`) is set apart from it and from the others.
+fn kotlin_locals<'a>(
+    names: impl Iterator<Item = &'a str>,
+) -> alloc::vec::Vec<alloc::string::String> {
+    let camels: alloc::vec::Vec<alloc::string::String> = names.map(camel_case).collect();
+    camels
+        .iter()
+        .map(|name| crate::reserved::kotlin_local(name, &camels))
+        .collect()
 }
 
 /// Write SCREAMING_SNAKE_CASE for constants.
@@ -3306,12 +3357,12 @@ fn write_kt_encode_expr(
     match canonical_wire_type(canonical) {
         "u8" => {
             write!(f, "    data[{}] = args.", offset)?;
-            write_kt_camel(f, name)?;
+            write_kt_member(f, name)?;
             writeln!(f, ".toByte()")
         }
         "i8" => {
             write!(f, "    data[{}] = args.", offset)?;
-            write_kt_camel(f, name)?;
+            write_kt_member(f, name)?;
             writeln!(f)
         }
         "u16" => {
@@ -3320,7 +3371,7 @@ fn write_kt_encode_expr(
                 "    ByteBuffer.wrap(data, {}, 2).order(ByteOrder.LITTLE_ENDIAN).putShort(args.",
                 offset
             )?;
-            write_kt_camel(f, name)?;
+            write_kt_member(f, name)?;
             writeln!(f, ".toShort())")
         }
         "i16" => {
@@ -3329,7 +3380,7 @@ fn write_kt_encode_expr(
                 "    ByteBuffer.wrap(data, {}, 2).order(ByteOrder.LITTLE_ENDIAN).putShort(args.",
                 offset
             )?;
-            write_kt_camel(f, name)?;
+            write_kt_member(f, name)?;
             writeln!(f, ")")
         }
         "u32" => {
@@ -3338,7 +3389,7 @@ fn write_kt_encode_expr(
                 "    ByteBuffer.wrap(data, {}, 4).order(ByteOrder.LITTLE_ENDIAN).putInt(args.",
                 offset
             )?;
-            write_kt_camel(f, name)?;
+            write_kt_member(f, name)?;
             writeln!(f, ".toInt())")
         }
         "i32" => {
@@ -3347,7 +3398,7 @@ fn write_kt_encode_expr(
                 "    ByteBuffer.wrap(data, {}, 4).order(ByteOrder.LITTLE_ENDIAN).putInt(args.",
                 offset
             )?;
-            write_kt_camel(f, name)?;
+            write_kt_member(f, name)?;
             writeln!(f, ")")
         }
         "u64" => {
@@ -3356,7 +3407,7 @@ fn write_kt_encode_expr(
                 "    ByteBuffer.wrap(data, {}, 8).order(ByteOrder.LITTLE_ENDIAN).putLong(args.",
                 offset
             )?;
-            write_kt_camel(f, name)?;
+            write_kt_member(f, name)?;
             writeln!(f, ".toLong())")
         }
         "i64" => {
@@ -3365,23 +3416,23 @@ fn write_kt_encode_expr(
                 "    ByteBuffer.wrap(data, {}, 8).order(ByteOrder.LITTLE_ENDIAN).putLong(args.",
                 offset
             )?;
-            write_kt_camel(f, name)?;
+            write_kt_member(f, name)?;
             writeln!(f, ")")
         }
         "bool" => {
             write!(f, "    data[{}] = if (args.", offset)?;
-            write_kt_camel(f, name)?;
+            write_kt_member(f, name)?;
             writeln!(f, ") 1.toByte() else 0.toByte()")
         }
         "Pubkey" => {
             write!(f, "    args.")?;
-            write_kt_camel(f, name)?;
+            write_kt_member(f, name)?;
             // sol4k spells a key's bytes `bytes()`.
             writeln!(f, ".bytes().copyInto(data, {})", offset)
         }
         _ => {
             write!(f, "    args.")?;
-            write_kt_camel(f, name)?;
+            write_kt_member(f, name)?;
             writeln!(f, ".copyInto(data, {})", offset)
         }
     }
@@ -3411,7 +3462,7 @@ fn write_kt_fixed_arg(
     // absent value is.
     let field = alloc::format!(
         "args.{}",
-        Rendered(|f: &mut fmt::Formatter<'_>| write_kt_camel(f, arg.name))
+        Rendered(|f: &mut fmt::Formatter<'_>| write_kt_member(f, arg.name))
     );
     let present = alloc::format!(
         "{}",
@@ -3436,19 +3487,28 @@ fn write_kt_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor)
             Rendered(|f: &mut fmt::Formatter<'_>| write_kt_camel(f, name))
         )
     };
+    // The argument behind `args.`: a word Kotlin keeps goes in backticks.
+    // `<name>Bytes` is no word of the language.
+    let member = |name: &str| {
+        alloc::format!(
+            "{}",
+            Rendered(|f: &mut fmt::Formatter<'_>| write_kt_member(f, name))
+        )
+    };
     // The bytes that are there whatever the arguments hold: the
     // discriminator, the fixed arguments and each two-byte count.
     let mut fixed = ix.discriminator.len();
     let mut sized = alloc::string::String::new();
     for arg in ix.args.iter() {
         let name = camel(arg.name);
+        let spelled = member(arg.name);
         match arg.encoding {
             ArgEncoding::Fixed => fixed += arg.size as usize,
             ArgEncoding::BoundedString { max_len } => {
                 fixed += 2;
                 writeln!(
                     f,
-                    "    val {name}Bytes = args.{name}.toByteArray(Charsets.UTF_8)"
+                    "    val {name}Bytes = args.{spelled}.toByteArray(Charsets.UTF_8)"
                 )?;
                 writeln!(
                     f,
@@ -3464,27 +3524,27 @@ fn write_kt_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor)
                 fixed += 2;
                 writeln!(
                     f,
-                    "    require(args.{name}.size <= {max_len}) {{ \"{} holds more than {max_len} elements\" }}",
+                    "    require(args.{spelled}.size <= {max_len}) {{ \"{} holds more than {max_len} elements\" }}",
                     arg.name
                 )?;
                 if element_size == 1 {
-                    sized.push_str(&alloc::format!(" + args.{name}.size"));
+                    sized.push_str(&alloc::format!(" + args.{spelled}.size"));
                     continue;
                 }
                 if kt_vec_element(arg).is_some() {
                     // A list of values: each one is its type's width.
-                    sized.push_str(&alloc::format!(" + args.{name}.size * {element_size}"));
+                    sized.push_str(&alloc::format!(" + args.{spelled}.size * {element_size}"));
                     continue;
                 }
                 writeln!(
                     f,
-                    "    require(args.{name}.all {{ it.size == {element_size} }}) {{ \"every element of {} is {element_size} bytes\" }}",
+                    "    require(args.{spelled}.all {{ it.size == {element_size} }}) {{ \"every element of {} is {element_size} bytes\" }}",
                     arg.name
                 )?;
-                sized.push_str(&alloc::format!(" + args.{name}.size * {element_size}"));
+                sized.push_str(&alloc::format!(" + args.{spelled}.size * {element_size}"));
             }
             // No count and no bound: the bytes themselves.
-            ArgEncoding::Rest => sized.push_str(&alloc::format!(" + args.{name}.size")),
+            ArgEncoding::Rest => sized.push_str(&alloc::format!(" + args.{spelled}.size")),
         }
     }
     writeln!(f, "    val data = ByteArray({fixed}{sized})")?;
@@ -3504,6 +3564,7 @@ fn write_kt_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor)
     )?;
     for (index, arg) in ix.args.iter().enumerate() {
         let name = camel(arg.name);
+        let spelled = member(arg.name);
         let advance = match arg.encoding {
             ArgEncoding::Fixed => {
                 write_kt_fixed_arg(f, arg, &"offset", &"offset + 1")?;
@@ -3520,7 +3581,7 @@ fn write_kt_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor)
             ArgEncoding::BoundedVec { element_size, .. } => {
                 writeln!(
                     f,
-                    "    ByteBuffer.wrap(data, offset, 2).order(ByteOrder.LITTLE_ENDIAN).putShort(args.{name}.size.toShort())"
+                    "    ByteBuffer.wrap(data, offset, 2).order(ByteOrder.LITTLE_ENDIAN).putShort(args.{spelled}.size.toShort())"
                 )?;
                 if let Some(element) = kt_vec_element(arg) {
                     // Each value where its index puts it, written the way
@@ -3530,7 +3591,7 @@ fn write_kt_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor)
                     } else {
                         alloc::format!("offset + 2 + index * {element_size}")
                     };
-                    let field = alloc::format!("args.{name}");
+                    let field = alloc::format!("args.{spelled}");
                     let write = alloc::format!(
                         "{}",
                         Rendered(|f: &mut fmt::Formatter<'_>| write_kt_encode_expr(
@@ -3543,24 +3604,24 @@ fn write_kt_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor)
                     }
                     writeln!(f, "    }}")?;
                     if element_size == 1 {
-                        alloc::format!("2 + args.{name}.size")
+                        alloc::format!("2 + args.{spelled}.size")
                     } else {
-                        alloc::format!("2 + args.{name}.size * {element_size}")
+                        alloc::format!("2 + args.{spelled}.size * {element_size}")
                     }
                 } else if element_size == 1 {
-                    writeln!(f, "    args.{name}.copyInto(data, offset + 2)")?;
-                    alloc::format!("2 + args.{name}.size")
+                    writeln!(f, "    args.{spelled}.copyInto(data, offset + 2)")?;
+                    alloc::format!("2 + args.{spelled}.size")
                 } else {
                     writeln!(
                         f,
-                        "    args.{name}.forEachIndexed {{ index, element -> element.copyInto(data, offset + 2 + index * {element_size}) }}"
+                        "    args.{spelled}.forEachIndexed {{ index, element -> element.copyInto(data, offset + 2 + index * {element_size}) }}"
                     )?;
-                    alloc::format!("2 + args.{name}.size * {element_size}")
+                    alloc::format!("2 + args.{spelled}.size * {element_size}")
                 }
             }
             ArgEncoding::Rest => {
-                writeln!(f, "    args.{name}.copyInto(data, offset)")?;
-                alloc::format!("args.{name}.size")
+                writeln!(f, "    args.{spelled}.copyInto(data, offset)")?;
+                alloc::format!("args.{spelled}.size")
             }
         };
         if index != last {
@@ -3727,7 +3788,7 @@ impl<'a> fmt::Display for KtAccounts<'a> {
             writeln!(f, "(")?;
             for (i, field) in layout.fields.iter().enumerate() {
                 write!(f, "    val ")?;
-                write_kt_camel(f, field.name)?;
+                write_kt_member(f, field.name)?;
                 write!(f, ": {}", kt_type(field.value_type()))?;
                 if i + 1 < layout.fields.len() {
                     writeln!(f, ",")?;
@@ -3832,12 +3893,11 @@ impl<'a> fmt::Display for KtAccounts<'a> {
                 layout.total_size, layout.name
             )?;
 
-            for field in layout.fields.iter() {
+            let bound = kotlin_locals(layout.fields.iter().map(|field| field.name));
+            for (field, local) in layout.fields.iter().zip(&bound) {
                 let offset = field.offset as usize;
                 let end = offset + field.size as usize;
-                write!(f, "    val ")?;
-                write_kt_camel(f, field.name)?;
-                write!(f, " = ")?;
+                write!(f, "    val {local} = ")?;
                 write_kt_decode_expr(f, field.value_type(), offset, end)?;
                 writeln!(f)?;
             }
@@ -3845,11 +3905,10 @@ impl<'a> fmt::Display for KtAccounts<'a> {
             write!(f, "    return ")?;
             write_kt_pascal(f, layout.name)?;
             writeln!(f, "(")?;
-            for (i, field) in layout.fields.iter().enumerate() {
+            for (i, (field, local)) in layout.fields.iter().zip(&bound).enumerate() {
                 write!(f, "        ")?;
-                write_kt_camel(f, field.name)?;
-                write!(f, " = ")?;
-                write_kt_camel(f, field.name)?;
+                write_kt_member(f, field.name)?;
+                write!(f, " = {local}")?;
                 if i + 1 < layout.fields.len() {
                     writeln!(f, ",")?;
                 } else {
@@ -3891,7 +3950,7 @@ fn write_kt_group_count_check(
 ) -> fmt::Result {
     let check = |f: &mut fmt::Formatter<'_>, test: &str, words: &str, count: u16| {
         write!(f, "    require(accounts.")?;
-        write_kt_camel(f, group.name)?;
+        write_kt_member(f, group.name)?;
         write!(
             f,
             ".size {test} {count}) {{ \"{} accepts {words} {count} ",
@@ -3982,7 +4041,7 @@ impl fmt::Display for KtSigns {
         }
         if self.optional {
             write!(f, "{}.", self.owner)?;
-            write_kt_camel(f, self.name)?;
+            write_kt_member(f, self.name)?;
             write!(f, " != programId && ")?;
         }
         let signing = self.asked.iter().filter(|variant| variant.signer);
@@ -4095,7 +4154,7 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                 writeln!(f, "Args(")?;
                 for (i, arg) in ix.args.iter().enumerate() {
                     write!(f, "    val ")?;
-                    write_kt_camel(f, arg.name)?;
+                    write_kt_member(f, arg.name)?;
                     match arg.encoding {
                         ArgEncoding::BoundedString { .. } => write!(f, ": String")?,
                         // A list of values when the manifest spells an
@@ -4157,7 +4216,7 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                         continue;
                     }
                     write!(f, "    val ")?;
-                    write_kt_camel(f, account.name)?;
+                    write_kt_member(f, account.name)?;
                     writeln!(f, ": PublicKey,")?;
                     write_kt_variant_field(
                         f,
@@ -4204,7 +4263,7 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                     continue;
                 }
                 write!(f, "    val ")?;
-                write_kt_camel(f, acc.name)?;
+                write_kt_member(f, acc.name)?;
                 write!(f, ": PublicKey")?;
                 let asked = account_asked_variants(prog, ix, acc);
                 if i + 1 < ix.accounts.len() || !groups.is_empty() || !asked.is_empty() {
@@ -4216,7 +4275,7 @@ impl<'a> fmt::Display for KtInstructions<'a> {
             }
             for group in groups {
                 write!(f, "    val ")?;
-                write_kt_camel(f, group.name)?;
+                write_kt_member(f, group.name)?;
                 write!(f, ": List<")?;
                 write_kt_group_keys_name(f, prog, ix, group)?;
                 writeln!(f, ">,")?;
@@ -4254,6 +4313,11 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                 )?;
             }
 
+            // What the builder calls each account it places. One named
+            // as the builder names its own (`data`, `keys`) is set apart
+            // from it.
+            let placed = kotlin_locals(ix.accounts.iter().map(|acc| acc.name));
+
             // An address the program fixes, before the derived ones: it can
             // be a seed of one of them.
             if ix
@@ -4262,12 +4326,11 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                 .any(|acc| account_fixed(prog, ix, acc).is_some())
             {
                 writeln!(f, "    // Addresses the program fixes.")?;
-                for acc in ix.accounts.iter() {
+                for (acc, local) in ix.accounts.iter().zip(&placed) {
                     let Some(fixed) = account_fixed(prog, ix, acc) else {
                         continue;
                     };
-                    write!(f, "    val ")?;
-                    write_kt_camel(f, acc.name)?;
+                    write!(f, "    val {local}")?;
                     match fixed {
                         Fixed::Address(address) => writeln!(f, " = PublicKey(\"{address}\")")?,
                         // The program itself, which the caller already passes.
@@ -4283,13 +4346,11 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                     f,
                     "    // Program-derived addresses, resolved from on-chain seeds."
                 )?;
-                for acc in ix.accounts.iter() {
+                for (acc, local) in ix.accounts.iter().zip(&placed) {
                     if !account_is_derived(ix, acc) {
                         continue;
                     }
-                    write!(f, "    val ")?;
-                    write_kt_camel(f, acc.name)?;
-                    writeln!(f, " = PublicKey.findProgramAddress(")?;
+                    writeln!(f, "    val {local} = PublicKey.findProgramAddress(")?;
                     writeln!(f, "        listOf(")?;
                     for (i, seed) in acc.seeds.iter().enumerate() {
                         let comma = if i + 1 < acc.seeds.len() { "," } else { "" };
@@ -4314,11 +4375,14 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                                 let refs_pda = ix
                                     .accounts
                                     .iter()
-                                    .any(|a| a.name == name && account_is_placed(prog, ix, a));
-                                if !refs_pda {
-                                    write!(f, "accounts.")?;
+                                    .position(|a| a.name == name && account_is_placed(prog, ix, a));
+                                match refs_pda {
+                                    Some(at) => write!(f, "{}", placed[at])?,
+                                    None => {
+                                        write!(f, "accounts.")?;
+                                        write_kt_member(f, name)?;
+                                    }
                                 }
-                                write_kt_camel(f, name)?;
                             }
                             crate::SeedPart::Arg(_) => {
                                 if let Some(integer) = integer_seed(ix, seed) {
@@ -4365,13 +4429,12 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                     "mutableListOf"
                 }
             )?;
-            for acc in ix.accounts.iter() {
+            for (acc, local) in ix.accounts.iter().zip(&placed) {
                 if account_is_placed(prog, ix, acc) {
-                    write!(f, "        AccountMeta(")?;
-                    write_kt_camel(f, acc.name)?;
+                    write!(f, "        AccountMeta({local}")?;
                 } else {
                     write!(f, "        AccountMeta(accounts.")?;
-                    write_kt_camel(f, acc.name)?;
+                    write_kt_member(f, acc.name)?;
                 }
                 writeln!(
                     f,
@@ -4386,7 +4449,7 @@ impl<'a> fmt::Display for KtInstructions<'a> {
             // caller passes by hand.
             for group in groups {
                 write!(f, "    for (group in accounts.")?;
-                write_kt_camel(f, group.name)?;
+                write_kt_member(f, group.name)?;
                 writeln!(f, ") {{")?;
                 for account in group.accounts {
                     match group_account_fixed(group, account) {
@@ -4395,7 +4458,7 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                         }
                         None => {
                             write!(f, "        keys.add(AccountMeta(group.")?;
-                            write_kt_camel(f, account.name)?;
+                            write_kt_member(f, account.name)?;
                         }
                     }
                     writeln!(
@@ -4483,7 +4546,7 @@ impl<'a> fmt::Display for KtEvents<'a> {
             writeln!(f, "Event(")?;
             for (i, field) in event.fields.iter().enumerate() {
                 write!(f, "    val ")?;
-                write_kt_camel(f, field.name)?;
+                write_kt_member(f, field.name)?;
                 write!(f, ": {}", kt_type(field.value_type()))?;
                 if i + 1 < event.fields.len() {
                     writeln!(f, ",")?;
@@ -4518,12 +4581,11 @@ impl<'a> fmt::Display for KtEvents<'a> {
             write_kt_const(f, event.name)?;
             writeln!(f, "_EVENT_DISC) {{ \"Event tag mismatch\" }}")?;
 
-            for field in event.fields.iter() {
+            let bound = kotlin_locals(event.fields.iter().map(|field| field.name));
+            for (field, local) in event.fields.iter().zip(&bound) {
                 let offset = field.offset as usize + 1;
                 let end = offset + field.size as usize;
-                write!(f, "    val ")?;
-                write_kt_camel(f, field.name)?;
-                write!(f, " = ")?;
+                write!(f, "    val {local} = ")?;
                 write_kt_decode_expr(f, field.value_type(), offset, end)?;
                 writeln!(f)?;
             }
@@ -4531,11 +4593,10 @@ impl<'a> fmt::Display for KtEvents<'a> {
             write!(f, "    return ")?;
             write_kt_pascal(f, event.name)?;
             writeln!(f, "Event(")?;
-            for (i, field) in event.fields.iter().enumerate() {
+            for (i, (field, local)) in event.fields.iter().zip(&bound).enumerate() {
                 write!(f, "        ")?;
-                write_kt_camel(f, field.name)?;
-                write!(f, " = ")?;
-                write_kt_camel(f, field.name)?;
+                write_kt_member(f, field.name)?;
+                write!(f, " = {local}")?;
                 if i + 1 < event.fields.len() {
                     writeln!(f, ",")?;
                 } else {

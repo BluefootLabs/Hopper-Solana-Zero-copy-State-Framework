@@ -1201,4 +1201,369 @@ mod tests {
         let doc = ManifestDocument::parse(&manifest.to_string()).unwrap();
         assert_eq!(doc.program.instructions[0].accounts[0].address, None);
     }
+
+    /// A sorting office whose names are words some client language keeps.
+    /// `from` and `import` are Python's, `object` and `package` Kotlin's,
+    /// `register` and `long` C's, `type`, `match`, `in` and `for` Rust's,
+    /// `new` and `default` JavaScript's. `data`, `offset` and `len` are no
+    /// one's keyword: they are what the generated functions call their
+    /// own variables, or a builtin one of them calls.
+    fn sorting_office() -> serde_json::Value {
+        use serde_json::json;
+        json!({"name":"sorting_office","version":"0.1.0",
+        "layouts":[{"name":"Parcel","disc":21,"version":1,"layoutId":"5a17c0de0badf00d",
+            "totalSize":66,"hasDynamicTail":false,"fieldCount":7,"fields":[
+            {"name":"from","type":"Address","size":32,"offset":16,"intent":"custom"},
+            {"name":"object","type":"WireU64","size":8,"offset":48,"intent":"custom"},
+            {"name":"register","type":"WireU16","size":2,"offset":56,"intent":"custom"},
+            {"name":"data","type":"[u8; 4]","size":4,"offset":58,"intent":"custom"},
+            {"name":"len","type":"WireU16","size":2,"offset":62,"intent":"custom"},
+            {"name":"type","type":"u8","size":1,"offset":64,"intent":"custom"},
+            {"name":"class","type":"u8","size":1,"offset":65,"intent":"custom"}]}],
+        "instructions":[{"name":"dispatch","tag":3,"discriminatorBytes":[3],
+            "args":[
+                {"name":"long","type":"u64","size":8},
+                {"name":"offset","type":"u16","size":2},
+                {"name":"import","type":"bool","size":1},
+                {"name":"match","type":"Option<u64>","size":9},
+                {"name":"package","type":"BoundedString<8>","size":10,
+                    "encoding":"boundedString","maxLen":8}],
+            "accounts":[
+                {"name":"from","writable":true,"signer":true},
+                {"name":"default","writable":true,"signer":false,
+                    "seeds":["b\"sack\"","from","long.to_le_bytes()"]},
+                {"name":"new","writable":false,"signer":false,"seeds":["b\"tag\"","from"]},
+                {"name":"data","writable":false,"signer":false,
+                    "address":"SysvarC1ock11111111111111111111111111111111"},
+                {"name":"object","writable":false,"signer":false,"oneOf":[
+                    {"name":"Sworn","signer":true},{"name":"Named","signer":false}]}],
+            "remainingAccountsMax":4,
+            "accountGroups":[{"name":"in","group":"Bag","min":0,"max":2,"accounts":[
+                {"name":"class","writable":true,"signer":false},
+                {"name":"for","writable":false,"signer":false}]}]}],
+        "events":[{"name":"Sorted","tag":4,"fields":[
+            {"name":"from","type":"Address","size":32,"offset":0,"intent":"custom"},
+            {"name":"in","type":"bool","size":1,"offset":32,"intent":"custom"},
+            {"name":"offset","type":"WireU64","size":8,"offset":33,"intent":"custom"}]}]})
+    }
+
+    #[track_caller]
+    fn has(text: &str, wanted: &str) {
+        assert!(text.contains(wanted), "missing `{wanted}` in:\n{text}");
+    }
+
+    #[track_caller]
+    fn lacks(text: &str, unwanted: &str) {
+        assert!(!text.contains(unwanted), "found `{unwanted}` in:\n{text}");
+    }
+
+    #[test]
+    fn the_rust_client_writes_a_keyword_raw_and_keeps_its_own_locals() {
+        let doc = ManifestDocument::parse(&sorting_office().to_string()).unwrap();
+        let rust = hopper_schema::rust_client::RsClientGen(&doc.client_program()).to_string();
+
+        // A word Rust keeps is written raw, as a field, behind a dot and
+        // as the local a decoder binds for it.
+        has(&rust, "    pub r#type: u8,\n");
+        has(&rust, "    let r#type = {\n");
+        has(&rust, "        r#type,\n");
+        has(&rust, "    pub r#match: Option<u64>,\n");
+        has(&rust, "    match args.r#match {\n");
+        has(&rust, "    pub r#in: Vec<BagKeys>,\n");
+        has(&rust, "    if accounts.r#in.len() > 2 {\n");
+        has(&rust, "    for group in accounts.r#in.iter() {\n");
+        has(
+            &rust,
+            "        account_metas.push(AccountMeta::new_readonly(group.r#for, false));\n",
+        );
+        // The count check names the group as the program does.
+        has(&rust, "            what: \"in\",\n");
+
+        // `data` is the bytes a decoder reads, so the field of that name
+        // is bound beside them and the fields after it still read them.
+        has(&rust, "    pub data: [u8; 4],\n");
+        has(&rust, "    let data_ = {\n");
+        has(&rust, "        data: data_,\n");
+        has(&rust, "        data[64]\n");
+        // The argument decoder moves `offset` along as it reads.
+        has(&rust, "    pub offset: u16,\n");
+        has(&rust, "    let offset_ = {\n");
+        has(&rust, "        offset: offset_,\n");
+        // The builder has encoded `data` when it places the account of
+        // that name.
+        has(&rust, "    let data = encode_dispatch_data(args)?;\n");
+        has(&rust, "    let data_ = Pubkey::new_from_array([");
+        has(&rust, "        AccountMeta::new_readonly(data_, false),\n");
+
+        // Another language's word is no one's business here.
+        has(&rust, "    pub from: Pubkey,\n");
+        has(&rust, "    pub object: u64,\n");
+        has(&rust, "    pub register: u16,\n");
+        has(
+            &rust,
+            "    let (default, _) = Pubkey::find_program_address(\n",
+        );
+        has(&rust, "    let (new, _) = Pubkey::find_program_address(\n");
+        has(
+            &rust,
+            "        &[&b\"sack\"[..], accounts.from.as_ref(), &args.long.to_le_bytes()[..]],\n",
+        );
+    }
+
+    #[test]
+    fn the_c_header_puts_an_underscore_after_a_word_c_or_cxx_keeps() {
+        let doc = ManifestDocument::parse(&sorting_office().to_string()).unwrap();
+        let c = hopper_schema::c_client::CClientGen(&doc.client_program()).to_string();
+
+        has(&c, "    uint16_t register_;\n");
+        has(&c, "    out->register_ = hopper_read_le_u16(data + 56);\n");
+        // C++ reads the header too.
+        has(&c, "    uint8_t class_;\n");
+        has(&c, "    out->class_ = data[65];\n");
+        has(&c, "    uint64_t long_;\n");
+        has(&c, "    hopper_write_le_u64(at + 0, args->long_);\n");
+        has(&c, "    HopperPubkey default_;\n");
+        has(&c, "    out[1].pubkey = accounts->default_;\n");
+        has(&c, "    HopperPubkey new_;\n");
+        has(&c, "        out[at].pubkey = accounts->in[i].for_;\n");
+        // The member beside a choice is `<name>_as`, which is no word.
+        has(&c, "    HopperDispatchObjectVariant object_as;\n");
+        has(
+            &c,
+            "    out[4].is_signer = accounts->object_as == HOPPER_DISPATCH_OBJECT_SWORN;\n",
+        );
+        // And so is the length beside a string.
+        has(&c, "    size_t package_len;\n");
+
+        // Words of other languages stay as they are.
+        has(&c, "    HopperPubkey from;\n");
+        has(&c, "    uint64_t object;\n");
+        has(&c, "    const uint64_t *match;\n");
+        lacks(&c, "from_");
+        lacks(&c, "object_;");
+    }
+
+    #[test]
+    fn the_python_client_keeps_clear_of_keywords_and_of_what_decode_reads() {
+        let doc = ManifestDocument::parse(&sorting_office().to_string()).unwrap();
+        let python = hopper_schema::python_client::PyClientGen(&doc.client_program()).to_string();
+
+        // A keyword gets an underscore as a field and as a parameter.
+        has(&python, "    from_: bytes\n");
+        has(&python, "    class_: int\n");
+        has(&python, "    in_: bool\n");
+        has(
+            &python,
+            "def build_dispatch(long: int, offset: int, import_: bool, match: \"int | None\", package: str) -> bytes:\n",
+        );
+        has(
+            &python,
+            "    _hopper_args = (long, offset, import_, match, package, )\n",
+        );
+        // `decode` calls `len` before it reads a field, so a field named
+        // `len` keeps its name and is bound beside the builtin.
+        has(&python, "    len: int\n");
+        has(
+            &python,
+            "        len_ = struct.unpack_from(\"<H\", buf, 62)[0]\n",
+        );
+        has(
+            &python,
+            "        return cls(from_=from_, object=object, register=register, data=data, len=len_, type=type, class_=class_)\n",
+        );
+        // `match` and `type` are keywords only where a statement starts.
+        has(&python, "    type: int\n");
+        // The name the program gave stays in the table a host reads.
+        has(
+            &python,
+            "    (\"from\", {\"writable\": True, \"signer\": True",
+        );
+    }
+
+    #[test]
+    fn the_kotlin_client_quotes_a_keyword_and_keeps_its_own_locals() {
+        let doc = ManifestDocument::parse(&sorting_office().to_string()).unwrap();
+        let kotlin = hopper_schema::clientgen::KtClientGen(&doc.client_program()).to_string();
+
+        has(&kotlin, "    val `object`: ULong,\n");
+        has(&kotlin, "    val `class`: UByte\n");
+        has(
+            &kotlin,
+            "    val `object` = ByteBuffer.wrap(data, 48, 8).order(ByteOrder.LITTLE_ENDIAN).long.toULong()\n",
+        );
+        has(&kotlin, "        `object` = `object`,\n");
+        has(&kotlin, "    val `package`: String\n");
+        has(
+            &kotlin,
+            "    val packageBytes = args.`package`.toByteArray(Charsets.UTF_8)\n",
+        );
+        has(&kotlin, "    val `in`: List<BagKeys>,\n");
+        has(
+            &kotlin,
+            "    require(accounts.`in`.size <= 2) { \"dispatch accepts at most 2 in\" }\n",
+        );
+        has(&kotlin, "    for (group in accounts.`in`) {\n");
+        has(
+            &kotlin,
+            "        keys.add(AccountMeta(group.`for`, signer = false, writable = false))\n",
+        );
+        // The variant beside a choice is `<name>As`, which is no word.
+        has(
+            &kotlin,
+            "        AccountMeta(accounts.`object`, signer = accounts.objectAs == DispatchObjectVariant.Sworn, writable = false),\n",
+        );
+
+        // `data` is the bytes a decoder reads and the bytes a builder
+        // writes.
+        has(&kotlin, "    val data: ByteArray,\n");
+        has(&kotlin, "    val data_ = data.copyOfRange(58, 62)\n");
+        has(&kotlin, "        data = data_,\n");
+        has(
+            &kotlin,
+            "    val data_ = PublicKey(\"SysvarC1ock11111111111111111111111111111111\")\n",
+        );
+        has(
+            &kotlin,
+            "        AccountMeta(data_, signer = false, writable = false),\n",
+        );
+
+        // Words of other languages stay as they are.
+        has(&kotlin, "    val from: PublicKey,\n");
+        has(&kotlin, "    val register: UShort,\n");
+        has(&kotlin, "    val default = PublicKey.findProgramAddress(\n");
+    }
+
+    #[test]
+    fn the_typescript_builders_bind_no_keyword_and_none_of_their_own_names() {
+        let doc = ManifestDocument::parse(&sorting_office().to_string()).unwrap();
+
+        // web3.js places the clock and derives the tag itself.
+        let web3 = doc.typescript();
+        has(
+            &web3,
+            "  const data_ = new PublicKey(\"SysvarC1ock11111111111111111111111111111111\");\n",
+        );
+        has(
+            &web3,
+            "  const [new_] = PublicKey.findProgramAddressSync(\n    [Buffer.from(\"tag\"), accounts.from.toBuffer()],\n",
+        );
+        has(
+            &web3,
+            "    { pubkey: new_, isSigner: false, isWritable: false },\n    { pubkey: data_, isSigner: false, isWritable: false },\n",
+        );
+        // A property may be any word, so the interface is the program's.
+        has(&web3, "  default: PublicKey;\n");
+        has(
+            &web3,
+            "    { pubkey: accounts.default, isSigner: false, isWritable: true },\n",
+        );
+        has(&web3, "  for (const group of accounts.in) {\n");
+        has(&web3, "  import: boolean;\n");
+
+        // Kit sets the group aside by a name of its own while the
+        // addresses resolve, and hands it back under the program's.
+        let kit = doc.kit_client();
+        has(
+            &kit,
+            "  const {in: in_, objectAs, ...own} = accounts;\n  const groups = {in: in_.map(group => ({...group}))};\n",
+        );
+        has(
+            &kit,
+            "  return {...resolved, ...groups, objectAs} as unknown as DispatchAccounts;\n",
+        );
+        has(&kit, "  for (const group of accounts.in) {\n");
+    }
+
+    #[test]
+    fn a_local_takes_underscores_until_it_is_no_other_name() {
+        use serde_json::json;
+        // A ledger page with `data` beside `data_` and `buf` beside
+        // `buf_`. Two locals of one name would compile and read the
+        // wrong byte.
+        let manifest = json!({"name":"ledger","version":"1",
+        "layouts":[{"name":"Page","disc":2,"version":1,"layoutId":"0102030405060708",
+            "totalSize":21,"hasDynamicTail":false,"fieldCount":5,"fields":[
+            {"name":"data","type":"u8","size":1,"offset":16,"intent":"custom"},
+            {"name":"data_","type":"u8","size":1,"offset":17,"intent":"custom"},
+            {"name":"offset","type":"u8","size":1,"offset":18,"intent":"custom"},
+            {"name":"buf","type":"u8","size":1,"offset":19,"intent":"custom"},
+            {"name":"buf_","type":"u8","size":1,"offset":20,"intent":"custom"}]}],
+        "instructions":[]});
+        let doc = ManifestDocument::parse(&manifest.to_string()).unwrap();
+
+        // Rust reads `data`, so that field's local moves past `data_`.
+        let rust = hopper_schema::rust_client::RsClientGen(&doc.client_program()).to_string();
+        has(
+            &rust,
+            "    let data__ = {
+        data[16]
+    };
+",
+        );
+        has(
+            &rust,
+            "    let data_ = {
+        data[17]
+    };
+",
+        );
+        has(
+            &rust,
+            "    let buf = {
+        data[19]
+    };
+",
+        );
+        has(
+            &rust,
+            "        data: data__,
+        data_,
+        offset: offset_,
+        buf,
+        buf_,
+",
+        );
+
+        // Python reads `buf`, so that one moves past `buf_`.
+        let python = hopper_schema::python_client::PyClientGen(&doc.client_program()).to_string();
+        has(
+            &python,
+            "        buf__ = struct.unpack_from(\"<B\", buf, 19)[0]
+        buf_ = struct.unpack_from(\"<B\", buf, 20)[0]
+",
+        );
+        has(
+            &python,
+            "        return cls(data=data, data_=data_, offset=offset, buf=buf__, buf_=buf_)
+",
+        );
+    }
+
+    #[test]
+    fn a_program_with_ordinary_names_gets_no_escape() {
+        let doc = ManifestDocument::parse(
+            r#"{"name":"till","version":"1","layouts":[{"name":"Drawer","disc":1,"version":1,
+            "layoutId":"0102030405060708","totalSize":56,"hasDynamicTail":false,"fieldCount":2,
+            "fields":[{"name":"owner","type":"Address","size":32,"offset":16,"intent":"custom"},
+            {"name":"coins","type":"WireU64","size":8,"offset":48,"intent":"custom"}]}],
+            "instructions":[{"name":"open","tag":0,"discriminatorBytes":[0],
+            "args":[{"name":"amount","type":"u64","size":8}],
+            "accounts":[{"name":"owner","writable":true,"signer":true},
+            {"name":"drawer","writable":true,"signer":false,"seeds":["b\"drawer\"","owner"]}]}]}"#,
+        )
+        .unwrap();
+        let program = doc.client_program();
+        let rust = hopper_schema::rust_client::RsClientGen(&program).to_string();
+        lacks(&rust, "r#");
+        lacks(&rust, "_ = ");
+        lacks(&rust, "_,");
+        let python = hopper_schema::python_client::PyClientGen(&program).to_string();
+        has(&python, "        return cls(owner=owner, coins=coins)\n");
+        let kotlin = hopper_schema::clientgen::KtClientGen(&program).to_string();
+        lacks(&kotlin, "`owner`");
+        lacks(&kotlin, "_ = ");
+        let c = hopper_schema::c_client::CClientGen(&program).to_string();
+        has(&c, "    HopperPubkey owner;\n");
+        has(&c, "    uint64_t coins;\n");
+    }
 }

@@ -208,7 +208,7 @@ fn write_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest) -> fmt::Res
 
     writeln!(f, "typedef struct {{")?;
     for field in layout.fields.iter() {
-        write_c_decl(f, field, &snake_case(field.name))?;
+        write_c_decl(f, field, &member(field.name))?;
     }
     writeln!(f, "}} Hopper{};", pascal_case(layout.name))?;
     writeln!(f)?;
@@ -336,11 +336,13 @@ fn write_variant_member(
 }
 
 /// An account's signer flag as the metas function writes it: the flag its
-/// row carries, or a test of the variant the caller named. `member` is the
-/// account as the function reaches it, such as `accounts->approval`. An
+/// row carries, or a test of the variant the caller named. `owner` is how
+/// the function reaches the struct that holds the account, such as
+/// `accounts->`, and `name` is the account as the program names it. An
 /// `optional` account left out is the program's address, and signs nothing.
 fn signs_expr(
-    member: &str,
+    owner: &str,
+    name: &str,
     signer: bool,
     parts: [&'static str; 3],
     asked: &[crate::ChoiceVariant],
@@ -353,7 +355,8 @@ fn signs_expr(
     let mut out = String::new();
     if optional {
         out.push_str(&format!(
-            "memcmp({member}.bytes, program_id->bytes, 32) != 0 && "
+            "memcmp({owner}{}.bytes, program_id->bytes, 32) != 0 && ",
+            member(name)
         ));
         if several {
             out.push('(');
@@ -363,7 +366,9 @@ fn signs_expr(
         if i > 0 {
             out.push_str(" || ");
         }
-        out.push_str(member);
+        // `<name>_as` is no word of the language, whatever the name is.
+        out.push_str(owner);
+        out.push_str(&snake_case(name));
         out.push_str("_as == ");
         out.push_str(&variant_constant(parts, variant.name));
     }
@@ -466,11 +471,12 @@ fn write_instruction(
                 kind: crate::ArgKind::Undeclared,
             };
             let name = snake_case(arg.name);
+            let spelled = member(arg.name);
             match arg.encoding {
                 ArgEncoding::BoundedString { max_len } => {
                     writeln!(
                         f,
-                        "    const char *{name}; /* UTF-8, {name}_len bytes, at most {max_len} */"
+                        "    const char *{spelled}; /* UTF-8, {name}_len bytes, at most {max_len} */"
                     )?;
                     writeln!(f, "    size_t {name}_len;")?;
                     continue;
@@ -491,18 +497,18 @@ fn write_instruction(
                         };
                         writeln!(
                             f,
-                            "    const {} *{name}; /* {name}_count elements, at most {max_len} */",
+                            "    const {} *{spelled}; /* {name}_count elements, at most {max_len} */",
                             c_type(&inner)
                         )?;
                     } else if element_size == 1 {
                         writeln!(
                             f,
-                            "    const uint8_t *{name}; /* {name}_count bytes, at most {max_len} */"
+                            "    const uint8_t *{spelled}; /* {name}_count bytes, at most {max_len} */"
                         )?;
                     } else {
                         writeln!(
                             f,
-                            "    const uint8_t *{name}; /* {name}_count elements of {element_size} bytes, at most {max_len} */"
+                            "    const uint8_t *{spelled}; /* {name}_count elements of {element_size} bytes, at most {max_len} */"
                         )?;
                     }
                     writeln!(f, "    size_t {name}_count;")?;
@@ -511,7 +517,7 @@ fn write_instruction(
                 ArgEncoding::Rest => {
                     writeln!(
                         f,
-                        "    const uint8_t *{name}; /* {name}_len bytes, the rest of the instruction data */"
+                        "    const uint8_t *{spelled}; /* {name}_len bytes, the rest of the instruction data */"
                     )?;
                     writeln!(f, "    size_t {name}_len;")?;
                     continue;
@@ -529,9 +535,9 @@ fn write_instruction(
                         intent: crate::FieldIntent::Custom,
                         kind: crate::ArgKind::Undeclared,
                     };
-                    writeln!(f, "    const {} *{};", c_type(&inner), snake_case(arg.name))?;
+                    writeln!(f, "    const {} *{};", c_type(&inner), member(arg.name))?;
                 }
-                None => write_c_decl(f, &fd, &snake_case(arg.name))?,
+                None => write_c_decl(f, &fd, &member(arg.name))?,
             }
         }
         writeln!(f, "}} Hopper{}Args;", pascal)?;
@@ -576,7 +582,7 @@ fn write_instruction(
             if crate::clientgen::group_account_fixed(group, account).is_some() {
                 continue;
             }
-            writeln!(f, "    HopperPubkey {};", snake_case(account.name))?;
+            writeln!(f, "    HopperPubkey {};", member(account.name))?;
             write_variant_member(
                 f,
                 account.name,
@@ -694,7 +700,7 @@ fn write_instruction(
         if crate::clientgen::account_fixed_address(account).is_some() || is_program(account) {
             continue;
         }
-        writeln!(f, "    HopperPubkey {};", snake_case(account.name))?;
+        writeln!(f, "    HopperPubkey {};", member(account.name))?;
         write_variant_member(
             f,
             account.name,
@@ -718,12 +724,13 @@ fn write_instruction(
     for group in groups {
         let keys = group_keys_name(prog, ix, group);
         let field = snake_case(group.name);
+        let spelled = member(group.name);
         if group.min == group.max {
-            writeln!(f, "    {keys} {field}[{}];", group.max)?;
+            writeln!(f, "    {keys} {spelled}[{}];", group.max)?;
         } else {
             writeln!(
                 f,
-                "    const {keys} *{field}; /* {field}_count groups, {} to {} */",
+                "    const {keys} *{spelled}; /* {field}_count groups, {} to {} */",
                 group.min, group.max
             )?;
             writeln!(f, "    size_t {field}_count;")?;
@@ -780,7 +787,7 @@ fn write_instruction(
                 f,
                 "    out[{}].pubkey = accounts->{};",
                 i,
-                snake_case(account.name)
+                member(account.name)
             )?;
         }
         writeln!(
@@ -788,7 +795,8 @@ fn write_instruction(
             "    out[{}].is_signer = {};",
             i,
             signs_expr(
-                &format!("accounts->{}", snake_case(account.name)),
+                "accounts->",
+                account.name,
                 account.signer,
                 crate::clientgen::account_variant_name_parts(ix, account),
                 crate::clientgen::account_asked_variants(prog, ix, account),
@@ -810,6 +818,7 @@ fn write_instruction(
         // with the flags its group declares.
         for group in groups {
             let field = snake_case(group.name);
+            let spelled = member(group.name);
             if group.min == group.max {
                 writeln!(f, "    for (size_t i = 0; i < {}u; i++) {{", group.max)?;
             } else {
@@ -827,15 +836,16 @@ fn write_instruction(
                     )?,
                     None => writeln!(
                         f,
-                        "        out[at].pubkey = accounts->{field}[i].{};",
-                        snake_case(account.name)
+                        "        out[at].pubkey = accounts->{spelled}[i].{};",
+                        member(account.name)
                     )?,
                 }
                 writeln!(
                     f,
                     "        out[at].is_signer = {};",
                     signs_expr(
-                        &format!("accounts->{field}[i].{}", snake_case(account.name)),
+                        &format!("accounts->{spelled}[i]."),
+                        account.name,
                         account.signer,
                         crate::clientgen::group_variant_name_parts(prog, ix, group, account),
                         crate::clientgen::group_asked_variants(group, account),
@@ -948,7 +958,7 @@ fn write_fixed_arg(
     base: &str,
     offset: usize,
 ) -> fmt::Result {
-    let field = snake_case(arg.name);
+    let field = member(arg.name);
     let Some(value) = crate::clientgen::option_value_type(arg) else {
         return write_arg_encode(
             f,
@@ -1020,6 +1030,7 @@ fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) ->
     let mut sized = String::new();
     for arg in ix.args.iter() {
         let field = snake_case(arg.name);
+        let spelled = member(arg.name);
         match arg.encoding {
             ArgEncoding::Fixed => fixed += arg.size as usize,
             ArgEncoding::BoundedString { max_len } => {
@@ -1030,7 +1041,7 @@ fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) ->
                 )?;
                 writeln!(
                     f,
-                    "    if (!hopper_utf8_valid((const uint8_t *)args->{field}, args->{field}_len)) return HOPPER_CLIENT_INVALID_UTF8;"
+                    "    if (!hopper_utf8_valid((const uint8_t *)args->{spelled}, args->{field}_len)) return HOPPER_CLIENT_INVALID_UTF8;"
                 )?;
                 sized.push_str(&format!(" + args->{field}_len"));
             }
@@ -1073,6 +1084,7 @@ fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) ->
     )?;
     for (index, arg) in ix.args.iter().enumerate() {
         let field = snake_case(arg.name);
+        let spelled = member(arg.name);
         let advance = match arg.encoding {
             ArgEncoding::Fixed => {
                 write_fixed_arg(f, arg, "at", 0)?;
@@ -1085,7 +1097,7 @@ fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) ->
                 )?;
                 writeln!(
                     f,
-                    "    if (args->{field}_len != 0u) memcpy(at + 2, args->{field}, args->{field}_len);"
+                    "    if (args->{field}_len != 0u) memcpy(at + 2, args->{spelled}, args->{field}_len);"
                 )?;
                 format!("2u + args->{field}_len")
             }
@@ -1109,7 +1121,7 @@ fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) ->
                         crate::clientgen::Rendered(|f: &mut fmt::Formatter<'_>| write_arg_encode(
                             f,
                             element,
-                            &format!("args->{field}[i]"),
+                            &format!("args->{spelled}[i]"),
                             "slot",
                             0,
                             element_size as usize,
@@ -1124,7 +1136,7 @@ fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) ->
                 } else {
                     writeln!(
                         f,
-                        "    if (args->{field}_count != 0u) memcpy(at + 2, args->{field}, {bytes});"
+                        "    if (args->{field}_count != 0u) memcpy(at + 2, args->{spelled}, {bytes});"
                     )?;
                 }
                 format!("2u + {bytes}")
@@ -1132,7 +1144,7 @@ fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) ->
             ArgEncoding::Rest => {
                 writeln!(
                     f,
-                    "    if (args->{field}_len != 0u) memcpy(at, args->{field}, args->{field}_len);"
+                    "    if (args->{field}_len != 0u) memcpy(at, args->{spelled}, args->{field}_len);"
                 )?;
                 format!("args->{field}_len")
             }
@@ -1153,7 +1165,7 @@ fn write_event(f: &mut fmt::Formatter<'_>, event: &EventDescriptor) -> fmt::Resu
     writeln!(f, "#define HOPPER_{}_EVENT_DATA_LEN {}u", upper, total_size)?;
     writeln!(f, "typedef struct {{")?;
     for field in event.fields.iter() {
-        write_c_decl(f, field, &snake_case(field.name))?;
+        write_c_decl(f, field, &member(field.name))?;
     }
     writeln!(f, "}} Hopper{}Event;", pascal)?;
     writeln!(f)?;
@@ -1199,7 +1211,7 @@ fn write_field_decode_at(
     target_prefix: &str,
     offset: usize,
 ) -> fmt::Result {
-    let name = snake_case(field.name);
+    let name = member(field.name);
     let end = offset + field.size as usize;
     match crate::clientgen::canonical_wire_type(field.value_type()) {
         "u8" => writeln!(f, "    {}{} = data[{}];", target_prefix, name, offset),
@@ -1339,6 +1351,13 @@ fn pascal_case(s: &str) -> String {
         }
     }
     out
+}
+
+/// A program's name as a member of a generated struct. A word C or C++
+/// reserves, or a lowercase macro of a common header, gets an underscore
+/// after it (`register_`).
+fn member(name: &str) -> String {
+    crate::reserved::c_member(&snake_case(name))
 }
 
 fn snake_case(s: &str) -> String {

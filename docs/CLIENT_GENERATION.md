@@ -765,6 +765,106 @@ Nothing is asked for a choice the builder places itself, at its seeds or at a fi
 
 The Kit builder refuses a `TransactionSigner` passed as a variant that does not sign. The builders that derive addresses carry the field through. The release binding does not commit to the variants, so adding them moved no program's binding. The Hopper IDL and the Codama projection carry `oneOf` on the same rows. The Anchor IDL has no place for it.
 
+### A name the client's language keeps
+
+A program is written with the words its subject uses. A lost property office has a find that comes `from` someone, is an `object` of some `class`, and goes in the `register`:
+
+```rust
+#[hopper::state(disc = 47, version = 1)]
+pub struct Find {
+    pub from: Address,
+    pub long: WireU64,
+    pub when: WireI64,
+    pub register: WireU32,
+    pub object: WireU16,
+    pub offset: WireU16,
+    pub len: u8,
+    pub class: u8,
+    pub signed: WireBool,
+    pub data: [u8; 8],
+}
+
+#[derive(Accounts)]
+#[instruction(long: u64)]
+pub struct Enter<'info> {
+    pub from: Signer<'info>,
+    #[account(mut)]
+    pub object: StateMut<'info, Find>,
+    #[account(address = RECORDS)]
+    pub data: UncheckedAccount<'info>,
+    #[account(seeds = [b"shelf", &long.to_le_bytes()], bump)]
+    pub default: UncheckedAccount<'info>,
+    #[account(seeds = [b"slip", from], bump)]
+    pub new: UncheckedAccount<'info>,
+    pub package: Option<UncheckedAccount<'info>>,
+}
+```
+
+Rust takes every one of those words. Python keeps `from`. Kotlin keeps `object`, `when` and `package`. C keeps `long`, `register`, `signed` and `default`. C++ and JavaScript keep `class` and `new`. Generated as it used to be, only the Kit client of this program compiled. The web3.js client had 12 errors, the C header 29, the Kotlin files 74, the Rust client 1, and the Python module did not parse.
+
+A client now spells such a name so its language takes it. Every other name is spelled as it always was.
+
+A member is a struct field, a property or a named parameter. It is escaped only where the word is a keyword of the language:
+
+| Client | A keyword as a member | In this program |
+| --- | --- | --- |
+| Rust | raw, `r#type`. `self`, `super` and `crate` have no raw form and take an underscore | none: a Rust program has no such name |
+| C | an underscore after it. C and C++ keywords both, so the header can be included from C++ | `uint64_t long_;`, `HopperPubkey new_;` |
+| Python | an underscore after it, and after a field called `decode`, which is the dataclass's own method | `from_: bytes`, `build_enter(long, when, pass_, class_, signed, short)` |
+| Kotlin | backticks | ``val `object`: PublicKey``, ``args.`when` `` |
+| web3.js, Kit | nothing. A property may be any word | `accounts.default`, `args.class` |
+| Go | nothing. A field is exported, so it starts with a capital | `From`, `Object` |
+
+A variable is a name a generated function binds for itself. A decoder reads each field into one before it builds the struct, and a builder holds each account it places. A variable is kept clear of the keywords and of the function's own names too. The Rust builder has the instruction data in `data`, so the account `data` that it writes is `data_`:
+
+```rust
+    let data = encode_enter_data(args)?;
+    // 7DYCAhqwQSKqqL1h8V1XmY1BTcMWxrASQYKNMy87jeg3
+    let data_ = Pubkey::new_from_array([92, 92, /* 30 more */]);
+```
+
+The Python decoder calls `len`, so the field `len` is read into `len_`. The dataclass still says `len`:
+
+```python
+        len_ = struct.unpack_from("<B", buf, 72)[0]
+        return cls(from_=from_, long=long, when=when, register=register, object=object, offset=offset, len=len_, class_=class_, signed=signed, data=data)
+```
+
+The web3.js builder writes `const data_ = new PublicKey("..")` and `const [new_] = PublicKey.findProgramAddressSync(..)`, and `EnterAccounts` still has `default` and `package`. The Kotlin builder writes `val data_ = PublicKey("..")`.
+
+| Client | The names a generated function has for itself |
+| --- | --- |
+| Rust | `account_metas`, `accounts`, `args`, `data`, `group`, `offset`, `program_id`, `remaining_accounts` |
+| Python | `actual_id`, `bool`, `buf`, `bytes`, `cls`, `int`, `len`, `struct` |
+| Kotlin | `accounts`, `args`, `data`, `element`, `group`, `index`, `keys`, `offset`, `present`, `programId`, `remainingAccounts` |
+| TypeScript | `accounts`, `args`, `data`, `group`, `groups`, `inputAccounts`, `keys`, `offset`, `optionalMeta`, `own`, `programId`, `remainingAccounts`, `remainingSnapshot`, `resolved`, `snapshot`, `value`, `view` |
+
+A variable takes underscores until it is no other variable of its function. A layout with a `data` and a `data_` reads them into `data__` and `data_` in Rust. Two variables of one name would compile and hand back the wrong bytes, so this one is not left to the compiler.
+
+Three things do not change.
+
+- A name made from another is made from the name the program wrote: `short_len` beside `short_`, `approval_as`, `shortBytes`, `FIND_DATA_OFFSET`, `build_enter`.
+- Text is the program's name. The Python account rows say `("from", {..})`. `asked_accounts()` lists `from`, and a caller writes `named("from", key)` and `hopper manager invoke --account from=..`. An escape is a spelling inside one generated file and no part of the interface.
+- A program with none of these names gets the same clients, byte for byte. 28 manifests in the tree were generated before and after, and no file differs.
+
+`declare_program!` reads an interface that may come from another language, and writes a word Rust keeps the same way:
+
+```rust
+hopper::declare_program!(chess_club, "idl/chess_club.json");
+
+let accounts = chess_club::MoveAccounts { r#match: board, self_: player, r#ref: referee };
+let args = chess_club::MoveArgs { r#type: 2, r#move: 0x0c1c, r#final: true, r#match: 41 };
+let call = chess_club::r#move(&program_id, &accounts, args);
+```
+
+Three limits.
+
+- Members are not told apart. A struct with a `class` and a `class_` gets two members named `class_` in Python and in C, and the client's compiler refuses it.
+- Type names are not escaped. A layout called `Option` or `Instruction` meets the client's own imports.
+- A Hopper program cannot spell a name raw yet. `#[hopper::state]` refuses a field `r#type`, and an account or an argument spelled `r#ref` reaches the manifest with its prefix. A Rust keyword reaches a client from a manifest another tool wrote.
+
+`tests/reserved_names.rs` runs the office, builds its instructions from the manifest by the program's names, and pins each spelling above. Beyond it, every reserved word of the five languages, 246 of them, was put in every place a name goes: a field, an argument, an account in each role, a group and a group's account, 248 instructions in all. web3.js and Kit compile under `tsc --strict`, the header under `gcc -std=c11 -pedantic -Wall -Wextra -Wshadow -Wconversion -Werror` and under `g++`, Kotlin under `-Werror`, Rust under clippy with `-D warnings`, and the Python module imports, builds and decodes. The Go client was read and not compiled.
+
 ### Events
 
 Each event gets:
