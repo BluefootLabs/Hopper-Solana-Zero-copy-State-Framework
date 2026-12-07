@@ -115,6 +115,7 @@ mod tests {
                 size: 8,
                 offset: 0,
                 intent: FieldIntent::Counter,
+                kind: hopper_schema::ArgKind::Undeclared,
             },
             FieldDescriptor {
                 name: "b",
@@ -122,6 +123,7 @@ mod tests {
                 size: 8,
                 offset: 8,
                 intent: FieldIntent::Balance,
+                kind: hopper_schema::ArgKind::Undeclared,
             },
         ];
         &F

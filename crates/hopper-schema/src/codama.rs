@@ -91,6 +91,12 @@ fn write_field_json(
     )?;
     write!(f, ", \"intent\": ")?;
     write_json_str(f, field.intent.name())?;
+    // What the type resolves to, as for an argument: only where the
+    // layout's spelling does not already say it.
+    if let Some(resolved) = field.resolved() {
+        write!(f, ", \"resolved\": ")?;
+        write_json_str(f, resolved)?;
+    }
     write!(f, " }}")
 }
 
@@ -2130,6 +2136,7 @@ mod tests {
             size: 8,
             offset: 16,
             intent: FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         }];
         static ACCTS: &[CodamaAccount] = &[CodamaAccount {
             name: "VaultState",
@@ -2211,6 +2218,7 @@ mod tests {
             size: 8,
             offset: 16,
             intent: FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         }];
         static LAYOUTS: &[LayoutManifest] = &[LayoutManifest {
             name: "Vault",
@@ -2328,6 +2336,7 @@ mod tests {
             size: 8,
             offset: 16,
             intent: FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         }];
         static LAYOUTS: &[LayoutManifest] = &[LayoutManifest {
             name: "Vault",
@@ -2376,6 +2385,7 @@ mod tests {
             size: 32,
             offset: 1,
             intent: FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "balance",
@@ -2383,6 +2393,7 @@ mod tests {
             size: 8,
             offset: 33,
             intent: FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         },
     ];
 

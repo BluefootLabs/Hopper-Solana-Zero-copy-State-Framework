@@ -1457,6 +1457,10 @@ pub fn hopper_schema::FieldCompatReport::get(&self, i: usize) -> core::option::O
 pub fn hopper_schema::FieldCompatReport::is_append_safe(&self) -> bool
 pub fn hopper_schema::FieldCompatReport::is_empty(&self) -> bool
 pub fn hopper_schema::FieldCompatReport::len(&self) -> usize
+pub fn hopper_schema::FieldDescriptor::is_resolved(&self) -> bool
+pub fn hopper_schema::FieldDescriptor::resolved(&self) -> core::option::Option<&'static str>
+pub fn hopper_schema::FieldDescriptor::spelling_resolves(&self) -> bool
+pub fn hopper_schema::FieldDescriptor::value_type(&self) -> &'static str
 pub fn hopper_schema::FieldIntent::is_authority_sensitive(self) -> bool
 pub fn hopper_schema::FieldIntent::is_governance(self) -> bool
 pub fn hopper_schema::FieldIntent::is_identity(self) -> bool
@@ -1646,6 +1650,7 @@ pub hopper_schema::FieldCompatReport::entries: [hopper_schema::FieldCompatEntry<
 pub hopper_schema::FieldCompatReport::is_append_safe: bool
 pub hopper_schema::FieldDescriptor::canonical_type: &'static str
 pub hopper_schema::FieldDescriptor::intent: hopper_schema::FieldIntent
+pub hopper_schema::FieldDescriptor::kind: hopper_schema::ArgKind
 pub hopper_schema::FieldDescriptor::name: &'static str
 pub hopper_schema::FieldDescriptor::offset: u16
 pub hopper_schema::FieldDescriptor::size: u16

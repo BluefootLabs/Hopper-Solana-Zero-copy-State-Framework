@@ -439,7 +439,72 @@ pub struct FieldDescriptor {
     pub offset: u16,
     /// Semantic intent (what the field *means*, not just its type).
     pub intent: FieldIntent,
+    /// What the field's type declares its value to be.
+    ///
+    /// `canonical_type` is the layout's spelling, and a type alias hides
+    /// what is behind it: `type Lamports = WireU64` is spelled `Lamports`.
+    /// The kind comes from the type, so it is the same behind an alias. A
+    /// field whose type declares nothing, a byte array or a struct, has
+    /// [`ArgKind::Undeclared`], and so does every field of a manifest
+    /// written before the kind existed. Neither the layout id nor the
+    /// release binding reads it.
+    pub kind: ArgKind,
 }
+
+impl FieldDescriptor {
+    /// The type of the field, as a client should read it.
+    ///
+    /// The scalar the type declares, by its [name](Scalar::name), when it
+    /// declares one of the field's size. Otherwise the layout's spelling.
+    /// `type Lamports = WireU64` is spelled `Lamports` and reads `u64`
+    /// here.
+    pub fn value_type(&self) -> &'static str {
+        match self.kind {
+            ArgKind::Scalar(scalar) if scalar.size() == self.size => scalar.name(),
+            _ => self.canonical_type,
+        }
+    }
+
+    /// Whether the type declares a scalar of the field's size.
+    pub fn is_resolved(&self) -> bool {
+        matches!(self.kind, ArgKind::Scalar(scalar) if scalar.size() == self.size)
+    }
+
+    /// Whether the spelling alone gives what the type declares: `u8`,
+    /// `WireU64`, `Address`. Such a row needs no `resolved` key, so a
+    /// layout that spells every field out writes the manifest it wrote
+    /// before the key existed, byte for byte.
+    pub fn spelling_resolves(&self) -> bool {
+        match self.kind {
+            ArgKind::Scalar(scalar) => Scalar::spelled(self.canonical_type) == Some(scalar),
+            _ => false,
+        }
+    }
+
+    /// The `resolved` key of the field's manifest row: the scalar the type
+    /// declares, where the spelling does not already say it.
+    pub fn resolved(&self) -> Option<&'static str> {
+        (self.is_resolved() && !self.spelling_resolves()).then(|| self.value_type())
+    }
+}
+
+/// What the type of a layout field declares, for the macros that write a
+/// [`FieldDescriptor`]: the scalar behind the wire shape of a `Pod` type.
+/// A type that is not `Pod` falls back to [`UndeclaredFieldKind`].
+#[doc(hidden)]
+pub struct FieldKindOf<T>(core::marker::PhantomData<T>);
+
+impl<T: hopper_runtime::Pod> FieldKindOf<T> {
+    pub const KIND: ArgKind = ArgKind::of_shape(&T::WIRE_SHAPE);
+}
+
+/// The kind of a field whose type declares none. See [`FieldKindOf`].
+#[doc(hidden)]
+pub trait UndeclaredFieldKind {
+    const KIND: ArgKind = ArgKind::Undeclared;
+}
+
+impl<T> UndeclaredFieldKind for FieldKindOf<T> {}
 
 /// A value rule declared with `#[check(..)]` on a layout field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -5102,7 +5167,9 @@ pub fn decode_account_fields<'a, const N: usize>(
         if end <= data.len() {
             fields[i] = Some(DecodedField {
                 name: fd.name,
-                canonical_type: fd.canonical_type,
+                // What the value is read as, so a field behind an alias
+                // is formatted as the number or address it holds.
+                canonical_type: fd.value_type(),
                 raw: &data[start..end],
                 offset: fd.offset,
                 size: fd.size,
@@ -6465,6 +6532,7 @@ mod tests {
             size: 32,
             offset: 16,
             intent: FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "balance",
@@ -6472,6 +6540,7 @@ mod tests {
             size: 8,
             offset: 48,
             intent: FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         },
     ];
 
@@ -6482,6 +6551,7 @@ mod tests {
             size: 32,
             offset: 16,
             intent: FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "balance",
@@ -6489,6 +6559,7 @@ mod tests {
             size: 8,
             offset: 48,
             intent: FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "bump",
@@ -6496,6 +6567,7 @@ mod tests {
             size: 1,
             offset: 56,
             intent: FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         },
     ];
 
@@ -6573,6 +6645,7 @@ mod tests {
                 size: 8,
                 offset: 16,
                 intent: FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
             },
             FieldDescriptor {
                 name: "balance",
@@ -6580,6 +6653,7 @@ mod tests {
                 size: 8,
                 offset: 24,
                 intent: FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         let breaking = LayoutManifest {
@@ -6627,6 +6701,7 @@ mod tests {
                 size: 8,
                 offset: 16,
                 intent: FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
             },
             FieldDescriptor {
                 name: "balance",
@@ -6634,6 +6709,7 @@ mod tests {
                 size: 8,
                 offset: 24,
                 intent: FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         let breaking = LayoutManifest {
@@ -7105,6 +7181,7 @@ mod tests {
                 size: 8,
                 offset: 16,
                 intent: FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
             },
             FieldDescriptor {
                 name: "bump",
@@ -7112,6 +7189,7 @@ mod tests {
                 size: 1,
                 offset: 24,
                 intent: FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         static DECODE_MANIFEST: LayoutManifest = LayoutManifest {
@@ -7367,6 +7445,7 @@ mod tests {
         size: 1,
         offset: 16,
         intent: FieldIntent::Custom,
+        kind: crate::ArgKind::Undeclared,
     }];
 
     #[test]
@@ -7402,6 +7481,7 @@ mod tests {
         size: 1,
         offset: 16,
         intent: FieldIntent::Custom,
+        kind: crate::ArgKind::Undeclared,
     }];
     static NEW_TYPE_FIELD: &[FieldDescriptor] = &[FieldDescriptor {
         name: "x",
@@ -7409,6 +7489,7 @@ mod tests {
         size: 2,
         offset: 16,
         intent: FieldIntent::Custom,
+        kind: crate::ArgKind::Undeclared,
     }];
 
     #[test]
@@ -7509,6 +7590,7 @@ mod tests {
         size: 1,
         offset: 16,
         intent: FieldIntent::Custom,
+        kind: crate::ArgKind::Undeclared,
     }];
     static APPEND_NEW: &[FieldDescriptor] = &[
         FieldDescriptor {
@@ -7517,6 +7599,7 @@ mod tests {
             size: 1,
             offset: 16,
             intent: FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "b",
@@ -7524,6 +7607,7 @@ mod tests {
             size: 1,
             offset: 17,
             intent: FieldIntent::Custom,
+            kind: crate::ArgKind::Undeclared,
         },
     ];
 
@@ -7579,6 +7663,7 @@ mod tests {
         size: 1,
         offset: 16,
         intent: FieldIntent::Custom,
+        kind: crate::ArgKind::Undeclared,
     }];
     static FP_BALANCE: &[FieldDescriptor] = &[FieldDescriptor {
         name: "x",
@@ -7586,6 +7671,7 @@ mod tests {
         size: 1,
         offset: 16,
         intent: FieldIntent::Balance,
+        kind: crate::ArgKind::Undeclared,
     }];
 
     #[test]
@@ -7622,6 +7708,7 @@ mod tests {
         size: 32,
         offset: 16,
         intent: FieldIntent::Authority,
+        kind: crate::ArgKind::Undeclared,
     }];
 
     #[test]
@@ -7685,6 +7772,7 @@ mod tests {
         size: 32,
         offset: 16,
         intent: FieldIntent::PDASeed,
+        kind: crate::ArgKind::Undeclared,
     }];
 
     #[test]
@@ -7730,6 +7818,7 @@ mod tests {
             size: 32,
             offset: 16,
             intent: FieldIntent::Authority,
+            kind: crate::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "auth2",
@@ -7737,6 +7826,7 @@ mod tests {
             size: 32,
             offset: 48,
             intent: FieldIntent::Owner,
+            kind: crate::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "auth3",
@@ -7744,6 +7834,7 @@ mod tests {
             size: 32,
             offset: 80,
             intent: FieldIntent::Delegate,
+            kind: crate::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "bal1",
@@ -7751,6 +7842,7 @@ mod tests {
             size: 8,
             offset: 112,
             intent: FieldIntent::Balance,
+            kind: crate::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "bal2",
@@ -7758,6 +7850,7 @@ mod tests {
             size: 8,
             offset: 120,
             intent: FieldIntent::Supply,
+            kind: crate::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "bal3",
@@ -7765,6 +7858,7 @@ mod tests {
             size: 8,
             offset: 128,
             intent: FieldIntent::Balance,
+            kind: crate::ArgKind::Undeclared,
         },
     ];
 

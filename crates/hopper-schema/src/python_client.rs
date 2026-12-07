@@ -212,7 +212,7 @@ fn fmt_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest) -> fmt::Resul
     for fd in layout.fields {
         write!(f, "    ")?;
         write_snake(f, fd.name)?;
-        writeln!(f, ": {}", py_type(fd.canonical_type))?;
+        writeln!(f, ": {}", py_type(fd.value_type()))?;
     }
 
     writeln!(f)?;
@@ -249,7 +249,7 @@ fn fmt_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest) -> fmt::Resul
         writeln!(
             f,
             " = {}",
-            read_expr(fd.canonical_type, fd.size, fd.offset as usize)
+            read_expr(fd.value_type(), fd.size, fd.offset as usize)
         )?;
     }
 
@@ -271,12 +271,12 @@ fn fmt_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest) -> fmt::Resul
         writeln!(f, "    @classmethod")?;
         write!(f, "    def read_")?;
         write_snake(f, fd.name)?;
-        writeln!(f, "(cls, buf: bytes) -> {}:", py_type(fd.canonical_type))?;
+        writeln!(f, "(cls, buf: bytes) -> {}:", py_type(fd.value_type()))?;
         writeln!(f, "        \"\"\"Partial read of `{}` (size={}, offset={}). Does not verify account identity; call decode() for full verification.\"\"\"", fd.name, fd.size, fd.offset)?;
         writeln!(
             f,
             "        return {}",
-            read_expr(fd.canonical_type, fd.size, fd.offset as usize)
+            read_expr(fd.value_type(), fd.size, fd.offset as usize)
         )?;
     }
 
@@ -786,7 +786,7 @@ fn fmt_event(f: &mut fmt::Formatter<'_>, e: &EventDescriptor) -> fmt::Result {
     for fd in e.fields {
         write!(f, "    ")?;
         write_snake(f, fd.name)?;
-        writeln!(f, ": {}", py_type(fd.canonical_type))?;
+        writeln!(f, ": {}", py_type(fd.value_type()))?;
     }
 
     writeln!(f)?;
@@ -805,7 +805,7 @@ fn fmt_event(f: &mut fmt::Formatter<'_>, e: &EventDescriptor) -> fmt::Result {
         let offset = fd.offset as usize + 1;
         write!(f, "        ")?;
         write_snake(f, fd.name)?;
-        writeln!(f, " = {}", read_expr(fd.canonical_type, fd.size, offset))?;
+        writeln!(f, " = {}", read_expr(fd.value_type(), fd.size, offset))?;
     }
     write!(f, "        return cls(")?;
     for (i, fd) in e.fields.iter().enumerate() {
@@ -1004,6 +1004,7 @@ mod tests {
             size: 8,
             offset: 1,
             intent: FieldIntent::Balance,
+            kind: crate::ArgKind::Undeclared,
         }];
         static EVENTS: [EventDescriptor; 1] = [EventDescriptor {
             name: "deposited",
@@ -1035,6 +1036,7 @@ mod tests {
                 size: 32,
                 offset: 16,
                 intent: FieldIntent::Authority,
+                kind: crate::ArgKind::Undeclared,
             },
             FieldDescriptor {
                 name: "balance",
@@ -1042,6 +1044,7 @@ mod tests {
                 size: 8,
                 offset: 48,
                 intent: FieldIntent::Balance,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
         LayoutManifest {
@@ -1063,6 +1066,7 @@ mod tests {
             size: 8,
             offset: 1,
             intent: FieldIntent::Balance,
+            kind: crate::ArgKind::Undeclared,
         }];
         static LAYOUTS: [LayoutManifest; 1] = [LayoutManifest {
             name: "compact_vault",

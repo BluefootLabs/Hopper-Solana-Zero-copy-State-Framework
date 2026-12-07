@@ -30,6 +30,7 @@ static VAULT_V1_FIELDS: &[FieldDescriptor] = &[
         size: 32,
         offset: 16,
         intent: FieldIntent::Custom,
+        kind: hopper_schema::ArgKind::Undeclared,
     },
     FieldDescriptor {
         name: "balance",
@@ -37,6 +38,7 @@ static VAULT_V1_FIELDS: &[FieldDescriptor] = &[
         size: 8,
         offset: 48,
         intent: FieldIntent::Custom,
+        kind: hopper_schema::ArgKind::Undeclared,
     },
     FieldDescriptor {
         name: "bump",
@@ -44,6 +46,7 @@ static VAULT_V1_FIELDS: &[FieldDescriptor] = &[
         size: 1,
         offset: 56,
         intent: FieldIntent::Custom,
+        kind: hopper_schema::ArgKind::Undeclared,
     },
 ];
 
@@ -54,6 +57,7 @@ static VAULT_V2_FIELDS: &[FieldDescriptor] = &[
         size: 32,
         offset: 16,
         intent: FieldIntent::Custom,
+        kind: hopper_schema::ArgKind::Undeclared,
     },
     FieldDescriptor {
         name: "balance",
@@ -61,6 +65,7 @@ static VAULT_V2_FIELDS: &[FieldDescriptor] = &[
         size: 8,
         offset: 48,
         intent: FieldIntent::Custom,
+        kind: hopper_schema::ArgKind::Undeclared,
     },
     FieldDescriptor {
         name: "bump",
@@ -68,6 +73,7 @@ static VAULT_V2_FIELDS: &[FieldDescriptor] = &[
         size: 1,
         offset: 56,
         intent: FieldIntent::Custom,
+        kind: hopper_schema::ArgKind::Undeclared,
     },
     FieldDescriptor {
         name: "fee_bps",
@@ -75,6 +81,7 @@ static VAULT_V2_FIELDS: &[FieldDescriptor] = &[
         size: 2,
         offset: 57,
         intent: FieldIntent::Custom,
+        kind: hopper_schema::ArgKind::Undeclared,
     },
 ];
 
@@ -85,6 +92,7 @@ static VAULT_V2_CHANGED_FIELDS: &[FieldDescriptor] = &[
         size: 32,
         offset: 16,
         intent: FieldIntent::Custom,
+        kind: hopper_schema::ArgKind::Undeclared,
     },
     FieldDescriptor {
         name: "balance",
@@ -92,6 +100,7 @@ static VAULT_V2_CHANGED_FIELDS: &[FieldDescriptor] = &[
         size: 16,
         offset: 48,
         intent: FieldIntent::Custom,
+        kind: hopper_schema::ArgKind::Undeclared,
     },
     FieldDescriptor {
         name: "bump",
@@ -99,6 +108,7 @@ static VAULT_V2_CHANGED_FIELDS: &[FieldDescriptor] = &[
         size: 1,
         offset: 64,
         intent: FieldIntent::Custom,
+        kind: hopper_schema::ArgKind::Undeclared,
     },
 ];
 
@@ -189,6 +199,7 @@ fn layout_fingerprint_different_for_different_field_order() {
             size: 8,
             offset: 16,
             intent: FieldIntent::Custom,
+            kind: hopper_schema::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "beta",
@@ -196,6 +207,7 @@ fn layout_fingerprint_different_for_different_field_order() {
             size: 4,
             offset: 24,
             intent: FieldIntent::Custom,
+            kind: hopper_schema::ArgKind::Undeclared,
         },
     ];
     let fields_ba: &[FieldDescriptor] = &[
@@ -205,6 +217,7 @@ fn layout_fingerprint_different_for_different_field_order() {
             size: 4,
             offset: 16,
             intent: FieldIntent::Custom,
+            kind: hopper_schema::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "alpha",
@@ -212,6 +225,7 @@ fn layout_fingerprint_different_for_different_field_order() {
             size: 8,
             offset: 20,
             intent: FieldIntent::Custom,
+            kind: hopper_schema::ArgKind::Undeclared,
         },
     ];
 
@@ -240,6 +254,7 @@ fn layout_fingerprint_append_only_detection() {
             size: 8,
             offset: 16,
             intent: FieldIntent::Custom,
+            kind: hopper_schema::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "b",
@@ -247,6 +262,7 @@ fn layout_fingerprint_append_only_detection() {
             size: 4,
             offset: 24,
             intent: FieldIntent::Custom,
+            kind: hopper_schema::ArgKind::Undeclared,
         },
     ];
     let v2_fields: &[FieldDescriptor] = &[
@@ -256,6 +272,7 @@ fn layout_fingerprint_append_only_detection() {
             size: 8,
             offset: 16,
             intent: FieldIntent::Custom,
+            kind: hopper_schema::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "b",
@@ -263,6 +280,7 @@ fn layout_fingerprint_append_only_detection() {
             size: 4,
             offset: 24,
             intent: FieldIntent::Custom,
+            kind: hopper_schema::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "c",
@@ -270,6 +288,7 @@ fn layout_fingerprint_append_only_detection() {
             size: 2,
             offset: 28,
             intent: FieldIntent::Custom,
+            kind: hopper_schema::ArgKind::Undeclared,
         },
     ];
 
@@ -291,6 +310,7 @@ fn layout_fingerprint_removal_breaks_append_safety() {
             size: 8,
             offset: 16,
             intent: FieldIntent::Custom,
+            kind: hopper_schema::ArgKind::Undeclared,
         },
         FieldDescriptor {
             name: "b",
@@ -298,6 +318,7 @@ fn layout_fingerprint_removal_breaks_append_safety() {
             size: 4,
             offset: 24,
             intent: FieldIntent::Custom,
+            kind: hopper_schema::ArgKind::Undeclared,
         },
     ];
     let v2_fields: &[FieldDescriptor] = &[FieldDescriptor {
@@ -306,6 +327,7 @@ fn layout_fingerprint_removal_breaks_append_safety() {
         size: 8,
         offset: 16,
         intent: FieldIntent::Custom,
+        kind: hopper_schema::ArgKind::Undeclared,
     }];
 
     let v1 = make_manifest("Layout", 1, 1, [1; 8], 28, leak_fields(v1_fields));

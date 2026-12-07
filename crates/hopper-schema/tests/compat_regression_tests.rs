@@ -30,6 +30,7 @@ const FIELD_A: FieldDescriptor = FieldDescriptor {
     size: 8,
     offset: 16,
     intent: FieldIntent::Custom,
+    kind: hopper_schema::ArgKind::Undeclared,
 };
 
 const FIELD_B: FieldDescriptor = FieldDescriptor {
@@ -38,6 +39,7 @@ const FIELD_B: FieldDescriptor = FieldDescriptor {
     size: 8,
     offset: 24,
     intent: FieldIntent::Custom,
+    kind: hopper_schema::ArgKind::Undeclared,
 };
 
 const FIELD_C: FieldDescriptor = FieldDescriptor {
@@ -46,6 +48,7 @@ const FIELD_C: FieldDescriptor = FieldDescriptor {
     size: 4,
     offset: 32,
     intent: FieldIntent::Custom,
+    kind: hopper_schema::ArgKind::Undeclared,
 };
 
 const FIELD_B_RENAMED: FieldDescriptor = FieldDescriptor {
@@ -54,6 +57,7 @@ const FIELD_B_RENAMED: FieldDescriptor = FieldDescriptor {
     size: 8,
     offset: 24,
     intent: FieldIntent::Custom,
+    kind: hopper_schema::ArgKind::Undeclared,
 };
 
 const FIELD_B_RESIZED: FieldDescriptor = FieldDescriptor {
@@ -62,6 +66,7 @@ const FIELD_B_RESIZED: FieldDescriptor = FieldDescriptor {
     size: 16,
     offset: 24,
     intent: FieldIntent::Custom,
+    kind: hopper_schema::ArgKind::Undeclared,
 };
 
 fn make_manifest(

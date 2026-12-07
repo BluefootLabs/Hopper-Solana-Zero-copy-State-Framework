@@ -1353,10 +1353,10 @@ fn write_ts_accounts(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, kit: bo
         for field in layout.fields.iter() {
             write!(f, "  ")?;
             write_camel(f, field.name)?;
-            let ty = if kit && canonical_wire_type(field.canonical_type) == "Pubkey" {
+            let ty = if kit && canonical_wire_type(field.value_type()) == "Pubkey" {
                 "Address"
             } else {
-                ts_type(field.canonical_type)
+                ts_type(field.value_type())
             };
             writeln!(f, ": {ty};")?;
         }
@@ -1471,7 +1471,7 @@ fn write_ts_accounts(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, kit: bo
             write!(f, "    ")?;
             write_camel(f, field.name)?;
             write!(f, ": ")?;
-            write_ts_decode_expr(f, field.canonical_type, offset, end, kit)?;
+            write_ts_decode_expr(f, field.value_type(), offset, end, kit)?;
             writeln!(f, ",")?;
         }
         writeln!(f, "  }};")?;
@@ -2315,7 +2315,7 @@ impl<'a> fmt::Display for TsEvents<'a> {
             for field in event.fields.iter() {
                 write!(f, "  ")?;
                 write_camel(f, field.name)?;
-                writeln!(f, ": {};", ts_type(field.canonical_type))?;
+                writeln!(f, ": {};", ts_type(field.value_type()))?;
             }
             writeln!(f, "}}")?;
             writeln!(f)?;
@@ -2368,7 +2368,7 @@ impl<'a> fmt::Display for TsEvents<'a> {
                 write!(f, "    ")?;
                 write_camel(f, field.name)?;
                 write!(f, ": ")?;
-                write_decode_expr(f, field.canonical_type, offset, end)?;
+                write_decode_expr(f, field.value_type(), offset, end)?;
                 writeln!(f, ",")?;
             }
             writeln!(f, "  }};")?;
@@ -3702,7 +3702,7 @@ impl<'a> fmt::Display for KtAccounts<'a> {
             for (i, field) in layout.fields.iter().enumerate() {
                 write!(f, "    val ")?;
                 write_kt_camel(f, field.name)?;
-                write!(f, ": {}", kt_type(field.canonical_type))?;
+                write!(f, ": {}", kt_type(field.value_type()))?;
                 if i + 1 < layout.fields.len() {
                     writeln!(f, ",")?;
                 } else {
@@ -3812,7 +3812,7 @@ impl<'a> fmt::Display for KtAccounts<'a> {
                 write!(f, "    val ")?;
                 write_kt_camel(f, field.name)?;
                 write!(f, " = ")?;
-                write_kt_decode_expr(f, field.canonical_type, offset, end)?;
+                write_kt_decode_expr(f, field.value_type(), offset, end)?;
                 writeln!(f)?;
             }
 
@@ -4446,7 +4446,7 @@ impl<'a> fmt::Display for KtEvents<'a> {
             for (i, field) in event.fields.iter().enumerate() {
                 write!(f, "    val ")?;
                 write_kt_camel(f, field.name)?;
-                write!(f, ": {}", kt_type(field.canonical_type))?;
+                write!(f, ": {}", kt_type(field.value_type()))?;
                 if i + 1 < event.fields.len() {
                     writeln!(f, ",")?;
                 } else {
@@ -4486,7 +4486,7 @@ impl<'a> fmt::Display for KtEvents<'a> {
                 write!(f, "    val ")?;
                 write_kt_camel(f, field.name)?;
                 write!(f, " = ")?;
-                write_kt_decode_expr(f, field.canonical_type, offset, end)?;
+                write_kt_decode_expr(f, field.value_type(), offset, end)?;
                 writeln!(f)?;
             }
 
@@ -4704,6 +4704,7 @@ mod tests {
                 size: 32,
                 offset: 16,
                 intent: FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
             },
             FieldDescriptor {
                 name: "amount",
@@ -4711,6 +4712,7 @@ mod tests {
                 size: 8,
                 offset: 48,
                 intent: FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
             },
             FieldDescriptor {
                 name: "is_active",
@@ -4718,6 +4720,7 @@ mod tests {
                 size: 1,
                 offset: 56,
                 intent: FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
 
@@ -4787,6 +4790,7 @@ mod tests {
                 size: 32,
                 offset: 0,
                 intent: FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
             },
             FieldDescriptor {
                 name: "amount",
@@ -4794,6 +4798,7 @@ mod tests {
                 size: 8,
                 offset: 32,
                 intent: FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
 
@@ -4827,6 +4832,7 @@ mod tests {
                 size: 32,
                 offset: 1,
                 intent: FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
             },
             FieldDescriptor {
                 name: "balance",
@@ -4834,6 +4840,7 @@ mod tests {
                 size: 8,
                 offset: 33,
                 intent: FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
             },
         ];
 

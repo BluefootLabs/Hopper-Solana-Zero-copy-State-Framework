@@ -2901,6 +2901,8 @@ struct OwnedField {
     size: u16,
     offset: u16,
     intent: FieldIntent,
+    /// What the field's type declares, from the row's `resolved` key.
+    kind: hopper_schema::ArgKind,
 }
 
 impl From<ParsedManifest> for OwnedManifest {
@@ -2922,6 +2924,7 @@ impl From<ParsedManifest> for OwnedManifest {
                     size: f.size,
                     offset: f.offset,
                     intent: FieldIntent::Custom,
+                    kind: hopper_schema::ArgKind::Undeclared,
                 })
                 .collect(),
         }
@@ -4134,6 +4137,24 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
         hopper_schema::ArgKind::from_resolved(&resolved)
             .ok_or_else(|| format!("unknown resolved argument type `{resolved}`"))
     }
+    /// What a field's type declares, from the `resolved` key of its row.
+    /// A field is one scalar or it is bytes, so the key names a scalar of
+    /// the field's size or the row contradicts itself.
+    fn field_kind(
+        field: &Map<String, Value>,
+        what: &str,
+    ) -> Result<hopper_schema::ArgKind, String> {
+        let kind = arg_kind(field)?;
+        let size = as_u16(number(field, &["size"], 0)?, "field size")?;
+        match kind {
+            hopper_schema::ArgKind::Undeclared => Ok(kind),
+            hopper_schema::ArgKind::Scalar(scalar) if scalar.size() == size => Ok(kind),
+            _ => Err(format!(
+                "{what} `{}` resolves to a type its size does not hold",
+                string(field, &["name"], "")?
+            )),
+        }
+    }
     /// Whether the row's size and encoding hold what it resolves to: a
     /// scalar of the argument's size, an optional one a byte longer, or a
     /// vector whose element is that wide.
@@ -4363,6 +4384,7 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
                 size: as_u16(number(field, &["size"], 0)?, "field size")?,
                 offset: as_u16(number(field, &["offset"], 0)?, "field offset")?,
                 intent: field_intent(&string(field, &["intent"], "custom")?)?,
+                kind: field_kind(field, "layout field")?,
             });
         }
         let field_count = usize::try_from(number(
@@ -4609,6 +4631,7 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
                 size: as_u16(number(field, &["size"], 0)?, "event field size")?,
                 offset: as_u16(number(field, &["offset"], 0)?, "event field offset")?,
                 intent: field_intent(&string(field, &["intent"], "custom")?)?,
+                kind: field_kind(field, "event field")?,
             });
         }
         events.push(OwnedEvent {
@@ -4910,6 +4933,7 @@ fn to_program_manifest(m: &OwnedProgramManifest) -> ProgramManifest {
                     size: f.size,
                     offset: f.offset,
                     intent: f.intent,
+                    kind: f.kind,
                 })
                 .collect();
             EventDescriptor {
@@ -6540,6 +6564,7 @@ fn to_manifest(m: &OwnedManifest) -> (LayoutManifest, Vec<FieldDescriptor>) {
             size: f.size,
             offset: f.offset,
             intent: f.intent,
+            kind: f.kind,
         })
         .collect();
 
@@ -6733,6 +6758,111 @@ mod loader_write_set_tests {
         );
     }
 
+    /// A layout field and an event field behind a type alias: the row
+    /// says what the alias resolves to, the loaded row reads as that, the
+    /// manifest written back says it again, and a client is typed by it.
+    #[test]
+    fn a_loaded_manifest_keeps_what_an_aliased_field_resolves_to() {
+        let json = r#"{
+          "name": "granary",
+          "version": "0.1.0",
+          "layouts": [
+            {
+              "name": "Granary",
+              "disc": 12,
+              "version": 1,
+              "layoutId": "275a00779d477939",
+              "totalSize": 30,
+              "fields": [
+                { "name": "stored", "type": "Bushels", "size": 8, "offset": 16, "intent": "custom", "resolved": "u64" },
+                { "name": "ticket", "type": "Ticket", "size": 6, "offset": 24, "intent": "custom" }
+              ]
+            }
+          ],
+          "instructions": [],
+          "events": [
+            {
+              "name": "Weighed",
+              "tag": 44,
+              "fields": [
+                { "name": "warden", "type": "Warden", "size": 32, "offset": 0, "intent": "custom", "resolved": "Address" }
+              ]
+            }
+          ]
+        }"#;
+        let manifest = load_program_manifest_from_json(json);
+
+        let stored = manifest.layouts[0].fields[0];
+        assert_eq!(stored.canonical_type, "Bushels");
+        assert_eq!(
+            stored.kind,
+            hopper_schema::ArgKind::Scalar(hopper_schema::Scalar::U64)
+        );
+        assert_eq!(stored.value_type(), "u64");
+        let ticket = manifest.layouts[0].fields[1];
+        assert_eq!(ticket.kind, hopper_schema::ArgKind::Undeclared);
+        assert_eq!(ticket.value_type(), "Ticket");
+        let warden = manifest.events[0].fields[0];
+        assert_eq!(warden.value_type(), "Address");
+
+        let rendered = format!(
+            "{}",
+            hopper_schema::codama::ManifestJsonWithIndexes(&manifest, &[], &[])
+        );
+        let again: serde_json::Value = serde_json::from_str(&rendered).expect("valid JSON");
+        let fields = &again["layouts"][0]["fields"];
+        assert_eq!(fields[0]["type"], "Bushels");
+        assert_eq!(fields[0]["resolved"], "u64");
+        assert!(fields[1].get("resolved").is_none());
+        assert_eq!(again["events"][0]["fields"][0]["resolved"], "Address");
+
+        let rust = format!("{}", hopper_schema::rust_client::RsClientGen(&manifest));
+        assert!(rust.contains("    pub stored: u64,"), "{rust}");
+        assert!(rust.contains("    pub ticket: [u8; 6],"));
+        assert!(rust.contains("    pub warden: Pubkey,"));
+    }
+
+    /// A field is one scalar or it is bytes. A row that resolves to a
+    /// scalar of another size, or to anything that is not one scalar, is
+    /// refused before any client is written from it.
+    #[test]
+    fn a_field_row_that_resolves_past_its_size_is_refused() {
+        let layout = |field: &str| {
+            format!(
+                r#"{{ "name": "granary", "version": "0.1.0", "instructions": [], "layouts": [
+                    {{ "name": "Granary", "disc": 12, "version": 1, "layoutId": "275a00779d477939",
+                       "totalSize": 24, "fields": [ {field} ] }}
+                ] }}"#
+            )
+        };
+        for field in [
+            r#"{ "name": "stored", "type": "Bushels", "size": 4, "offset": 16, "resolved": "u64" }"#,
+            r#"{ "name": "stored", "type": "Bushels", "size": 9, "offset": 16, "resolved": "Option<u64>" }"#,
+            r#"{ "name": "stored", "type": "Bushels", "size": 8, "offset": 16, "resolved": "BoundedVec<u8,6>" }"#,
+        ] {
+            let refused = parse_program_manifest_json(&layout(field))
+                .err()
+                .unwrap_or_else(|| panic!("accepted {field}"));
+            assert!(
+                refused.contains("layout field `stored` resolves to a type its size does not hold"),
+                "{refused}"
+            );
+        }
+
+        let event = r#"{ "name": "granary", "version": "0.1.0", "instructions": [], "events": [
+            { "name": "Weighed", "tag": 44, "fields": [
+                { "name": "load", "type": "Bushels", "size": 2, "offset": 0, "resolved": "u64" }
+            ] }
+        ] }"#;
+        let refused = parse_program_manifest_json(event)
+            .err()
+            .expect("the event field is refused");
+        assert!(
+            refused.contains("event field `load` resolves to a type its size does not hold"),
+            "{refused}"
+        );
+    }
+
     /// A codama-shaped manifest carrying every write-set field: strictWrites,
     /// writeRanges (with the derived `account` name codama also emits and the
     /// loader ignores), cuEstimate, mutationComplete, lamportAccounts, plus a
@@ -6862,6 +6992,7 @@ mod loader_write_set_tests {
                 size: 32,
                 offset: 0,
                 intent: FieldIntent::Authority,
+                kind: hopper_schema::ArgKind::Undeclared,
             },
             FieldDescriptor {
                 name: "opaque",
@@ -6869,6 +7000,7 @@ mod loader_write_set_tests {
                 size: 1,
                 offset: 32,
                 intent: FieldIntent::Custom,
+                kind: hopper_schema::ArgKind::Undeclared,
             },
         ];
         static EVENTS: &[EventDescriptor] = &[EventDescriptor {

@@ -294,13 +294,27 @@ client it got before.
 `hopper::program_manifest!` and its names, codes, and messages reach the
 manifest, the Anchor IDL projection, and the generated TypeScript client.
 
-Three manifest structs grew a field. Code that builds them with a struct
+Four manifest structs grew a field. Code that builds them with a struct
 literal adds the new one: `returns: None` on
 `hopper_schema::InstructionDescriptor`, `errors: &[]` on
-`hopper_schema::ProgramManifest` and `address: None` on
-`hopper_schema::AccountEntry`. A manifest with no returning handler, no
-listed error and no account at a fixed address renders the same JSON as
-before.
+`hopper_schema::ProgramManifest`, `address: None` on
+`hopper_schema::AccountEntry` and
+`kind: hopper_schema::ArgKind::Undeclared` on
+`hopper_schema::FieldDescriptor`. A manifest with no returning handler, no
+listed error, no account at a fixed address and no field behind an alias
+renders the same JSON as before.
+
+A field of an account or an event behind a type alias changes type in
+every client. With `type Bushels = WireU64`, a field `stored: Bushels` was
+eight bytes: a `Uint8Array`, a `ByteArray`, a `[u8; 8]`. It is the integer
+now, and an alias of `Address` is the client's address type where it has
+one. Code that
+read the bytes reads the value. The bytes on chain are the same, the
+layout id is the same and the release binding is the same. The manifest
+row gains `"resolved": "u64"` beside `"type": "Bushels"`. A field spelled
+`WireU64`, `Address` or `[u8; 32]` changes nothing. Code that reads a
+field's type reads `value_type()` in place of `canonical_type` to see
+through an alias.
 
 `hopper::sysvar::Rent::minimum_balance` and `CachedRent::exempt_min` give
 the same figures as before for the two thresholds clusters have stored,

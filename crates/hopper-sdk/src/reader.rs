@@ -234,6 +234,7 @@ mod tests {
                 size: 32,
                 offset: 16,
                 intent: FieldIntent::Authority,
+                kind: hopper_schema::ArgKind::Undeclared,
             },
             FieldDescriptor {
                 name: "balance",
@@ -241,6 +242,7 @@ mod tests {
                 size: 8,
                 offset: 48,
                 intent: FieldIntent::Balance,
+                kind: hopper_schema::ArgKind::Undeclared,
             },
             FieldDescriptor {
                 name: "bump",
@@ -248,6 +250,7 @@ mod tests {
                 size: 1,
                 offset: 56,
                 intent: FieldIntent::Bump,
+                kind: hopper_schema::ArgKind::Undeclared,
             },
         ];
         &F

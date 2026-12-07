@@ -3464,7 +3464,7 @@
   {
    "id": "crates/hopper-macros-proc/src/event.rs::as_bytes#1",
    "file": "crates/hopper-macros-proc/src/event.rs",
-   "line": 236,
+   "line": 245,
    "kind": "block",
    "function": "as_bytes",
    "type": null,
@@ -3598,7 +3598,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::expand#1",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 987,
+   "line": 996,
    "kind": "impl",
    "function": "expand",
    "type": null,
@@ -3615,7 +3615,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::expand#2",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 991,
+   "line": 1000,
    "kind": "impl",
    "function": "expand",
    "type": null,
@@ -3632,7 +3632,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::expand#3",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 1001,
+   "line": 1010,
    "kind": "impl",
    "function": "expand",
    "type": null,
@@ -3649,7 +3649,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::expand_compact#1",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 1797,
+   "line": 1815,
    "kind": "impl",
    "function": "expand_compact",
    "type": null,
@@ -3666,7 +3666,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::expand_compact#2",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 1801,
+   "line": 1819,
    "kind": "impl",
    "function": "expand_compact",
    "type": null,
@@ -3683,7 +3683,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::expand_compact#3",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 1811,
+   "line": 1829,
    "kind": "impl",
    "function": "expand_compact",
    "type": null,
@@ -3700,7 +3700,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::declared_seeds#1",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 2169,
+   "line": 2187,
    "kind": "impl",
    "function": "declared_seeds",
    "type": null,
@@ -3717,7 +3717,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::declared_seeds#2",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 2171,
+   "line": 2189,
    "kind": "impl",
    "function": "declared_seeds",
    "type": null,
@@ -3734,7 +3734,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::declared_seeds#3",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 2173,
+   "line": 2191,
    "kind": "impl",
    "function": "declared_seeds",
    "type": null,
@@ -3751,7 +3751,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::declared_seeds#4",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 2181,
+   "line": 2199,
    "kind": "impl",
    "function": "declared_seeds",
    "type": null,
@@ -3819,7 +3819,7 @@
   {
    "id": "crates/hopper-macros/src/lib.rs::load_unchecked#1",
    "file": "crates/hopper-macros/src/lib.rs",
-   "line": 438,
+   "line": 446,
    "kind": "fn",
    "function": "load_unchecked",
    "type": null,
@@ -3838,7 +3838,7 @@
   {
    "id": "crates/hopper-macros/src/lib.rs::load_unverified#1",
    "file": "crates/hopper-macros/src/lib.rs",
-   "line": 527,
+   "line": 535,
    "kind": "block",
    "function": "load_unverified",
    "type": null,
@@ -3857,7 +3857,7 @@
   {
    "id": "crates/hopper-macros/src/lib.rs::hopper_init!#1",
    "file": "crates/hopper-macros/src/lib.rs",
-   "line": 910,
+   "line": 918,
    "kind": "block",
    "function": "hopper_init!",
    "type": null,
@@ -3876,7 +3876,7 @@
   {
    "id": "crates/hopper-macros/src/lib.rs::hopper_interface!#1",
    "file": "crates/hopper-macros/src/lib.rs",
-   "line": 1623,
+   "line": 1639,
    "kind": "impl",
    "function": "hopper_interface!",
    "type": null,
@@ -3893,7 +3893,7 @@
   {
    "id": "crates/hopper-macros/src/lib.rs::hopper_interface!#2",
    "file": "crates/hopper-macros/src/lib.rs",
-   "line": 1626,
+   "line": 1642,
    "kind": "impl",
    "function": "hopper_interface!",
    "type": null,
@@ -3910,7 +3910,7 @@
   {
    "id": "crates/hopper-macros/src/lib.rs::hopper_interface!#3",
    "file": "crates/hopper-macros/src/lib.rs",
-   "line": 1639,
+   "line": 1655,
    "kind": "impl",
    "function": "hopper_interface!",
    "type": null,
@@ -3927,7 +3927,7 @@
   {
    "id": "crates/hopper-macros/src/lib.rs::load_unverified#2",
    "file": "crates/hopper-macros/src/lib.rs",
-   "line": 1852,
+   "line": 1876,
    "kind": "block",
    "function": "load_unverified",
    "type": null,
