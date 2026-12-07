@@ -420,7 +420,8 @@ fn every_client_gets_a_spelling_its_language_compiles() {
     );
     has(
         &c,
-        "    HopperPubkey default_;\n    HopperPubkey new_;\n    HopperPubkey package;\n",
+        "    HopperPubkey default_;\n    HopperPubkey new_;\n    const HopperPubkey *package; /* NULL \
+         leaves it out */\n",
     );
     has(&c, "    HopperTaggedKeys case_[2];\n");
     has(&c, "        out[at].pubkey = accounts->case_[i].object;\n");
@@ -459,7 +460,8 @@ fn every_client_gets_a_spelling_its_language_compiles() {
     has(&kotlin, "    val `class`: UByte,\n");
     has(
         &kotlin,
-        "    val `object`: PublicKey,\n    val `package`: PublicKey\n",
+        "    val `object`: PublicKey,\n    /** `null` leaves it out: the program's own address takes \
+         its place. */\n    val `package`: PublicKey? = null\n",
     );
     has(
         &kotlin,

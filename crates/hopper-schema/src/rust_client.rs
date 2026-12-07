@@ -774,12 +774,14 @@ fn write_variant_enum(
 }
 
 /// The field that names the variant an account is passed as, written after
-/// the account's own. Nothing when no variant is asked for.
+/// the account's own. Nothing when no variant is asked for. The variant of
+/// an `optional` account is read only when the account is passed.
 fn write_variant_field(
     f: &mut fmt::Formatter<'_>,
     name: &str,
     parts: [&'static str; 3],
     asked: &[crate::ChoiceVariant],
+    optional: bool,
 ) -> fmt::Result {
     if asked.is_empty() {
         return Ok(());
@@ -789,29 +791,28 @@ fn write_variant_field(
         f,
         "    /// Which variant `{field}` is passed as. One that signs makes it a signer."
     )?;
+    if optional {
+        writeln!(f, "    /// Not read when `{field}` is left out.")?;
+    }
     writeln!(f, "    pub {field}_as: {},", variant_enum_name(parts))
 }
 
 /// An account's signer flag as the builder writes it: the flag its row
 /// carries, or a test of the variant the caller named. `owner` is what
-/// holds the field. An `optional` account left out is the program's
-/// address, and signs nothing.
+/// holds the field. An account that is left out never gets here: the
+/// builder writes the program's address for it, which signs nothing.
 fn signs_expr(
     owner: &str,
     name: &str,
     signer: bool,
     parts: [&'static str; 3],
     asked: &[crate::ChoiceVariant],
-    optional: bool,
 ) -> String {
     if asked.is_empty() {
         return String::from(if signer { "true" } else { "false" });
     }
     let ty = variant_enum_name(parts);
     let mut out = String::new();
-    if optional {
-        out.push_str(&format!("{owner}.{} != *program_id && ", member(name)));
-    }
     out.push_str(&format!("matches!({owner}.{}_as, ", snake_case(name)));
     for (i, variant) in asked.iter().filter(|variant| variant.signer).enumerate() {
         if i > 0 {
@@ -970,6 +971,7 @@ fn write_instruction_builder(
                 account.name,
                 crate::clientgen::group_variant_name_parts(prog, ix, group, account),
                 crate::clientgen::group_asked_variants(group, account),
+                false,
             )?;
         }
         writeln!(f, "}}")?;
@@ -1000,17 +1002,37 @@ fn write_instruction_builder(
     writeln!(f, "#[derive(Clone, Debug)]")?;
     writeln!(f, "pub struct {}Accounts {{", pascal)?;
     for acc in ix.accounts.iter() {
+        let optional = crate::clientgen::account_is_optional(prog, ix, acc);
         // A derived account and one at a fixed address are placed by the
-        // builder, not supplied by the caller.
+        // builder, not supplied by the caller. Whether one that may be
+        // left out is passed is still the caller's to say.
         if crate::clientgen::account_is_placed(prog, ix, acc) {
+            if optional {
+                writeln!(
+                    f,
+                    "    /// Whether `{}` is passed. The builder finds its address. `false` leaves it",
+                    acc.name
+                )?;
+                writeln!(f, "    /// out: the program's own address takes its place.")?;
+                writeln!(f, "    pub {}: bool,", member(acc.name))?;
+            }
             continue;
         }
-        writeln!(f, "    pub {}: Pubkey,", member(acc.name))?;
+        if optional {
+            writeln!(
+                f,
+                "    /// `None` leaves it out: the program's own address takes its place."
+            )?;
+            writeln!(f, "    pub {}: Option<Pubkey>,", member(acc.name))?;
+        } else {
+            writeln!(f, "    pub {}: Pubkey,", member(acc.name))?;
+        }
         write_variant_field(
             f,
             acc.name,
             crate::clientgen::account_variant_name_parts(ix, acc),
             crate::clientgen::account_asked_variants(prog, ix, acc),
+            optional,
         )?;
     }
     for group in groups {
@@ -1048,10 +1070,10 @@ fn write_instruction_builder(
     // not read `accounts`, and says so, or the client warns where it is
     // compiled.
     let reads_accounts = !groups.is_empty()
-        || ix
-            .accounts
-            .iter()
-            .any(|acc| !crate::clientgen::account_is_placed(prog, ix, acc));
+        || ix.accounts.iter().any(|acc| {
+            !crate::clientgen::account_is_placed(prog, ix, acc)
+                || crate::clientgen::account_is_optional(prog, ix, acc)
+        });
     writeln!(
         f,
         "    {}accounts: &{}Accounts,",
@@ -1163,8 +1185,18 @@ fn write_instruction_builder(
                     let refs_pda = ix.accounts.iter().zip(&placed).find(|(a, _)| {
                         a.name == name && crate::clientgen::account_is_placed(prog, ix, a)
                     });
+                    // An account that is left out is the program's address
+                    // on the wire, and that is the seed the program reads.
+                    let left_out = ix.accounts.iter().any(|a| {
+                        a.name == name && crate::clientgen::account_is_optional(prog, ix, a)
+                    });
                     match refs_pda {
                         Some((_, local)) => write!(f, "{local}.as_ref()")?,
+                        None if left_out => write!(
+                            f,
+                            "accounts.{}.as_ref().unwrap_or(program_id).as_ref()",
+                            member(name)
+                        )?,
                         None => write!(f, "accounts.{}.as_ref()", member(name))?,
                     }
                 }
@@ -1203,11 +1235,11 @@ fn write_instruction_builder(
             acc.signer,
             crate::clientgen::account_variant_name_parts(ix, acc),
             crate::clientgen::account_asked_variants(prog, ix, acc),
-            crate::clientgen::account_is_optional(prog, ix, acc),
         );
         // A derived account and one at a fixed address use the builder's
         // local; provided accounts come from the `accounts` struct.
-        let pubkey_expr = if crate::clientgen::account_is_placed(prog, ix, acc) {
+        let placed_here = crate::clientgen::account_is_placed(prog, ix, acc);
+        let pubkey_expr = if placed_here {
             local.clone()
         } else {
             format!("accounts.{}", member(acc.name))
@@ -1217,16 +1249,41 @@ fn write_instruction_builder(
         // lamport dimension); when complete, an account with neither a
         // data range nor lamport permission is provably untouched and is
         // demoted to read-only. Never promotes.
+        let meta = if ix.effective_writable(idx, acc.writable) {
+            "new"
+        } else {
+            "new_readonly"
+        };
+        // An account that is left out is the program's own address, which
+        // signs nothing and is not written.
+        if crate::clientgen::account_is_optional(prog, ix, acc) {
+            let field = member(acc.name);
+            if placed_here {
+                writeln!(f, "        if accounts.{field} {{")?;
+                writeln!(f, "            AccountMeta::{meta}({local}, {signer_bool})")?;
+                writeln!(f, "        }} else {{")?;
+                writeln!(
+                    f,
+                    "            AccountMeta::new_readonly(*program_id, false)"
+                )?;
+                writeln!(f, "        }},")?;
+            } else {
+                writeln!(f, "        match accounts.{field} {{")?;
+                writeln!(
+                    f,
+                    "            Some(key) => AccountMeta::{meta}(key, {signer_bool}),"
+                )?;
+                writeln!(
+                    f,
+                    "            None => AccountMeta::new_readonly(*program_id, false),"
+                )?;
+                writeln!(f, "        }},")?;
+            }
+            continue;
+        }
         writeln!(
             f,
-            "        AccountMeta::{}({}, {}),",
-            if ix.effective_writable(idx, acc.writable) {
-                "new"
-            } else {
-                "new_readonly"
-            },
-            pubkey_expr,
-            signer_bool
+            "        AccountMeta::{meta}({pubkey_expr}, {signer_bool}),"
         )?;
     }
     writeln!(f, "    ];")?;
@@ -1283,7 +1340,6 @@ fn write_instruction_builder(
                     account.signer,
                     crate::clientgen::group_variant_name_parts(prog, ix, group, account),
                     crate::clientgen::group_asked_variants(group, account),
-                    false,
                 )
             )?;
         }
@@ -2801,6 +2857,50 @@ mod tests {
         assert!(!out.contains("CU_ESTIMATE"));
         assert!(!out.contains("with_budget"));
         assert!(!out.contains("COMPUTE_BUDGET_PROGRAM_ID"));
+    }
+
+    fn optional_manifest() -> ProgramManifest {
+        let mut manifest = test_manifest();
+        manifest.instructions = &crate::clientgen::OPTIONAL_INSTRUCTIONS;
+        manifest.contexts = &crate::clientgen::OPTIONAL_CONTEXTS;
+        manifest
+    }
+
+    /// An account a call may leave out is an `Option`, or a flag when the
+    /// builder finds its address. Left out, it is the program's address,
+    /// which signs nothing and is not written.
+    #[test]
+    fn an_account_may_be_left_out() {
+        let out = RsClientGen(&optional_manifest()).to_string();
+        assert!(
+            out.contains(
+                "pub struct MoorAccounts {\n    pub master: Pubkey,\n    /// `None` leaves it out: the program's own address takes its place.\n    pub pilot: Option<Pubkey>,\n    /// Which variant `pilot` is passed as. One that signs makes it a signer.\n    /// Not read when `pilot` is left out.\n    pub pilot_as: MoorPilotVariant,\n"
+            ),
+            "{out}"
+        );
+        assert!(out.contains("    pub almanac: bool,\n}\n"), "{out}");
+        // The berth is derived from the pilot, or from the program when
+        // there is none.
+        assert!(
+            out.contains(
+                "&[&b\"berth\"[..], accounts.pilot.as_ref().unwrap_or(program_id).as_ref()],"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "        match accounts.pilot {\n            Some(key) => AccountMeta::new_readonly(key, matches!(accounts.pilot_as, MoorPilotVariant::Harbour)),\n            None => AccountMeta::new_readonly(*program_id, false),\n        },\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "        if accounts.almanac {\n            AccountMeta::new_readonly(almanac, false)\n        } else {\n            AccountMeta::new_readonly(*program_id, false)\n        },\n"
+            ),
+            "{out}"
+        );
+        // The address is no longer what says an account was left out.
+        assert!(!out.contains("!= *program_id"), "{out}");
     }
 
     fn group_manifest() -> ProgramManifest {

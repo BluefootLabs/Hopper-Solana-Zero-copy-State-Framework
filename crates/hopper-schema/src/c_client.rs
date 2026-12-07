@@ -339,29 +339,19 @@ fn write_variant_member(
 /// row carries, or a test of the variant the caller named. `owner` is how
 /// the function reaches the struct that holds the account, such as
 /// `accounts->`, and `name` is the account as the program names it. An
-/// `optional` account left out is the program's address, and signs nothing.
+/// account that is left out never gets here: the function writes the
+/// program's address for it, which signs nothing.
 fn signs_expr(
     owner: &str,
     name: &str,
     signer: bool,
     parts: [&'static str; 3],
     asked: &[crate::ChoiceVariant],
-    optional: bool,
 ) -> String {
     if asked.is_empty() {
         return String::from(c_bool(signer));
     }
-    let several = asked.iter().filter(|variant| variant.signer).count() > 1;
     let mut out = String::new();
-    if optional {
-        out.push_str(&format!(
-            "memcmp({owner}{}.bytes, program_id->bytes, 32) != 0 && ",
-            member(name)
-        ));
-        if several {
-            out.push('(');
-        }
-    }
     for (i, variant) in asked.iter().filter(|variant| variant.signer).enumerate() {
         if i > 0 {
             out.push_str(" || ");
@@ -371,9 +361,6 @@ fn signs_expr(
         out.push_str(&snake_case(name));
         out.push_str("_as == ");
         out.push_str(&variant_constant(parts, variant.name));
-    }
-    if optional && several {
-        out.push(')');
     }
     out
 }
@@ -622,16 +609,18 @@ fn write_instruction(
     // writes it.
     let is_program =
         |account: &crate::AccountEntry| crate::clientgen::account_is_program(prog, ix, account);
-    // A choice that may be left out is the program's address when it is,
-    // and the function reads the id to see that it signs nothing.
-    let left_out_choice = |account: &crate::AccountEntry| {
-        crate::clientgen::account_is_optional(prog, ix, account)
-            && !crate::clientgen::account_asked_variants(prog, ix, account).is_empty()
-    };
+    // An account that may be left out is the program's address when it
+    // is, and the function is handed the id to write there.
+    let may_be_left_out =
+        |account: &crate::AccountEntry| crate::clientgen::account_is_optional(prog, ix, account);
+    // The function writes an address the program fixes, so whether such an
+    // account is passed is all the caller says.
+    let is_fixed =
+        |account: &crate::AccountEntry| crate::clientgen::account_fixed_address(account).is_some();
     let program_param = if ix
         .accounts
         .iter()
-        .any(|account| is_program(account) || left_out_choice(account))
+        .any(|account| is_program(account) || may_be_left_out(account))
     {
         "const HopperPubkey *program_id, "
     } else {
@@ -647,12 +636,13 @@ fn write_instruction(
     for account in ix
         .accounts
         .iter()
-        .filter(|account| left_out_choice(account))
+        .filter(|account| may_be_left_out(account))
     {
         writeln!(
             f,
-            "/* `{}` may be left out: pass the program id for it. The metas function takes that id */",
-            account.name
+            "/* `{}` may be left out: {} leaves it out, and the metas function writes the program id it is handed */",
+            account.name,
+            if is_fixed(account) { "false" } else { "NULL" }
         )?;
     }
     // An account at an address the program fixes is a constant of the
@@ -684,9 +674,10 @@ fn write_instruction(
     // reads, and its metas function a plain pointer. One whose accounts
     // are all at fixed addresses asks for none either, and gets the member.
     let bare = ix.accounts.is_empty() && groups.is_empty();
-    let asks = ix.accounts.iter().any(|account| {
-        crate::clientgen::account_fixed_address(account).is_none() && !is_program(account)
-    });
+    let asks = ix
+        .accounts
+        .iter()
+        .any(|account| (!is_fixed(account) && !is_program(account)) || may_be_left_out(account));
     // The variants of each choice the caller names.
     for account in ix.accounts.iter() {
         write_variant_enum(
@@ -697,10 +688,26 @@ fn write_instruction(
     }
     writeln!(f, "typedef struct {{")?;
     for account in ix.accounts.iter() {
-        if crate::clientgen::account_fixed_address(account).is_some() || is_program(account) {
+        if may_be_left_out(account) && is_fixed(account) {
+            writeln!(
+                f,
+                "    bool {}; /* whether it is passed */",
+                member(account.name)
+            )?;
             continue;
         }
-        writeln!(f, "    HopperPubkey {};", member(account.name))?;
+        if is_fixed(account) || is_program(account) {
+            continue;
+        }
+        if may_be_left_out(account) {
+            writeln!(
+                f,
+                "    const HopperPubkey *{}; /* NULL leaves it out */",
+                member(account.name)
+            )?;
+        } else {
+            writeln!(f, "    HopperPubkey {};", member(account.name))?;
+        }
         write_variant_member(
             f,
             account.name,
@@ -772,7 +779,45 @@ fn write_instruction(
         }
     }
     for (i, account) in ix.accounts.iter().enumerate() {
-        if crate::clientgen::account_fixed_address(account).is_some() {
+        let signs = signs_expr(
+            "accounts->",
+            account.name,
+            account.signer,
+            crate::clientgen::account_variant_name_parts(ix, account),
+            crate::clientgen::account_asked_variants(prog, ix, account),
+        );
+        // An account that is left out is the program's own address, which
+        // signs nothing and is not written.
+        if may_be_left_out(account) {
+            let field = member(account.name);
+            if is_fixed(account) {
+                writeln!(f, "    if (accounts->{field}) {{")?;
+                writeln!(
+                    f,
+                    "        out[{}].pubkey = HOPPER_{}_{}_ADDRESS;",
+                    i,
+                    upper,
+                    upper_snake_case(account.name)
+                )?;
+            } else {
+                writeln!(f, "    if (accounts->{field} != NULL) {{")?;
+                writeln!(f, "        out[{i}].pubkey = *accounts->{field};")?;
+            }
+            writeln!(f, "        out[{i}].is_signer = {signs};")?;
+            writeln!(
+                f,
+                "        out[{i}].is_writable = {};",
+                c_bool(account.writable)
+            )?;
+            writeln!(f, "    }} else {{")?;
+            writeln!(f, "        out[{i}].pubkey = *program_id;")?;
+            writeln!(f, "        out[{i}].is_signer = false;")?;
+            writeln!(f, "        out[{i}].is_writable = false;")?;
+            writeln!(f, "    }}")?;
+            writeln!(f, "    out[{}].layout = \"{}\";", i, account.layout_ref)?;
+            continue;
+        }
+        if is_fixed(account) {
             writeln!(
                 f,
                 "    out[{}].pubkey = HOPPER_{}_{}_ADDRESS;",
@@ -790,19 +835,7 @@ fn write_instruction(
                 member(account.name)
             )?;
         }
-        writeln!(
-            f,
-            "    out[{}].is_signer = {};",
-            i,
-            signs_expr(
-                "accounts->",
-                account.name,
-                account.signer,
-                crate::clientgen::account_variant_name_parts(ix, account),
-                crate::clientgen::account_asked_variants(prog, ix, account),
-                crate::clientgen::account_is_optional(prog, ix, account),
-            )
-        )?;
+        writeln!(f, "    out[{}].is_signer = {};", i, signs)?;
         writeln!(
             f,
             "    out[{}].is_writable = {};",
@@ -849,7 +882,6 @@ fn write_instruction(
                         account.signer,
                         crate::clientgen::group_variant_name_parts(prog, ix, group, account),
                         crate::clientgen::group_asked_variants(group, account),
-                        false,
                     )
                 )?;
                 writeln!(
@@ -1409,6 +1441,47 @@ mod tests {
     use super::*;
     use crate::{AccountEntry, ArgDescriptor, FieldIntent};
     use alloc::string::ToString;
+
+    /// An account a call may leave out is a pointer, NULL when it is, or a
+    /// flag when the header has its address. Left out, it is the program's
+    /// address, which signs nothing and is not written.
+    #[test]
+    fn an_account_may_be_left_out() {
+        let mut manifest = manifest();
+        manifest.instructions = &crate::clientgen::OPTIONAL_INSTRUCTIONS;
+        manifest.contexts = &crate::clientgen::OPTIONAL_CONTEXTS;
+        let out = CClientGen(&manifest).to_string();
+        assert!(
+            out.contains(
+                "typedef struct {\n    HopperPubkey master;\n    const HopperPubkey *pilot; /* NULL leaves it out */\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("    bool almanac; /* whether it is passed */\n    HopperPubkey berth;\n} HopperMoorAccounts;\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "static inline size_t hopper_moor_account_metas(const HopperMoorAccounts *accounts, const HopperPubkey *program_id, HopperAccountMeta out[HOPPER_MOOR_ACCOUNT_COUNT]) {\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    if (accounts->pilot != NULL) {\n        out[1].pubkey = *accounts->pilot;\n        out[1].is_signer = accounts->pilot_as == HOPPER_MOOR_PILOT_HARBOUR;\n        out[1].is_writable = false;\n    } else {\n        out[1].pubkey = *program_id;\n        out[1].is_signer = false;\n        out[1].is_writable = false;\n    }\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    if (accounts->almanac) {\n        out[2].pubkey = HOPPER_MOOR_ALMANAC_ADDRESS;\n        out[2].is_signer = false;\n        out[2].is_writable = false;\n    } else {\n        out[2].pubkey = *program_id;\n"
+            ),
+            "{out}"
+        );
+        // The address is no longer what says an account was left out.
+        assert!(!out.contains("memcmp(accounts->"), "{out}");
+    }
 
     /// An optional argument is a pointer in C, NULL when absent, and takes
     /// the same bytes either way: the tag, then the value or zeros.

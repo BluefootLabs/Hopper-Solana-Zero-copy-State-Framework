@@ -903,8 +903,9 @@ fn a_client_names_the_variant_when_it_decides_who_signs() {
     );
 
     // A witness may be left out. Left out it is the program's address, and
-    // signs nothing whatever is named for it. Each client tests the
-    // address it is handed.
+    // signs nothing whatever is named for it. web3.js and Kit test the
+    // address they are handed. Kotlin, Rust and C are told: `null`, `None`
+    // and `NULL`.
     assert!(
         web3.contains(
             "    optionalMeta(accounts.witness, accounts.witnessAs === \"Harbormaster\", false),\n"
@@ -919,17 +920,17 @@ fn a_client_names_the_variant_when_it_decides_who_signs() {
     );
     assert!(
         kotlin.contains(
-            "        AccountMeta(accounts.witness, signer = accounts.witness != programId && accounts.witnessAs == InspectWitnessVariant.Harbormaster, writable = false),\n"
+            "        accounts.witness?.let { AccountMeta(it, signer = accounts.witnessAs == InspectWitnessVariant.Harbormaster, writable = false) } ?: AccountMeta(programId, signer = false, writable = false),\n"
         ),
         "{kotlin}"
     );
     assert!(
         rust.contains(
-            "        AccountMeta::new_readonly(accounts.witness, accounts.witness != *program_id && matches!(accounts.witness_as, InspectWitnessVariant::Harbormaster)),\n"
+            "        match accounts.witness {\n            Some(key) => AccountMeta::new_readonly(key, matches!(accounts.witness_as, InspectWitnessVariant::Harbormaster)),\n            None => AccountMeta::new_readonly(*program_id, false),\n        },\n"
         ),
         "{rust}"
     );
-    // The C metas function is handed the program id to make that test.
+    // The C metas function is handed the program id to write there.
     assert!(
         c.contains(
             "static inline size_t hopper_inspect_account_metas(const HopperInspectAccounts *accounts, const HopperPubkey *program_id, HopperAccountMeta out[HOPPER_INSPECT_ACCOUNT_COUNT]) {\n"
@@ -938,7 +939,7 @@ fn a_client_names_the_variant_when_it_decides_who_signs() {
     );
     assert!(
         c.contains(
-            "    out[1].is_signer = memcmp(accounts->witness.bytes, program_id->bytes, 32) != 0 && accounts->witness_as == HOPPER_INSPECT_WITNESS_HARBORMASTER;\n"
+            "    if (accounts->witness != NULL) {\n        out[1].pubkey = *accounts->witness;\n        out[1].is_signer = accounts->witness_as == HOPPER_INSPECT_WITNESS_HARBORMASTER;\n"
         ),
         "{c}"
     );

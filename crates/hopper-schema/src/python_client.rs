@@ -335,8 +335,8 @@ impl<'a> fmt::Display for PyInstructions<'a> {
         // The order of an instruction's accounts is a table until it takes
         // accounts after its own. From there it depends on what is passed,
         // so the module that has such an instruction can lay them out. So
-        // can one with an account at a fixed address: the function is what
-        // fills it in.
+        // can one with an account at a fixed address, or one that may be
+        // left out: the function is what fills it in.
         if self.0.instructions.iter().any(|ix| {
             ix.remaining_accounts.is_some()
                 || ix
@@ -346,6 +346,10 @@ impl<'a> fmt::Display for PyInstructions<'a> {
                 || ix.accounts.iter().any(|account| {
                     !crate::clientgen::account_asked_variants(self.0, ix, account).is_empty()
                 })
+                || ix
+                    .accounts
+                    .iter()
+                    .any(|account| crate::clientgen::account_is_optional(self.0, ix, account))
         }) {
             for line in ACCOUNT_METAS {
                 writeln!(f, "{line}")?;
@@ -416,9 +420,19 @@ const ACCOUNT_METAS: &[&str] = &[
     "    out and `program_id` goes in, when one is given.",
     "    An account whose row has `variants` is one of several account types.",
     "    Pass it as `(variant, address)`: a variant that signs makes it a signer.",
+    "    An account whose row says `optional` may be left out. Leave it out of",
+    "    `accounts`, or map it to `None`, and `program_id` goes in its place,",
+    "    read-only and unsigned. That takes a `program_id`.",
     "    \"\"\"",
     "    metas = []",
     "    for name, flags in _hopper_builtins.getattr(builder, \"ACCOUNT_ORDER\", ()):",
+    "        if flags.get(\"optional\") and accounts.get(name) is None:",
+    "            if program_id is None:",
+    "                raise _hopper_builtins.ValueError(",
+    "                    \"%s is left out, which takes the program_id\" % name",
+    "                )",
+    "            metas.append((program_id, False, False))",
+    "            continue",
     "        if name in accounts:",
     "            address = accounts[name]",
     "        elif \"address\" in flags:",
@@ -696,6 +710,11 @@ fn fmt_instruction(
             // it is given.
             if crate::clientgen::account_is_program(prog, ix, ae) {
                 write!(f, ", \"program\": True")?;
+            }
+            // An account the caller may leave out. `account_metas` writes
+            // the program id in its place.
+            if crate::clientgen::account_is_optional(prog, ix, ae) {
+                write!(f, ", \"optional\": True")?;
             }
             // A choice the caller names: each variant, and whether it
             // signs.
@@ -1192,6 +1211,49 @@ mod tests {
         assert!(out.contains("amount"));
         assert!(out.contains("build_deposit.ACCOUNT_ORDER = ("));
         assert!(!out.contains("build_\ndeposit.ACCOUNT_ORDER"));
+    }
+
+    /// An account a call may leave out says so in its row, and the module
+    /// has `account_metas`, which writes the program id in its place.
+    #[test]
+    fn an_account_may_be_left_out() {
+        let mut manifest = sample_manifest();
+        manifest.instructions = &crate::clientgen::OPTIONAL_INSTRUCTIONS;
+        manifest.contexts = &crate::clientgen::OPTIONAL_CONTEXTS;
+        let out = PyInstructions(&manifest).to_string();
+        assert!(
+            out.contains(
+                "    (\"pilot\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"optional\": True, \"variants\": {\"Harbour\": True, \"Deckhand\": False}}),\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    (\"almanac\", {\"writable\": False, \"signer\": False, \"layout\": \"\", \"address\": \"US517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx\", \"optional\": True}),\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "    (\"master\", {\"writable\": False, \"signer\": True, \"layout\": \"\"}),\n"
+            ),
+            "{out}"
+        );
+        // Left out comes before the row's own address: an account that
+        // may be left out is never filled in for the caller.
+        let left_out = out
+            .find("        if flags.get(\"optional\") and accounts.get(name) is None:\n")
+            .expect("the rule");
+        let fixed = out
+            .find("        elif \"address\" in flags:\n")
+            .expect("the rule");
+        assert!(left_out < fixed, "{out}");
+        assert!(
+            out.contains(
+                "            metas.append((program_id, False, False))\n            continue\n"
+            ),
+            "{out}"
+        );
     }
 
     /// An optional argument is a value or `None`, and takes the same bytes
