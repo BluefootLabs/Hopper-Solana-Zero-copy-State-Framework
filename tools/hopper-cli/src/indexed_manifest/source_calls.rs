@@ -1,4 +1,7 @@
-use hopper_schema::{clientgen::TsIdentifier, InstructionDescriptor, LayoutIndex, ProgramManifest};
+use hopper_schema::{
+    clientgen::{TsIdentifier, TsNames},
+    InstructionDescriptor, LayoutIndex, ProgramManifest,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
@@ -256,19 +259,20 @@ struct Guard {
 }
 
 impl SourceCalls {
-    pub(super) fn observation_builders(&self) -> Option<String> {
+    pub(super) fn observation_builders(&self, program: &ProgramManifest) -> Option<String> {
         use std::fmt::Write;
         if self.observations.is_empty() {
             return None;
         }
+        let ts = TsNames::web3(program).expect("a roll is settled in memory");
         let mut out = String::from("import { PublicKey, SYSVAR_INSTRUCTIONS_PUBKEY, TransactionInstruction } from '@solana/web3.js';\nimport * as ix from './instructions';\n");
         for rule in &self.observations {
             let name = TsIdentifier::Type(rule);
             let begin_name = format!("begin_{rule}");
             let end_name = format!("end_{rule}");
-            let begin = TsIdentifier::Type(&begin_name);
-            let end = TsIdentifier::Type(&end_name);
-            writeln!(out, "\n/** Wrap the intervening calls before signing. Rebuild if the prefix changes. */\nexport function plan{name}Observation(programId: PublicKey, subject: PublicKey, proposed: ix.{begin}Args['proposed'], args: Omit<ix.{end}Args, 'startIndex'>, prefix: readonly TransactionInstruction[], between: readonly TransactionInstruction[]): TransactionInstruction[] {{\n  const begin = ix.create{begin}Instruction({{ proposed }}, {{ subject }}, programId);\n  const end = ix.create{end}Instruction({{ ...args, startIndex: prefix.length }}, {{ instructions: SYSVAR_INSTRUCTIONS_PUBKEY, subject }}, programId);\n  return [...prefix, begin, ...between, end];\n}}").unwrap();
+            let (begin_args, begin_builder) = spelled(&ts, program, &begin_name);
+            let (end_args, end_builder) = spelled(&ts, program, &end_name);
+            writeln!(out, "\n/** Wrap the intervening calls before signing. Rebuild if the prefix changes. */\nexport function plan{name}Observation(programId: PublicKey, subject: PublicKey, proposed: ix.{begin_args}['proposed'], args: Omit<ix.{end_args}, 'startIndex'>, prefix: readonly TransactionInstruction[], between: readonly TransactionInstruction[]): TransactionInstruction[] {{\n  const begin = ix.{begin_builder}({{ proposed }}, {{ subject }}, programId);\n  const end = ix.{end_builder}({{ ...args, startIndex: prefix.length }}, {{ instructions: SYSVAR_INSTRUCTIONS_PUBKEY, subject }}, programId);\n  return [...prefix, begin, ...between, end];\n}}").unwrap();
         }
         Some(out)
     }
@@ -518,6 +522,7 @@ impl SourceCalls {
     ) -> String {
         use std::fmt::Write;
         let mut out = String::new();
+        let ts = TsNames::web3(program).expect("a roll is settled in memory");
         for ix in program.instructions {
             let Some(handler) = self.handlers.iter().find(|h| h.name == ix.name) else {
                 continue;
@@ -527,10 +532,11 @@ impl SourceCalls {
                     out.push_str("\nimport * as ix from './instructions';\n");
                 }
                 let name = TsIdentifier::Type(ix.name);
-                writeln!(out, "export function create{name}WithRecords(args: ix.{name}Args, accounts: ix.{name}Accounts, programId: PublicKey) {{").unwrap();
+                writeln!(out, "export function create{name}WithRecords(args: ix.{}, accounts: ix.{}, programId: PublicKey) {{", ts.args(ix), ts.accounts(ix)).unwrap();
                 writeln!(
                     out,
-                    "  const instruction = ix.create{name}Instruction(args, accounts, programId);"
+                    "  const instruction = ix.{}(args, accounts, programId);",
+                    ts.builder(ix)
                 )
                 .unwrap();
                 writeln!(out, "  const pages = planRecordAccess(programId, [").unwrap();
@@ -598,7 +604,7 @@ impl SourceCalls {
             } else {
                 ("", "")
             };
-            writeln!(out, "export function create{name}Transition(args: ix.{name}Args, accounts: Omit<ix.{name}Accounts, '{role_name}'> & {{ {namespace}: PublicKey }}, programId: PublicKey{suffix}) {{").unwrap();
+            writeln!(out, "export function create{name}Transition(args: ix.{}, accounts: Omit<ix.{}, '{role_name}'> & {{ {namespace}: PublicKey }}, programId: PublicKey{suffix}) {{", ts.args(ix), ts.accounts(ix)).unwrap();
             if matches!(rule.relation, Relation::Credit | Relation::Debit)
                 && ix.args.iter().any(|arg| {
                     arg.name == rule.argument
@@ -609,8 +615,20 @@ impl SourceCalls {
                 writeln!(out, "  if (args.{amount} < 0) throw new RangeError(\"{amount} must be nonnegative\");").unwrap();
             }
             writeln!(out, "  const record = resolveIndexedRecord({layout}, programId, accounts.{namespace}, args.{id});").unwrap();
-            writeln!(out, "  return ix.create{name}Instruction(args, {{...accounts, {role_name}: record.page}}, programId{pass});\n}}").unwrap();
+            writeln!(out, "  return ix.{}(args, {{...accounts, {role_name}: record.page}}, programId{pass});\n}}", ts.builder(ix)).unwrap();
         }
         out
+    }
+}
+
+/// What the generated modules call the arguments and the builder of the
+/// instruction named `name`.
+fn spelled(ts: &TsNames, program: &ProgramManifest, name: &str) -> (String, String) {
+    match program.instructions.iter().find(|ix| ix.name == name) {
+        Some(ix) => (ts.args(ix), ts.builder(ix)),
+        None => {
+            let id = TsIdentifier::Type(name);
+            (format!("{id}Args"), format!("create{id}Instruction"))
+        }
     }
 }

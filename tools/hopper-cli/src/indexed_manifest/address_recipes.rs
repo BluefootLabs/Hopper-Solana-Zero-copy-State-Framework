@@ -207,6 +207,8 @@ impl AddressRecipes {
         calls: Option<&SourceCalls>,
     ) -> (String, Vec<String>) {
         let mut exports = Vec::new();
+        let ts =
+            hopper_schema::clientgen::TsNames::web3(program).expect("a roll is settled in memory");
         let mut out = String::from(
             "import { PublicKey } from '@solana/web3.js';\nimport * as ix from './instructions';\n",
         );
@@ -240,7 +242,7 @@ impl AddressRecipes {
             let record_builder = calls.is_some_and(|c| c.has_record_builder(ix.name));
             let has_args = !ix.args.is_empty();
             let arg_decl = if has_args {
-                format!("args: ix.{id}Args, ")
+                format!("args: ix.{}, ", ts.args(ix))
             } else {
                 String::new()
             };
@@ -281,10 +283,11 @@ impl AddressRecipes {
                 ""
             };
             let extra_arg = if remaining { ", remainingAccounts" } else { "" };
-            let name = format!("create{id}Instruction");
+            let name = ts.builder(ix);
+            let accounts_name = ts.accounts(ix);
             exports.push(name.clone());
             let account_type = format!(
-                "Omit<ix.{id}Accounts, {omitted}> & Partial<Pick<ix.{id}Accounts, {omitted}>>"
+                "Omit<ix.{accounts_name}, {omitted}> & Partial<Pick<ix.{accounts_name}, {omitted}>>"
             );
             writeln!(out, "\nexport function {name}({arg_decl}accounts: {account_type}, programId: PublicKey{extra_decl}) {{").unwrap();
             let explicit = roles
@@ -292,7 +295,7 @@ impl AddressRecipes {
                 .map(|r| format!("accounts[{}] !== undefined", member(r)))
                 .collect::<Vec<_>>()
                 .join(" && ");
-            writeln!(out, "  if ({explicit}) return ix.{name}({args}accounts as ix.{id}Accounts, programId{extra_arg});").unwrap();
+            writeln!(out, "  if ({explicit}) return ix.{name}({args}accounts as ix.{accounts_name}, programId{extra_arg});").unwrap();
             let names_variant = ix.accounts.iter().any(|account| {
                 !hopper_schema::clientgen::account_asked_variants(program, ix, account).is_empty()
             });
@@ -463,6 +466,7 @@ pub(super) fn kit_typescript(
 ) -> String {
     use serde_json::json;
     let mut out = String::new();
+    let ts = hopper_schema::clientgen::TsNames::kit(program).expect("a roll is settled in memory");
     for ix in program.instructions {
         let explicit: BTreeMap<_, _> = recipes
             .into_iter()
@@ -509,18 +513,20 @@ pub(super) fn kit_typescript(
             .filter(|role| role.optional)
             .map(|role| TsIdentifier::Member(role.name).to_string())
             .collect::<Vec<_>>();
-        let id = TsIdentifier::Type(ix.name);
+        let accounts_name = ts.accounts(ix);
+        let resolvable = ts.resolvable_accounts(ix);
+        let resolver = ts.resolver(ix);
         let members = roles.join(" | ");
         let plan = serde_json::to_string(&plans).expect("serializable PDA recipes");
         let optional = serde_json::to_string(&optional).expect("serializable roles");
         writeln!(
             out,
-            "\nexport type {id}ResolvableAccounts = Omit<{id}Accounts, {members}> & Partial<Pick<{id}Accounts, {members}>>;"
+            "\nexport type {resolvable} = Omit<{accounts_name}, {members}> & Partial<Pick<{accounts_name}, {members}>>;"
         ).unwrap();
         let arg_decl = if ix.args.is_empty() {
             String::new()
         } else {
-            format!("args: {id}Args, ")
+            format!("args: {}, ", ts.args(ix))
         };
         let arg_map = if ix.args.is_empty() {
             "{}"
@@ -529,7 +535,7 @@ pub(super) fn kit_typescript(
         };
         writeln!(
             out,
-            "export async function resolve{id}Accounts({arg_decl}accounts: {id}ResolvableAccounts, programId: Address): Promise<{id}Accounts> {{"
+            "export async function {resolver}({arg_decl}accounts: {resolvable}, programId: Address): Promise<{accounts_name}> {{"
         ).unwrap();
         // A group field is a list of keys, not a key, and the variant a
         // choice is passed as is a name. Both are set aside while the
@@ -552,7 +558,7 @@ pub(super) fn kit_typescript(
                 out,
                 "  const resolved = await resolveKitAccounts(programId, {{...accounts}}, {arg_map}, {plan}, {optional});"
             ).unwrap();
-            writeln!(out, "  return resolved as unknown as {id}Accounts;\n}}").unwrap();
+            writeln!(out, "  return resolved as unknown as {accounts_name};\n}}").unwrap();
         } else {
             // Each is bound to a local of its own name, unless the name
             // is a word the language keeps or one this function uses.
@@ -596,7 +602,11 @@ pub(super) fn kit_typescript(
                 out,
                 "  const resolved = await resolveKitAccounts(programId, {{...own}}, {arg_map}, {plan}, {optional});"
             ).unwrap();
-            writeln!(out, "  return {{{back}}} as unknown as {id}Accounts;\n}}").unwrap();
+            writeln!(
+                out,
+                "  return {{{back}}} as unknown as {accounts_name};\n}}"
+            )
+            .unwrap();
         }
 
         let remaining = ix.free_remaining().is_some();
@@ -608,7 +618,8 @@ pub(super) fn kit_typescript(
         let extra_arg = if remaining { ", remainingSnapshot" } else { "" };
         writeln!(
             out,
-            "export async function create{id}InstructionResolved({arg_decl}accounts: {id}ResolvableAccounts, programId: Address{extra_decl}): Promise<Instruction> {{"
+            "export async function {}({arg_decl}accounts: {resolvable}, programId: Address{extra_decl}): Promise<Instruction> {{",
+            ts.resolving_builder(ix)
         ).unwrap();
         if remaining {
             writeln!(
@@ -627,12 +638,13 @@ pub(super) fn kit_typescript(
         };
         writeln!(
             out,
-            "  const resolved = await resolve{id}Accounts({args}accounts, programId);"
+            "  const resolved = await {resolver}({args}accounts, programId);"
         )
         .unwrap();
         writeln!(
             out,
-            "  return create{id}Instruction({args}resolved, programId{extra_arg});\n}}"
+            "  return {}({args}resolved, programId{extra_arg});\n}}",
+            ts.builder(ix)
         )
         .unwrap();
     }
