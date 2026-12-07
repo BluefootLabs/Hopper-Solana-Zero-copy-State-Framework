@@ -786,6 +786,9 @@ fn write_instruction(
             crate::clientgen::account_variant_name_parts(ix, account),
             crate::clientgen::account_asked_variants(prog, ix, account),
         );
+        // An account a complete write set clears goes read-only, as it
+        // does in every client.
+        let writable = c_bool(ix.effective_writable(i, account.writable));
         // An account that is left out is the program's own address, which
         // signs nothing and is not written.
         if may_be_left_out(account) {
@@ -804,11 +807,7 @@ fn write_instruction(
                 writeln!(f, "        out[{i}].pubkey = *accounts->{field};")?;
             }
             writeln!(f, "        out[{i}].is_signer = {signs};")?;
-            writeln!(
-                f,
-                "        out[{i}].is_writable = {};",
-                c_bool(account.writable)
-            )?;
+            writeln!(f, "        out[{i}].is_writable = {writable};")?;
             writeln!(f, "    }} else {{")?;
             writeln!(f, "        out[{i}].pubkey = *program_id;")?;
             writeln!(f, "        out[{i}].is_signer = false;")?;
@@ -836,12 +835,7 @@ fn write_instruction(
             )?;
         }
         writeln!(f, "    out[{}].is_signer = {};", i, signs)?;
-        writeln!(
-            f,
-            "    out[{}].is_writable = {};",
-            i,
-            c_bool(account.writable)
-        )?;
+        writeln!(f, "    out[{i}].is_writable = {writable};")?;
         writeln!(f, "    out[{}].layout = \"{}\";", i, account.layout_ref)?;
     }
     if groups.is_empty() {
@@ -1445,6 +1439,22 @@ mod tests {
     /// An account a call may leave out is a pointer, NULL when it is, or a
     /// flag when the header has its address. Left out, it is the program's
     /// address, which signs nothing and is not written.
+    #[test]
+    fn a_cleared_account_goes_read_only() {
+        let mut manifest = manifest();
+        manifest.instructions = &crate::clientgen::CLEARED_INSTRUCTIONS;
+        manifest.contexts = &[];
+        let out = CClientGen(&manifest).to_string();
+        assert!(
+            out.contains("    out[1].pubkey = accounts->till;\n    out[1].is_signer = false;\n    out[1].is_writable = true;\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("    out[2].pubkey = accounts->rules;\n    out[2].is_signer = false;\n    out[2].is_writable = false;\n"),
+            "{out}"
+        );
+    }
+
     #[test]
     fn an_account_may_be_left_out() {
         let mut manifest = manifest();

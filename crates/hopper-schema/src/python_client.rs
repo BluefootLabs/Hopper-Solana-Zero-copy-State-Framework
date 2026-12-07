@@ -692,12 +692,15 @@ fn fmt_instruction(
         write!(f, "\nbuild_")?;
         write_snake(f, ix.name)?;
         writeln!(f, ".ACCOUNT_ORDER = (")?;
-        for ae in ix.accounts {
+        for (idx, ae) in ix.accounts.iter().enumerate() {
+            // An account a complete write set clears goes read-only, as
+            // it does in every client.
+            let writable = ix.effective_writable(idx, ae.writable);
             write!(
                 f,
                 "    (\"{}\", {{\"writable\": {}, \"signer\": {}, \"layout\": \"{}\"",
                 ae.name,
-                if ae.writable { "True" } else { "False" },
+                if writable { "True" } else { "False" },
                 if ae.signer { "True" } else { "False" },
                 ae.layout_ref,
             )?;
@@ -1215,6 +1218,20 @@ mod tests {
 
     /// An account a call may leave out says so in its row, and the module
     /// has `account_metas`, which writes the program id in its place.
+    #[test]
+    fn a_cleared_account_goes_read_only() {
+        let mut manifest = sample_manifest();
+        manifest.instructions = &crate::clientgen::CLEARED_INSTRUCTIONS;
+        manifest.contexts = &[];
+        let out = PyInstructions(&manifest).to_string();
+        assert!(
+            out.contains(
+                "    (\"till\", {\"writable\": True, \"signer\": False, \"layout\": \"\"}),\n    (\"rules\", {\"writable\": False, \"signer\": False, \"layout\": \"\"}),\n"
+            ),
+            "{out}"
+        );
+    }
+
     #[test]
     fn an_account_may_be_left_out() {
         let mut manifest = sample_manifest();

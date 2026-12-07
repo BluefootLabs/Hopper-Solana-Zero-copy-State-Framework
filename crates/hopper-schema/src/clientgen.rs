@@ -413,6 +413,49 @@ pub(crate) static SEEDED_INSTRUCTIONS: [InstructionDescriptor; 1] = {
     }]
 };
 
+/// One instruction whose write set is complete and clears an account the
+/// manifest marks writable, for every generator's tests. A shop settles
+/// its day. The `book` has a byte range and the `till` may have its
+/// lamports moved, so both stay writable. The `rules` are in neither, so
+/// a client sends them read-only.
+#[cfg(test)]
+pub(crate) static CLEARED_INSTRUCTIONS: [InstructionDescriptor; 1] = {
+    const fn account(name: &'static str, writable: bool, signer: bool) -> crate::AccountEntry {
+        crate::AccountEntry {
+            name,
+            writable,
+            signer,
+            layout_ref: "",
+            seeds: &[],
+            address: None,
+            variants: &[],
+        }
+    }
+    [InstructionDescriptor {
+        returns: None,
+        name: "settle",
+        tag: 6,
+        discriminator: &[6],
+        args: &[],
+        accounts: &[
+            account("book", true, false),
+            account("till", true, false),
+            account("rules", true, false),
+            account("clerk", false, true),
+        ],
+        remaining_accounts: None,
+        capabilities: &[],
+        policy_pack: "",
+        receipt_expected: false,
+        strict_writes: true,
+        write_ranges: &[crate::WriteRange::new(0, 16, 8)],
+        parametric_write_ranges: &[],
+        mutation_complete: true,
+        lamport_accounts: &[1],
+        cu_estimate: 0,
+    }]
+};
+
 /// One instruction whose accounts may be left out, for every generator's
 /// tests, with the context that says so. A ship comes in to moor. The
 /// `pilot` may be left out and is one of two account types, of which one
@@ -4561,7 +4604,10 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                     "mutableListOf"
                 }
             )?;
-            for (acc, local) in ix.accounts.iter().zip(&placed) {
+            for (idx, (acc, local)) in ix.accounts.iter().zip(&placed).enumerate() {
+                // An account a complete write set clears goes read-only,
+                // as it does in every client.
+                let writable = ix.effective_writable(idx, acc.writable);
                 // An account that is left out is the program's own address,
                 // which signs nothing and is not written.
                 let left_out = "AccountMeta(programId, signer = false, writable = false)";
@@ -4579,7 +4625,7 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                         f,
                         ", signer = {}, writable = {})",
                         KtSigns::of(prog, ix, acc),
-                        acc.writable
+                        writable
                     )?;
                     if account_is_placed(prog, ix, acc) {
                         writeln!(f, " else {left_out},")?;
@@ -4598,7 +4644,7 @@ impl<'a> fmt::Display for KtInstructions<'a> {
                     f,
                     ", signer = {}, writable = {}),",
                     KtSigns::of(prog, ix, acc),
-                    acc.writable
+                    writable
                 )?;
             }
             writeln!(f, "    )")?;
@@ -5713,6 +5759,52 @@ mod tests {
     /// An account a call may leave out is nullable, or a flag when the
     /// builder finds its address. Left out, it is the program's address,
     /// which signs nothing and is not written.
+    /// What a complete write set clears goes read-only in web3.js, Kit
+    /// and Kotlin alike. What it writes or pays stays writable.
+    #[test]
+    fn a_cleared_account_goes_read_only() {
+        let mut manifest = test_manifest();
+        manifest.instructions = &CLEARED_INSTRUCTIONS;
+        manifest.contexts = &[];
+        let web3 = TsInstructions(&manifest).to_string();
+        assert!(
+            web3.contains(
+                "    { pubkey: accounts.book, isSigner: false, isWritable: true },\n    { pubkey: accounts.till, isSigner: false, isWritable: true },\n    { pubkey: accounts.rules, isSigner: false, isWritable: false },\n"
+            ),
+            "{web3}"
+        );
+        let kit = TsKitClient(&manifest).to_string();
+        assert!(
+            kit.contains(
+                "    kitAccountMeta(accounts.till, programId, false, true, false),\n    kitAccountMeta(accounts.rules, programId, false, false, false),\n"
+            ),
+            "{kit}"
+        );
+        let kotlin = KtInstructions(&manifest).to_string();
+        assert!(
+            kotlin.contains(
+                "        AccountMeta(accounts.book, signer = false, writable = true),\n        AccountMeta(accounts.till, signer = false, writable = true),\n        AccountMeta(accounts.rules, signer = false, writable = false),\n"
+            ),
+            "{kotlin}"
+        );
+
+        // Without the lamport half the set is not complete, and nothing
+        // is cleared.
+        static PARTIAL: [InstructionDescriptor; 1] = [InstructionDescriptor {
+            mutation_complete: false,
+            lamport_accounts: &[],
+            ..CLEARED_INSTRUCTIONS[0]
+        }];
+        manifest.instructions = &PARTIAL;
+        let kotlin = KtInstructions(&manifest).to_string();
+        assert!(
+            kotlin.contains(
+                "        AccountMeta(accounts.rules, signer = false, writable = true),\n"
+            ),
+            "{kotlin}"
+        );
+    }
+
     #[test]
     fn kt_an_account_may_be_left_out() {
         let mut manifest = test_manifest();

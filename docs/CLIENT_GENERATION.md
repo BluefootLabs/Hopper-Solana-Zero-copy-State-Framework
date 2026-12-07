@@ -835,6 +835,47 @@ Before this, the Rust, Kotlin, C and Python clients took an address for the stew
 
 `tests/optional_account_clients.rs` runs the tombola through all eight ways the three can be there or not, builds each from the manifest, and pins the lines above. The four clients were each compiled and run through the eight, and wrote what the program's own builder writes.
 
+### An account the write set clears
+
+A context can say everything it changes: `strict_writes` for the bytes, `lamports(..)` for the balances. An account in neither list is one the program cannot change, so there is no reason to lock it for writing. A write lock is a flat 300 CU, and it makes every transaction that touches the account wait for yours.
+
+The sentinel's fee collection is that kind of context:
+
+```rust
+#[derive(Accounts)]
+#[accounts(strict_writes, lamports(fee_sink))]
+pub struct CollectFees<'info> {
+    #[account(mut(revision))]
+    pub config: Account<'info, Config>,
+    pub fee_sink: UncheckedAccount<'info>,
+    pub treasury: UncheckedAccount<'info>,
+    pub admin: Signer<'info>,
+}
+```
+
+The treasury is in neither list. The manifest Hopper exports already has it read-only, because the field is not `mut`. A manifest written by hand, or one brought over from a framework where "writable when in doubt" is the habit, can say `"writable": true` for it. Every client sends it read-only anyway:
+
+| Client | The treasury |
+| --- | --- |
+| web3.js | `{ pubkey: accounts.treasury, isSigner: false, isWritable: false }` |
+| Kit | `kitAccountMeta(accounts.treasury, programId, false, false, false)` |
+| Rust | `AccountMeta::new_readonly(accounts.treasury, false)` |
+| Kotlin | `AccountMeta(accounts.treasury, signer = false, writable = false)` |
+| C | `out[2].is_writable = false;` |
+| Python | `("treasury", {"writable": False, "signer": False, "layout": ""})` |
+| Go | `{Pubkey: accounts.Treasury, IsSigner: false, IsWritable: false, Layout: ""}` |
+
+The rule is the manifest's, and it is narrow:
+
+- Both halves have to be there, `strictWrites` and `mutationComplete`. With the bytes alone nothing is cleared. An account can be paid without a byte of it being written, so a missing byte range proves nothing about its balance.
+- An account with a byte range or a lamport permission stays as declared.
+- It only ever takes the flag away. An account declared read-only is never sent writable.
+- An account of a group keeps its declared flag, and a remaining account the flag its caller gives it. A write set names fixed positions.
+
+Before this the Kotlin, C, Python and Go clients wrote the declared flag, and the other three wrote the cleared one. A manifest a Hopper program exports never has such a row, so nothing regenerates differently there.
+
+`tests/strict_writes_manifest_integration.rs` pins the row in all seven, builds the same call from the manifest in Rust, and runs the program with the account read-only. `hopper contention` prints what a write set saves. See [CONTENTION.md](CONTENTION.md).
+
 ### A name the client's language keeps
 
 A program is written with the words its subject uses. A lost property office has a find that comes `from` someone, is an `object` of some `class`, and goes in the `register`:

@@ -2770,6 +2770,20 @@ mod tests {
     }
 
     #[test]
+    fn a_cleared_account_goes_read_only() {
+        let mut manifest = test_manifest();
+        manifest.instructions = &crate::clientgen::CLEARED_INSTRUCTIONS;
+        manifest.contexts = &[];
+        let out = RsClientGen(&manifest).to_string();
+        assert!(
+            out.contains(
+                "        AccountMeta::new(accounts.book, false),\n        AccountMeta::new(accounts.till, false),\n        AccountMeta::new_readonly(accounts.rules, false),\n"
+            ),
+            "{out}"
+        );
+    }
+
+    #[test]
     fn rs_non_strict_instruction_keeps_declared_writable() {
         let out = RsClientGen(&wr_manifest(false)).to_string();
         // Non-strict: config keeps its declared writable flag.

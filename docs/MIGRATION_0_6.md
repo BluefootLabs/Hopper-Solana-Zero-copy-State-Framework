@@ -233,6 +233,13 @@ the Rust or Kotlin builder derives is a new field, a flag that says whether
 it is passed: `foil: true`. web3.js and Kit do not change. See
 [An account a call may leave out](CLIENT_GENERATION.md#an-account-a-call-may-leave-out).
 
+The Kotlin, C, Python and Go clients send an account read-only when the
+instruction's write set is complete and clears it, as the Rust, web3.js
+and Kit clients already did. A manifest Hopper exports never marks such an
+account writable, so this only changes clients generated from a manifest
+written by hand. See
+[An account the write set clears](CLIENT_GENERATION.md#an-account-the-write-set-clears).
+
 ## Runtime behavior
 
 Runtime hashes share the native boundary and its 20,000-slice ABI limit. This is
