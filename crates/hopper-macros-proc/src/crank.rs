@@ -77,12 +77,13 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     // schema export. We name the const with a stable per-function
     // prefix so two cranks in the same module do not collide.
     let fn_name = &func.sig.ident;
+    let handler_label = crate::names::plain(fn_name);
     let const_name = quote::format_ident!("__HOPPER_CRANK_{}", fn_name);
 
     let seeds_entries: Vec<TokenStream> = seed_hints
         .iter()
         .map(|(field, seeds)| {
-            let field_lit = field.to_string();
+            let field_lit = crate::names::plain(field);
             let seed_exprs = seeds;
             quote! {
                 (#field_lit, &[ #( #seed_exprs ),* ] as &[&[u8]])
@@ -101,7 +102,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         /// instructions.
         #[allow(non_upper_case_globals, dead_code)]
         pub const #const_name: ::hopper::__runtime::CrankMarker = ::hopper::__runtime::CrankMarker {
-            handler_name: stringify!(#fn_name),
+            handler_name: #handler_label,
             seed_hints: &[ #( #seeds_entries ),* ],
         };
     };

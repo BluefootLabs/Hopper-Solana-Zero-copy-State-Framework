@@ -73,7 +73,7 @@ fn meta(expr: &Expr, env: &Env) -> Option<Meta> {
 pub(super) fn account_array(expr: &Expr, env: &Env) -> Option<AccountArray> {
     match strip(expr) {
         Expr::Path(path) => env
-            .get(&path.path.get_ident()?.to_string())?
+            .get(&crate::names::plain(path.path.get_ident()?))?
             .raw_array
             .clone(),
         Expr::Array(array) if array.elems.is_empty() => Some(AccountArray::Empty),

@@ -808,7 +808,7 @@ A member is a struct field, a property or a named parameter. It is escaped only 
 
 | Client | A keyword as a member | In this program |
 | --- | --- | --- |
-| Rust | raw, `r#type`. `self`, `super` and `crate` have no raw form and take an underscore | none: a Rust program has no such name |
+| Rust | raw, `r#type`. `self`, `super` and `crate` have no raw form and take an underscore | none: each of these words is a plain name in Rust |
 | C | an underscore after it. C and C++ keywords both, so the header can be included from C++ | `uint64_t long_;`, `HopperPubkey new_;` |
 | Python | an underscore after it, and after a field called `decode`, which is the dataclass's own method | `from_: bytes`, `build_enter(long, when, pass_, class_, signed, short)` |
 | Kotlin | backticks | ``val `object`: PublicKey``, ``args.`when` `` |
@@ -857,13 +857,46 @@ let args = chess_club::MoveArgs { r#type: 2, r#move: 0x0c1c, r#final: true, r#ma
 let call = chess_club::r#move(&program_id, &accounts, args);
 ```
 
+A Hopper program can use a word Rust keeps too. It writes the word raw, and the prefix stays in the Rust source:
+
+```rust
+#[hopper::state(disc = 58, version = 1)]
+pub struct Game {
+    pub r#where: Address,
+    pub r#break: WireU16,
+    pub r#type: u8,
+    pub r#for: u8,
+    pub against: u8,
+    pub r#final: WireBool,
+}
+
+#[derive(Accounts)]
+#[instruction(r#break: u16)]
+pub struct Report<'info> {
+    pub r#ref: Signer<'info>,
+    #[account(mut, has_one = r#where)]
+    pub r#match: StateMut<'info, Game>,
+    pub r#where: UncheckedAccount<'info>,
+    #[account(seeds = [b"box", r#where, &r#break.to_le_bytes()], bump)]
+    pub r#box: UncheckedAccount<'info>,
+}
+```
+
+The manifest says `where`, `break`, `type`, `ref`, `match` and `box`. So do the layout fingerprint, the seed and `has_one` rows, and the name a check logs. A constant made from a field is `Game::TYPE_OFFSET`. A handler can be `pub fn r#move(..)`: the instruction is `move`, and the program's own builder is `rugby_club::ix::r#move`.
+
+From there each client follows the table above. The Rust client has `pub r#where: Pubkey`, C and Python have `break_` and `for_`, Kotlin has `` `break` ``, TypeScript has `accounts.match`. A caller working from the manifest writes `named("ref", key)`.
+
+A word that is no keyword needs no prefix. If it gets one, write it the same way each time: the macros pair names as they are written.
+
 Three limits.
 
 - Members are not told apart. A struct with a `class` and a `class_` gets two members named `class_` in Python and in C, and the client's compiler refuses it.
 - Type names are not escaped. A layout called `Option` or `Instruction` meets the client's own imports.
-- A Hopper program cannot spell a name raw yet. `#[hopper::state]` refuses a field `r#type`, and an account or an argument spelled `r#ref` reaches the manifest with its prefix. A Rust keyword reaches a client from a manifest another tool wrote.
+- The declarative `hopper_layout!` macro writes a raw field name down with its prefix. `#[hopper::state]` does not.
 
 `tests/reserved_names.rs` runs the office, builds its instructions from the manifest by the program's names, and pins each spelling above. Beyond it, every reserved word of the five languages, 246 of them, was put in every place a name goes: a field, an argument, an account in each role, a group and a group's account, 248 instructions in all. web3.js and Kit compile under `tsc --strict`, the header under `gcc -std=c11 -pedantic -Wall -Wextra -Wshadow -Wconversion -Werror` and under `g++`, Kotlin under `-Werror`, Rust under clippy with `-D warnings`, and the Python module imports, builds and decodes. The Go client was read and not compiled.
+
+`tests/raw_identifiers.rs` runs a rugby club written with raw names and pins the spellings above. Its clients go through the same compilers, and the Python and Rust clients build the bytes the program took. One place was left out of the 246 words: the name of an instruction. 128 words are each the name of one now, half of them with an account group, and every client compiles. An instruction's name is only ever part of another name: `createClassInstruction`, `build_class`, `class_ix`.
 
 ### Events
 

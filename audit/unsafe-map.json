@@ -3124,7 +3124,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 2344,
+   "line": 2345,
    "kind": "block",
    "function": "expand_inner",
    "type": null,
@@ -3141,7 +3141,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#2",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 4473,
+   "line": 4480,
    "kind": "block",
    "function": "expand_inner",
    "type": null,
@@ -3158,7 +3158,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#3",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 4510,
+   "line": 4517,
    "kind": "block",
    "function": "expand_inner",
    "type": null,
@@ -3175,7 +3175,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#4",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 7815,
+   "line": 7823,
    "kind": "block",
    "function": "expand_inner",
    "type": null,
@@ -3192,7 +3192,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 8093,
+   "line": 8101,
    "kind": "fn",
    "function": "__hopper_view_at",
    "type": null,
@@ -3209,7 +3209,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::raw_unchecked#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 8617,
+   "line": 8625,
    "kind": "fn",
    "function": "raw_unchecked",
    "type": null,
@@ -3226,7 +3226,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::accounts_binding_fragments#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11364,
+   "line": 11372,
    "kind": "block",
    "function": "accounts_binding_fragments",
    "type": null,
@@ -3243,7 +3243,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::accounts_binding_fragments#2",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11376,
+   "line": 11384,
    "kind": "block",
    "function": "accounts_binding_fragments",
    "type": null,
@@ -3260,7 +3260,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11443,
+   "line": 11451,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3277,7 +3277,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#2",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11450,
+   "line": 11458,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3294,7 +3294,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#3",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11457,
+   "line": 11465,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3311,7 +3311,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#4",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11465,
+   "line": 11473,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3328,7 +3328,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#5",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11472,
+   "line": 11480,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3345,7 +3345,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#6",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11483,
+   "line": 11491,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3362,7 +3362,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#7",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11493,
+   "line": 11501,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3379,7 +3379,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#8",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11504,
+   "line": 11512,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3396,7 +3396,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#9",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11512,
+   "line": 11520,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3413,7 +3413,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#10",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11520,
+   "line": 11528,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3430,7 +3430,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#11",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11527,
+   "line": 11535,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3581,7 +3581,7 @@
   {
    "id": "crates/hopper-macros-proc/src/program.rs::__hopper_exact_event_sink#1",
    "file": "crates/hopper-macros-proc/src/program.rs",
-   "line": 1440,
+   "line": 1443,
    "kind": "fn",
    "function": "__hopper_exact_event_sink",
    "type": null,

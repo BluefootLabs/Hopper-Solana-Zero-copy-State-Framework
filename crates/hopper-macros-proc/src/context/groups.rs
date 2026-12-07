@@ -346,7 +346,7 @@ pub(super) fn schema_items(groups: &[GroupField]) -> Result<Vec<TokenStream>> {
     groups
         .iter()
         .map(|field| {
-            let name = field.name.to_string();
+            let name = crate::names::plain(&field.name);
             let keys = field.keys_ty()?;
             let most = field.most();
             let least = match &field.count {
@@ -372,7 +372,7 @@ pub(super) fn address_visitors(groups: &[GroupField]) -> Result<Vec<TokenStream>
     groups
         .iter()
         .map(|field| {
-            let name = field.name.to_string();
+            let name = crate::names::plain(&field.name);
             let keys = field.keys_ty()?;
             Ok(quote! {
                 <#keys as ::hopper::__runtime::group::GroupKeys>::fixed_addresses(

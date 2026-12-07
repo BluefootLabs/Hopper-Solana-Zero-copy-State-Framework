@@ -49,7 +49,10 @@ pub(super) fn checked(expr: &Expr, env: &Env) -> Option<Selection> {
 
 pub(super) fn selected(expr: &Expr, env: &Env) -> Option<Selection> {
     if let Expr::Path(p) = expr {
-        return env.get(&p.path.get_ident()?.to_string())?.selection.clone();
+        return env
+            .get(&crate::names::plain(p.path.get_ident()?))?
+            .selection
+            .clone();
     }
     checked(expr, env)
 }
@@ -67,5 +70,8 @@ pub(super) fn some_binding(pattern: &ExprLet, env: &Env) -> Option<(String, Sele
     if id.mutability.is_some() || id.subpat.is_some() {
         return None;
     }
-    Some((id.ident.to_string(), selected(&pattern.expr, env)?))
+    Some((
+        crate::names::plain(&id.ident),
+        selected(&pattern.expr, env)?,
+    ))
 }

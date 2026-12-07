@@ -1793,7 +1793,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         // built with the runtime's `check-logs` feature logs it when that
         // check refuses. `name_checks` folds each mark into the check that
         // follows it before the validator is assembled.
-        let check_site = format!("{}.{}", name, field_name);
+        let role_label = crate::names::plain(field_name);
+        let check_site = format!("{}.{}", name, role_label);
         let mark = |rule: &str| -> TokenStream {
             let line = format!("{check_site} failed: {rule}");
             let marker = format_ident!("{}", CHECK_NAME_MARK);
@@ -3230,7 +3231,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         // -- Stage 5.5: has_one. field value must equal other account's key.
         // Runs after layout load so we can read the struct field.
         for (hi, target_ident) in cf.attr.has_one.iter().enumerate() {
-            let target_name = target_ident.to_string();
+            let target_name = crate::names::plain(target_ident);
             let target_idx = ctx_fields
                 .iter()
                 .position(|c| c.name == *target_ident)
@@ -4162,7 +4163,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             } else {
                 quote! {
                     ::hopper::__runtime::__hopper_field_validation!(
-                        ctx.program_id(), stringify!(#name), stringify!(#field_name), #slot,
+                        ctx.program_id(), stringify!(#name), #role_label, #slot,
                         { #arg_use_stmt #(#field_checks)* Ok(()) }
                     )
                 }
@@ -4175,7 +4176,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         #arg_param_fragment
                     ) -> ::core::result::Result<#bump_ty, ::hopper::__runtime::ProgramError> {
                         ::hopper::__runtime::__hopper_field_validation!(
-                            ctx.program_id(), stringify!(#name), stringify!(#field_name), #slot,
+                            ctx.program_id(), stringify!(#name), #role_label, #slot,
                             {
                                 #arg_use_stmt
                                 #(#field_checks)*
@@ -4241,7 +4242,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                             #arg_param_fragment
                         ) -> ::core::result::Result<#bump_ty, ::hopper::__runtime::ProgramError> {
                             ::hopper::__runtime::__hopper_field_validation!(
-                                ctx.program_id(), stringify!(#name), stringify!(#field_name), #slot,
+                                ctx.program_id(), stringify!(#name), #role_label, #slot,
                                 {
                                     #arg_use_stmt
                                     #(#before_choice)*
@@ -4262,7 +4263,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                             #arg_param_fragment
                         ) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
                             ::hopper::__runtime::__hopper_field_validation!(
-                                ctx.program_id(), stringify!(#name), stringify!(#field_name), #slot,
+                                ctx.program_id(), stringify!(#name), #role_label, #slot,
                                 { #arg_use_stmt #(#before_choice)* Ok(()) }
                             )
                         }
@@ -4283,7 +4284,13 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         }
     }
 
-    let check_desc_literals: Vec<_> = check_descriptions.iter().map(|s| quote! { #s }).collect();
+    let check_desc_literals: Vec<_> = check_descriptions
+        .iter()
+        .map(|s| {
+            let s = crate::names::plain_text(s);
+            quote! { #s }
+        })
+        .collect();
     let check_count = check_descriptions.len();
 
     // Generate segment accessor methods with const segment bindings.
@@ -5997,7 +6004,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
 
     fn build_leaf_schema_entry(cf: &ContextField) -> SchemaEntry {
         {
-            let name_lit = cf.name.to_string();
+            let name_lit = crate::names::plain(&cf.name);
             let layout_ty = layout_type_for_field(cf);
             // `Option<W>` publishes the INNER wrapper's name as its
             // kind (`Signer`, `Program`, ... or the layout type for
@@ -6042,10 +6049,11 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     .as_deref()
                     .unwrap_or(&[])
                     .iter()
-                    .map(|e| quote!(#e).to_string())
+                    .map(|e| crate::names::plain_text(&quote!(#e).to_string()))
                     .collect()
             };
-            let has_one_lits: Vec<String> = cf.attr.has_one.iter().map(|i| i.to_string()).collect();
+            let has_one_lits: Vec<String> =
+                cf.attr.has_one.iter().map(crate::names::plain).collect();
             let lifecycle_path = if cf.attr.init {
                 quote! { ::hopper::hopper_schema::accounts::AccountLifecycle::Init }
             } else if cf.attr.init_if_needed {
@@ -6061,7 +6069,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 .attr
                 .payer
                 .as_ref()
-                .map(|i| i.to_string())
+                .map(crate::names::plain)
                 .unwrap_or_default();
             let init_space_expr = if let Some(expr) = &cf.attr.space {
                 quote! { (#expr) as u32 }
@@ -6098,13 +6106,13 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 .attr
                 .address
                 .as_ref()
-                .map(|e| quote!(#e).to_string())
+                .map(|e| crate::names::plain_text(&quote!(#e).to_string()))
                 .unwrap_or_default();
             let expected_owner_lit = cf
                 .attr
                 .owner
                 .as_ref()
-                .map(|e| quote!(#e).to_string())
+                .map(|e| crate::names::plain_text(&quote!(#e).to_string()))
                 .unwrap_or_default();
 
             // A choice publishes its variants. No `'info` is in scope
@@ -6352,7 +6360,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     let context_arg_entries: Vec<TokenStream> = instruction_args
         .iter()
         .map(|a| {
-            let n = a.name.to_string();
+            let n = crate::names::plain(&a.name);
             let ty = &a.ty;
             let t = quote!(#ty).to_string();
             quote! { (#n, #t) }
@@ -6404,7 +6412,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     let mut bumps_registry_entries: Vec<TokenStream> = bump_entries
         .iter()
         .map(|(ident, _)| {
-            let s = ident.to_string();
+            let s = crate::names::plain(ident);
             quote! { #s }
         })
         .collect();
@@ -6416,7 +6424,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         let field_name = &cf.name;
         let bound_bump = format_ident!("__hopper_validated_bump_{}", field_name);
         let inner_bumps_ty = composite_bumps_ty(&cf.ty)?;
-        let s = field_name.to_string();
+        let s = crate::names::plain(field_name);
         bumps_field_defs.push(quote! { pub #field_name: #inner_bumps_ty, });
         bumps_gather_stmts.push(quote! {
             __hopper_bumps.#field_name = #bound_bump;
@@ -6655,7 +6663,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             }
             let idx_u8 = cf.index as u8;
             let argument_index = argument_index as u8;
-            let argument_name = group.selector.to_string();
+            let argument_name = crate::names::plain(&group.selector);
             for segment in &group.segments {
                 let segment_upper = to_screaming_snake(segment);
                 let assoc_abs_offset = format_ident!("{}_ABS_OFFSET", segment_upper);
@@ -11764,7 +11772,12 @@ fn held_init(cf: &ContextField) -> bool {
 /// Whether `tokens` names any of `names`, at any depth.
 fn mentions_any(tokens: TokenStream, names: &[String]) -> bool {
     tokens.into_iter().any(|tt| match tt {
-        proc_macro2::TokenTree::Ident(id) => names.iter().any(|name| id == name),
+        proc_macro2::TokenTree::Ident(id) => {
+            let id = crate::names::plain(&id);
+            names
+                .iter()
+                .any(|name| id == name.strip_prefix("r#").unwrap_or(name))
+        }
         proc_macro2::TokenTree::Group(group) => mentions_any(group.stream(), names),
         _ => false,
     })

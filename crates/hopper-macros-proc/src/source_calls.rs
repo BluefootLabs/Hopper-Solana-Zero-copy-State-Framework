@@ -13,7 +13,7 @@ mod imports;
 mod raw;
 
 fn spelling(node: &impl ToTokens) -> String {
-    node.to_token_stream().to_string()
+    crate::names::plain_text(&node.to_token_stream().to_string())
 }
 
 // Order comes from the builders' emitted instruction metas, independent of
@@ -78,7 +78,7 @@ fn origin(expr: &Expr, env: &Env) -> Origin {
         Expr::Path(p) => p
             .path
             .get_ident()
-            .and_then(|n| env.get(&n.to_string()))
+            .and_then(|n| env.get(&crate::names::plain(n)))
             .map(|b| b.origin.clone())
             .unwrap_or_default(),
         Expr::Reference(r) => origin(&r.expr, env),
@@ -87,7 +87,7 @@ fn origin(expr: &Expr, env: &Env) -> Origin {
         Expr::Unary(u) if matches!(u.op, syn::UnOp::Deref(_)) => origin(&u.expr, env),
         Expr::Field(f) => match (&f.member, origin(&f.base, env)) {
             (Member::Named(n), Origin::Context) if n == "accounts" => Origin::Accounts,
-            (Member::Named(n), Origin::Accounts) => Origin::Role(n.to_string()),
+            (Member::Named(n), Origin::Accounts) => Origin::Role(crate::names::plain(n)),
             _ => Origin::Unknown,
         },
         Expr::MethodCall(m)
@@ -126,7 +126,7 @@ fn binding(name: &str, value: &Expr, env: &Env) -> Binding {
             *budget -= 1;
             match token {
                 TokenTree::Ident(id) => {
-                    if let Some(b) = env.get(&id.to_string()) {
+                    if let Some(b) = env.get(&crate::names::plain(&id)) {
                         *truncated |= b.evidence_truncated;
                         for row in &b.evidence {
                             if found.len() >= 32 {
@@ -175,7 +175,8 @@ fn shadow_pattern(pat: &Pat, env: &mut Env) {
     struct Shadow<'a>(&'a mut Env);
     impl<'ast> Visit<'ast> for Shadow<'_> {
         fn visit_pat_ident(&mut self, p: &'ast syn::PatIdent) {
-            self.0.insert(p.ident.to_string(), Binding::default());
+            self.0
+                .insert(crate::names::plain(&p.ident), Binding::default());
             visit::visit_pat_ident(self, p);
         }
     }
@@ -262,8 +263,8 @@ impl<'a> Walker<'a> {
                 return;
             }
             params.insert(
-                id.ident.to_string(),
-                binding(&id.ident.to_string(), arg, &self.env),
+                crate::names::plain(&id.ident),
+                binding(&crate::names::plain(&id.ident), arg, &self.env),
             );
         }
         let caller = std::mem::replace(&mut self.env, params);
@@ -306,7 +307,7 @@ impl<'a> Walker<'a> {
             shadow_pattern(input, &mut self.env);
             if let (0, Some(origin), Pat::Ident(id)) = (index, &lent, input) {
                 self.env.insert(
-                    id.ident.to_string(),
+                    crate::names::plain(&id.ident),
                     Binding {
                         origin: origin.clone(),
                         ..Binding::default()
@@ -427,11 +428,11 @@ impl<'a> Visit<'a> for Walker<'a> {
                     && id.subpat.is_none()
                     && local.attrs.is_empty()
                 {
-                    let mut local = binding(&id.ident.to_string(), &init.expr, &self.env);
+                    let mut local = binding(&crate::names::plain(&id.ident), &init.expr, &self.env);
                     if !self.imports.shadows_hopper() {
                         local.selection = conditions::selected(&init.expr, &self.env);
                     }
-                    self.env.insert(id.ident.to_string(), local);
+                    self.env.insert(crate::names::plain(&id.ident), local);
                     return;
                 }
             }
@@ -533,7 +534,7 @@ pub(crate) fn analyze(items: &[Item]) -> Value {
     for item in items {
         if let Item::Fn(f) = item {
             functions
-                .entry(f.sig.ident.to_string())
+                .entry(crate::names::plain(&f.sig.ident))
                 .or_default()
                 .push(f);
         }
@@ -566,7 +567,7 @@ pub(crate) fn analyze(items: &[Item]) -> Value {
                                 .is_some_and(|s| s.ident == "Ctx" || s.ident == "Context")
                         {
                             env.insert(
-                                id.ident.to_string(),
+                                crate::names::plain(&id.ident),
                                 Binding {
                                     origin: Origin::Context,
                                     ..Binding::default()
@@ -589,9 +590,11 @@ pub(crate) fn analyze(items: &[Item]) -> Value {
             steps: 0,
         };
         w.visit_block(&f.block);
-        let mut row = json!({"name":f.sig.ident.to_string(),"sites":w.sites,"unknowns":w.unknowns});
+        let mut row =
+            json!({"name":crate::names::plain(&f.sig.ident),"sites":w.sites,"unknowns":w.unknowns});
         if let Ok(Some(form)) = crate::key_argument::from_attrs(&f.attrs) {
-            row["accountKeyForm"] = json!({"argument":form.name.to_string(),"tag":form.tag});
+            row["accountKeyForm"] =
+                json!({"argument":crate::names::plain(&form.name),"tag":form.tag});
         }
         let outcomes: Vec<_> = f
             .attrs
@@ -679,7 +682,7 @@ pub(crate) fn analyze(items: &[Item]) -> Value {
         .iter()
         .filter_map(|item| match item {
             Item::Fn(f) if f.attrs.iter().any(|a| a.path().is_ident("observation")) => {
-                Some(f.sig.ident.to_string())
+                Some(crate::names::plain(&f.sig.ident))
             }
             _ => None,
         })
@@ -885,5 +888,32 @@ mod tests {
         assert_eq!(sites[1]["guards"][0]["condition"], "yes && yes");
         assert_eq!(sites[1]["signer"]["bindingsTruncated"], true);
         assert!(sites[1]["signer"]["bindings"].as_array().unwrap().len() <= 32);
+    }
+
+    /// A handler, an account and an argument spelled raw are reported by
+    /// the names the manifest has for them.
+    #[test]
+    fn a_raw_name_is_reported_plain() {
+        let report = for_module(
+            "mod p {
+            #[instruction(0)]
+            fn r#move(ctx: Ctx<Approval>, r#final: bool) -> ProgramResult {
+                if r#final {
+                    hopper::guards::account_when(ctx.accounts.r#ref, r#final)?;
+                }
+                Ok(())
+            }
+        }",
+        );
+        assert_eq!(report["handlers"][0]["name"], "move");
+        let rules = report["handlers"][0]["accountConditions"]
+            .as_array()
+            .unwrap();
+        assert_eq!(rules[0]["role"], "ref");
+        assert_eq!(
+            rules[0]["guards"],
+            json!([{"condition":"final","branch":"then"}])
+        );
+        assert!(!report.to_string().contains("r#"), "{report}");
     }
 }

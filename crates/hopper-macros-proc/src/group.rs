@@ -442,7 +442,7 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
                     quote! { <#program as ::hopper::__runtime::ProgramId>::ID }
                 }
             };
-            let field_name = field.to_string();
+            let field_name = crate::names::plain(field);
             Some(quote! {
                 emit(#field_name, ::core::convert::AsRef::<[u8]>::as_ref(&(#address)));
             })
@@ -475,7 +475,7 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
         let writable = rule.writable;
         let signer = rule.signer;
         let docs = &docs[index];
-        let field_name = field.to_string();
+        let field_name = crate::names::plain(field);
         // A choice publishes its variants beside its own flags.
         let variants = match choice_of(ty) {
             Some(choice) => {

@@ -815,7 +815,10 @@ pub(crate) fn expand_program(
         if key_forms.contains_key(&handler.fn_name) {
             continue;
         }
-        let const_name = format_ident!("{}_POLICY", handler.fn_name.to_string().to_uppercase());
+        let const_name = format_ident!(
+            "{}_POLICY",
+            crate::names::plain(&handler.fn_name).to_uppercase()
+        );
         let unsafe_memory = handler.instruction_policy.unsafe_memory;
         let skip_token_checks = handler.instruction_policy.skip_token_checks;
         let allow_arbitrary_cpi = handler.instruction_policy.allow_arbitrary_cpi;
@@ -908,7 +911,7 @@ pub(crate) fn expand_program(
             continue;
         };
         let fn_name = &handler.fn_name;
-        let fn_name_str = fn_name.to_string();
+        let fn_name_str = crate::names::plain(fn_name);
         let accounts_arr_ident = format_ident!("__HOPPER_IX_{}_ACCOUNTS", fn_name);
         // What each argument is, as its decoder declares it. A recipe that
         // seeds an address with an argument spelled through a type alias
@@ -1361,7 +1364,7 @@ pub(crate) fn expand_program(
                     ContextBinding::Typed { spec: bound } => quote!(#bound).to_string() == spec_key,
                     ContextBinding::Raw => false,
                 })
-                .map(|h| h.fn_name.to_string())
+                .map(|h| crate::names::plain(&h.fn_name))
                 .collect();
             quote! {
                 ::hopper::hopper_schema::accounts::ContextDescriptor {
@@ -1774,7 +1777,7 @@ fn instruction_builder(handler: &Handler, spec: &Path) -> Result<(Vec<Item>, Tok
 /// `_id: u64` in a handler whose context consumes `id` is the argument
 /// `id`.
 fn wire_arg_name(ident: &Ident) -> String {
-    let name = ident.to_string();
+    let name = crate::names::plain(ident);
     match name.strip_prefix('_') {
         Some(rest) if !rest.is_empty() => rest.to_owned(),
         _ => name,

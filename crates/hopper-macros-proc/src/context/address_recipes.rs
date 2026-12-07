@@ -23,7 +23,7 @@ fn role(name: &syn::Ident, fields: &[ContextField]) -> Option<Value> {
     fields
         .iter()
         .any(|f| f.name == *name && !f.attr.composite && option_inner_type(&f.ty).is_none())
-        .then(|| json!({"account":name.to_string()}))
+        .then(|| json!({"account":crate::names::plain(name)}))
 }
 
 fn key(expr: &Expr, fields: &[ContextField]) -> Option<Value> {
@@ -230,7 +230,7 @@ fn recipe(
         (program, seeds)
     };
     Some((
-        json!({"role":field.name.to_string(), "program":program, "seeds":seeds}),
+        json!({"role":crate::names::plain(&field.name), "program":program, "seeds":seeds}),
         constants,
     ))
 }
@@ -304,7 +304,7 @@ pub(super) fn fixed_visitors(
             let spec = composite_spec_ty(&field.ty)?;
             calls.push(quote!(#spec::__hopper_visit_fixed_addresses(emit);));
         } else if let Some(address) = fixed(field, fields, arguments, fixes_programs) {
-            let role = field.name.to_string();
+            let role = crate::names::plain(&field.name);
             calls.push(quote!(emit(
                 #role,
                 ::core::convert::AsRef::<[u8]>::as_ref(&(#address)),
@@ -324,7 +324,7 @@ pub(super) fn visitors(
             let spec = composite_spec_ty(&field.ty)?;
             calls.push(quote!(#spec::__hopper_visit_address_recipes(emit);));
         } else if let Some((recipe, constants)) = recipe(field, fields, arguments) {
-            let role = field.name.to_string();
+            let role = crate::names::plain(&field.name);
             let named = recipe["program"]
                 .get("account")
                 .into_iter()
@@ -401,7 +401,7 @@ pub(super) fn seed_bytes_visitors(
         if places.is_empty() {
             continue;
         }
-        let role = field.name.to_string();
+        let role = crate::names::plain(&field.name);
         let named = seeds
             .iter()
             .filter_map(|seed| seed.get("account"))

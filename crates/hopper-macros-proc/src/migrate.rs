@@ -54,7 +54,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     // Compose a predictable edge-const name: {fn}_EDGE. Capitalising
     // the identifier keeps it distinct from the fn and avoids colliding
     // with user code.
-    let edge_ident = format_ident!("{}_EDGE", fn_name.to_string().to_uppercase());
+    let edge_ident = format_ident!("{}_EDGE", crate::names::plain(fn_name).to_uppercase());
 
     // Emit the user's function unchanged + the paired EDGE const.
     // The const's `migrator` field takes the function as a fn pointer,

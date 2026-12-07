@@ -232,9 +232,9 @@ impl Records {
 
     pub(crate) fn describe(&self) -> Value {
         let bindings: Vec<_> = self.bindings.iter().map(|r| json!({
-            "name":r.name.to_string(), "namespace":if r.from_argument { json!({"argument":r.namespace.to_string()}) } else { json!(r.namespace.to_string()) }, "id":r.id.to_string()
+            "name":crate::names::plain(&r.name), "namespace":if r.from_argument { json!({"argument":crate::names::plain(&r.namespace)}) } else { json!(r.namespace.to_string()) }, "id":r.id.to_string()
         })).collect();
-        json!({"layout":self.layout.to_string(), "field":self.field.to_string(), "bindings":bindings})
+        json!({"layout":self.layout.to_string(), "field":crate::names::plain(&self.field), "bindings":bindings})
     }
 
     pub(crate) fn apply(

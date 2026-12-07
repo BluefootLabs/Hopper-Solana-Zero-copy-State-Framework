@@ -105,7 +105,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     let mut descriptor_entries = Vec::with_capacity(fields.len());
     for f in &fields {
         let fname = LitStr::new(
-            &f.ident.as_ref().unwrap().to_string(),
+            &crate::names::plain(f.ident.as_ref().unwrap()),
             f.ident.as_ref().unwrap().span(),
         );
         let canonical = LitStr::new(

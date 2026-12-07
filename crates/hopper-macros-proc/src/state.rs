@@ -261,7 +261,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
 
     for (field, meta) in fields.iter().zip(field_metas.iter()) {
         let field_name = field.ident.as_ref().unwrap();
-        let field_name_str = field_name.to_string();
+        let field_name_str = crate::names::plain(field_name);
         let field_ty = &field.ty;
         let field_name_upper = to_screaming_snake(&field_name_str);
         let current_offset = running_offset.clone();
@@ -1177,7 +1177,7 @@ fn expand_compact(options: StateOptions, item: TokenStream) -> Result<TokenStrea
 
     for (field, meta) in fields.iter().zip(field_metas.iter()) {
         let field_name = field.ident.as_ref().unwrap();
-        let field_name_str = field_name.to_string();
+        let field_name_str = crate::names::plain(field_name);
         let field_ty = &field.ty;
         let field_name_upper = to_screaming_snake(&field_name_str);
         let current_offset = running_offset.clone();
@@ -2226,7 +2226,10 @@ fn declared_seeds(
     let mut manifest_size_types = Vec::new();
     let mut manifest_intents = Vec::new();
     for (seed_name, ty) in stored_names.iter().zip(stored_types.iter()) {
-        manifest_names.push(LitStr::new(&seed_name.to_string(), seed_name.span()));
+        manifest_names.push(LitStr::new(
+            &crate::names::plain(seed_name),
+            seed_name.span(),
+        ));
         manifest_types.push(LitStr::new(&manifest_type_name(ty), seed_name.span()));
         manifest_size_types.push((*ty).clone());
         manifest_intents.push(quote! { ::hopper::hopper_schema::FieldIntent::PDASeed });
@@ -2640,7 +2643,7 @@ fn field_rule_items(
                     ));
                 }
             }
-            let field_literal = LitStr::new(&field_name.to_string(), field_name.span());
+            let field_literal = LitStr::new(&crate::names::plain(field_name), field_name.span());
             let min = option_i128_tokens(min);
             let max = option_i128_tokens(max);
             descriptors.push(quote! {
@@ -3039,7 +3042,12 @@ fn layout_id_bytes(
     for (idx, field) in fields.iter().enumerate() {
         let field_name = field.ident.as_ref().expect("named fields only");
         let stem = canonical_wire_stem(&field.ty);
-        input.push_str(&format!("|f{}:{}:{}", idx, field_name, stem));
+        input.push_str(&format!(
+            "|f{}:{}:{}",
+            idx,
+            crate::names::plain(field_name),
+            stem
+        ));
     }
     if let Some(tail) = dynamic_tail_fingerprint {
         input.push_str("|tail:");

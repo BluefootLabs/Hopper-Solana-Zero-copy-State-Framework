@@ -717,7 +717,7 @@ fn expand_seq_account(
     let seq_ident = seq_field.ident.clone();
     let seq_mut_ident = format_ident!("{}_mut", seq_ident);
     let seq_init_ident = format_ident!("{}_init", seq_ident);
-    let seg_upper = seq_ident.to_string().to_uppercase();
+    let seg_upper = crate::names::plain(&seq_ident).to_uppercase();
     let offset_const = format_ident!("{}_OFFSET", seg_upper);
     let abs_offset_const = format_ident!("{}_ABS_OFFSET", seg_upper);
     let size_const = format_ident!("{}_SIZE", seg_upper);
@@ -1186,7 +1186,7 @@ fn tail_schema(fields: &[TailField]) -> String {
         if idx > 0 {
             out.push(';');
         }
-        out.push_str(&field.ident.to_string());
+        out.push_str(&crate::names::plain(&field.ident));
         out.push(':');
         match &field.kind {
             TailKind::String { cap } => {
