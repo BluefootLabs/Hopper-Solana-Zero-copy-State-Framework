@@ -1,0 +1,18 @@
+{
+  "previous": {
+    "elfBytes": 9488,
+    "initialize": 1749,
+    "deposit": 1259,
+    "withdraw": 105,
+    "close": 161,
+    "elfSha256": "0e7833a895900a7dc5d9599d3b790cbf274b6da8cb8dc6e9f2da98f5dd21de11"
+  },
+  "current": {
+    "elfBytes": 9312,
+    "initialize": 1731,
+    "deposit": 1259,
+    "withdraw": 105,
+    "close": 161,
+    "elfSha256": "ab037f5221db8d16d23b6e2de28c0dfa3a39f89dfe62b62b0635865037e6c176"
+  }
+}

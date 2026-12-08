@@ -10,6 +10,8 @@ extern crate alloc;
 use alloc::{format, string::String};
 use core::fmt;
 
+mod addresses;
+
 use crate::roll::{self, Owner, Roll};
 use crate::{
     clientgen::layout_is_compact, ArgEncoding, EventDescriptor, FieldDescriptor,
@@ -36,7 +38,15 @@ fn write_client(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, names: &Roll
     writeln!(f, "// Program: {} v{}", prog.name, prog.version)?;
     writeln!(f, "package hopperclient")?;
     writeln!(f)?;
+    let derives = prog
+        .instructions
+        .iter()
+        .any(|ix| !crate::clientgen::find_order(prog, ix).is_empty());
     writeln!(f, "import (")?;
+    if derives {
+        writeln!(f, "\t\"crypto/sha256\"")?;
+        writeln!(f, "\t\"math/big\"")?;
+    }
     writeln!(f, "\t\"encoding/binary\"")?;
     writeln!(f, "\t\"errors\"")?;
     writeln!(f, "\t\"fmt\"")?;
@@ -125,6 +135,11 @@ fn write_client(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, names: &Roll
     writeln!(f, "\treturn nil")?;
     writeln!(f, "}}")?;
     writeln!(f)?;
+
+    if derives {
+        f.write_str(include_str!("go_client/address_search.go.txt"))?;
+        writeln!(f)?;
+    }
 
     for layout in prog.layouts.iter() {
         write_layout(f, layout, names)?;
@@ -310,6 +325,7 @@ fn write_instruction(
     writeln!(f, "}}")?;
     writeln!(f)?;
 
+    addresses::write_finders(f, prog, ix, names, &accounts, args.as_deref())?;
     write!(f, "func {build}(programID Pubkey, accounts {accounts}")?;
     if let Some(args) = &args {
         write!(f, ", args {args}")?;
@@ -328,32 +344,37 @@ fn write_instruction(
             offset += arg.size as usize;
         }
     }
-    // Program-derived accounts: this dependency-free client carries no PDA
-    // crypto, so document the seed plan for host-side derivation (e.g.
-    // solana.FindProgramAddress) rather than deriving inline.
+    // Keep the seed plan beside the account metas.
     for account in ix.accounts.iter() {
         if crate::clientgen::account_is_derived(ix, account) {
             write!(f, "\t// PDA ")?;
             crate::clientgen::write_seed_plan(f, ix, account)?;
-            writeln!(f, " (derive host-side via solana.FindProgramAddress)")?;
+            writeln!(f)?;
         } else if let Some(recipe) = crate::clientgen::account_recipe(prog, ix, account) {
             // An address recipe finds this one, under another program
             // as often as not.
             write!(f, "\t// PDA ")?;
             crate::clientgen::write_recipe_plan(f, ix, recipe)?;
-            writeln!(f, " (derive host-side via solana.FindProgramAddress)")?;
+            writeln!(f)?;
         }
     }
     writeln!(f, "\tmetas := []AccountMeta{{")?;
     for (idx, account) in ix.accounts.iter().enumerate() {
+        let field = pascal_case(account.name);
+        let flag = |enabled| {
+            if enabled && crate::clientgen::account_is_optional(prog, ix, account) {
+                format!("accounts.{field} != programID")
+            } else {
+                format!("{enabled}")
+            }
+        };
         writeln!(
             f,
-            "\t\t{{Pubkey: accounts.{}, IsSigner: {}, IsWritable: {}, Layout: \"{}\"}},",
-            pascal_case(account.name),
-            account.signer,
+            "\t\t{{Pubkey: accounts.{field}, IsSigner: {}, IsWritable: {}, Layout: \"{}\"}},",
+            flag(account.signer),
             // An account a complete write set clears goes read-only, as
             // it does in every client.
-            ix.effective_writable(idx, account.writable),
+            flag(ix.effective_writable(idx, account.writable)),
             account.layout_ref
         )?;
     }
@@ -927,9 +948,7 @@ mod tests {
         assert!(!out.contains("require the Rust"), "{out}");
     }
 
-    /// This client derives nothing itself. It prints the seeds of an
-    /// address seeded by integer arguments for a host that does: which
-    /// argument, the integer it is and which end comes first. An address
+    /// The plan reports each integer argument and its byte order. An address
     /// with a seed the client cannot name prints no plan.
     #[test]
     fn the_seed_plan_names_integer_arguments() {
@@ -937,9 +956,9 @@ mod tests {
         m.instructions = &crate::clientgen::SEEDED_INSTRUCTIONS;
         let out = GoClientGen(&m).to_string();
         for line in [
-            "leaf: literal \"leaf\", account clerk, arg aisle as u16 little-endian, arg serial as u64 big-endian (derive host-side",
-            "tray: account leaf, arg tilt as i32 little-endian, arg mass as u128 big-endian, arg grade as u8 little-endian (derive host-side",
-            "rack: arg nudge as i8 big-endian, arg drift as i16 big-endian, arg count as u32 little-endian, arg delta as i64 little-endian, arg debt as i128 little-endian (derive host-side",
+            "leaf: literal \"leaf\", account clerk, arg aisle as u16 little-endian, arg serial as u64 big-endian\n",
+            "tray: account leaf, arg tilt as i32 little-endian, arg mass as u128 big-endian, arg grade as u8 little-endian\n",
+            "rack: arg nudge as i8 big-endian, arg drift as i16 big-endian, arg count as u32 little-endian, arg delta as i64 little-endian, arg debt as i128 little-endian\n",
         ] {
             assert!(out.contains(line), "{line}\n{out}");
         }
@@ -1285,19 +1304,15 @@ mod tests {
 
     #[test]
     fn go_client_documents_pda_seed_plan() {
-        // Go is dependency-free (no PDA crypto), so the classified seed plan is
-        // surfaced as a comment for host-side derivation.
+        // Both a program-specific finder and the explicit builder are available.
         let out = GoClientGen(&manifest()).to_string();
-        assert!(out.contains(
-            "// PDA vault: literal \"vault\", account authority (derive host-side via solana.FindProgramAddress)"
-        ));
+        assert!(out.contains("// PDA vault: literal \"vault\", account authority"));
         // The account remains caller-provided in the metas.
         assert!(out.contains("{Pubkey: accounts.Vault, IsSigner: false, IsWritable: true"));
     }
 
     /// The basket is a token account and the cask is under a program the
-    /// caller passes. No row places either. The package still asks for
-    /// both, and says where each one is.
+    /// caller passes. Their recipes determine which program to hash under.
     #[test]
     fn go_client_documents_the_plan_of_an_address_recipe() {
         use crate::clientgen::{
@@ -1307,17 +1322,27 @@ mod tests {
         press.instructions = &PRESS_INSTRUCTIONS;
         press.address_recipes = &PRESS_RECIPES;
         let out = GoClientGen(&press).to_string();
+        assert!(out.contains("func FindPressBasketAddress("), "{out}");
+        assert!(
+            out.contains("return findProgramAddress(accounts.Cellar,"),
+            "{out}"
+        );
+        let resolved = out.split("func ResolvePressAccounts(").nth(1).unwrap();
+        assert!(
+            resolved.find("accounts.Basket, _, err").unwrap()
+                < resolved.find("accounts.Tally, _, err").unwrap()
+        );
         let tokens = crate::Base58Address(PRESS_TOKENS);
         let token_accounts = crate::Base58Address(PRESS_TOKEN_ACCOUNTS);
         assert!(
             out.contains(&alloc::format!(
-                "\t// PDA basket: account grower, address {tokens}, account fruit, under {token_accounts} (derive host-side via solana.FindProgramAddress)\n"
+                "\t// PDA basket: account grower, address {tokens}, account fruit, under {token_accounts}\n"
             )),
             "{out}"
         );
         assert!(
             out.contains(
-                "\t// PDA cask: literal \"cask\", account grower, arg batch as u16 big-endian, under account cellar (derive host-side via solana.FindProgramAddress)\n"
+                "\t// PDA cask: literal \"cask\", account grower, arg batch as u16 big-endian, under account cellar\n"
             ),
             "{out}"
         );
@@ -1329,9 +1354,7 @@ mod tests {
         let bare = GoClientGen(&press).to_string();
         assert!(!bare.contains("PDA basket"), "{bare}");
         assert!(
-            bare.contains(
-                "\t// PDA tally: literal \"tally\", account basket (derive host-side via solana.FindProgramAddress)\n"
-            ),
+            bare.contains("\t// PDA tally: literal \"tally\", account basket\n"),
             "{bare}"
         );
     }
@@ -1428,7 +1451,15 @@ mod tests {
             .unwrap();
             let given = roll.written();
             let (imported, declared) = top_level_names(&out);
-            assert_eq!(imported.len(), 4, "{out}");
+            assert_eq!(
+                imported.len(),
+                if out.contains("func findProgramAddress(") {
+                    6
+                } else {
+                    4
+                },
+                "{out}"
+            );
             for name in &imported {
                 assert!(
                     crate::reserved::GO_KEPT.contains(&name.as_str()),

@@ -105,6 +105,11 @@ one, so each authority has one counter.
 | Anchor v2 rc.4, published | 9,408 B | 3,557 CU | 640 CU |
 | Pinocchio 0.12.0 by hand, published | 6,504 B | 1,489 CU | 1,719 CU |
 
+On December 7 the checked canonical counter built to **4,944 bytes** and
+used **3,140 CU to create at bump 250** and **181 CU to increment**. The
+table above preserves the December 4 comparison. The new build specializes
+the seed checks for the creation instruction. [Measurements and devnet evidence](audit/canonical-counter-go-2026-12-07/README.md)
+
 The Hopper framework rows are one counter. Every Hopper row takes its
 accounts from the table the loader writes, which is the default build. The
 published rows are pina's own measurements of each framework at the

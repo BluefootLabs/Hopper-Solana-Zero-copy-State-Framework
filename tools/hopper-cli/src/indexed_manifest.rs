@@ -1758,7 +1758,7 @@ mod tests {
         has(&go, "\tBasket Pubkey\n");
         has(
             &go,
-            "\t// PDA cask: literal \"cask\", account grower, arg batch as u16 big-endian, under account cellar (derive host-side via solana.FindProgramAddress)\n",
+            "\t// PDA cask: literal \"cask\", account grower, arg batch as u16 big-endian, under account cellar\n",
         );
     }
 

@@ -964,9 +964,7 @@ fn resolve_manifest_path(opts: &VerifyOptions, cwd: &Path) -> Result<PathBuf, St
     if let Some(pkg) = &opts.package {
         let root = workspace::find_workspace_root(cwd)?;
         return workspace::infer_program_manifest_for_package(&root, pkg).map_err(|err| {
-            format!(
-                "{err}\nRemediation: add hopper.manifest.json next to {pkg}'s Cargo.toml, or run `hopper compile --emit schema --package {pkg} --out <package-root>/hopper.manifest.json --force` after generating the package manifest."
-            )
+            format!("{err}\nUse --manifest <path> to verify against a manifest stored elsewhere.")
         });
     }
     // Default: infer from cwd.

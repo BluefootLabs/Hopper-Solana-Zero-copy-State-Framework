@@ -400,10 +400,8 @@ pub fn require_canonical_bump(
     refuse_if_a_higher_bump_derives(seeds, bump, program_id)
 }
 
-/// The search behind [`require_canonical_bump`], out of line: a bump below
-/// 255 is the less common case and the loop is the larger half.
-#[cold]
-#[inline(never)]
+/// Specialize the seed descriptors and their length checks at the call site.
+#[inline(always)]
 fn refuse_if_a_higher_bump_derives(
     seeds: &[&[u8]],
     bump: u8,

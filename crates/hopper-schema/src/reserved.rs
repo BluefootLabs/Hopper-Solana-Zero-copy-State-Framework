@@ -173,10 +173,16 @@ pub(crate) const GO_KEPT: &[&str] = &[
     "LayoutMismatchError",
     "Pubkey",
     "assertLayoutID",
+    "big",
     "binary",
     "errors",
     "fmt",
+    "findProgramAddress",
+    "pdaCurveD",
+    "pdaField",
+    "pdaOnCurve",
     "readLayoutID",
+    "sha256",
     "utf8",
 ];
 

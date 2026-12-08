@@ -883,8 +883,7 @@ fn addresses_seeded_by_integer_arguments_are_derived_by_the_clients() {
         kotlin.contains("PublicKey(args.mass.reversedArray()),"),
         "{kotlin}"
     );
-    // Python and C find both and say what they find them from. Go carries
-    // no derivation and says what to derive.
+    // Python, C and Go carry the same plan for these two addresses.
     let python =
         hopper::hopper_schema::python_client::PyInstructions(&PROGRAM_MANIFEST).to_string();
     let go = hopper::hopper_schema::go_client::GoClientGen(&PROGRAM_MANIFEST).to_string();

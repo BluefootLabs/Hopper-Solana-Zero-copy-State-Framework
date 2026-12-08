@@ -182,7 +182,7 @@ fn infer_program_manifest_in_dir(project_root: &Path) -> Result<PathBuf, String>
     };
 
     let mut candidates = vec![project_root.join("hopper.manifest.json")];
-    if let Some(name) = package_name {
+    if let Some(name) = &package_name {
         candidates.push(project_root.join(format!("{name}.manifest.json")));
     }
     candidates.push(project_root.join("manifest.json"));
@@ -194,8 +194,9 @@ fn infer_program_manifest_in_dir(project_root: &Path) -> Result<PathBuf, String>
     }
 
     Err(format!(
-        "Could not find a generated Hopper program manifest under {}. Looked for hopper.manifest.json, <package>.manifest.json, and manifest.json.",
-        project_root.display()
+        "Could not find a generated Hopper program manifest under {}. Looked for hopper.manifest.json, <package>.manifest.json, and manifest.json. Generate it with `hopper compile --emit manifest --package {}`.",
+        project_root.display(),
+        package_name.as_deref().unwrap_or("<name>")
     ))
 }
 

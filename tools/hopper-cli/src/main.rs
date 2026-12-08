@@ -518,8 +518,8 @@ fn cmd_compile(args: &[String]) {
             Ok(path) => {
                 println!("wrote {}", path.display());
                 println!(
-                    "every emit target can now consume it, e.g. `hopper compile --emit ts --package {package}` or `hopper tx explain <sig> --manifest {}`",
-                    path.display()
+                    "generate a client with `hopper compile --emit ts \"@{manifest}\"` or inspect a transaction with `hopper tx explain <sig> --manifest \"{manifest}\"`",
+                    manifest = path.display()
                 );
                 return;
             }
