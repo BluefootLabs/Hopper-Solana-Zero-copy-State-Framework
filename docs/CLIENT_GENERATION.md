@@ -1000,7 +1000,7 @@ Otherwise the account stays in `<Instruction>Accounts` and the caller passes it,
 
 Checked on a cider press. Its basket and its vat are token accounts, its cask is under a program passed as an account with a big-endian `u16` argument among the seeds, its ledger has an address among its seeds, and its stave is under a program at a fixed address, with bytes that are no text and a signed `i64` among the seeds. The Rust client under clippy, the Kotlin client under `kotlinc -Werror`, the Python module and the web3.js client each built both instructions from the three accounts a caller has, and all four wrote the same twelve accounts. The Rust side was held to `Pubkey::find_program_address`.
 
-In Rust the recipes are `ProgramManifest::address_recipes`. The command line fills them in from the document's `addressRecipes` when it reads a manifest. The static that `program_manifest!` writes carries none yet, so [`hopper_sdk`'s builder](#building-from-the-manifest-in-rust) follows the recipes of a manifest that has them and asks for these accounts when it works from `program_manifest()`.
+In Rust the recipes are `ProgramManifest::address_recipes`. The command line fills them in from the document's `addressRecipes` when it reads a manifest, and `program_manifest()` reads the program's own the first time it is called. Both use one reader, `placement::AddressRecipe::read`, which takes a recipe's text and refuses what it does not know. So [`hopper_sdk`'s builder](#building-from-the-manifest-in-rust) finds these accounts for a caller that links the program, and `hopper manager invoke` finds them from the manifest it reads and prints them `(derived)`. The static `PROGRAM_MANIFEST` carries none. It is compiled before an address has a value, and the release binding is of the static, so the recipes change nothing on chain.
 
 ### An account the write set clears
 
@@ -1675,7 +1675,9 @@ What the caller passes:
 - Nothing for an account
   [under another program](#an-address-under-another-program), when the
   manifest it was handed has the address recipe. `program_manifest()` has
-  none yet, so from there the account is asked for.
+  the program's own, and so does a manifest the command line read. The
+  static `PROGRAM_MANIFEST` has none, so from there the account is asked
+  for.
 - `account(key)` for the next account that is left, in the manifest's order.
   `named("payroll", key)` gives one by name, in any order, and
   `asked_accounts()` lists what is left to give.

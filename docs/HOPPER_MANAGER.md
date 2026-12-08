@@ -136,8 +136,10 @@ What each flag takes:
 - **`--account name=<address>`** is one of the instruction's own accounts. An
   account whose seeds the manifest gives is derived when you do not pass it: a
   literal, constant bytes, another account of the instruction, an integer
-  argument. Pass it anyway and your address is sent. If the seeds derive a
-  different one, a note says so. An account the manifest gives an `address`,
+  argument. So is an account under another program, where the manifest has
+  an address recipe for it: a wallet's token account comes from the wallet
+  and the mint. Pass it anyway and your address is sent. If the seeds derive
+  a different one, a note says so. An account the manifest gives an `address`,
   such as `system_program`, is filled in the same way, and a note says so
   when you pass another. The printout marks an address it filled in with
   `(derived)` or `(fixed)`.

@@ -1152,8 +1152,10 @@ macro_rules! program_manifest {
         /// account nor the bytes of a seed that is a constant by name.
         /// This reads both once, the first time it is called. A fixed
         /// account gets its address. A constant seed, and a literal seed
-        /// with an escape in it, is written as its bytes. It is not in
-        /// the program's on-chain build.
+        /// with an escape in it, is written as its bytes. It also has
+        /// the program's address recipes, which say where an account
+        /// under another program is: a wallet's token account for one.
+        /// It is not in the program's on-chain build.
         ///
         /// The release binding commits to [`PROGRAM_MANIFEST`], which
         /// spells each seed the way the source does. Compare a deployed
@@ -1174,7 +1176,19 @@ macro_rules! program_manifest {
                     .iter()
                     .map(|(name, role, place, bytes)| (*name, *role, *place, bytes.as_slice()))
                     .collect();
-                __hopper_spelled_manifest().with_seed_bytes(&seeds)
+                // An address under another program is in no row. Its
+                // recipe says where it is, so a caller that builds from
+                // this finds a wallet's token account as a generated
+                // client does.
+                let mut recipes = std::vec::Vec::new();
+                $program_mod::__hopper_visit_address_recipes(&mut |name, recipe| {
+                    recipes.extend(
+                        $crate::hopper_schema::placement::AddressRecipe::read(name, recipe),
+                    );
+                });
+                let mut filled = __hopper_spelled_manifest().with_seed_bytes(&seeds);
+                filled.address_recipes = std::boxed::Box::leak(recipes.into_boxed_slice());
+                filled
             })
         }
 

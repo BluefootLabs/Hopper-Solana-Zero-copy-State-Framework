@@ -42,8 +42,8 @@ pub enum AccountPlacement {
 /// itself. A manifest document can say more beside its rows, in
 /// `addressRecipes`: an address derived under another program, an
 /// associated token account for one, or a seed that is an address. This is
-/// one of those entries in the form a writer of this crate reads. The
-/// command line reads the document and hands them over.
+/// one of those entries in the form a writer of this crate reads, and
+/// [`AddressRecipe::read`] reads one from its text.
 ///
 /// A manifest carries its recipes in
 /// [`ProgramManifest::address_recipes`](crate::ProgramManifest::address_recipes).
@@ -102,6 +102,305 @@ pub enum RecipeSeed<'a> {
         /// Whether the seed is the integer's big-endian bytes.
         big_endian: bool,
     },
+}
+
+impl AddressRecipe<'static> {
+    /// The recipe `text` is, for the instruction named `instruction`.
+    ///
+    /// `text` is the `pda` object of one entry of a manifest document's
+    /// `addressRecipes`, the JSON a program's export writes:
+    ///
+    /// ```
+    /// use hopper_schema::placement::{AddressRecipe, RecipeProgram, RecipeSeed};
+    ///
+    /// let text = r#"{"role":"cask","program":{"account":"cellar"},
+    ///     "seeds":[{"bytes":[99,97,115,107]},{"account":"grower"},
+    ///              {"argument":0,"endian":"be","type":"u16"}]}"#;
+    /// let cask = AddressRecipe::read("press", text).unwrap();
+    /// assert_eq!(cask.account, "cask");
+    /// assert_eq!(cask.program, RecipeProgram::Account("cellar"));
+    /// assert_eq!(cask.seeds[0], RecipeSeed::Bytes(b"cask"));
+    /// ```
+    ///
+    /// A program is `{"executingProgram":true}`, `{"address":"<base58>"}`
+    /// or `{"account":"<name>"}`. A seed is `{"bytes":[..]}`, an address,
+    /// an account, or `{"argument":<index>,"endian":"le"|"be","type":".."}`
+    /// with a type from `u8` to `i128`. `None` is text that is anything
+    /// else: a key this does not know, a key given twice, an address that
+    /// is not 32 bytes of base58, a name written with an escape.
+    ///
+    /// Whether a builder follows the recipe is not decided here.
+    /// [`ProgramManifest::account_placement`] decides that, with the
+    /// instruction in hand.
+    ///
+    /// What the recipe holds is allocated once and kept for good, as the
+    /// rest of a manifest is.
+    pub fn read(instruction: &str, text: &str) -> Option<Self> {
+        extern crate alloc;
+        use alloc::{boxed::Box, string::String, vec::Vec};
+
+        fn kept(text: &str) -> &'static str {
+            Box::leak(String::from(text).into_boxed_str())
+        }
+
+        let (role, program, seeds) = recipe_text::read(text)?;
+        // Nothing is kept until all of it has been read.
+        let program = match program {
+            recipe_text::Operand::Executing => RecipeProgram::Executing,
+            recipe_text::Operand::Address(address) => RecipeProgram::Address(address),
+            recipe_text::Operand::Account(name) => RecipeProgram::Account(name),
+            recipe_text::Operand::Bytes(_) | recipe_text::Operand::Integer { .. } => return None,
+        };
+        if seeds
+            .iter()
+            .any(|seed| matches!(seed, recipe_text::Operand::Executing))
+        {
+            return None;
+        }
+        let seeds: Vec<RecipeSeed<'static>> = seeds
+            .into_iter()
+            .filter_map(|seed| match seed {
+                recipe_text::Operand::Executing => None,
+                recipe_text::Operand::Bytes(bytes) => {
+                    Some(RecipeSeed::Bytes(Box::leak(bytes.into_boxed_slice())))
+                }
+                recipe_text::Operand::Address(address) => Some(RecipeSeed::Address(address)),
+                recipe_text::Operand::Account(name) => Some(RecipeSeed::Account(kept(name))),
+                recipe_text::Operand::Integer {
+                    argument,
+                    bits,
+                    signed,
+                    big_endian,
+                } => Some(RecipeSeed::Integer {
+                    argument,
+                    bits,
+                    signed,
+                    big_endian,
+                }),
+            })
+            .collect();
+        Some(AddressRecipe {
+            instruction: kept(instruction),
+            account: kept(role),
+            program: match program {
+                RecipeProgram::Account(name) => RecipeProgram::Account(kept(name)),
+                RecipeProgram::Executing => RecipeProgram::Executing,
+                RecipeProgram::Address(address) => RecipeProgram::Address(address),
+            },
+            seeds: Box::leak(seeds.into_boxed_slice()),
+        })
+    }
+}
+
+/// The text of an address recipe, read: one JSON object, of the few
+/// shapes a recipe has. A program's export writes that text and the
+/// command line prints it into the manifest document, so this reads no
+/// more of JSON than the two of them write.
+mod recipe_text {
+    extern crate alloc;
+    use alloc::vec::Vec;
+
+    /// A program or a seed, as the text gives it.
+    pub(super) enum Operand<'t> {
+        /// `{"executingProgram":true}`
+        Executing,
+        /// `{"account":"<name>"}`
+        Account(&'t str),
+        /// `{"address":"<base58>"}`
+        Address([u8; 32]),
+        /// `{"bytes":[..]}`
+        Bytes(Vec<u8>),
+        /// `{"argument":<index>,"endian":"le"|"be","type":"u8".."i128"}`
+        Integer {
+            argument: usize,
+            bits: u8,
+            signed: bool,
+            big_endian: bool,
+        },
+    }
+
+    /// The account, the program and the seeds of the recipe `text` is.
+    pub(super) fn read(text: &str) -> Option<(&str, Operand<'_>, Vec<Operand<'_>>)> {
+        let mut text = Text { rest: text };
+        let (mut role, mut program, mut seeds) = (None, None, None);
+        text.object(|text, key| match key {
+            "role" => once(&mut role, text.string()),
+            "program" => once(&mut program, operand(text)),
+            "seeds" => {
+                let mut list = Vec::new();
+                text.array(|text| {
+                    list.push(operand(text)?);
+                    Some(())
+                })?;
+                once(&mut seeds, Some(list))
+            }
+            _ => None,
+        })?;
+        text.skip();
+        if !text.rest.is_empty() {
+            return None;
+        }
+        Some((role?, program?, seeds?))
+    }
+
+    /// Put `value` in `slot`, which nothing has filled yet.
+    fn once<T>(slot: &mut Option<T>, value: Option<T>) -> Option<()> {
+        if slot.is_some() {
+            return None;
+        }
+        *slot = Some(value?);
+        Some(())
+    }
+
+    fn operand<'t>(text: &mut Text<'t>) -> Option<Operand<'t>> {
+        let (mut executing, mut account, mut address, mut bytes) = (None, None, None, None);
+        let (mut argument, mut big_endian, mut kind) = (None, None, None);
+        text.object(|text, key| match key {
+            "executingProgram" => once(&mut executing, text.word("true")),
+            "account" => once(&mut account, text.string()),
+            "address" => once(&mut address, text.string()),
+            "bytes" => {
+                let mut list = Vec::new();
+                text.array(|text| {
+                    list.push(u8::try_from(text.number()?).ok()?);
+                    Some(())
+                })?;
+                once(&mut bytes, Some(list))
+            }
+            "argument" => once(&mut argument, text.number()),
+            "endian" => once(
+                &mut big_endian,
+                match text.string()? {
+                    "le" => Some(false),
+                    "be" => Some(true),
+                    _ => None,
+                },
+            ),
+            "type" => once(&mut kind, text.string()),
+            _ => None,
+        })?;
+        match (
+            executing, account, address, bytes, argument, big_endian, kind,
+        ) {
+            (Some(()), None, None, None, None, None, None) => Some(Operand::Executing),
+            (None, Some(name), None, None, None, None, None) => Some(Operand::Account(name)),
+            (None, None, Some(text), None, None, None, None) => {
+                crate::anchor_idl::base58_pubkey(text).map(Operand::Address)
+            }
+            (None, None, None, Some(bytes), None, None, None) => Some(Operand::Bytes(bytes)),
+            (None, None, None, None, Some(argument), Some(big_endian), Some(kind)) => {
+                let (signed, bits) = match kind {
+                    "u8" => (false, 8),
+                    "u16" => (false, 16),
+                    "u32" => (false, 32),
+                    "u64" => (false, 64),
+                    "u128" => (false, 128),
+                    "i8" => (true, 8),
+                    "i16" => (true, 16),
+                    "i32" => (true, 32),
+                    "i64" => (true, 64),
+                    "i128" => (true, 128),
+                    _ => return None,
+                };
+                Some(Operand::Integer {
+                    argument: usize::try_from(argument).ok()?,
+                    bits,
+                    signed,
+                    big_endian,
+                })
+            }
+            _ => None,
+        }
+    }
+
+    /// What is left of the text to read.
+    struct Text<'t> {
+        rest: &'t str,
+    }
+
+    impl<'t> Text<'t> {
+        fn skip(&mut self) {
+            self.rest = self.rest.trim_start_matches([' ', '\t', '\n', '\r']);
+        }
+
+        fn at(&mut self, mark: char) -> bool {
+            self.skip();
+            self.rest.starts_with(mark)
+        }
+
+        fn take(&mut self, mark: char) -> Option<()> {
+            self.skip();
+            self.rest = self.rest.strip_prefix(mark)?;
+            Some(())
+        }
+
+        fn word(&mut self, word: &str) -> Option<()> {
+            self.skip();
+            self.rest = self.rest.strip_prefix(word)?;
+            Some(())
+        }
+
+        /// A string with no escape in it. A name and an address have none,
+        /// and a quote written `\"` ends the text here with a backslash
+        /// before it, which is refused as well.
+        fn string(&mut self) -> Option<&'t str> {
+            self.take('"')?;
+            let (text, rest) = self.rest.split_once('"')?;
+            if text.contains('\\') {
+                return None;
+            }
+            self.rest = rest;
+            Some(text)
+        }
+
+        /// A whole number as JSON writes one: digits, no sign and no
+        /// zero in front of another digit.
+        fn number(&mut self) -> Option<u64> {
+            self.skip();
+            let digits = self.rest.bytes().take_while(u8::is_ascii_digit).count();
+            let text = self.rest.get(..digits)?;
+            if text.len() > 1 && text.starts_with('0') {
+                return None;
+            }
+            self.rest = self.rest.get(digits..)?;
+            text.parse().ok()
+        }
+
+        /// Each member of an object, its value left for `member` to read.
+        fn object(
+            &mut self,
+            mut member: impl FnMut(&mut Self, &'t str) -> Option<()>,
+        ) -> Option<()> {
+            self.take('{')?;
+            if self.at('}') {
+                return self.take('}');
+            }
+            loop {
+                let key = self.string()?;
+                self.take(':')?;
+                member(self, key)?;
+                if !self.at(',') {
+                    return self.take('}');
+                }
+                self.take(',')?;
+            }
+        }
+
+        /// Each item of an array, left for `item` to read.
+        fn array(&mut self, mut item: impl FnMut(&mut Self) -> Option<()>) -> Option<()> {
+            self.take('[')?;
+            if self.at(']') {
+                return self.take(']');
+            }
+            loop {
+                item(self)?;
+                if !self.at(',') {
+                    return self.take(']');
+                }
+                self.take(',')?;
+            }
+        }
+    }
 }
 
 /// Why [`InstructionDescriptor::derive_account`] has no address.
@@ -453,6 +752,226 @@ mod tests {
         let program = hopper_runtime::address::Address::new_from_array(PROGRAM);
         let (address, _) = hopper_runtime::pda::find_program_address(seeds, &program);
         *address.as_array()
+    }
+
+    // ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL and
+    // TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA, as the Solana SDK reads
+    // them.
+    const TOKEN_ACCOUNT_PROGRAM: [u8; 32] = [
+        140, 151, 37, 143, 78, 36, 137, 241, 187, 61, 16, 41, 20, 142, 13, 131, 11, 90, 19, 153,
+        218, 255, 16, 132, 4, 142, 123, 216, 219, 233, 248, 89,
+    ];
+    const TOKEN_PROGRAM: [u8; 32] = [
+        6, 221, 246, 225, 215, 101, 161, 147, 217, 203, 225, 70, 206, 235, 121, 172, 28, 180, 133,
+        237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169,
+    ];
+
+    /// A recipe is read from the text a program's export writes. This is a
+    /// wallet's token account, the keys in the order the export puts them.
+    #[test]
+    fn a_recipe_is_read_from_its_text() {
+        let tokens = AddressRecipe::read(
+            "open",
+            r#"{"program":{"address":"ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"},"role":"tokens","seeds":[{"account":"wallet"},{"address":"TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"},{"account":"mint"}]}"#,
+        );
+        assert_eq!(
+            tokens,
+            Some(AddressRecipe {
+                instruction: "open",
+                account: "tokens",
+                program: RecipeProgram::Address(TOKEN_ACCOUNT_PROGRAM),
+                seeds: &[
+                    RecipeSeed::Account("wallet"),
+                    RecipeSeed::Address(TOKEN_PROGRAM),
+                    RecipeSeed::Account("mint"),
+                ],
+            })
+        );
+
+        // The other program forms and seed forms, with the keys in another
+        // order and space between them.
+        let cask = AddressRecipe::read(
+            "press",
+            "{ \"seeds\" : [ {\"bytes\": [99, 97, 115, 107]},\n {\"bytes\":[]}, {\"bytes\":[0,255]},\n\t{\"type\":\"u16\", \"argument\":0, \"endian\":\"be\"},\n {\"endian\":\"le\",\"type\":\"i128\",\"argument\":12} ],\r\n \"role\":\"cask\", \"program\":{\"account\":\"cellar\"} }\n",
+        );
+        assert_eq!(
+            cask,
+            Some(AddressRecipe {
+                instruction: "press",
+                account: "cask",
+                program: RecipeProgram::Account("cellar"),
+                seeds: &[
+                    RecipeSeed::Bytes(b"cask"),
+                    RecipeSeed::Bytes(&[]),
+                    RecipeSeed::Bytes(&[0, 255]),
+                    RecipeSeed::Integer {
+                        argument: 0,
+                        bits: 16,
+                        signed: false,
+                        big_endian: true,
+                    },
+                    RecipeSeed::Integer {
+                        argument: 12,
+                        bits: 128,
+                        signed: true,
+                        big_endian: false,
+                    },
+                ],
+            })
+        );
+        let ledger = AddressRecipe::read(
+            "press",
+            r#"{"role":"größe","program":{"executingProgram":true},"seeds":[]}"#,
+        );
+        assert_eq!(
+            ledger,
+            Some(AddressRecipe {
+                instruction: "press",
+                account: "größe",
+                program: RecipeProgram::Executing,
+                seeds: &[],
+            })
+        );
+
+        // An address reads back as the bytes it was written from, zeros
+        // in front included.
+        let mut low = [0u8; 32];
+        low[31] = 1;
+        // Three zero bytes in front, then bytes of every size.
+        let mut mixed = [0u8; 32];
+        for (at, byte) in mixed.iter_mut().enumerate() {
+            if at >= 3 {
+                *byte = (at as u8).wrapping_mul(37).wrapping_add(11);
+            }
+        }
+        for bytes in [[0u8; 32], [0xff; 32], low, mixed, TOKEN_PROGRAM] {
+            extern crate alloc;
+            let text = alloc::format!(
+                r#"{{"role":"a","program":{{"address":"{}"}},"seeds":[]}}"#,
+                crate::Base58Address(bytes)
+            );
+            let read = AddressRecipe::read("i", &text).expect(&text);
+            assert_eq!(read.program, RecipeProgram::Address(bytes), "{text}");
+        }
+    }
+
+    /// Text that is no recipe is no recipe: nothing is guessed.
+    #[test]
+    fn text_that_is_no_recipe_is_refused() {
+        let whole =
+            r#"{"role":"cask","program":{"executingProgram":true},"seeds":[{"account":"grower"}]}"#;
+        assert!(AddressRecipe::read("press", whole).is_some());
+        for (why, text) in [
+            ("nothing", ""),
+            ("no object", r#"["role"]"#),
+            (
+                "no role",
+                r#"{"program":{"executingProgram":true},"seeds":[]}"#,
+            ),
+            ("no program", r#"{"role":"cask","seeds":[]}"#),
+            (
+                "no seeds",
+                r#"{"role":"cask","program":{"executingProgram":true}}"#,
+            ),
+            (
+                "a key it does not know",
+                r#"{"role":"cask","program":{"executingProgram":true},"seeds":[],"bump":255}"#,
+            ),
+            (
+                "a key twice",
+                r#"{"role":"cask","role":"vat","program":{"executingProgram":true},"seeds":[]}"#,
+            ),
+            (
+                "text after the end",
+                r#"{"role":"cask","program":{"executingProgram":true},"seeds":[]} {}"#,
+            ),
+            (
+                "a comma with nothing after it",
+                r#"{"role":"cask","program":{"executingProgram":true},"seeds":[],}"#,
+            ),
+            (
+                "a program that is not the executing one",
+                r#"{"role":"cask","program":{"executingProgram":false},"seeds":[]}"#,
+            ),
+            (
+                "bytes for a program",
+                r#"{"role":"cask","program":{"bytes":[1]},"seeds":[]}"#,
+            ),
+            (
+                "the executing program for a seed",
+                r#"{"role":"cask","program":{"executingProgram":true},"seeds":[{"executingProgram":true}]}"#,
+            ),
+            (
+                "two things in one seed",
+                r#"{"role":"cask","program":{"executingProgram":true},"seeds":[{"account":"a","bytes":[1]}]}"#,
+            ),
+            (
+                "an empty seed",
+                r#"{"role":"cask","program":{"executingProgram":true},"seeds":[{}]}"#,
+            ),
+            (
+                "a byte above 255",
+                r#"{"role":"cask","program":{"executingProgram":true},"seeds":[{"bytes":[256]}]}"#,
+            ),
+            (
+                "a byte below zero",
+                r#"{"role":"cask","program":{"executingProgram":true},"seeds":[{"bytes":[-1]}]}"#,
+            ),
+            (
+                "a byte with a fraction",
+                r#"{"role":"cask","program":{"executingProgram":true},"seeds":[{"bytes":[1.0]}]}"#,
+            ),
+            (
+                "a zero in front of a number",
+                r#"{"role":"cask","program":{"executingProgram":true},"seeds":[{"bytes":[01]}]}"#,
+            ),
+            (
+                "an integer of no width Rust has",
+                r#"{"role":"cask","program":{"executingProgram":true},"seeds":[{"argument":0,"endian":"le","type":"u24"}]}"#,
+            ),
+            (
+                "an integer with no byte order",
+                r#"{"role":"cask","program":{"executingProgram":true},"seeds":[{"argument":0,"type":"u16"}]}"#,
+            ),
+            (
+                "a byte order that is neither",
+                r#"{"role":"cask","program":{"executingProgram":true},"seeds":[{"argument":0,"endian":"me","type":"u16"}]}"#,
+            ),
+            (
+                "an address of fewer than 32 bytes",
+                r#"{"role":"cask","program":{"address":"ATokenGPvbdGVxr1b2hvZbsiqW5xWH25ef"},"seeds":[]}"#,
+            ),
+            (
+                "an address of more than 32 bytes",
+                r#"{"role":"cask","program":{"address":"ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knLA"},"seeds":[]}"#,
+            ),
+            (
+                "an address that is no text at all",
+                r#"{"role":"cask","program":{"address":""},"seeds":[]}"#,
+            ),
+            (
+                "an address with a character base58 does not have",
+                r#"{"role":"cask","program":{"address":"ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8kn0"},"seeds":[]}"#,
+            ),
+            (
+                "a name with an escape",
+                r#"{"role":"ca\"sk","program":{"executingProgram":true},"seeds":[]}"#,
+            ),
+            (
+                "a name with an escaped letter",
+                r#"{"role":"ca\u0073k","program":{"executingProgram":true},"seeds":[]}"#,
+            ),
+            (
+                "a name that is not text",
+                r#"{"role":7,"program":{"executingProgram":true},"seeds":[]}"#,
+            ),
+            (
+                "an object left open",
+                r#"{"role":"cask","program":{"executingProgram":true},"seeds":[]"#,
+            ),
+        ] {
+            assert_eq!(AddressRecipe::read("press", text), None, "{why}: {text}");
+        }
     }
 
     /// The manifest places what its recipes describe, each under the

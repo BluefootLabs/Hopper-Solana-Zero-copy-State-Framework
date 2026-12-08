@@ -481,7 +481,9 @@ not report independently observed schema-epoch migration history.
   from its manifest row and sends it. The row gives the whole discriminator,
   each argument's encoding, the account order and flags, the seeds of the
   accounts it derives, the address of each account the program fixes, the
-  account groups and the bound on remaining accounts.
+  account groups and the bound on remaining accounts. An account under
+  another program, a wallet's token account for one, is derived from the
+  manifest's address recipes.
   The values come from `--arg name=value`, `--account name=<address>`,
   `--group field=name:<address>,..` and `--remaining <address>[:w][:s]`, each
   repeatable. `--account name=none` leaves out an account the program takes

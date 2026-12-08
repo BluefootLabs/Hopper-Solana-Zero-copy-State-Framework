@@ -308,7 +308,8 @@ unchanged and still write the old one.
 manifest's address recipes as `hopper_schema::placement::AddressRecipe`. A
 manifest written out as a struct literal adds `address_recipes: &[]`. One
 that starts from `ProgramManifest::empty()` or comes from
-`program_manifest!` needs nothing.
+`program_manifest!` needs nothing. `program_manifest()` has the program's
+own recipes and the static `PROGRAM_MANIFEST` has none.
 
 ## Runtime behavior
 

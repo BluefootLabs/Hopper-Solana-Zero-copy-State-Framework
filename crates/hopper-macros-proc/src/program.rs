@@ -1244,8 +1244,13 @@ pub(crate) fn expand_program(
         pub const __HOPPER_SOURCE_CALLS_JSON: &str = #source_calls;
     });
     items.push(syn::parse_quote! {
-        #[cfg(test)]
+        /// Every address recipe of every instruction: the instruction and
+        /// the recipe's text, each constant seed written in as its bytes.
+        /// Off chain only: `program_manifest()` reads it, and so does the
+        /// export.
+        #[cfg(not(target_os = "solana"))]
         #[doc(hidden)]
+        #[allow(dead_code)]
         pub fn __hopper_visit_address_recipes(emit: &mut dyn FnMut(&'static str, &'static str)) {
             extern crate std;
             #[allow(unused_imports)]

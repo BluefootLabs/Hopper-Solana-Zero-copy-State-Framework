@@ -226,21 +226,9 @@ impl ManifestDocument {
         let Some(recipes) = &self.address_recipes else {
             return self.program;
         };
-        let parts = recipes.for_writers();
-        let typed: Vec<_> = parts
-            .iter()
-            .map(
-                |(instruction, account, program, seeds)| hopper_schema::placement::AddressRecipe {
-                    instruction,
-                    account,
-                    program: *program,
-                    seeds,
-                },
-            )
-            .collect();
-        recipes
-            .written_into(&self.program)
-            .with_address_recipes(&typed)
+        let mut program = recipes.written_into(&self.program);
+        program.address_recipes = Box::leak(recipes.for_writers().into_boxed_slice());
+        program
     }
 
     /// The program as a Codama IDL, for the program at `address`: the rows,
