@@ -1598,9 +1598,10 @@ pub(crate) fn integer_seed<'a>(
 /// ([`seed_is_plain`]) or an integer argument of the instruction
 /// ([`integer_seed`]).
 ///
-/// The Rust and Kotlin builders derive these, and the Python module does
-/// in `account_metas`. The Go and C clients print the seeds for a host
-/// that does. The TypeScript builder stays on [`account_is_auto_pda`].
+/// The Rust and Kotlin builders derive these, the Python module does in
+/// `account_metas`, and the C header has a function that finds each one.
+/// The Go client prints the seeds for a host that derives. The TypeScript
+/// builder stays on [`account_is_auto_pda`].
 ///
 /// An account whose seeds lead back to it ([`seeds_lead_back`]) has no
 /// address a builder can find, and is the caller's to pass. A builder
@@ -1900,9 +1901,10 @@ fn recipe_leads_back(
 /// address the program would refuse.
 ///
 /// The Rust and Kotlin builders derive these, the Python module does in
-/// `account_metas`, and the Codama IDL hands them over as defaults. The
-/// TypeScript clients read the document's recipes above their builders.
-/// The Go and C clients ask for the account.
+/// `account_metas`, the C header has a function that finds each one, and
+/// the Codama IDL hands them over as defaults. The TypeScript clients
+/// read the document's recipes above their builders. The Go client asks
+/// for the account.
 pub(crate) fn account_recipe<'p>(
     prog: &'p ProgramManifest,
     ix: &InstructionDescriptor,

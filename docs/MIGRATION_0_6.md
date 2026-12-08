@@ -105,8 +105,8 @@ The Kotlin and Rust builders derive that account too. With
 `seeds = [b"leaf", &shelf.to_le_bytes()]` and `shelf: u16` in the handler,
 `<Instruction>Accounts` loses `leaf` after regenerating, and a call that
 passed it drops the field. The integer can sit behind a type alias:
-`type Shelf = u16` derives the same account. Go and C still take the
-address and print what to derive.
+`type Shelf = u16` derives the same account. Go still takes the address
+and prints what to derive.
 
 Python's `account_metas` derives the same accounts when they are left out
 of the mapping. It has a fifth parameter, `args=None`, for the arguments a
@@ -121,8 +121,19 @@ an address recipe for it. A wallet's associated token account is the common
 one. After regenerating, the Rust and Kotlin `<Instruction>Accounts` no
 longer have that field, and a call that passed it drops it. Python's
 `account_metas` derives it when it is left out and still takes one that is
-passed. Go and C still take the address and print what to derive. See
+passed. Go still takes the address and prints what to derive. See
 [An address under another program](CLIENT_GENERATION.md#an-address-under-another-program).
+
+The C header keeps a derived account as a member of
+`Hopper<Instruction>Accounts`, so a call that sets it builds what it
+built. It no longer has to: `hopper_<instruction>_find_accounts` writes
+every address the program derives into the struct, and
+`hopper_<instruction>_find_<account>` finds one with its bump. The plan
+in a comment no longer ends `(derive host-side)`, and it sits above the
+function that finds the address. A header that finds an address has one
+more error code, `HOPPER_CLIENT_NO_ADDRESS = 9`, and about 210 more
+lines. See
+[Finding an address in C](CLIENT_GENERATION.md#finding-an-address-in-c).
 
 A seed that names something other than an account of the instruction, such
 as `seeds = [b"stub", owner]` for an `owner: Address` argument, no longer

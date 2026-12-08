@@ -883,7 +883,8 @@ fn addresses_seeded_by_integer_arguments_are_derived_by_the_clients() {
         kotlin.contains("PublicKey(args.mass.reversedArray()),"),
         "{kotlin}"
     );
-    // Python, Go and C carry no derivation. They say what to derive.
+    // Python and C find both and say what they find them from. Go carries
+    // no derivation and says what to derive.
     let python =
         hopper::hopper_schema::python_client::PyInstructions(&PROGRAM_MANIFEST).to_string();
     let go = hopper::hopper_schema::go_client::GoClientGen(&PROGRAM_MANIFEST).to_string();
@@ -904,6 +905,32 @@ fn addresses_seeded_by_integer_arguments_are_derived_by_the_clients() {
             "{plan}"
         );
     }
+    // The C header has a function for each and one that fills both in,
+    // the leaf before the tray it seeds.
+    assert!(
+        c.contains(
+            "static inline HopperClientError hopper_shelve_find_leaf(\
+             const HopperShelveAccounts *accounts, const HopperShelveArgs *args, \
+             const HopperPubkey *program_id, HopperPubkey *out, uint8_t *bump) {\n"
+        ),
+        "{c}"
+    );
+    assert!(
+        c.contains(
+            "    found = hopper_shelve_find_leaf(accounts, args, program_id, &accounts->leaf, NULL);\n    \
+             if (found != HOPPER_CLIENT_OK) return found;\n    \
+             found = hopper_shelve_find_tray(accounts, args, program_id, &accounts->tray, NULL);\n"
+        ),
+        "{c}"
+    );
+    assert!(
+        c.contains(
+            "static inline size_t hopper_shelve_account_metas(\
+             const HopperShelveAccounts *accounts, \
+             HopperAccountMeta out[HOPPER_SHELVE_ACCOUNT_COUNT]) {\n"
+        ),
+        "{c}"
+    );
     // The TypeScript builder takes both from its caller. The SDK above it
     // derives them from the address recipes.
     let ts = hopper::hopper_schema::clientgen::TsInstructions(&PROGRAM_MANIFEST).to_string();
