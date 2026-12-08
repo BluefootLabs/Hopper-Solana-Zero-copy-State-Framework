@@ -232,7 +232,8 @@ struct CallMeta {
 enum Origin {
     /// The caller passed it.
     Given,
-    /// The account's seeds derive it.
+    /// Seeds derive it: the row's, or the ones an address recipe of the
+    /// manifest gives, under the program the recipe names.
     Seeds,
     /// The program takes one address there, and the manifest says which.
     Fixed,
@@ -343,7 +344,7 @@ fn build_call(
     }
     let mut notes = Vec::new();
     let optional = optional_accounts(program, ix);
-    let mut metas = own_accounts(ix, program_id, &optional, input, &args, &mut notes)?;
+    let mut metas = own_accounts(program, ix, program_id, &optional, input, &args, &mut notes)?;
     group_accounts(ix, &input.groups, &mut metas, &mut notes)?;
     remaining_accounts(ix, &input.remaining, &mut metas)?;
     Ok(BuiltCall { data, metas, notes })
@@ -697,6 +698,41 @@ fn derive_account(
     crate::rpc::find_program_address(&slices, program_id).map(|(address, _bump)| address)
 }
 
+/// The address an address recipe of the manifest finds for the account at
+/// `index`: a wallet's token account, an address under another program.
+/// `None` for an account no recipe places, or while an account the recipe
+/// names has no address yet.
+///
+/// The manifest has the rule for which recipes are followed
+/// ([`ProgramManifest::account_placement`]), the one the generated clients
+/// keep to, so this command and a generated client ask for the same
+/// accounts.
+fn recipe_account(
+    program: &ProgramManifest,
+    ix: &InstructionDescriptor,
+    index: usize,
+    program_id: &[u8; 32],
+    keys: &[Option<GivenKey>],
+    args: &[Vec<u8>],
+) -> Option<[u8; 32]> {
+    if !placed_by_recipe(program, ix, index) {
+        return None;
+    }
+    let known: Vec<Option<[u8; 32]>> = keys.iter().map(|key| key.map(|key| key.key)).collect();
+    let arguments: Vec<&[u8]> = args.iter().map(Vec::as_slice).collect();
+    program
+        .derive_account(ix, index, program_id, &known, &arguments)
+        .ok()
+}
+
+/// Whether the account at `index` is one the row leaves to the caller and
+/// an address recipe of the manifest finds.
+fn placed_by_recipe(program: &ProgramManifest, ix: &InstructionDescriptor, index: usize) -> bool {
+    use hopper_schema::placement::AccountPlacement;
+    ix.account_placement(index) != AccountPlacement::Derived
+        && program.account_placement(ix, index) == AccountPlacement::Derived
+}
+
 /// Which of the row's own accounts a call may leave out, in the row's
 /// order. The instruction's context says so, and a row with no context
 /// has none.
@@ -712,9 +748,10 @@ fn optional_accounts(program: &ProgramManifest, ix: &InstructionDescriptor) -> V
 }
 
 /// The address of each of the row's own accounts, in order: the one
-/// given, the one the manifest fixes, the one the account's seeds derive,
-/// or the program's own for an account the call leaves out, with which of
-/// the four it was. `Err` names the accounts that have none.
+/// given, the one the manifest fixes, the one the account's seeds or an
+/// address recipe derive, or the program's own for an account the call
+/// leaves out, with which of the four it was. `Err` names the accounts
+/// that have none.
 ///
 /// An optional account is left out when `left_out` names it, when it is
 /// given as the program's address, which is what it is on the wire, and
@@ -722,6 +759,7 @@ fn optional_accounts(program: &ProgramManifest, ix: &InstructionDescriptor) -> V
 /// program reads its own address in that slot, so that is what an account
 /// seeded by it derives from.
 fn own_keys(
+    program: &ProgramManifest,
     ix: &InstructionDescriptor,
     program_id: &[u8; 32],
     optional: &[bool],
@@ -766,14 +804,16 @@ fn own_keys(
         }
     }
     // A seed can be an account that is itself derived, so this goes round
-    // until a pass adds nothing.
+    // until a pass adds nothing. The row's seeds first, then a recipe.
     loop {
         let mut added = false;
         for index in 0..keys.len() {
             if keys[index].is_some() {
                 continue;
             }
-            if let Some(key) = derive_account(ix, &ix.accounts[index], program_id, &keys, args) {
+            let derived = derive_account(ix, &ix.accounts[index], program_id, &keys, args)
+                .or_else(|| recipe_account(program, ix, index, program_id, &keys, args));
+            if let Some(key) = derived {
                 keys[index] = Some(GivenKey { key, signs: false });
                 origins[index] = Origin::Seeds;
                 added = true;
@@ -801,6 +841,7 @@ fn own_keys(
 /// it. An optional account is asked for only when it has a seed this
 /// command cannot read, and the caller hears that `none` leaves it out.
 fn missing_accounts(
+    program: &ProgramManifest,
     ix: &InstructionDescriptor,
     optional: &[bool],
     missing: &[&'static str],
@@ -812,6 +853,11 @@ fn missing_accounts(
         .enumerate()
         .filter(|(_, account)| missing.contains(&account.name))
     {
+        // A recipe places this one. It is missing only because an account
+        // the recipe names is.
+        if placed_by_recipe(program, ix, index) {
+            continue;
+        }
         let unread = account
             .seeds
             .iter()
@@ -863,6 +909,7 @@ fn own_metas(ix: &InstructionDescriptor, keys: &[(GivenKey, Origin)]) -> Vec<Cal
 /// The row's own accounts, from what the caller gave and left out.
 /// `optional` says which of them a call can do without.
 fn own_accounts(
+    program: &ProgramManifest,
     ix: &InstructionDescriptor,
     program_id: &[u8; 32],
     optional: &[bool],
@@ -898,16 +945,26 @@ fn own_accounts(
             ));
         }
     }
-    let keys = own_keys(ix, program_id, optional, given, &input.left_out, args)
-        .map_err(|missing| missing_accounts(ix, optional, &missing))?;
+    let keys = own_keys(
+        program,
+        ix,
+        program_id,
+        optional,
+        given,
+        &input.left_out,
+        args,
+    )
+    .map_err(|missing| missing_accounts(program, ix, optional, &missing))?;
     let resolved: Vec<Option<GivenKey>> = keys.iter().map(|(key, _)| Some(*key)).collect();
-    for (account, (key, origin)) in ix.accounts.iter().zip(&keys) {
+    for (index, (account, (key, origin))) in ix.accounts.iter().zip(&keys).enumerate() {
         // A given address goes out as given. When the seeds derive a
         // different one, or the program takes only another, the caller
         // hears it, since that is usually a mistake and sometimes the point
         // of the call.
         if *origin == Origin::Given {
-            if let Some(expected) = derive_account(ix, account, program_id, &resolved, args) {
+            let expected = derive_account(ix, account, program_id, &resolved, args)
+                .or_else(|| recipe_account(program, ix, index, program_id, &resolved, args));
+            if let Some(expected) = expected {
                 if expected != key.key {
                     notes.push(format!(
                         "--account {} is {}, and its seeds derive {}",
@@ -1923,7 +1980,7 @@ fn crank_accounts(
         }
     }
     let optional = optional_accounts(program, crank);
-    let keys = own_keys(crank, program_id, &optional, &given, &[], &[]).map_err(|missing| {
+    let keys = own_keys(program, crank, program_id, &optional, &given, &[], &[]).map_err(|missing| {
         format!(
             "crank `{}` could not auto-resolve account `{}`. add a `seeds_hint` entry to the manifest or name the field `payer` / `authority`.",
             crank.name,
@@ -3203,6 +3260,153 @@ mod tests {
                     Origin::Seeds
                 ),
             ]
+        );
+    }
+
+    /// A mill whose manifest has address recipes: the miller's token
+    /// account for the grain, a chute under the guild's program, and a
+    /// stamp whose second seed is a constant the row only names. The bin's
+    /// own seeds name the sack, which a recipe finds.
+    const GRANARY: &str = r#"{
+      "name": "granary", "version": "0.1.0", "layouts": [],
+      "instructions": [
+        {
+          "name": "mill", "tag": 4, "discriminatorBytes": [4],
+          "args": [{"name": "lot", "type": "u16", "size": 2}],
+          "accounts": [
+            {"name": "miller", "signer": true},
+            {"name": "grain"},
+            {"name": "bin", "writable": true, "seeds": ["b\"bin\"", "sack"]},
+            {"name": "sack", "writable": true},
+            {"name": "guild"},
+            {"name": "chute", "writable": true},
+            {"name": "stamp", "seeds": ["b\"stamp\"", "WARDEN.as_ref()"]}
+          ]
+        }
+      ],
+      "addressRecipes": {
+        "schema": "hopper.address-recipes.v1",
+        "entries": [
+          {"instruction": "mill", "pda": {
+            "role": "sack",
+            "program": {"address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"},
+            "seeds": [
+              {"account": "miller"},
+              {"address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"},
+              {"account": "grain"}
+            ]}},
+          {"instruction": "mill", "pda": {
+            "role": "chute",
+            "program": {"account": "guild"},
+            "seeds": [
+              {"bytes": [99, 104, 117, 116, 101]},
+              {"account": "miller"},
+              {"argument": 0, "type": "u16", "endian": "be"}
+            ]}},
+          {"instruction": "mill", "pda": {
+            "role": "stamp",
+            "program": {"executingProgram": true},
+            "seeds": [
+              {"bytes": [115, 116, 97, 109, 112]},
+              {"address": "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"}
+            ]}}
+        ]
+      }
+    }"#;
+
+    /// Build one call of the mill for lot 513 from the addresses given.
+    fn mill_call(given: &[(&str, [u8; 32])]) -> Result<BuiltCall, String> {
+        let program = read_manifest(GRANARY).expect("the granary's manifest reads");
+        let row = find_instruction(&program, "mill").expect("the instruction is there");
+        let input = CallInput {
+            accounts: given
+                .iter()
+                .map(|(name, key)| {
+                    let key = GivenKey {
+                        key: *key,
+                        signs: false,
+                    };
+                    (name.to_string(), key)
+                })
+                .collect(),
+            args: pairs(&[("lot", "513")]),
+            ..CallInput::default()
+        };
+        build_call(&program, row, &PROGRAM, &input)
+    }
+
+    #[test]
+    fn an_account_an_address_recipe_places_is_found() {
+        let token_accounts =
+            crate::rpc::decode_pubkey("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL").unwrap();
+        let token =
+            crate::rpc::decode_pubkey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA").unwrap();
+        let warden =
+            crate::rpc::decode_pubkey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr").unwrap();
+        let (miller, grain, guild) = ([1; 32], [2; 32], [3; 32]);
+        let under = |seeds: &[&[u8]], program: &[u8; 32]| {
+            crate::rpc::find_program_address(seeds, program)
+                .expect("the seeds have an address")
+                .0
+        };
+        let sack = under(&[&miller, &token, &grain], &token_accounts);
+        let chute = under(&[b"chute", &miller, &513u16.to_be_bytes()], &guild);
+        let stamp = found(&[b"stamp", &warden]);
+
+        // The caller passes the three accounts nothing places.
+        let call = mill_call(&[("miller", miller), ("grain", grain), ("guild", guild)])
+            .expect("the call builds");
+        let went: Vec<(&str, [u8; 32], bool, Origin)> = call
+            .metas
+            .iter()
+            .map(|meta| (meta.label.as_str(), meta.key, meta.writable, meta.origin))
+            .collect();
+        assert_eq!(
+            went,
+            [
+                ("miller", miller, false, Origin::Given),
+                ("grain", grain, false, Origin::Given),
+                // The row's own seeds, and one of them is the sack.
+                ("bin", found(&[b"bin", &sack]), true, Origin::Seeds),
+                ("sack", sack, true, Origin::Seeds),
+                ("guild", guild, false, Origin::Given),
+                ("chute", chute, true, Origin::Seeds),
+                ("stamp", stamp, false, Origin::Seeds),
+            ]
+        );
+        assert!(call.notes.is_empty());
+        assert_eq!(call.data, [4, 1, 2]);
+
+        // A recipe under another program waits for that program, and only
+        // the program is asked for.
+        let error = mill_call(&[("miller", miller), ("grain", grain)])
+            .err()
+            .unwrap();
+        assert_eq!(error, "`mill` needs --account for: guild");
+        let error = mill_call(&[("grain", grain), ("guild", guild)])
+            .err()
+            .unwrap();
+        assert_eq!(error, "`mill` needs --account for: miller");
+
+        // A sack the recipe does not find goes out as given, the caller
+        // hears it, and the bin follows the sack that was sent.
+        let other = [8; 32];
+        let call = mill_call(&[
+            ("miller", miller),
+            ("grain", grain),
+            ("guild", guild),
+            ("sack", other),
+        ])
+        .expect("the call builds");
+        assert_eq!(sent(&call, "sack"), (other, true, false, Origin::Given));
+        assert_eq!(sent(&call, "bin").0, found(&[b"bin", &other]));
+        assert_eq!(
+            call.notes,
+            [format!(
+                "--account sack is {}, and its seeds derive {}",
+                crate::rpc::encode_pubkey(&other),
+                crate::rpc::encode_pubkey(&sack)
+            )]
         );
     }
 }

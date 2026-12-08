@@ -81,3 +81,119 @@ fn host_and_generated_recipes_match_independent_solana_sdk_vectors() {
         ])
     );
 }
+
+/// A caller that links the program builds from `program_manifest()`, which
+/// reads the program's own recipes. It passes the wallet, the mint and the
+/// router. The builder finds the token account, the entry under the router
+/// and the checkpoint the entry seeds, at the addresses the Solana
+/// libraries gave above.
+#[test]
+fn a_caller_that_links_the_program_finds_all_three() {
+    use hopper::hopper_schema::placement::{AccountPlacement, RecipeProgram, RecipeSeed};
+    use hopper_sdk::builder::{AccountMeta, InstructionBuilder};
+
+    let ata = hopper::address!("CsYkfSfTUTWwnoeRkGchtai5kkYz2SC33kKJwA99wVr3");
+    let entry = hopper::address!("F3smqcJQBVizmNpg5uPGT4capCB2A7V7ikqv81mMEUT9");
+    let checkpoint = hopper::address!("995md4hmJ9wwhTHDFhvppPRnJoMZgrPxzMBWMMscwZnB");
+    let key = |n: u8| [n; 32];
+
+    // The static was compiled before an address had a value. It has no
+    // recipe, and a builder working from it asks for the two accounts
+    // another program's seeds place. The checkpoint is under this
+    // program, so its row has the seeds and the static derives it.
+    assert!(PROGRAM_MANIFEST.address_recipes.is_empty());
+    let compiled = InstructionBuilder::new(&PROGRAM_MANIFEST, key(9), "route").unwrap();
+    assert_eq!(
+        compiled.asked_accounts(),
+        ["wallet", "mint", "router", "holding", "entry"]
+    );
+
+    let manifest = program_manifest();
+    let recipe_of = |account: &str| {
+        manifest
+            .address_recipes
+            .iter()
+            .find(|recipe| recipe.account == account)
+            .unwrap_or_else(|| panic!("no recipe for {account}"))
+    };
+    assert_eq!(manifest.address_recipes.len(), 3);
+    let holding = recipe_of("holding");
+    assert_eq!(holding.instruction, "route");
+    assert_eq!(
+        holding.program,
+        RecipeProgram::Address(
+            *hopper::address!("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL").as_array()
+        )
+    );
+    assert_eq!(
+        holding.seeds,
+        [
+            RecipeSeed::Account("wallet"),
+            RecipeSeed::Address(
+                *hopper::address!("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA").as_array()
+            ),
+            RecipeSeed::Account("mint"),
+        ]
+    );
+    assert_eq!(recipe_of("entry").program, RecipeProgram::Account("router"));
+    assert_eq!(
+        recipe_of("entry").seeds,
+        [
+            RecipeSeed::Bytes(b"ext\0"),
+            RecipeSeed::Integer {
+                argument: 0,
+                bits: 64,
+                signed: true,
+                big_endian: true,
+            },
+        ]
+    );
+    assert_eq!(recipe_of("checkpoint").program, RecipeProgram::Executing);
+    let route = &manifest.instructions[0];
+    for index in 3..6 {
+        assert_eq!(
+            manifest.account_placement(route, index),
+            AccountPlacement::Derived,
+            "{}",
+            route.accounts[index].name
+        );
+    }
+
+    let sequence = (-257i64).to_le_bytes();
+    let routed = || {
+        InstructionBuilder::new(manifest, key(9), "route")
+            .unwrap()
+            .arg(&sequence)
+    };
+    assert_eq!(routed().asked_accounts(), ["wallet", "mint", "router"]);
+    let built = routed()
+        .named("wallet", key(1))
+        .named("mint", key(2))
+        .named("router", key(3))
+        .build()
+        .unwrap();
+    let meta = |address: [u8; 32], signer| AccountMeta::new(address, signer, false);
+    assert_eq!(
+        built.accounts,
+        [
+            meta(key(1), true),
+            meta(key(2), false),
+            meta(key(3), false),
+            meta(*ata.as_array(), false),
+            meta(*checkpoint.as_array(), false),
+            meta(*entry.as_array(), false),
+        ]
+    );
+    assert_eq!(built.data, [&[0][..], &sequence].concat());
+
+    // Another router is another entry, and another checkpoint with it.
+    let elsewhere = routed()
+        .named("wallet", key(1))
+        .named("mint", key(2))
+        .named("router", key(4))
+        .build()
+        .unwrap();
+    assert_eq!(elsewhere.accounts[3], built.accounts[3]);
+    assert_ne!(elsewhere.accounts[4], built.accounts[4]);
+    assert_ne!(elsewhere.accounts[5], built.accounts[5]);
+}

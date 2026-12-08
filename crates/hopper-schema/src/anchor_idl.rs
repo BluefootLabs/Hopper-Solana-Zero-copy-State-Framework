@@ -423,23 +423,27 @@ fn base58_digit(byte: u8) -> Option<u8> {
 /// Validate a canonical Solana address without adding an allocator or a
 /// base58 dependency to this `no_std` schema crate.
 pub(crate) fn is_base58_pubkey(value: &str) -> bool {
+    base58_pubkey(value).is_some()
+}
+
+/// The 32 bytes of a canonical Solana address, or `None` for text that is
+/// not one: a character base58 does not have, or a value that is not 32
+/// bytes long.
+pub(crate) fn base58_pubkey(value: &str) -> Option<[u8; 32]> {
     if value.is_empty() {
-        return false;
+        return None;
     }
 
     let mut decoded = [0u8; 32];
     for byte in value.bytes() {
-        let Some(digit) = base58_digit(byte) else {
-            return false;
-        };
-        let mut carry = u32::from(digit);
+        let mut carry = u32::from(base58_digit(byte)?);
         for slot in decoded.iter_mut().rev() {
             carry += u32::from(*slot) * 58;
             *slot = (carry & 0xff) as u8;
             carry >>= 8;
         }
         if carry != 0 {
-            return false;
+            return None;
         }
     }
 
@@ -448,7 +452,7 @@ pub(crate) fn is_base58_pubkey(value: &str) -> bool {
         .iter()
         .position(|byte| *byte != 0)
         .map_or(0, |first| decoded.len() - first);
-    leading_zeroes + significant_bytes == decoded.len()
+    (leading_zeroes + significant_bytes == decoded.len()).then_some(decoded)
 }
 
 fn idl_seed_supported(

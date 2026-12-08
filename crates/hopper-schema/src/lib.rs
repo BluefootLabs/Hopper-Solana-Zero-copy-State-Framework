@@ -4423,11 +4423,12 @@ pub struct ProgramManifest {
     /// them are read.
     ///
     /// A manifest read from a manifest document carries what the
-    /// document's `addressRecipes` say
-    /// ([`ProgramManifest::with_address_recipes`]). The static
-    /// `hopper::program_manifest!` writes carries none: a recipe holds the
-    /// value of a constant, and a row is compiled before a constant has
-    /// one.
+    /// document's `addressRecipes` say, each entry read by
+    /// [`placement::AddressRecipe::read`]. So does the `program_manifest()`
+    /// that `hopper::program_manifest!` writes, which reads the program's
+    /// own recipes the first time it is called. The static
+    /// `PROGRAM_MANIFEST` carries none: a recipe holds the value of a
+    /// constant, and a row is compiled before a constant has one.
     pub address_recipes: &'static [placement::AddressRecipe<'static>],
 }
 

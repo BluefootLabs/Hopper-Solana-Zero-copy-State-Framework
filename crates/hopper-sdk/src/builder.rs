@@ -21,6 +21,9 @@
 //!   argument. A seed that is a constant by name is bytes in the rows of
 //!   `program_manifest()` and a name in the static, so build from the
 //!   function.
+//! - An account under another program, a wallet's token account for one,
+//!   is found from the manifest's address recipes. `program_manifest()`
+//!   has the program's own and the static has none.
 //! - Every other account comes from [`InstructionBuilder::account`], in the
 //!   manifest's order, or from [`InstructionBuilder::named`], in any order.
 //! - Account groups come a group at a time from

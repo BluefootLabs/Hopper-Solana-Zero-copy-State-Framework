@@ -3581,7 +3581,7 @@
   {
    "id": "crates/hopper-macros-proc/src/program.rs::__hopper_exact_event_sink#1",
    "file": "crates/hopper-macros-proc/src/program.rs",
-   "line": 1443,
+   "line": 1448,
    "kind": "fn",
    "function": "__hopper_exact_event_sink",
    "type": null,
