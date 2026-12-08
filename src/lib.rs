@@ -1103,6 +1103,7 @@ macro_rules! program_manifest {
                 compatibility_pairs: &[],
                 tooling_hints: &[],
                 contexts: $program_mod::__HOPPER_CONTEXT_DESCRIPTORS,
+                address_recipes: &[],
             };
 
         /// The `#[check]` rules of every listed layout, exported under

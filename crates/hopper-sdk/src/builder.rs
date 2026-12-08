@@ -216,10 +216,24 @@ pub enum BuildError {
     },
 }
 
+/// The manifest a builder reads. It is shown by the program's name.
+#[derive(Clone, Copy)]
+struct Manifest<'a>(&'a ProgramManifest);
+
+impl core::fmt::Debug for Manifest<'_> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_tuple("ProgramManifest")
+            .field(&self.0.name)
+            .finish()
+    }
+}
+
 /// Fluent builder over a manifest + one instruction.
 #[derive(Debug)]
 pub struct InstructionBuilder<'a> {
     program_id: [u8; 32],
+    // The address recipes are the manifest's, not the instruction's.
+    manifest: Manifest<'a>,
     ix: &'a InstructionDescriptor,
     // Whether each declared account is one the program can do without.
     optional: Vec<bool>,
@@ -246,6 +260,7 @@ impl<'a> InstructionBuilder<'a> {
         let ix = find_instruction(manifest, ix_name).ok_or(BuildError::UnknownInstruction)?;
         Ok(Self {
             program_id,
+            manifest: Manifest(manifest),
             ix,
             placements: (0..ix.accounts.len())
                 .map(|index| manifest.account_placement(ix, index))
@@ -507,7 +522,14 @@ impl<'a> InstructionBuilder<'a> {
                 if placed[index].is_some() {
                     continue;
                 }
-                match ix.derive_account(index, &self.program_id, &placed, &self.args) {
+                let derived = self.manifest.0.derive_account(
+                    ix,
+                    index,
+                    &self.program_id,
+                    &placed,
+                    &self.args,
+                );
+                match derived {
                     Ok(address) => {
                         placed[index] = Some(address);
                         found = true;
@@ -742,6 +764,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         }
     }
 
@@ -905,6 +928,7 @@ mod tests {
 
     // ----- accounts the manifest places, groups and remaining accounts -----
 
+    use hopper_schema::placement::{AddressRecipe, RecipeProgram, RecipeSeed};
     use hopper_schema::{
         AccountGroupDescriptor, GroupAccountDescriptor, RemainingAccountsDescriptor,
     };
@@ -1059,6 +1083,103 @@ mod tests {
             .build()
             .unwrap();
         assert_eq!(stored_bump.accounts, whole.accounts);
+    }
+
+    /// A clerk files a page under seal. The `wallet` is the clerk's token
+    /// account for the `fee`, under the token account program. The `seal`
+    /// is kept by the `registry`, a program passed as an account, under
+    /// the clerk and the round. No row can say either.
+    static SEALED: [AccountEntry; 5] = [
+        row("clerk", true, true, &[]),
+        row("fee", false, false, &[]),
+        row("wallet", true, false, &[]),
+        row("registry", false, false, &[]),
+        row("seal", true, false, &[]),
+    ];
+    const TOKEN_ACCOUNTS: [u8; 32] = [0xA7; 32];
+    const TOKENS: [u8; 32] = [0x70; 32];
+    static SEALED_RECIPES: [AddressRecipe<'static>; 2] = [
+        AddressRecipe {
+            instruction: "file",
+            account: "wallet",
+            program: RecipeProgram::Address(TOKEN_ACCOUNTS),
+            seeds: &[
+                RecipeSeed::Account("clerk"),
+                RecipeSeed::Address(TOKENS),
+                RecipeSeed::Account("fee"),
+            ],
+        },
+        AddressRecipe {
+            instruction: "file",
+            account: "seal",
+            program: RecipeProgram::Account("registry"),
+            seeds: &[
+                RecipeSeed::Bytes(b"seal"),
+                RecipeSeed::Account("clerk"),
+                RecipeSeed::Integer {
+                    argument: 0,
+                    bits: 16,
+                    signed: false,
+                    big_endian: false,
+                },
+            ],
+        },
+    ];
+
+    /// An address recipe of the manifest places an account no row does,
+    /// under the program the recipe names. The builder stops asking for
+    /// it and finds it.
+    #[test]
+    fn the_builder_finds_what_a_recipe_describes() {
+        let mut manifest = manifest_of(instruction(&SEALED, None));
+        let (fee, registry) = ([5; 32], [6; 32]);
+        assert_eq!(
+            file(&manifest).asked_accounts(),
+            ["clerk", "fee", "wallet", "registry", "seal"]
+        );
+
+        manifest.address_recipes = &SEALED_RECIPES;
+        assert_eq!(
+            file(&manifest).asked_accounts(),
+            ["clerk", "fee", "registry"]
+        );
+        let built = file(&manifest)
+            .account(CLERK)
+            .account(fee)
+            .account(registry)
+            .build()
+            .unwrap();
+        let under = |seeds: &[&[u8]], program: [u8; 32]| -> [u8; 32] {
+            let program = hopper_runtime::address::Address::new_from_array(program);
+            *hopper_runtime::pda::find_program_address(seeds, &program)
+                .0
+                .as_array()
+        };
+        let wallet = under(&[&CLERK, &TOKENS, &fee], TOKEN_ACCOUNTS);
+        let seal = under(&[b"seal", &CLERK, &[3, 0]], registry);
+        assert_eq!(
+            built.accounts,
+            [
+                AccountMeta::new(CLERK, true, true),
+                AccountMeta::new(fee, false, false),
+                AccountMeta::new(wallet, false, true),
+                AccountMeta::new(registry, false, false),
+                AccountMeta::new(seal, false, true),
+            ]
+        );
+
+        // An address the caller gives for one of them is used, and the
+        // other is still found.
+        let other = [0x33; 32];
+        let named = file(&manifest)
+            .named("wallet", other)
+            .account(CLERK)
+            .account(fee)
+            .account(registry)
+            .build()
+            .unwrap();
+        assert_eq!(named.accounts[2].pubkey, other);
+        assert_eq!(named.accounts[4], built.accounts[4]);
     }
 
     #[test]

@@ -40,6 +40,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
+use crate::placement::{RecipeProgram, RecipeSeed};
 use crate::roll::{self, Owner, Roll, Spelled};
 use crate::{
     clientgen::layout_is_compact, ArgEncoding, EventDescriptor, InstructionDescriptor,
@@ -1228,78 +1229,155 @@ fn write_instruction_builder(
     // Resolve program-derived addresses from their on-chain seeds, so the
     // caller passes only the accounts it actually owns. Each comes after
     // the ones that seed it, wherever the context declares them.
-    for at in crate::clientgen::derive_order(ix, crate::clientgen::account_is_derived) {
+    //
+    // What a seed that names an account reads: the builder's own local
+    // for one it places, the caller's key for any other. `reference`
+    // writes the key itself, for the program an address is derived under.
+    let write_account = |f: &mut fmt::Formatter<'_>, name: &str, reference: bool| -> fmt::Result {
+        let refs_pda = ix
+            .accounts
+            .iter()
+            .zip(&placed)
+            .find(|(a, _)| a.name == name && crate::clientgen::account_is_placed(prog, ix, a));
+        // An account that is left out is the program's address on the
+        // wire, and that is the seed the program reads.
+        let left_out = ix
+            .accounts
+            .iter()
+            .any(|a| a.name == name && crate::clientgen::account_is_optional(prog, ix, a));
+        match refs_pda {
+            // One the builder places is still the program's when the
+            // caller's flag leaves it out.
+            Some((_, local)) if left_out => write!(
+                f,
+                "(if accounts.{} {{ &{local} }} else {{ program_id }})",
+                member(name)
+            )?,
+            Some((_, local)) if reference => write!(f, "&{local}")?,
+            Some((_, local)) => write!(f, "{local}")?,
+            None if left_out => write!(
+                f,
+                "accounts.{}.as_ref().unwrap_or(program_id)",
+                member(name)
+            )?,
+            None if reference => write!(f, "&accounts.{}", member(name))?,
+            None => write!(f, "accounts.{}", member(name))?,
+        }
+        if reference {
+            Ok(())
+        } else {
+            write!(f, ".as_ref()")
+        }
+    };
+    let write_bytes =
+        |f: &mut fmt::Formatter<'_>, bytes: &mut dyn Iterator<Item = u8>| -> fmt::Result {
+            write!(f, "&[")?;
+            for (n, byte) in bytes.enumerate() {
+                if n > 0 {
+                    write!(f, ", ")?;
+                }
+                write!(f, "0x{:02x}u8", byte)?;
+            }
+            write!(f, "][..]")
+        };
+    let write_integer =
+        |f: &mut fmt::Formatter<'_>, integer: &crate::clientgen::IntegerSeed<'_>| -> fmt::Result {
+            // The array is a temporary of the call it is passed to.
+            write!(
+                f,
+                "&args.{}.to_{}_bytes()[..]",
+                member(integer.arg.name),
+                if integer.big_endian { "be" } else { "le" }
+            )
+        };
+    for at in crate::clientgen::find_order(prog, ix) {
         let (acc, local) = (&ix.accounts[at], &placed[at]);
+        // An address recipe of the manifest, for an account its row does
+        // not place: its own seeds, under the program it names.
+        let recipe = crate::clientgen::account_recipe(prog, ix, acc);
+        // In words first: an address among the seeds is 32 bytes below.
+        if let Some(recipe) = recipe {
+            write!(f, "    // ")?;
+            crate::clientgen::write_recipe_plan(f, ix, recipe)?;
+            writeln!(f)?;
+        }
         writeln!(f, "    let ({local}, _) = Pubkey::find_program_address(")?;
         write!(f, "        &[")?;
-        for (i, seed) in acc.seeds.iter().enumerate() {
-            if i > 0 {
-                write!(f, ", ")?;
+        match recipe {
+            None => {
+                for (i, seed) in acc.seeds.iter().enumerate() {
+                    if i > 0 {
+                        write!(f, ", ")?;
+                    }
+                    match crate::classify_seed(seed) {
+                        crate::SeedPart::Literal(text) => {
+                            write!(f, "&b\"")?;
+                            for c in text.chars() {
+                                match c {
+                                    '\\' => write!(f, "\\\\")?,
+                                    '"' => write!(f, "\\\"")?,
+                                    other => write!(f, "{}", other)?,
+                                }
+                            }
+                            write!(f, "\"[..]")?;
+                        }
+                        crate::SeedPart::Bytes(digits) => {
+                            write_bytes(f, &mut crate::seed_hex_bytes(digits))?;
+                        }
+                        crate::SeedPart::Account(name) => write_account(f, name, false)?,
+                        crate::SeedPart::Arg(_) => {
+                            if let Some(integer) = crate::clientgen::integer_seed(ix, seed) {
+                                write_integer(f, &integer)?;
+                            }
+                        }
+                        crate::SeedPart::Unknown(_) => {}
+                    }
+                }
             }
-            match crate::classify_seed(seed) {
-                crate::SeedPart::Literal(text) => {
-                    write!(f, "&b\"")?;
-                    for c in text.chars() {
-                        match c {
-                            '\\' => write!(f, "\\\\")?,
-                            '"' => write!(f, "\\\"")?,
-                            other => write!(f, "{}", other)?,
+            Some(recipe) => {
+                for (i, seed) in recipe.seeds.iter().enumerate() {
+                    if i > 0 {
+                        write!(f, ", ")?;
+                    }
+                    match seed {
+                        RecipeSeed::Bytes(bytes) => {
+                            match crate::clientgen::plain_seed_text(bytes) {
+                                Some(text) => write!(f, "&b\"{text}\"[..]")?,
+                                None => write_bytes(f, &mut bytes.iter().copied())?,
+                            }
+                        }
+                        RecipeSeed::Address(address) => {
+                            write_bytes(f, &mut address.iter().copied())?;
+                        }
+                        RecipeSeed::Account(name) => write_account(f, name, false)?,
+                        RecipeSeed::Integer { .. } => {
+                            if let Some(integer) = crate::clientgen::recipe_integer(ix, seed) {
+                                write_integer(f, &integer)?;
+                            }
                         }
                     }
-                    write!(f, "\"[..]")?;
                 }
-                crate::SeedPart::Bytes(digits) => {
-                    write!(f, "&[")?;
-                    for (n, byte) in crate::seed_hex_bytes(digits).enumerate() {
-                        if n > 0 {
-                            write!(f, ", ")?;
-                        }
-                        write!(f, "0x{:02x}u8", byte)?;
-                    }
-                    write!(f, "][..]")?;
-                }
-                crate::SeedPart::Account(name) => {
-                    let refs_pda = ix.accounts.iter().zip(&placed).find(|(a, _)| {
-                        a.name == name && crate::clientgen::account_is_placed(prog, ix, a)
-                    });
-                    // An account that is left out is the program's address
-                    // on the wire, and that is the seed the program reads.
-                    let left_out = ix.accounts.iter().any(|a| {
-                        a.name == name && crate::clientgen::account_is_optional(prog, ix, a)
-                    });
-                    match refs_pda {
-                        // One the builder places is still the program's
-                        // when the caller's flag leaves it out.
-                        Some((_, local)) if left_out => write!(
-                            f,
-                            "(if accounts.{} {{ &{local} }} else {{ program_id }}).as_ref()",
-                            member(name)
-                        )?,
-                        Some((_, local)) => write!(f, "{local}.as_ref()")?,
-                        None if left_out => write!(
-                            f,
-                            "accounts.{}.as_ref().unwrap_or(program_id).as_ref()",
-                            member(name)
-                        )?,
-                        None => write!(f, "accounts.{}.as_ref()", member(name))?,
-                    }
-                }
-                crate::SeedPart::Arg(_) => {
-                    // The array is a temporary of the call it is passed to.
-                    if let Some(integer) = crate::clientgen::integer_seed(ix, seed) {
-                        write!(
-                            f,
-                            "&args.{}.to_{}_bytes()[..]",
-                            member(integer.arg.name),
-                            if integer.big_endian { "be" } else { "le" }
-                        )?;
-                    }
-                }
-                crate::SeedPart::Unknown(_) => {}
             }
         }
         writeln!(f, "],")?;
-        writeln!(f, "        program_id,")?;
+        match recipe.map(|recipe| recipe.program) {
+            None | Some(RecipeProgram::Executing) => writeln!(f, "        program_id,")?,
+            Some(RecipeProgram::Address(address)) => {
+                write!(f, "        &Pubkey::new_from_array([")?;
+                for (n, byte) in address.iter().enumerate() {
+                    if n > 0 {
+                        write!(f, ", ")?;
+                    }
+                    write!(f, "{byte}")?;
+                }
+                writeln!(f, "]),")?;
+            }
+            Some(RecipeProgram::Account(name)) => {
+                write!(f, "        ")?;
+                write_account(f, name, true)?;
+                writeln!(f, ",")?;
+            }
+        }
         writeln!(f, "    );")?;
     }
 
@@ -2728,6 +2806,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         }
     }
 
@@ -2763,6 +2842,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         }
     }
 
@@ -3022,6 +3102,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         }
     }
 
@@ -3095,6 +3176,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         }
     }
 
@@ -3202,6 +3284,95 @@ mod tests {
         }
         assert!(out.contains("    pub lead: bool,\n"), "{out}");
         assert!(out.contains("    pub chart: bool,\n"), "{out}");
+    }
+
+    /// An address recipe places what a row cannot: a token account under
+    /// the token account program, an address under a program passed as an
+    /// account, one with an address among its seeds. The builder derives
+    /// each under the program the recipe names, after the accounts it
+    /// reads, and the caller passes what is left.
+    #[test]
+    fn a_recipe_address_is_derived_under_the_program_it_names() {
+        use crate::clientgen::{
+            PRESS_GUILD, PRESS_INSTRUCTIONS, PRESS_RECIPES, PRESS_TOKENS, PRESS_TOKEN_ACCOUNTS,
+        };
+        let mut manifest = test_manifest();
+        manifest.instructions = &PRESS_INSTRUCTIONS;
+        manifest.contexts = &[];
+        manifest.address_recipes = &PRESS_RECIPES;
+        let out = RsClientGen(&manifest).to_string();
+        let tokens = crate::Base58Address(PRESS_TOKENS);
+        let token_accounts = crate::Base58Address(PRESS_TOKEN_ACCOUNTS);
+        let guild = crate::Base58Address(PRESS_GUILD);
+
+        assert!(
+            out.contains(
+                "pub struct PressAccounts {\n    pub grower: Pubkey,\n    pub fruit: Pubkey,\n    pub cellar: Pubkey,\n}\n"
+            ),
+            "{out}"
+        );
+        let token_seed = format!("&[{}][..]", ["0x70u8"; 32].join(", "));
+        let under_tokens = format!(
+            "        &Pubkey::new_from_array([{}]),\n",
+            ["167"; 32].join(", ")
+        );
+        let basket = format!(
+            "    // basket: account grower, address {tokens}, account fruit, under {token_accounts}\n    let (basket, _) = Pubkey::find_program_address(\n        &[accounts.grower.as_ref(), {token_seed}, accounts.fruit.as_ref()],\n{under_tokens}    );\n"
+        );
+        let tally = "    let (tally, _) = Pubkey::find_program_address(\n        &[&b\"tally\"[..], basket.as_ref()],\n        program_id,\n    );\n";
+        let cask = "    // cask: literal \"cask\", account grower, arg batch as u16 big-endian, under account cellar\n    let (cask, _) = Pubkey::find_program_address(\n        &[&b\"cask\"[..], accounts.grower.as_ref(), &args.batch.to_be_bytes()[..]],\n        &accounts.cellar,\n    );\n";
+        let house = "    let (press_house, _) = Pubkey::find_program_address(\n        &[&b\"house\"[..]],\n        program_id,\n    );\n";
+        let vat = format!(
+            "    // vat: account press_house, address {tokens}, account fruit, under {token_accounts}\n    let (vat, _) = Pubkey::find_program_address(\n        &[press_house.as_ref(), {token_seed}, accounts.fruit.as_ref()],\n{under_tokens}    );\n"
+        );
+        let ledger = format!(
+            "    // ledger: literal \"ledger\", address {guild}\n    let (ledger, _) = Pubkey::find_program_address(\n        &[&b\"ledger\"[..], &[{}][..]],\n        program_id,\n    );\n",
+            ["0x47u8"; 32].join(", ")
+        );
+        // The basket before the tally it seeds, and the press house
+        // before the vat it seeds.
+        let at = [&basket[..], tally, cask, house, &vat[..], &ledger[..]]
+            .map(|text| out.find(text).unwrap_or_else(|| panic!("{text}\n{out}")));
+        assert!(at.windows(2).all(|pair| pair[0] < pair[1]), "{at:?}\n{out}");
+        // On the wire they stay in the context's order.
+        assert!(
+            out.contains(
+                "        AccountMeta::new(tally, false),\n        AccountMeta::new(basket, false),\n        AccountMeta::new_readonly(accounts.cellar, false),\n        AccountMeta::new(cask, false),\n        AccountMeta::new(vat, false),\n        AccountMeta::new_readonly(press_house, false),\n        AccountMeta::new(ledger, false),\n"
+            ),
+            "{out}"
+        );
+
+        // Bytes that are not text every language spells one way are
+        // written byte by byte.
+        static ODD: [crate::placement::RecipeSeed<'static>; 1] =
+            [crate::placement::RecipeSeed::Bytes(&[0, 0xff, b'"'])];
+        let mut recipes = PRESS_RECIPES;
+        recipes[3].seeds = &ODD;
+        manifest.address_recipes = alloc::boxed::Box::leak(alloc::boxed::Box::new(recipes));
+        let odd = RsClientGen(&manifest).to_string();
+        assert!(
+            odd.contains(
+                "    // ledger: bytes 0x00ff22\n    let (ledger, _) = Pubkey::find_program_address(\n        &[&[0x00u8, 0xffu8, 0x22u8][..]],\n        program_id,\n    );\n"
+            ),
+            "{odd}"
+        );
+
+        // With no recipe the caller is asked for the four, and the rows
+        // are derived as they always were.
+        manifest.address_recipes = &[];
+        let bare = RsClientGen(&manifest).to_string();
+        assert!(
+            bare.contains(
+                "pub struct PressAccounts {\n    pub grower: Pubkey,\n    pub fruit: Pubkey,\n    pub basket: Pubkey,\n    pub cellar: Pubkey,\n    pub cask: Pubkey,\n    pub vat: Pubkey,\n    pub ledger: Pubkey,\n}\n"
+            ),
+            "{bare}"
+        );
+        assert!(
+            bare.contains("        &[&b\"tally\"[..], accounts.basket.as_ref()],\n"),
+            "{bare}"
+        );
+        assert!(bare.contains(house), "{bare}");
+        assert!(!bare.contains("let (basket, _)"), "{bare}");
     }
 
     /// The builder finds each derived account after the ones that seed

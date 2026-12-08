@@ -129,6 +129,7 @@ const fn program(instructions: &'static [InstructionDescriptor]) -> ProgramManif
         compatibility_pairs: &[],
         tooling_hints: &[],
         contexts: &[],
+        address_recipes: &[],
     }
 }
 

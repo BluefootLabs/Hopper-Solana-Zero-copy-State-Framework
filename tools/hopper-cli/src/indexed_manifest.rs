@@ -213,28 +213,21 @@ impl ManifestDocument {
         document.to_string()
     }
 
-    /// The program as the generators that read seed text should see it:
-    /// a constant seed, which the text names and the address recipes
-    /// resolve, is written out as its bytes. The TypeScript clients read
-    /// the recipes themselves and take `program`.
+    /// The program as the generators of the schema crate should see it,
+    /// with what the address recipes say written into it.
+    ///
+    /// A constant seed, which the seed text names and a recipe resolves,
+    /// is written into its row as its bytes, so the generators that read
+    /// seed text derive from it. The recipes themselves go along as the
+    /// manifest's own, for the accounts no row places: an associated token
+    /// account, an address under another program. The TypeScript clients
+    /// read the document's recipes and take `program`.
     pub fn client_program(&self) -> ProgramManifest {
-        match &self.address_recipes {
-            Some(recipes) => recipes.written_into(&self.program),
-            None => self.program,
-        }
-    }
-
-    /// The program as a Codama IDL, for the program at `address`: the rows,
-    /// and the address recipes for the accounts no row places. The error
-    /// is why the program has no such IDL.
-    pub fn codama_idl(&self, address: &str) -> Result<String, String> {
-        let program = self.client_program();
-        let parts = self
-            .address_recipes
-            .as_ref()
-            .map(AddressRecipes::for_writers)
-            .unwrap_or_default();
-        let recipes: Vec<_> = parts
+        let Some(recipes) = &self.address_recipes else {
+            return self.program;
+        };
+        let parts = recipes.for_writers();
+        let typed: Vec<_> = parts
             .iter()
             .map(
                 |(instruction, account, program, seeds)| hopper_schema::placement::AddressRecipe {
@@ -245,10 +238,19 @@ impl ManifestDocument {
                 },
             )
             .collect();
+        recipes
+            .written_into(&self.program)
+            .with_address_recipes(&typed)
+    }
+
+    /// The program as a Codama IDL, for the program at `address`: the rows,
+    /// and the address recipes for the accounts no row places. The error
+    /// is why the program has no such IDL.
+    pub fn codama_idl(&self, address: &str) -> Result<String, String> {
+        let program = self.client_program();
         let idl = hopper_schema::codama_idl::CodamaIdl {
             manifest: &program,
             address,
-            recipes: &recipes,
         };
         idl.validate().map_err(|error| error.to_string())?;
         Ok(idl.to_string())
@@ -1597,6 +1599,168 @@ mod tests {
         let c = hopper_schema::c_client::CClientGen(&program).to_string();
         has(&c, "    HopperPubkey owner;\n");
         has(&c, "    uint64_t coins;\n");
+    }
+
+    /// A grower brings a batch of fruit to the cider press. The basket
+    /// is the grower's token account for the fruit and the vat is the
+    /// press house's. The cask is kept by the cellar, a program passed as
+    /// an account. The ledger has the guild's address among its seeds.
+    /// No row says where any of the four is, and the recipes do.
+    #[test]
+    fn the_builders_find_the_addresses_the_recipes_find() {
+        use serde_json::json;
+        use solana_pubkey::Pubkey;
+        const TOKEN_ACCOUNTS: &str = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
+        const TOKENS: &str = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+        let guild = Pubkey::new_from_array([0x47; 32]);
+        let document = json!({"name":"press","version":"0.1.0","layouts":[],
+        "instructions":[{"name":"press","tag":6,"discriminatorBytes":[6],
+            "args":[{"name":"batch","type":"u16","size":2,"encoding":"fixed"}],
+            "accounts":[
+                {"name":"grower","signer":true},
+                {"name":"fruit"},
+                {"name":"tally","writable":true,"seeds":["b\"tally\"","basket"]},
+                {"name":"basket","writable":true},
+                {"name":"cellar"},
+                {"name":"cask","writable":true},
+                {"name":"vat","writable":true},
+                {"name":"press_house","seeds":["b\"house\""]},
+                {"name":"ledger","writable":true,"seeds":["b\"ledger\"","GUILD.as_ref()"]}
+            ]}],
+        "addressRecipes":{"schema":"hopper.address-recipes.v1","entries":[
+            {"instruction":"press","pda":{"role":"basket",
+                "program":{"address":TOKEN_ACCOUNTS},
+                "seeds":[{"account":"grower"},{"address":TOKENS},{"account":"fruit"}]}},
+            {"instruction":"press","pda":{"role":"cask",
+                "program":{"account":"cellar"},
+                "seeds":[{"bytes":[99,97,115,107]},{"account":"grower"},
+                    {"argument":0,"type":"u16","endian":"be"}]}},
+            {"instruction":"press","pda":{"role":"vat",
+                "program":{"address":TOKEN_ACCOUNTS},
+                "seeds":[{"account":"press_house"},{"address":TOKENS},{"account":"fruit"}]}},
+            {"instruction":"press","pda":{"role":"ledger",
+                "program":{"executingProgram":true},
+                "seeds":[{"bytes":[108,101,100,103,101,114]},{"address":guild.to_string()}]}}
+        ]}});
+        let doc = ManifestDocument::parse(&document.to_string()).unwrap();
+        // The recipes go to the generators with the program. The rows as
+        // they were read carry none.
+        let program = doc.client_program();
+        assert_eq!(program.address_recipes.len(), 4);
+        assert!(doc.program.address_recipes.is_empty());
+
+        // Where the Solana SDK finds each address.
+        let id = Pubkey::new_from_array([11; 32]);
+        let token_accounts: Pubkey = TOKEN_ACCOUNTS.parse().unwrap();
+        let tokens: Pubkey = TOKENS.parse().unwrap();
+        let (grower, fruit, cellar) = (
+            Pubkey::new_from_array([1; 32]),
+            Pubkey::new_from_array([2; 32]),
+            Pubkey::new_from_array([3; 32]),
+        );
+        let batch: u16 = 0x0207;
+        let basket = Pubkey::find_program_address(
+            &[grower.as_ref(), tokens.as_ref(), fruit.as_ref()],
+            &token_accounts,
+        )
+        .0;
+        let tally = Pubkey::find_program_address(&[b"tally", basket.as_ref()], &id).0;
+        let cask = Pubkey::find_program_address(
+            &[b"cask", grower.as_ref(), &batch.to_be_bytes()],
+            &cellar,
+        )
+        .0;
+        let house = Pubkey::find_program_address(&[b"house"], &id).0;
+        let vat = Pubkey::find_program_address(
+            &[house.as_ref(), tokens.as_ref(), fruit.as_ref()],
+            &token_accounts,
+        )
+        .0;
+        let ledger = Pubkey::find_program_address(&[b"ledger", guild.as_ref()], &id).0;
+
+        // The manifest finds the same six from the three that are passed,
+        // going round as a builder does.
+        let ix = &program.instructions[0];
+        let wire = batch.to_le_bytes();
+        let arguments: [&[u8]; 1] = [&wire];
+        let mut known: Vec<Option<[u8; 32]>> = vec![None; ix.accounts.len()];
+        known[0] = Some(grower.to_bytes());
+        known[1] = Some(fruit.to_bytes());
+        known[4] = Some(cellar.to_bytes());
+        for _ in 0..2 {
+            for index in 0..known.len() {
+                if known[index].is_some() {
+                    continue;
+                }
+                if let Ok(address) =
+                    program.derive_account(ix, index, &id.to_bytes(), &known, &arguments)
+                {
+                    known[index] = Some(address);
+                }
+            }
+        }
+        let found: Vec<Pubkey> = known
+            .iter()
+            .map(|address| Pubkey::new_from_array(address.expect("every account is placed")))
+            .collect();
+        assert_eq!(
+            found,
+            [grower, fruit, tally, basket, cellar, cask, vat, house, ledger]
+        );
+
+        // Each builder derives the four, and asks for them when it is
+        // handed the rows alone.
+        let rust = hopper_schema::rust_client::RsClientGen(&program).to_string();
+        has(
+            &rust,
+            "pub struct PressAccounts {\n    pub grower: Pubkey,\n    pub fruit: Pubkey,\n    pub cellar: Pubkey,\n}\n",
+        );
+        has(
+            &rust,
+            &format!("    // basket: account grower, address {TOKENS}, account fruit, under {TOKEN_ACCOUNTS}\n"),
+        );
+        has(&rust, "        &[&b\"cask\"[..], accounts.grower.as_ref(), &args.batch.to_be_bytes()[..]],\n        &accounts.cellar,\n");
+        has(
+            &rust,
+            &format!("    // ledger: literal \"ledger\", address {guild}\n"),
+        );
+        let asked = hopper_schema::rust_client::RsClientGen(&doc.program).to_string();
+        has(&asked, "    pub basket: Pubkey,\n    pub cellar: Pubkey,\n    pub cask: Pubkey,\n    pub vat: Pubkey,\n    pub ledger: Pubkey,\n");
+
+        let kotlin = hopper_schema::clientgen::KtClientGen(&program).to_string();
+        has(
+            &kotlin,
+            &format!("            accounts.grower,\n            PublicKey(\"{TOKENS}\"),\n            accounts.fruit\n        ),\n        PublicKey(\"{TOKEN_ACCOUNTS}\"),\n"),
+        );
+        has(&kotlin, "        accounts.cellar,\n    ).publicKey\n");
+        lacks(&kotlin, "    val basket: PublicKey,\n");
+
+        let python = hopper_schema::python_client::PyClientGen(&program).to_string();
+        has(
+            &python,
+            &format!("\"seeds\": ((\"account\", \"grower\"), (\"address\", \"{TOKENS}\"), (\"account\", \"fruit\"),), \"under\": \"{TOKEN_ACCOUNTS}\"}}),\n"),
+        );
+        has(&python, "\"under\": (\"account\", \"cellar\")}),\n");
+        has(
+            &python,
+            &format!("\"seeds\": ((\"bytes\", b\"ledger\"), (\"address\", \"{guild}\"),)}}),\n"),
+        );
+
+        // The C and Go clients carry no derivation. They ask for all four
+        // and print each plan beside the builder.
+        let c = hopper_schema::c_client::CClientGen(&program).to_string();
+        has(&c, "    HopperPubkey basket;\n");
+        has(&c, "    HopperPubkey cask;\n");
+        has(
+            &c,
+            &format!("/* PDA basket: account grower, address {TOKENS}, account fruit, under {TOKEN_ACCOUNTS} (derive host-side) */\n"),
+        );
+        let go = hopper_schema::go_client::GoClientGen(&program).to_string();
+        has(&go, "\tBasket Pubkey\n");
+        has(
+            &go,
+            "\t// PDA cask: literal \"cask\", account grower, arg batch as u16 big-endian, under account cellar (derive host-side via solana.FindProgramAddress)\n",
+        );
     }
 
     /// The address a Codama IDL places `account` of its first instruction

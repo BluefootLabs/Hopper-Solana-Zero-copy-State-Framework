@@ -235,6 +235,7 @@ fn manifest_json_publishes_the_context_write_set() {
         compatibility_pairs: &[],
         tooling_hints: &[],
         contexts: &CONTEXTS,
+        address_recipes: &[],
     };
 
     let json = format!("{}", ManifestJson(&manifest));
@@ -353,6 +354,7 @@ fn manifest_json_publishes_mutation_complete_for_lamports_context() {
         compatibility_pairs: &[],
         tooling_hints: &[],
         contexts: &CONTEXTS,
+        address_recipes: &[],
     };
     let json = format!("{}", ManifestJson(&manifest));
     assert!(json.contains("\"mutationComplete\": true"));
@@ -522,6 +524,7 @@ fn every_client_sends_the_cleared_account_read_only() {
         compatibility_pairs: &[],
         tooling_hints: &[],
         contexts: &CONTEXTS,
+        address_recipes: &[],
     };
 
     // The fee sink is paid, so it stays writable. The config is cleared.

@@ -435,6 +435,7 @@ pub(crate) fn crowded() -> crate::ProgramManifest {
         compatibility_pairs: &[],
         tooling_hints: &[],
         contexts: &[],
+        address_recipes: &[],
     }
 }
 

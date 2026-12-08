@@ -48,6 +48,7 @@ encodings. See the [migration guide](https://hopperzero.dev/docs/migration-0-6).
 - **Manager metadata** - `SchemaExport` and `ManagerMetadata` bridge runtime layout identity into tooling metadata.
 - **Solana IDL projection** - Current specification v0.1.0 with an explicit expected program address, exact Hopper wire discriminators, current account flags, PDA seed hints, and custom zero-copy account serialization. Export fails closed when Hopper's wire or account contract cannot be represented losslessly.
 - **Codama IDL** - `codama_idl::CodamaIdl` writes a Codama root node, the document the Codama library reads and its renderers generate clients from. `CodamaProjection` is the older interop subset under Hopper's own key names, and the Codama library does not read that one.
+- **Address recipes** - `placement::AddressRecipe` on `ProgramManifest::address_recipes` says where an account under another program is, an associated token account for one. The Rust, Kotlin and Python generators, the Codama IDL, `account_placement` and `derive_account` follow them.
 - **Schema diff** - Field-level diffing between layout versions.
 - **Compatibility classification** - Identical, WireCompatible, AppendSafe, MigrationRequired, or Incompatible.
 - **Migration planner** - Segment-role-aware migration steps between layout versions.

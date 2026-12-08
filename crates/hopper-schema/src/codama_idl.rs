@@ -24,10 +24,10 @@
 //!   whenever the account is not passed, and leaving an optional account
 //!   out says it is absent.
 //! - An address under another program is in no row. A manifest document
-//!   says where it is in its address recipes, and [`CodamaIdl::recipes`]
-//!   holds them: an associated token account is a `pdaNode` with the
-//!   token account program as its `programId`. A recipe is for an account
-//!   its row does not place.
+//!   says where it is in its address recipes, and the manifest carries
+//!   them ([`ProgramManifest::address_recipes`]): an associated token
+//!   account is a `pdaNode` with the token account program as its
+//!   `programId`. A recipe is for an account its row does not place.
 //! - An account group is a `remainingAccounts` entry named as the group's
 //!   field.
 //! - Events and errors are `eventNode`s and `errorNode`s.
@@ -858,7 +858,6 @@ fn pda_name(
 
 fn instruction_node(
     program: &ProgramManifest,
-    recipes: &[AddressRecipe<'_>],
     ix: &InstructionDescriptor,
     name: &str,
     pdas: &mut Vec<Pda>,
@@ -916,11 +915,17 @@ fn instruction_node(
             }
         }
         // The row says where the account is. Where it places nothing, a
-        // recipe of the manifest document may.
+        // recipe of the manifest may. The address is written wherever its
+        // seeds can be read, also where a builder would ask for the
+        // account, so a caller can still find it by name.
+        let by_row = ix.account_placement(index) == AccountPlacement::Derived;
         let derived = match placement {
-            AccountPlacement::Derived => seeds_of(ix, index, &account_names, &argument_names)
-                .map(|seeds| (PdaProgram::Own, seeds)),
-            AccountPlacement::Asked => recipes
+            AccountPlacement::Derived if by_row => {
+                seeds_of(ix, index, &account_names, &argument_names)
+                    .map(|seeds| (PdaProgram::Own, seeds))
+            }
+            AccountPlacement::Asked | AccountPlacement::Derived => program
+                .address_recipes
                 .iter()
                 .find(|recipe| recipe.instruction == ix.name && recipe.account == account.name)
                 .and_then(|recipe| recipe_seeds(ix, recipe, &account_names, &argument_names)),
@@ -1231,10 +1236,6 @@ pub struct CodamaIdl<'a> {
     pub manifest: &'a ProgramManifest,
     /// The program's address, in base58.
     pub address: &'a str,
-    /// What the manifest document says beside its rows about where
-    /// accounts are: addresses under another program, an associated token
-    /// account for one. Empty when the document says nothing.
-    pub recipes: &'a [AddressRecipe<'a>],
 }
 
 impl CodamaIdl<'_> {
@@ -1286,7 +1287,7 @@ impl CodamaIdl<'_> {
             .instructions
             .iter()
             .zip(&instruction_names)
-            .map(|(ix, name)| instruction_node(program, self.recipes, ix, name, &mut pdas))
+            .map(|(ix, name)| instruction_node(program, ix, name, &mut pdas))
             .collect();
         let events: Vec<Json> = {
             let mut taken = Vec::new();
@@ -1595,6 +1596,7 @@ mod tests {
             tooling_hints: &[],
             contexts: &[],
             errors: &[],
+            address_recipes: &[],
         }
     }
 
@@ -1603,7 +1605,6 @@ mod tests {
         let out = CodamaIdl {
             manifest: &manifest(),
             address: PROGRAM,
-            recipes: &[],
         }
         .to_string();
         for text in [
@@ -1633,7 +1634,6 @@ mod tests {
         let out = CodamaIdl {
             manifest: &manifest(),
             address: PROGRAM,
-            recipes: &[],
         }
         .to_string();
         for text in [
@@ -1659,7 +1659,6 @@ mod tests {
             CodamaIdl {
                 manifest: &good,
                 address: PROGRAM,
-                recipes: &[],
             }
             .validate(),
             Ok(())
@@ -1668,7 +1667,6 @@ mod tests {
             CodamaIdl {
                 manifest: &good,
                 address: "not-a-key",
-                recipes: &[],
             }
             .validate(),
             Err(CodamaIdlError::ProgramAddress {
@@ -1683,7 +1681,6 @@ mod tests {
             CodamaIdl {
                 manifest: &dated,
                 address: PROGRAM,
-                recipes: &[],
             }
             .validate(),
             Err(CodamaIdlError::ProgramVersion {
@@ -1726,7 +1723,6 @@ mod tests {
             CodamaIdl {
                 manifest: &overlaid,
                 address: PROGRAM,
-                recipes: &[],
             }
             .validate(),
             Err(CodamaIdlError::OverlappingFields {
@@ -1738,7 +1734,6 @@ mod tests {
         let out = CodamaIdl {
             manifest: &overlaid,
             address: PROGRAM,
-            recipes: &[],
         }
         .to_string();
         assert!(out.contains(r#""name": "body""#), "{out}");
@@ -1861,7 +1856,6 @@ mod tests {
         let out = CodamaIdl {
             manifest: &ferry(),
             address: PROGRAM,
-            recipes: &[],
         }
         .to_string();
         // Every address is in `pdas`, whoever may be left out.
@@ -1890,7 +1884,6 @@ mod tests {
         let out = CodamaIdl {
             manifest: &ferry(),
             address: PROGRAM,
-            recipes: &[],
         }
         .to_string();
         assert!(out.contains(r#""name": "boardAccount""#), "{out}");
@@ -2010,9 +2003,8 @@ mod tests {
 
     fn tolled(recipes: &[AddressRecipe<'_>]) -> String {
         CodamaIdl {
-            manifest: &quay(),
+            manifest: &quay().with_address_recipes(recipes),
             address: PROGRAM,
-            recipes,
         }
         .to_string()
     }

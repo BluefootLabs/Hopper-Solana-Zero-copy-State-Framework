@@ -296,6 +296,7 @@ mod tests {
                 "layout_fingerprint_source=manifest_or_idl",
             ],
             contexts: &[],
+            address_recipes: &[],
         }
     }
 

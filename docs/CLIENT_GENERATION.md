@@ -915,6 +915,93 @@ Before this the Rust, Kotlin and web3.js builders wrote the addresses in the con
 
 [`tests/seed_order_clients.rs`](../tests/seed_order_clients.rs) runs the program with the three declared log first, builds the call from the manifest, and pins the order in the three builders. The Rust, Kotlin, web3.js and Python clients of that program were each compiled and run, and each wrote the five accounts the program takes.
 
+### An address under another program
+
+A row's seeds are seeds under the program itself. An associated token account is under the token account program, so its row has no seeds. This context is from the token fixture in [`bench/token-init`](../bench/token-init/program/src/lib.rs):
+
+```rust
+#[derive(Accounts)]
+pub struct OpenAssociated<'info> {
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    pub wallet: UncheckedAccount<'info>,
+    pub mint: UncheckedAccount<'info>,
+    #[account(
+        init,
+        payer = payer,
+        associated_token::mint = mint,
+        associated_token::authority = wallet,
+        associated_token::token_program = token_program,
+    )]
+    pub tokens: UncheckedAccount<'info>,
+    pub token_program: Interface<'info, TokenPrograms>,
+    pub associated_token_program: Program<'info, AssociatedTokenId>,
+    pub system_program: Program<'info, System>,
+}
+```
+
+Where `tokens` is stands in the manifest's address recipes: the program it is under, and each seed as bytes, an address, an account of the instruction or an integer argument.
+
+```json
+{
+  "instruction": "open_associated",
+  "pda": {
+    "role": "tokens",
+    "program": { "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL" },
+    "seeds": [{ "account": "wallet" }, { "account": "token_program" }, { "account": "mint" }]
+  }
+}
+```
+
+Every builder that derives an address reads it. The caller passes the payer, the wallet, the mint and the token program. The Rust builder writes the plan in a comment and finds the account:
+
+```rust
+// tokens: account wallet, account token_program, account mint, under ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL
+let (tokens, _) = Pubkey::find_program_address(
+    &[accounts.wallet.as_ref(), accounts.token_program.as_ref(), accounts.mint.as_ref()],
+    &Pubkey::new_from_array([140, 151, /* 30 more */]),
+);
+```
+
+Kotlin writes the program in base58:
+
+```kotlin
+val tokens = PublicKey.findProgramAddress(
+    listOf(
+        accounts.wallet,
+        accounts.tokenProgram,
+        accounts.mint
+    ),
+    PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),
+).publicKey
+```
+
+The Python row carries the seeds and the program they are under:
+
+```python
+("tokens", {"writable": True, "signer": False, "layout": "", "seeds": (("account", "wallet"), ("account", "token_program"), ("account", "mint"),), "under": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"}),
+```
+
+`account_metas` derives it when the mapping leaves it out. `find_account` takes `None` for the program id here, because nothing in this address is under the calling program. A program the caller passes is `"under": ("account", "cellar")`, and a seed that is an address is `("address", "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA")`.
+
+The C header and the Go package carry no derivation. They ask for the account and print the same plan beside the builder. The web3.js `addresses.ts` and the Kit resolver found these accounts already, and the [Codama IDL](#codama-idl) writes them as a `pdaNode`.
+
+A builder follows a recipe only where it can read all of it:
+
+- The account's row does not place it. A row with seeds or a fixed address is followed, and the recipe is not.
+- The account is required, and is no [choice](#a-choice-that-decides-who-signs) the caller is asked about.
+- The manifest has one recipe for that account of that instruction.
+- There are at most 15 seeds, and none of the byte seeds is longer than 32 bytes.
+- Every account it names, as a seed or as the program, is one required account of the instruction.
+- An integer argument has the width and the sign the recipe gives it.
+- Following it does not lead back to the account. Two accounts whose recipes seed each other are both the caller's.
+
+Otherwise the account stays in `<Instruction>Accounts` and the caller passes it, as every account under another program was passed before.
+
+Checked on a cider press. Its basket and its vat are token accounts, its cask is under a program passed as an account with a big-endian `u16` argument among the seeds, its ledger has an address among its seeds, and its stave is under a program at a fixed address, with bytes that are no text and a signed `i64` among the seeds. The Rust client under clippy, the Kotlin client under `kotlinc -Werror`, the Python module and the web3.js client each built both instructions from the three accounts a caller has, and all four wrote the same twelve accounts. The Rust side was held to `Pubkey::find_program_address`.
+
+In Rust the recipes are `ProgramManifest::address_recipes`. The command line fills them in from the document's `addressRecipes` when it reads a manifest. The static that `program_manifest!` writes carries none yet, so [`hopper_sdk`'s builder](#building-from-the-manifest-in-rust) follows the recipes of a manifest that has them and asks for these accounts when it works from `program_manifest()`.
+
 ### An account the write set clears
 
 A context can say everything it changes: `strict_writes` for the bytes, `lamports(..)` for the balances. An account in neither list is one the program cannot change, so there is no reason to lock it for writing. A write lock is a flat 300 CU, and it makes every transaction that touches the account wait for yours.
@@ -1310,6 +1397,8 @@ the generated Kotlin stays close to Hopper's wire model. A field declared
 `WireU64` is a `ULong` and an `Address` is a sol4k `PublicKey`. An account
 whose seeds are literals, accounts and integer arguments is derived in the
 builder with `PublicKey.findProgramAddress`, so the caller does not pass it.
+So is one [under another program](#an-address-under-another-program), from
+its address recipe.
 An account [at a fixed address](#accounts-at-a-fixed-address) is a `val` in
 the builder, `PublicKey("..")`, and the accounts class does not have it.
 [The program's own account](#the-programs-own-account) is
@@ -1389,7 +1478,10 @@ bare address, or a name the row does not have, raises `ValueError`.
 
 A row with `"seeds"` is an account at an address the program derives.
 The seeds are the ones the Rust and Kotlin builders derive from: literal
-bytes, accounts of the instruction and integer arguments.
+bytes, accounts of the instruction and integer arguments. A row with
+`"under"` beside them is an account
+[under another program](#an-address-under-another-program), which may
+also have an `("address", "..")` seed.
 
 ```python
 build_draw.ACCOUNT_ORDER = (
@@ -1537,7 +1629,9 @@ group.
 An account [at a fixed address](#accounts-at-a-fixed-address) is not a field
 of `<Instruction>Accounts`. The builder writes it with
 `Pubkey::new_from_array`, so nothing is decoded from base58 at run time, and
-a derived account that it seeds is derived from it.
+a derived account that it seeds is derived from it. An account
+[under another program](#an-address-under-another-program) is derived from
+its address recipe, with the plan in a comment above the call.
 [The program's own account](#the-programs-own-account) is `*program_id`.
 
 A [choice that decides who signs](#a-choice-that-decides-who-signs) is an
@@ -1578,6 +1672,10 @@ What the caller passes:
   other accounts of the instruction or integer arguments. The builder derives
   it at the canonical bump, a fixed or derived account included among the
   seeds.
+- Nothing for an account
+  [under another program](#an-address-under-another-program), when the
+  manifest it was handed has the address recipe. `program_manifest()` has
+  none yet, so from there the account is asked for.
 - `account(key)` for the next account that is left, in the manifest's order.
   `named("payroll", key)` gives one by name, in any order, and
   `asked_accounts()` lists what is left to give.
@@ -1622,9 +1720,12 @@ a constant seed the two hash differently.
 The rule is in `hopper_schema::placement`, where a tool of your own can read
 it: `ProgramManifest::account_placement(instruction, index)` says whether an
 account is asked for, fixed, derived or the program itself, and
-`derive_account` finds a derived one.
+`ProgramManifest::derive_account` finds a derived one, from its row or from
+the address recipe that
+[places it under another program](#an-address-under-another-program).
 `InstructionDescriptor::account_placement(index)` answers from the row alone.
-It cannot name the program's own account, which only the context says.
+It cannot name the program's own account, which only the context says, and
+it says `Asked` for an account only a recipe finds.
 
 ## Codama IDL
 
@@ -1695,8 +1796,9 @@ the manifest.
 An address under another program is not in an account's row. It is in the
 manifest document's `addressRecipes`, which `hopper compile --emit manifest`
 writes and the command line reads. In Rust they are
-`hopper_schema::placement::AddressRecipe`, handed to `CodamaIdl` beside the
-manifest. A manifest with no recipes asks the caller for those accounts.
+`ProgramManifest::address_recipes`, a list of
+`hopper_schema::placement::AddressRecipe`. A manifest with no recipes asks
+the caller for those accounts.
 
 What is left to the caller:
 

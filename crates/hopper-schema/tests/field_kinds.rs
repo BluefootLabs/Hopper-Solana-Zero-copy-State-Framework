@@ -85,6 +85,7 @@ const fn program(layouts: &'static [LayoutManifest]) -> ProgramManifest {
         compatibility_pairs: &[],
         tooling_hints: &[],
         contexts: &[],
+        address_recipes: &[],
     }
 }
 

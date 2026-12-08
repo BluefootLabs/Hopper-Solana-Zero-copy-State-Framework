@@ -1576,6 +1576,7 @@ pub fn hopper_schema::OperatingProfile::from_manifest(manifest: &hopper_schema::
 pub fn hopper_schema::ProgramIdl::find_account(&self, name: &str) -> core::option::Option<&hopper_schema::LayoutManifest>
 pub fn hopper_schema::ProgramIdl::find_instruction(&self, name: &str) -> core::option::Option<&hopper_schema::IdlInstructionDescriptor>
 pub fn hopper_schema::ProgramManifest::account_placement(&self, ix: &hopper_schema::InstructionDescriptor, index: usize) -> hopper_schema::AccountPlacement
+pub fn hopper_schema::ProgramManifest::derive_account(&self, ix: &hopper_schema::InstructionDescriptor, index: usize, program_id: &[u8; 32], accounts: &[core::option::Option<[u8; 32]>], arguments: &[&[u8]]) -> core::result::Result<[u8; 32], hopper_schema::DeriveError>
 pub fn hopper_schema::ProgramManifest::find_compat_pair(&self, from_name: &str, from_ver: u8, to_name: &str, to_ver: u8) -> core::option::Option<&hopper_schema::CompatibilityPair>
 pub fn hopper_schema::ProgramManifest::find_context(&self, name: &str) -> core::option::Option<&hopper_schema::accounts::ContextDescriptor>
 pub fn hopper_schema::ProgramManifest::find_instruction(&self, tag: u8) -> core::option::Option<&hopper_schema::InstructionDescriptor>
@@ -1876,6 +1877,7 @@ pub hopper_schema::ProgramIdl::fingerprints: &'static [([u8; 8], &'static str)]
 pub hopper_schema::ProgramIdl::instructions: &'static [hopper_schema::IdlInstructionDescriptor]
 pub hopper_schema::ProgramIdl::name: &'static str
 pub hopper_schema::ProgramIdl::version: &'static str
+pub hopper_schema::ProgramManifest::address_recipes: &'static [hopper_schema::placement::AddressRecipe<'static>]
 pub hopper_schema::ProgramManifest::compatibility_pairs: &'static [hopper_schema::CompatibilityPair]
 pub hopper_schema::ProgramManifest::contexts: &'static [hopper_schema::accounts::ContextDescriptor]
 pub hopper_schema::ProgramManifest::description: &'static str
@@ -1955,7 +1957,6 @@ pub hopper_schema::anchor_idl::AnchorIdlWithConstants::constants: &'a [hopper_sc
 pub hopper_schema::anchor_idl::AnchorIdlWithConstants::idl: &'a hopper_schema::ProgramIdl
 pub hopper_schema::codama_idl::CodamaIdl::address: &'a str
 pub hopper_schema::codama_idl::CodamaIdl::manifest: &'a hopper_schema::ProgramManifest
-pub hopper_schema::codama_idl::CodamaIdl::recipes: &'a [hopper_schema::placement::AddressRecipe<'a>]
 pub hopper_schema::placement::AddressRecipe::account: &'a str
 pub hopper_schema::placement::AddressRecipe::instruction: &'a str
 pub hopper_schema::placement::AddressRecipe::program: hopper_schema::placement::RecipeProgram<'a>

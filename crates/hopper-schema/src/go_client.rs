@@ -131,7 +131,7 @@ fn write_client(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, names: &Roll
     }
 
     for ix in prog.instructions.iter() {
-        write_instruction(f, ix, names)?;
+        write_instruction(f, prog, ix, names)?;
     }
 
     for event in prog.events.iter() {
@@ -213,6 +213,7 @@ fn write_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest, names: &Rol
 
 fn write_instruction(
     f: &mut fmt::Formatter<'_>,
+    prog: &ProgramManifest,
     ix: &InstructionDescriptor,
     names: &Roll,
 ) -> fmt::Result {
@@ -334,6 +335,12 @@ fn write_instruction(
         if crate::clientgen::account_is_derived(ix, account) {
             write!(f, "\t// PDA ")?;
             crate::clientgen::write_seed_plan(f, ix, account)?;
+            writeln!(f, " (derive host-side via solana.FindProgramAddress)")?;
+        } else if let Some(recipe) = crate::clientgen::account_recipe(prog, ix, account) {
+            // An address recipe finds this one, under another program
+            // as often as not.
+            write!(f, "\t// PDA ")?;
+            crate::clientgen::write_recipe_plan(f, ix, recipe)?;
             writeln!(f, " (derive host-side via solana.FindProgramAddress)")?;
         }
     }
@@ -1170,6 +1177,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         }
     }
 
@@ -1205,6 +1213,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         }
     }
 
@@ -1284,6 +1293,47 @@ mod tests {
         ));
         // The account remains caller-provided in the metas.
         assert!(out.contains("{Pubkey: accounts.Vault, IsSigner: false, IsWritable: true"));
+    }
+
+    /// The basket is a token account and the cask is under a program the
+    /// caller passes. No row places either. The package still asks for
+    /// both, and says where each one is.
+    #[test]
+    fn go_client_documents_the_plan_of_an_address_recipe() {
+        use crate::clientgen::{
+            PRESS_INSTRUCTIONS, PRESS_RECIPES, PRESS_TOKENS, PRESS_TOKEN_ACCOUNTS,
+        };
+        let mut press = manifest();
+        press.instructions = &PRESS_INSTRUCTIONS;
+        press.address_recipes = &PRESS_RECIPES;
+        let out = GoClientGen(&press).to_string();
+        let tokens = crate::Base58Address(PRESS_TOKENS);
+        let token_accounts = crate::Base58Address(PRESS_TOKEN_ACCOUNTS);
+        assert!(
+            out.contains(&alloc::format!(
+                "\t// PDA basket: account grower, address {tokens}, account fruit, under {token_accounts} (derive host-side via solana.FindProgramAddress)\n"
+            )),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "\t// PDA cask: literal \"cask\", account grower, arg batch as u16 big-endian, under account cellar (derive host-side via solana.FindProgramAddress)\n"
+            ),
+            "{out}"
+        );
+        assert!(out.contains("\tBasket Pubkey\n"), "{out}");
+
+        // With no recipe there is no plan to print, and a row's plan is
+        // printed as before.
+        press.address_recipes = &[];
+        let bare = GoClientGen(&press).to_string();
+        assert!(!bare.contains("PDA basket"), "{bare}");
+        assert!(
+            bare.contains(
+                "\t// PDA tally: literal \"tally\", account basket (derive host-side via solana.FindProgramAddress)\n"
+            ),
+            "{bare}"
+        );
     }
 
     /// The packages a file imports and the names it declares at the top,

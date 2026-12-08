@@ -118,7 +118,6 @@ fn idl() -> Value {
     let idl = CodamaIdl {
         manifest: program_manifest(),
         address: &program,
-        recipes: &[],
     };
     assert_eq!(idl.validate(), Ok(()));
     serde_json::from_str(&idl.to_string()).expect("the IDL is JSON")
@@ -474,7 +473,6 @@ fn an_address_that_is_not_one_is_refused() {
     let idl = CodamaIdl {
         manifest: program_manifest(),
         address: "belfry",
-        recipes: &[],
     };
     assert_eq!(
         idl.validate(),
