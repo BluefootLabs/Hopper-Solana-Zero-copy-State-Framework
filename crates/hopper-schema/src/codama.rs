@@ -2195,6 +2195,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &["show_receipt"],
             contexts: &[],
+            address_recipes: &[],
         };
         let json = format!("{}", ManifestJson(&m));
         assert!(json.contains("\"TREASURY_WRITE\""));
@@ -2292,6 +2293,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         };
         let manifest_json = format!("{}", ManifestJson(&m));
         assert!(manifest_json.contains("\"hasDynamicTail\": false"));
@@ -2376,6 +2378,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         };
         let json = format!("{}", CodamaJsonFromManifest(&m));
         // Codama: discriminator instead of tag
@@ -2601,6 +2604,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         }
     }
 

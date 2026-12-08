@@ -2029,6 +2029,7 @@ mod tests {
             compatibility_pairs: COMPATIBILITY,
             tooling_hints: &[],
             contexts: CONTEXTS,
+            address_recipes: &[],
         }
     }
 

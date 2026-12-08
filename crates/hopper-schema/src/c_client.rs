@@ -613,6 +613,12 @@ fn write_instruction(
             write!(f, "/* PDA ")?;
             crate::clientgen::write_seed_plan(f, ix, account)?;
             writeln!(f, " (derive host-side) */")?;
+        } else if let Some(recipe) = crate::clientgen::account_recipe(prog, ix, account) {
+            // An address recipe finds this one, under another program
+            // as often as not.
+            write!(f, "/* PDA ")?;
+            crate::clientgen::write_recipe_plan(f, ix, recipe)?;
+            writeln!(f, " (derive host-side) */")?;
         }
     }
     // The keys of each account group, written once for a group several
@@ -2171,6 +2177,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         }
     }
 
@@ -2206,6 +2213,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         }
     }
 
@@ -2271,6 +2279,47 @@ mod tests {
             .contains("/* PDA vault: literal \"vault\", account authority (derive host-side) */"));
         // The account remains a caller-supplied struct field.
         assert!(out.contains("HopperPubkey vault;"));
+    }
+
+    /// The basket is a token account and the cask is under a program the
+    /// caller passes. No row places either. The header still asks for
+    /// both, and says where each one is.
+    #[test]
+    fn c_client_documents_the_plan_of_an_address_recipe() {
+        use crate::clientgen::{
+            PRESS_INSTRUCTIONS, PRESS_RECIPES, PRESS_TOKENS, PRESS_TOKEN_ACCOUNTS,
+        };
+        let mut press = manifest();
+        press.instructions = &PRESS_INSTRUCTIONS;
+        press.address_recipes = &PRESS_RECIPES;
+        let out = CClientGen(&press).to_string();
+        let tokens = crate::Base58Address(PRESS_TOKENS);
+        let token_accounts = crate::Base58Address(PRESS_TOKEN_ACCOUNTS);
+        assert!(
+            out.contains(&alloc::format!(
+                "/* PDA basket: account grower, address {tokens}, account fruit, under {token_accounts} (derive host-side) */\n"
+            )),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "/* PDA cask: literal \"cask\", account grower, arg batch as u16 big-endian, under account cellar (derive host-side) */\n"
+            ),
+            "{out}"
+        );
+        assert!(out.contains("    HopperPubkey basket;\n"), "{out}");
+
+        // With no recipe there is no plan to print, and a row's plan is
+        // printed as before.
+        press.address_recipes = &[];
+        let bare = CClientGen(&press).to_string();
+        assert!(!bare.contains("PDA basket"), "{bare}");
+        assert!(
+            bare.contains(
+                "/* PDA tally: literal \"tally\", account basket (derive host-side) */\n"
+            ),
+            "{bare}"
+        );
     }
 
     #[test]

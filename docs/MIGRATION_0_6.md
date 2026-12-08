@@ -116,6 +116,14 @@ raised `KeyError` before and gets the address now. An optional account
 with seeds is derived when the mapping says `True`. See
 [Python Generation](CLIENT_GENERATION.md#python-generation).
 
+An account under another program is derived as well, where the manifest has
+an address recipe for it. A wallet's associated token account is the common
+one. After regenerating, the Rust and Kotlin `<Instruction>Accounts` no
+longer have that field, and a call that passed it drops it. Python's
+`account_metas` derives it when it is left out and still takes one that is
+passed. Go and C still take the address and print what to derive. See
+[An address under another program](CLIENT_GENERATION.md#an-address-under-another-program).
+
 A seed that names something other than an account of the instruction, such
 as `seeds = [b"stub", owner]` for an `owner: Address` argument, no longer
 makes the account a derived one. The Rust, Kotlin and TypeScript builders
@@ -295,6 +303,12 @@ now, which has the same facts and more. In Rust,
 `CodamaJson`, `CodamaJsonFromManifest` and `CodamaProjection` are
 unchanged and still write the old one.
 [Codama IDL](CLIENT_GENERATION.md#codama-idl)
+
+`hopper_schema::ProgramManifest` has one more field, `address_recipes`: the
+manifest's address recipes as `hopper_schema::placement::AddressRecipe`. A
+manifest written out as a struct literal adds `address_recipes: &[]`. One
+that starts from `ProgramManifest::empty()` or comes from
+`program_manifest!` needs nothing.
 
 ## Runtime behavior
 

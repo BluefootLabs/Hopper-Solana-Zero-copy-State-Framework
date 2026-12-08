@@ -2070,6 +2070,7 @@ mod tests {
         compatibility_pairs: &[],
         tooling_hints: &[],
         contexts: MANIFEST_CONTEXTS,
+        address_recipes: &[],
     };
 
     #[test]
@@ -2221,6 +2222,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: CONTEXTS,
+            address_recipes: &[],
         };
 
         let projection = AnchorIdlFromManifest {
@@ -2312,6 +2314,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         };
 
         let projection = AnchorIdlFromManifest {
@@ -2478,6 +2481,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         };
 
         let projection = AnchorIdlFromManifest {
@@ -2653,6 +2657,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         };
 
         let projection = AnchorIdlFromManifest {
@@ -2754,6 +2759,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         };
 
         let projection = AnchorIdlJson {

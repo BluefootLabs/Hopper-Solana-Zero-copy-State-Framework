@@ -232,6 +232,7 @@ pub static PROGRAM_MANIFEST: ProgramManifest = ProgramManifest {
     compatibility_pairs: &[],
     tooling_hints: &[],
     contexts: &[],
+    address_recipes: &[],
 };
 
 #[cfg(target_os = "solana")]

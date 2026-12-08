@@ -38,6 +38,7 @@ use alloc::{
     vec::Vec,
 };
 
+use crate::placement::{AddressRecipe, RecipeProgram, RecipeSeed};
 use crate::roll::{self, Owner, Roll};
 use crate::{
     clientgen::layout_is_compact, ArgEncoding, EventDescriptor, InstructionDescriptor,
@@ -438,8 +439,8 @@ fn write_variants(f: &mut fmt::Formatter<'_>, asked: &[crate::ChoiceVariant]) ->
 
 /// Whether the module lays an instruction's accounts out: one of its
 /// instructions takes accounts after its own, or has an account at a fixed
-/// address, one of several types, one that may be left out, or one the
-/// program derives.
+/// address, one of several types, one that may be left out, one the
+/// program derives, or one an address recipe finds.
 fn lays_out_accounts(prog: &ProgramManifest) -> bool {
     prog.instructions.iter().any(|ix| {
         ix.remaining_accounts.is_some()
@@ -448,6 +449,7 @@ fn lays_out_accounts(prog: &ProgramManifest) -> bool {
                     || !crate::clientgen::account_asked_variants(prog, ix, account).is_empty()
                     || crate::clientgen::account_is_optional(prog, ix, account)
                     || crate::clientgen::account_is_derived(ix, account)
+                    || crate::clientgen::account_recipe(prog, ix, account).is_some()
             })
     })
 }
@@ -516,6 +518,81 @@ fn write_row_seeds(
     }
     // The comma makes one seed a tuple of one.
     write!(f, ",)")
+}
+
+/// The row of an account an address recipe finds
+/// ([`crate::clientgen::account_recipe`]): `, "seeds": (..)` as
+/// [`write_row_seeds`] writes them, with `("address", "Tokenkeg..")` for
+/// a seed that is an address, then the program the address is derived
+/// under when it is not the program itself. `, "under":
+/// "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"` is a program at an
+/// address, and `, "under": ("account", "ledger")` one passed as an
+/// account of the instruction.
+fn write_recipe_seeds(
+    f: &mut fmt::Formatter<'_>,
+    ix: &InstructionDescriptor,
+    recipe: &AddressRecipe<'_>,
+) -> fmt::Result {
+    let hex = |f: &mut fmt::Formatter<'_>, bytes: &[u8]| -> fmt::Result {
+        write!(f, "(\"bytes\", _hopper_builtins.bytes.fromhex(\"")?;
+        for byte in bytes {
+            write!(f, "{byte:02x}")?;
+        }
+        write!(f, "\"))")
+    };
+    write!(f, ", \"seeds\": (")?;
+    for (n, seed) in recipe.seeds.iter().enumerate() {
+        if n > 0 {
+            write!(f, ", ")?;
+        }
+        match seed {
+            // Between the quotes of a byte string go the bytes Python
+            // and the reader both take as they stand.
+            RecipeSeed::Bytes(bytes)
+                if bytes
+                    .iter()
+                    .all(|byte| (0x20..0x7f).contains(byte) && !b"\"\\".contains(byte)) =>
+            {
+                write!(f, "(\"bytes\", b\"")?;
+                for byte in *bytes {
+                    write!(f, "{}", char::from(*byte))?;
+                }
+                write!(f, "\")")?;
+            }
+            RecipeSeed::Bytes(bytes) => hex(f, bytes)?,
+            RecipeSeed::Address(address) => {
+                write!(f, "(\"address\", \"{}\")", crate::Base58Address(*address))?;
+            }
+            RecipeSeed::Account(name) => write!(f, "(\"account\", \"{name}\")")?,
+            RecipeSeed::Integer { .. } => {
+                // `account_recipe` admits an argument only as an integer
+                // of the width the seed says.
+                if let Some(integer) = crate::clientgen::recipe_integer(ix, seed) {
+                    write!(
+                        f,
+                        "(\"arg\", \"{}\", {}, \"{}\", {})",
+                        parameter(integer.arg.name),
+                        integer.width,
+                        if integer.big_endian { "big" } else { "little" },
+                        if integer.kind.starts_with('i') {
+                            "True"
+                        } else {
+                            "False"
+                        }
+                    )?;
+                }
+            }
+        }
+    }
+    // The comma makes one seed a tuple of one.
+    write!(f, ",)")?;
+    match recipe.program {
+        RecipeProgram::Executing => Ok(()),
+        RecipeProgram::Address(address) => {
+            write!(f, ", \"under\": \"{}\"", crate::Base58Address(address))
+        }
+        RecipeProgram::Account(name) => write!(f, ", \"under\": (\"account\", \"{name}\")"),
+    }
 }
 
 /// `find_program_address` and `find_account`: the address a program
@@ -598,6 +675,10 @@ const DERIVATION: &[&str] = &[
     "    if \"address\" in flags and not left_out:",
     "        return _hopper_address_bytes(flags[\"address\"])",
     "    if left_out or flags.get(\"program\"):",
+    "        if program_id is None:",
+    "            raise _hopper_builtins.ValueError(",
+    "                \"%s is the program's own address, which takes the program_id\" % name",
+    "            )",
     "        return _hopper_address_bytes(program_id)",
     "    raise _hopper_builtins.KeyError(name)",
     "",
@@ -612,9 +693,16 @@ const DERIVATION: &[&str] = &[
     "    Returns `(address, bump)`, the address as 32 bytes. A seed that",
     "    names an account left out of the call is the program's own address,",
     "    which is what the program reads.",
+    "",
+    "    A row with `under` is derived under that program and not under",
+    "    `program_id`: an address in base58, or `(\"account\", name)` for a",
+    "    program that is an account of the call. An associated token",
+    "    account is one, and the token program is an `address` among its",
+    "    seeds.",
     "    \"\"\"",
     "    flags = _hopper_builtins.dict(builder.ACCOUNT_ORDER)[name]",
-    "    if program_id is None:",
+    "    under = flags.get(\"under\")",
+    "    if under is None and program_id is None:",
     "        raise _hopper_builtins.ValueError(",
     "            \"%s is derived, which takes the program_id\" % name",
     "        )",
@@ -630,13 +718,24 @@ const DERIVATION: &[&str] = &[
     "                    builder, seed[1], accounts, program_id, args, _pending + (name,)",
     "                )",
     "            )",
+    "        elif seed[0] == \"address\":",
+    "            seeds.append(_hopper_address_bytes(seed[1]))",
     "        else:",
     "            if args is None or seed[1] not in args:",
     "                raise _hopper_builtins.ValueError(",
     "                    \"%s is derived from the argument %s\" % (name, seed[1])",
     "                )",
     "            seeds.append(args[seed[1]].to_bytes(seed[2], seed[3], signed=seed[4]))",
-    "    return find_program_address(seeds, program_id)",
+    "    if under is None:",
+    "        return find_program_address(seeds, program_id)",
+    "    if _hopper_builtins.isinstance(under, _hopper_builtins.str):",
+    "        return find_program_address(seeds, under)",
+    "    return find_program_address(",
+    "        seeds,",
+    "        _hopper_seed_account(",
+    "            builder, under[1], accounts, program_id, args, _pending + (name,)",
+    "        ),",
+    "    )",
     "",
 ];
 
@@ -688,6 +787,8 @@ const ACCOUNT_METAS: &[&str] = &[
     "    argument: `args` maps each argument, by the name the builder takes",
     "    it by, to its value. One that may also be left out is derived for",
     "    `True` only, and `True` passes an optional account at its `address`.",
+    "    A row with `under` beside its `seeds` is derived under that program,",
+    "    as an associated token account is, and takes no `program_id`.",
     "    \"\"\"",
     "    metas = []",
     "    for name, flags in _hopper_builtins.getattr(builder, \"ACCOUNT_ORDER\", ()):",
@@ -955,6 +1056,10 @@ fn fmt_instruction(
                 write!(f, "\n# PDA ")?;
                 crate::clientgen::write_seed_plan(f, ix, ae)?;
                 write!(f, " (`account_metas` derives it when it is left out)")?;
+            } else if let Some(recipe) = crate::clientgen::account_recipe(prog, ix, ae) {
+                write!(f, "\n# PDA ")?;
+                crate::clientgen::write_recipe_plan(f, ix, recipe)?;
+                write!(f, " (`account_metas` derives it when it is left out)")?;
             }
         }
         writeln!(f, "\n{build}.ACCOUNT_ORDER = (")?;
@@ -987,8 +1092,12 @@ fn fmt_instruction(
             }
             // The seeds of an address the program derives. `account_metas`
             // derives from them when the caller names no address.
+            // An address recipe gives its own seeds, and the program
+            // they are derived under.
             if crate::clientgen::account_is_derived(ix, ae) {
                 write_row_seeds(f, ix, ae)?;
+            } else if let Some(recipe) = crate::clientgen::account_recipe(prog, ix, ae) {
+                write_recipe_seeds(f, ix, recipe)?;
             }
             // A choice the caller names: each variant, and whether it
             // signs.
@@ -1344,6 +1453,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         }
     }
 
@@ -1410,6 +1520,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         }
     }
 
@@ -1721,7 +1832,7 @@ mod tests {
         // A seed that names an account left out is the program's address.
         assert!(
             out.contains(
-                "    if left_out or flags.get(\"program\"):\n        return _hopper_address_bytes(program_id)\n"
+                "    if left_out or flags.get(\"program\"):\n        if program_id is None:\n            raise _hopper_builtins.ValueError(\n                \"%s is the program's own address, which takes the program_id\" % name\n            )\n        return _hopper_address_bytes(program_id)\n"
             ),
             "{out}"
         );
@@ -1738,6 +1849,71 @@ mod tests {
             let helpers = &out[out.find("_HOPPER_P = ").expect("the helpers")..];
             assert!(!helpers.contains(bare), "{bare}\n{out}");
         }
+    }
+
+    /// An address recipe places what a row cannot, and the row says how:
+    /// its seeds, an address among them in base58, and `under` for the
+    /// program they are derived under. `find_account` reads all three.
+    #[test]
+    fn a_recipe_address_is_a_row_with_the_program_it_is_under() {
+        use crate::clientgen::{
+            PRESS_GUILD, PRESS_INSTRUCTIONS, PRESS_RECIPES, PRESS_TOKENS, PRESS_TOKEN_ACCOUNTS,
+        };
+        let mut m = sample_manifest();
+        m.instructions = &PRESS_INSTRUCTIONS;
+        m.contexts = &[];
+        m.address_recipes = &PRESS_RECIPES;
+        let out = PyClientGen(&m).to_string();
+        let tokens = crate::Base58Address(PRESS_TOKENS);
+        let token_accounts = crate::Base58Address(PRESS_TOKEN_ACCOUNTS);
+        let guild = crate::Base58Address(PRESS_GUILD);
+        for row in [
+            "    (\"tally\", {\"writable\": True, \"signer\": False, \"layout\": \"\", \"seeds\": ((\"bytes\", b\"tally\"), (\"account\", \"basket\"),)}),\n".to_string(),
+            format!("    (\"basket\", {{\"writable\": True, \"signer\": False, \"layout\": \"\", \"seeds\": ((\"account\", \"grower\"), (\"address\", \"{tokens}\"), (\"account\", \"fruit\"),), \"under\": \"{token_accounts}\"}}),\n"),
+            "    (\"cask\", {\"writable\": True, \"signer\": False, \"layout\": \"\", \"seeds\": ((\"bytes\", b\"cask\"), (\"account\", \"grower\"), (\"arg\", \"batch\", 2, \"big\", False),), \"under\": (\"account\", \"cellar\")}),\n".to_string(),
+            format!("    (\"vat\", {{\"writable\": True, \"signer\": False, \"layout\": \"\", \"seeds\": ((\"account\", \"press_house\"), (\"address\", \"{tokens}\"), (\"account\", \"fruit\"),), \"under\": \"{token_accounts}\"}}),\n"),
+            format!("    (\"ledger\", {{\"writable\": True, \"signer\": False, \"layout\": \"\", \"seeds\": ((\"bytes\", b\"ledger\"), (\"address\", \"{guild}\"),)}}),\n"),
+            // The plan in words, above the rows.
+            format!("# PDA basket: account grower, address {tokens}, account fruit, under {token_accounts} (`account_metas` derives it when it is left out)\n"),
+            "# PDA cask: literal \"cask\", account grower, arg batch as u16 big-endian, under account cellar (`account_metas` derives it when it is left out)\n".to_string(),
+        ] {
+            assert!(out.contains(&row), "{row}\n{out}");
+        }
+        // The program a row is under, and a seed that is an address.
+        for line in [
+            "    under = flags.get(\"under\")\n    if under is None and program_id is None:\n",
+            "        elif seed[0] == \"address\":\n            seeds.append(_hopper_address_bytes(seed[1]))\n",
+            "    if under is None:\n        return find_program_address(seeds, program_id)\n    if _hopper_builtins.isinstance(under, _hopper_builtins.str):\n        return find_program_address(seeds, under)\n    return find_program_address(\n        seeds,\n        _hopper_seed_account(\n            builder, under[1], accounts, program_id, args, _pending + (name,)\n        ),\n    )\n",
+        ] {
+            assert!(out.contains(line), "{line}\n{out}");
+        }
+
+        // Bytes Python does not take between quotes go in hexadecimal.
+        static ODD: [RecipeSeed<'static>; 2] = [
+            RecipeSeed::Bytes(&[0, 0xff, b'"']),
+            RecipeSeed::Bytes(b"it's {7}"),
+        ];
+        let mut recipes = PRESS_RECIPES;
+        recipes[3].seeds = &ODD;
+        m.address_recipes = alloc::boxed::Box::leak(alloc::boxed::Box::new(recipes));
+        let odd = PyClientGen(&m).to_string();
+        assert!(
+            odd.contains(
+                "\"seeds\": ((\"bytes\", _hopper_builtins.bytes.fromhex(\"00ff22\")), (\"bytes\", b\"it's {7}\"),)}),\n"
+            ),
+            "{odd}"
+        );
+
+        // With no recipe the four rows place nothing.
+        m.address_recipes = &[];
+        let bare = PyClientGen(&m).to_string();
+        assert!(
+            bare.contains(
+                "    (\"basket\", {\"writable\": True, \"signer\": False, \"layout\": \"\"}),\n"
+            ),
+            "{bare}"
+        );
+        assert!(!bare.contains("\"under\": "), "{bare}");
     }
 
     /// A seed can name an account that may be left out and that the
@@ -1763,7 +1939,7 @@ mod tests {
         // the module knows unless it is left out, then the program.
         assert!(
             out.contains(
-                "    left_out = flags.get(\"optional\") and passed is None\n    if \"seeds\" in flags and not left_out:\n        return find_account(builder, name, accounts, program_id, args, pending)[0]\n    if \"address\" in flags and not left_out:\n        return _hopper_address_bytes(flags[\"address\"])\n    if left_out or flags.get(\"program\"):\n        return _hopper_address_bytes(program_id)\n"
+                "    left_out = flags.get(\"optional\") and passed is None\n    if \"seeds\" in flags and not left_out:\n        return find_account(builder, name, accounts, program_id, args, pending)[0]\n    if \"address\" in flags and not left_out:\n        return _hopper_address_bytes(flags[\"address\"])\n    if left_out or flags.get(\"program\"):\n        if program_id is None:\n            raise _hopper_builtins.ValueError(\n                \"%s is the program's own address, which takes the program_id\" % name\n            )\n        return _hopper_address_bytes(program_id)\n"
             ),
             "{out}"
         );

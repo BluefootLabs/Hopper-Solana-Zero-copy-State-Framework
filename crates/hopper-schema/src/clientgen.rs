@@ -26,6 +26,7 @@ use core::fmt;
 
 extern crate alloc;
 
+use crate::placement::{AddressRecipe, RecipeProgram, RecipeSeed};
 use crate::roll::{self, Owner, Roll, Spelled};
 use crate::{
     ArgDescriptor, ArgEncoding, EventDescriptor, InstructionDescriptor, LayoutManifest,
@@ -565,6 +566,134 @@ pub(crate) static OPTIONAL_CONTEXTS: [crate::accounts::ContextDescriptor; 1] = {
         lamport_accounts: &[],
     }]
 };
+
+/// One instruction whose accounts the manifest's address recipes find,
+/// for every generator's tests: [`PRESS_RECIPES`] has the recipes. A
+/// grower brings a batch of fruit to the cider press.
+///
+/// The `basket` is the grower's token account for the fruit and the `vat`
+/// is the press house's, both under the token account program. The
+/// `cask` is kept by the cellar, a program passed as an account, under
+/// the grower and the batch. The `ledger` is the press's own, with the
+/// guild's address among its seeds, which its row cannot say. The `tally`
+/// is derived from its row, seeded by the basket and declared before it.
+/// The `press_house` is derived from its row and declared after the vat
+/// it seeds.
+#[cfg(test)]
+pub(crate) static PRESS_INSTRUCTIONS: [InstructionDescriptor; 1] = {
+    const fn account(
+        name: &'static str,
+        signer: bool,
+        writable: bool,
+        seeds: &'static [&'static str],
+    ) -> crate::AccountEntry {
+        crate::AccountEntry {
+            name,
+            writable,
+            signer,
+            layout_ref: "",
+            seeds,
+            address: None,
+            variants: &[],
+        }
+    }
+    static ARGS: [ArgDescriptor; 1] = [ArgDescriptor {
+        name: "batch",
+        canonical_type: "u16",
+        size: 2,
+        encoding: ArgEncoding::Fixed,
+        kind: crate::ArgKind::Scalar(crate::Scalar::U16),
+    }];
+    static PRESS: [crate::AccountEntry; 9] = [
+        account("grower", true, false, &[]),
+        account("fruit", false, false, &[]),
+        account("tally", false, true, &["b\"tally\"", "basket"]),
+        account("basket", false, true, &[]),
+        account("cellar", false, false, &[]),
+        account("cask", false, true, &[]),
+        account("vat", false, true, &[]),
+        account("press_house", false, false, &["b\"house\""]),
+        account("ledger", false, true, &["b\"ledger\"", "GUILD.as_ref()"]),
+    ];
+    [InstructionDescriptor {
+        returns: None,
+        name: "press",
+        tag: 6,
+        discriminator: &[6],
+        args: &ARGS,
+        accounts: &PRESS,
+        remaining_accounts: None,
+        capabilities: &[],
+        policy_pack: "",
+        receipt_expected: false,
+        strict_writes: false,
+        write_ranges: &[],
+        parametric_write_ranges: &[],
+        mutation_complete: false,
+        lamport_accounts: &[],
+        cu_estimate: 0,
+    }]
+};
+
+/// The token account program [`PRESS_RECIPES`] derive under.
+#[cfg(test)]
+pub(crate) const PRESS_TOKEN_ACCOUNTS: [u8; 32] = [0xA7; 32];
+/// The token program that is a seed of a token account.
+#[cfg(test)]
+pub(crate) const PRESS_TOKENS: [u8; 32] = [0x70; 32];
+/// The guild whose address is a seed of the press's ledger.
+#[cfg(test)]
+pub(crate) const PRESS_GUILD: [u8; 32] = [0x47; 32];
+
+/// The address recipes of [`PRESS_INSTRUCTIONS`]: the basket, the cask,
+/// the vat and the ledger.
+#[cfg(test)]
+pub(crate) static PRESS_RECIPES: [AddressRecipe<'static>; 4] = [
+    AddressRecipe {
+        instruction: "press",
+        account: "basket",
+        program: RecipeProgram::Address(PRESS_TOKEN_ACCOUNTS),
+        seeds: &[
+            RecipeSeed::Account("grower"),
+            RecipeSeed::Address(PRESS_TOKENS),
+            RecipeSeed::Account("fruit"),
+        ],
+    },
+    AddressRecipe {
+        instruction: "press",
+        account: "cask",
+        program: RecipeProgram::Account("cellar"),
+        seeds: &[
+            RecipeSeed::Bytes(b"cask"),
+            RecipeSeed::Account("grower"),
+            RecipeSeed::Integer {
+                argument: 0,
+                bits: 16,
+                signed: false,
+                big_endian: true,
+            },
+        ],
+    },
+    AddressRecipe {
+        instruction: "press",
+        account: "vat",
+        program: RecipeProgram::Address(PRESS_TOKEN_ACCOUNTS),
+        seeds: &[
+            RecipeSeed::Account("press_house"),
+            RecipeSeed::Address(PRESS_TOKENS),
+            RecipeSeed::Account("fruit"),
+        ],
+    },
+    AddressRecipe {
+        instruction: "press",
+        account: "ledger",
+        program: RecipeProgram::Executing,
+        seeds: &[
+            RecipeSeed::Bytes(b"ledger"),
+            RecipeSeed::Address(PRESS_GUILD),
+        ],
+    },
+];
 
 /// One instruction whose seeds name accounts that may be left out and
 /// that the builder places, for every generator's tests, with its
@@ -1555,14 +1684,282 @@ pub(crate) fn account_fixed(
 }
 
 /// Whether a generated builder places `acc` itself: from its seeds
-/// ([`account_is_derived`]) or at an address it writes without asking
+/// ([`account_is_derived`]), from an address recipe of the manifest
+/// ([`account_recipe`]) or at an address it writes without asking
 /// ([`account_fixed`]). The caller is asked for every other account.
+///
+/// The Rust and Kotlin builders ask this. The Python module writes the
+/// same three into its rows.
 pub(crate) fn account_is_placed(
     prog: &ProgramManifest,
     ix: &InstructionDescriptor,
     acc: &crate::AccountEntry,
 ) -> bool {
-    account_is_derived(ix, acc) || account_fixed(prog, ix, acc).is_some()
+    account_is_derived(ix, acc)
+        || account_fixed(prog, ix, acc).is_some()
+        || account_recipe(prog, ix, acc).is_some()
+}
+
+/// Whether exactly one account of `ix` is named `name`.
+fn named_once(ix: &InstructionDescriptor, name: &str) -> bool {
+    ix.accounts
+        .iter()
+        .filter(|account| account.name == name)
+        .count()
+        == 1
+}
+
+/// The integer argument behind a recipe's seed, when a client can encode
+/// it: the argument at that place is an integer, as wide as the seed says
+/// and signed as it says.
+pub(crate) fn recipe_integer<'a>(
+    ix: &'a InstructionDescriptor,
+    seed: &RecipeSeed<'_>,
+) -> Option<IntegerSeed<'a>> {
+    let RecipeSeed::Integer {
+        argument,
+        bits,
+        signed,
+        big_endian,
+    } = *seed
+    else {
+        return None;
+    };
+    let arg = ix.args.get(argument)?;
+    let scalar = arg.scalar().filter(|scalar| scalar.is_integer())?;
+    let kind = scalar.name();
+    let width = usize::from(scalar.size());
+    (width * 8 == usize::from(bits) && kind.starts_with('i') == signed).then_some(IntegerSeed {
+        arg,
+        kind,
+        width,
+        big_endian,
+    })
+}
+
+/// The address recipe of the manifest for `acc`, when it is one a builder
+/// can follow.
+///
+/// The row comes first: an account the row derives
+/// ([`account_is_derived`]) or fixes ([`account_fixed`]) has no recipe
+/// here. Neither has one that may be left out, one the caller names a
+/// variant for, or one that shares its name or its recipe with another.
+///
+/// The recipe has at most fifteen seeds of at most 32 bytes. Each account
+/// it names, as a seed or as the program, is one account of the
+/// instruction that is always passed: a seed that may be the program's
+/// own address in place of the account is no seed of an address outside
+/// the program. Each argument it names is an integer of the width and
+/// sign the seed says ([`recipe_integer`]).
+fn recipe_that_holds<'p>(
+    prog: &'p ProgramManifest,
+    ix: &InstructionDescriptor,
+    acc: &crate::AccountEntry,
+) -> Option<&'p AddressRecipe<'static>> {
+    if prog.address_recipes.is_empty()
+        || account_is_derived(ix, acc)
+        || account_fixed(prog, ix, acc).is_some()
+        || account_is_optional(prog, ix, acc)
+        || !account_asked_variants(prog, ix, acc).is_empty()
+        || !named_once(ix, acc.name)
+    {
+        return None;
+    }
+    let mut recipes = prog
+        .address_recipes
+        .iter()
+        .filter(|recipe| recipe.instruction == ix.name && recipe.account == acc.name);
+    let recipe = recipes.next()?;
+    if recipes.next().is_some() {
+        return None;
+    }
+    let passed = |name: &str| {
+        named_once(ix, name)
+            && !ix
+                .accounts
+                .iter()
+                .any(|account| account.name == name && account_is_optional(prog, ix, account))
+    };
+    let program = match recipe.program {
+        RecipeProgram::Executing | RecipeProgram::Address(_) => true,
+        RecipeProgram::Account(name) => passed(name),
+    };
+    let seeds = recipe.seeds.len() <= 15
+        && recipe.seeds.iter().all(|seed| match seed {
+            RecipeSeed::Bytes(bytes) => bytes.len() <= 32,
+            RecipeSeed::Address(_) => true,
+            RecipeSeed::Account(name) => passed(name),
+            RecipeSeed::Integer { .. } => recipe_integer(ix, seed).is_some(),
+        });
+    (program && seeds).then_some(recipe)
+}
+
+/// The accounts whose addresses a builder reads to find `acc`: the ones
+/// `recipe` names, as the program or as a seed, or the ones the row's
+/// seeds name when the row derives the account. None for an account the
+/// caller passes.
+fn accounts_read(
+    ix: &InstructionDescriptor,
+    acc: &crate::AccountEntry,
+    recipe: Option<&AddressRecipe<'static>>,
+) -> alloc::vec::Vec<&'static str> {
+    match recipe {
+        Some(recipe) => {
+            let program = match recipe.program {
+                RecipeProgram::Account(name) => Some(name),
+                RecipeProgram::Executing | RecipeProgram::Address(_) => None,
+            };
+            program
+                .into_iter()
+                .chain(recipe.seeds.iter().filter_map(|seed| match *seed {
+                    RecipeSeed::Account(name) => Some(name),
+                    _ => None,
+                }))
+                .collect()
+        }
+        None if account_is_derived(ix, acc) => acc
+            .seeds
+            .iter()
+            .filter_map(|seed| match crate::classify_seed(seed) {
+                crate::SeedPart::Account(name) => Some(name),
+                _ => None,
+            })
+            .collect(),
+        None => alloc::vec::Vec::new(),
+    }
+}
+
+/// Whether `recipe`, the one that holds for `acc`, leads back to `acc`:
+/// it names `acc`, or names an account a builder would find from an
+/// address that does, through a row's seeds or through another recipe.
+///
+/// Such an address is a seed of its own and no builder can find it. The
+/// rows are settled before any recipe is read
+/// ([`account_is_derived`]), so the recipe is what gives way: its
+/// account stays with the caller, and a row that names that account
+/// derives from the key the caller passes.
+fn recipe_leads_back(
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+    acc: &crate::AccountEntry,
+    recipe: &AddressRecipe<'static>,
+) -> bool {
+    fn walk(
+        prog: &ProgramManifest,
+        ix: &InstructionDescriptor,
+        read: &[&str],
+        target: &str,
+        seen: &mut [u64; 4],
+    ) -> bool {
+        for name in read {
+            if *name == target {
+                return true;
+            }
+            let Some((at, next)) = ix
+                .accounts
+                .iter()
+                .enumerate()
+                .find(|(_, account)| account.name == *name)
+            else {
+                continue;
+            };
+            // More accounts than an instruction can take. Nothing is
+            // claimed for those.
+            let Some(word) = seen.get_mut(at / 64) else {
+                return true;
+            };
+            let bit = 1u64 << (at % 64);
+            if *word & bit != 0 {
+                continue;
+            }
+            *word |= bit;
+            let further = accounts_read(ix, next, recipe_that_holds(prog, ix, next));
+            if walk(prog, ix, &further, target, seen) {
+                return true;
+            }
+        }
+        false
+    }
+    walk(
+        prog,
+        ix,
+        &accounts_read(ix, acc, Some(recipe)),
+        acc.name,
+        &mut [0; 4],
+    )
+}
+
+/// The address recipe of the manifest that finds `acc`, an account of
+/// `ix` its row does not place: an associated token account, an address
+/// derived under another program, one with an address among its seeds
+/// ([`crate::placement::AddressRecipe`]).
+///
+/// A recipe is read when it holds ([`recipe_that_holds`]) and does not
+/// lead back to its own account ([`recipe_leads_back`]). Any other
+/// leaves the account with the caller, so a builder never writes an
+/// address the program would refuse.
+///
+/// The Rust and Kotlin builders derive these, the Python module does in
+/// `account_metas`, and the Codama IDL hands them over as defaults. The
+/// TypeScript clients read the document's recipes above their builders.
+/// The Go and C clients ask for the account.
+pub(crate) fn account_recipe<'p>(
+    prog: &'p ProgramManifest,
+    ix: &InstructionDescriptor,
+    acc: &crate::AccountEntry,
+) -> Option<&'p AddressRecipe<'static>> {
+    let recipe = recipe_that_holds(prog, ix, acc)?;
+    (!recipe_leads_back(prog, ix, acc, recipe)).then_some(recipe)
+}
+
+/// The accounts of `ix` a builder finds, by index, in an order it can
+/// find them in: the ones their rows derive ([`account_is_derived`]) and
+/// the ones a recipe finds ([`account_recipe`]), each after every found
+/// account it reads.
+///
+/// With no recipe in the manifest this is
+/// [`derive_order`]`(ix, account_is_derived)`. Where the seeds leave a
+/// choice the row's order is kept.
+pub(crate) fn find_order(
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+) -> alloc::vec::Vec<usize> {
+    // What each found account reads, and `None` for one that is passed.
+    let read: alloc::vec::Vec<Option<alloc::vec::Vec<&str>>> = ix
+        .accounts
+        .iter()
+        .map(|acc| {
+            let recipe = account_recipe(prog, ix, acc);
+            (recipe.is_some() || account_is_derived(ix, acc))
+                .then(|| accounts_read(ix, acc, recipe))
+        })
+        .collect();
+    let mut placed = alloc::vec![false; read.len()];
+    let mut order = alloc::vec::Vec::with_capacity(read.len());
+    loop {
+        let next = read.iter().zip(&placed).position(|(names, done)| {
+            !*done
+                && names.as_ref().is_some_and(|names| {
+                    names.iter().all(|name| {
+                        ix.accounts.iter().zip(read.iter().zip(&placed)).all(
+                            |(other, (found, done))| {
+                                other.name != *name || found.is_none() || *done
+                            },
+                        )
+                    })
+                })
+        });
+        match next {
+            Some(at) => {
+                if let Some(done) = placed.get_mut(at) {
+                    *done = true;
+                }
+                order.push(at);
+            }
+            None => break,
+        }
+    }
+    order
 }
 
 /// The variants a builder asks its caller to choose between for `acc`:
@@ -1726,6 +2123,72 @@ pub(crate) fn write_seed_plan(
         }
     }
     Ok(())
+}
+
+/// The bytes of a recipe's seed as text, when they are text every
+/// language spells the same way between quotes: letters, digits and
+/// `_-.:/ `, and at least one of them. A builder writes such a seed as a
+/// string, the way a row's literal reads, and any other seed byte by
+/// byte.
+pub(crate) fn plain_seed_text(bytes: &[u8]) -> Option<&str> {
+    let plain = !bytes.is_empty()
+        && bytes
+            .iter()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"_-.:/ ".contains(byte));
+    if plain {
+        core::str::from_utf8(bytes).ok()
+    } else {
+        None
+    }
+}
+
+/// The same summary for an account an address recipe finds
+/// ([`account_recipe`]): its seeds, then the program they are derived
+/// under when that is not the program itself, e.g. `vault: account owner,
+/// address TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA, account mint, under
+/// ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL`.
+pub(crate) fn write_recipe_plan(
+    f: &mut fmt::Formatter<'_>,
+    ix: &InstructionDescriptor,
+    recipe: &AddressRecipe<'_>,
+) -> fmt::Result {
+    write!(f, "{}:", recipe.account)?;
+    for (i, seed) in recipe.seeds.iter().enumerate() {
+        write!(f, "{}", if i == 0 { " " } else { ", " })?;
+        match seed {
+            RecipeSeed::Bytes(bytes) => match plain_seed_text(bytes) {
+                Some(text) => write!(f, "literal \"{}\"", text)?,
+                None => {
+                    write!(f, "bytes 0x")?;
+                    for byte in *bytes {
+                        write!(f, "{byte:02x}")?;
+                    }
+                }
+            },
+            RecipeSeed::Address(address) => {
+                write!(f, "address {}", crate::Base58Address(*address))?;
+            }
+            RecipeSeed::Account(name) => write!(f, "account {}", name)?,
+            RecipeSeed::Integer { argument, .. } => match recipe_integer(ix, seed) {
+                Some(integer) => write!(
+                    f,
+                    "arg {} as {} {}-endian",
+                    integer.arg.name,
+                    integer.kind,
+                    if integer.big_endian { "big" } else { "little" }
+                )?,
+                None => write!(f, "arg {}", argument)?,
+            },
+        }
+    }
+    let join = if recipe.seeds.is_empty() { " " } else { ", " };
+    match recipe.program {
+        RecipeProgram::Executing => Ok(()),
+        RecipeProgram::Address(address) => {
+            write!(f, "{join}under {}", crate::Base58Address(address))
+        }
+        RecipeProgram::Account(name) => write!(f, "{join}under account {}", name),
+    }
 }
 
 fn write_camel(f: &mut fmt::Formatter<'_>, name: &str) -> fmt::Result {
@@ -5025,81 +5488,144 @@ impl fmt::Display for KtInstructionsNamed<'_> {
                 writeln!(f)?;
             }
 
-            // Resolve program-derived addresses from their on-chain seeds.
-            if ix.accounts.iter().any(|acc| account_is_derived(ix, acc)) {
+            // Resolve program-derived addresses from their on-chain seeds,
+            // and the ones an address recipe finds from its own.
+            let found = find_order(prog, ix);
+            if !found.is_empty() {
                 writeln!(
                     f,
                     "    // Program-derived addresses, resolved from on-chain seeds."
                 )?;
+                // What a seed that names an account reads: the builder's
+                // own value for one it places, the caller's key for any
+                // other.
+                let write_account = |f: &mut fmt::Formatter<'_>, name: &str| -> fmt::Result {
+                    let refs_pda = ix
+                        .accounts
+                        .iter()
+                        .position(|a| a.name == name && account_is_placed(prog, ix, a));
+                    // An account that is left out is the program's
+                    // address on the wire, and that is the seed the
+                    // program reads.
+                    let left_out = ix
+                        .accounts
+                        .iter()
+                        .any(|a| a.name == name && account_is_optional(prog, ix, a));
+                    match refs_pda {
+                        // One the builder places is still the program's
+                        // when the caller's flag leaves it out.
+                        Some(at) if left_out => {
+                            write!(f, "if (accounts.")?;
+                            write_kt_member(f, name)?;
+                            write!(f, ") {} else programId", placed[at])
+                        }
+                        Some(at) => write!(f, "{}", placed[at]),
+                        None if left_out => {
+                            write!(f, "(accounts.")?;
+                            write_kt_member(f, name)?;
+                            write!(f, " ?: programId)")
+                        }
+                        None => {
+                            write!(f, "accounts.")?;
+                            write_kt_member(f, name)
+                        }
+                    }
+                };
+                let write_bytes = |f: &mut fmt::Formatter<'_>,
+                                   bytes: &mut dyn Iterator<Item = u8>|
+                 -> fmt::Result {
+                    write!(f, "PublicKey(byteArrayOf(")?;
+                    for (n, byte) in bytes.enumerate() {
+                        if n > 0 {
+                            write!(f, ", ")?;
+                        }
+                        write!(f, "0x{:02x}.toByte()", byte)?;
+                    }
+                    write!(f, "))")
+                };
                 // Each after the ones that seed it, wherever the
                 // context declares them.
-                for at in derive_order(ix, account_is_derived) {
+                for at in found {
                     let (acc, local) = (&ix.accounts[at], &placed[at]);
+                    let recipe = account_recipe(prog, ix, acc);
                     writeln!(f, "    val {local} = PublicKey.findProgramAddress(")?;
                     writeln!(f, "        listOf(")?;
-                    for (i, seed) in acc.seeds.iter().enumerate() {
-                        let comma = if i + 1 < acc.seeds.len() { "," } else { "" };
-                        write!(f, "            ")?;
-                        match crate::classify_seed(seed) {
-                            crate::SeedPart::Literal(text) => {
-                                write!(f, "PublicKey(")?;
-                                write_kt_string(f, text)?;
-                                write!(f, ".toByteArray(Charsets.UTF_8))")?;
-                            }
-                            crate::SeedPart::Bytes(digits) => {
-                                write!(f, "PublicKey(byteArrayOf(")?;
-                                for (n, byte) in crate::seed_hex_bytes(digits).enumerate() {
-                                    if n > 0 {
-                                        write!(f, ", ")?;
+                    match recipe {
+                        None => {
+                            for (i, seed) in acc.seeds.iter().enumerate() {
+                                let comma = if i + 1 < acc.seeds.len() { "," } else { "" };
+                                write!(f, "            ")?;
+                                match crate::classify_seed(seed) {
+                                    crate::SeedPart::Literal(text) => {
+                                        write!(f, "PublicKey(")?;
+                                        write_kt_string(f, text)?;
+                                        write!(f, ".toByteArray(Charsets.UTF_8))")?;
                                     }
-                                    write!(f, "0x{:02x}.toByte()", byte)?;
+                                    crate::SeedPart::Bytes(digits) => {
+                                        write_bytes(f, &mut crate::seed_hex_bytes(digits))?;
+                                    }
+                                    crate::SeedPart::Account(name) => write_account(f, name)?,
+                                    crate::SeedPart::Arg(_) => {
+                                        if let Some(integer) = integer_seed(ix, seed) {
+                                            write_kt_integer_seed(f, &integer)?;
+                                        }
+                                    }
+                                    crate::SeedPart::Unknown(_) => {}
                                 }
-                                write!(f, "))")?;
+                                writeln!(f, "{}", comma)?;
                             }
-                            crate::SeedPart::Account(name) => {
-                                let refs_pda = ix
-                                    .accounts
-                                    .iter()
-                                    .position(|a| a.name == name && account_is_placed(prog, ix, a));
-                                // An account that is left out is the
-                                // program's address on the wire, and that
-                                // is the seed the program reads.
-                                let left_out = ix
-                                    .accounts
-                                    .iter()
-                                    .any(|a| a.name == name && account_is_optional(prog, ix, a));
-                                match refs_pda {
-                                    // One the builder places is still
-                                    // the program's when the caller's
-                                    // flag leaves it out.
-                                    Some(at) if left_out => {
-                                        write!(f, "if (accounts.")?;
-                                        write_kt_member(f, name)?;
-                                        write!(f, ") {} else programId", placed[at])?;
-                                    }
-                                    Some(at) => write!(f, "{}", placed[at])?,
-                                    None if left_out => {
-                                        write!(f, "(accounts.")?;
-                                        write_kt_member(f, name)?;
-                                        write!(f, " ?: programId)")?;
-                                    }
-                                    None => {
-                                        write!(f, "accounts.")?;
-                                        write_kt_member(f, name)?;
-                                    }
-                                }
-                            }
-                            crate::SeedPart::Arg(_) => {
-                                if let Some(integer) = integer_seed(ix, seed) {
-                                    write_kt_integer_seed(f, &integer)?;
-                                }
-                            }
-                            crate::SeedPart::Unknown(_) => {}
                         }
-                        writeln!(f, "{}", comma)?;
+                        // The seeds a recipe gives, under the program it
+                        // names.
+                        Some(recipe) => {
+                            for (i, seed) in recipe.seeds.iter().enumerate() {
+                                let comma = if i + 1 < recipe.seeds.len() { "," } else { "" };
+                                write!(f, "            ")?;
+                                match seed {
+                                    RecipeSeed::Bytes(bytes) => match plain_seed_text(bytes) {
+                                        Some(text) => {
+                                            write!(f, "PublicKey(")?;
+                                            write_kt_string(f, text)?;
+                                            write!(f, ".toByteArray(Charsets.UTF_8))")?;
+                                        }
+                                        None => write_bytes(f, &mut bytes.iter().copied())?,
+                                    },
+                                    RecipeSeed::Address(address) => {
+                                        write!(
+                                            f,
+                                            "PublicKey(\"{}\")",
+                                            crate::Base58Address(*address)
+                                        )?;
+                                    }
+                                    RecipeSeed::Account(name) => write_account(f, name)?,
+                                    RecipeSeed::Integer { .. } => {
+                                        if let Some(integer) = recipe_integer(ix, seed) {
+                                            write_kt_integer_seed(f, &integer)?;
+                                        }
+                                    }
+                                }
+                                writeln!(f, "{}", comma)?;
+                            }
+                        }
                     }
                     writeln!(f, "        ),")?;
-                    writeln!(f, "        programId,")?;
+                    match recipe.map(|recipe| recipe.program) {
+                        None | Some(RecipeProgram::Executing) => {
+                            writeln!(f, "        programId,")?;
+                        }
+                        Some(RecipeProgram::Address(address)) => {
+                            writeln!(
+                                f,
+                                "        PublicKey(\"{}\"),",
+                                crate::Base58Address(address)
+                            )?;
+                        }
+                        Some(RecipeProgram::Account(name)) => {
+                            write!(f, "        ")?;
+                            write_account(f, name)?;
+                            writeln!(f, ",")?;
+                        }
+                    }
                     writeln!(f, "    ).publicKey")?;
                 }
                 writeln!(f)?;
@@ -5658,6 +6184,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         }
     }
 
@@ -5705,6 +6232,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         }
     }
 
@@ -6288,6 +6816,298 @@ mod tests {
         let mut manifest = test_manifest();
         manifest.instructions = alloc::boxed::Box::leak(instructions.into_boxed_slice());
         manifest
+    }
+
+    /// The cider press with its recipes.
+    fn press() -> ProgramManifest {
+        let mut manifest = test_manifest();
+        manifest.instructions = &PRESS_INSTRUCTIONS;
+        manifest.contexts = &[];
+        manifest.address_recipes = &PRESS_RECIPES;
+        manifest
+    }
+
+    /// The press with `change` made to its recipes.
+    fn press_with(
+        change: impl FnOnce(&mut alloc::vec::Vec<AddressRecipe<'static>>),
+    ) -> ProgramManifest {
+        let mut recipes = PRESS_RECIPES.to_vec();
+        change(&mut recipes);
+        let mut manifest = press();
+        manifest.address_recipes = alloc::boxed::Box::leak(recipes.into_boxed_slice());
+        manifest
+    }
+
+    /// The press with a context that lets `absent` be left out.
+    fn press_without(absent: &'static str) -> ProgramManifest {
+        let rows: alloc::vec::Vec<crate::accounts::ContextAccountDescriptor> = PRESS_INSTRUCTIONS
+            [0]
+        .accounts
+        .iter()
+        .map(|account| crate::accounts::ContextAccountDescriptor {
+            name: account.name,
+            kind: "UncheckedAccount",
+            writable: account.writable,
+            signer: account.signer,
+            layout_ref: "",
+            policy_ref: "",
+            seeds: account.seeds,
+            optional: account.name == absent,
+            lifecycle: crate::accounts::AccountLifecycle::Existing,
+            payer: "",
+            init_space: 0,
+            has_one: &[],
+            expected_address: "",
+            expected_owner: "",
+            variants: &[],
+        })
+        .collect();
+        let context = crate::accounts::ContextDescriptor {
+            name: "Press",
+            instructions: &["press"],
+            accounts: alloc::boxed::Box::leak(rows.into_boxed_slice()),
+            policies: &[],
+            receipts_expected: false,
+            mutation_classes: &[],
+            strict_writes: false,
+            write_ranges: &[],
+            parametric_write_ranges: &[],
+            mutation_complete: false,
+            lamport_accounts: &[],
+        };
+        let mut manifest = press();
+        manifest.contexts = alloc::boxed::Box::leak(alloc::boxed::Box::new([context]));
+        manifest
+    }
+
+    /// The accounts of the press a recipe finds.
+    fn found_by_recipe(manifest: &ProgramManifest) -> alloc::vec::Vec<&'static str> {
+        let ix = &manifest.instructions[0];
+        ix.accounts
+            .iter()
+            .filter(|account| account_recipe(manifest, ix, account).is_some())
+            .map(|account| account.name)
+            .collect()
+    }
+
+    /// A recipe places the account its row leaves to the caller: a token
+    /// account, an address under a program passed as an account, one
+    /// with an address among its seeds. A builder writes each after the
+    /// accounts it reads, a row's and a recipe's alike.
+    #[test]
+    fn a_recipe_finds_the_account_its_row_does_not_place() {
+        let manifest = press();
+        let ix = &manifest.instructions[0];
+        assert_eq!(
+            found_by_recipe(&manifest),
+            ["basket", "cask", "vat", "ledger"]
+        );
+        let placed = |manifest: &ProgramManifest| -> alloc::vec::Vec<&'static str> {
+            ix.accounts
+                .iter()
+                .filter(|account| account_is_placed(manifest, ix, account))
+                .map(|account| account.name)
+                .collect()
+        };
+        assert_eq!(
+            placed(&manifest),
+            ["tally", "basket", "cask", "vat", "press_house", "ledger"]
+        );
+        // The basket before the tally it seeds, the press house before
+        // the vat it seeds, and the rest as the row has them.
+        assert_eq!(find_order(&manifest, ix), [3, 2, 5, 7, 6, 8]);
+
+        // With no recipe the rows are all there is, in the order they
+        // always had.
+        let mut bare = manifest;
+        bare.address_recipes = &[];
+        assert!(found_by_recipe(&bare).is_empty());
+        assert_eq!(placed(&bare), ["tally", "press_house"]);
+        assert_eq!(find_order(&bare, ix), derive_order(ix, account_is_derived));
+        assert_eq!(find_order(&bare, ix), [2, 7]);
+    }
+
+    /// The Kotlin builder derives a recipe's address under the program
+    /// the recipe names: a token account under the token account
+    /// program, the cask under the cellar the caller passes.
+    #[test]
+    fn kt_derives_a_recipe_address_under_the_program_it_names() {
+        let manifest = press();
+        let out = KtClientGen(&manifest).to_string();
+        let tokens = crate::Base58Address(PRESS_TOKENS);
+        let token_accounts = crate::Base58Address(PRESS_TOKEN_ACCOUNTS);
+        let guild = crate::Base58Address(PRESS_GUILD);
+        assert!(
+            out.contains(
+                "data class PressAccounts(\n    val grower: PublicKey,\n    val fruit: PublicKey,\n    val cellar: PublicKey,\n)\n"
+            ),
+            "{out}"
+        );
+        let basket = alloc::format!(
+            "    val basket = PublicKey.findProgramAddress(\n        listOf(\n            accounts.grower,\n            PublicKey(\"{tokens}\"),\n            accounts.fruit\n        ),\n        PublicKey(\"{token_accounts}\"),\n    ).publicKey\n"
+        );
+        let tally = "    val tally = PublicKey.findProgramAddress(\n        listOf(\n            PublicKey(\"tally\".toByteArray(Charsets.UTF_8)),\n            basket\n        ),\n        programId,\n    ).publicKey\n";
+        let cask = "    val cask = PublicKey.findProgramAddress(\n        listOf(\n            PublicKey(\"cask\".toByteArray(Charsets.UTF_8)),\n            accounts.grower,\n            PublicKey(ByteBuffer.allocate(2).order(ByteOrder.BIG_ENDIAN).putShort(args.batch.toShort()).array())\n        ),\n        accounts.cellar,\n    ).publicKey\n";
+        let house = "    val pressHouse = PublicKey.findProgramAddress(\n        listOf(\n            PublicKey(\"house\".toByteArray(Charsets.UTF_8))\n        ),\n        programId,\n    ).publicKey\n";
+        let vat = alloc::format!(
+            "    val vat = PublicKey.findProgramAddress(\n        listOf(\n            pressHouse,\n            PublicKey(\"{tokens}\"),\n            accounts.fruit\n        ),\n        PublicKey(\"{token_accounts}\"),\n    ).publicKey\n"
+        );
+        let ledger = alloc::format!(
+            "    val ledger = PublicKey.findProgramAddress(\n        listOf(\n            PublicKey(\"ledger\".toByteArray(Charsets.UTF_8)),\n            PublicKey(\"{guild}\")\n        ),\n        programId,\n    ).publicKey\n"
+        );
+        let at = [&basket[..], tally, cask, house, &vat[..], &ledger[..]]
+            .map(|text| out.find(text).unwrap_or_else(|| panic!("{text}\n{out}")));
+        assert!(at.windows(2).all(|pair| pair[0] < pair[1]), "{at:?}\n{out}");
+        assert!(
+            out.contains(
+                "        AccountMeta(tally, signer = false, writable = true),\n        AccountMeta(basket, signer = false, writable = true),\n        AccountMeta(accounts.cellar, signer = false, writable = false),\n        AccountMeta(cask, signer = false, writable = true),\n        AccountMeta(vat, signer = false, writable = true),\n        AccountMeta(pressHouse, signer = false, writable = false),\n        AccountMeta(ledger, signer = false, writable = true),\n"
+            ),
+            "{out}"
+        );
+
+        // Bytes that are not text are written byte by byte.
+        static ODD: [RecipeSeed<'static>; 1] = [RecipeSeed::Bytes(&[0, 0xff, b'"'])];
+        let odd = KtClientGen(&press_with(|recipes| recipes[3].seeds = &ODD)).to_string();
+        assert!(
+            odd.contains(
+                "    val ledger = PublicKey.findProgramAddress(\n        listOf(\n            PublicKey(byteArrayOf(0x00.toByte(), 0xff.toByte(), 0x22.toByte()))\n        ),\n        programId,\n    ).publicKey\n"
+            ),
+            "{odd}"
+        );
+
+        // With no recipe the caller is asked for the four.
+        let mut bare = manifest;
+        bare.address_recipes = &[];
+        let bare = KtClientGen(&bare).to_string();
+        assert!(
+            bare.contains(
+                "data class PressAccounts(\n    val grower: PublicKey,\n    val fruit: PublicKey,\n    val basket: PublicKey,\n    val cellar: PublicKey,\n    val cask: PublicKey,\n    val vat: PublicKey,\n    val ledger: PublicKey\n)\n"
+            ),
+            "{bare}"
+        );
+        assert!(bare.contains(house), "{bare}");
+    }
+
+    /// A recipe a builder cannot read all of leaves its account with the
+    /// caller, and so does one the manifest gives twice. The others are
+    /// still read.
+    #[test]
+    fn a_recipe_that_does_not_hold_leaves_its_account_asked() {
+        static SIXTEEN: [RecipeSeed<'static>; 16] = [RecipeSeed::Bytes(b"s"); 16];
+        static LONG: [RecipeSeed<'static>; 1] = [RecipeSeed::Bytes(&[7; 33])];
+        static STRANGER: [RecipeSeed<'static>; 1] = [RecipeSeed::Account("orchard")];
+        static WIDE: [RecipeSeed<'static>; 1] = [RecipeSeed::Integer {
+            argument: 0,
+            bits: 32,
+            signed: false,
+            big_endian: false,
+        }];
+        static SIGNED: [RecipeSeed<'static>; 1] = [RecipeSeed::Integer {
+            argument: 0,
+            bits: 16,
+            signed: true,
+            big_endian: false,
+        }];
+        static ABSENT: [RecipeSeed<'static>; 1] = [RecipeSeed::Integer {
+            argument: 1,
+            bits: 16,
+            signed: false,
+            big_endian: false,
+        }];
+        for seeds in [&SIXTEEN[..], &LONG, &STRANGER, &WIDE, &SIGNED, &ABSENT] {
+            let manifest = press_with(|recipes| recipes[0].seeds = seeds);
+            assert_eq!(
+                found_by_recipe(&manifest),
+                ["cask", "vat", "ledger"],
+                "{seeds:?}"
+            );
+        }
+        // Fifteen seeds of 32 bytes are an address.
+        static FIFTEEN: [RecipeSeed<'static>; 15] = [RecipeSeed::Bytes(&[7; 32]); 15];
+        let manifest = press_with(|recipes| recipes[0].seeds = &FIFTEEN);
+        assert_eq!(
+            found_by_recipe(&manifest),
+            ["basket", "cask", "vat", "ledger"]
+        );
+
+        // A program that is no account of the instruction.
+        let manifest = press_with(|recipes| recipes[1].program = RecipeProgram::Account("vault"));
+        assert_eq!(found_by_recipe(&manifest), ["basket", "vat", "ledger"]);
+        // Two recipes for one account say two things.
+        let manifest = press_with(|recipes| recipes.push(recipes[1]));
+        assert_eq!(found_by_recipe(&manifest), ["basket", "vat", "ledger"]);
+        // A recipe for another instruction is not this one's.
+        let manifest = press_with(|recipes| recipes[2].instruction = "rack");
+        assert_eq!(found_by_recipe(&manifest), ["basket", "cask", "ledger"]);
+        // The row comes first: one that derives its account keeps it.
+        let manifest = press_with(|recipes| recipes[3].account = "tally");
+        assert_eq!(found_by_recipe(&manifest), ["basket", "cask", "vat"]);
+        let ix = &manifest.instructions[0];
+        assert!(account_is_derived(ix, &ix.accounts[2]));
+    }
+
+    /// An account that may be left out is the program's own address when
+    /// it is, and that is no seed of an address another program keeps.
+    /// A recipe that reads such an account is not followed, and neither
+    /// is a recipe for one.
+    #[test]
+    fn a_recipe_gives_way_to_an_account_that_may_be_left_out() {
+        // The fruit seeds both token accounts.
+        assert_eq!(found_by_recipe(&press_without("fruit")), ["cask", "ledger"]);
+        // The cellar is the program the cask is derived under.
+        assert_eq!(
+            found_by_recipe(&press_without("cellar")),
+            ["basket", "vat", "ledger"]
+        );
+        // The basket itself: leaving it out is the caller's to say.
+        let manifest = press_without("basket");
+        assert_eq!(found_by_recipe(&manifest), ["cask", "vat", "ledger"]);
+        // The tally's row still derives from whatever the basket is.
+        let ix = &manifest.instructions[0];
+        assert!(account_is_derived(ix, &ix.accounts[2]));
+        assert_eq!(find_order(&manifest, ix), [2, 5, 7, 6, 8]);
+    }
+
+    /// An address that is a seed of its own has no address to find. The
+    /// rows are settled first, so the recipe gives way: its account is
+    /// passed, and the row that names it derives from the key passed.
+    #[test]
+    fn a_recipe_that_leads_back_to_its_account_is_not_followed() {
+        // The basket seeded by the tally, whose row is seeded by the
+        // basket.
+        static BY_TALLY: [RecipeSeed<'static>; 1] = [RecipeSeed::Account("tally")];
+        let manifest = press_with(|recipes| recipes[0].seeds = &BY_TALLY);
+        assert_eq!(found_by_recipe(&manifest), ["cask", "vat", "ledger"]);
+        let ix = &manifest.instructions[0];
+        assert!(account_is_derived(ix, &ix.accounts[2]));
+        assert_eq!(find_order(&manifest, ix), [2, 5, 7, 6, 8]);
+
+        // The cask seeded by the vat and the vat by the cask.
+        static BY_VAT: [RecipeSeed<'static>; 1] = [RecipeSeed::Account("vat")];
+        static BY_CASK: [RecipeSeed<'static>; 1] = [RecipeSeed::Account("cask")];
+        let manifest = press_with(|recipes| {
+            recipes[1].seeds = &BY_VAT;
+            recipes[2].seeds = &BY_CASK;
+        });
+        assert_eq!(found_by_recipe(&manifest), ["basket", "ledger"]);
+
+        // A recipe that names its own account, as a seed or as the
+        // program.
+        let manifest = press_with(|recipes| recipes[1].seeds = &BY_CASK);
+        assert_eq!(found_by_recipe(&manifest), ["basket", "vat", "ledger"]);
+        let manifest = press_with(|recipes| recipes[1].program = RecipeProgram::Account("cask"));
+        assert_eq!(found_by_recipe(&manifest), ["basket", "vat", "ledger"]);
+
+        // One that only reads a found account is followed, after it.
+        let manifest = press_with(|recipes| recipes[1].seeds = &BY_VAT);
+        assert_eq!(
+            found_by_recipe(&manifest),
+            ["basket", "cask", "vat", "ledger"]
+        );
+        assert_eq!(
+            find_order(&manifest, &manifest.instructions[0]),
+            [3, 2, 7, 6, 5, 8]
+        );
     }
 
     /// An account a call may leave out is nullable, or a flag when the
@@ -7007,6 +7827,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         }
     }
 
@@ -7081,6 +7902,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         }
     }
 

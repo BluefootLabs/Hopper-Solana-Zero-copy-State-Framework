@@ -5183,6 +5183,7 @@ fn to_program_manifest(m: &OwnedProgramManifest) -> ProgramManifest {
         compatibility_pairs: Box::leak(compatibility_pairs.into_boxed_slice()),
         tooling_hints: Box::leak(tooling_hints.into_boxed_slice()),
         contexts: Box::leak(contexts.into_boxed_slice()),
+        address_recipes: &[],
     }
 }
 
@@ -7176,6 +7177,7 @@ mod loader_write_set_tests {
             compatibility_pairs: COMPATIBILITY,
             tooling_hints: &["lossless"],
             contexts: CONTEXTS,
+            address_recipes: &[],
         };
 
         let json = format!("{}", ManifestJson(&source));
@@ -7292,6 +7294,7 @@ mod loader_write_set_tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         };
 
         let json = format!("{}", ManifestJson(&source));

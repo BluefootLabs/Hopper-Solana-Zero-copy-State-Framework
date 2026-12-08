@@ -4415,6 +4415,20 @@ pub struct ProgramManifest {
     /// that sees `Custom(6001)` looks the name up here, and the Anchor IDL
     /// projection publishes the same rows under `errors`.
     pub errors: &'static [ErrorDescriptor],
+    /// Where the accounts are that no row places: an associated token
+    /// account, an address derived under another program, one with an
+    /// address among its seeds. Each entry finds one account of one
+    /// instruction ([`placement::AddressRecipe`]), and
+    /// [`ProgramManifest::account_placement`] has the rule for which of
+    /// them are read.
+    ///
+    /// A manifest read from a manifest document carries what the
+    /// document's `addressRecipes` say
+    /// ([`ProgramManifest::with_address_recipes`]). The static
+    /// `hopper::program_manifest!` writes carries none: a recipe holds the
+    /// value of a constant, and a row is compiled before a constant has
+    /// one.
+    pub address_recipes: &'static [placement::AddressRecipe<'static>],
 }
 
 // ---------------------------------------------------------------------------
@@ -4950,6 +4964,68 @@ impl ProgramManifest {
         self
     }
 
+    /// This manifest with `recipes` as its address recipes, in place of
+    /// any it had. Each is copied, so the manifest holds them for good.
+    ///
+    /// A tool that reads a manifest document calls this with the
+    /// document's `addressRecipes`. Nothing is checked here. A recipe is
+    /// read where an account is placed, and one that does not hold is
+    /// passed over there ([`ProgramManifest::account_placement`]).
+    #[doc(hidden)]
+    pub fn with_address_recipes(mut self, recipes: &[placement::AddressRecipe<'_>]) -> Self {
+        extern crate alloc;
+        use alloc::{boxed::Box, string::String, vec::Vec};
+        use placement::{AddressRecipe, RecipeProgram, RecipeSeed};
+
+        fn kept(text: &str) -> &'static str {
+            Box::leak(String::from(text).into_boxed_str())
+        }
+
+        if recipes.is_empty() {
+            self.address_recipes = &[];
+            return self;
+        }
+        let copied: Vec<AddressRecipe<'static>> = recipes
+            .iter()
+            .map(|recipe| {
+                let seeds: Vec<RecipeSeed<'static>> = recipe
+                    .seeds
+                    .iter()
+                    .map(|seed| match *seed {
+                        RecipeSeed::Bytes(bytes) => {
+                            RecipeSeed::Bytes(Box::leak(Vec::from(bytes).into_boxed_slice()))
+                        }
+                        RecipeSeed::Address(address) => RecipeSeed::Address(address),
+                        RecipeSeed::Account(name) => RecipeSeed::Account(kept(name)),
+                        RecipeSeed::Integer {
+                            argument,
+                            bits,
+                            signed,
+                            big_endian,
+                        } => RecipeSeed::Integer {
+                            argument,
+                            bits,
+                            signed,
+                            big_endian,
+                        },
+                    })
+                    .collect();
+                AddressRecipe {
+                    instruction: kept(recipe.instruction),
+                    account: kept(recipe.account),
+                    program: match recipe.program {
+                        RecipeProgram::Executing => RecipeProgram::Executing,
+                        RecipeProgram::Address(address) => RecipeProgram::Address(address),
+                        RecipeProgram::Account(name) => RecipeProgram::Account(kept(name)),
+                    },
+                    seeds: Box::leak(seeds.into_boxed_slice()),
+                }
+            })
+            .collect();
+        self.address_recipes = Box::leak(copied.into_boxed_slice());
+        self
+    }
+
     /// Create an empty program manifest.
     pub const fn empty() -> Self {
         Self {
@@ -4965,6 +5041,7 @@ impl ProgramManifest {
             tooling_hints: &[],
             contexts: &[],
             errors: &[],
+            address_recipes: &[],
         }
     }
 
@@ -7114,6 +7191,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         };
         assert_eq!(prog.layout_count(), 2);
         assert!(prog.find_layout_by_disc(1).is_some());
@@ -7137,6 +7215,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         };
         let id = [1, 2, 3, 4, 5, 6, 7, 8];
         assert!(prog.find_layout_by_id(&id).is_some());
@@ -7169,6 +7248,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         };
         // Build a 16-byte header: disc=1, version=1, flags=0, layout_id
         let mut data = [0u8; 57];
@@ -7195,6 +7275,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         };
         assert_eq!(prog.instruction_count(), 2);
         assert_eq!(prog.find_instruction(1).unwrap().name, "deposit");
@@ -7278,6 +7359,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: CONTEXTS,
+            address_recipes: &[],
         };
         assert!(prog.find_context("deposit").is_some());
         extern crate alloc;
@@ -7301,6 +7383,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         };
         assert!(prog.find_policy("TREASURY_WRITE").is_some());
         assert!(prog.find_policy("NONEXISTENT").is_none());
@@ -7470,6 +7553,7 @@ mod tests {
             compatibility_pairs: &[],
             tooling_hints: &[],
             contexts: &[],
+            address_recipes: &[],
         };
         extern crate alloc;
         use alloc::format;
