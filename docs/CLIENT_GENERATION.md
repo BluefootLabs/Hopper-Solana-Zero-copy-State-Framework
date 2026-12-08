@@ -1772,7 +1772,7 @@ What a manifest holds and the node it becomes:
 | An account group, and free remaining accounts | One `instructionRemainingAccountsNode` each. |
 | An event, an error | An `eventNode`, an `errorNode`. |
 
-Names are in Codama's camel case. Three rules are worth knowing before you
+Names are in Codama's camel case. Four rules are worth knowing before you
 render:
 
 - An optional account has no default, and neither has an account seeded by
@@ -1781,6 +1781,11 @@ render:
   seeds are still in `pdas`, and the rendered client has a `find<Name>Pda`
   function for them. An optional account at a fixed address says the
   address in its docs.
+- Two recipes that seed each other are no default either. Neither address
+  is first, and Codama refuses to render a program whose defaults go
+  round. Both are in `pdas`, so `findTicketPda({ stub })` finds one from
+  the other, and the caller passes both, as in every other client. An
+  account the manifest has two recipes for gets neither.
 - An account with the name of an instruction is `<name>Account`. Codama's
   JavaScript renderer exports one discriminator name for both.
 - A group is one flat list with one writable flag and one signer flag. The

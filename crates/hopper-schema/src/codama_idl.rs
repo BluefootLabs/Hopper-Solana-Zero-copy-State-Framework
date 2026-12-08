@@ -27,7 +27,12 @@
 //!   says where it is in its address recipes, and the manifest carries
 //!   them ([`ProgramManifest::address_recipes`]): an associated token
 //!   account is a `pdaNode` with the token account program as its
-//!   `programId`. A recipe is for an account its row does not place.
+//!   `programId`. A recipe is for an account its row does not place. It
+//!   is the account's default where the other builders follow it
+//!   ([`ProgramManifest::account_placement`] says `Derived`). Where they
+//!   do not, for two recipes that seed each other, the address is still
+//!   in `pdas` to find by name and the account is the caller's to pass.
+//!   An account with two recipes has neither.
 //! - An account group is a `remainingAccounts` entry named as the group's
 //!   field.
 //! - Events and errors are `eventNode`s and `errorNode`s.
@@ -924,13 +929,27 @@ fn instruction_node(
                 seeds_of(ix, index, &account_names, &argument_names)
                     .map(|seeds| (PdaProgram::Own, seeds))
             }
-            AccountPlacement::Asked | AccountPlacement::Derived => program
-                .address_recipes
-                .iter()
-                .find(|recipe| recipe.instruction == ix.name && recipe.account == account.name)
-                .and_then(|recipe| recipe_seeds(ix, recipe, &account_names, &argument_names)),
+            AccountPlacement::Asked | AccountPlacement::Derived => {
+                let mut recipes = program.address_recipes.iter().filter(|recipe| {
+                    recipe.instruction == ix.name && recipe.account == account.name
+                });
+                match (recipes.next(), recipes.next()) {
+                    (Some(recipe), None) => {
+                        recipe_seeds(ix, recipe, &account_names, &argument_names)
+                    }
+                    // No recipe, or two that say different things about
+                    // where the account is.
+                    _ => None,
+                }
+            }
             _ => None,
         };
+        // A recipe is the account's default where every builder follows
+        // it, which is where the manifest says the account is derived.
+        // One no builder follows is still an address: two recipes that
+        // seed each other have no first one to find, and Codama refuses
+        // a whole program whose defaults go round.
+        let followed = placement == AccountPlacement::Derived;
         let default = match placement {
             AccountPlacement::Fixed(_) | AccountPlacement::Program if optional[index] => None,
             AccountPlacement::Fixed(address) => Some(public_key_value(address)),
@@ -983,7 +1002,7 @@ fn instruction_node(
                         _ => None,
                     };
                     let pda = pda_name(pdas, account_name, name, under, seeds);
-                    (!asks_optional).then(|| {
+                    (followed && !asks_optional).then(|| {
                         let mut fields = vec![
                             ("pda", node("pdaLinkNode", vec![("name", Json::Text(pda))])),
                             ("seeds", Json::List(values)),
@@ -2106,5 +2125,54 @@ mod tests {
             ..found("purse", RecipeProgram::Executing)
         };
         assert_eq!(tolled(&[elsewhere]), bare);
+        // Two recipes for the one purse. Which the program takes is not
+        // said, so neither is written.
+        let twice = [
+            found("purse", RecipeProgram::Address(TOKEN_ACCOUNTS)),
+            found("purse", RecipeProgram::Executing),
+        ];
+        assert_eq!(tolled(&twice), bare);
+    }
+
+    #[test]
+    fn recipes_that_seed_each_other_are_addresses_and_no_defaults() {
+        // The purse is seeded by the booth and the booth by the purse.
+        // Neither is first, so no builder finds either, and Codama
+        // refuses a program whose defaults go round.
+        const BY_BOOTH: [RecipeSeed<'static>; 1] = [RecipeSeed::Account("booth")];
+        const BY_PURSE: [RecipeSeed<'static>; 2] =
+            [RecipeSeed::Bytes(b"booth"), RecipeSeed::Account("purse")];
+        let purse = AddressRecipe {
+            seeds: &BY_BOOTH,
+            ..found("purse", RecipeProgram::Address(TOKEN_ACCOUNTS))
+        };
+        let booth = AddressRecipe {
+            seeds: &BY_PURSE,
+            ..found("booth", RecipeProgram::Address(TOKEN_ACCOUNTS))
+        };
+        let linked = |out: &str, name: &str| {
+            out.contains(&format!(r#"{{ "kind": "pdaLinkNode", "name": "{name}" }}"#))
+        };
+        let out = tolled(&[purse, booth]);
+        // Both addresses are there to find by name, beside the berth's.
+        assert_eq!(out.matches(r#""kind": "pdaNode""#).count(), 3, "{out}");
+        // The berth, which its row places, is the one default.
+        assert_eq!(out.matches(r#""kind": "pdaValueNode""#).count(), 1, "{out}");
+        assert!(!linked(&out, "purse") && !linked(&out, "booth"), "{out}");
+        assert!(linked(&out, "berth"), "{out}");
+
+        // One of the two alone is found: the booth is passed.
+        let out = tolled(&[purse]);
+        assert!(linked(&out, "purse"), "{out}");
+
+        // A purse seeded by itself is an address and no default.
+        const BY_ITSELF: [RecipeSeed<'static>; 1] = [RecipeSeed::Account("purse")];
+        let own = AddressRecipe {
+            seeds: &BY_ITSELF,
+            ..found("purse", RecipeProgram::Executing)
+        };
+        let out = tolled(&[own]);
+        assert_eq!(out.matches(r#""kind": "pdaNode""#).count(), 2, "{out}");
+        assert!(!linked(&out, "purse"), "{out}");
     }
 }
