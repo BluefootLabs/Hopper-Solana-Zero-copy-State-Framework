@@ -67,8 +67,14 @@ pub struct Context<'a> {
     /// in `Context::new` cost four stores on every instruction of every
     /// program for a feature most contexts never use.
     parametric_write_args: [core::mem::MaybeUninit<u32>; MAX_PARAMETRIC_WRITE_ARGS],
+    /// Low bits (`0..=MAX_PARAMETRIC_WRITE_ARGS`) hold the initialized count of
+    /// `parametric_write_args`; bit 7 (`MAY_BE_GATED_BIT`) is clear only when
+    /// this context was constructed at the fresh SBF VM entrypoint before any
+    /// ambient `WriteGate` could exist and no write policy has been installed.
     parametric_write_arg_count: u8,
 }
+
+const MAY_BE_GATED_BIT: u8 = 0x80;
 
 impl<'a> Context<'a> {
     /// Create a new context from the entrypoint parameters.
@@ -92,17 +98,53 @@ impl<'a> Context<'a> {
             segment_borrows: SegmentBorrowRegistry::new(),
             write_policy: None,
             parametric_write_args: [core::mem::MaybeUninit::uninit(); MAX_PARAMETRIC_WRITE_ARGS],
+            parametric_write_arg_count: MAY_BE_GATED_BIT,
+        }
+    }
+
+    /// Construct a context at the top-level SBF entrypoint boundary, where the
+    /// VM starts the invocation with a freshly zeroed heap and no ambient
+    /// `WriteGate` is installed yet.
+    ///
+    /// # Safety
+    ///
+    /// Must only be called at the start of a Solana VM entrypoint invocation
+    /// before any `WriteGate` has been installed in the current invocation.
+    #[doc(hidden)]
+    #[inline(always)]
+    pub unsafe fn new_from_entrypoint(
+        program_id: &'a Address,
+        accounts: &'a [AccountView<'a>],
+        instruction_data: &'a [u8],
+    ) -> Self {
+        #[cfg(feature = "touch-map")]
+        crate::segment_borrow::touch_log::reset();
+        Self {
+            program_id,
+            accounts,
+            instruction_data,
+            segment_borrows: SegmentBorrowRegistry::new(),
+            write_policy: None,
+            parametric_write_args: [core::mem::MaybeUninit::uninit(); MAX_PARAMETRIC_WRITE_ARGS],
             parametric_write_arg_count: 0,
         }
+    }
+
+    /// Whether this context still reflects an ungated VM entrypoint start.
+    #[doc(hidden)]
+    #[inline(always)]
+    pub fn is_entry_ungated(&self) -> bool {
+        (self.parametric_write_arg_count & MAY_BE_GATED_BIT) == 0
     }
 
     /// The installed parametric write arguments, exactly the entries
     /// `set_parametric_write_policy` wrote.
     #[inline(always)]
     fn parametric_write_args(&self) -> &[u32] {
-        let count = self.parametric_write_arg_count as usize;
-        // SAFETY: `parametric_write_arg_count` is only ever raised by
-        // `set_parametric_write_policy`, which initializes exactly that many
+        let count = (self.parametric_write_arg_count & !MAY_BE_GATED_BIT) as usize;
+        // SAFETY: the low bits of `parametric_write_arg_count` are only ever
+        // raised by `set_parametric_write_policy` (up to `MAX_PARAMETRIC_WRITE_ARGS`,
+        // well below `MAY_BE_GATED_BIT`), which initializes exactly that many
         // leading entries before storing the count; `MaybeUninit<u32>` has
         // the layout of `u32`.
         unsafe {
@@ -131,7 +173,7 @@ impl<'a> Context<'a> {
     #[inline(always)]
     pub fn set_write_policy(&mut self, policy: &'static crate::write_policy::WritePolicy) {
         self.write_policy = Some(policy);
-        self.parametric_write_arg_count = 0;
+        self.parametric_write_arg_count = MAY_BE_GATED_BIT;
     }
 
     /// Install a declared write policy and bind the invocation values used by
@@ -149,7 +191,7 @@ impl<'a> Context<'a> {
         for (slot, value) in self.parametric_write_args.iter_mut().zip(args) {
             slot.write(*value);
         }
-        self.parametric_write_arg_count = args.len() as u8;
+        self.parametric_write_arg_count = (args.len() as u8) | MAY_BE_GATED_BIT;
         Ok(())
     }
 

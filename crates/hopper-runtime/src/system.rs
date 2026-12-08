@@ -236,8 +236,60 @@ impl CreateAccountAllowPrefund<'_, '_> {
         self.invoke_signed(&[])
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn invoke_signed(&self, signers: &[Signer<'_, '_>]) -> ProgramResult {
+        // SAFETY: `entry_ungated = false` checks any active ambient gate.
+        unsafe { self.invoke_signed_at(signers, false) }
+    }
+
+    /// Invoke `CreateAccountAllowPrefund`, eliding the ambient gate probe when
+    /// `entry_ungated` establishes a fresh top-level VM entry with no installed
+    /// `WriteGate`.
+    ///
+    /// # Safety
+    ///
+    /// `entry_ungated` may be `true` only at an ungated top-level VM entrypoint
+    /// before any ambient `WriteGate` has been installed in the current
+    /// invocation.
+    #[doc(hidden)]
+    #[inline(always)]
+    pub unsafe fn invoke_signed_at(
+        &self,
+        signers: &[Signer<'_, '_>],
+        entry_ungated: bool,
+    ) -> ProgramResult {
+        #[cfg(target_os = "solana")]
+        if !entry_ungated && crate::write_policy::lamport_gate_active() {
+            self.check_funded_delegation()?;
+        }
+        #[cfg(not(target_os = "solana"))]
+        let _ = entry_ungated;
+        // SAFETY: on Solana, any active ambient gate for funded creation was
+        // checked above unless `entry_ungated` established that none is
+        // installed; on host, `invoke_signed_funded_create_at` checks the gate.
+        unsafe { self.invoke_signed_ungated(signers) }
+    }
+
+    #[cfg(target_os = "solana")]
+    #[cold]
+    #[inline(never)]
+    fn check_funded_delegation(&self) -> ProgramResult {
+        if let Some((from, _)) = self.funding {
+            self.to.check_borrow_mut()?;
+            from.check_borrow_mut()?;
+            crate::write_policy::check_lamport_delegation(self.to.address())?;
+            crate::write_policy::check_lamport_delegation(from.address())?;
+        }
+        Ok(())
+    }
+
+    /// # Safety
+    ///
+    /// On Solana targets, the caller must have already verified any active
+    /// ambient lamport gate for funded creation or established an ungated
+    /// top-level VM entrypoint where no `WriteGate` is installed.
+    #[inline]
+    unsafe fn invoke_signed_ungated(&self, signers: &[Signer<'_, '_>]) -> ProgramResult {
         let data = encoders::encode_create_account_allow_prefund(
             self.funding.map_or(0, |(_, lamports)| lamports),
             self.space,
@@ -255,7 +307,10 @@ impl CreateAccountAllowPrefund<'_, '_> {
                     data: &data,
                     accounts: &accounts,
                 };
-                crate::cpi::invoke_signed_funded_create(&instruction, self.to, from, signers)
+                // SAFETY: forwarded from `invoke_signed_at`.
+                unsafe {
+                    crate::cpi::invoke_signed_funded_create_at(&instruction, self.to, from, signers)
+                }
             }
             None => {
                 let accounts = [InstructionAccount::writable_signer(self.to.address())];

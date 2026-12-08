@@ -376,3 +376,234 @@ fn the_sibling_instruction_syscall_reports_failure_on_the_host() {
     assert_eq!(meta, [0; 16]);
     assert_eq!(program_id, [0; 32]);
 }
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct SeededBox {
+    value: [u8; 8],
+}
+
+// SAFETY: `[u8; 8]` at alignment 1 has no padding or invalid bit patterns.
+unsafe impl crate::Zeroable for SeededBox {}
+// SAFETY: `[u8; 8]` is plain bytes.
+unsafe impl crate::Pod for SeededBox {}
+
+impl crate::field_map::FieldMap for SeededBox {
+    const FIELDS: &'static [crate::field_map::FieldInfo] = &[];
+}
+
+impl crate::layout::LayoutContract for SeededBox {
+    const DISC: u8 = crate::layout::SEEDED_DISC;
+    const VERSION: u8 = 1;
+    const LAYOUT_ID: [u8; 8] = [0x42; 8];
+    const SIZE: usize = 16 + 8 + 9;
+    const SEED_PARTS: &'static [crate::layout::SeedPart] =
+        <SeededBox as crate::layout::StoredSeeds>::PARTS;
+    const SEED_BLOCK: (usize, usize) = (24, 9);
+}
+
+// SAFETY: 9-byte seed block (`[u8; 8]` seed + 1-byte bump) sits at 24..33 inside `SIZE = 33`.
+unsafe impl crate::layout::StoredSeeds for SeededBox {
+    type Seeds = [u8; 9];
+    const SEEDS_OFFSET: usize = 24;
+    const CANONICAL_BUMP: bool = true;
+    const PARTS: &'static [crate::layout::SeedPart] = &[
+        crate::layout::SeedPart::Fixed(b"box"),
+        crate::layout::SeedPart::Stored { offset: 24, len: 8 },
+    ];
+}
+
+fn seeded_account(bump: u8) -> (Vec<u64>, AccountView<'static>) {
+    let data_len = <SeededBox as crate::layout::LayoutContract>::SIZE;
+    let mut backing = std::vec![0u64; (RuntimeAccount::SIZE + data_len).div_ceil(8)];
+    let raw = backing.as_mut_ptr() as *mut RuntimeAccount;
+    // SAFETY: `backing` is word-aligned and sized for `RuntimeAccount` plus `data_len` bytes.
+    unsafe {
+        raw.write(RuntimeAccount {
+            borrow_state: NOT_BORROWED,
+            is_signer: 0,
+            is_writable: 1,
+            executable: 0,
+            resize_delta: 0,
+            address: NativeAddress::new_from_array([0x33; 32]),
+            owner: NativeAddress::new_from_array(OWNER),
+            lamports: 1_000_000,
+            data_len: data_len as u64,
+        });
+        let data_ptr = (raw as *mut u8).add(RuntimeAccount::SIZE);
+        let data = core::slice::from_raw_parts_mut(data_ptr, data_len);
+        crate::layout::write_header_with_epoch(
+            data,
+            <SeededBox as crate::layout::LayoutContract>::DISC,
+            <SeededBox as crate::layout::LayoutContract>::VERSION,
+            &<SeededBox as crate::layout::LayoutContract>::LAYOUT_ID,
+            0,
+        )
+        .unwrap();
+        data[16..24].copy_from_slice(&7u64.to_le_bytes());
+        data[24..32].copy_from_slice(&99u64.to_le_bytes());
+        data[32] = bump;
+    }
+    // SAFETY: `raw` points at the initialized `RuntimeAccount` header inside `backing`.
+    let backend = unsafe { NativeAccountView::new_unchecked(raw) };
+    (backing, AccountView::from_backend(backend))
+}
+
+#[test]
+fn prevalidated_holds_borrow_unborrowed_and_project_held_seeds() {
+    use crate::account_wrappers::{State, StateMut};
+    use crate::write_policy::{
+        try_install_ambient_gate_with_args, ParametricWriteRange, WritePolicy, WriteRange,
+    };
+
+    let pid = Address::new(OWNER);
+    let (_backing, view) = seeded_account(254);
+
+    // Direct `borrow_mut_unborrowed` marks the exclusive sentinel and restores `NOT_BORROWED`.
+    {
+        assert!(view.as_backend().is_writable_unborrowed());
+        // SAFETY: `is_writable_unborrowed` just proved `borrow_state == NOT_BORROWED`.
+        let mut guard = unsafe { view.as_backend().borrow_mut_unborrowed() };
+        assert!(view.as_backend().is_borrowed());
+        guard[16] = 11;
+    }
+    assert!(!view.as_backend().is_borrowed());
+
+    let views = [view];
+    // SAFETY: test simulates top-level entrypoint context creation with no active gate.
+    let mut ctx = unsafe { Context::new_from_entrypoint(&pid, &views, &[]) };
+    assert!(ctx.is_entry_ungated());
+
+    // Shared `State::seeds` reads through the projected `Ref` pointer.
+    {
+        let shared = State::<SeededBox>::try_new(&views[0], &pid).unwrap();
+        let seeds = shared.seeds().unwrap();
+        assert_eq!(&seeds[..8], &99u64.to_le_bytes());
+        assert_eq!(seeds[8], 254);
+    }
+
+    // `hold_validated_in::<true, true, 0>` exercises `load_mut_prevalidated_at::<_, true>`
+    // and `StateMut::seeds` after a `DerefMut` write.
+    {
+        // SAFETY: `views[0]` is freshly built on this thread with no active borrow.
+        unsafe { views[0].check_loadable_unborrowed::<SeededBox>().unwrap() };
+        // SAFETY: slot 0 is writable, unborrowed, and validated for `SeededBox` in a clean bind.
+        let mut held =
+            unsafe { StateMut::<SeededBox>::hold_validated_in::<true, true, 0>(&ctx, 0).unwrap() };
+        assert_eq!(
+            views[0].try_borrow().err(),
+            Some(ProgramError::AccountBorrowFailed)
+        );
+        held.value = 42u64.to_le_bytes();
+        let seeds = held.seeds().unwrap();
+        assert_eq!(&seeds[..8], &99u64.to_le_bytes());
+        assert_eq!(seeds[8], 254);
+    }
+    assert!(!views[0].as_backend().is_borrowed());
+
+    // `hold_created_in::<true, 0>` exercises `load_mut_prevalidated_at::<_, false>`.
+    {
+        // SAFETY: slot 0 still carries the valid `SeededBox` header and size.
+        let held = unsafe { StateMut::<SeededBox>::hold_created_in::<true, 0>(&ctx, 0).unwrap() };
+        assert_eq!(held.value, 42u64.to_le_bytes());
+    }
+
+    // `created_data_mut_at(true)` and `CreateAccountAllowPrefund::invoke_signed_at`
+    // exercise the ungated top-level creation helpers.
+    {
+        let expected_len = <SeededBox as crate::layout::LayoutContract>::SIZE;
+        // SAFETY: no borrow of `views[0]` is alive and no ambient gate is active.
+        let slice = unsafe { views[0].created_data_mut_at(true).unwrap() };
+        assert_eq!(slice.len(), expected_len);
+
+        let sys_owner = NativeAddress::new_from_array(*crate::system::SYSTEM_PROGRAM_ID.as_array());
+        let mut payer_backing = std::vec![0u64; RuntimeAccount::SIZE.div_ceil(8)];
+        let mut fresh_backing = std::vec![0u64; (RuntimeAccount::SIZE + hopper_native::MAX_PERMITTED_DATA_INCREASE).div_ceil(8)];
+        // SAFETY: both backing buffers are word-aligned and sized for `RuntimeAccount` + slack.
+        let (payer_view, fresh_view) = unsafe {
+            let p_raw = payer_backing.as_mut_ptr() as *mut RuntimeAccount;
+            p_raw.write(RuntimeAccount {
+                borrow_state: NOT_BORROWED,
+                is_signer: 1,
+                is_writable: 1,
+                executable: 0,
+                resize_delta: 0,
+                address: NativeAddress::new_from_array([0x10; 32]),
+                owner: sys_owner.clone(),
+                lamports: 10_000_000,
+                data_len: 0,
+            });
+            let f_raw = fresh_backing.as_mut_ptr() as *mut RuntimeAccount;
+            f_raw.write(RuntimeAccount {
+                borrow_state: NOT_BORROWED,
+                is_signer: 1,
+                is_writable: 1,
+                executable: 0,
+                resize_delta: 0,
+                address: NativeAddress::new_from_array([0x11; 32]),
+                owner: sys_owner,
+                lamports: 0,
+                data_len: 0,
+            });
+            (
+                AccountView::from_backend(NativeAccountView::new_unchecked(p_raw)),
+                AccountView::from_backend(NativeAccountView::new_unchecked(f_raw)),
+            )
+        };
+        // SAFETY: test simulates an ungated top-level creation with no active gate.
+        unsafe {
+            crate::system::CreateAccountAllowPrefund {
+                to: &fresh_view,
+                funding: Some((&payer_view, 1_000_000)),
+                space: expected_len as u64,
+                owner: &pid,
+            }
+            .invoke_signed_at(&[], true)
+            .unwrap();
+        }
+        assert_eq!(fresh_view.data_len(), expected_len);
+    }
+
+    // Installing either a static or parametric write policy clears `is_entry_ungated`.
+    static EMPTY_POLICY: WritePolicy = WritePolicy::new(&[]);
+    static PARAM_RANGES: [WriteRange; 1] = [WriteRange {
+        account_index: 0,
+        offset: 16,
+        size: 8,
+    }];
+    static PARAM_RULES: [ParametricWriteRange; 1] = [ParametricWriteRange {
+        account_index: 0,
+        base_offset: 16,
+        stride: 4,
+        cell_size: 4,
+        count: 2,
+        argument_index: 0,
+        argument_name: "idx",
+        segment_name: "value",
+    }];
+    static PARAM_POLICY: WritePolicy = WritePolicy {
+        allows: &PARAM_RANGES,
+        parametric: &PARAM_RULES,
+        lamports: crate::write_policy::LamportPolicy::Undeclared,
+    };
+    ctx.set_parametric_write_policy(&PARAM_POLICY, &[1])
+        .unwrap();
+    assert!(!ctx.is_entry_ungated());
+    ctx.set_write_policy(&EMPTY_POLICY);
+    assert!(!ctx.is_entry_ungated());
+
+    // Host ambient gate still rejects unpermitted writes through `hold_validated_in`.
+    let _gate = try_install_ambient_gate_with_args(&views, &EMPTY_POLICY, &[]).unwrap();
+    views[0].check_loadable::<SeededBox>().unwrap();
+    // SAFETY: slot 0 is validated for `SeededBox`; `CLEAN_BIND = false` checks the gate.
+    let gated = unsafe { StateMut::<SeededBox>::hold_validated_in::<false, false, 0>(&ctx, 0) };
+    assert!(gated.is_err());
+    drop(_gate);
+
+    // Zero bump in the trailing seed block is refused by `held_seeds`.
+    let (_zero_backing, zero_view) = seeded_account(0);
+    zero_view.check_loadable::<SeededBox>().unwrap();
+    // SAFETY: `zero_view` holds a valid `SeededBox` header and size.
+    let zero_held = unsafe { StateMut::<SeededBox>::hold_validated(&zero_view).unwrap() };
+    assert_eq!(zero_held.seeds(), Err(ProgramError::InvalidSeeds));
+}

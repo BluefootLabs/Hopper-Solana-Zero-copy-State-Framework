@@ -980,9 +980,16 @@ pub(crate) fn invoke_system_transfer(
 /// creates only an account that holds no data, so the created account's
 /// entry-time length is written down as zero without a read. The two
 /// accounts arrive as two references, not as an array built to be read
-/// back. Every other check of the builder tier runs unchanged.
+/// back. Every other check of the builder tier runs unchanged, eliding only
+/// the ambient gate probe when `entry_ungated` proves an ungated VM entry.
+///
+/// # Safety
+///
+/// On Solana targets, the caller must have already verified any active
+/// ambient lamport gate for `[to, from]` or established an ungated top-level
+/// VM entrypoint where no `WriteGate` is installed.
 #[inline(always)]
-pub(crate) fn invoke_signed_funded_create(
+pub(crate) unsafe fn invoke_signed_funded_create_at(
     instruction: &InstructionView<'_, '_, '_, '_>,
     to: &AccountView<'_>,
     from: &AccountView<'_>,
@@ -995,6 +1002,7 @@ pub(crate) fn invoke_signed_funded_create(
 
     to.check_borrow_mut()?;
     from.check_borrow_mut()?;
+    #[cfg(not(target_os = "solana"))]
     if crate::write_policy::lamport_gate_active() {
         check_builder_delegation(instruction.accounts, &[to, from])?;
     }

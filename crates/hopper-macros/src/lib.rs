@@ -758,6 +758,7 @@ macro_rules! hopper_init {
             @create $payer, $account, $system, $program_id, $layout, $space,
             signers = $signers, bump = $bump, rent = $rent,
             refuse_existing = true,
+            entry_ungated = false,
             stamp = |__hopper_data: &mut [u8],
                      __hopper_init_bump: ::core::option::Option<u8>|
              -> $crate::hopper_runtime::ProgramResult {
@@ -794,9 +795,17 @@ macro_rules! hopper_init {
     // the `#[bump]` byte.
     (@derive_plain $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, rent = $rent:expr) => {{
         $crate::hopper_init!(
+            @derive_plain $payer, $account, $system, $program_id, $layout, $space,
+            signers = $signers, bump = $bump, rent = $rent,
+            entry_ungated = false
+        )
+    }};
+    (@derive_plain $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, rent = $rent:expr, entry_ungated = $entry_ungated:expr) => {{
+        $crate::hopper_init!(
             @create $payer, $account, $system, $program_id, $layout, $space,
             signers = $signers, bump = $bump, rent = $rent,
             refuse_existing = false,
+            entry_ungated = $entry_ungated,
             stamp = |__hopper_data: &mut [u8],
                      __hopper_init_bump: ::core::option::Option<u8>|
              -> $crate::hopper_runtime::ProgramResult {
@@ -824,9 +833,17 @@ macro_rules! hopper_init {
     // zero is what a wiped seed block reads as.
     (@derive_seeded $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, stored_seeds = [$(($index:expr, $seed:expr)),* $(,)?], rent = $rent:expr) => {{
         $crate::hopper_init!(
+            @derive_seeded $payer, $account, $system, $program_id, $layout, $space,
+            signers = $signers, bump = $bump, stored_seeds = [$(($index, $seed)),*], rent = $rent,
+            entry_ungated = false
+        )
+    }};
+    (@derive_seeded $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, stored_seeds = [$(($index:expr, $seed:expr)),* $(,)?], rent = $rent:expr, entry_ungated = $entry_ungated:expr) => {{
+        $crate::hopper_init!(
             @create $payer, $account, $system, $program_id, $layout, $space,
             signers = $signers, bump = $bump, rent = $rent,
             refuse_existing = false,
+            entry_ungated = $entry_ungated,
             stamp = |__hopper_data: &mut [u8],
                      __hopper_init_bump: ::core::option::Option<u8>|
              -> $crate::hopper_runtime::ProgramResult {
@@ -852,10 +869,11 @@ macro_rules! hopper_init {
             }
         )
     }};
-    (@create $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, rent = $rent:expr, refuse_existing = $refuse_existing:tt, stamp = $stamp:expr) => {{
+    (@create $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, rent = $rent:expr, refuse_existing = $refuse_existing:tt, entry_ungated = $entry_ungated:expr, stamp = $stamp:expr) => {{
         let payer = $payer;
         let account = $account;
         let program_id = $program_id;
+        let __hopper_entry_ungated: bool = $entry_ungated;
         // PDA signer seeds for the created account. Empty for accounts
         // that sign the transaction themselves (fresh keypairs); the
         // System Program requires the created/assigned account to sign,
@@ -892,18 +910,24 @@ macro_rules! hopper_init {
         // for exactly that reason).
         let shortfall =
             $crate::hopper_runtime::rent::funding_shortfall(lamports, account.lamports());
-        $crate::hopper_system::CreateAccountAllowPrefund {
-            to: account,
-            funding: Some((payer, shortfall)),
-            space,
-            owner: program_id,
+        // SAFETY: `__hopper_entry_ungated` is `true` only inside `#[derive(Accounts)]`
+        // auto-creation at `BASE == 0` when `clean_gate` and `ctx.is_entry_ungated()`
+        // both hold; public `hopper_init!` invocations pass `false`.
+        #[allow(unsafe_code)]
+        unsafe {
+            $crate::hopper_system::CreateAccountAllowPrefund {
+                to: account,
+                funding: Some((payer, shortfall)),
+                space,
+                owner: program_id,
+            }
+            .invoke_signed_at(__hopper_init_signers, __hopper_entry_ungated)?;
         }
-        .invoke_signed(__hopper_init_signers)?;
 
         // The account's data was allocated by the System Program inside the
         // CPI above, and the runtime zero-fills every allocation (Agave
         // `set_data_length` zero-extends; CreateAccount and
-        // CreateAccountAllowPrefund refuse an account that already holds
+        // `CreateAccountAllowPrefund` refuse an account that already holds
         // data, so there is never stale content to clear). Re-zeroing here
         // compiled to a `sol_memset_` syscall on every init: 100 CU for
         // nothing (removed 2026-09-21). Only the header is written.
@@ -912,10 +936,11 @@ macro_rules! hopper_init {
         // nothing has run since, so the header goes in through the data
         // itself: a borrow taken here would test and set a flag that is
         // known to be clear, and release it four lines later.
-        // SAFETY: no borrow of the account is alive, as above, and `data`
-        // is last used by the closure call that ends this block.
+        // SAFETY: no borrow of the account is alive, as above, `data` is last
+        // used by the closure call that ends this block, and
+        // `__hopper_entry_ungated` carries the same top-level VM entry proof.
         #[allow(unsafe_code)]
-        let data = unsafe { account.created_data_mut() }?;
+        let data = unsafe { account.created_data_mut_at(__hopper_entry_ungated) }?;
         // One length test for the header, the stored seeds and the bump.
         if data.len() < <$layout>::LEN {
             Err($crate::hopper_runtime::ProgramError::AccountDataTooSmall)?;

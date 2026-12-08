@@ -1043,7 +1043,57 @@ impl<'info> AccountView<'info> {
     pub unsafe fn load_mut_prevalidated<T: LayoutContract + crate::Pod>(
         &self,
     ) -> Result<RefMut<'_, T>, ProgramError> {
-        let mut data = self.try_borrow_mut()?;
+        // SAFETY: forwards this function's contract unchanged with both the
+        // borrow-state check and the ambient write-gate check active.
+        unsafe { self.load_mut_prevalidated_at::<T, false>(false) }
+    }
+
+    /// Mutable load for a prevalidated layout, parameterized by whether this
+    /// bind already proved `borrow_state == NOT_BORROWED` (`UNBORROWED`) and
+    /// whether the context began at a fresh SBF VM entrypoint with no ambient
+    /// write gate installed (`entry_ungated`).
+    ///
+    /// # Safety
+    ///
+    /// - The contract of [`load_prevalidated`](Self::load_prevalidated) holds.
+    /// - When `UNBORROWED` is `true`, this account's `borrow_state` was verified
+    ///   `NOT_BORROWED` earlier in the same bind and no borrow has been taken
+    ///   since.
+    /// - When `entry_ungated` is `true`, no `WriteGate` has been installed in
+    ///   the current SBF VM invocation.
+    #[doc(hidden)]
+    #[inline(always)]
+    pub unsafe fn load_mut_prevalidated_at<
+        T: LayoutContract + crate::Pod,
+        const UNBORROWED: bool,
+    >(
+        &self,
+        entry_ungated: bool,
+    ) -> Result<RefMut<'_, T>, ProgramError> {
+        #[cfg(target_os = "solana")]
+        let gated = !entry_ungated;
+        #[cfg(not(target_os = "solana"))]
+        let gated = {
+            let _ = entry_ungated;
+            true
+        };
+        if gated {
+            let len = self.data_len();
+            if len > 0 {
+                crate::write_policy::check_data_mutation(self.address(), 0, len as u32)?;
+            }
+        }
+        let mut data = if UNBORROWED {
+            let token = BorrowToken::mutable(self.address())?;
+            // SAFETY: when `UNBORROWED` is `true`, the caller verified
+            // `borrow_state == NOT_BORROWED` moments earlier and took no borrow
+            // since; `BorrowToken::mutable` just acquired the host registry
+            // slot when off chain.
+            let backend = unsafe { self.backend().borrow_mut_unborrowed() };
+            RefMut::from_backend(backend, token)
+        } else {
+            self.try_borrow_mut_ungated()?
+        };
         #[cfg(feature = "touch-map")]
         crate::segment_borrow::touch_log::record_account(
             self.address(),
@@ -1616,7 +1666,29 @@ impl<'info> AccountView<'info> {
     #[inline(always)]
     #[allow(clippy::mut_from_ref)]
     pub unsafe fn created_data_mut(&self) -> Result<&mut [u8], ProgramError> {
-        crate::write_policy::check_account_transition(self.address())?;
+        // SAFETY: this function's borrow contract is forwarded, and `false`
+        // keeps `check_account_transition` active.
+        unsafe { self.created_data_mut_at(false) }
+    }
+
+    /// Entry-provenance form of [`created_data_mut`](Self::created_data_mut).
+    ///
+    /// # Safety
+    ///
+    /// - Satisfies [`created_data_mut`](Self::created_data_mut).
+    /// - `entry_ungated` may be `true` only at an ungated top-level VM
+    ///   entrypoint before any ambient `WriteGate` has been installed in the
+    ///   current invocation.
+    #[doc(hidden)]
+    #[inline(always)]
+    #[allow(clippy::mut_from_ref)]
+    pub unsafe fn created_data_mut_at(
+        &self,
+        entry_ungated: bool,
+    ) -> Result<&mut [u8], ProgramError> {
+        if !entry_ungated {
+            crate::write_policy::check_account_transition(self.address())?;
+        }
         // SAFETY: the pointer and the length are the account's own, and by
         // this function's contract nothing else refers to the bytes while
         // the slice lives.

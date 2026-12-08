@@ -1074,7 +1074,6 @@ macro_rules! hopper_exact_entrypoint {
             const UNINIT: core::mem::MaybeUninit<
                 $crate::__hopper_native::AccountView<'static>,
             > = core::mem::MaybeUninit::uninit();
-            let mut views = [UNINIT; WIDEST];
             // Each arm tests the count against its own constants and calls
             // its own helper, so nothing about the matched instruction is
             // carried in registers to a shared tail and the call is direct.
@@ -1098,6 +1097,7 @@ macro_rules! hopper_exact_entrypoint {
                     if total < $floor || total > BOUND {
                         return $crate::entry_count_refusal(total > BOUND);
                     }
+                    let mut views;
                     let accounts: &[$crate::AccountView<'_>] = if
                         $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED && WIDEST > 1
                     {
@@ -1128,6 +1128,7 @@ macro_rules! hopper_exact_entrypoint {
                             )
                         }
                     } else {
+                        views = [UNINIT; WIDEST];
                         // SAFETY: `input` is the loader input buffer; the
                         // prefix walk validates its own framing and never
                         // exceeds `WIDEST` slots. `total` is the loader's

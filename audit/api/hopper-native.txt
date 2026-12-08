@@ -1958,6 +1958,7 @@ pub type hopper_native::hash::Blake3Hash = [u8; 32]
 pub type hopper_native::hash::Keccak256Hash = [u8; 32]
 pub type hopper_native::hash::Sha256Hash = [u8; 32]
 pub unsafe fn hopper_native::AccountView::assign(&self, new_owner: &hopper_native::Address)
+pub unsafe fn hopper_native::AccountView::borrow_mut_unborrowed(&self) -> hopper_native::RefMut<'_, [u8]>
 pub unsafe fn hopper_native::AccountView::borrow_unchecked(&self) -> &[u8]
 pub unsafe fn hopper_native::AccountView::borrow_unchecked_mut(&self) -> &mut [u8]
 pub unsafe fn hopper_native::AccountView::close_unchecked(&self)
