@@ -36,12 +36,12 @@ The IDL's accounts are types too. `ExternalAccount<'info, bridge::accounts::Ledg
 
 ## What it costs
 
-| Local Mollusk run, 2026-12-04 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
+| Local Mollusk run, 2026-12-08 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
 |---|---:|---:|---:|
 | Hello world | 111 CU, 3,160 B | 105 CU, 1,232 B | 113 CU, 1,464 B |
-| PDA counter, create | 1,490 CU | 1,480 CU | 1,477 CU |
-| PDA counter, update | 1,720 CU | 338 CU | 350 CU |
-| PDA counter, program size | 6,520 B | 5,936 B | 5,832 B |
+| PDA counter, create | 1,490 CU | 1,477 CU | 1,469 CU |
+| PDA counter, update | 1,720 CU | 338 CU | 340 CU |
+| PDA counter, program size | 6,520 B | 5,824 B | 5,048 B |
 
 Both Hopper counters check the PDA with one hash from the bump stored in the
 account, which is why their update costs about a fifth of the hand-written
@@ -56,11 +56,11 @@ sBPF v3 rows and pina's published Pina, Quasar, and Anchor rows;
 
 | PDA counter, sBPF v3 | Program size | Create | Update |
 |---|---:|---:|---:|
-| Hopper, seeds on the account, any bump, balance quoted | 4,448 B | 1,359 CU | 181 CU |
-| Hopper, seeds on the account, any bump | 4,624 B | 1,486 CU | 181 CU |
-| Hopper, seeds on the account, canonical bump | 5,144 B | 3,158 CU | 181 CU |
-| Hopper, address hashed | 4,760 B | 1,477 CU | 350 CU |
-| Hopper raw | 4,880 B | 1,480 CU | 338 CU |
+| Hopper, seeds on the account, any bump, balance quoted | 3,672 B | 1,354 CU | 171 CU |
+| Hopper, seeds on the account, any bump | 3,824 B | 1,478 CU | 171 CU |
+| Hopper, seeds on the account, canonical bump | 4,208 B | 3,131 CU | 171 CU |
+| Hopper, address hashed | 3,976 B | 1,469 CU | 340 CU |
+| Hopper raw | 4,768 B | 1,477 CU | 338 CU |
 | Pina 0.25.1, published | 5,384 B | 1,496 CU | 346 CU |
 | Pina 0.25.1 with SIMD-0312, published | 5,056 B | 1,505 CU | 346 CU |
 | Quasar, published | 12,040 B | 3,471 CU | 338 CU |
@@ -74,7 +74,7 @@ versions named, built as sBPF v3 with its toolchain.
 
 The update is the instruction a counter runs for the rest of its life, and
 it is the column [seeds stored on the account](WRITING_HOPPER_PROGRAMS.md#seeds-on-the-account)
-change: 181 compute units, where the next lowest row is 338. Every check
+change: 171 compute units, where the next lowest row is 338. Every check
 is still made. The owner, the 16-byte header with its layout fingerprint,
 the borrow and the write gate are tested on that path, and the address is
 proven by comparing the signer with the authority the account has stored
@@ -83,7 +83,7 @@ Hopper's hashed one is 25.
 
 Creation is where the rows promise different things. Quasar and Anchor find
 the canonical bump on chain, and a Hopper layout that declares seeds
-requires it unless it says otherwise: 3,158 compute units here, against
+requires it unless it says otherwise: 3,131 compute units here, against
 3,471 and 3,557. This benchmark's authority has a canonical bump of 250, so
 the five bumps above it are each hashed and tested against the curve. An
 authority whose canonical bump is 255, which is half of them, skips all of
@@ -91,14 +91,14 @@ that: [on devnet](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-
 
 Pina and the hand-written Pinocchio program take whichever bump they are
 given, and create for 1,496 and 1,489. The three Hopper rows that
-do the same, with the same instruction data, create for less: 1,480 raw,
-1,477 with the framework and a hashed address, and 1,486 with the seeds
+do the same, with the same instruction data, create for less: 1,477 raw,
+1,469 with the framework and a hashed address, and 1,478 with the seeds
 stored. The framework rows also write the 16-byte header and pass the
 write gate, and the last one writes the 32-byte seed the update then never
 hashes. All three use the System instruction that lamports sent to the
 address beforehand cannot block, and all three are smaller than every
-published program. Told the balance by the caller, creation costs 1,359
-and the program is 4,448 bytes. That row takes eight more bytes of
+published program. Told the balance by the caller, creation costs 1,354
+and the program is 3,672 bytes. That row takes eight more bytes of
 instruction data than the others, so read its create next to the row below
 it.
 

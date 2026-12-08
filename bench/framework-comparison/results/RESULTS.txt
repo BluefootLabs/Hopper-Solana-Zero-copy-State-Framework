@@ -1,6 +1,6 @@
 # Hello and counter: Hopper next to other frameworks
 
-Generated 2026-12-04 22:53 UTC by `scripts/bench-framework-comparison.py`.
+Generated 2026-12-08 22:08 UTC by `scripts/bench-framework-comparison.py`.
 
 The Hopper programs are Hopper's own, written once on the raw tier and
 once with the framework. They are built with the release recipe and
@@ -10,10 +10,10 @@ compute units are one Mollusk run per instruction.
 
 Rows marked `measured here` were built and run on this machine:
 
-- `cargo-build-sbf 4.4.0 platform-tools v1.57`
+- `cargo-build-sbf 4.5.0 Default platform-tools: v1.57 Default Rust: 1.95.0`
 - `rustc 1.96.0 (ac68faa20 2026-05-25)`
 - Mollusk 0.15.1
-- Source `519de093a649bda8bfdda6cf5e33df40f7b36f47`; clean tree: `True`
+- Source `c1605e1c4540c39c02cbabba94172ffa5b4a0caf`; clean tree: `True`
 - Artifact build mode: `rebuilt`; ELF and lockfile SHA-256 hashes in `results.json`
 
 Rows marked `pina published` are copied from pina's
@@ -46,14 +46,14 @@ reading the Hopper rows.
 
 | Framework | Source | Size (bytes) | `initialize` CU | `increment` CU | Account bytes | vs Pinocchio size |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Hopper (substrate) | measured here | 5,936 | 1,480 | 338 | 10 | -9% |
-| Hopper (macro) | measured here | 5,832 | 1,477 | 350 | 25 | -10% |
-| Hopper (substrate, sBPFv3) | measured here | 4,880 | 1,480 | 338 | 10 | -25% |
-| Hopper (macro, sBPFv3) | measured here | 4,760 | 1,477 | 350 | 25 | -27% |
-| Hopper (macro, sBPFv3, account walk) | measured here | 5,520 | 1,495 | 356 | 25 | -15% |
-| Hopper (macro, stored seeds, sBPFv3) | measured here | 5,144 | 3,158 | 181 | 57 | -21% |
-| Hopper (macro, stored seeds, any bump, sBPFv3) | measured here | 4,624 | 1,486 | 181 | 57 | -29% |
-| Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3) | measured here | 4,448 | 1,359 | 181 | 57 | -32% |
+| Hopper (substrate) | measured here | 5,824 | 1,477 | 338 | 10 | -10% |
+| Hopper (macro) | measured here | 5,048 | 1,469 | 340 | 25 | -22% |
+| Hopper (substrate, sBPFv3) | measured here | 4,768 | 1,477 | 338 | 10 | -27% |
+| Hopper (macro, sBPFv3) | measured here | 3,976 | 1,469 | 340 | 25 | -39% |
+| Hopper (macro, sBPFv3, account walk) | measured here | 4,744 | 1,487 | 346 | 25 | -27% |
+| Hopper (macro, stored seeds, sBPFv3) | measured here | 4,208 | 3,131 | 171 | 57 | -35% |
+| Hopper (macro, stored seeds, any bump, sBPFv3) | measured here | 3,824 | 1,478 | 171 | 57 | -41% |
+| Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3) | measured here | 3,672 | 1,354 | 171 | 57 | -44% |
 | Pinocchio (pina reference, rebuilt here) | measured here (cross-check) | 6,520 | 1,490 | 1,720 | 10 | +0% |
 | Pina 0.25.1 | pina published | 5,384 | 1,496 | 346 |  | -17% |
 | Pina 0.25.1 (SIMD-0312) | pina published | 5,056 | 1,505 | 346 |  | -22% |
