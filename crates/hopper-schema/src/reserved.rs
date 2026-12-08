@@ -139,6 +139,7 @@ pub(crate) const C_KEPT: &[&str] = &[
     "HopperClientError",
     "HopperPubkey",
     "hopper_assert_layout_id",
+    "hopper_field_is_square",
     "hopper_field_mul",
     "hopper_field_reduce",
     "hopper_find_program_address",

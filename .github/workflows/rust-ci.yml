@@ -75,12 +75,17 @@ jobs:
         run: rustc --version | grep -E '^rustc 1\.96\.0 '
       - name: Run the complete host workspace suite
         run: cargo test --workspace --locked --no-fail-fast
-      - name: Compile the generated Go client and check its wire bytes and addresses
+      - name: Check generated Go wire bytes and Go and C address derivation
         env:
           HOPPER_SLICE_CLIENT_OUT: ${{ github.workspace }}/target/go-wire
           HOPPER_PDA_VECTORS: ${{ github.workspace }}/crates/hopper-runtime/tests/fixtures/program_address_vectors.txt
         run: |
           cargo test -p hopper-lang --features proc-macros --test borrowed_slices --locked
+          cc -O2 -std=c11 -Wall -Wextra -Wshadow -Wconversion -Werror -pedantic \
+            -fsanitize=undefined -fno-sanitize-recover=all \
+            -I"$HOPPER_SLICE_CLIENT_OUT" '-DHOPPER_CLIENT="client.h"' scripts/check-c-derivation.c \
+            -o "$HOPPER_SLICE_CLIENT_OUT/check-c-derivation"
+          "$HOPPER_SLICE_CLIENT_OUT/check-c-derivation" "$HOPPER_PDA_VECTORS"
           cp scripts/fixtures/*_test.go "$HOPPER_SLICE_CLIENT_OUT/"
           cd "$HOPPER_SLICE_CLIENT_OUT"
           go test -v client.go client_wire_test.go program_address_test.go
