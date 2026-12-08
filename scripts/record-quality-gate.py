@@ -32,7 +32,7 @@ def sources(root: Path) -> dict[str, str]:
     )
     paths = sorted(set(p for p in result.stdout.decode("utf-8").split("\0")
         if not p.startswith("audit/") and (p == "Cargo.lock" or p.endswith(".go.txt")
-        or Path(p).suffix in (".rs", ".toml", ".py", ".go", ".yml", ".yaml", ".json", ".stderr", ".md"))))
+        or Path(p).suffix in (".rs", ".toml", ".py", ".go", ".c", ".yml", ".yaml", ".json", ".stderr", ".md"))))
     if not paths:
         raise RuntimeError("no gate sources found")
     for path in paths:

@@ -1688,6 +1688,20 @@ A find function returns `HOPPER_CLIENT_NO_ADDRESS` when no bump gives an
 address. No seeds are known to do that. `hopper_find_program_address` is
 the search for any seeds, at most fifteen of at most 32 bytes each.
 
+The C client tests each candidate with binary Jacobi on eight 32-bit
+limbs. The inputs are public PDA seeds and program IDs. This is a
+variable-time point test, not a primitive for private keys. It changes no
+instruction bytes and saves no on-chain compute.
+
+To time a header, build [the host benchmark](../scripts/bench-client-pda.c)
+against it. It searches 8,192 vault addresses and checks the addresses and
+bumps against a Solana SDK checksum before printing CPU time per search.
+
+```sh
+cc -O2 -std=c11 -I. '-DHOPPER_CLIENT="client.h"' scripts/bench-client-pda.c -o bench-client-pda
+./bench-client-pda
+```
+
 [`scripts/check-c-derivation.c`](../scripts/check-c-derivation.c) holds a
 generated header to the table the Solana SDK wrote, the one the Python
 check reads: 152 addresses and 500 curve tests. It also runs the header's
