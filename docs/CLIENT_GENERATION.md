@@ -65,7 +65,7 @@ val leaf = PublicKey.findProgramAddress(
 ).publicKey
 ```
 
-Python derives it in `account_metas`, from the same seeds in the account's row. [Python Generation](#python-generation) has the call. Go and C carry no derivation. They print the plan beside the builder, and it says which argument, what integer and which end comes first: `PDA leaf: literal "leaf", account authority, arg shelf as u16 little-endian, arg serial as u64 big-endian`. The TypeScript SDK and the Kit client derived these from the address recipe already. The builder in `instructions.ts` still takes the address.
+Python derives it in `account_metas`, from the same seeds in the account's row. [Python Generation](#python-generation) has the call. The C header has `hopper_shelve_find_leaf` and fills the account in with `hopper_shelve_find_accounts`. [Finding an address in C](#finding-an-address-in-c) has the call. Go carries no derivation. It prints the plan beside the builder, and it says which argument, what integer and which end comes first: `PDA leaf: literal "leaf", account authority, arg shelf as u16 little-endian, arg serial as u64 big-endian`. C prints the same plan above its function. The TypeScript SDK and the Kit client derived these from the address recipe already. The builder in `instructions.ts` still takes the address.
 
 What a client needs to do this:
 
@@ -830,7 +830,7 @@ pub struct DrawAccounts {
 }
 ```
 
-Kotlin has `val foil: Boolean = true`, so a call that says nothing passes it. Python derives the counterfoil when the mapping says `"foil": True`, and leaves it out when the name is missing or `None`. C derives nothing, and the counterfoil is a pointer there like the other two. `hopper manager invoke` finds the counterfoil when the command line says nothing of it, and `--account foil=none` leaves it out.
+Kotlin has `val foil: Boolean = true`, so a call that says nothing passes it. Python derives the counterfoil when the mapping says `"foil": True`, and leaves it out when the name is missing or `None`. In C the counterfoil is a pointer like the other two, and `hopper_draw_find_foil` finds the address to point it at. `hopper manager invoke` finds the counterfoil when the command line says nothing of it, and `--account foil=none` leaves it out.
 
 The tally's seed is the steward. With no steward the program reads its own address in that slot, and so does the builder: `accounts.steward.as_ref().unwrap_or(program_id)` in Rust, `accounts.steward ?: programId` in Kotlin. Python's `account_metas` seeds the tally with the `program_id` it was given.
 
@@ -852,7 +852,7 @@ The builder knows the stub's address whether the stub is passed or not. The prog
     );
 ```
 
-Kotlin writes `if (accounts.stub) stub else programId`. Python reads its mapping: `"stub": True` seeds the page with the stub, and a stub left out seeds it with `program_id`. The builder working from the manifest does the same after `absent("stub")`. An optional account at a fixed address that seeds another account follows the same rule.
+Kotlin writes `if (accounts.stub) stub else programId`. C writes `accounts->stub != NULL ? accounts->stub->bytes : program_id->bytes`. Python reads its mapping: `"stub": True` seeds the page with the stub, and a stub left out seeds it with `program_id`. The builder working from the manifest does the same after `absent("stub")`. An optional account at a fixed address that seeds another account follows the same rule.
 
 Before this the Rust and Kotlin builders seeded the page with the stub's address either way. A claim built with `stub: false` named a page the program refused. [`tests/optional_account_clients.rs`](../tests/optional_account_clients.rs) runs the claim both ways and shows the program refusing the stub's page when the stub is left out.
 
@@ -904,6 +904,7 @@ The accounts still go on the wire in the order the context declares them: the lo
 | Rust, Kotlin, web3.js | the builder writes each address after the ones that seed it |
 | Kit | `resolveKitAccounts` resolves an account a seed names before the account it seeds |
 | Python | `find_account` finds the account a seed names first |
+| C | `hopper_<instruction>_find_accounts` finds each address after the ones that seed it |
 | `hopper_sdk` builder | goes round the accounts until nothing more is found |
 | `hopper manager invoke` | the same |
 
@@ -913,7 +914,7 @@ Two accounts that seed each other have no address anyone can find: `seeds = [b"l
 
 Before this the Rust, Kotlin and web3.js builders wrote the addresses in the context's order. For the context above the Rust client stopped with ``cannot find value `flare` in this scope``, the Kotlin one with an unresolved reference, and the web3.js one used `flare` before its declaration. `hopper_sdk`'s builder, given one of two accounts that seed each other, found the other from it. It asks for both now, like the rest.
 
-[`tests/seed_order_clients.rs`](../tests/seed_order_clients.rs) runs the program with the three declared log first, builds the call from the manifest, and pins the order in the three builders. The Rust, Kotlin, web3.js and Python clients of that program were each compiled and run, and each wrote the five accounts the program takes.
+[`tests/seed_order_clients.rs`](../tests/seed_order_clients.rs) runs the program with the three declared log first, builds the call from the manifest, and pins the order in the three builders. The Rust, Kotlin, web3.js, Python and C clients of that program were each compiled and run, and each wrote the five accounts the program takes.
 
 ### An address under another program
 
@@ -984,7 +985,7 @@ The Python row carries the seeds and the program they are under:
 
 `account_metas` derives it when the mapping leaves it out. `find_account` takes `None` for the program id here, because nothing in this address is under the calling program. A program the caller passes is `"under": ("account", "cellar")`, and a seed that is an address is `("address", "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA")`.
 
-The C header and the Go package carry no derivation. They ask for the account and print the same plan beside the builder. The web3.js `addresses.ts` and the Kit resolver found these accounts already, and the [Codama IDL](#codama-idl) writes them as a `pdaNode`.
+The C header finds it with `hopper_<instruction>_find_<account>`, under the program the recipe names, and prints the same plan above the function. The Go package carries no derivation. It asks for the account and prints the plan beside the builder. The web3.js `addresses.ts` and the Kit resolver found these accounts already, and the [Codama IDL](#codama-idl) writes them as a `pdaNode`.
 
 A builder follows a recipe only where it can read all of it:
 
@@ -1565,6 +1566,8 @@ C generation emits a single header-style client with:
   prefix size plus discriminator
 - `hopper_build_<instruction>_data` payload builders
 - `hopper_<instruction>_account_metas` account metadata helpers
+- `hopper_<instruction>_find_<account>` for each address the program
+  derives, and `hopper_<instruction>_find_accounts` to fill them all in
 - `hopper_decode_<instruction>_return` for each instruction that
   [returns a value](#what-a-handler-returns)
 - event decoders and explicit `HopperClientError` return codes
@@ -1601,6 +1604,96 @@ each variant, numbered in the order the program tries them. The accounts
 struct has a member `<account>_as` after the account's. An instruction where
 such a choice is optional takes the program id too, to see an account that
 was left out.
+
+### Finding an address in C
+
+The header finds the addresses the program derives. It has no Solana
+library to call, so a header with an address to find carries the search:
+SHA-256, the test for a point of the ed25519 curve and the walk down from
+bump 255, in about 210 lines of C11 that need `<string.h>` and nothing
+else. A header with nothing to find is the header it was, byte for byte.
+
+A derived account stays a member of the accounts struct. C cannot leave a
+member out of a call, and a caller may want another address there. Set the
+accounts you have, let the header fill in the rest, then build:
+
+```c
+HopperShelveAccounts accounts;
+HopperShelveArgs args = {.shelf = 7, .serial = 42};
+HopperAccountMeta metas[HOPPER_SHELVE_ACCOUNT_COUNT];
+
+memset(&accounts, 0, sizeof accounts);
+accounts.authority = authority;
+if (hopper_shelve_find_accounts(&accounts, &args, &program_id) != HOPPER_CLIENT_OK) {
+    return 1;
+}
+hopper_shelve_account_metas(&accounts, metas);
+```
+
+`hopper_shelve_find_accounts` writes `accounts.leaf` and then
+`accounts.tray`, which is seeded by the leaf. It finds each address after
+the ones it is found from, whatever order the context declares them in.
+An address written after the call is sent as it is.
+
+Each address has a function of its own, for a caller who wants one address
+or its bump:
+
+```c
+/* PDA leaf: literal "leaf", account authority, arg shelf as u16 little-endian, arg serial as u64 big-endian */
+static inline HopperClientError hopper_shelve_find_leaf(
+    const HopperShelveAccounts *accounts,
+    const HopperShelveArgs *args,
+    const HopperPubkey *program_id,
+    HopperPubkey *out,
+    uint8_t *bump);
+```
+
+`bump` may be `NULL`. `args` is there when the instruction has arguments.
+The comment above each function is the plan in words: which account, which
+argument, what integer and which end comes first. An address the manifest
+has a [recipe](#an-address-under-another-program) for is found under the
+program the recipe names, so a wallet's token account comes out the same
+whoever calls.
+
+An account that [may be left out](#an-account-a-call-may-leave-out) is a
+pointer the caller owns. It has a find function and no line in
+`find_accounts`: find the address into a `HopperPubkey` of your own and
+point the member at it, or leave the member `NULL`. Left out, it is the
+program's address as a seed, which is what the program reads in that slot.
+
+```c
+HopperPubkey stub;
+hopper_claim_find_stub(&accounts, &program_id, &stub, NULL);
+accounts.stub = &stub;          /* or NULL to leave it out */
+hopper_claim_find_accounts(&accounts, &program_id);   /* the page */
+```
+
+A find function returns `HOPPER_CLIENT_NO_ADDRESS` when no bump gives an
+address. No seeds are known to do that. `hopper_find_program_address` is
+the search for any seeds, at most fifteen of at most 32 bytes each.
+
+[`scripts/check-c-derivation.c`](../scripts/check-c-derivation.c) holds a
+generated header to the table the Solana SDK wrote, the one the Python
+check reads: 152 addresses and 500 curve tests. It also runs the header's
+SHA-256 over every message length from 0 to 200.
+
+```text
+cc -std=c11 -I . -DHOPPER_CLIENT='"client.h"' -o check scripts/check-c-derivation.c
+./check crates/hopper-runtime/tests/fixtures/program_address_vectors.txt
+152 addresses and 500 curve tests held to the table, 0 differ
+```
+
+The header compiles with `-std=c11 -Wall -Wextra -Wshadow -Wconversion
+-Werror -pedantic` and reads as C++17. Four programs were run through
+theirs. The cider press wrote the twelve accounts the Rust client wrote,
+two token accounts and an address under a program passed as an account
+among them. The coast wrote its five with the log declared above the flare
+that seeds it. The tombola matched the Python client for the eight ways a
+draw's three optional accounts are passed or left out, and the Rust client
+for a claim with the stub and without. A shelf with an integer seed of
+every width, signed and unsigned, either end first, an empty seed and an
+address of fifteen seeds matched both the Python client and seeds written
+out by hand.
 
 ## Rust Client Generation
 

@@ -7,7 +7,7 @@
 
 extern crate alloc;
 
-use alloc::{format, string::String};
+use alloc::{format, string::String, vec::Vec};
 use core::fmt;
 
 use crate::roll::{self, Owner, Roll, Spelled};
@@ -67,32 +67,40 @@ fn write_client(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, names: &Roll
     writeln!(f, "    HOPPER_CLIENT_UNSUPPORTED_ENCODING = 4,")?;
     writeln!(f, "    HOPPER_CLIENT_ARGUMENT_TOO_LONG = 5,")?;
     // Only a program with account groups can be handed a wrong number
-    // of them, and only one with a handler that returns a value has
-    // return data to measure. Every other header keeps the codes it had.
+    // of them, only one with a handler that returns a value has return
+    // data to measure, and only one with an address to find can fail to
+    // find it. Every other header keeps the codes it had.
     let counts_accounts = prog
         .instructions
         .iter()
         .any(|ix| !ix.typed_groups().is_empty());
     let returns_values = prog.instructions.iter().any(|ix| ix.returns.is_some());
+    let finds = finds_addresses(prog);
     let comma = |more: bool| if more { "," } else { "" };
     writeln!(
         f,
         "    HOPPER_CLIENT_INVALID_UTF8 = 6{}",
-        comma(counts_accounts || returns_values)
+        comma(counts_accounts || returns_values || finds)
     )?;
     if counts_accounts {
         writeln!(
             f,
             "    HOPPER_CLIENT_ACCOUNT_COUNT = 7{}",
-            comma(returns_values)
+            comma(returns_values || finds)
         )?;
     }
     if returns_values {
-        writeln!(f, "    HOPPER_CLIENT_RETURN_LENGTH = 8")?;
+        writeln!(f, "    HOPPER_CLIENT_RETURN_LENGTH = 8{}", comma(finds))?;
+    }
+    if finds {
+        writeln!(f, "    HOPPER_CLIENT_NO_ADDRESS = 9")?;
     }
     writeln!(f, "}} HopperClientError;")?;
     writeln!(f)?;
     write_helpers(f)?;
+    if finds {
+        write_address_search(f)?;
+    }
 
     for layout in prog.layouts.iter() {
         write_layout(f, layout, names)?;
@@ -606,21 +614,6 @@ fn write_instruction(
         writeln!(f)?;
     }
 
-    // Program-derived accounts: this dependency-free client carries no PDA
-    // crypto, so document the seed plan for host-side derivation.
-    for account in ix.accounts.iter() {
-        if crate::clientgen::account_is_derived(ix, account) {
-            write!(f, "/* PDA ")?;
-            crate::clientgen::write_seed_plan(f, ix, account)?;
-            writeln!(f, " (derive host-side) */")?;
-        } else if let Some(recipe) = crate::clientgen::account_recipe(prog, ix, account) {
-            // An address recipe finds this one, under another program
-            // as often as not.
-            write!(f, "/* PDA ")?;
-            crate::clientgen::write_recipe_plan(f, ix, recipe)?;
-            writeln!(f, " (derive host-side) */")?;
-        }
-    }
     // The keys of each account group, written once for a group several
     // instructions take.
     for group in groups {
@@ -990,6 +983,10 @@ fn write_instruction(
     writeln!(f, "}}")?;
     writeln!(f)?;
 
+    // An account its seeds or an address recipe place: a function that
+    // finds each, and one that writes them all into the accounts.
+    write_finders(f, prog, ix, names, &n)?;
+
     write!(
         f,
         "static inline HopperClientError {n_build_data}(",
@@ -1029,6 +1026,577 @@ fn write_instruction(
     writeln!(f, "}}")?;
     writeln!(f)?;
     write_return_decoder(f, ix, names)
+}
+
+/// Whether the header finds any address: some instruction has an account
+/// its seeds or an address recipe place
+/// ([`crate::clientgen::find_order`]). Only such a header carries the
+/// search and its error code.
+fn finds_addresses(prog: &ProgramManifest) -> bool {
+    prog.instructions
+        .iter()
+        .any(|ix| !crate::clientgen::find_order(prog, ix).is_empty())
+}
+
+/// `hopper_draw_find_ticket`: the function that finds the address of one
+/// account of an instruction.
+fn finder_name(names: &Roll, ix: &InstructionDescriptor, account: &'static str) -> String {
+    names.name(
+        Owner::account(ix.name, account),
+        format_args!(
+            "hopper_{}_find_{}",
+            snake_case(ix.name),
+            snake_case(account)
+        ),
+    )
+}
+
+/// `{0x6cu, 0x65u}`: bytes as a C initializer.
+fn c_bytes(bytes: &[u8]) -> String {
+    let mut out = String::from("{");
+    for (n, byte) in bytes.iter().enumerate() {
+        if n > 0 {
+            out.push_str(", ");
+        }
+        out.push_str(&format!("0x{byte:02x}u"));
+    }
+    out.push('}');
+    out
+}
+
+/// One address search as it is written: what it declares, what it fills
+/// in before it searches, each seed as a pointer and a length, and which
+/// of its parameters it reads.
+#[derive(Default)]
+struct Search {
+    declared: Vec<String>,
+    filled: Vec<String>,
+    seeds: Vec<(String, String)>,
+    reads_accounts: bool,
+    reads_args: bool,
+    reads_program: bool,
+}
+
+impl Search {
+    /// Bytes the manifest has: a literal, bytes written out, an address.
+    fn bytes(&mut self, bytes: &[u8]) {
+        let at = self.seeds.len();
+        if bytes.is_empty() {
+            // C has no array of no elements.
+            self.seeds.push(("NULL".into(), "0u".into()));
+            return;
+        }
+        self.declared.push(format!(
+            "    static const uint8_t seed_{at}[{}] = {};",
+            bytes.len(),
+            c_bytes(bytes)
+        ));
+        self.seeds
+            .push((format!("seed_{at}"), format!("{}u", bytes.len())));
+    }
+
+    /// The address of an account of the instruction, as the program reads
+    /// it in that slot: the header's constant for one at a fixed address,
+    /// the program's id for the program itself and for one that is left
+    /// out, and the caller's key for every other.
+    fn account_bytes(
+        &mut self,
+        prog: &ProgramManifest,
+        ix: &InstructionDescriptor,
+        names: &Roll,
+        name: &str,
+    ) -> String {
+        let Some(account) = ix.accounts.iter().find(|account| account.name == name) else {
+            self.reads_accounts = true;
+            return format!("accounts->{}.bytes", member(name));
+        };
+        let field = member(account.name);
+        let fixed = crate::clientgen::account_fixed_address(account).is_some();
+        if crate::clientgen::account_is_optional(prog, ix, account) {
+            self.reads_accounts = true;
+            self.reads_program = true;
+            return if fixed {
+                format!(
+                    "(accounts->{field} ? {}.bytes : program_id->bytes)",
+                    fixed_address_name(names, ix, account.name)
+                )
+            } else {
+                format!(
+                    "(accounts->{field} != NULL ? accounts->{field}->bytes : program_id->bytes)"
+                )
+            };
+        }
+        if fixed {
+            return format!("{}.bytes", fixed_address_name(names, ix, account.name));
+        }
+        if crate::clientgen::account_is_program(prog, ix, account) {
+            self.reads_program = true;
+            return "program_id->bytes".into();
+        }
+        self.reads_accounts = true;
+        format!("accounts->{field}.bytes")
+    }
+
+    /// An account of the instruction as a seed.
+    fn account(
+        &mut self,
+        prog: &ProgramManifest,
+        ix: &InstructionDescriptor,
+        names: &Roll,
+        name: &str,
+    ) {
+        let bytes = self.account_bytes(prog, ix, names, name);
+        self.seeds.push((bytes, "32u".into()));
+    }
+
+    /// An integer argument, in the byte order the seed takes it.
+    fn integer(&mut self, integer: &crate::clientgen::IntegerSeed<'_>) {
+        let at = self.seeds.len();
+        let width = integer.width;
+        let field = member(integer.arg.name);
+        let place = if integer.big_endian {
+            format!("{}u - k", width - 1)
+        } else {
+            "k".into()
+        };
+        let by_value = matches!(
+            crate::clientgen::canonical_wire_type(integer.arg.value_type()),
+            "u8" | "i8" | "u16" | "i16" | "u32" | "i32" | "u64" | "i64"
+        );
+        self.reads_args = true;
+        self.declared
+            .push(format!("    uint8_t seed_{at}[{width}];"));
+        self.filled.push(if by_value {
+            format!(
+                "    for (size_t k = 0; k < {width}u; k++) seed_{at}[k] = (uint8_t)(((uint64_t)args->{field} >> (8u * ({place}))) & 0xffu);"
+            )
+        } else {
+            // Wider than C has an integer for. The argument is its bytes,
+            // the low one first.
+            format!(
+                "    for (size_t k = 0; k < {width}u; k++) seed_{at}[k] = args->{field}[{place}];"
+            )
+        });
+        self.seeds.push((format!("seed_{at}"), format!("{width}u")));
+    }
+}
+
+/// The address search of each account `ix` has seeds for, and one
+/// function that writes them all into the accounts.
+///
+/// An account the builders of the other clients derive is still a member
+/// of the accounts here: C has no way to leave a member out of a call.
+/// `hopper_<ix>_find_accounts` fills those members in, each after the
+/// ones it is found from ([`crate::clientgen::find_order`]), and the
+/// caller who wants another address there writes it afterwards. An
+/// account that may be left out is a pointer the caller owns, so its
+/// function finds the address and the caller points at it.
+fn write_finders(
+    f: &mut fmt::Formatter<'_>,
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+    names: &Roll,
+    n: &Spelled<'_>,
+) -> fmt::Result {
+    use crate::placement::{RecipeProgram, RecipeSeed};
+
+    let order = crate::clientgen::find_order(prog, ix);
+    if order.is_empty() {
+        return Ok(());
+    }
+    let accounts_type = n.pascal("Hopper", "Accounts");
+    let (args_param, args_arg) = if ix.args.is_empty() {
+        (String::new(), "")
+    } else {
+        (
+            format!("const {} *args, ", n.pascal("Hopper", "Args")),
+            "args, ",
+        )
+    };
+    let mut written = Vec::new();
+    for account in order.iter().filter_map(|at| ix.accounts.get(*at)) {
+        let recipe = crate::clientgen::account_recipe(prog, ix, account);
+        let mut search = Search::default();
+        match recipe {
+            None => {
+                for seed in account.seeds.iter() {
+                    match crate::classify_seed(seed) {
+                        crate::SeedPart::Literal(text) => search.bytes(text.as_bytes()),
+                        crate::SeedPart::Bytes(digits) => {
+                            let bytes: Vec<u8> = crate::seed_hex_bytes(digits).collect();
+                            search.bytes(&bytes);
+                        }
+                        crate::SeedPart::Account(name) => search.account(prog, ix, names, name),
+                        crate::SeedPart::Arg(_) => {
+                            if let Some(integer) = crate::clientgen::integer_seed(ix, seed) {
+                                search.integer(&integer);
+                            }
+                        }
+                        crate::SeedPart::Unknown(_) => {}
+                    }
+                }
+            }
+            Some(recipe) => {
+                for seed in recipe.seeds {
+                    match seed {
+                        RecipeSeed::Bytes(bytes) => search.bytes(bytes),
+                        RecipeSeed::Address(address) => search.bytes(address),
+                        RecipeSeed::Account(name) => search.account(prog, ix, names, name),
+                        RecipeSeed::Integer { .. } => {
+                            if let Some(integer) = crate::clientgen::recipe_integer(ix, seed) {
+                                search.integer(&integer);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // The program the address is under: the one the call is for,
+        // unless a recipe names another.
+        let under = match recipe.map(|recipe| recipe.program) {
+            None | Some(RecipeProgram::Executing) => {
+                search.reads_program = true;
+                String::from("program_id->bytes")
+            }
+            Some(RecipeProgram::Address(address)) => {
+                search.declared.push(format!(
+                    "    static const uint8_t under[32] = {};",
+                    c_bytes(&address)
+                ));
+                String::from("under")
+            }
+            Some(RecipeProgram::Account(name)) => search.account_bytes(prog, ix, names, name),
+        };
+
+        // In words first. A seed's text could close the comment.
+        let plan = format!(
+            "{}",
+            crate::clientgen::Rendered(|f: &mut fmt::Formatter<'_>| match recipe {
+                Some(recipe) => crate::clientgen::write_recipe_plan(f, ix, recipe),
+                None => crate::clientgen::write_seed_plan(f, ix, account),
+            })
+        );
+        writeln!(f, "/* PDA {} */", plan.replace("*/", "* /"))?;
+        let finder = finder_name(names, ix, account.name);
+        if crate::clientgen::account_is_optional(prog, ix, account) {
+            writeln!(
+                f,
+                "/* `{}` may be left out, so the caller owns the pointer: find the address, then point at it */",
+                account.name
+            )?;
+        } else {
+            written.push((finder.clone(), account.name));
+        }
+        writeln!(
+            f,
+            "static inline HopperClientError {finder}(const {accounts_type} *accounts, {args_param}const HopperPubkey *program_id, HopperPubkey *out, uint8_t *bump) {{"
+        )?;
+        for line in &search.declared {
+            writeln!(f, "{line}")?;
+        }
+        // C has no array of no elements, and an address can have no seeds.
+        let room = search.seeds.len().max(1);
+        writeln!(f, "    const uint8_t *seeds[{room}];")?;
+        writeln!(f, "    size_t lens[{room}];")?;
+        writeln!(f, "    uint8_t found = 0;")?;
+        if !search.reads_accounts {
+            writeln!(f, "    (void)accounts;")?;
+        }
+        if !ix.args.is_empty() && !search.reads_args {
+            writeln!(f, "    (void)args;")?;
+        }
+        if !search.reads_program {
+            writeln!(f, "    (void)program_id;")?;
+        }
+        for line in &search.filled {
+            writeln!(f, "{line}")?;
+        }
+        if search.seeds.is_empty() {
+            writeln!(f, "    seeds[0] = NULL;")?;
+            writeln!(f, "    lens[0] = 0u;")?;
+        }
+        for (i, (bytes, len)) in search.seeds.iter().enumerate() {
+            writeln!(f, "    seeds[{i}] = {bytes};")?;
+            writeln!(f, "    lens[{i}] = {len};")?;
+        }
+        writeln!(
+            f,
+            "    if (!hopper_find_program_address(seeds, lens, {}u, {under}, out->bytes, &found)) return HOPPER_CLIENT_NO_ADDRESS;",
+            search.seeds.len()
+        )?;
+        writeln!(f, "    if (bump != NULL) *bump = found;")?;
+        writeln!(f, "    return HOPPER_CLIENT_OK;")?;
+        writeln!(f, "}}")?;
+        writeln!(f)?;
+    }
+
+    if written.is_empty() {
+        return Ok(());
+    }
+    write!(
+        f,
+        "/* Writes into `accounts` every address `{}` has seeds for:",
+        ix.name
+    )?;
+    for (i, (_, account)) in written.iter().enumerate() {
+        write!(f, "{} {account}", if i == 0 { "" } else { "," })?;
+    }
+    writeln!(
+        f,
+        ". Set the accounts they are found from first, then call the metas function. */"
+    )?;
+    writeln!(
+        f,
+        "static inline HopperClientError {}({accounts_type} *accounts, {args_param}const HopperPubkey *program_id) {{",
+        n.snake("hopper_", "_find_accounts")
+    )?;
+    writeln!(f, "    HopperClientError found;")?;
+    for (finder, account) in &written {
+        writeln!(
+            f,
+            "    found = {finder}(accounts, {args_arg}program_id, &accounts->{}, NULL);",
+            member(account)
+        )?;
+        writeln!(f, "    if (found != HOPPER_CLIENT_OK) return found;")?;
+    }
+    writeln!(f, "    return HOPPER_CLIENT_OK;")?;
+    writeln!(f, "}}")?;
+    writeln!(f)
+}
+
+/// The address search a header carries when it has an address to find:
+/// SHA-256, the test for a point of the ed25519 curve and the search for
+/// the bump, in C11 with nothing beyond `<string.h>`. A program address is
+/// the hash of its seeds, a bump, the program and a marker, for the
+/// highest bump whose hash is no point of the curve.
+///
+/// The field arithmetic is on eight 32-bit limbs, which every C compiler
+/// has, and the point test is Euler's criterion on `(y^2 - 1)(d y^2 + 1)`:
+/// that product is a square exactly when the quotient the curve equation
+/// asks about is. `scripts/check-c-derivation.c` holds a generated header
+/// to the table the Solana SDK wrote.
+fn write_address_search(f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    for line in [
+        "/* The address search: SHA-256, the test for a point of the ed25519 curve",
+        " * and the search for the bump. Every find function below calls it. */",
+        "static inline void hopper_sha256_block(uint32_t h[8], const uint8_t *block) {",
+        "    static const uint32_t k[64] = {",
+        "        0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u, 0x923f82a4u, 0xab1c5ed5u,",
+        "        0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u, 0x72be5d74u, 0x80deb1feu, 0x9bdc06a7u, 0xc19bf174u,",
+        "        0xe49b69c1u, 0xefbe4786u, 0x0fc19dc6u, 0x240ca1ccu, 0x2de92c6fu, 0x4a7484aau, 0x5cb0a9dcu, 0x76f988dau,",
+        "        0x983e5152u, 0xa831c66du, 0xb00327c8u, 0xbf597fc7u, 0xc6e00bf3u, 0xd5a79147u, 0x06ca6351u, 0x14292967u,",
+        "        0x27b70a85u, 0x2e1b2138u, 0x4d2c6dfcu, 0x53380d13u, 0x650a7354u, 0x766a0abbu, 0x81c2c92eu, 0x92722c85u,",
+        "        0xa2bfe8a1u, 0xa81a664bu, 0xc24b8b70u, 0xc76c51a3u, 0xd192e819u, 0xd6990624u, 0xf40e3585u, 0x106aa070u,",
+        "        0x19a4c116u, 0x1e376c08u, 0x2748774cu, 0x34b0bcb5u, 0x391c0cb3u, 0x4ed8aa4au, 0x5b9cca4fu, 0x682e6ff3u,",
+        "        0x748f82eeu, 0x78a5636fu, 0x84c87814u, 0x8cc70208u, 0x90befffau, 0xa4506cebu, 0xbef9a3f7u, 0xc67178f2u,",
+        "    };",
+        "    uint32_t w[64];",
+        "    uint32_t s[8];",
+        "    for (size_t i = 0; i < 16; i++) {",
+        "        w[i] = ((uint32_t)block[4 * i] << 24) | ((uint32_t)block[4 * i + 1] << 16)",
+        "            | ((uint32_t)block[4 * i + 2] << 8) | (uint32_t)block[4 * i + 3];",
+        "    }",
+        "    for (size_t i = 16; i < 64; i++) {",
+        "        uint32_t a = w[i - 15];",
+        "        uint32_t b = w[i - 2];",
+        "        uint32_t low = ((a >> 7) | (a << 25)) ^ ((a >> 18) | (a << 14)) ^ (a >> 3);",
+        "        uint32_t high = ((b >> 17) | (b << 15)) ^ ((b >> 19) | (b << 13)) ^ (b >> 10);",
+        "        w[i] = w[i - 16] + low + w[i - 7] + high;",
+        "    }",
+        "    for (size_t i = 0; i < 8; i++) s[i] = h[i];",
+        "    for (size_t i = 0; i < 64; i++) {",
+        "        uint32_t a = s[0];",
+        "        uint32_t e = s[4];",
+        "        uint32_t t1 = s[7] + (((e >> 6) | (e << 26)) ^ ((e >> 11) | (e << 21)) ^ ((e >> 25) | (e << 7)))",
+        "            + ((e & s[5]) ^ (~e & s[6])) + k[i] + w[i];",
+        "        uint32_t t2 = (((a >> 2) | (a << 30)) ^ ((a >> 13) | (a << 19)) ^ ((a >> 22) | (a << 10)))",
+        "            + ((a & s[1]) ^ (a & s[2]) ^ (s[1] & s[2]));",
+        "        s[7] = s[6]; s[6] = s[5]; s[5] = s[4]; s[4] = s[3] + t1;",
+        "        s[3] = s[2]; s[2] = s[1]; s[1] = s[0]; s[0] = t1 + t2;",
+        "    }",
+        "    for (size_t i = 0; i < 8; i++) h[i] += s[i];",
+        "}",
+        "",
+        "/* The SHA-256 of `len` bytes. */",
+        "static inline void hopper_sha256(const uint8_t *data, size_t len, uint8_t out[32]) {",
+        "    uint32_t h[8] = {",
+        "        0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au, 0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u,",
+        "    };",
+        "    uint8_t last[128];",
+        "    size_t whole = len - len % 64u;",
+        "    size_t rest = len - whole;",
+        "    size_t padded = rest < 56u ? 64u : 128u;",
+        "    uint64_t bits = (uint64_t)len * 8u;",
+        "    for (size_t at = 0; at < whole; at += 64u) hopper_sha256_block(h, data + at);",
+        "    memset(last, 0, sizeof last);",
+        "    if (rest != 0u) memcpy(last, data + whole, rest);",
+        "    last[rest] = 0x80u;",
+        "    for (size_t i = 0; i < 8; i++) last[padded - 1u - i] = (uint8_t)((bits >> (8u * i)) & 0xffu);",
+        "    hopper_sha256_block(h, last);",
+        "    if (padded == 128u) hopper_sha256_block(h, last + 64);",
+        "    for (size_t i = 0; i < 8; i++) {",
+        "        out[4 * i] = (uint8_t)(h[i] >> 24);",
+        "        out[4 * i + 1] = (uint8_t)((h[i] >> 16) & 0xffu);",
+        "        out[4 * i + 2] = (uint8_t)((h[i] >> 8) & 0xffu);",
+        "        out[4 * i + 3] = (uint8_t)(h[i] & 0xffu);",
+        "    }",
+        "}",
+        "",
+        "/* out = a * b modulo 2^255 - 19. A number is eight 32-bit limbs, the low",
+        " * one first, and need not be below the modulus. `out` may be `a` or `b`. */",
+        "static inline void hopper_field_mul(uint32_t out[8], const uint32_t a[8], const uint32_t b[8]) {",
+        "    uint32_t wide[16];",
+        "    uint64_t carry;",
+        "    memset(wide, 0, sizeof wide);",
+        "    for (size_t i = 0; i < 8; i++) {",
+        "        carry = 0;",
+        "        for (size_t j = 0; j < 8; j++) {",
+        "            uint64_t t = (uint64_t)a[i] * b[j] + wide[i + j] + carry;",
+        "            wide[i + j] = (uint32_t)(t & 0xffffffffu);",
+        "            carry = t >> 32;",
+        "        }",
+        "        wide[i + 8] = (uint32_t)carry;",
+        "    }",
+        "    /* 2^256 is 38. */",
+        "    carry = 0;",
+        "    for (size_t i = 0; i < 8; i++) {",
+        "        uint64_t t = (uint64_t)wide[i] + (uint64_t)wide[i + 8] * 38u + carry;",
+        "        out[i] = (uint32_t)(t & 0xffffffffu);",
+        "        carry = t >> 32;",
+        "    }",
+        "    carry *= 38u;",
+        "    for (size_t i = 0; i < 8; i++) {",
+        "        uint64_t t = (uint64_t)out[i] + carry;",
+        "        out[i] = (uint32_t)(t & 0xffffffffu);",
+        "        carry = t >> 32;",
+        "    }",
+        "    /* A carry here left less than 38 * 39 behind, so this one cannot. */",
+        "    if (carry != 0u) out[0] += 38u;",
+        "}",
+        "",
+        "/* x modulo 2^255 - 19, as the one number below the modulus. */",
+        "static inline void hopper_field_reduce(uint32_t x[8]) {",
+        "    uint32_t t[8];",
+        "    uint64_t carry;",
+        "    /* 2^255 is 19. The second pass takes what the first carried up. */",
+        "    for (size_t pass = 0; pass < 2; pass++) {",
+        "        carry = (uint64_t)(x[7] >> 31) * 19u;",
+        "        x[7] &= 0x7fffffffu;",
+        "        for (size_t i = 0; i < 8; i++) {",
+        "            uint64_t sum = (uint64_t)x[i] + carry;",
+        "            x[i] = (uint32_t)(sum & 0xffffffffu);",
+        "            carry = sum >> 32;",
+        "        }",
+        "    }",
+        "    /* x is below 2^255. It is at or above the modulus when x + 19 is not. */",
+        "    carry = 19u;",
+        "    for (size_t i = 0; i < 8; i++) {",
+        "        uint64_t sum = (uint64_t)x[i] + carry;",
+        "        t[i] = (uint32_t)(sum & 0xffffffffu);",
+        "        carry = sum >> 32;",
+        "    }",
+        "    if ((t[7] >> 31) != 0u) {",
+        "        t[7] &= 0x7fffffffu;",
+        "        for (size_t i = 0; i < 8; i++) x[i] = t[i];",
+        "    }",
+        "}",
+        "",
+        "/* Whether 32 bytes are a point of the ed25519 curve, as the runtime asks",
+        " * it of a program address: y is the bytes without the top bit, and",
+        " * (y^2 - 1) / (d y^2 + 1) has a square root. */",
+        "static inline bool hopper_on_curve(const uint8_t point[32]) {",
+        "    static const uint32_t d[8] = {",
+        "        0x135978a3u, 0x75eb4dcau, 0x4141d8abu, 0x00700a4du, 0x7779e898u, 0x8cc74079u, 0x2b6ffe73u, 0x52036ceeu,",
+        "    };",
+        "    /* The modulus less one. Added to a reduced number, it takes one off. */",
+        "    static const uint32_t less_one[8] = {",
+        "        0xffffffecu, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0x7fffffffu,",
+        "    };",
+        "    uint32_t y[8];",
+        "    uint32_t u[8];",
+        "    uint32_t v[8];",
+        "    uint32_t w[8];",
+        "    uint32_t r[8];",
+        "    uint64_t carry;",
+        "    uint32_t any = 0;",
+        "    for (size_t i = 0; i < 8; i++) {",
+        "        y[i] = (uint32_t)point[4 * i] | ((uint32_t)point[4 * i + 1] << 8)",
+        "            | ((uint32_t)point[4 * i + 2] << 16) | ((uint32_t)point[4 * i + 3] << 24);",
+        "    }",
+        "    y[7] &= 0x7fffffffu;",
+        "    hopper_field_mul(y, y, y);",
+        "    hopper_field_reduce(y);",
+        "    /* u = y^2 - 1 */",
+        "    carry = 0;",
+        "    for (size_t i = 0; i < 8; i++) {",
+        "        uint64_t sum = (uint64_t)y[i] + less_one[i] + carry;",
+        "        u[i] = (uint32_t)(sum & 0xffffffffu);",
+        "        carry = sum >> 32;",
+        "    }",
+        "    /* v = d y^2 + 1 */",
+        "    hopper_field_mul(v, d, y);",
+        "    hopper_field_reduce(v);",
+        "    carry = 1u;",
+        "    for (size_t i = 0; i < 8; i++) {",
+        "        uint64_t sum = (uint64_t)v[i] + carry;",
+        "        v[i] = (uint32_t)(sum & 0xffffffffu);",
+        "        carry = sum >> 32;",
+        "    }",
+        "    /* v is never zero, so u / v is a square when u v is. Zero is one, and",
+        "     * any other number is when its power (modulus - 1) / 2 is one. That",
+        "     * exponent is 2^254 - 10: bits 253 to 4, bit 2 and bit 1. */",
+        "    hopper_field_mul(w, u, v);",
+        "    hopper_field_reduce(w);",
+        "    for (size_t i = 0; i < 8; i++) any |= w[i];",
+        "    if (any == 0u) return true;",
+        "    memset(r, 0, sizeof r);",
+        "    r[0] = 1u;",
+        "    for (size_t left = 254; left > 0; left--) {",
+        "        size_t bit = left - 1u;",
+        "        hopper_field_mul(r, r, r);",
+        "        if (bit >= 4u || bit == 2u || bit == 1u) hopper_field_mul(r, r, w);",
+        "    }",
+        "    hopper_field_reduce(r);",
+        "    any = r[0] ^ 1u;",
+        "    for (size_t i = 1; i < 8; i++) any |= r[i];",
+        "    return any == 0u;",
+        "}",
+        "",
+        "/* The address `count` seeds have under `program`, and its bump: the",
+        " * highest bump whose hash is no point of the curve. False for more than",
+        " * 15 seeds, a seed longer than 32 bytes, or no such bump. */",
+        "static inline bool hopper_find_program_address(",
+        "    const uint8_t *const *seeds,",
+        "    const size_t *lens,",
+        "    size_t count,",
+        "    const uint8_t program[32],",
+        "    uint8_t address[32],",
+        "    uint8_t *bump",
+        ") {",
+        "    uint8_t message[15u * 32u + 1u + 32u + 21u];",
+        "    size_t at = 0;",
+        "    if (count > 15u) return false;",
+        "    for (size_t i = 0; i < count; i++) {",
+        "        if (lens[i] > 32u) return false;",
+        "        if (lens[i] != 0u) memcpy(message + at, seeds[i], lens[i]);",
+        "        at += lens[i];",
+        "    }",
+        "    memcpy(message + at + 1u, program, 32);",
+        "    memcpy(message + at + 33u, \"ProgramDerivedAddress\", 21);",
+        "    for (size_t left = 256; left > 0; left--) {",
+        "        message[at] = (uint8_t)(left - 1u);",
+        "        hopper_sha256(message, at + 54u, address);",
+        "        if (!hopper_on_curve(address)) {",
+        "            *bump = (uint8_t)(left - 1u);",
+        "            return true;",
+        "        }",
+        "    }",
+        "    return false;",
+        "}",
+    ] {
+        writeln!(f, "{line}")?;
+    }
+    writeln!(f)
 }
 
 /// The decoder for the value a handler returns, for an instruction that
@@ -1922,26 +2490,46 @@ mod tests {
         );
     }
 
-    /// This client derives nothing itself. It prints the seeds of an
-    /// address seeded by integer arguments for a host that does: which
-    /// argument, the integer it is and which end comes first. An address
-    /// with a seed the client cannot name prints no plan.
+    /// The plan above a find function says which argument an integer seed
+    /// is, the integer it is and which end comes first, and the function
+    /// writes those bytes: shifted out of an integer C has, copied or
+    /// turned around for one wider. An address with a seed the client
+    /// cannot name has no function, and the caller still passes it.
     #[test]
     fn the_seed_plan_names_integer_arguments() {
         let mut m = manifest();
         m.instructions = &crate::clientgen::SEEDED_INSTRUCTIONS;
         let out = CClientGen(&m).to_string();
         for line in [
-            "leaf: literal \"leaf\", account clerk, arg aisle as u16 little-endian, arg serial as u64 big-endian (derive host-side",
-            "tray: account leaf, arg tilt as i32 little-endian, arg mass as u128 big-endian, arg grade as u8 little-endian (derive host-side",
-            "rack: arg nudge as i8 big-endian, arg drift as i16 big-endian, arg count as u32 little-endian, arg delta as i64 little-endian, arg debt as i128 little-endian (derive host-side",
+            "/* PDA leaf: literal \"leaf\", account clerk, arg aisle as u16 little-endian, arg serial as u64 big-endian */\n",
+            "/* PDA tray: account leaf, arg tilt as i32 little-endian, arg mass as u128 big-endian, arg grade as u8 little-endian */\n",
+            "/* PDA rack: arg nudge as i8 big-endian, arg drift as i16 big-endian, arg count as u32 little-endian, arg delta as i64 little-endian, arg debt as i128 little-endian */\n",
+            // The low end first, and the high end first.
+            "    for (size_t k = 0; k < 2u; k++) seed_2[k] = (uint8_t)(((uint64_t)args->aisle >> (8u * (k))) & 0xffu);\n",
+            "    for (size_t k = 0; k < 8u; k++) seed_3[k] = (uint8_t)(((uint64_t)args->serial >> (8u * (7u - k))) & 0xffu);\n",
+            // Sixteen bytes are an array in the arguments, the low one
+            // first.
+            "    for (size_t k = 0; k < 16u; k++) seed_2[k] = args->mass[15u - k];\n",
+            "    for (size_t k = 0; k < 16u; k++) seed_4[k] = args->debt[k];\n",
+            // `rack` is found from arguments alone.
+            "    uint8_t found = 0;\n    (void)accounts;\n    for (size_t k = 0; k < 1u; k++) seed_0[k] = (uint8_t)(((uint64_t)args->nudge >> (8u * (0u - k))) & 0xffu);\n",
+            // Each after the one it is found from.
+            "    found = hopper_shelve_find_leaf(accounts, args, program_id, &accounts->leaf, NULL);\n    if (found != HOPPER_CLIENT_OK) return found;\n    found = hopper_shelve_find_tray(accounts, args, program_id, &accounts->tray, NULL);\n    if (found != HOPPER_CLIENT_OK) return found;\n    found = hopper_shelve_find_rack(accounts, args, program_id, &accounts->rack, NULL);\n",
         ] {
             assert!(out.contains(line), "{line}\n{out}");
         }
-        for absent in ["PDA chit:", "PDA stub:", "PDA slip:"] {
+        for absent in [
+            "PDA chit:",
+            "PDA stub:",
+            "PDA slip:",
+            "_find_chit",
+            "_find_stub",
+            "_find_slip",
+        ] {
             assert!(!out.contains(absent), "{absent}\n{out}");
         }
         assert_eq!(out.matches("/* PDA ").count(), 3, "{out}");
+        assert!(out.contains("    HopperPubkey chit;\n"), "{out}");
     }
 
     /// A vector whose element the manifest spells is an array of the type a
@@ -2270,22 +2858,162 @@ mod tests {
         assert!(out.contains("out->amount = hopper_read_le_u64(data + 5);"));
     }
 
+    /// The header has no library to lean on, so it carries the search
+    /// itself and a function for the vault that hands it the seeds.
     #[test]
-    fn c_client_documents_pda_seed_plan() {
-        // C is dependency-free (no PDA crypto), so the classified seed plan is
-        // surfaced as a comment for host-side derivation.
+    fn c_client_finds_the_address_a_row_has_seeds_for() {
         let out = CClientGen(&manifest()).to_string();
-        assert!(out
-            .contains("/* PDA vault: literal \"vault\", account authority (derive host-side) */"));
-        // The account remains a caller-supplied struct field.
-        assert!(out.contains("HopperPubkey vault;"));
+        assert!(
+            out.contains(concat!(
+                "/* PDA vault: literal \"vault\", account authority */\n",
+                "static inline HopperClientError hopper_deposit_find_vault(const HopperDepositAccounts *accounts, const HopperDepositArgs *args, const HopperPubkey *program_id, HopperPubkey *out, uint8_t *bump) {\n",
+                "    static const uint8_t seed_0[5] = {0x76u, 0x61u, 0x75u, 0x6cu, 0x74u};\n",
+                "    const uint8_t *seeds[2];\n",
+                "    size_t lens[2];\n",
+                "    uint8_t found = 0;\n",
+                "    (void)args;\n",
+                "    seeds[0] = seed_0;\n",
+                "    lens[0] = 5u;\n",
+                "    seeds[1] = accounts->authority.bytes;\n",
+                "    lens[1] = 32u;\n",
+                "    if (!hopper_find_program_address(seeds, lens, 2u, program_id->bytes, out->bytes, &found)) return HOPPER_CLIENT_NO_ADDRESS;\n",
+                "    if (bump != NULL) *bump = found;\n",
+                "    return HOPPER_CLIENT_OK;\n",
+                "}\n",
+                "\n",
+                "/* Writes into `accounts` every address `deposit` has seeds for: vault. Set the accounts they are found from first, then call the metas function. */\n",
+                "static inline HopperClientError hopper_deposit_find_accounts(HopperDepositAccounts *accounts, const HopperDepositArgs *args, const HopperPubkey *program_id) {\n",
+                "    HopperClientError found;\n",
+                "    found = hopper_deposit_find_vault(accounts, args, program_id, &accounts->vault, NULL);\n",
+                "    if (found != HOPPER_CLIENT_OK) return found;\n",
+                "    return HOPPER_CLIENT_OK;\n",
+                "}\n",
+            )),
+            "{out}"
+        );
+        // The account is still a member: the caller can write another
+        // address over the one found.
+        assert!(out.contains("    HopperPubkey vault;\n"), "{out}");
+        // The search is written once, before the first function that
+        // calls it.
+        for helper in [
+            "static inline void hopper_sha256_block(",
+            "static inline void hopper_sha256(",
+            "static inline void hopper_field_mul(",
+            "static inline void hopper_field_reduce(",
+            "static inline bool hopper_on_curve(",
+            "static inline bool hopper_find_program_address(",
+        ] {
+            assert_eq!(out.matches(helper).count(), 1, "{helper}\n{out}");
+            assert!(
+                out.find(helper) < out.find("hopper_deposit_find_vault("),
+                "{helper}\n{out}"
+            );
+        }
+        assert!(!out.contains("derive host-side"), "{out}");
+    }
+
+    /// A header with no address to find is the header it was: no search,
+    /// no error code for one and no find function.
+    #[test]
+    fn a_header_with_no_address_to_find_carries_no_search() {
+        let mut m = manifest();
+        m.instructions = &crate::clientgen::VECTOR_INSTRUCTIONS;
+        let out = CClientGen(&m).to_string();
+        assert!(
+            out.contains("    HOPPER_CLIENT_INVALID_UTF8 = 6\n} HopperClientError;\n"),
+            "{out}"
+        );
+        for absent in [
+            "HOPPER_CLIENT_NO_ADDRESS",
+            "hopper_sha256",
+            "hopper_field_",
+            "hopper_on_curve",
+            "hopper_find_program_address",
+            "_find_",
+            "/* PDA ",
+        ] {
+            assert!(!out.contains(absent), "{absent}\n{out}");
+        }
+    }
+
+    /// An account that is left out is the program's own address on the
+    /// wire, and that is the seed the program reads. The lead is a pointer
+    /// the caller owns, so it has a function and no line in the one that
+    /// fills the accounts in.
+    #[test]
+    fn an_account_left_out_is_the_program_as_a_seed() {
+        let mut m = manifest();
+        m.instructions = &crate::clientgen::SOUNDING_INSTRUCTIONS;
+        m.contexts = &crate::clientgen::SOUNDING_CONTEXTS;
+        let out = CClientGen(&m).to_string();
+        for line in [
+            "/* PDA lead: literal \"lead\", account mate */\n/* `lead` may be left out, so the caller owns the pointer: find the address, then point at it */\nstatic inline HopperClientError hopper_sound_find_lead(const HopperSoundAccounts *accounts, const HopperPubkey *program_id, HopperPubkey *out, uint8_t *bump) {\n",
+            "    seeds[1] = (accounts->lead != NULL ? accounts->lead->bytes : program_id->bytes);\n",
+            "    seeds[1] = (accounts->chart ? HOPPER_SOUND_CHART_ADDRESS.bytes : program_id->bytes);\n",
+            "/* Writes into `accounts` every address `sound` has seeds for: log, mark. Set the accounts they are found from first, then call the metas function. */\nstatic inline HopperClientError hopper_sound_find_accounts(HopperSoundAccounts *accounts, const HopperPubkey *program_id) {\n    HopperClientError found;\n    found = hopper_sound_find_log(accounts, program_id, &accounts->log, NULL);\n    if (found != HOPPER_CLIENT_OK) return found;\n    found = hopper_sound_find_mark(accounts, program_id, &accounts->mark, NULL);\n    if (found != HOPPER_CLIENT_OK) return found;\n    return HOPPER_CLIENT_OK;\n}\n",
+        ] {
+            assert!(out.contains(line), "{line}\n{out}");
+        }
+        assert!(!out.contains("&accounts->lead, NULL"), "{out}");
+    }
+
+    /// An account at an address the program fixes is the header's
+    /// constant as a seed, and the caller sets nothing for it.
+    #[test]
+    fn a_fixed_address_is_a_seed_the_header_has() {
+        let mut m = manifest();
+        m.instructions = &crate::clientgen::FIXED_INSTRUCTIONS;
+        let out = CClientGen(&m).to_string();
+        for line in [
+            "/* PDA ledger: literal \"ledger\", account token_program */\n",
+            "    (void)accounts;\n    seeds[0] = seed_0;\n    lens[0] = 6u;\n    seeds[1] = HOPPER_OPEN_TOKEN_PROGRAM_ADDRESS.bytes;\n    lens[1] = 32u;\n",
+        ] {
+            assert!(out.contains(line), "{line}\n{out}");
+        }
+        // `sweep` has no address to find.
+        assert!(!out.contains("hopper_sweep_find"), "{out}");
+    }
+
+    /// The row lists the baton first and it is found after the two before
+    /// it: the team, the leg it seeds, then the baton. An address seeded
+    /// by itself, or by one that is seeded by it, has no function, and the
+    /// caller passes it. The shade is found from the mirror the caller
+    /// passed.
+    #[test]
+    fn each_address_is_found_after_the_ones_it_is_found_from() {
+        let mut m = manifest();
+        m.instructions = &crate::clientgen::RELAY_INSTRUCTIONS;
+        let out = CClientGen(&m).to_string();
+        assert!(
+            out.contains(concat!(
+                "    found = hopper_hand_on_find_team(accounts, program_id, &accounts->team, NULL);\n",
+                "    if (found != HOPPER_CLIENT_OK) return found;\n",
+                "    found = hopper_hand_on_find_leg(accounts, program_id, &accounts->leg, NULL);\n",
+                "    if (found != HOPPER_CLIENT_OK) return found;\n",
+                "    found = hopper_hand_on_find_baton(accounts, program_id, &accounts->baton, NULL);\n",
+                "    if (found != HOPPER_CLIENT_OK) return found;\n",
+                "    found = hopper_hand_on_find_shade(accounts, program_id, &accounts->shade, NULL);\n",
+                "    if (found != HOPPER_CLIENT_OK) return found;\n",
+                "    return HOPPER_CLIENT_OK;\n",
+            )),
+            "{out}"
+        );
+        assert!(
+            out.contains("    seeds[1] = accounts->mirror.bytes;\n"),
+            "{out}"
+        );
+        for absent in ["_find_mirror", "_find_glass", "_find_echo"] {
+            assert!(!out.contains(absent), "{absent}\n{out}");
+        }
+        assert_eq!(out.matches("/* PDA ").count(), 4, "{out}");
     }
 
     /// The basket is a token account and the cask is under a program the
-    /// caller passes. No row places either. The header still asks for
-    /// both, and says where each one is.
+    /// caller passes. No row places either. The header finds both from
+    /// the recipe, each under the program the recipe names.
     #[test]
-    fn c_client_documents_the_plan_of_an_address_recipe() {
+    fn c_client_finds_the_address_of_an_address_recipe() {
         use crate::clientgen::{
             PRESS_INSTRUCTIONS, PRESS_RECIPES, PRESS_TOKENS, PRESS_TOKEN_ACCOUNTS,
         };
@@ -2295,29 +3023,99 @@ mod tests {
         let out = CClientGen(&press).to_string();
         let tokens = crate::Base58Address(PRESS_TOKENS);
         let token_accounts = crate::Base58Address(PRESS_TOKEN_ACCOUNTS);
+        let token_bytes = c_bytes(&PRESS_TOKENS);
+        let token_account_bytes = c_bytes(&PRESS_TOKEN_ACCOUNTS);
+        // Under an address the recipe wrote down. Nothing here reads the
+        // program the call is for.
         assert!(
             out.contains(&alloc::format!(
-                "/* PDA basket: account grower, address {tokens}, account fruit, under {token_accounts} (derive host-side) */\n"
+                concat!(
+                    "/* PDA basket: account grower, address {tokens}, account fruit, under {token_accounts} */\n",
+                    "static inline HopperClientError hopper_press_find_basket(const HopperPressAccounts *accounts, const HopperPressArgs *args, const HopperPubkey *program_id, HopperPubkey *out, uint8_t *bump) {{\n",
+                    "    static const uint8_t seed_1[32] = {token_bytes};\n",
+                    "    static const uint8_t under[32] = {token_account_bytes};\n",
+                    "    const uint8_t *seeds[3];\n",
+                    "    size_t lens[3];\n",
+                    "    uint8_t found = 0;\n",
+                    "    (void)args;\n",
+                    "    (void)program_id;\n",
+                    "    seeds[0] = accounts->grower.bytes;\n",
+                    "    lens[0] = 32u;\n",
+                    "    seeds[1] = seed_1;\n",
+                    "    lens[1] = 32u;\n",
+                    "    seeds[2] = accounts->fruit.bytes;\n",
+                    "    lens[2] = 32u;\n",
+                    "    if (!hopper_find_program_address(seeds, lens, 3u, under, out->bytes, &found)) return HOPPER_CLIENT_NO_ADDRESS;\n",
+                ),
+                tokens = tokens,
+                token_accounts = token_accounts,
+                token_bytes = token_bytes,
+                token_account_bytes = token_account_bytes,
             )),
             "{out}"
         );
+        // Under an account of the call, with an argument for a seed.
         assert!(
-            out.contains(
-                "/* PDA cask: literal \"cask\", account grower, arg batch as u16 big-endian, under account cellar (derive host-side) */\n"
-            ),
+            out.contains(concat!(
+                "/* PDA cask: literal \"cask\", account grower, arg batch as u16 big-endian, under account cellar */\n",
+                "static inline HopperClientError hopper_press_find_cask(const HopperPressAccounts *accounts, const HopperPressArgs *args, const HopperPubkey *program_id, HopperPubkey *out, uint8_t *bump) {\n",
+                "    static const uint8_t seed_0[4] = {0x63u, 0x61u, 0x73u, 0x6bu};\n",
+                "    uint8_t seed_2[2];\n",
+                "    const uint8_t *seeds[3];\n",
+                "    size_t lens[3];\n",
+                "    uint8_t found = 0;\n",
+                "    (void)program_id;\n",
+                "    for (size_t k = 0; k < 2u; k++) seed_2[k] = (uint8_t)(((uint64_t)args->batch >> (8u * (1u - k))) & 0xffu);\n",
+                "    seeds[0] = seed_0;\n",
+                "    lens[0] = 4u;\n",
+                "    seeds[1] = accounts->grower.bytes;\n",
+                "    lens[1] = 32u;\n",
+                "    seeds[2] = seed_2;\n",
+                "    lens[2] = 2u;\n",
+                "    if (!hopper_find_program_address(seeds, lens, 3u, accounts->cellar.bytes, out->bytes, &found)) return HOPPER_CLIENT_NO_ADDRESS;\n",
+            )),
             "{out}"
         );
         assert!(out.contains("    HopperPubkey basket;\n"), "{out}");
+        // The tally is seeded by the basket and the vat by the house, so
+        // each is found after the one it is found from.
+        assert!(
+            out.contains(concat!(
+                "/* Writes into `accounts` every address `press` has seeds for: basket, tally, cask, press_house, vat, ledger. Set the accounts they are found from first, then call the metas function. */\n",
+                "static inline HopperClientError hopper_press_find_accounts(HopperPressAccounts *accounts, const HopperPressArgs *args, const HopperPubkey *program_id) {\n",
+                "    HopperClientError found;\n",
+                "    found = hopper_press_find_basket(accounts, args, program_id, &accounts->basket, NULL);\n",
+                "    if (found != HOPPER_CLIENT_OK) return found;\n",
+                "    found = hopper_press_find_tally(accounts, args, program_id, &accounts->tally, NULL);\n",
+                "    if (found != HOPPER_CLIENT_OK) return found;\n",
+                "    found = hopper_press_find_cask(accounts, args, program_id, &accounts->cask, NULL);\n",
+                "    if (found != HOPPER_CLIENT_OK) return found;\n",
+                "    found = hopper_press_find_press_house(accounts, args, program_id, &accounts->press_house, NULL);\n",
+                "    if (found != HOPPER_CLIENT_OK) return found;\n",
+                "    found = hopper_press_find_vat(accounts, args, program_id, &accounts->vat, NULL);\n",
+                "    if (found != HOPPER_CLIENT_OK) return found;\n",
+                "    found = hopper_press_find_ledger(accounts, args, program_id, &accounts->ledger, NULL);\n",
+                "    if (found != HOPPER_CLIENT_OK) return found;\n",
+                "    return HOPPER_CLIENT_OK;\n",
+                "}\n",
+            )),
+            "{out}"
+        );
 
-        // With no recipe there is no plan to print, and a row's plan is
-        // printed as before.
+        // With no recipe the basket is the caller's to pass, and so is
+        // the tally its address is a seed of. The house has seeds of its
+        // own and is still found.
         press.address_recipes = &[];
         let bare = CClientGen(&press).to_string();
-        assert!(!bare.contains("PDA basket"), "{bare}");
+        for absent in ["PDA basket", "_find_basket", "_find_cask", "_find_vat"] {
+            assert!(!bare.contains(absent), "{absent}\n{bare}");
+        }
         assert!(
-            bare.contains(
-                "/* PDA tally: literal \"tally\", account basket (derive host-side) */\n"
-            ),
+            bare.contains("/* PDA tally: literal \"tally\", account basket */\n"),
+            "{bare}"
+        );
+        assert!(
+            bare.contains("/* PDA press_house: literal \"house\" */\n"),
             "{bare}"
         );
     }
@@ -2455,8 +3253,12 @@ mod tests {
     #[test]
     fn a_header_with_no_account_groups_is_what_it_was() {
         let out = CClientGen(&manifest()).to_string();
+        // The vault has seeds, so the code for an address nobody finds
+        // is the only one after the six every header has.
         assert!(
-            out.contains("    HOPPER_CLIENT_INVALID_UTF8 = 6\n} HopperClientError;\n"),
+            out.contains(
+                "    HOPPER_CLIENT_INVALID_UTF8 = 6,\n    HOPPER_CLIENT_NO_ADDRESS = 9\n} HopperClientError;\n"
+            ),
             "{out}"
         );
         assert!(!out.contains("ACCOUNT_ROOM"), "{out}");

@@ -1734,15 +1734,26 @@ mod tests {
             &format!("\"seeds\": ((\"bytes\", b\"ledger\"), (\"address\", \"{guild}\"),)}}),\n"),
         );
 
-        // The C and Go clients carry no derivation. They ask for all four
-        // and print each plan beside the builder.
+        // The C header keeps all four as members and has a function that
+        // finds each one: the basket under the token account program,
+        // the cask under the cellar the caller passed.
         let c = hopper_schema::c_client::CClientGen(&program).to_string();
         has(&c, "    HopperPubkey basket;\n");
         has(&c, "    HopperPubkey cask;\n");
         has(
             &c,
-            &format!("/* PDA basket: account grower, address {TOKENS}, account fruit, under {TOKEN_ACCOUNTS} (derive host-side) */\n"),
+            &format!("/* PDA basket: account grower, address {TOKENS}, account fruit, under {TOKEN_ACCOUNTS} */\nstatic inline HopperClientError hopper_press_find_basket(const HopperPressAccounts *accounts, const HopperPressArgs *args, const HopperPubkey *program_id, HopperPubkey *out, uint8_t *bump) {{\n"),
         );
+        has(
+            &c,
+            "    if (!hopper_find_program_address(seeds, lens, 3u, accounts->cellar.bytes, out->bytes, &found)) return HOPPER_CLIENT_NO_ADDRESS;\n",
+        );
+        has(
+            &c,
+            "    found = hopper_press_find_ledger(accounts, args, program_id, &accounts->ledger, NULL);\n",
+        );
+        // The Go client carries no derivation. It asks for all four and
+        // prints each plan beside the builder.
         let go = hopper_schema::go_client::GoClientGen(&program).to_string();
         has(&go, "\tBasket Pubkey\n");
         has(
