@@ -94,21 +94,20 @@ one, so each authority has one counter.
 
 | PDA counter, sBPF v3 | Program size | Create | Update |
 |---|---:|---:|---:|
-| Hopper, seeds on the account, any bump, balance quoted | 4,448 B | 1,359 CU | 181 CU |
-| Hopper, seeds on the account, any bump | 4,624 B | 1,486 CU | 181 CU |
-| Hopper, seeds on the account, canonical bump | 5,144 B | 3,158 CU | 181 CU |
-| Hopper, address hashed | 4,760 B | 1,477 CU | 350 CU |
-| Hopper raw | 4,880 B | 1,480 CU | 338 CU |
+| Hopper, seeds on the account, any bump, balance quoted | 3,672 B | 1,354 CU | 171 CU |
+| Hopper, seeds on the account, any bump | 3,824 B | 1,478 CU | 171 CU |
+| Hopper, seeds on the account, canonical bump | 4,208 B | 3,131 CU | 171 CU |
+| Hopper, address hashed | 3,976 B | 1,469 CU | 340 CU |
+| Hopper raw | 4,768 B | 1,477 CU | 338 CU |
 | Pina 0.25.1, published | 5,384 B | 1,496 CU | 346 CU |
 | Pina 0.25.1 with SIMD-0312, published | 5,056 B | 1,505 CU | 346 CU |
 | Quasar, published | 12,040 B | 3,471 CU | 338 CU |
 | Anchor v2 rc.4, published | 9,408 B | 3,557 CU | 640 CU |
 | Pinocchio 0.12.0 by hand, published | 6,504 B | 1,489 CU | 1,719 CU |
 
-On December 7 the checked canonical counter built to **4,944 bytes** and
-used **3,140 CU to create at bump 250** and **181 CU to increment**. The
-table above preserves the December 4 comparison. The new build specializes
-the seed checks for the creation instruction. [Measurements and devnet evidence](audit/canonical-counter-go-2026-12-07/README.md)
+The table above is the December 8 build (`c1605e1c`), which combines the
+specialized canonical bump check from December 7 with prevalidated `StateMut`
+holds and leaf context dispatch. [December 7 canonical counter and Go devnet evidence](audit/canonical-counter-go-2026-12-07/README.md)
 
 The Hopper framework rows are one counter. Every Hopper row takes its
 accounts from the table the loader writes, which is the default build. The
@@ -117,7 +116,7 @@ versions named, built as sBPF v3 with its toolchain.
 
 The update is the instruction a counter runs for the rest of its life, and
 it is the column [seeds stored on the account](docs/WRITING_HOPPER_PROGRAMS.md#seeds-on-the-account)
-change: 181 compute units, where the next lowest row is 338. Every check
+change: 171 compute units, where the next lowest row is 338. Every check
 is still made. The owner, the 16-byte header with its layout fingerprint,
 the borrow and the write gate are tested on that path, and the address is
 proven by comparing the signer with the authority the account has stored
@@ -126,7 +125,7 @@ Hopper's hashed one is 25.
 
 Creation is where the rows promise different things. Quasar and Anchor find
 the canonical bump on chain, and a Hopper layout that declares seeds
-requires it unless it says otherwise: 3,158 compute units here, against
+requires it unless it says otherwise: 3,131 compute units here, against
 3,471 and 3,557. This benchmark's authority has a canonical bump of 250, so
 the five bumps above it are each hashed and tested against the curve. An
 authority whose canonical bump is 255, which is half of them, skips all of
@@ -134,14 +133,14 @@ that: [on devnet](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-
 
 Pina and the hand-written Pinocchio program take whichever bump they are
 given, and create for 1,496 and 1,489. The three Hopper rows that
-do the same, with the same instruction data, create for less: 1,480 raw,
-1,477 with the framework and a hashed address, and 1,486 with the seeds
+do the same, with the same instruction data, create for less: 1,477 raw,
+1,469 with the framework and a hashed address, and 1,478 with the seeds
 stored. The framework rows also write the 16-byte header and pass the
 write gate, and the last one writes the 32-byte seed the update then never
 hashes. All three use the System instruction that lamports sent to the
 address beforehand cannot block, and all three are smaller than every
-published program. Told the balance by the caller, creation costs 1,359
-and the program is 4,448 bytes. That row takes eight more bytes of
+published program. Told the balance by the caller, creation costs 1,354
+and the program is 3,672 bytes. That row takes eight more bytes of
 instruction data than the others, so read its create next to the row below
 it.
 

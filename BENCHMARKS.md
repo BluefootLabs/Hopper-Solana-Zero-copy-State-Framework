@@ -16,12 +16,12 @@ unmodified and rebuilt and measured by the same script,
 `scripts/bench-framework-comparison.py`. Every program logs one line per
 instruction.
 
-| Local Mollusk run, 2026-12-04 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
+| Local Mollusk run, 2026-12-08 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
 |---|---:|---:|---:|
 | Hello world | 111 CU, 3,160 B | 105 CU, 1,232 B | 113 CU, 1,464 B |
-| PDA counter, create | 1,490 CU | 1,480 CU | 1,477 CU |
-| PDA counter, update | 1,720 CU | 338 CU | 350 CU |
-| PDA counter, program size | 6,520 B | 5,936 B | 5,832 B |
+| PDA counter, create | 1,490 CU | 1,477 CU | 1,469 CU |
+| PDA counter, update | 1,720 CU | 338 CU | 340 CU |
+| PDA counter, program size | 6,520 B | 5,824 B | 5,048 B |
 
 Five things changed since the November table, and the numbers are not
 comparable with it row for row.
@@ -54,17 +54,17 @@ comparable with it row for row.
   an account started with is recorded when a resize, a close or a CPI can
   change it. A context that creates one account reads the Rent sysvar once
   and skips the cache, and the funding account of a create goes into the
-  CPI without that record. The framework counter is 350 compute units to
-  update, 1,477 to create and 5,832 bytes. With `account-walk`, which
+  CPI without that record. The framework counter is 340 compute units to
+  update, 1,469 to create and 5,048 bytes. With `account-walk`, which
   turns the table off for a runtime that does not write it, the sBPF v3
-  build is 356 to update and 5,520 bytes against 350 and 4,760. A
+  build is 346 to update and 4,744 bytes against 340 and 3,976. A
   program whose instructions take at most one account walks in every
   build, because its one record sits at a fixed offset.
 
 The framework counter carries a 16-byte header, so its account is 25 bytes.
 Checking that header (discriminator, version, and layout fingerprint), the
 write gate, and the borrow byte that keeps a second slot from aliasing the
-account are the 12 compute units between the two Hopper update rows.
+account are the two compute units between the two Hopper update rows.
 
 ### sBPF v3, next to the published frameworks
 
@@ -74,11 +74,11 @@ rows next to pina's published table at pina commit `d09c6f379fbf`.
 
 | PDA counter, sBPF v3 | Program size | Create | Update |
 |---|---:|---:|---:|
-| Hopper, seeds on the account, any bump, balance quoted | 4,448 B | 1,359 CU | 181 CU |
-| Hopper, seeds on the account, any bump | 4,624 B | 1,486 CU | 181 CU |
-| Hopper, seeds on the account, canonical bump | 5,144 B | 3,158 CU | 181 CU |
-| Hopper, address hashed | 4,760 B | 1,477 CU | 350 CU |
-| Hopper raw | 4,880 B | 1,480 CU | 338 CU |
+| Hopper, seeds on the account, any bump, balance quoted | 3,672 B | 1,354 CU | 171 CU |
+| Hopper, seeds on the account, any bump | 3,824 B | 1,478 CU | 171 CU |
+| Hopper, seeds on the account, canonical bump | 4,208 B | 3,131 CU | 171 CU |
+| Hopper, address hashed | 3,976 B | 1,469 CU | 340 CU |
+| Hopper raw | 4,768 B | 1,477 CU | 338 CU |
 | Pina 0.25.1, published | 5,384 B | 1,496 CU | 346 CU |
 | Pina 0.25.1 with SIMD-0312, published | 5,056 B | 1,505 CU | 346 CU |
 | Quasar, published | 12,040 B | 3,471 CU | 338 CU |
@@ -92,7 +92,7 @@ versions named, built as sBPF v3 with its toolchain.
 
 The update is the instruction a counter runs for the rest of its life, and
 it is the column [seeds stored on the account](docs/WRITING_HOPPER_PROGRAMS.md#seeds-on-the-account)
-change: 181 compute units, where the next lowest row is 338. Every check
+change: 171 compute units, where the next lowest row is 338. Every check
 is still made. The owner, the 16-byte header with its layout fingerprint,
 the borrow and the write gate are tested on that path, and the address is
 proven by comparing the signer with the authority the account has stored
@@ -101,7 +101,7 @@ Hopper's hashed one is 25.
 
 Creation is where the rows promise different things. Quasar and Anchor find
 the canonical bump on chain, and a Hopper layout that declares seeds
-requires it unless it says otherwise: 3,158 compute units here, against
+requires it unless it says otherwise: 3,131 compute units here, against
 3,471 and 3,557. This benchmark's authority has a canonical bump of 250, so
 the five bumps above it are each hashed and tested against the curve. An
 authority whose canonical bump is 255, which is half of them, skips all of
@@ -109,14 +109,14 @@ that: [on devnet](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-
 
 Pina and the hand-written Pinocchio program take whichever bump they are
 given, and create for 1,496 and 1,489. The three Hopper rows that
-do the same, with the same instruction data, create for less: 1,480 raw,
-1,477 with the framework and a hashed address, and 1,486 with the seeds
+do the same, with the same instruction data, create for less: 1,477 raw,
+1,469 with the framework and a hashed address, and 1,478 with the seeds
 stored. The framework rows also write the 16-byte header and pass the
 write gate, and the last one writes the 32-byte seed the update then never
 hashes. All three use the System instruction that lamports sent to the
 address beforehand cannot block, and all three are smaller than every
-published program. Told the balance by the caller, creation costs 1,359
-and the program is 4,448 bytes. That row takes eight more bytes of
+published program. Told the balance by the caller, creation costs 1,354
+and the program is 3,672 bytes. That row takes eight more bytes of
 instruction data than the others, so read its create next to the row below
 it.
 
@@ -146,8 +146,9 @@ Hello world cost 105 compute units from the raw layer and 113 through
 except the canonical row's creation, which follows the authority: the
 devnet payer's canonical bump under that program is 255, so there was
 nothing to search. A version 1 transaction ran the increment for the same
-185. The table above this section is from the build of December 4, whose
-framework rows are two to four compute units lower.
+185. The table above this section is from the build of December 8, whose
+framework rows are lower by 13 to 14 compute units on update and nine to ten on
+create.
 
 The run also lands the refusals with real signatures. A stranger's
 increment, a second creation and a bump below the canonical one are refused
@@ -186,15 +187,15 @@ and
 They run the same flow pina's verifier runs: the same program ids, the same
 accounts in the same order with the same privileges, the same amounts and
 the same instruction data, one Mollusk run per instruction. The Hopper rows
-were built here on December 5 at commit `d0408e1`, as sBPF v3 with
-cargo-build-sbf 4.4.0 and platform-tools v1.57. The other rows are pina's
+were built here on December 8 at commit `c1605e1c`, as sBPF v3 with
+platform-tools v1.57. The other rows are pina's
 published table at pina commit `d09c6f379fbf`, built as sBPF v3 with its
 toolchain.
 
 | SOL vault, sBPF v3 | Program size | Initialize | Deposit | Withdraw | Close |
 |---|---:|---:|---:|---:|---:|
-| Hopper, any bump | 8,968 B | 1,385 CU | 1,259 CU | 105 CU | 161 CU |
-| Hopper, canonical bump | 9,488 B | 1,749 CU | 1,259 CU | 105 CU | 161 CU |
+| Hopper, any bump | 7,696 B | 1,376 CU | 1,253 CU | 96 CU | 136 CU |
+| Hopper, canonical bump | 8,088 B | 1,721 CU | 1,253 CU | 96 CU | 136 CU |
 | Pina 0.25.1, published | 9,360 B | 1,411 CU | 1,482 CU | 304 CU | 329 CU |
 | Pinocchio 0.12.0 by hand, published | 9,408 B | 1,393 CU | 2,837 CU | 1,656 CU | 1,675 CU |
 | Quasar, published | 15,368 B | 2,101 CU | 1,443 CU | 285 CU | 254 CU |
@@ -204,41 +205,52 @@ The vault stores the authority it was created for, so a deposit, a
 withdrawal and a close compare the signer with it and hash nothing. Pina
 and the Pinocchio program take whichever bump they are given at creation,
 and the first Hopper row does the same. Quasar and Anchor find the
-canonical bump on chain, and the second Hopper row proves it. The first
-Hopper row is the smallest binary in the table, 392 bytes under Pina's and
-440 under the Pinocchio program, and every instruction in it still checks
-a 16-byte header with a layout fingerprint and passes the write gate.
+canonical bump on chain, and the second Hopper row proves it. Both Hopper
+rows are smaller than every published binary in the table, 1,664 and 1,272
+bytes under Pina's, and every instruction in them still checks a 16-byte
+header with a layout fingerprint and passes the write gate.
 
 | Multisig treasury, sBPF v3 | Hopper | Pina 0.25.1 | Pinocchio 0.12.0 | Quasar | Anchor v2 rc.4 |
 |---|---:|---:|---:|---:|---:|
-| Program size | 25,384 B | 23,400 B | 24,096 B | 35,024 B | 69,232 B |
-| `init_treasury` | 1,454 CU | 1,423 | 1,437 | 1,838 | 1,937 |
-| `set_guardian` | 92 CU | 275 | 1,677 | 263 | 612 |
-| `set_paused` | 83 CU | 89 | 87 | 65 | 147 |
-| `deposit` | 1,241 CU | 1,282 | 1,259 | 1,217 | 1,912 |
-| `add_member` | 1,518 CU | 1,752 | 3,090 | 2,820 | 3,200 |
-| `update_member` | 134 CU | 538 | 3,349 | 537 | 1,188 |
-| `remove_member` | 228 CU | 620 | 3,353 | 584 | 1,224 |
-| `create_proposal` | 1,592 CU | 1,864 | 3,150 | 2,575 | 3,002 |
-| `approve_proposal` | 192 CU | 614 | 3,378 | 621 | 1,306 |
-| `execute_proposal` | 251 CU | 739 | 3,440 | 683 | 1,374 |
+| Program size | 22,856 B | 23,400 B | 24,096 B | 35,024 B | 69,232 B |
+| `init_treasury` | 1,437 CU | 1,423 | 1,437 | 1,838 | 1,937 |
+| `set_guardian` | 86 CU | 275 | 1,677 | 263 | 612 |
+| `set_paused` | 75 CU | 89 | 87 | 65 | 147 |
+| `deposit` | 1,237 CU | 1,282 | 1,259 | 1,217 | 1,912 |
+| `add_member` | 1,495 CU | 1,752 | 3,090 | 2,820 | 3,200 |
+| `update_member` | 132 CU | 538 | 3,349 | 537 | 1,188 |
+| `remove_member` | 209 CU | 620 | 3,353 | 584 | 1,224 |
+| `create_proposal` | 1,588 CU | 1,864 | 3,150 | 2,575 | 3,002 |
+| `approve_proposal` | 188 CU | 614 | 3,378 | 621 | 1,306 |
+| `execute_proposal` | 228 CU | 739 | 3,440 | 683 | 1,374 |
 
 Seven of the ten instructions check one or two derived addresses, and
-those are the rows that move: an approval is 192 compute units where the
+those are the rows that move: an approval is 188 compute units where the
 next row is 614, because a member and a proposal each store their treasury
-and the context compares it. Hopper is behind in three rows and in size:
+and the context compares it. The binary is 22,856 bytes, the smallest in
+the table, 544 bytes under Pina's and 1,240 under the Pinocchio program.
+Hopper ties the Pinocchio program on `init_treasury` at 1,437 and is behind
+in three cells:
 
-- `set_paused` is 83 against Quasar's 65. It is ahead of the Pinocchio
-  program's 87 and Pina's 89. It checks no derived address, so there is no
-  hash to save, and Hopper checks the header and takes the write gate and
-  the borrow, which Quasar's program does not.
-- `deposit` is 1,241 against Quasar's 1,217. It is ahead of the Pinocchio
+- `set_paused` is 75 against Quasar's 65, ahead of the Pinocchio program's
+  87 and Pina's 89. That row is the guardian call. Rebuilt under this
+  toolchain and run in the same Mollusk harness, admin success is 72 on
+  Hopper against 62 on Quasar and 84 on Pinocchio, guardian success is 75
+  against 65 and 87, a signed stranger is refused at 70 against 68 and 79,
+  an unsigned caller at 32 against 44 and 42, and a read-only treasury at
+  38 against 62 (Pinocchio does not test writability before writing and
+  fails in the runtime after 81). The ten compute units on the two passing
+  paths are Hopper's 16-byte header with its layout fingerprint, the
+  exclusive borrow byte and its release, and the exact account-count test,
+  where Quasar checks a one-byte discriminator and casts without a borrow
+  byte.
+- `deposit` is 1,237 against Quasar's 1,217, ahead of the Pinocchio
   program's 1,259 and Pina's 1,282. Most of it is the System transfer,
   which every row pays.
-- `init_treasury` is 1,454 against 1,423 and 1,437. The account is 100
-  bytes, and creation writes the header and the stored admin before the
-  handler writes the threshold and the guardian.
-- The binary is 25,384 bytes against 23,400 and 24,096.
+- `init_treasury` is 1,437 against Pina's 1,423, tied with the Pinocchio
+  program. The account is 100 bytes, and creation writes the 16-byte header
+  and the stored admin before the handler writes the threshold and the
+  guardian.
 
 The three created accounts are `StateMut` fields: the context creates each
 one and holds it, and the handler writes its first values in place. The
@@ -295,27 +307,28 @@ other check are the same as in the tables above.
 
 | sBPF v3, no write gate | Program size | Initialize | Deposit | Withdraw | Close |
 |---|---:|---:|---:|---:|---:|
-| Hopper SOL vault, any bump | 7,816 B | 1,382 CU | 1,253 CU | 96 CU | 126 CU |
+| Hopper SOL vault, any bump | 7,368 B | 1,376 CU | 1,253 CU | 96 CU | 126 CU |
 
 | Multisig treasury, sBPF v3 | Hopper, no write gate | Hopper |
 |---|---:|---:|
-| Program size | 22,168 B | 25,384 B |
-| `init_treasury` | 1,446 CU | 1,454 |
-| `set_guardian` | 86 CU | 92 |
-| `set_paused` | 77 CU | 83 |
-| `deposit` | 1,237 CU | 1,241 |
-| `add_member` | 1,504 CU | 1,518 |
-| `update_member` | 132 CU | 134 |
-| `remove_member` | 199 CU | 228 |
-| `create_proposal` | 1,580 CU | 1,592 |
-| `approve_proposal` | 188 CU | 192 |
-| `execute_proposal` | 228 CU | 251 |
+| Program size | 22,200 B | 22,856 B |
+| `init_treasury` | 1,437 CU | 1,437 |
+| `set_guardian` | 86 CU | 86 |
+| `set_paused` | 75 CU | 75 |
+| `deposit` | 1,237 CU | 1,237 |
+| `add_member` | 1,495 CU | 1,495 |
+| `update_member` | 132 CU | 132 |
+| `remove_member` | 199 CU | 209 |
+| `create_proposal` | 1,576 CU | 1,588 |
+| `approve_proposal` | 188 CU | 188 |
+| `execute_proposal` | 228 CU | 228 |
 
-Built this way the treasury is the smallest binary in its table, 1,232 bytes
-under Pina's. The gate is 3,216 bytes of the default build, most of it the
-27 places that would call a policy if one were installed. The three rows
-stay behind. `set_paused` is 77 against Quasar's 65, `deposit` 1,237
-against 1,217 and `init_treasury` 1,446 against 1,423 and 1,437.
+The gate is 656 bytes of the default build, down from 3,216 when every
+`StateMut` hold and bind-time creation tested it twice. Eight of the ten
+instructions cost the same with the gate on, and `remove_member` and
+`create_proposal` pay ten and twelve compute units for their close and
+proposal checks. `set_paused` is 75 against Quasar's 65, `deposit` 1,237
+against 1,217 and `init_treasury` 1,437 against Pina's 1,423.
 
 ```powershell
 cargo build-sbf --manifest-path bench/framework-comparison/programs/vault/hopper/Cargo.toml --arch v3 --sbf-out-dir $out/vault-no-gate --features hopper/unguarded-raw-surfaces -- --locked
