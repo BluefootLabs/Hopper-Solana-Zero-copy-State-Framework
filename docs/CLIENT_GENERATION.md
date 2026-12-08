@@ -65,7 +65,7 @@ val leaf = PublicKey.findProgramAddress(
 ).publicKey
 ```
 
-Python derives it in `account_metas`, from the same seeds in the account's row. [Python Generation](#python-generation) has the call. The C header has `hopper_shelve_find_leaf` and fills the account in with `hopper_shelve_find_accounts`. [Finding an address in C](#finding-an-address-in-c) has the call. Go carries no derivation. It prints the plan beside the builder, and it says which argument, what integer and which end comes first: `PDA leaf: literal "leaf", account authority, arg shelf as u16 little-endian, arg serial as u64 big-endian`. C prints the same plan above its function. The TypeScript SDK and the Kit client derived these from the address recipe already. The builder in `instructions.ts` still takes the address.
+Python derives it in `account_metas`, from the same seeds in the account's row. [Python Generation](#python-generation) has the call. The C header has `hopper_shelve_find_leaf` and fills the account in with `hopper_shelve_find_accounts`. [Finding an address in C](#finding-an-address-in-c) has the call. In Go, `ResolveShelveAccounts` derives both addresses from the authority and the typed arguments. The generated finders also return the bump. The TypeScript SDK and the Kit client derived these from the address recipe already. The builder in `instructions.ts` still takes the address.
 
 What a client needs to do this:
 
@@ -800,7 +800,7 @@ On the wire an account that is left out is the program's own address, read-only 
 | Python | a row with `"optional": True` | leave the name out of the mapping, or map it to `None` |
 | `hopper_sdk` builder | `named("steward", key)` | `absent("steward")` |
 | `hopper manager invoke` | `--account steward=<address>` | `--account steward=none`, or no flag for it |
-| Go | an address | not handled. The flags are the field's, whatever is passed |
+| Go | `Pubkey` | pass the executing program ID for an omitted slot. The builder clears its signer and writable flags. |
 
 The Rust builder writes one arm for each:
 
@@ -985,7 +985,7 @@ The Python row carries the seeds and the program they are under:
 
 `account_metas` derives it when the mapping leaves it out. `find_account` takes `None` for the program id here, because nothing in this address is under the calling program. A program the caller passes is `"under": ("account", "cellar")`, and a seed that is an address is `("address", "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA")`.
 
-The C header finds it with `hopper_<instruction>_find_<account>`, under the program the recipe names, and prints the same plan above the function. The Go package carries no derivation. It asks for the account and prints the plan beside the builder. The web3.js `addresses.ts` and the Kit resolver found these accounts already, and the [Codama IDL](#codama-idl) writes them as a `pdaNode`.
+The C header finds it with `hopper_<instruction>_find_<account>`, under the program the recipe names, and prints the same plan above the function. The Go package generates a finder for the same recipe and a resolver that places the required accounts in dependency order. The web3.js `addresses.ts` and the Kit resolver found these accounts already, and the [Codama IDL](#codama-idl) writes them as a `pdaNode`.
 
 A builder follows a recipe only where it can read all of it:
 
@@ -1552,6 +1552,22 @@ Go generation emits a single stdlib-only package with:
 - typed `<Instruction>Args` / `<Instruction>Accounts` structs
 - `Build<Instruction>Instruction` helpers with discriminator-prefixed data
 - event structs and decoders keyed by event tag
+
+For instructions with a derivable account, the unreleased Go builder
+`BuildResolved<Instruction>Instruction`
+uses the same typed arguments to derive required accounts and encode the
+instruction. The shelf program derives the leaf from the authority, shelf
+number and serial, then uses the leaf to derive the tray.
+
+```go
+ix, err := BuildResolvedShelveInstruction(programID, ShelveAccounts{Authority: authority}, args)
+```
+
+Use `Find<Instruction><Account>Address` for one address and its bump.
+`Resolve<Instruction>Accounts` returns a copy with required derived and fixed
+slots filled in. For an optional slot, pass its key or the executing program
+ID to omit it. An omitted slot carries no signer or writable privilege.
+`Build<Instruction>Instruction` accepts a fully specified account list.
 
 The generated package deliberately avoids choosing a Go Solana SDK. Callers can
 adapt the emitted `Instruction` into their RPC or transaction-building library.

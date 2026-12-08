@@ -1,0 +1,38 @@
+{
+  "current-peer": {
+    "hello": {
+      "label": "Pinocchio (pina reference, rebuilt here)",
+      "bytes": 2520,
+      "so": "hello_pinocchio.so",
+      "elf_sha256": "996050b6590521b13acb4c7281365a9a8cea0f7578edfa1600cb6270c68e154c",
+      "hello": 111
+    },
+    "counter": {
+      "label": "Pinocchio (pina reference, rebuilt here)",
+      "bytes": 5336,
+      "so": "counter_pinocchio.so",
+      "elf_sha256": "df64173bca301141018e6eea3e95f091c704c719f7203f4b96d1e662e81ca30e",
+      "initialize": 1489,
+      "increment": 1719,
+      "account_size": 10
+    }
+  },
+  "peer-v3": {
+    "hello": {
+      "label": "Pinocchio (pina reference, rebuilt here)",
+      "bytes": 2520,
+      "so": "hello_pinocchio.so",
+      "elf_sha256": "996050b6590521b13acb4c7281365a9a8cea0f7578edfa1600cb6270c68e154c",
+      "hello": 111
+    },
+    "counter": {
+      "label": "Pinocchio (pina reference, rebuilt here)",
+      "bytes": 5352,
+      "so": "counter_pinocchio.so",
+      "elf_sha256": "91e24f8fa085480596f0fa184455a6d976a68a13b20961f1205f55974c27b3fc",
+      "initialize": 1490,
+      "increment": 1720,
+      "account_size": 10
+    }
+  }
+}

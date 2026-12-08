@@ -1,0 +1,20 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -12,9 +12,15 @@
+ 
+ fn process_instruction(
+ 	_program_id: &Address,
+-	_accounts: &mut [AccountView],
+-	_data: &[u8],
++	accounts: &mut [AccountView],
++	data: &[u8],
+ ) -> ProgramResult {
++    use pinocchio::error::ProgramError;
++    if data.first() != Some(&0) { return Err(ProgramError::InvalidInstructionData); }
++    let [authority] = accounts else {
++        return Err(if accounts.is_empty() { ProgramError::NotEnoughAccountKeys } else { ProgramError::Custom(0xb001) });
++    };
++    if !authority.is_signer() { return Err(ProgramError::MissingRequiredSignature); }
+ 	solana_program_log::log("Hello, Solana!");
+ 	Ok(())
+ }

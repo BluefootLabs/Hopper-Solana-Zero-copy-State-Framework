@@ -1,0 +1,45 @@
+// The seed bytes are public. math/big.Jacobi tests whether the Edwards
+// curve equation admits an x coordinate for the encoded y coordinate.
+var pdaField = new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 255), big.NewInt(19))
+var pdaCurveD = new(big.Int).Mul(big.NewInt(-121665), new(big.Int).ModInverse(big.NewInt(121666), pdaField))
+
+func pdaOnCurve(point Pubkey) bool {
+	point[31] &= 127
+	for i := 0; i < 16; i++ {
+		point[i], point[31-i] = point[31-i], point[i]
+	}
+	y := new(big.Int).SetBytes(point[:])
+	yy := new(big.Int).Mul(y, y)
+	yy.Mod(yy, pdaField)
+	u := new(big.Int).Sub(yy, big.NewInt(1))
+	v := new(big.Int).Mul(pdaCurveD, yy)
+	v.Add(v, big.NewInt(1))
+	// (y²-1)/(d*y²+1) is square exactly when their product is
+	// square or zero. The denominator cannot vanish in this field.
+	return big.Jacobi(u.Mul(u, v), pdaField) >= 0
+}
+
+func findProgramAddress(programID Pubkey, seeds ...[]byte) (Pubkey, byte, error) {
+	if len(seeds) > 15 {
+		return Pubkey{}, 0, errors.New("hopper client: a PDA takes at most 15 seeds plus the bump")
+	}
+	var message [15*32 + 1 + 32 + len("ProgramDerivedAddress")]byte
+	offset := 0
+	for _, seed := range seeds {
+		if len(seed) > 32 {
+			return Pubkey{}, 0, errors.New("hopper client: a PDA seed exceeds 32 bytes")
+		}
+		offset += copy(message[offset:], seed)
+	}
+	end := offset + 1
+	end += copy(message[end:], programID[:])
+	end += copy(message[end:], "ProgramDerivedAddress")
+	for bump := 255; bump >= 0; bump-- {
+		message[offset] = byte(bump)
+		address := sha256.Sum256(message[:end])
+		if !pdaOnCurve(address) {
+			return address, byte(bump), nil
+		}
+	}
+	return Pubkey{}, 0, errors.New("hopper client: no program address")
+}

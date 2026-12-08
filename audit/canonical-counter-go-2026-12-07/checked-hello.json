@@ -1,0 +1,7 @@
+{
+  "label": "Pinocchio 0.12.0 with discriminator, exact count and signer checks (local control)",
+  "bytes": 3024,
+  "so": "hello_pinocchio.so",
+  "elf_sha256": "654a46f02ebd64cbb5fafedf6b4c02eed023daefecaf8fd72063def4abb5e012",
+  "hello": 127
+}

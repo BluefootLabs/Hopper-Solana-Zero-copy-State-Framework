@@ -1,0 +1,14 @@
+{
+  "baseline": "Hopper local round 53, all-s63a",
+  "compared": 85,
+  "identical": 84,
+  "changed": [
+    {
+      "package": "counter-hopper-seeded",
+      "previousBytes": 5144,
+      "currentBytes": 4944,
+      "previousSha256": "df57272418d8d84419a805c5ade544d239a1ab88b328efbab5d38d0fe985ded0",
+      "currentSha256": "3c76ff03c9af6d3145e36bce2fc4f9e903f1625d883c2ee5946314ec002bc92b"
+    }
+  ]
+}

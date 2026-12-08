@@ -1,0 +1,74 @@
+[
+  {
+    "bump": 255,
+    "program": "Be1H6fpCWPoPyYJF1E1GpL5jkZ1sWUvSS13SGbTwNV3z",
+    "before": {
+      "initialize": 1493,
+      "increment": 181
+    },
+    "after": {
+      "initialize": 1491,
+      "increment": 181
+    }
+  },
+  {
+    "bump": 254,
+    "program": "BaGaCvDdwWwNBXaCQH5eLF8V7MDn9ahzqUt1nFuePWeX",
+    "before": {
+      "initialize": 1850,
+      "increment": 181
+    },
+    "after": {
+      "initialize": 1832,
+      "increment": 181
+    }
+  },
+  {
+    "bump": 253,
+    "program": "CAQh4hJgsmD3dNmKPqdRZTf8moSPib94Xx7i9zgbDUNE",
+    "before": {
+      "initialize": 2177,
+      "increment": 181
+    },
+    "after": {
+      "initialize": 2159,
+      "increment": 181
+    }
+  },
+  {
+    "bump": 252,
+    "program": "JDENvEYwtFvfBB5LAmyQo4cArcT4u3MTdqcZM4czcUTu",
+    "before": {
+      "initialize": 2504,
+      "increment": 181
+    },
+    "after": {
+      "initialize": 2486,
+      "increment": 181
+    }
+  },
+  {
+    "bump": 250,
+    "program": "HgoYVddFXYMVMNoZNrQTRK8Dgzw97eHovC3GaSN9fE5u",
+    "before": {
+      "initialize": 3158,
+      "increment": 181
+    },
+    "after": {
+      "initialize": 3140,
+      "increment": 181
+    }
+  },
+  {
+    "bump": 248,
+    "program": "9BXj3yP4hnxwJMwDgFBjA18Rgvf28qS6deAPTeMDFDvm",
+    "before": {
+      "initialize": 3812,
+      "increment": 181
+    },
+    "after": {
+      "initialize": 3794,
+      "increment": 181
+    }
+  }
+]

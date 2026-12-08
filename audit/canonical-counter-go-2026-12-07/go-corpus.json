@@ -1,0 +1,726 @@
+{
+  "goVersion": "1.27.4",
+  "generated": 112,
+  "compiled": 112,
+  "packagesWithAddressBuilders": 57,
+  "resolvedBuilders": 117,
+  "programs": [
+    {
+      "program": "hopper-account-changes",
+      "manifestSha256": "ebe6936028f9a4a295705cc06ff431d775494fd9876b8e99e746ed2fa75aa45f",
+      "goSha256": "ef32ca61762643f719507cbdd7d066b12e15868b9b28fc4d6fd099fb2cdc931e",
+      "resolvedBuilders": 0,
+      "source": "audit/account-changes-2026-11-30/manifest.json"
+    },
+    {
+      "program": "hopper-account-observation",
+      "manifestSha256": "e5422680f55746e2405b8332016e0ca64e7159f7b55a2966f92ba6c63546fd65",
+      "goSha256": "43e4573d1f628def13cccd1d0cd2efcfff79ebde8da290520de1314c280bccd0",
+      "resolvedBuilders": 0,
+      "source": "audit/account-changes-2026-11-30/observation-manifest.json"
+    },
+    {
+      "program": "hopper-account-facts",
+      "manifestSha256": "4c90a3582c1a81d66300e8a485bb328d27ac152584729c82658d4af271101834",
+      "goSha256": "3c75c01c9075906155ab395942ff6d84fe958e640de0dcc9475b38f2c77d1a7b",
+      "resolvedBuilders": 0,
+      "source": "audit/account-facts-2026-11-29/consumer-manifest.json"
+    },
+    {
+      "program": "hopper-account-facts",
+      "manifestSha256": "502bdc4e3eae496a121ca469dafae90f214cd1e65c8e1239957e7f1ca5eb701e",
+      "goSha256": "81e062caa9d6d51e9e92fede7221e17c6fcd336638b1b0dbdf8fb01546a5be91",
+      "resolvedBuilders": 0,
+      "source": "audit/account-facts-2026-11-29/issuer-manifest.json"
+    },
+    {
+      "program": "hopper-record-quote",
+      "manifestSha256": "c5a16d4df1fb6b9a6b399a0449068acd073b629c8c69de084b366ae126e41796",
+      "goSha256": "8f8569a655181f38b08a830dbfb3a38b9454c8c1826c345a06660c7e37dfd35b",
+      "resolvedBuilders": 0,
+      "source": "audit/account-key-arguments-2026-11-29/manifest.json"
+    },
+    {
+      "program": "hopper-record-quote",
+      "manifestSha256": "e1eb49e994fd81a3a926657768fd35faccbadfd416ceb37265f139b000e1e8ad",
+      "goSha256": "9f60f1d980e2992017e87aff57e912dbea0056f6c2330d823ba8026c2f99e326",
+      "resolvedBuilders": 0,
+      "source": "audit/account-streams-2026-11-29/manifest.json"
+    },
+    {
+      "program": "hopper-record-quote",
+      "manifestSha256": "e684446bf8bcc96cd6884c180c1c23698fe411cde0c56e0481e7158c1f71ff60",
+      "goSha256": "d7441ba9e4b24049e74bbc8b6d03370423b676cd5a3fde133a19d6e31633f551",
+      "resolvedBuilders": 0,
+      "source": "audit/address-namespace-2026-11-29/wire-manifest.json"
+    },
+    {
+      "program": "hopper-balance-checkpoint",
+      "manifestSha256": "8d4a619e36bb776381fcc2222c28c71b871d334af0c33dcf1641a21d28229b31",
+      "goSha256": "887c4b50e969de2f9f0e9b325418145e246e4b29c3a770e279377a7d65e9e72c",
+      "resolvedBuilders": 1,
+      "source": "audit/balance-checkpoint-2026-11-29/manifest.json"
+    },
+    {
+      "program": "hopper-cicada",
+      "manifestSha256": "6b336b8baf97acf12be40ce4dd55cdc9efe868cbe5ade4417a7f979bfc03701d",
+      "goSha256": "dc472ade5a5db069bd36d047f25f31609251a1ab6a254fdda24e49582d2998d9",
+      "resolvedBuilders": 0,
+      "source": "audit/cicada-sbf-2026-09-23/manifest.json"
+    },
+    {
+      "program": "hopper-derived-facts",
+      "manifestSha256": "6a282f3459c1aa047231402ee4eaacc1c7aacdb2d325cc3cde457e88f8b6059d",
+      "goSha256": "b523216af80fe43acc9383c2ba3067d02c903f4392dc495aed00f23f77fe1ad7",
+      "resolvedBuilders": 0,
+      "source": "audit/derived-facts-2026-11-29/consumer/manifest.json"
+    },
+    {
+      "program": "hopper-derived-facts",
+      "manifestSha256": "bd04709b51fb94d2083ea8f2036122dd76f40f8250ee47e22e65cb7b7c8970da",
+      "goSha256": "f53f8106031043500c7f34ba3c0b76f6a9f62090d0d0efc51c2c94c7bc1f1d51",
+      "resolvedBuilders": 0,
+      "source": "audit/derived-facts-2026-11-29/policy/manifest.json"
+    },
+    {
+      "program": "hopper-sentinel",
+      "manifestSha256": "4aef8527aa3af94004705d7cb2708f95dab064792ba03b65e8b668928e9c3bec",
+      "goSha256": "8536e61283e3726b2fa2e7c79dd6016b4c7d5048d47ecaa2d8ed10635a2c9b33",
+      "resolvedBuilders": 0,
+      "source": "audit/devnet-evidence-2026-09-19/sentinel-authority-gate/sentinel-v1.manifest.json"
+    },
+    {
+      "program": "hopper-sentinel",
+      "manifestSha256": "b8dd8742942a826d159aa67d97effaa2dec175da6f82e824b6384ce37a21049c",
+      "goSha256": "8536e61283e3726b2fa2e7c79dd6016b4c7d5048d47ecaa2d8ed10635a2c9b33",
+      "resolvedBuilders": 0,
+      "source": "audit/devnet-evidence-2026-09-19/sentinel-authority-gate/sentinel-v2.manifest.json"
+    },
+    {
+      "program": "hopper-cicada",
+      "manifestSha256": "2548cfbbf536d30fbc81140f314b14647340df8193b6c374baf99f7f87328f19",
+      "goSha256": "3509dad614f77c49794a50b4d64f5c57b4d66aa9d360d4c65b869f0bbb91fb5c",
+      "resolvedBuilders": 0,
+      "source": "audit/framework-refinement-2026-09-24/cicada/manifest.json"
+    },
+    {
+      "program": "hopper-record-ledger",
+      "manifestSha256": "4b5d261e1740bb46dea1fe440bcccde47e1113f560bf5ae282cf9b5ba4a779da",
+      "goSha256": "9d724847e0a0e7fa3843369f1009c5bb39e73eb86f36b546edc09323073c043e",
+      "resolvedBuilders": 0,
+      "source": "audit/grouped-placement-2026-11-29/grouped.manifest.json"
+    },
+    {
+      "program": "hopper-record-ledger",
+      "manifestSha256": "5fd46447ac344f9a9dd0e92ec19a0a6d3b1cff8835814533ab4ff63e21c55725",
+      "goSha256": "d5c1cef32523b7a21b70918473e46a000d9bf1b476974267219c8bc00f9e5ac8",
+      "resolvedBuilders": 0,
+      "source": "audit/grouped-placement-2026-11-29/linear.manifest.json"
+    },
+    {
+      "program": "hopper-record-ledger",
+      "manifestSha256": "5d8aacd2433b82c5c357e6d58e08c94f7e86fef62d6daf4794285f205724aa59",
+      "goSha256": "8ec2b3129695618ea4e8b86cb786b0c8e381c23e504380b1ee723e7caf877174",
+      "resolvedBuilders": 0,
+      "source": "audit/grouped-placement-2026-11-29/two-lane.manifest.json"
+    },
+    {
+      "program": "hopper-imported-guards",
+      "manifestSha256": "f180a0faa4a59d8636dbb410f2015a576195a4b8a3c3f5e524f2678bd2b54a69",
+      "goSha256": "acc9271ffdcd0115a2aa670730221e5d262ccbd53d33bda8a9f2ac04018fff21",
+      "resolvedBuilders": 0,
+      "source": "audit/imported-contracts-2026-11-29/guards-manifest.json"
+    },
+    {
+      "program": "hopper-record-quote",
+      "manifestSha256": "d849c444f37cbc882103bbb547d7f21b3cd6dcf884425a84af76e504899e5499",
+      "goSha256": "85264028ffa19aad0c88c532e9ae376cf2bd11019f390f1210d3b6262b3a2e23",
+      "resolvedBuilders": 0,
+      "source": "audit/indexed-page-runs-2026-11-29/manifest.json"
+    },
+    {
+      "program": "hopper-indexed-inventory",
+      "manifestSha256": "11e910a0c1dbf4f01b7cc7810f1dc902575d520b04780491d1672770460e139a",
+      "goSha256": "9af8a60b3d9f390a6bc640d29cf176ce0061b903ad4e6d3e0641bd2fefe90c9c",
+      "resolvedBuilders": 0,
+      "source": "audit/indexed-state-2026-11-28/inventory-manifest.json"
+    },
+    {
+      "program": "hopper-indexed-inventory",
+      "manifestSha256": "c519e35f310642e72dabe58720db7da040430e9a06beeb2ec8fd9a3a2ec19c54",
+      "goSha256": "e48a95805ba030c2d751f60bd2e1b9d5b97bd394a77925487cfd07ff96b8b8da",
+      "resolvedBuilders": 0,
+      "source": "audit/indexed-state-2026-11-28/record-transitions-1.manifest.json"
+    },
+    {
+      "program": "hopper-indexed-inventory",
+      "manifestSha256": "aaa432f97c17c0d0e983654261292785fe31d0ce86c52329b01a8630204ad4e4",
+      "goSha256": "9af8a60b3d9f390a6bc640d29cf176ce0061b903ad4e6d3e0641bd2fefe90c9c",
+      "resolvedBuilders": 0,
+      "source": "audit/indexed-state-2026-11-28/record-transitions-4.manifest.json"
+    },
+    {
+      "program": "hopper-record-ledger",
+      "manifestSha256": "3b80f885476e06ec8c32933e97a28575ac6e4a9e660c0914a7b10d1a0e265d84",
+      "goSha256": "a8c66c8e82306d76f9280d9969d08675228936c868dd9f2a29575a8c9eae3030",
+      "resolvedBuilders": 0,
+      "source": "audit/named-records-2026-11-29/ledger-four.manifest.json"
+    },
+    {
+      "program": "hopper-release-registry",
+      "manifestSha256": "25493171cbc2fbeb76f3a81aa3dc1fb312843449a23ba7fdc7715530c54bf2ff",
+      "goSha256": "df14f5e0504e3fa4a8f28aaf3d3cbd2f44fac68edade227583346f30d319f65d",
+      "resolvedBuilders": 0,
+      "source": "audit/quorum-facts-2026-11-29/devnet/publication/manifest.json"
+    },
+    {
+      "program": "hopper-release-registry",
+      "manifestSha256": "c5547970dc1c763effa50cab1ef2cfc90c580808c420dfdc353f4639eeba6fe8",
+      "goSha256": "7e71274a07984bf65866db903d53d2be7a6befcf75a91915720886f4ce3cf2e8",
+      "resolvedBuilders": 0,
+      "source": "audit/quorum-facts-2026-11-29/devnet/reviewer/manifest.json"
+    },
+    {
+      "program": "hopper-release-registry",
+      "manifestSha256": "db4e2c04e79f9749ce609458a0c33df06b1456036ae79282c34e257678645d8a",
+      "goSha256": "df14f5e0504e3fa4a8f28aaf3d3cbd2f44fac68edade227583346f30d319f65d",
+      "resolvedBuilders": 0,
+      "source": "audit/quorum-facts-2026-11-29/publication/manifest.json"
+    },
+    {
+      "program": "hopper-release-registry",
+      "manifestSha256": "f96acd5bea5a0b20a95520a781e54e601bbf594d3f8e1b0e598ebcc1d7624785",
+      "goSha256": "abbf4c207acb458fb0815dc914660e6e70677a1cadcab6b53e2d9fcd2287b51c",
+      "resolvedBuilders": 0,
+      "source": "audit/quorum-facts-2026-11-29/quorum/manifest.json"
+    },
+    {
+      "program": "hopper-release-registry",
+      "manifestSha256": "d13405563c6cc4743124aad6713084acdb94f53a0345907ffc10b13a2d4e971f",
+      "goSha256": "003c74cbf0e99babe45bea270b13c314887694b621d41c83cb72d9b77551567f",
+      "resolvedBuilders": 0,
+      "source": "audit/quorum-facts-2026-11-29/registry/manifest.json"
+    },
+    {
+      "program": "hopper-cicada",
+      "manifestSha256": "47bfd78cfc7ac8104dbd8bddb6de2363087e90e0ea9a3ef50dfef70a5ee90cca",
+      "goSha256": "5d6fd02ecbaa63f3b8fcd34578e31387ac06d2d5e4b6818dfe61fd4d2fa23b22",
+      "resolvedBuilders": 0,
+      "source": "audit/readiness-2026-10-02/cicada.manifest.json"
+    },
+    {
+      "program": "hopper-record-quote",
+      "manifestSha256": "1363c708254e7520f6a1a83e15f32ae51aea9a877527ff3146500f51d766c6ce",
+      "goSha256": "1cd6b78d909523bc4b1c1734898b97a4f7d6c9a62309a7865a90db2a0aca0100",
+      "resolvedBuilders": 0,
+      "source": "audit/record-producers-2026-11-29/consumer-manifest.json"
+    },
+    {
+      "program": "hopper-record-quote",
+      "manifestSha256": "5263ba03003f6e4acaab44df914bd0b3a9edd870f97443fe92e705e6a1d45a18",
+      "goSha256": "e0a82daacb7b6a19e40b65ebc3a0e2fd5c82e60e9fde1388c613667ed30631a7",
+      "resolvedBuilders": 0,
+      "source": "audit/record-quote-2026-11-29/manifest.json"
+    },
+    {
+      "program": "hopper-release-registry",
+      "manifestSha256": "6953eb1980835fd69b1943e2afdf2f2fe32b47f982b530dd3ae36176a6058af4",
+      "goSha256": "e022e1d2a25452f3d5fd2ff052e17dcf527ce682fc111aec3269b87c6e88b27f",
+      "resolvedBuilders": 0,
+      "source": "audit/release-registry-2026-11-29/reviewer/manifest.json"
+    },
+    {
+      "program": "hopper-runtime-choice",
+      "manifestSha256": "1857e370cfaa423836256230393a77db303f950dded76cdd6bf40814f3135fd8",
+      "goSha256": "77357d47d73c4e8813cbb68d4af87bcacbc33bfb898cfd6380e12c2f94368e18",
+      "resolvedBuilders": 0,
+      "source": "audit/runtime-choice-2026-11-28/manifest.json"
+    },
+    {
+      "program": "hopper-record-ledger",
+      "manifestSha256": "268adbb6f7c466cf203169d9a58af1394a5d3fe84d39b657d12916f0ba013da1",
+      "goSha256": "2cc3b867bcc23325f778c361760e552e565bd5a82f3e7e9b144c4dd5118bbf3a",
+      "resolvedBuilders": 0,
+      "source": "audit/settlement-placement-2026-11-29/profiled.manifest.json"
+    },
+    {
+      "program": "hopper-sentinel",
+      "manifestSha256": "bef8063fcadfdc73d4fa00366218b1bffda2fb42249f773bcbde29858d36d5d3",
+      "goSha256": "8536e61283e3726b2fa2e7c79dd6016b4c7d5048d47ecaa2d8ed10635a2c9b33",
+      "resolvedBuilders": 0,
+      "source": "crates/grillo-manifest/tests/fixtures/hopper-sentinel.manifest.json"
+    },
+    {
+      "program": "hopper-cicada",
+      "manifestSha256": "75021260d85b96dca516afe3f16b32ff1a23aad50b333cc5b7166a34ff5786f5",
+      "goSha256": "dc472ade5a5db069bd36d047f25f31609251a1ab6a254fdda24e49582d2998d9",
+      "resolvedBuilders": 0,
+      "source": "crates/grillo-verifier/tests/fixtures/hopper-cicada.manifest.json"
+    },
+    {
+      "program": "hopper-byte-allowance",
+      "manifestSha256": "73e1ca4455a235656494e25d3bcdd9cb3221487b1269fc307c862e1ef0c80713",
+      "goSha256": "077b678ced30cd1b9c5653227796f3515d7f9e4ac8b1628444de05d0659b913d",
+      "resolvedBuilders": 0,
+      "source": "examples/hopper-byte-allowance/hopper.manifest.json"
+    },
+    {
+      "program": "hopper_compact_vault",
+      "manifestSha256": "535d37f4b023d00519640ca6a871368da6a7421cd66232b169c6fb01d16d7981",
+      "goSha256": "4f84b94f9c0a276bdef310354d9a04597a8cd48c9622ee902fc8cda7b25a5cf9",
+      "resolvedBuilders": 0,
+      "source": "examples/hopper-compact-vault/hopper.manifest.json"
+    },
+    {
+      "program": "hopper-counter",
+      "manifestSha256": "930b95c40abd5e2752950b32aa1d6d7090e8d3e7ee86cc718cbd4dfd992b8647",
+      "goSha256": "2d6dbc1364fa209a6391163911ae9ff0286aca53805f720c156a36e77eb8130d",
+      "resolvedBuilders": 0,
+      "source": "examples/hopper-counter/hopper.manifest.json"
+    },
+    {
+      "program": "hopper-escrow",
+      "manifestSha256": "a9d7ebeb8e71b341be352d3b0c55dfa5126c909ee2fe8b7e23c86a4661a3dcf6",
+      "goSha256": "6382a4f7afe4f0b3e248777f5ace760f2e01319356283ecfc1574f2b8a1fae50",
+      "resolvedBuilders": 0,
+      "source": "examples/hopper-escrow/hopper.manifest.json"
+    },
+    {
+      "program": "hopper-sentinel",
+      "manifestSha256": "b7bde858f53a1f6d12b0e54712396c1ed33cbb59343ba20d8611a461511df45f",
+      "goSha256": "36d6aba5a78c739a2b1728c7dcc2a3d2b50ef8d3295545bff4f388b2bb9f34c9",
+      "resolvedBuilders": 0,
+      "source": "examples/hopper-sentinel/hopper.manifest.json"
+    },
+    {
+      "program": "hopper-smoke",
+      "manifestSha256": "00bac479edb333f404d44db778e35a27c54ff395402fa9f421e45f2a9893a8e5",
+      "goSha256": "449dae70d2ea0a0f9e4d3adcf081ed46cc50e99dc894f5f2950f280f75ec3fe2",
+      "resolvedBuilders": 1,
+      "source": "examples/hopper-smoke/hopper.manifest.json"
+    },
+    {
+      "program": "hopper-token-2022-vault",
+      "manifestSha256": "c607202bc4f7660aed37dc47801540149fa6fb83784177d867281836d0df97e5",
+      "goSha256": "9bd00836b1be0d6fe2913a22ef00de2107accc504a8a55c4e4d82b8b03116c3b",
+      "resolvedBuilders": 0,
+      "source": "examples/hopper-token-2022-vault/hopper.manifest.json"
+    },
+    {
+      "program": "hopper_vault",
+      "manifestSha256": "2ad4f33acb57a794a9a13b532384604d39a844bb41ea457b7c2896fc72aeec58",
+      "goSha256": "a7db5a5fba252bca2ef2f6940f5c4f31914a79e0e80feb3d34115d6dc878bc6f",
+      "resolvedBuilders": 0,
+      "source": "examples/sample-manifest.json"
+    },
+    {
+      "program": "hopper_counter",
+      "manifestSha256": "5dc657bd26b7e4eccb59a60335637f28cf5258aed3e0e8b5b17793f5a1835515",
+      "goSha256": "117e68f693fa88329f2c7af16c2a99c0910b62775f7824a8533f47a252690c15",
+      "resolvedBuilders": 0,
+      "source": "tools/hopper-cli/tests/fixtures/hopper-counter.manifest.json"
+    },
+    {
+      "program": "hopper-lang",
+      "manifestSha256": "c1d5309db44ab5578a2d6379de131c0ef6e1a7152c2898f324232453640c8f30",
+      "goSha256": "108e59f1110557ef550ff736a58eeb4438ed78448ad07abc6dcd9e3347609b0e",
+      "resolvedBuilders": 1
+    },
+    {
+      "program": "payroll",
+      "manifestSha256": "deb736e29b6e6da5be4ef2fae6a5f0f3d1e514579691d6bcd690c586880bd5bd",
+      "goSha256": "a073b589d332e396b6350cc0c9e3ccb4fbbee626214488ec95a32ae0d2293137",
+      "resolvedBuilders": 0
+    },
+    {
+      "program": "hopper-lang",
+      "manifestSha256": "76537fac1f23e18f3355dd2b3a0539a3bed728c6a6daff07d7426bb15bef13c3",
+      "goSha256": "b47e16611a0beff9cd9914a3fc59859cfc8691aa851b6d9474dcf7fd1ace347b",
+      "resolvedBuilders": 0
+    },
+    {
+      "program": "hopper-escrow",
+      "manifestSha256": "89068408fbc52fe1c3ba4c72c611d67d2a5e80cfe3125562e45ae020e88b96c0",
+      "goSha256": "d3afd9aeb535f1a7e997fa6e20675e9ef27f7752f07c40638e9c87c452c6ef4a",
+      "resolvedBuilders": 3
+    },
+    {
+      "program": "till",
+      "manifestSha256": "ca5a0d53741f3a544ff319200b5d5be620af99b92e1e9dbf4ae98ddb9b12214e",
+      "goSha256": "13905e659d3a27ec6297d93693f8c9698116f27533e36727f7acb6449ae058be",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "hopper-token-init-fixture",
+      "manifestSha256": "0479a96377452e595193419bca74a80495a2f8bea3fb4d68cde5e523f78ca315",
+      "goSha256": "1b0980cb98881119026ae1528e234eb63660446ba45599b904e16dbb35abbab5",
+      "resolvedBuilders": 7
+    },
+    {
+      "program": "apiary",
+      "manifestSha256": "a75ddd6e97dbb6ffd8dc7f15e459979f8ccb5b17ac6ba36ae66a9ec51801cc91",
+      "goSha256": "e90083c13dd22581383acf19793c867ecea77235402a3113d4dfcc2620ba83df",
+      "resolvedBuilders": 0
+    },
+    {
+      "program": "payroll",
+      "manifestSha256": "ab774c333a0c2f8e182f9a2cb5099ae78f8ebbc4a20d48fa9905ce260d7e5f90",
+      "goSha256": "a073b589d332e396b6350cc0c9e3ccb4fbbee626214488ec95a32ae0d2293137",
+      "resolvedBuilders": 0
+    },
+    {
+      "program": "bare",
+      "manifestSha256": "16f09a82a9a82d54f1b7e06aa63c725b0a4927f129ee3909f66a1235887d8e9e",
+      "goSha256": "8c06581f53800d42ed2b1306b3f04114cbe2c5281701c1487be9f01c164da551",
+      "resolvedBuilders": 0
+    },
+    {
+      "program": "payroll",
+      "manifestSha256": "75a1b02e7c52244bc7723a15798ffb2202f5a0b4981ed9fd72cf7bcfe041ca11",
+      "goSha256": "a073b589d332e396b6350cc0c9e3ccb4fbbee626214488ec95a32ae0d2293137",
+      "resolvedBuilders": 0
+    },
+    {
+      "program": "shapes",
+      "manifestSha256": "91deab4d27a96083fd407aa755871fc722ab1b095b878cc7834e55175adce30d",
+      "goSha256": "f4d16bb0c2cc48022f3832e3b8ba94fd0e0f3a45bfd2a5ab6ff33d2fefea86f0",
+      "resolvedBuilders": 0
+    },
+    {
+      "program": "payroll",
+      "manifestSha256": "2154f7c4a0188eb621512d4baa6bc278925b3a8673951c8cb6fb09ab446fb274",
+      "goSha256": "3e89258f0d93336943c83bca107558ed29c5036f1c1cce52e13be33d424f1299",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "hopper-account-groups-fixture",
+      "manifestSha256": "8c1b699000d294cf738d718649fc13513b8aa452a2b936d09527d168f39b4325",
+      "goSha256": "9fda914bd7ff0185751b199783e8436988b25d8665f7d9f8923bfcb5d0939712",
+      "resolvedBuilders": 0
+    },
+    {
+      "program": "wordlist",
+      "manifestSha256": "42bd1de246c30f238754f88edce1639350cdadf8bd730611fd1cb50a9a8869ae",
+      "goSha256": "8ae79d355c0aa22e2d951a7b311343933a6d97ce01541b7f2ddb90967cba0524",
+      "resolvedBuilders": 3
+    },
+    {
+      "program": "hopper-argument-forms-fixture",
+      "manifestSha256": "759dfae38155fa3a43cdc606aaed5c76a2034fe2830551fb3248a93ff53745c7",
+      "goSha256": "c022223b52a60101e252c881bb968b89946f0b48f723c48e39a342ba5f28fbfc",
+      "resolvedBuilders": 6
+    },
+    {
+      "program": "posts",
+      "manifestSha256": "15d4395a0fad933a4bbf5817bcc57419ef619617c8ab79c7d6e3eb27cda92631",
+      "goSha256": "847cabe3b55ccee77d18c893347befab35669f6fb8fd5edcca1db7a262143491",
+      "resolvedBuilders": 1
+    },
+    {
+      "program": "hopper-smoke",
+      "manifestSha256": "9cc588ae98d26c34070bcd49311b9eebb83bc9d739b0c19e205de94f83844bb9",
+      "goSha256": "449dae70d2ea0a0f9e4d3adcf081ed46cc50e99dc894f5f2950f280f75ec3fe2",
+      "resolvedBuilders": 1
+    },
+    {
+      "program": "hopper-lang",
+      "manifestSha256": "a1c98242c7bc69a17ce57b1a4d2ecc039e6857f4909e8b498da187dff97648a0",
+      "goSha256": "1dc3d953c3012a43030a9c084138c14810e6e41e9e1134451de88f54e268eebb",
+      "resolvedBuilders": 0
+    },
+    {
+      "program": "hopper-lang",
+      "manifestSha256": "1ab54c56ac8e807852040cc18842035c0c481e87e7d5579fcaeb61b78930c02c",
+      "goSha256": "de61f9bb9c8fc3a01d5aee653f58de25c9d992ed28c63074e92c265ec33596ba",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "c72223124e4adb45a0d84297ff4783ab0f8c2285263f6bf98e651f1697b15a57",
+      "goSha256": "2bc110e0396ee9f7ff7eafd20f2ec277aab8d4b64eeff803c052d6ea8c600935",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "lock",
+      "manifestSha256": "9f7cc1e25fe960c87cc0c99e7cfb63464d26cbf462a33924041e330487c63e1e",
+      "goSha256": "a409a2f9fdcbf47da466404972b075553d00bec47177413902c7550a05916a6f",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "press",
+      "manifestSha256": "f8543041fb68d1f3914e0746eea2d63f755b495168cc7771da10947791846b7b",
+      "goSha256": "08099b00844b472cb4dacd35291961e314fcfbc88b38d33a90ed6630768a75f7",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "ferry",
+      "manifestSha256": "d19b4ad8e93061f276475c6c054b65805d8ba1745b76c1cd2889fbeadd85d3bb",
+      "goSha256": "90807220d0f911edcff607e73b7046518aa8494b65e205ed7c4018146996f424",
+      "resolvedBuilders": 0
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "f0a73524603cd9bf75c4fdab0106c6e5cdb74051c7153a05595edf74779cda51",
+      "goSha256": "0d8458d0c825df15a50e2e1686b0599d63c644afe55c09014058afd1f08e3cbd",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "05d59b8517d3af518729113f039e10332175640c96ee19ef7654bf8430616ecb",
+      "goSha256": "f85269df763454d5288988bf0effc80a92a5015cffb90a77c9d3d3c6b73d9422",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "5dc4085e2fea475e34feb1c3d0551e2803a820fe4674fa70f52e8bc9ef6cc75b",
+      "goSha256": "e0c16adddecd031ac5a54e76010ce4e02ba56cb4e2946e7fac069c330ca44309",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "hopper-smoke",
+      "manifestSha256": "921890431c87ba8d2f696d9f94c9178447c101dc8525e22157699b4315c0dd9a",
+      "goSha256": "1eb0de1718958f0c528fd8152f3502851b562656b072cb8a7bab8a356a37cc47",
+      "resolvedBuilders": 1
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "10ca1938a9c7d3e6e6ecb93db06af9d2772cdd647be8b8f6ddecb899c30abcbd",
+      "goSha256": "f4e7e0c86cc153c9f555bcd1ad765f1b0dbd2aaefd7d33ace18b3b5481ab9db1",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "089ae1528c0085bac8bd2fa565599cab9adc3a82045c0b72b617f860a0d55267",
+      "goSha256": "4d7d1056975285f6b72e94f4d496c1491c027a0a0054b76582460a0f1ba7e896",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "c10f6df8165da5478700fd7fda9a5cc7c22cadfc95720a7636f02b65469a30fd",
+      "goSha256": "fc515439e832e6b6df345581cedfe0643fbe18787d02b87269a4e7bf9a894bdc",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "b8f3ffc28010384c5b73a9a69f7f7832509dac7ee7e9c480244781031fb9ce42",
+      "goSha256": "684e9c4982f6767728bd04e2242ad14e19c9a8a39a76b1e25b66907aa4dde74d",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "c07bd3a8e5481c857b06df79265be856cc5f476e97bb542283cd3650730df1de",
+      "goSha256": "69737d94bd391d4284258c22b3f8dbdcd5dd8d229c2e9a4944e6d66bfc7af3b2",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "ffb35414788b8fc21664a33028ad3fcbd01815583f4fb416acfc67d9212aef0c",
+      "goSha256": "db329ef348fff5eb838110b288418cd145c7a6d9dbf8e031c417d83bf08fd297",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "027ae887ba45f20670c1af43fe30a6131d35c63d2f31e6d114ec1b00f07d74e3",
+      "goSha256": "cf5b8871119672c213cd97ababf96b2f12c6eb0cf4f54122370443da7df8d477",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "1ded134cf53244158a6006c78327b8e3ddd13c48eb5ca792086d8dcc5f06a7f6",
+      "goSha256": "f9625c45367f17bf7f550ebd6f1b4d836f47aaa728504c6aa3f08425d5ac68a3",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "7006974e52921295cb318527a7df1a8a14ba9dee5affecdd5db5e1ebf9f896b4",
+      "goSha256": "2fc2e3ae57f7b66af512d6553cf1d743466a11f028468e3349cdbf837d53dfb9",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "f098bc9212f55d02232d92fb6f421f759e3ed77b8972c42775e04fecce08f929",
+      "goSha256": "7737de736fcd8a12ae7dc5c7de41b9783bf708b3d59c0ae877ff79e05de030f4",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "hopper-escrow",
+      "manifestSha256": "d63d9e7943b9c6d1fbb3e4e5439497821ac5a8bde032194249d8491bea8a2522",
+      "goSha256": "4e54e1a5afe7140f8864afc499b16f428f435c795177946b8db758316e94bf7b",
+      "resolvedBuilders": 3
+    },
+    {
+      "program": "hopper-escrow",
+      "manifestSha256": "b67c3cbedc107a7c3d69c0973888e5ab81b68fbcc559667259ae96e024e3abac",
+      "goSha256": "847757fd5652db2a57884294681043e92b157f168327bf67a8a8ae3e5c9e4f28",
+      "resolvedBuilders": 3
+    },
+    {
+      "program": "hopper-escrow",
+      "manifestSha256": "647f84a05c85fc32d98f46adb80ba906ec3c808eb6bce7eb100603b974f8e056",
+      "goSha256": "3c7b7cf97af81dd4b4db760ab283bf3a21f689618489d8dd8d33f88e802b19ae",
+      "resolvedBuilders": 3
+    },
+    {
+      "program": "hopper-smoke",
+      "manifestSha256": "549206f8fed9caf65ac62d29424c65a2436f1f0fa4466c527671282af22fc741",
+      "goSha256": "0a0aaf6e8aec21e87abed8f6b4e0b024e7e0ab34112292ac9f4ab69f8df876f2",
+      "resolvedBuilders": 1
+    },
+    {
+      "program": "hopper-smoke",
+      "manifestSha256": "cb5bdc1f13a069a36f5c32dd2cb1c87d75e8fd1f2e8f5edeeb92603749690671",
+      "goSha256": "c3a21069080a8120f32ed1108ff821231f7966dd4dceaf070c8d6df0e8a57e0c",
+      "resolvedBuilders": 1
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "7c779fb14b259cd1aad6dd33ec18adf962bd4c3163dd44863c83e73ebad55263",
+      "goSha256": "7dc82170dbaef160b0beebf0a83b19a85d466d276532f4301804e93ee376abb5",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "fundraiser",
+      "manifestSha256": "f900399dfbfa532ccb7f8194f47897701201056feb66dd81a025db21389fb0f2",
+      "goSha256": "21adbf007b1b5d655223d76a0dec0a8cd2b0c94e2a9e615fbd2626d0fcfdd70f",
+      "resolvedBuilders": 0
+    },
+    {
+      "program": "fundraiser",
+      "manifestSha256": "616757569f66aa044084fb50518fbbbc3487c726c224e4c6c8912af7f8d1f5ca",
+      "goSha256": "7b2defc66af31b83d00f346b05a4f651fb80b0d7ec3247df5285023831316432",
+      "resolvedBuilders": 0
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "7920cf88f6fd72b6c138a2013f913e7c29250f3268dc92fabf40771452a32166",
+      "goSha256": "5268cfa6c5ef0e40230bc370e134dd551b96dbbd8000ed9c0ad918be09bbad70",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "ae87ffe152f7a8ac78ec57b94bd7ede6ab669c43917b4432e9c196bf32feb38c",
+      "goSha256": "8049333b643e046d8db2a71c58f3b3c8192f2035f82e23be4acd787bd62cda1d",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "668437abee14a783e8b2835ebf46d0d3c2b87fa8d6a51b50dd61102300fa6dd0",
+      "goSha256": "8e31b42f4ac102f9e4f61b371d7ab49a2c1500624a51be3228496f564c6d8cec",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "fa2bf63a047cf75a062a1468f90edaf2bbeab91a68f5b04a779b88376ae5dc4c",
+      "goSha256": "75d4351d38334f40511f86d79dfe56e0650046ff7b9a6f9e0e5b284cf0b6b9a4",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "f0851bf84d36f95760b7930c3def49f1bd11d9708ab6e678136a3f075119a219",
+      "goSha256": "da08ae836cdd211604e21fb4e02224327710123c588240c3879d0ab900876273",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "hopper-smoke",
+      "manifestSha256": "692ddd866adb739d4474b7b710d9bcd6e5d75be969362e939608cb860e2f1881",
+      "goSha256": "6f080781353ffbbab3c1eb514ed07f667e6cfab7c5734307af1ac3756e8cce12",
+      "resolvedBuilders": 1
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "53f29894faea88d927d58721de89526a8cc0f45d282eb6a9b65f28fcac1d527b",
+      "goSha256": "3450aefde15056d9d3732014562e27a784e73adad89dc4d55fcc642b8dbbc236",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "6e051ec94b16a880f3114605064d6922419134166f0f4adf70acf5ccd2ef9898",
+      "goSha256": "4ccfc713aa2731b4b807bc5dd7c794fda1d8dbd0d6f60d5f290ebcce6aa22ff8",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "74e581616161732f8740af22a74fc4989bdaef5b12396852eeae99caaa243831",
+      "goSha256": "51c2d02c12a455202ea79353416da127a4dbcc6a5f0e464561e7034de4421cec",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "088f5db9817321f3d6aa7bebe84719867f7bdc69006c4e7e62dc6a2b3e3023f6",
+      "goSha256": "b3ae642dd21cca5628dabb107762749e9c298b3f16abe7fcfa2e7e4ec50e5104",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "873336903bffa7a39389b111b4a80efeba83af8215a09df4914bc99e545d3f7a",
+      "goSha256": "ce8c8bce81cc682dd7505c388b0305140b29f8290dd88ce05045767954955856",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "60e6cb3f28c7ff2b0daf23ee9b446fe90a1b79a9366611d569b64bbb3dcfbe62",
+      "goSha256": "e41912c824002b93224e4d9920f882c2faa2d66a7b0929cdb556b02c3ee6f77e",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "2f8eae7fca4439c2f9975d5b18fe0e78d9889b4fc2b72cf337424307b488f3da",
+      "goSha256": "7b84021f6e483005e86eaf4c976294c9118119c1f03ad035c40d360684769916",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "798796d909929acadd9b7470fa5a834c4da025c7872e28a98a2fedae75e3714e",
+      "goSha256": "6cd2b2af719bacae4076522725e4e061b83f99be0b2c1c8f5ea801a050081645",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "00b8f082fe4568c22031e499c1f60bd3c1dd7ba4b3d60b1208c466bdd763b160",
+      "goSha256": "7197f206d7be0fcc80197d5bfb69bf844ee7ae131c790b575fef6eae5e3235c0",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "1906ec5682557dac61b289f3d095985daf81f6fb69be5e3419d5bf5f40f5ab41",
+      "goSha256": "56869f96a21bdede3e3ed66fc66f4d9c5276fae09038ddaa560892bb954cd0a1",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "a86f41af20f22d690dddf59476904dd34f24f8b435560c4cd315a88a59749c98",
+      "goSha256": "f86be2dbe1a85191fbb260c311b3835355136ba1c009da9b950c51a1a4bc3386",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "7542819880396b16efde55e507af96ebd12273bb0a06785a1b4275e77228c4b5",
+      "goSha256": "c341ea7053c2d7194276f098c1fd1e54eb72c529eb6d65be890d0b21133efbf4",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "hopper-smoke",
+      "manifestSha256": "4f0126fcf391705a3326af1d83ea7b4c5722277c2828429c32b0a0155ee96db6",
+      "goSha256": "5fc43f90e4d6539f27eddb5f192b71d6b5851375c4a8f909fc80f295c88b165f",
+      "resolvedBuilders": 1
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "b48fc3c4a071d3dc18367120238ffe5db9a3951feaec037f005a606fffd1b681",
+      "goSha256": "c7e3935c0c3247700fca93f2657ba5017c96ad5e3e0de6096d8911d2ab12591a",
+      "resolvedBuilders": 2
+    },
+    {
+      "program": "hopper-smoke",
+      "manifestSha256": "887508fad37979e5a80f97fdeed37209326d3c5a9d4b207bcfcadef8df5ef659",
+      "goSha256": "99b15073c5e61c6a4afdea6d1b38f62831beaa9df720df15cde710f7962786d9",
+      "resolvedBuilders": 1
+    },
+    {
+      "program": "tombola",
+      "manifestSha256": "0de0ba16318ff39083b0f8aa4a724aa41ab55b3d7b8f78e69a2b6f9ba127c4eb",
+      "goSha256": "70cdfb0e30664255cf5aeb282fd579963e18e9043331677d72c09146bb33ea9a",
+      "resolvedBuilders": 2
+    }
+  ]
+}

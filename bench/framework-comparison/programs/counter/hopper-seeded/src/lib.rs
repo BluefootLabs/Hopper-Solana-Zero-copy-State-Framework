@@ -79,3 +79,12 @@ mod counter_program {
         Ok(())
     }
 }
+
+// Export the same checked counter interface to host-side client generators.
+#[cfg(not(target_os = "solana"))]
+hopper::program_manifest! {
+    program = counter_program,
+    name = "seeded_counter",
+    version = "0.0.0",
+    layouts = [Counter],
+}

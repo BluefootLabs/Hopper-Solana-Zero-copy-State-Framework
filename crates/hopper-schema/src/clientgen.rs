@@ -1901,10 +1901,9 @@ fn recipe_leads_back(
 /// address the program would refuse.
 ///
 /// The Rust and Kotlin builders derive these, the Python module does in
-/// `account_metas`, the C header has a function that finds each one, and
+/// `account_metas`, the C and Go clients have functions that find each one, and
 /// the Codama IDL hands them over as defaults. The TypeScript clients
-/// read the document's recipes above their builders. The Go client asks
-/// for the account.
+/// read the document's recipes above their builders.
 pub(crate) fn account_recipe<'p>(
     prog: &'p ProgramManifest,
     ix: &InstructionDescriptor,
@@ -1912,6 +1911,56 @@ pub(crate) fn account_recipe<'p>(
 ) -> Option<&'p AddressRecipe<'static>> {
     let recipe = recipe_that_holds(prog, ix, acc)?;
     (!recipe_leads_back(prog, ix, acc, recipe)).then_some(recipe)
+}
+
+/// Seed operands shared by client backends that lower an address to native code.
+pub(crate) enum AddressOperand<'a> {
+    Bytes(alloc::borrow::Cow<'a, [u8]>),
+    Account(&'a str),
+    Integer(IntegerSeed<'a>),
+}
+
+/// Normalize a validated row or recipe once, preserving the seed order and byte order.
+pub(crate) fn address_operands<'a>(
+    ix: &'a InstructionDescriptor,
+    account: &'a crate::AccountEntry,
+    recipe: Option<&'a AddressRecipe<'static>>,
+) -> Option<alloc::vec::Vec<AddressOperand<'a>>> {
+    use crate::placement::RecipeSeed;
+    use alloc::borrow::Cow;
+    match recipe {
+        Some(recipe) => recipe
+            .seeds
+            .iter()
+            .map(|seed| {
+                Some(match seed {
+                    RecipeSeed::Bytes(bytes) => AddressOperand::Bytes(Cow::Borrowed(*bytes)),
+                    RecipeSeed::Address(key) => AddressOperand::Bytes(Cow::Borrowed(&key[..])),
+                    RecipeSeed::Account(name) => AddressOperand::Account(name),
+                    RecipeSeed::Integer { .. } => {
+                        AddressOperand::Integer(recipe_integer(ix, seed)?)
+                    }
+                })
+            })
+            .collect(),
+        None => account
+            .seeds
+            .iter()
+            .map(|seed| {
+                Some(match crate::classify_seed(seed) {
+                    crate::SeedPart::Literal(text) => {
+                        AddressOperand::Bytes(Cow::Borrowed(text.as_bytes()))
+                    }
+                    crate::SeedPart::Bytes(hex) => {
+                        AddressOperand::Bytes(Cow::Owned(crate::seed_hex_bytes(hex).collect()))
+                    }
+                    crate::SeedPart::Account(name) => AddressOperand::Account(name),
+                    crate::SeedPart::Arg(_) => AddressOperand::Integer(integer_seed(ix, seed)?),
+                    crate::SeedPart::Unknown(_) => return None,
+                })
+            })
+            .collect(),
+    }
 }
 
 /// The accounts of `ix` a builder finds, by index, in an order it can

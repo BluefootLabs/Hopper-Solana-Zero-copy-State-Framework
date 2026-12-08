@@ -105,8 +105,7 @@ The Kotlin and Rust builders derive that account too. With
 `seeds = [b"leaf", &shelf.to_le_bytes()]` and `shelf: u16` in the handler,
 `<Instruction>Accounts` loses `leaf` after regenerating, and a call that
 passed it drops the field. The integer can sit behind a type alias:
-`type Shelf = u16` derives the same account. Go still takes the address
-and prints what to derive.
+`type Shelf = u16` derives the same account. Go keeps the address field and supplies a generated finder for it.
 
 Python's `account_metas` derives the same accounts when they are left out
 of the mapping. It has a fifth parameter, `args=None`, for the arguments a
@@ -121,7 +120,7 @@ an address recipe for it. A wallet's associated token account is the common
 one. After regenerating, the Rust and Kotlin `<Instruction>Accounts` no
 longer have that field, and a call that passed it drops it. Python's
 `account_metas` derives it when it is left out and still takes one that is
-passed. Go still takes the address and prints what to derive. See
+passed. Go can fill it with `Resolve<Instruction>Accounts`. See
 [An address under another program](CLIENT_GENERATION.md#an-address-under-another-program).
 
 The C header keeps a derived account as a member of
@@ -150,8 +149,7 @@ header has `HOPPER_<INSTRUCTION>_<ACCOUNT>_ADDRESS`. Python's
 `account_metas` fills it in when it is left out, as base58 text, and still
 takes one that is passed. The same holds for an account checked with
 `address = ..` against a `hopper::address!` literal or a constant. An
-optional program account is still passed, and the Go client still takes
-every account. [Which accounts are fixed](CLIENT_GENERATION.md#accounts-at-a-fixed-address).
+optional program account is still passed, and the Go explicit builder accepts all wire slots. Its optional address resolver fills required fixed slots alongside derived accounts. [Which accounts are fixed](CLIENT_GENERATION.md#accounts-at-a-fixed-address).
 
 An account of an account group at one address is written the same way.
 After regenerating, `<Group>Keys` no longer has that account in the

@@ -159,6 +159,22 @@ transactions, 12 of them refusals
 The rest of that day's round, 220 transactions across 15 programs, is in
 the [round's index](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/devnet-evidence-2026-12-03).
 
+## Canonical counter, December 7, 2026
+
+Specializing the canonical bump check reduced the checked counter from
+5,144 to 4,944 bytes. Creation at bump 250 fell from 3,158 to 3,140 CU.
+The same before-and-after comparison at bumps 255, 254, 253, 252 and
+248 saved 2 CU at 255 and 18 CU at each lower tested bump. Every
+increment cost 181 CU. The runtime still tests every candidate above
+the supplied bump. [Reproduction and devnet evidence](audit/canonical-counter-go-2026-12-07/README.md)
+
+On Hopper's v1.57 compiler, a fresh build of Pina's Pinocchio 0.12.0
+reference used 111 CU and 2,520 bytes for hello, and 1,489 / 1,719 CU
+and 5,336 bytes for the counter. Its hello handler ignores the accounts
+and data. Hopper's macro hello checks a discriminator, account count and
+signer for 113 CU and 824 bytes. The upstream runner selects platform-tools
+v1.58 and sBPF v3. [Pinned benchmark source](https://github.com/pina-rs/pina/blob/e54da905c161e366f4c0a4d164457aff6a6a4320/scripts/benchmark-frameworks.ts)
+
 ## SOL vault and multisig treasury, December 4, 2026
 
 pina's comparison has two larger cases: a four-instruction SOL vault and a

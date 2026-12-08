@@ -1198,7 +1198,8 @@ fn write_finders(
     names: &Roll,
     n: &Spelled<'_>,
 ) -> fmt::Result {
-    use crate::placement::{RecipeProgram, RecipeSeed};
+    use crate::clientgen::AddressOperand;
+    use crate::placement::RecipeProgram;
 
     let order = crate::clientgen::find_order(prog, ix);
     if order.is_empty() {
@@ -1217,38 +1218,12 @@ fn write_finders(
     for account in order.iter().filter_map(|at| ix.accounts.get(*at)) {
         let recipe = crate::clientgen::account_recipe(prog, ix, account);
         let mut search = Search::default();
-        match recipe {
-            None => {
-                for seed in account.seeds.iter() {
-                    match crate::classify_seed(seed) {
-                        crate::SeedPart::Literal(text) => search.bytes(text.as_bytes()),
-                        crate::SeedPart::Bytes(digits) => {
-                            let bytes: Vec<u8> = crate::seed_hex_bytes(digits).collect();
-                            search.bytes(&bytes);
-                        }
-                        crate::SeedPart::Account(name) => search.account(prog, ix, names, name),
-                        crate::SeedPart::Arg(_) => {
-                            if let Some(integer) = crate::clientgen::integer_seed(ix, seed) {
-                                search.integer(&integer);
-                            }
-                        }
-                        crate::SeedPart::Unknown(_) => {}
-                    }
-                }
-            }
-            Some(recipe) => {
-                for seed in recipe.seeds {
-                    match seed {
-                        RecipeSeed::Bytes(bytes) => search.bytes(bytes),
-                        RecipeSeed::Address(address) => search.bytes(address),
-                        RecipeSeed::Account(name) => search.account(prog, ix, names, name),
-                        RecipeSeed::Integer { .. } => {
-                            if let Some(integer) = crate::clientgen::recipe_integer(ix, seed) {
-                                search.integer(&integer);
-                            }
-                        }
-                    }
-                }
+        let operands = crate::clientgen::address_operands(ix, account, recipe).ok_or(fmt::Error)?;
+        for operand in operands {
+            match operand {
+                AddressOperand::Bytes(bytes) => search.bytes(&bytes),
+                AddressOperand::Account(name) => search.account(prog, ix, names, name),
+                AddressOperand::Integer(integer) => search.integer(&integer),
             }
         }
         // The program the address is under: the one the call is for,

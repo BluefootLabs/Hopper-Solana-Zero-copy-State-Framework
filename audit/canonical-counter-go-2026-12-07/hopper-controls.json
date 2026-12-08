@@ -1,0 +1,18 @@
+{
+  "hello": {
+    "label": "Hopper (macro, sBPFv3)",
+    "bytes": 824,
+    "so": "hello_hopper.so",
+    "elf_sha256": "fdfc550244e89c0bd5af1be829c65bf20976cfc5685e8403da66ebea6c07c5a5",
+    "hello": 113
+  },
+  "counter": {
+    "label": "Hopper (macro, sBPFv3)",
+    "bytes": 4760,
+    "so": "counter_hopper.so",
+    "elf_sha256": "4136b36cddb78e2ee9c1959b3eaaa12e812b2bf5f8be5cd9d18cc85cf39e6ae1",
+    "initialize": 1477,
+    "increment": 350,
+    "account_size": 25
+  }
+}
