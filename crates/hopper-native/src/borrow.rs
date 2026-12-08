@@ -115,6 +115,7 @@ impl<T: ?Sized + core::fmt::Debug> core::fmt::Debug for Ref<'_, T> {
 }
 
 impl<T: ?Sized> Drop for Ref<'_, T> {
+    #[inline]
     fn drop(&mut self) {
         if self.state.is_null() {
             return;
@@ -277,6 +278,7 @@ impl<T: ?Sized + core::fmt::Debug> core::fmt::Debug for RefMut<'_, T> {
 }
 
 impl<T: ?Sized> Drop for RefMut<'_, T> {
+    #[inline(always)]
     fn drop(&mut self) {
         if self.state.is_null() {
             return;

@@ -411,6 +411,36 @@ impl<'info> AccountView<'info> {
         Ok(RefMut::new(data, state_ptr))
     }
 
+    /// Mutably borrow the account data when the caller has already verified
+    /// `borrow_state == NOT_BORROWED` and taken no borrow since.
+    ///
+    /// Writes the exclusive sentinel (`0`) into `borrow_state` and returns a
+    /// [`RefMut`] that restores `NOT_BORROWED` on drop, omitting a second
+    /// read and compare of `borrow_state`.
+    ///
+    /// # Safety
+    ///
+    /// `(*self.raw).borrow_state` must currently equal `NOT_BORROWED` (`0xff`)
+    /// and no live shared or mutable reference into this account's data may
+    /// exist.
+    #[inline(always)]
+    pub unsafe fn borrow_mut_unborrowed(&self) -> RefMut<'_, [u8]> {
+        // SAFETY: `self.raw` points to this view's live `RuntimeAccount`
+        // header, whose leading byte is `borrow_state`; forming the raw
+        // pointer creates no aliasing reference.
+        let state_ptr = unsafe { &mut (*self.raw).borrow_state as *mut u8 };
+        // SAFETY: By this function's contract `borrow_state` is `NOT_BORROWED`,
+        // so storing the exclusive sentinel (`0`) overwrites no active borrow.
+        unsafe {
+            *state_ptr = 0;
+        }
+        // SAFETY: `borrow_state` now records an exclusive borrow and no other
+        // reference into the account data is live; `RefMut` restores
+        // `NOT_BORROWED` when dropped.
+        let data = unsafe { self.borrow_unchecked_mut() };
+        RefMut::new(data, state_ptr)
+    }
+
     // ── Typed segment and raw access ───────────────────────────────
 
     /// Project a typed segment from account data with native borrow tracking.

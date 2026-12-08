@@ -589,23 +589,59 @@ pub(crate) fn expand_program(
         .collect::<Result<_>>()?;
     // A program with one instruction has no second frame to keep apart, so
     // its helper folds into the entrypoint and the call, the return and the
-    // argument moves between them go away. With more instructions each
-    // helper stays its own frame: inlining them all would merge every
-    // handler's stack into the entrypoint's.
-    let exact_inline = if handlers.len() == 1 {
-        quote! { #[inline(always)] }
-    } else {
-        quote! { #[inline(never)] }
-    };
+    // argument moves between them go away. In multi-instruction tiny programs,
+    // small register-only leaf contexts (`__HOPPER_LEAF_BIND`) with scalar
+    // arguments whose handler body performs no CPI, lamport transfer or
+    // logging fold directly into the entrypoint via a single monomorphized
+    // specialization, while heavy or CPI handlers keep their own frame.
     let exact_helpers: Vec<Item> = if tiny {
-        handlers
-            .iter()
-            .map(|h| {
-                let helper = format_ident!("__hopper_dispatch_{}", h.fn_name);
-                let exact = format_ident!("__hopper_exact_{}", h.fn_name);
-                let floor = exact_account_floor(h);
-                syn::parse2(quote! {
-                    #exact_inline
+        let mut out = Vec::with_capacity(handlers.len());
+        for h in &handlers {
+            let helper = format_ident!("__hopper_dispatch_{}", h.fn_name);
+            let exact = format_ident!("__hopper_exact_{}", h.fn_name);
+            let floor = exact_account_floor(h);
+            let body = quote! {
+                // SAFETY: the caller's contract, restated for the
+                // optimizer so the binder's count test and the
+                // argument decoder's length test fold away.
+                unsafe { ::hopper::__runtime::assume_entry_checked(accounts, #floor, data) };
+                // SAFETY: this helper is only called from the top-level
+                // Solana VM entrypoint before any `WriteGate` can be
+                // installed on the fresh invocation heap.
+                let mut ctx = unsafe {
+                    ::hopper::prelude::Context::new_from_entrypoint(program_id, accounts, data)
+                };
+                match #helper(&mut ctx, data) {
+                    ::core::result::Result::Ok(()) => ::hopper::__runtime::__hopper_native::SUCCESS,
+                    ::core::result::Result::Err(error) => ::hopper::__runtime::entry_refusal(error),
+                }
+            };
+            let leaf_candidate_spec = if handlers.len() > 1
+                && !h.instruction_policy.shared_bind
+                && h.remaining_accounts_max.is_none()
+                && h.returns.is_none()
+                && !h.receipt
+                && is_scalar_leaf_args(&h.arg_types)
+                && items.iter().any(|i| {
+                    matches!(
+                        i,
+                        Item::Fn(f)
+                            if f.sig.ident == h.fn_name
+                                && !f.attrs.iter().any(|a| a.path().is_ident("inline") && a.to_token_stream().to_string().contains("never"))
+                                && !tokens_contain_non_leaf_ident(f.block.to_token_stream())
+                    )
+                })
+            {
+                match &h.binding {
+                    ContextBinding::Typed { spec } => Some(spec),
+                    ContextBinding::Raw => None,
+                }
+            } else {
+                None
+            };
+            if handlers.len() == 1 {
+                out.push(syn::parse2(quote! {
+                    #[inline(always)]
                     /// # Safety
                     ///
                     /// `accounts` holds at least this instruction's
@@ -618,19 +654,96 @@ pub(crate) fn expand_program(
                         accounts: &'a [::hopper::__runtime::AccountView<'a>],
                         data: &'a [u8],
                     ) -> u64 {
-                        // SAFETY: the caller's contract, restated for the
-                        // optimizer so the binder's count test and the
-                        // argument decoder's length test fold away.
-                        unsafe { ::hopper::__runtime::assume_entry_checked(accounts, #floor, data) };
-                        let mut ctx = ::hopper::prelude::Context::new(program_id, accounts, data);
-                        match #helper(&mut ctx, data) {
-                            ::core::result::Result::Ok(()) => ::hopper::__runtime::__hopper_native::SUCCESS,
-                            ::core::result::Result::Err(error) => ::hopper::__runtime::entry_refusal(error),
+                        #body
+                    }
+                })?);
+            } else if let Some(spec) = leaf_candidate_spec {
+                out.push(syn::parse2(quote! {
+                    #[inline(always)]
+                    /// # Safety
+                    ///
+                    /// `accounts` holds at least this instruction's
+                    /// required accounts and `data` is not empty. The
+                    /// count-exact entrypoint dispatches on `data[0]` and
+                    /// tests the loader's count before it calls here.
+                    #[doc(hidden)]
+                    pub(crate) unsafe fn #exact<'a>(
+                        program_id: &'a ::hopper::__runtime::Address,
+                        accounts: &'a [::hopper::__runtime::AccountView<'a>],
+                        data: &'a [u8],
+                    ) -> u64 {
+                        trait __HopperLeafDispatch {
+                            /// # Safety
+                            ///
+                            /// Same contract as the enclosing exact-count entrypoint helper:
+                            /// `accounts` holds at least this instruction's required accounts,
+                            /// `data` is non-empty, and execution is at the top-level VM entry.
+                            unsafe fn run<'b>(
+                                program_id: &'b ::hopper::__runtime::Address,
+                                accounts: &'b [::hopper::__runtime::AccountView<'b>],
+                                data: &'b [u8],
+                            ) -> u64;
+                        }
+                        struct __HopperLeafMode<const LEAF: bool>;
+                        impl<__HopperGate> __HopperLeafDispatch
+                            for (__HopperLeafMode<true>, ::core::marker::PhantomData<__HopperGate>)
+                        {
+                            #[inline(always)]
+                            // SAFETY: implements `__HopperLeafDispatch::run` under its exact
+                            // count, non-empty instruction data, and top-level VM entry contract.
+                            unsafe fn run<'b>(
+                                program_id: &'b ::hopper::__runtime::Address,
+                                accounts: &'b [::hopper::__runtime::AccountView<'b>],
+                                data: &'b [u8],
+                            ) -> u64 {
+                                #body
+                            }
+                        }
+                        impl<__HopperGate> __HopperLeafDispatch
+                            for (__HopperLeafMode<false>, ::core::marker::PhantomData<__HopperGate>)
+                        {
+                            #[inline(never)]
+                            // SAFETY: implements `__HopperLeafDispatch::run` under its exact
+                            // count, non-empty instruction data, and top-level VM entry contract.
+                            unsafe fn run<'b>(
+                                program_id: &'b ::hopper::__runtime::Address,
+                                accounts: &'b [::hopper::__runtime::AccountView<'b>],
+                                data: &'b [u8],
+                            ) -> u64 {
+                                #body
+                            }
+                        }
+                        const __HOPPER_IS_LEAF: bool = <#spec>::__HOPPER_LEAF_BIND;
+                        // SAFETY: forwards this function's contract unchanged.
+                        unsafe {
+                            <(
+                                __HopperLeafMode<__HOPPER_IS_LEAF>,
+                                ::core::marker::PhantomData<()>,
+                            ) as __HopperLeafDispatch>::run(program_id, accounts, data)
                         }
                     }
-                })
-            })
-            .collect::<syn::Result<_>>()?
+                })?);
+            } else {
+                out.push(syn::parse2(quote! {
+                    #[inline(never)]
+                    /// # Safety
+                    ///
+                    /// `accounts` holds at least this instruction's
+                    /// required accounts and `data` is not empty. The
+                    /// count-exact entrypoint dispatches on `data[0]` and
+                    /// tests the loader's count before it calls here.
+                    #[doc(hidden)]
+                    pub(crate) unsafe fn #exact<'a>(
+                        program_id: &'a ::hopper::__runtime::Address,
+                        accounts: &'a [::hopper::__runtime::AccountView<'a>],
+                        data: &'a [u8],
+                    ) -> u64 {
+                        #body
+                    }
+                })?);
+            }
+        }
+        out
     } else {
         Vec::new()
     };
@@ -1797,6 +1910,57 @@ fn exact_account_floor(handler: &Handler) -> TokenStream {
         ContextBinding::Typed { spec } => quote! { <#spec>::REQUIRED_ACCOUNT_COUNT },
         ContextBinding::Raw => quote! { 0usize },
     }
+}
+
+fn is_scalar_leaf_args(arg_types: &[Type]) -> bool {
+    arg_types.len() <= 2
+        && arg_types.iter().all(|ty| match ty {
+            Type::Path(tp) if tp.qself.is_none() => tp.path.segments.last().is_some_and(|seg| {
+                seg.arguments.is_empty()
+                    && matches!(
+                        seg.ident.to_string().as_str(),
+                        "bool"
+                            | "u8"
+                            | "i8"
+                            | "u16"
+                            | "i16"
+                            | "u32"
+                            | "i32"
+                            | "u64"
+                            | "i64"
+                            | "usize"
+                            | "isize"
+                    )
+            }),
+            _ => false,
+        })
+}
+
+fn tokens_contain_non_leaf_ident(ts: TokenStream) -> bool {
+    for tt in ts {
+        match tt {
+            proc_macro2::TokenTree::Ident(id)
+                if matches!(
+                    id.to_string().as_str(),
+                    "invoke"
+                        | "invoke_signed"
+                        | "invoke_unchecked"
+                        | "invoke_signed_unchecked"
+                        | "transfer_lamports"
+                        | "receive_system_transfer"
+                        | "msg"
+                        | "sol_log"
+                ) =>
+            {
+                return true;
+            }
+            proc_macro2::TokenTree::Group(g) if tokens_contain_non_leaf_ident(g.stream()) => {
+                return true;
+            }
+            _ => {}
+        }
+    }
+    false
 }
 
 /// Parse `#[hopper::program(...)]` attribute args.

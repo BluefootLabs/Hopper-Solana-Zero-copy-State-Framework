@@ -678,6 +678,109 @@ fn a_member_with_changed_seeds_header_or_owner_cannot_execute() {
 }
 
 #[test]
+#[ignore = "requires the compiled treasury fixture"]
+fn set_paused_covers_admin_guardian_and_refusal_paths() {
+    let t = Treasury::new();
+    let (flow, _) = run_to_approval(&t);
+    let treasury_key = t.treasury.0;
+
+    let guardian_pause = t.run(
+        &[2, 1],
+        &[
+            (NEW_GUARDIAN, true, false, wallet(1_000_000)),
+            (treasury_key, false, true, flow.treasury.clone()),
+        ],
+    );
+    assert_eq!(guardian_pause.raw_result, Ok(()));
+    let paused_treasury = account(&guardian_pause, &treasury_key);
+    assert_eq!(paused_treasury.data[16], 1);
+    assert_eq!(paused_treasury.data[17..], flow.treasury.data[17..]);
+
+    let guardian_unpause = t.run(
+        &[2, 0],
+        &[
+            (NEW_GUARDIAN, true, false, wallet(1_000_000)),
+            (treasury_key, false, true, paused_treasury),
+        ],
+    );
+    assert_eq!(guardian_unpause.raw_result, Ok(()));
+    assert_eq!(account(&guardian_unpause, &treasury_key), flow.treasury);
+
+    let admin_pause = t.run(
+        &[2, 1],
+        &[
+            (ADMIN, true, false, flow.admin.clone()),
+            (treasury_key, false, true, flow.treasury.clone()),
+        ],
+    );
+    assert_eq!(admin_pause.raw_result, Ok(()));
+    let admin_paused = account(&admin_pause, &treasury_key);
+    assert_eq!(admin_paused.data[16], 1);
+    assert_eq!(admin_paused.data[17..], flow.treasury.data[17..]);
+    assert!(admin_pause.compute_units_consumed < guardian_pause.compute_units_consumed);
+
+    let admin_unpause = t.run(
+        &[2, 0],
+        &[
+            (ADMIN, true, false, flow.admin.clone()),
+            (treasury_key, false, true, admin_paused),
+        ],
+    );
+    assert_eq!(admin_unpause.raw_result, Ok(()));
+    assert_eq!(account(&admin_unpause, &treasury_key), flow.treasury);
+
+    let stranger = t.run(
+        &[2, 1],
+        &[
+            (MEMBER_ONE, true, false, wallet(1_000_000)),
+            (treasury_key, false, true, flow.treasury.clone()),
+        ],
+    );
+    assert_eq!(
+        stranger.raw_result,
+        Err(InstructionError::IncorrectAuthority)
+    );
+    assert_eq!(account(&stranger, &treasury_key), flow.treasury);
+
+    for caller in [NEW_GUARDIAN, ADMIN] {
+        let unsigned = t.run(
+            &[2, 1],
+            &[
+                (caller, false, false, wallet(1_000_000)),
+                (treasury_key, false, true, flow.treasury.clone()),
+            ],
+        );
+        assert_eq!(
+            unsigned.raw_result,
+            Err(InstructionError::MissingRequiredSignature)
+        );
+        assert_eq!(account(&unsigned, &treasury_key), flow.treasury);
+    }
+
+    let readonly = t.run(
+        &[2, 1],
+        &[
+            (NEW_GUARDIAN, true, false, wallet(1_000_000)),
+            (treasury_key, false, false, flow.treasury.clone()),
+        ],
+    );
+    assert_eq!(readonly.raw_result, Err(InstructionError::Immutable));
+    assert_eq!(account(&readonly, &treasury_key), flow.treasury);
+
+    let mut zero_bump = flow.treasury.clone();
+    zero_bump.data[TREASURY_LEN - 1] = 0;
+    let bad_bump = t.run(
+        &[2, 1],
+        &[
+            (ADMIN, true, false, flow.admin.clone()),
+            (treasury_key, false, true, zero_bump.clone()),
+        ],
+    );
+    assert_eq!(bad_bump.raw_result, Err(InstructionError::InvalidSeeds));
+    assert_eq!(account(&bad_bump, &treasury_key), zero_bump);
+}
+
+#[test]
 #[ignore = "requires HOPPER_TREASURY_BASELINE_SBF and HOPPER_TREASURY_FIXTURE_SBF"]
 fn held_transfer_reduces_treasury_deposit_cost_with_flow_parity() {
     let old = Treasury::from_env("HOPPER_TREASURY_BASELINE_SBF");
@@ -706,6 +809,9 @@ fn held_transfer_reduces_treasury_deposit_cost_with_flow_parity() {
         println!("treasury {old_name}: {old_cu} -> {new_cu} CU");
         if *old_name == "deposit" {
             assert!(new_cu < old_cu, "held transfer must reduce deposit compute");
+        }
+        if *old_name == "set_paused" {
+            assert!(new_cu < old_cu, "leaf bind must reduce set_paused compute");
         }
     }
     println!("treasury ELF: {} -> {} B", old.elf_len, new.elf_len);

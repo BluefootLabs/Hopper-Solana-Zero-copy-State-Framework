@@ -456,6 +456,13 @@ struct AccountsBindingFragments {
     /// What runs once the bound context is built. Empty unless a group
     /// field is a `Rest`.
     fill_stmt: TokenStream,
+    /// Whether this context installs no write policy and runs no expression
+    /// during validation/creation that could install an ambient `WriteGate`.
+    clean_gate: bool,
+    /// Whether this context is a small, zero-CPI, lifecycle-free leaf context
+    /// whose count-exact entrypoint wrapper can inline into `entrypoint`
+    /// without merging heavy stack frames.
+    leaf_bind: bool,
 }
 
 /// A single `name: Type` binding inside a struct-level
@@ -1237,11 +1244,19 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         }
     }
 
-    let accounts_binding =
-        accounts_binding_fragments(name, &input.generics, &ctx_fields, &group_fields);
+    let accounts_binding = accounts_binding_fragments(
+        name,
+        &input.generics,
+        &ctx_fields,
+        &group_fields,
+        &context_options,
+        &account_names,
+    );
     let accounts_field_decl = accounts_binding.field_decl;
     let accounts_init_stmt = accounts_binding.init_stmt;
     let accounts_bound_field = accounts_binding.bound_field;
+    let clean_gate = accounts_binding.clean_gate;
+    let leaf_bind = accounts_binding.leaf_bind;
     // A `Rest` binds its groups after the bound context is built, into the
     // field it is. Empty for every other context, which is then written as
     // it always was.
@@ -5153,6 +5168,11 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         )?;
                     }
                 });
+                let init_ungated = if init_at_bind(cf, &context_options) && clean_gate {
+                    quote! { , entry_ungated = (__HOPPER_BASE == 0 && self.ctx.is_entry_ungated()) }
+                } else {
+                    TokenStream::new()
+                };
                 let seeded_creation = quote! {
                     #(#constant_checks)*
                     #canonical_check
@@ -5168,6 +5188,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         bump = ::core::option::Option::Some(__hopper_bump),
                         stored_seeds = [#(#pairs),*],
                         rent = #init_rent
+                        #init_ungated
                     )
                 };
                 // `seeds::stored` says the layout declares seeds, and the
@@ -5189,6 +5210,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                                 signers = &[::hopper::__runtime::Signer::from(&__hopper_seeds[..])],
                                 bump = ::core::option::Option::Some(__hopper_bump),
                                 rent = #init_rent
+                                #init_ungated
                             )
                         } else {
                             #seeded_creation
@@ -5213,6 +5235,11 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     }
                 }
             } else {
+                let init_ungated = if init_at_bind(cf, &context_options) && clean_gate {
+                    quote! { , entry_ungated = (__HOPPER_BASE == 0 && self.ctx.is_entry_ungated()) }
+                } else {
+                    TokenStream::new()
+                };
                 let refusal = refuse_declared_seeds(
                     field_ty,
                     "this layout declares the seeds its address derives from, so it is created at them: give this `init` field `seeds = [..]` and a `bump`",
@@ -5231,6 +5258,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                             signers = &[],
                             bump = ::core::option::Option::<u8>::None,
                             rent = #init_rent
+                            #init_ungated
                         )
                     }
                 }
@@ -5295,12 +5323,17 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // seeds never name (a `bump = <arg>` proof, say) is legitimately
             // unused here and must not warn at the user's attribute site.
             let real_init_fn = format_ident!("__hopper_init_{}", field_name);
+            let real_init_vis = if init_at_bind(cf, &context_options) {
+                TokenStream::new()
+            } else {
+                quote! { #vis }
+            };
             let helper = quote! {
                 #[doc = #doc]
                 #[doc(hidden)]
                 #[inline]
                 #[allow(unused_variables)]
-                #vis fn #real_init_fn(&self #init_arg_fragment) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
+                #real_init_vis fn #real_init_fn(&self #init_arg_fragment) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
                     #body
                 }
             };
@@ -8311,6 +8344,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             /// remaining accounts.
             #[doc(hidden)]
             pub const __HOPPER_GROUPS_TAKE_THE_REST: bool = #groups_take_the_rest;
+            #[doc(hidden)]
+            pub const __HOPPER_LEAF_BIND: bool = #leaf_bind;
             pub const RECEIPT_EXPECTED: bool = #receipt_expected;
             pub const MUTABLE_ACCOUNT_COUNT: usize = #mutable_account_count;
 
@@ -11315,11 +11350,229 @@ fn composite_bound_ty(ty: &Type) -> Result<TokenStream> {
     }
 }
 
+fn wrapper_takes_borrow(kind: &WrapperKind) -> bool {
+    match kind {
+        WrapperKind::Account {
+            hold: Hold::Shared | Hold::Exclusive,
+            ..
+        }
+        | WrapperKind::OneOf { .. } => true,
+        WrapperKind::Optional { inner } => wrapper_takes_borrow(inner),
+        _ => false,
+    }
+}
+
+fn is_pure_seed_expr(expr: &Expr, account_names: &[Ident]) -> bool {
+    match expr {
+        Expr::Path(_) | Expr::Infer(_) | Expr::Lit(_) => true,
+        Expr::Reference(r) => is_pure_seed_expr(&r.expr, account_names),
+        Expr::MethodCall(outer) if outer.method == "as_array" && outer.args.is_empty() => {
+            matches!(
+                &*outer.receiver,
+                Expr::MethodCall(inner)
+                    if inner.method == "address"
+                        && inner.args.is_empty()
+                        && matches!(
+                            &*inner.receiver,
+                            Expr::Path(p)
+                                if p.qself.is_none()
+                                    && p.path
+                                        .get_ident()
+                                        .is_some_and(|id| account_names.contains(id))
+                        )
+            )
+        }
+        _ => false,
+    }
+}
+
+fn is_pure_scalar_expr(expr: &Expr, account_names: &[Ident]) -> bool {
+    match expr {
+        Expr::Lit(_) => true,
+        Expr::Path(p) => p
+            .path
+            .get_ident()
+            .is_none_or(|id| !account_names.contains(id)),
+        _ => false,
+    }
+}
+
+fn has_pure_gate_exprs(attr: &AccountAttr, account_names: &[Ident]) -> bool {
+    let AccountAttr {
+        is_signer: _,
+        is_mut: _,
+        mut_segments: _,
+        read_segments: _,
+        tail_segments: _,
+        cell_groups,
+        init: _,
+        init_if_needed: _,
+        auto_lifecycle: _,
+        manual_init: _,
+        zero: _,
+        close: _,
+        realloc,
+        realloc_payer: _,
+        realloc_zero: _,
+        payer: _,
+        space,
+        quoted_rent,
+        seeds,
+        indexed_page,
+        seeds_fn,
+        bump,
+        has_one: _,
+        has_one_errs,
+        owner,
+        owner_err,
+        owner_any,
+        address,
+        address_err,
+        constraint,
+        constraint_errs: _,
+        token_mint,
+        token_mint_err,
+        token_authority,
+        token_authority_err,
+        token_token_program,
+        mint_authority,
+        mint_decimals,
+        mint_freeze_authority,
+        mint_token_program,
+        associated_token_mint,
+        associated_token_authority,
+        associated_token_token_program,
+        seeds_program,
+        stored_seeds: _,
+        ext_non_transferable: _,
+        ext_immutable_owner: _,
+        ext_cpi_guard: _,
+        ext_confidential_transfer_mint: _,
+        ext_confidential_transfer_account: _,
+        ext_scaled_ui_amount_config: _,
+        ext_mint_close_authority,
+        ext_permanent_delegate,
+        ext_transfer_hook_authority,
+        ext_transfer_hook_program,
+        ext_metadata_pointer_authority,
+        ext_metadata_pointer_address,
+        ext_default_account_state,
+        ext_interest_bearing_authority,
+        ext_transfer_fee_config_authority,
+        ext_transfer_fee_withdraw_authority,
+        metadata_name,
+        metadata_symbol,
+        metadata_uri,
+        metadata_seller_fee_basis_points,
+        metadata_is_mutable,
+        metadata_mint,
+        metadata_mint_authority,
+        metadata_payer,
+        metadata_update_authority,
+        metadata_system_program,
+        metadata_rent,
+        master_edition_max_supply,
+        master_edition_mint,
+        master_edition_metadata,
+        master_edition_update_authority,
+        master_edition_mint_authority,
+        master_edition_payer,
+        master_edition_token_program,
+        master_edition_system_program,
+        master_edition_rent,
+        dup: _,
+        sweep: _,
+        migrate,
+        migrate_resize_fit: _,
+        migrate_resize_payer: _,
+        epoch_migrate,
+        skip_rules: _,
+        executable: _,
+        rent_exempt: _,
+        composite,
+    } = attr;
+
+    !composite
+        && !epoch_migrate
+        && cell_groups.is_empty()
+        && realloc.is_none()
+        && space
+            .as_ref()
+            .is_none_or(|e| is_pure_scalar_expr(e, account_names))
+        && quoted_rent
+            .as_ref()
+            .is_none_or(|e| is_pure_scalar_expr(e, account_names))
+        && indexed_page.is_none()
+        && seeds_fn.is_none()
+        && seeds_program.is_none()
+        && migrate.is_none()
+        && constraint.is_empty()
+        && has_one_errs.iter().all(|e| e.is_none())
+        && owner.is_none()
+        && owner_err.is_none()
+        && owner_any.is_empty()
+        && address.is_none()
+        && address_err.is_none()
+        && token_mint.is_none()
+        && token_mint_err.is_none()
+        && token_authority.is_none()
+        && token_authority_err.is_none()
+        && token_token_program.is_none()
+        && mint_authority.is_none()
+        && mint_decimals.is_none()
+        && mint_freeze_authority.is_none()
+        && mint_token_program.is_none()
+        && associated_token_mint.is_none()
+        && associated_token_authority.is_none()
+        && associated_token_token_program.is_none()
+        && ext_mint_close_authority.is_none()
+        && ext_permanent_delegate.is_none()
+        && ext_transfer_hook_authority.is_none()
+        && ext_transfer_hook_program.is_none()
+        && ext_metadata_pointer_authority.is_none()
+        && ext_metadata_pointer_address.is_none()
+        && ext_default_account_state.is_none()
+        && ext_interest_bearing_authority.is_none()
+        && ext_transfer_fee_config_authority.is_none()
+        && ext_transfer_fee_withdraw_authority.is_none()
+        && metadata_name.is_none()
+        && metadata_symbol.is_none()
+        && metadata_uri.is_none()
+        && metadata_seller_fee_basis_points.is_none()
+        && metadata_is_mutable.is_none()
+        && metadata_mint.is_none()
+        && metadata_mint_authority.is_none()
+        && metadata_payer.is_none()
+        && metadata_update_authority.is_none()
+        && metadata_system_program.is_none()
+        && metadata_rent.is_none()
+        && master_edition_max_supply.is_none()
+        && master_edition_mint.is_none()
+        && master_edition_metadata.is_none()
+        && master_edition_update_authority.is_none()
+        && master_edition_mint_authority.is_none()
+        && master_edition_payer.is_none()
+        && master_edition_token_program.is_none()
+        && master_edition_system_program.is_none()
+        && master_edition_rent.is_none()
+        && matches!(
+            bump,
+            None | Some(BumpSpec::Inferred)
+                | Some(BumpSpec::StoredField)
+                | Some(BumpSpec::Stored(Expr::Path(_) | Expr::Lit(_)))
+        )
+        && seeds
+            .as_ref()
+            .is_none_or(|s| s.iter().all(|e| is_pure_seed_expr(e, account_names)))
+}
+
 fn accounts_binding_fragments(
     name: &Ident,
     generics: &syn::Generics,
     ctx_fields: &[ContextField],
     group_fields: &[groups::GroupField],
+    context_options: &ContextOptions,
+    account_names: &[Ident],
 ) -> AccountsBindingFragments {
     let has_only_lifetime_generics = generics
         .params
@@ -11348,6 +11601,8 @@ fn accounts_binding_fragments(
             init_stmt: TokenStream::new(),
             bound_field: TokenStream::new(),
             fill_stmt: TokenStream::new(),
+            clean_gate: false,
+            leaf_bind: false,
         };
     }
 
@@ -11358,44 +11613,132 @@ fn accounts_binding_fragments(
         quote! { #name<#(#generic_args),*> }
     };
 
-    let field_inits = user_fields.iter().map(|field| {
-        let field_name = &field.name;
-        let idx = field.index;
-        let expr = if held_init(field) {
-            quote! {
-                // SAFETY: `bind()` ran this field's creation just before
-                // this struct expression. For `init` it returned `Ok` after
-                // allocating the layout's length under this program and
-                // writing its header. For `init_if_needed` it did that, or
-                // the account already held data and the generated validator
-                // checked its owner and ran `check_loadable` for the layout.
-                // No user code runs and nothing writes the account between
-                // the creation and this line.
-                unsafe {
-                    ::hopper::prelude::StateMut::hold_created(ctx.account(__HOPPER_BASE + #idx)?)?
+    let has_resize_or_migrate = ctx_fields
+        .iter()
+        .any(|f| f.attr.realloc.is_some() || f.attr.migrate.is_some() || f.attr.epoch_migrate);
+    let has_bind_mutations = has_resize_or_migrate
+        || ctx_fields
+            .iter()
+            .any(|f| f.attr.init || f.attr.init_if_needed);
+    let clean_gate = !has_resize_or_migrate
+        && group_fields.is_empty()
+        && !context_options.strict_writes
+        && context_options.lamports.is_none()
+        && ctx_fields.iter().all(|f| {
+            has_pure_gate_exprs(&f.attr, account_names)
+                && !matches!(
+                    classify_wrapper(&f.ty),
+                    Some(WrapperKind::ExternalAccount { .. })
+                )
+        });
+    let leaf_bind = clean_gate
+        && !has_bind_mutations
+        && !context_options.event_cpi
+        && !context_options.emit_touch_map
+        && ctx_fields.len() <= 2
+        && ctx_fields.iter().all(|f| {
+            f.attr.close.is_none()
+                && f.attr.sweep.is_none()
+                && !matches!(
+                    classify_wrapper(&f.ty),
+                    Some(
+                        WrapperKind::Program
+                            | WrapperKind::Interface { .. }
+                            | WrapperKind::OneOf { .. }
+                    )
+                )
+        });
+
+    let mut prior_borrow = !group_fields.is_empty();
+    let field_inits: Vec<TokenStream> = user_fields
+        .iter()
+        .map(|field| {
+            let field_name = &field.name;
+            let idx = field.index;
+            let kind = classify_wrapper(&field.ty).expect("checked above");
+            let held_exclusive_non_signer = !field.attr.is_signer
+                && !field.attr.init
+                && !field.attr.init_if_needed
+                && !field.attr.zero
+                && !field.attr.composite
+                && matches!(
+                    kind,
+                    WrapperKind::Account {
+                        hold: Hold::Exclusive,
+                        ..
+                    }
+                );
+            let expr = if held_init(field) {
+                if clean_gate {
+                    quote! {
+                        // SAFETY: `bind()` ran this field's creation just before
+                        // this struct expression, establishing `hold_created`'s
+                        // layout contract, and `clean_gate` proves no write
+                        // policy or arbitrary expression installed an ambient
+                        // gate since context creation.
+                        unsafe {
+                            ::hopper::prelude::StateMut::hold_created_in::<true, __HOPPER_BASE>(
+                                ctx,
+                                #idx,
+                            )?
+                        }
+                    }
+                } else {
+                    quote! {
+                        // SAFETY: `bind()` ran this field's creation just before
+                        // this struct expression. For `init` it returned `Ok` after
+                        // allocating the layout's length under this program and
+                        // writing its header. For `init_if_needed` it did that, or
+                        // the account already held data and the generated validator
+                        // checked its owner and ran `check_loadable` for the layout.
+                        // No user code runs and nothing writes the account between
+                        // the creation and this line.
+                        unsafe {
+                            ::hopper::prelude::StateMut::hold_created(ctx.account(__HOPPER_BASE + #idx)?)?
+                        }
+                    }
                 }
-            }
-        } else if field.attr.realloc.is_some() && field_is_held(&field.ty) {
-            quote! {
-                // SAFETY: the generated validator ran `check_loadable` for
-                // the declared layout on this slot. Since then `bind()` ran
-                // this field's resize and nothing else: it refuses a length
-                // below the layout's `required_len()`, keeps every byte
-                // under the new length and zeroes what it adds.
-                // No user code runs between that and this line.
-                unsafe {
-                    ::hopper::prelude::StateMut::hold_resized(ctx.account(__HOPPER_BASE + #idx)?)?
+            } else if field.attr.realloc.is_some() && field_is_held(&field.ty) {
+                quote! {
+                    // SAFETY: the generated validator ran `check_loadable` for
+                    // the declared layout on this slot. Since then `bind()` ran
+                    // this field's resize and nothing else: it refuses a length
+                    // below the layout's `required_len()`, keeps every byte
+                    // under the new length and zeroes what it adds.
+                    // No user code runs between that and this line.
+                    unsafe {
+                        ::hopper::prelude::StateMut::hold_resized(ctx.account(__HOPPER_BASE + #idx)?)?
+                    }
                 }
+            } else if !has_resize_or_migrate
+                && held_exclusive_non_signer
+                && (clean_gate || (!has_bind_mutations && !prior_borrow))
+            {
+                let unborrowed = !has_bind_mutations && !prior_borrow;
+                quote! {
+                    // SAFETY: the generated validator ran `check_loadable` (or
+                    // `check_loadable_unborrowed` after `check_writable_unborrowed`)
+                    // for this slot, no resize or migration ran in between,
+                    // `unborrowed` is true only when no lifecycle step or prior
+                    // field took a borrow, and `clean_gate` is true only when
+                    // this bind installs no write policy and runs no expression
+                    // that could install an ambient gate.
+                    unsafe {
+                        ::hopper::prelude::StateMut::hold_validated_in::<#unborrowed, #clean_gate, __HOPPER_BASE>(
+                            ctx,
+                            #idx,
+                        )?
+                    }
+                }
+            } else {
+                wrapper_init_expr(&kind, name, field)
+            };
+            if wrapper_takes_borrow(&kind) {
+                prior_borrow = true;
             }
-        } else {
-            wrapper_init_expr(
-                &classify_wrapper(&field.ty).expect("checked above"),
-                name,
-                field,
-            )
-        };
-        quote! { #field_name: #expr }
-    });
+            quote! { #field_name: #expr }
+        })
+        .collect();
 
     let init_stmt = if group_fields.is_empty() {
         quote! {
@@ -11435,6 +11778,8 @@ fn accounts_binding_fragments(
         init_stmt,
         bound_field: quote! { accounts: __hopper_accounts, },
         fill_stmt: groups::fill_stmts(group_fields),
+        clean_gate,
+        leaf_bind,
     }
 }
 

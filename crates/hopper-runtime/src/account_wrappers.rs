@@ -240,6 +240,7 @@ where
     const PROVEN: () = assert!(
         core::mem::size_of::<T::Seeds>() != 0
             && core::mem::align_of::<T::Seeds>() == 1
+            && T::TYPE_OFFSET <= T::SIZE
             && T::SEEDS_OFFSET + core::mem::size_of::<T::Seeds>() <= T::SIZE,
         "a layout's seed block must lie inside the layout"
     );
@@ -251,22 +252,28 @@ where
 ///
 /// # Safety
 ///
-/// `view` holds a validated `T` (so its data is at least `T::SIZE` long),
-/// and a borrow of the account is held for as long as the returned
-/// reference lives, so no mutable borrow of its data can begin.
+/// `state_ptr` was projected at `T::TYPE_OFFSET` from the start of an account
+/// data slice that is at least `T::SIZE` bytes long with provenance over the
+/// whole account data slice, and a borrow of the account is held for as long
+/// as the returned reference lives, so no mutable borrow of the seed block can
+/// begin.
 #[inline(always)]
-unsafe fn held_seeds<'a, T>(
-    view: &'a AccountView<'_>,
-) -> Result<&'a T::Seeds, crate::error::ProgramError>
+unsafe fn held_seeds<'a, T>(state_ptr: *const T) -> Result<&'a T::Seeds, crate::error::ProgramError>
 where
     T: crate::layout::LayoutContract + crate::Pod + crate::layout::StoredSeeds,
 {
     #[allow(clippy::let_unit_value)]
     let () = SeedBlockFits::<T>::PROVEN;
-    // SAFETY: the data is at least `T::SIZE` long by this function's
-    // contract, and the constant above proves the block ends inside that,
-    // so the block is inside the data.
-    let block = unsafe { view.data_ptr_unchecked().add(T::SEEDS_OFFSET) };
+    // SAFETY: `state_ptr` sits at `data_ptr.add(T::TYPE_OFFSET)` inside an
+    // account buffer of at least `T::SIZE` bytes, and `SeedBlockFits` proves
+    // both `T::TYPE_OFFSET <= T::SIZE` and `T::SEEDS_OFFSET + size <= T::SIZE`,
+    // so stepping back to `data_ptr` and forward to `T::SEEDS_OFFSET` stays
+    // in bounds of the same allocation.
+    let block = unsafe {
+        (state_ptr as *const u8)
+            .sub(T::TYPE_OFFSET)
+            .add(T::SEEDS_OFFSET)
+    };
     // SAFETY: the block has at least one byte and lies inside the data, as
     // above, so its last byte is readable.
     if unsafe { *block.add(core::mem::size_of::<T::Seeds>() - 1) } == 0 {
@@ -290,8 +297,9 @@ where
     /// [`AccountView::stored_seeds`].
     #[inline(always)]
     pub fn seeds(&self) -> Result<&T::Seeds, crate::error::ProgramError> {
-        // SAFETY: this value holds a shared borrow of a validated `T`.
-        unsafe { held_seeds::<T>(self.view) }
+        // SAFETY: `self.guard` holds a shared borrow of a validated `T`
+        // projected from the account's full data slice at `T::TYPE_OFFSET`.
+        unsafe { held_seeds::<T>(self.guard.as_ptr()) }
     }
 }
 
@@ -307,10 +315,11 @@ where
     /// [`AccountView::stored_seeds`].
     #[inline(always)]
     pub fn seeds(&self) -> Result<&T::Seeds, crate::error::ProgramError> {
-        // SAFETY: this value holds the exclusive borrow of a validated `T`.
+        // SAFETY: `self.guard` holds the exclusive borrow of a validated `T`
+        // projected from the account's full data slice at `T::TYPE_OFFSET`.
         // `lend_mut` releases it only while `self` is borrowed mutably, so
         // no reference returned here is alive then.
-        unsafe { held_seeds::<T>(self.view) }
+        unsafe { held_seeds::<T>(self.guard.as_ptr()) }
     }
 }
 
@@ -511,6 +520,48 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
         })
     }
 
+    /// Hold a validated slot inside `ctx` with compile-time knowledge of
+    /// whether this slot was already proved unborrowed (`UNBORROWED`),
+    /// whether the surrounding bind ran no code that could install a write
+    /// gate (`CLEAN_BIND`), and the flattened slot base (`BASE`).
+    ///
+    /// # Safety
+    ///
+    /// - The slot at `BASE + offset` passed `check_loadable::<T>()` (or
+    ///   `check_loadable_unborrowed::<T>()`) earlier in this bind and nothing
+    ///   has written, resized, closed or reassigned the account since.
+    /// - When `UNBORROWED` is `true` and `BASE == 0`,
+    ///   `check_writable_unborrowed()` succeeded for this slot and no borrow
+    ///   of any account has been retained since.
+    /// - When `CLEAN_BIND` is `true` and `BASE == 0`, the context installed no
+    ///   write policy and ran no expression that could install an ambient gate
+    ///   between context creation and this call.
+    #[doc(hidden)]
+    #[inline(always)]
+    pub unsafe fn hold_validated_in<
+        const UNBORROWED: bool,
+        const CLEAN_BIND: bool,
+        const BASE: usize,
+    >(
+        ctx: &crate::context::Context<'info>,
+        offset: usize,
+    ) -> Result<Self, crate::error::ProgramError> {
+        let view = ctx.account(BASE + offset)?;
+        let entry_ungated = CLEAN_BIND && BASE == 0 && ctx.is_entry_ungated();
+        let guard = if UNBORROWED && BASE == 0 {
+            // SAFETY: this function's contract proves `view` holds a validated
+            // `T`, `borrow_state == NOT_BORROWED` with no borrow taken since,
+            // and `entry_ungated` is true only at an ungated top-level VM entry.
+            unsafe { view.load_mut_prevalidated_at::<T, true>(entry_ungated)? }
+        } else {
+            // SAFETY: this function's contract proves `view` holds a validated
+            // `T`, `UNBORROWED = false` checks `borrow_state` dynamically, and
+            // `entry_ungated` is true only at an ungated top-level VM entry.
+            unsafe { view.load_mut_prevalidated_at::<T, false>(entry_ungated)? }
+        };
+        Ok(Self { guard, view })
+    }
+
     /// Hold an account this instruction just created as a `T`.
     ///
     /// `#[derive(Accounts)]` binds an `init` or `init_if_needed` field
@@ -535,6 +586,35 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
         // by construction, and the other case is that check itself, so this
         // function's contract is `hold_validated`'s.
         unsafe { Self::hold_validated(view) }
+    }
+
+    /// Hold an account this instruction just created inside `ctx`, eliding the
+    /// ambient write-gate lookup at a top-level VM entry when `CLEAN_BIND`
+    /// establishes that no write gate was installed during bind.
+    ///
+    /// # Safety
+    ///
+    /// - The slot at `BASE + offset` satisfies the contract of
+    ///   [`hold_created`](Self::hold_created).
+    /// - When `CLEAN_BIND` is `true` and `BASE == 0`, the context installed no
+    ///   write policy and ran no expression that could install an ambient gate
+    ///   between context creation and this call.
+    #[doc(hidden)]
+    #[inline(always)]
+    pub unsafe fn hold_created_in<const CLEAN_BIND: bool, const BASE: usize>(
+        ctx: &crate::context::Context<'info>,
+        offset: usize,
+    ) -> Result<Self, crate::error::ProgramError> {
+        let view = ctx.account(BASE + offset)?;
+        let entry_ungated = CLEAN_BIND && BASE == 0 && ctx.is_entry_ungated();
+        Ok(Self {
+            // SAFETY: `hold_created`'s contract guarantees a loadable `T`, and
+            // `UNBORROWED = false` keeps the `borrow_state` check active while
+            // `entry_ungated` elides only the ambient gate lookup at a fresh
+            // top-level VM entry.
+            guard: unsafe { view.load_mut_prevalidated_at::<T, false>(entry_ungated)? },
+            view,
+        })
     }
 
     /// Hold an account the context has just resized.
