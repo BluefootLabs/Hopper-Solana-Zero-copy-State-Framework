@@ -54,3 +54,17 @@ exclusive borrow. The best costs were still 66 CU for guardian pause, 63
 for admin pause and 1,227 for deposit. One variant saved eight bytes while
 leaving all three costs unchanged. The deployed treasury is the control.
 [Per-build hashes, sizes and instruction costs](treasury-trials.json)
+
+## Workspace checks
+
+All 87 deployable workspace packages built from an empty Cargo target on
+sBPF v3 with platform-tools v1.57. Against the December 9 matrix, 80 ELFs
+matched byte for byte, six changed and one program was added. The counter,
+vault, raw hello and treasury matched their previous binaries. The
+[build record](builds.json) lists every package, size and SHA-256.
+
+The library suite passed 1,984 tests with one ignored. The compiled tests
+passed all 11 Anchor interoperability cases, seven treasury cases and six
+vault cases. The original Rust and TypeScript clients also agreed on all
+39 wire cases for the first seven instructions. Workspace formatting and
+Clippy passed with warnings treated as errors.
