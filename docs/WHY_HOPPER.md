@@ -40,14 +40,14 @@ On December 9 the development treasury used the fewest CU on eight of ten
 instructions, and the vault did so on all four. Both produced the smallest
 executables in the five-framework comparison. The default counter updated in
 335 CU and the canonical stored-seed counter in 170 CU. The tables below
-record the December 8 measurements. [December 9 benchmarks](../audit/treasury-cu-2026-12-09/README.md)
+were measured again on December 10. [December 9 benchmarks](../audit/treasury-cu-2026-12-09/README.md)
 
-| Local Mollusk run, 2026-12-08 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
+| Local Mollusk run, 2026-12-10 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
 |---|---:|---:|---:|
 | Hello world | 111 CU, 3,160 B | 105 CU, 1,232 B | 113 CU, 1,464 B |
-| PDA counter, create | 1,490 CU | 1,477 CU | 1,469 CU |
-| PDA counter, update | 1,720 CU | 338 CU | 340 CU |
-| PDA counter, program size | 6,520 B | 5,824 B | 5,048 B |
+| PDA counter, create | 1,490 CU | 1,477 CU | 1,463 CU |
+| PDA counter, update | 1,720 CU | 336 CU | 335 CU |
+| PDA counter, program size | 6,520 B | 5,808 B | 5,112 B |
 
 Both Hopper counters check the PDA with one hash from the bump stored in the
 account, which is why their update costs about a fifth of the hand-written
@@ -62,11 +62,11 @@ sBPF v3 rows and pina's published Pina, Quasar, and Anchor rows;
 
 | PDA counter, sBPF v3 | Program size | Create | Update |
 |---|---:|---:|---:|
-| Hopper, seeds on the account, any bump, balance quoted | 3,672 B | 1,354 CU | 171 CU |
-| Hopper, seeds on the account, any bump | 3,824 B | 1,478 CU | 171 CU |
-| Hopper, seeds on the account, canonical bump | 4,208 B | 3,131 CU | 171 CU |
-| Hopper, address hashed | 3,976 B | 1,469 CU | 340 CU |
-| Hopper raw | 4,768 B | 1,477 CU | 338 CU |
+| Hopper, seeds on the account, any bump, balance quoted | 3,664 B | 1,351 CU | 170 CU |
+| Hopper, seeds on the account, any bump | 3,840 B | 1,472 CU | 170 CU |
+| Hopper, seeds on the account, canonical bump | 4,248 B | 3,055 CU | 170 CU |
+| Hopper, address hashed | 4,040 B | 1,463 CU | 335 CU |
+| Hopper raw | 4,752 B | 1,477 CU | 336 CU |
 | Pina 0.25.1, published | 5,384 B | 1,496 CU | 346 CU |
 | Pina 0.25.1 with SIMD-0312, published | 5,056 B | 1,505 CU | 346 CU |
 | Quasar, published | 12,040 B | 3,471 CU | 338 CU |
@@ -80,7 +80,7 @@ versions named, built as sBPF v3 with its toolchain.
 
 The update is the instruction a counter runs for the rest of its life, and
 it is the column [seeds stored on the account](WRITING_HOPPER_PROGRAMS.md#seeds-on-the-account)
-change: 171 compute units, where the next lowest row is 338. Every check
+change: 170 compute units, where the next lowest row is 335. Every check
 is still made. The owner, the 16-byte header with its layout fingerprint,
 the borrow and the write gate are tested on that path, and the address is
 proven by comparing the signer with the authority the account has stored
@@ -89,7 +89,7 @@ Hopper's hashed one is 25.
 
 Creation is where the rows promise different things. Quasar and Anchor find
 the canonical bump on chain, and a Hopper layout that declares seeds
-requires it unless it says otherwise: 3,131 compute units here, against
+requires it unless it says otherwise: 3,055 compute units here, against
 3,471 and 3,557. This benchmark's authority has a canonical bump of 250, so
 the five bumps above it are each hashed and tested against the curve. An
 authority whose canonical bump is 255, which is half of them, skips all of
@@ -98,13 +98,13 @@ that: [on devnet](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-
 Pina and the hand-written Pinocchio program take whichever bump they are
 given, and create for 1,496 and 1,489. The three Hopper rows that
 do the same, with the same instruction data, create for less: 1,477 raw,
-1,469 with the framework and a hashed address, and 1,478 with the seeds
+1,463 with the framework and a hashed address, and 1,472 with the seeds
 stored. The framework rows also write the 16-byte header and pass the
 write gate, and the last one writes the 32-byte seed the update then never
 hashes. All three use the System instruction that lamports sent to the
 address beforehand cannot block, and all three are smaller than every
-published program. Told the balance by the caller, creation costs 1,354
-and the program is 3,672 bytes. That row takes eight more bytes of
+published program. Told the balance by the caller, creation costs 1,351
+and the program is 3,664 bytes. That row takes eight more bytes of
 instruction data than the others, so read its create next to the row below
 it.
 
