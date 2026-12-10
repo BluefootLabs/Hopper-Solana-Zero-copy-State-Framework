@@ -12,6 +12,7 @@ crate-type = ["cdylib"]
 [features]
 grow-on-call = []
 check-alias = []
+wide-scratch = []
 
 [dependencies]
 hopper = { workspace = true }

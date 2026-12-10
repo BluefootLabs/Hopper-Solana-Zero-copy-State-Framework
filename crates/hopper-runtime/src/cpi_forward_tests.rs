@@ -592,3 +592,741 @@ fn only_the_fixed_system_transfer_is_tested_against_the_lamport_list_alone() {
     .unwrap();
     assert_eq!((from.lamports(), to.lamports()), (90, 30));
 }
+
+#[test]
+fn caller_scratch_supports_wide_calls_and_checks_capacity() {
+    use crate::cpi::{invoke_signed_deduped_in, MAX_CPI_ACCOUNTS};
+    use crate::instruction::{CpiAccount, InstructionView};
+
+    let spec: Vec<_> = (1..=255u8).map(|key| (key, 0, false, false)).collect();
+    let set = accounts(&spec);
+    let infos: Vec<_> = set.views.iter().collect();
+    let mut metas: Vec<_> = infos
+        .iter()
+        .map(|view| InstructionAccount::readonly(view.address()))
+        .collect();
+    let program = Address::new_from_array([9; 32]);
+    let mut scratch = std::vec![MaybeUninit::<CpiAccount<'_>>::uninit(); MAX_CPI_ACCOUNTS];
+    let instruction = InstructionView {
+        program_id: &program,
+        accounts: &metas,
+        data: &[],
+    };
+    assert_eq!(
+        invoke_signed_deduped_in(&instruction, &infos, &[], &mut scratch[..254]),
+        Err(ProgramError::InvalidArgument)
+    );
+    invoke_signed_deduped_in(&instruction, &infos, &[], &mut scratch).unwrap();
+
+    metas[254] = InstructionAccount::writable(infos[254].address());
+    let instruction = InstructionView {
+        program_id: &program,
+        accounts: &metas,
+        data: &[],
+    };
+    assert_eq!(
+        invoke_signed_deduped_in(&instruction, &infos, &[], &mut scratch),
+        Err(ProgramError::Immutable)
+    );
+}
+
+#[test]
+fn prepared_caller_scratch_rechecks_live_borrows_and_reuses_storage() {
+    use crate::dyn_cpi::{CpiPlan, CpiRole};
+    use crate::instruction::CpiAccount;
+
+    const PLAN: CpiPlan<2> =
+        CpiPlan::new([CpiRole::new(0, true, true), CpiRole::new(1, true, false)]);
+    let set = accounts(&[(1, 100, true, true), (2, 20, false, true)]);
+    let mut scratch = [MaybeUninit::<CpiAccount<'_>>::uninit(); 2];
+    PLAN.with_bound(&SYSTEM, &set.views, |call| {
+        assert_eq!(
+            call.invoke_signed_in(&transfer(7), &[], &mut scratch[..1]),
+            Err(ProgramError::InvalidArgument)
+        );
+        call.invoke_signed_in(&transfer(7), &[], &mut scratch)?;
+        {
+            let _held = set.views[1].try_borrow()?;
+            assert_eq!(
+                call.invoke_signed_in(&transfer(7), &[], &mut scratch),
+                Err(ProgramError::AccountBorrowFailed)
+            );
+        }
+        call.invoke_signed_in(&transfer(7), &[], &mut scratch)
+    })
+    .unwrap();
+    assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (86, 34));
+}
+
+#[test]
+fn forwarded_caller_storage_matches_stack_path_and_retains_only_live_prefix() {
+    use crate::cpi::{forward_in, forward_with_flags_in, MAX_CPI_ACCOUNTS};
+    use crate::instruction::CpiAccount;
+
+    let set = accounts(&[
+        (1, 100, true, true),
+        (2, 20, false, true),
+        (3, 0, false, false),
+    ]);
+    let stack = accounts(&[
+        (1, 100, true, true),
+        (2, 20, false, true),
+        (3, 0, false, false),
+    ]);
+    let sentinel = Address::new_from_array([42; 32]);
+    let mut metas = [MaybeUninit::new(InstructionAccount::readonly(&sentinel)); 4];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 4];
+    for (count, amount) in [(3, 7), (2, 3), (3, 1)] {
+        let bytes = transfer(amount);
+        forward::<3>(&SYSTEM, &stack.views[..count], &bytes).unwrap();
+        forward_in(
+            &SYSTEM,
+            &set.views[..count],
+            &bytes,
+            &mut metas,
+            &mut records,
+        )
+        .unwrap();
+        assert_eq!(
+            (set.views[0].lamports(), set.views[1].lamports()),
+            (stack.views[0].lamports(), stack.views[1].lamports())
+        );
+        // SAFETY: this sentinel slot was initialized before the call and
+        // is outside the active prefix of every call.
+        assert_eq!(unsafe { metas[3].assume_init_ref() }.address, &sentinel);
+    }
+    let before = (set.views[0].lamports(), set.views[1].lamports());
+    for (meta_len, record_len) in [(1, 3), (3, 1), (0, 0)] {
+        assert_eq!(
+            forward_in(
+                &SYSTEM,
+                &set.views[..2],
+                &transfer(1),
+                &mut metas[..meta_len],
+                &mut records[..record_len]
+            ),
+            Err(ProgramError::InvalidArgument)
+        );
+    }
+    for (flags, error) in [
+        (&[3, 1, 1][..], ProgramError::Immutable),
+        (&[3, 1, 2][..], ProgramError::MissingRequiredSignature),
+        (&[3, 1, 4][..], ProgramError::InvalidArgument),
+        (&[3, 1][..], ProgramError::InvalidArgument),
+    ] {
+        assert_eq!(
+            forward_with_flags_in(
+                &SYSTEM,
+                &set.views,
+                flags,
+                &transfer(1),
+                &[],
+                &mut metas,
+                &mut records
+            ),
+            Err(error)
+        );
+    }
+    {
+        let _held = set.views[1].try_borrow().unwrap();
+        assert_eq!(
+            forward_in(
+                &SYSTEM,
+                &set.views[..2],
+                &transfer(1),
+                &mut metas,
+                &mut records
+            ),
+            Err(ProgramError::AccountBorrowFailed)
+        );
+    }
+    assert_eq!((set.views[0].lamports(), set.views[1].lamports()), before);
+
+    // Host syscall emulation for an arbitrary program is a no-op. This
+    // checks the record-building and capacity path, not SVM execution.
+    let spec: Vec<_> = (1..=255u8)
+        .map(|key| (key, 0, false, key % 2 == 0))
+        .collect();
+    let wide = accounts(&spec);
+    let mut metas = std::vec![MaybeUninit::<InstructionAccount<'_>>::uninit(); MAX_CPI_ACCOUNTS];
+    let mut records = std::vec![MaybeUninit::<CpiAccount<'_>>::uninit(); MAX_CPI_ACCOUNTS];
+    forward_in(&sentinel, &wide.views, b"", &mut metas, &mut records).unwrap();
+    for (slot, account) in metas.iter().zip(&wide.views) {
+        // SAFETY: successful forwarding initialized the full active prefix.
+        let meta = unsafe { slot.assume_init_ref() };
+        assert_eq!(meta.address, account.address());
+        assert_eq!(meta.is_writable, account.is_writable());
+        assert_eq!(meta.is_signer, account.is_signer());
+    }
+    forward_in(
+        &sentinel,
+        &wide.views[..0],
+        b"",
+        &mut metas[..0],
+        &mut records[..0],
+    )
+    .unwrap();
+}
+
+#[test]
+#[cfg(not(feature = "unguarded-raw-surfaces"))]
+fn forwarded_caller_storage_retains_live_delegation_gate() {
+    use crate::cpi::forward_in;
+    use crate::instruction::CpiAccount;
+    use crate::write_policy::{
+        try_install_ambient_gate_with_args, write_policy_violation, WritePolicy,
+    };
+
+    static POLICY: WritePolicy = WritePolicy::with_lamports(&[], &[0, 1]);
+    let set = accounts(&[(1, 100, true, true), (2, 20, false, true)]);
+    let mut metas = [MaybeUninit::<InstructionAccount<'_>>::uninit(); 2];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 2];
+    let _gate = try_install_ambient_gate_with_args(&set.views, &POLICY, &[]).unwrap();
+    assert_eq!(
+        forward_in(&SYSTEM, &set.views, &transfer(7), &mut metas, &mut records),
+        Err(write_policy_violation(0))
+    );
+    assert_eq!(
+        (set.views[0].lamports(), set.views[1].lamports()),
+        (100, 20)
+    );
+}
+
+#[test]
+fn indexed_forwarding_preserves_order_privilege_downgrades_and_aliases() {
+    use crate::cpi::forward_indexed_in;
+    use crate::instruction::CpiAccount;
+
+    let set = accounts(&[
+        (1, 20, false, true),
+        (2, 0, false, false),
+        (3, 100, true, true),
+    ]);
+    let target = Address::new_from_array([42; 32]);
+    let mut metas = [MaybeUninit::new(InstructionAccount::readonly(&target)); 5];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 5];
+    let roles = [2, 3, 0, 1, 2, 0, 1, 0];
+    forward_indexed_in(
+        &target,
+        &set.views,
+        &roles,
+        b"",
+        &[],
+        &mut metas,
+        &mut records,
+    )
+    .unwrap();
+    let expected = [
+        (3, true, true),
+        (1, false, true),
+        (3, false, false),
+        (2, false, false),
+    ];
+    for (slot, (key, signer, writable)) in metas.iter().zip(expected) {
+        // SAFETY: the successful invocation initialized the four role slots.
+        let meta = unsafe { slot.assume_init_ref() };
+        assert_eq!(meta.address.as_array()[0], key);
+        assert_eq!(meta.is_signer, signer);
+        assert_eq!(meta.is_writable, writable);
+    }
+    // SAFETY: the final slot was initialized before the call, outside its prefix.
+    assert_eq!(unsafe { metas[4].assume_init_ref() }.address, &target);
+
+    // The System emulator must debit the indexed source, not table slot zero.
+    let transfer_roles = [2, FORWARD_SIGNER | FORWARD_WRITABLE, 0, FORWARD_WRITABLE];
+    forward_indexed_in(
+        &SYSTEM,
+        &set.views,
+        &transfer_roles,
+        &transfer(7),
+        &[],
+        &mut metas,
+        &mut records,
+    )
+    .unwrap();
+    assert_eq!(
+        (
+            set.views[0].lamports(),
+            set.views[1].lamports(),
+            set.views[2].lamports()
+        ),
+        (27, 0, 93)
+    );
+}
+
+#[test]
+fn indexed_forwarding_refuses_bad_roles_and_rechecks_live_borrows() {
+    use crate::cpi::forward_indexed_in;
+    use crate::instruction::CpiAccount;
+
+    let set = accounts(&[
+        (1, 20, false, true),
+        (2, 0, false, false),
+        (3, 100, true, true),
+    ]);
+    let mut metas = [MaybeUninit::<InstructionAccount<'_>>::uninit(); 3];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 3];
+    let good = [2, 3, 0, 1];
+    for (roles, error) in [
+        (&[2, 3, 0][..], ProgramError::InvalidArgument),
+        (&[2, 3, 3, 1][..], ProgramError::NotEnoughAccountKeys),
+        (&[2, 3, 1, 1][..], ProgramError::Immutable),
+        (&[2, 3, 0, 3][..], ProgramError::MissingRequiredSignature),
+        (&[2, 3, 0, 4][..], ProgramError::InvalidArgument),
+    ] {
+        assert_eq!(
+            forward_indexed_in(
+                &SYSTEM,
+                &set.views,
+                roles,
+                &transfer(1),
+                &[],
+                &mut metas,
+                &mut records
+            ),
+            Err(error)
+        );
+    }
+    for (meta_len, record_len) in [(0, 3), (1, 3), (3, 1)] {
+        assert_eq!(
+            forward_indexed_in(
+                &SYSTEM,
+                &set.views,
+                &good,
+                &transfer(1),
+                &[],
+                &mut metas[..meta_len],
+                &mut records[..record_len]
+            ),
+            Err(ProgramError::InvalidArgument)
+        );
+    }
+    {
+        let _held = set.views[0].try_borrow().unwrap();
+        assert_eq!(
+            forward_indexed_in(
+                &SYSTEM,
+                &set.views,
+                &good,
+                &transfer(1),
+                &[],
+                &mut metas,
+                &mut records
+            ),
+            Err(ProgramError::AccountBorrowFailed)
+        );
+    }
+    assert_eq!(
+        (set.views[0].lamports(), set.views[2].lamports()),
+        (20, 100)
+    );
+    // A failed call may have written scratch, but a valid retry must rebuild it.
+    forward_indexed_in(
+        &SYSTEM,
+        &set.views,
+        &good,
+        &transfer(3),
+        &[],
+        &mut metas,
+        &mut records,
+    )
+    .unwrap();
+    assert_eq!((set.views[0].lamports(), set.views[2].lamports()), (23, 97));
+}
+
+#[test]
+fn indexed_forwarding_checks_role_ceiling_independent_of_table_size() {
+    use crate::cpi::{forward_indexed_in, MAX_CPI_ACCOUNTS};
+    use crate::instruction::CpiAccount;
+
+    let set = accounts(&[(1, 0, false, false)]);
+    let target = Address::new_from_array([42; 32]);
+    let roles = std::vec![0u8; (MAX_CPI_ACCOUNTS + 1) * 2];
+    let mut metas =
+        std::vec![MaybeUninit::<InstructionAccount<'_>>::uninit(); MAX_CPI_ACCOUNTS + 1];
+    let mut records = std::vec![MaybeUninit::<CpiAccount<'_>>::uninit(); MAX_CPI_ACCOUNTS + 1];
+    assert_eq!(
+        forward_indexed_in(
+            &target,
+            &set.views,
+            &roles,
+            b"",
+            &[],
+            &mut metas,
+            &mut records
+        ),
+        Err(ProgramError::InvalidArgument)
+    );
+    // This host case checks role construction, not execution of 255 roles
+    // on a cluster. The repeated index is intentional.
+    forward_indexed_in(
+        &target,
+        &set.views,
+        &roles[..MAX_CPI_ACCOUNTS * 2],
+        b"",
+        &[],
+        &mut metas,
+        &mut records,
+    )
+    .unwrap();
+    forward_indexed_in(
+        &target,
+        &set.views,
+        &[],
+        b"",
+        &[],
+        &mut metas[..0],
+        &mut records[..0],
+    )
+    .unwrap();
+}
+
+#[test]
+#[cfg(not(feature = "unguarded-raw-surfaces"))]
+fn indexed_forwarding_enforces_delegation_for_the_selected_roles() {
+    use crate::cpi::forward_indexed_in;
+    use crate::instruction::CpiAccount;
+    use crate::write_policy::{
+        try_install_ambient_gate_with_args, write_policy_violation, WritePolicy,
+    };
+
+    static POLICY: WritePolicy = WritePolicy::with_lamports(&[], &[0, 1]);
+    let set = accounts(&[(1, 100, true, true), (2, 20, false, true)]);
+    let mut metas = [MaybeUninit::<InstructionAccount<'_>>::uninit(); 2];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 2];
+    let _gate = try_install_ambient_gate_with_args(&set.views, &POLICY, &[]).unwrap();
+    assert_eq!(
+        forward_indexed_in(
+            &SYSTEM,
+            &set.views,
+            &[0, 3, 1, 1],
+            &transfer(7),
+            &[],
+            &mut metas,
+            &mut records
+        ),
+        Err(write_policy_violation(0))
+    );
+    assert_eq!(
+        (set.views[0].lamports(), set.views[1].lamports()),
+        (100, 20)
+    );
+}
+
+#[test]
+fn compact_indexed_forwarding_keeps_roles_with_less_record_storage() {
+    use crate::cpi::{forward_indexed_compact_in, forward_indexed_in};
+    use crate::instruction::CpiAccount;
+
+    let set = accounts(&[
+        (1, 20, false, true),
+        (2, 0, false, false),
+        (3, 100, true, true),
+    ]);
+    let target = Address::new_from_array([42; 32]);
+    let roles = [2, 3, 0, 1, 2, 1, 1, 0, 0, 0];
+    let mut metas = [MaybeUninit::<InstructionAccount<'_>>::uninit(); 5];
+    let mut full = [MaybeUninit::<InstructionAccount<'_>>::uninit(); 5];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 3];
+    let mut full_records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 5];
+    forward_indexed_in(
+        &target,
+        &set.views,
+        &roles,
+        b"",
+        &[],
+        &mut full,
+        &mut full_records,
+    )
+    .unwrap();
+    assert_eq!(
+        forward_indexed_in(
+            &target,
+            &set.views,
+            &roles,
+            b"",
+            &[],
+            &mut metas,
+            &mut records
+        ),
+        Err(ProgramError::InvalidArgument)
+    );
+    forward_indexed_compact_in(
+        &target,
+        &set.views,
+        &roles,
+        b"",
+        &[],
+        &mut metas,
+        &mut records,
+    )
+    .unwrap();
+    for (compact, original) in metas.iter().zip(&full) {
+        // SAFETY: both successful calls initialized every role slot.
+        let (compact, original) =
+            unsafe { (compact.assume_init_ref(), original.assume_init_ref()) };
+        assert_eq!(compact.address, original.address);
+        assert_eq!(compact.is_writable, original.is_writable);
+        assert_eq!(compact.is_signer, original.is_signer);
+    }
+    assert_eq!(
+        forward_indexed_compact_in(
+            &target,
+            &set.views,
+            &roles,
+            b"",
+            &[],
+            &mut metas,
+            &mut records[..2]
+        ),
+        Err(ProgramError::InvalidArgument)
+    );
+
+    // A repeated role must still be checked. The readonly occurrence
+    // does not establish permission for a later writable occurrence.
+    let held = set.views[0].try_borrow().unwrap();
+    assert_eq!(
+        forward_indexed_compact_in(
+            &target,
+            &set.views,
+            &[0, 0, 0, 1],
+            b"",
+            &[],
+            &mut metas,
+            &mut records[..1]
+        ),
+        Err(ProgramError::AccountBorrowFailed)
+    );
+    drop(held);
+    assert_eq!(
+        forward_indexed_compact_in(
+            &target,
+            &set.views,
+            &[1, 0, 1, 1],
+            b"",
+            &[],
+            &mut metas,
+            &mut records[..1]
+        ),
+        Err(ProgramError::Immutable)
+    );
+    assert_eq!(
+        forward_indexed_compact_in(
+            &target,
+            &set.views,
+            &[0, 0, 0, 2],
+            b"",
+            &[],
+            &mut metas,
+            &mut records[..1]
+        ),
+        Err(ProgramError::MissingRequiredSignature)
+    );
+
+    // The first two roles, not the first two table slots, drive the
+    // host System emulator. A shorter subsequent call rebuilds scratch.
+    forward_indexed_compact_in(
+        &SYSTEM,
+        &set.views,
+        &[2, 3, 0, 1],
+        &transfer(7),
+        &[],
+        &mut metas,
+        &mut records[..2],
+    )
+    .unwrap();
+    assert_eq!((set.views[2].lamports(), set.views[0].lamports()), (93, 27));
+    forward_indexed_compact_in(
+        &target,
+        &set.views,
+        &[],
+        b"",
+        &[],
+        &mut metas[..0],
+        &mut records[..0],
+    )
+    .unwrap();
+}
+
+#[test]
+fn compact_indexed_forwarding_covers_all_bitmap_words_and_role_ceiling() {
+    use crate::cpi::{forward_indexed_compact_in, MAX_CPI_ACCOUNTS};
+    use crate::instruction::CpiAccount;
+    let spec: Vec<_> = (0..=255u8).map(|key| (key, 0, false, false)).collect();
+    let set = accounts(&spec);
+    let target = Address::new_from_array([42; 32]);
+    let boundaries = [0, 63, 64, 127, 128, 191, 192, 255];
+    let roles: Vec<_> = (0..MAX_CPI_ACCOUNTS)
+        .flat_map(|i| [boundaries[i % boundaries.len()], 0])
+        .collect();
+    let mut metas = std::vec![MaybeUninit::<InstructionAccount<'_>>::uninit(); MAX_CPI_ACCOUNTS];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 8];
+    forward_indexed_compact_in(
+        &target,
+        &set.views,
+        &roles,
+        b"",
+        &[],
+        &mut metas,
+        &mut records,
+    )
+    .unwrap();
+    assert_eq!(
+        forward_indexed_compact_in(
+            &target,
+            &set.views,
+            &roles,
+            b"",
+            &[],
+            &mut metas,
+            &mut records[..7]
+        ),
+        Err(ProgramError::InvalidArgument)
+    );
+    for (slot, role) in metas.iter().zip(roles.chunks_exact(2)) {
+        // SAFETY: the successful call initialized the complete meta prefix;
+        // the failed retry only overwrote initialized slots.
+        assert_eq!(
+            unsafe { slot.assume_init_ref() }.address,
+            set.views[usize::from(role[0])].address()
+        );
+    }
+}
+
+#[test]
+#[cfg(not(feature = "unguarded-raw-surfaces"))]
+fn compact_indexed_forwarding_rechecks_delegation_on_repeated_roles() {
+    use crate::cpi::forward_indexed_compact_in;
+    use crate::instruction::CpiAccount;
+    use crate::write_policy::{
+        try_install_ambient_gate_with_args, write_policy_violation, WritePolicy,
+    };
+    static POLICY: WritePolicy = WritePolicy::with_lamports(&[], &[0, 1]);
+    let set = accounts(&[(1, 100, true, true), (2, 20, false, true)]);
+    let target = Address::new_from_array([42; 32]);
+    let mut metas = [MaybeUninit::<InstructionAccount<'_>>::uninit(); 3];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 1];
+    let _gate = try_install_ambient_gate_with_args(&set.views, &POLICY, &[]).unwrap();
+    assert_eq!(
+        forward_indexed_compact_in(
+            &target,
+            &set.views,
+            &[0, 0, 0, 1, 0, 0],
+            b"",
+            &[],
+            &mut metas,
+            &mut records
+        ),
+        Err(write_policy_violation(0))
+    );
+    assert_eq!(
+        (set.views[0].lamports(), set.views[1].lamports()),
+        (100, 20)
+    );
+}
+
+#[test]
+fn prepared_indexed_topology_keeps_roles_and_rechecks_union_privileges() {
+    use crate::cpi::PreparedIndexedCpi;
+    use crate::instruction::CpiAccount;
+    let set = accounts(&[
+        (1, 20, false, true),
+        (2, 0, false, false),
+        (3, 100, true, true),
+    ]);
+    let target = Address::new_from_array([42; 32]);
+    let roles = [2, 3, 0, 1, 2, 1, 1, 0, 0, 0];
+    let mut metas = [MaybeUninit::<InstructionAccount<'_>>::uninit(); 5];
+    let mut unique = [[0u8; 2]; 3];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 3];
+    let plan =
+        PreparedIndexedCpi::new(&target, &set.views, &roles, &mut metas, &mut unique).unwrap();
+    assert_eq!(plan.account_count(), 5);
+    assert_eq!(plan.info_count(), 3);
+    let ix = plan.instruction(b"payload");
+    assert_eq!(ix.program_id, &target);
+    assert_eq!(ix.data, b"payload");
+    for (meta, role) in ix.accounts.iter().zip(roles.chunks_exact(2)) {
+        assert_eq!(meta.address, set.views[usize::from(role[0])].address());
+        assert_eq!(meta.is_writable, role[1] & 1 != 0);
+        assert_eq!(meta.is_signer, role[1] & 2 != 0);
+    }
+    plan.invoke_signed_in(b"first", &[], &mut records).unwrap();
+    {
+        let _held = set.views[0].try_borrow().unwrap();
+        assert_eq!(
+            plan.invoke_signed_in(b"second", &[], &mut records),
+            Err(ProgramError::AccountBorrowFailed)
+        );
+    }
+    assert_eq!(
+        plan.invoke_signed_in(b"second", &[], &mut records[..2]),
+        Err(ProgramError::InvalidArgument)
+    );
+    plan.invoke_signed_in(b"third", &[], &mut records).unwrap();
+    assert_eq!(unique, [[2, 3], [0, 1], [1, 0]]);
+
+    // A valid topology can still ask for a signer or writable role the
+    // current account does not possess. Binding never authorizes it.
+    for (roles, error) in [
+        (&[0, 0, 0, 2][..], ProgramError::MissingRequiredSignature),
+        (&[1, 0, 1, 1][..], ProgramError::Immutable),
+    ] {
+        let plan =
+            PreparedIndexedCpi::new(&target, &set.views, roles, &mut metas, &mut unique).unwrap();
+        assert_eq!(plan.invoke_signed_in(b"", &[], &mut records), Err(error));
+    }
+    for roles in [&[0][..], &[0, 4][..], &[3, 0][..]] {
+        assert!(
+            PreparedIndexedCpi::new(&target, &set.views, roles, &mut metas, &mut unique).is_err()
+        );
+    }
+}
+
+#[test]
+fn prepared_indexed_topology_reuses_memory_and_refreshes_each_transfer() {
+    use crate::cpi::PreparedIndexedCpi;
+    use crate::instruction::CpiAccount;
+    let set = accounts(&[(1, 20, false, true), (2, 100, true, true)]);
+    let roles = [1, 3, 0, 1];
+    let mut metas = [MaybeUninit::<InstructionAccount<'_>>::uninit(); 2];
+    let mut unique = [[0u8; 2]; 2];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 2];
+    let plan =
+        PreparedIndexedCpi::new(&SYSTEM, &set.views, &roles, &mut metas, &mut unique).unwrap();
+    for amount in [7, 11, 3] {
+        plan.invoke_signed_in(&transfer(amount), &[], &mut records)
+            .unwrap();
+    }
+    assert_eq!((set.views[1].lamports(), set.views[0].lamports()), (79, 41));
+}
+
+#[test]
+#[cfg(not(feature = "unguarded-raw-surfaces"))]
+fn prepared_indexed_topology_does_not_retain_delegation_between_calls() {
+    use crate::cpi::PreparedIndexedCpi;
+    use crate::instruction::CpiAccount;
+    use crate::write_policy::{
+        try_install_ambient_gate_with_args, write_policy_violation, WritePolicy,
+    };
+    static POLICY: WritePolicy = WritePolicy::with_lamports(&[], &[0, 1]);
+    let set = accounts(&[(1, 100, true, true), (2, 20, false, true)]);
+    let roles = [0, 3, 1, 1];
+    let mut metas = [MaybeUninit::<InstructionAccount<'_>>::uninit(); 2];
+    let mut unique = [[0u8; 2]; 2];
+    let mut records = [MaybeUninit::<CpiAccount<'_>>::uninit(); 2];
+    let plan =
+        PreparedIndexedCpi::new(&SYSTEM, &set.views, &roles, &mut metas, &mut unique).unwrap();
+    plan.invoke_signed_in(&transfer(7), &[], &mut records)
+        .unwrap();
+    {
+        let _gate = try_install_ambient_gate_with_args(&set.views, &POLICY, &[]).unwrap();
+        assert_eq!(
+            plan.invoke_signed_in(&transfer(7), &[], &mut records),
+            Err(write_policy_violation(0))
+        );
+    }
+    plan.invoke_signed_in(&transfer(7), &[], &mut records)
+        .unwrap();
+    assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (86, 34));
+}

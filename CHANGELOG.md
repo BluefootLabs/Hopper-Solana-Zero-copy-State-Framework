@@ -7,6 +7,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## 0.6.0 (unreleased): checked wire contracts
 
+- A CPI can be wider than one stack frame. `cpi::forward_in` and
+  `forward_with_flags_in` relay into scratch the caller owns: one call of
+  96 accounts costs 7,960 CU. `invoke_signed_deduped_in` and
+  `PreparedCpi::invoke_signed_in` do the same for the checked calls.
+  `forward_indexed_in` picks each role from one account table by index,
+  and `PreparedIndexedCpi` binds a role list once for calls that repeat:
+  six calls of 96 roles cost 26,507 CU against 54,463 rebuilt each time.
+  An indexed route costs more than a contiguous one on a single call.
+  [Measurements](bench/route-legs/README.md#what-the-wide-and-indexed-routers-cost)
+
 - A gate installed by hand governs a bind that follows it in a
   `profile = "tiny"` program. The dispatcher's bind skips the gate lookup
   because it runs before any handler, and a context bound from inside a
