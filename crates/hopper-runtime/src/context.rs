@@ -110,6 +110,11 @@ impl<'a> Context<'a> {
     ///
     /// Must only be called at the start of a Solana VM entrypoint invocation
     /// before any `WriteGate` has been installed in the current invocation.
+    /// The caller must also see that the context is bound before any code
+    /// that could install a gate runs, or that
+    /// [`forget_entry_proof`](Self::forget_entry_proof) is called first. The
+    /// generated dispatcher decodes arguments from the instruction bytes and
+    /// binds, and nothing else runs between the two.
     #[doc(hidden)]
     #[inline(always)]
     pub unsafe fn new_from_entrypoint(
@@ -131,10 +136,31 @@ impl<'a> Context<'a> {
     }
 
     /// Whether this context still reflects an ungated VM entrypoint start.
+    ///
+    /// The bit says what was true when the context was made. It stays true
+    /// only while nothing of the author's has run, because a gate installed
+    /// by hand through `write_policy` never reaches a `Context`. The
+    /// dispatcher's own bind is the one reader that can rely on it: every
+    /// other bind calls [`forget_entry_proof`](Self::forget_entry_proof)
+    /// first.
     #[doc(hidden)]
     #[inline(always)]
     pub fn is_entry_ungated(&self) -> bool {
         (self.parametric_write_arg_count & MAY_BE_GATED_BIT) == 0
+    }
+
+    /// Give up the proof that no gate has been installed in this invocation.
+    ///
+    /// A bind the dispatcher makes runs before any handler code, so it may
+    /// skip the gate lookup. A bind anyone else asks for may follow a
+    /// `try_install_ambient_gate_with_args` or `install_lamport_gate` call
+    /// in the same handler, so the generated `bind`, `bind_with_args` and
+    /// `bind_at` call this before they check anything, and the dispatcher
+    /// calls it after an author's `parse_tail` function has run.
+    #[doc(hidden)]
+    #[inline(always)]
+    pub fn forget_entry_proof(&mut self) {
+        self.parametric_write_arg_count |= MAY_BE_GATED_BIT;
     }
 
     /// The installed parametric write arguments, exactly the entries

@@ -357,7 +357,13 @@ jobs:
               --manifest-path bench/runtime-gate/program/Cargo.toml \
               --sbf-out-dir "target/hopper/runtime-gate-$arch" \
               -- --locked
+            "$HOME/.cargo/bin/cargo-build-sbf" \
+              --arch "$arch" \
+              --manifest-path bench/runtime-gate/entry/Cargo.toml \
+              --sbf-out-dir "target/hopper/runtime-gate-entry-$arch" \
+              -- --locked
             HOPPER_GATE_SBF="$PWD/target/hopper/runtime-gate-$arch/hopper_runtime_gate_fixture.so" \
+            HOPPER_GATE_ENTRY_SBF="$PWD/target/hopper/runtime-gate-entry-$arch/hopper_entry_gate_fixture.so" \
               cargo test -p hopper-framework-verifier --test ambient_gate_sbf --locked -- --ignored --nocapture
           done
       - name: Check PDA seed boundaries against the SDK on SBF v0 and v3

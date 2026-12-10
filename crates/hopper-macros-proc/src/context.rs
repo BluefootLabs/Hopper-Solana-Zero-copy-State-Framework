@@ -8022,6 +8022,10 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 #bound_name<'ctx, 'a, __HOPPER_BASE>,
                 ::hopper::__runtime::ProgramError,
             > {
+                // Whoever calls this may have installed a gate first, so
+                // the bind looks for one. Only the dispatcher's own bind,
+                // which runs before any handler code, skips the lookup.
+                ctx.forget_entry_proof();
                 Self::__hopper_bind_sited_at::<__HOPPER_BASE, 0>(ctx #top_arg_name_fragment)
             }
 
@@ -8200,6 +8204,10 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 ctx: &'ctx mut ::hopper::prelude::Context<'a>
                 #top_arg_param_fragment
             ) -> ::core::result::Result<#bound_name<'ctx, 'a>, ::hopper::__runtime::ProgramError> {
+                // Whoever calls this may have installed a gate first, so
+                // the bind looks for one. Only the dispatcher's own bind,
+                // which runs before any handler code, skips the lookup.
+                ctx.forget_entry_proof();
                 Self::__hopper_bind_sited::<0>(ctx #top_arg_name_fragment)
             }
 
@@ -13711,6 +13719,16 @@ mod instruction_arg_tests {
                 .contains("Self::__hopper_bind_sited_at::<__HOPPER_BASE,0>(ctx)"),
             "{leaf}"
         );
+        // A bind anyone can call gives up the entry proof first, because a
+        // gate may have been installed by hand ahead of it. The body the
+        // dispatcher calls does not.
+        assert!(
+            flat(fn_window(&leaf, "bind_at")).contains(
+                "ctx.forget_entry_proof();Self::__hopper_bind_sited_at::<__HOPPER_BASE,0>(ctx)"
+            ),
+            "{leaf}"
+        );
+        assert_eq!(leaf.matches("forget_entry_proof").count(), 1, "{leaf}");
         assert!(
             flat(fn_window(&leaf, "validate_at"))
                 .contains("Self::__hopper_validate_sited_at::<__HOPPER_BASE,0>(ctx)"),
@@ -13759,9 +13777,10 @@ mod instruction_arg_tests {
         .to_string();
         assert!(
             flat(fn_window(&sized, "bind_with_args"))
-                .contains("Self::__hopper_bind_sited::<0>(ctx,room)"),
+                .contains("ctx.forget_entry_proof();Self::__hopper_bind_sited::<0>(ctx,room)"),
             "{sized}"
         );
+        assert_eq!(sized.matches("forget_entry_proof").count(), 1, "{sized}");
         assert!(
             flat(fn_window(&sized, "validate_with_args"))
                 .contains("Self::__hopper_validate_sited::<0>(ctx,room)"),

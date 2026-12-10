@@ -2491,6 +2491,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hopper-entry-gate-fixture"
+version = "0.0.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
 name = "hopper-escrow"
 version = "0.4.0"
 dependencies = [

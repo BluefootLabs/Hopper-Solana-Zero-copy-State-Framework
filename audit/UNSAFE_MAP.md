@@ -179,7 +179,7 @@ with its code.
 | Site | Line | Kind | Justification | Tests |
 |---|---:|---|---|---|
 | `crates/hopper-builtins/src/lib.rs::bcmp#1` | 338 | pub unsafe fn | specific | VM only |
-| `crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1` | 8139 | pub unsafe fn | specific | through `expand` |
+| `crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1` | 8143 | pub unsafe fn | specific | through `expand` |
 | `crates/hopper-macros-proc/src/program.rs::?#2` | 746 | pub unsafe fn | specific | none |
 | `crates/hopper-macros-proc/src/program.rs::__hopper_exact_event_sink#1` | 1639 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-native/src/cpi.rs::invoke_unchecked#1` | 145 | pub unsafe fn | specific | through `invoke_signed` |
@@ -188,7 +188,7 @@ with its code.
 | `crates/hopper-native/src/entrypoint.rs::entrypoint#4` | 210 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-native/src/pod.rs::Pod#1` | 71 | pub unsafe trait | specific | none |
 | `crates/hopper-runtime/src/account.rs::load_mut_prevalidated_at#1` | 1066 | pub unsafe fn | specific | through `hold_created_in` |
-| `crates/hopper-runtime/src/context.rs::as_mut_ptr#1` | 1037 | pub unsafe fn | specific | none |
+| `crates/hopper-runtime/src/context.rs::as_mut_ptr#1` | 1063 | pub unsafe fn | specific | none |
 | `crates/hopper-runtime/src/cpi.rs::invoke_unchecked#1` | 69 | pub unsafe fn | specific | through `invoke_signed` |
 | `crates/hopper-runtime/src/cpi.rs::invoke_signed_unchecked#1` | 87 | pub unsafe fn | specific | through `invoke_signed` |
 | `crates/hopper-runtime/src/cpi.rs::invoke_signed_funded_create_at#1` | 992 | pub unsafe fn | specific | through `invoke_signed_at` |
