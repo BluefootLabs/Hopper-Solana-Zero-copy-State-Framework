@@ -1309,6 +1309,30 @@ pub fn invoke_signed_deduped<const MAX_INFOS: usize>(
     unsafe { submit_deduped::<MAX_INFOS>(instruction, infos, signers_seeds) }
 }
 
+/// Invoke with deduplicated infos and caller-provided ABI record storage.
+///
+/// Unlike the const-capacity stack entry point, the scratch can reside in
+/// explicitly allocated heap memory. Its length must cover every unique
+/// info, up to the runtime's CPI info ceiling. This does not relax the
+/// cluster's limits or the ordinary privilege, borrow and delegation checks.
+/// Scratch contents are not part of the API and must not be reused as records
+/// for a subsequent CPI.
+#[inline]
+pub fn invoke_signed_deduped_in<'a>(
+    instruction: &InstructionView<'_, '_, '_, '_>,
+    infos: &[&'a AccountView<'a>],
+    signers_seeds: &[Signer<'_, '_>],
+    scratch: &mut [MaybeUninit<CpiAccount<'a>>],
+) -> ProgramResult {
+    if infos.len() > scratch.len() || infos.len() > MAX_CPI_ACCOUNTS {
+        return Err(ProgramError::InvalidArgument);
+    }
+    validate_cpi_accounts_deduped(instruction, infos, signers_seeds)?;
+    // SAFETY: the full validator established correspondence, privileges,
+    // borrows and delegation for this invocation.
+    unsafe { submit_deduped_in(instruction, infos, signers_seeds, scratch) }
+}
+
 /// Submit a deduplicated instruction after its caller has validated every
 /// ordered meta against the info it names. Keep record storage in a
 /// separate frame from the builder's ordered metas.
@@ -1365,6 +1389,53 @@ pub(crate) unsafe fn submit_deduped<const MAX_INFOS: usize>(
     let accounts = unsafe {
         core::slice::from_raw_parts(cpi_accounts.as_ptr() as *const CpiAccount<'_>, count)
     };
+
+    // SAFETY: the caller's contract establishes the required correspondence,
+    // privileges and borrow state for the initialized account records.
+    unsafe { invoke_signed_unchecked(instruction, accounts, signers_seeds) }
+}
+
+/// Submit using the caller's record buffer, rebuilding its live prefix on
+/// every call.
+///
+/// # Safety
+///
+/// Same contract as submit_deduped: all metas have been validated against
+/// their infos, including current borrows and delegation. Any repeated
+/// writable roles must be explicitly permitted by the caller.
+#[inline(always)]
+pub(crate) unsafe fn submit_deduped_in<'a>(
+    instruction: &InstructionView<'_, '_, '_, '_>,
+    infos: &[&'a AccountView<'a>],
+    signers_seeds: &[Signer<'_, '_>],
+    scratch: &mut [MaybeUninit<CpiAccount<'a>>],
+) -> ProgramResult {
+    if infos.len() > scratch.len() {
+        return Err(ProgramError::InvalidArgument);
+    }
+    #[cfg(not(target_os = "solana"))]
+    if is_host_system_transfer(instruction) {
+        // The caller accepts any info order. Resolve the System transfer's
+        // positional metas by address just as the SVM does; an extra info must
+        // never be mistaken for the debited account.
+        if instruction.accounts.len() < 2 {
+            return Err(ProgramError::NotEnoughAccountKeys);
+        }
+        let source = find_info(infos, instruction.accounts[0].address)
+            .ok_or(ProgramError::NotEnoughAccountKeys)?;
+        let destination = find_info(infos, instruction.accounts[1].address)
+            .ok_or(ProgramError::NotEnoughAccountKeys)?;
+        return emulate_host_system_transfer(instruction, &[infos[source], infos[destination]]);
+    }
+
+    let count = infos.len();
+    for (slot, info) in scratch.iter_mut().zip(infos.iter().copied()) {
+        slot.write(CpiAccount::from(info));
+    }
+    // SAFETY: the loop initialized exactly count slots, and MaybeUninit
+    // has the same layout as its contained record.
+    let accounts =
+        unsafe { core::slice::from_raw_parts(scratch.as_ptr().cast::<CpiAccount<'a>>(), count) };
 
     // SAFETY: the caller's contract establishes the required correspondence,
     // privileges and borrow state for the initialized account records.
@@ -1679,6 +1750,482 @@ pub fn forward_with_flags<const MAX_ACCOUNTS: usize>(
     signers_seeds: &[Signer<'_, '_>],
 ) -> ProgramResult {
     forward_call::<MAX_ACCOUNTS>(program_id, accounts, Some(flags), data, signers_seeds)
+}
+
+/// Forward a run of accounts using caller-owned meta and ABI scratch.
+///
+/// Like [`forward`], this mirrors the account privileges and retains the
+/// ordered roles, including intentional repeats. Unlike the stack-sized
+/// path, neither array is allocated by the framework. Scratch may be
+/// reused for a shorter or wider call, or provided from heap memory.
+/// Both slices must cover the current account count; only that prefix is
+/// written. The cluster's CPI account-info ceiling still applies.
+///
+/// This is a linear pass, not the address-matching deduplicated path.
+/// Choose the latter when collapsing repeated infos is more valuable.
+#[inline]
+pub fn forward_in<'a>(
+    program_id: &Address,
+    accounts: &'a [AccountView<'a>],
+    data: &[u8],
+    metas: &mut [MaybeUninit<InstructionAccount<'a>>],
+    records: &mut [MaybeUninit<CpiAccount<'a>>],
+) -> ProgramResult {
+    forward_call_in(program_id, accounts, None, data, &[], metas, records)
+}
+
+/// Caller-owned scratch variant of [`forward_with_flags`].
+///
+/// Each requested privilege and live borrow is checked, followed by the
+/// ambient delegation gate. The runtime resolves PDA signer authority.
+/// Neither scratch slice is a proof of authorization for a later call.
+#[inline]
+pub fn forward_with_flags_in<'a>(
+    program_id: &Address,
+    accounts: &'a [AccountView<'a>],
+    flags: &[u8],
+    data: &[u8],
+    signers_seeds: &[Signer<'_, '_>],
+    metas: &mut [MaybeUninit<InstructionAccount<'a>>],
+    records: &mut [MaybeUninit<CpiAccount<'a>>],
+) -> ProgramResult {
+    forward_call_in(
+        program_id,
+        accounts,
+        Some(flags),
+        data,
+        signers_seeds,
+        metas,
+        records,
+    )
+}
+
+#[inline(always)]
+fn forward_call_in<'a>(
+    program_id: &Address,
+    accounts: &'a [AccountView<'a>],
+    flags: Option<&[u8]>,
+    data: &[u8],
+    signers_seeds: &[Signer<'_, '_>],
+    metas: &mut [MaybeUninit<InstructionAccount<'a>>],
+    records: &mut [MaybeUninit<CpiAccount<'a>>],
+) -> ProgramResult {
+    let count = accounts.len();
+    if count > MAX_CPI_ACCOUNTS || flags.is_some_and(|flags| flags.len() != count) {
+        return Err(ProgramError::InvalidArgument);
+    }
+    let metas = metas
+        .get_mut(..count)
+        .ok_or(ProgramError::InvalidArgument)?;
+    let records = records
+        .get_mut(..count)
+        .ok_or(ProgramError::InvalidArgument)?;
+    let pda_signs = signer_authority_supplied(signers_seeds);
+    let mut requests = flags.unwrap_or(&[]).iter().copied();
+    for ((account, meta), record) in accounts
+        .iter()
+        .zip(metas.iter_mut())
+        .zip(records.iter_mut())
+    {
+        forward_meta(account, requests.next(), pda_signs, meta)?;
+        record.write(CpiAccount::from(account));
+    }
+    // SAFETY: the loop wrote every slot in both exact-length prefixes.
+    // MaybeUninit has the same layout as the corresponding ABI type.
+    let (metas, records) = unsafe {
+        (
+            core::slice::from_raw_parts(metas.as_ptr().cast::<InstructionAccount<'a>>(), count),
+            core::slice::from_raw_parts(records.as_ptr().cast::<CpiAccount<'a>>(), count),
+        )
+    };
+    if crate::write_policy::lamport_gate_active() {
+        forward_gate(metas)?;
+    }
+    let instruction = InstructionView {
+        program_id,
+        data,
+        accounts: metas,
+    };
+    #[cfg(not(target_os = "solana"))]
+    if let Some(result) = forward_emulate::<MAX_CPI_ACCOUNTS>(&instruction, accounts, signers_seeds)
+    {
+        return result;
+    }
+    // SAFETY: each meta and ABI record comes from the same account, all
+    // live borrows and requested privileges were checked, and the gate
+    // has authorized every writable hand-off.
+    unsafe { invoke_signed_unchecked(&instruction, records, signers_seeds) }
+}
+
+/// Forward explicitly ordered roles from an existing account table.
+///
+/// `roles` is a borrowed sequence of two-byte records: the account's
+/// zero-based index followed by its requested `FORWARD_*` flags. The
+/// source table is not reordered or projected into a separate reference
+/// array on chain. Repeating an index intentionally repeats that role,
+/// including writable roles. Use checked deduplicated CPI instead when
+/// duplicate writable roles must be rejected.
+///
+/// Both scratch slices must hold one entry per role, at most
+/// [`MAX_CPI_ACCOUNTS`]. Only those prefixes are written; scratch may be
+/// partially written on error. No scratch contents authorize a later call.
+/// Every index, privilege, live borrow and delegation is checked before
+/// invocation. The SVM still resolves supplied PDA signer authority.
+/// The cluster's CPI limits apply independently of the scratch capacity.
+#[inline]
+pub fn forward_indexed_in<'a>(
+    program_id: &Address,
+    accounts: &'a [AccountView<'a>],
+    roles: &[u8],
+    data: &[u8],
+    signers_seeds: &[Signer<'_, '_>],
+    metas: &mut [MaybeUninit<InstructionAccount<'a>>],
+    records: &mut [MaybeUninit<CpiAccount<'a>>],
+) -> ProgramResult {
+    let count = roles.len() / 2;
+    if roles.len() & 1 != 0 || count > MAX_CPI_ACCOUNTS {
+        return Err(ProgramError::InvalidArgument);
+    }
+    let metas = metas
+        .get_mut(..count)
+        .ok_or(ProgramError::InvalidArgument)?;
+    let records = records
+        .get_mut(..count)
+        .ok_or(ProgramError::InvalidArgument)?;
+    let pda_signs = signer_authority_supplied(signers_seeds);
+
+    for ((role, meta), record) in roles
+        .chunks_exact(2)
+        .zip(metas.iter_mut())
+        .zip(records.iter_mut())
+    {
+        let [index, flags] = role else {
+            return Err(ProgramError::InvalidArgument);
+        };
+        let account = accounts
+            .get(usize::from(*index))
+            .ok_or(ProgramError::NotEnoughAccountKeys)?;
+        forward_meta(account, Some(*flags), pda_signs, meta)?;
+        record.write(CpiAccount::from(account));
+    }
+    // SAFETY: roles has exactly count complete pairs and both buffers were
+    // sliced to count, so successful completion initialized every slot.
+    // MaybeUninit has the same layout as its contained ABI record.
+    let (metas, records) = unsafe {
+        (
+            core::slice::from_raw_parts(metas.as_ptr().cast::<InstructionAccount<'a>>(), count),
+            core::slice::from_raw_parts(records.as_ptr().cast::<CpiAccount<'a>>(), count),
+        )
+    };
+    if crate::write_policy::lamport_gate_active() {
+        forward_gate(metas)?;
+    }
+    let instruction = InstructionView {
+        program_id,
+        data,
+        accounts: metas,
+    };
+    #[cfg(not(target_os = "solana"))]
+    if let Some(result) = forward_indexed_emulate(&instruction, accounts, roles, signers_seeds) {
+        return result;
+    }
+    // SAFETY: each meta and record was built from the same indexed view.
+    // All ordered roles passed live privilege, borrow and delegation checks
+    // for this invocation, and intentional aliases are part of the API.
+    unsafe { invoke_signed_unchecked(&instruction, records, signers_seeds) }
+}
+
+/// Forward ordered account roles, emitting one ABI info per selected table slot.
+///
+/// Every role retains its own position and requested privileges. Repeated
+/// indices share a single record, constructed from the live account view;
+/// distinct indices are not merged by address. This avoids an address search
+/// and uses a 256-bit first-use map. The callee still receives every role,
+/// including intentional writable aliases.
+///
+/// The meta buffer must cover the role count. The record buffer need only
+/// cover the number of distinct selected slots. Both prefixes are rebuilt
+/// on every call; a failed call can partially write scratch. All live checks
+/// and the ambient delegation gate run before submission. This path is useful
+/// when many roles refer to a small table; for mostly distinct roles,
+/// [`forward_indexed_in`] avoids first-use bookkeeping.
+#[inline]
+#[allow(clippy::too_many_arguments)]
+pub fn forward_indexed_compact_in<'a>(
+    program_id: &Address,
+    accounts: &'a [AccountView<'a>],
+    roles: &[u8],
+    data: &[u8],
+    signers_seeds: &[Signer<'_, '_>],
+    metas: &mut [MaybeUninit<InstructionAccount<'a>>],
+    records: &mut [MaybeUninit<CpiAccount<'a>>],
+) -> ProgramResult {
+    let count = roles.len() / 2;
+    if roles.len() & 1 != 0 || count > MAX_CPI_ACCOUNTS {
+        return Err(ProgramError::InvalidArgument);
+    }
+    let metas = metas
+        .get_mut(..count)
+        .ok_or(ProgramError::InvalidArgument)?;
+    let pda_signs = signer_authority_supplied(signers_seeds);
+    let mut seen = [0u64; 4];
+    let mut info_count = 0;
+    for (role, meta) in roles.chunks_exact(2).zip(metas.iter_mut()) {
+        let [index, flags] = role else {
+            return Err(ProgramError::InvalidArgument);
+        };
+        let index = usize::from(*index);
+        let account = accounts
+            .get(index)
+            .ok_or(ProgramError::NotEnoughAccountKeys)?;
+        forward_meta(account, Some(*flags), pda_signs, meta)?;
+        let word = &mut seen[index >> 6];
+        let bit = 1u64 << (index & 63);
+        if *word & bit == 0 {
+            records
+                .get_mut(info_count)
+                .ok_or(ProgramError::InvalidArgument)?
+                .write(CpiAccount::from(account));
+            *word |= bit;
+            info_count += 1;
+        }
+    }
+
+    // SAFETY: each role initialized its own meta and each first-use bit
+    // was set only after writing the next record. Both exposed prefixes
+    // are in bounds and fully initialized; their order is stable.
+    let (metas, records) = unsafe {
+        (
+            core::slice::from_raw_parts(metas.as_ptr().cast::<InstructionAccount<'a>>(), count),
+            core::slice::from_raw_parts(records.as_ptr().cast::<CpiAccount<'a>>(), info_count),
+        )
+    };
+    if crate::write_policy::lamport_gate_active() {
+        forward_gate(metas)?;
+    }
+    let instruction = InstructionView {
+        program_id,
+        data,
+        accounts: metas,
+    };
+    #[cfg(not(target_os = "solana"))]
+    if let Some(result) = forward_indexed_emulate(&instruction, accounts, roles, signers_seeds) {
+        return result;
+    }
+    // SAFETY: every meta was checked against its selected account. Each
+    // selected slot has a corresponding live ABI record; repeating a
+    // role does not require repeating that record. Delegation was checked.
+    unsafe { invoke_signed_unchecked(&instruction, records, signers_seeds) }
+}
+
+#[cfg(not(target_os = "solana"))]
+fn forward_indexed_emulate(
+    instruction: &InstructionView<'_, '_, '_, '_>,
+    accounts: &[AccountView<'_>],
+    roles: &[u8],
+    signers_seeds: &[Signer<'_, '_>],
+) -> Option<ProgramResult> {
+    // The host System emulator needs ordered references, not ABI infos.
+    // This projection is absent from SBF builds.
+    let count = roles.len() / 2;
+    if count > MAX_CPI_ACCOUNTS || roles.len() & 1 != 0 {
+        return Some(Err(ProgramError::InvalidArgument));
+    }
+    let mut refs = [const { MaybeUninit::<&AccountView<'_>>::uninit() }; MAX_CPI_ACCOUNTS];
+    for (role, slot) in roles.chunks_exact(2).zip(refs.iter_mut()) {
+        let Some(account) = accounts.get(usize::from(role[0])) else {
+            return Some(Err(ProgramError::NotEnoughAccountKeys));
+        };
+        slot.write(account);
+    }
+    // SAFETY: all count complete role pairs initialized a reference.
+    let refs =
+        unsafe { core::slice::from_raw_parts(refs.as_ptr().cast::<&AccountView<'_>>(), count) };
+    emulate_host_system(instruction, refs, signers_seeds)
+}
+
+/// A reusable ordered CPI topology with per-slot privilege requirements.
+///
+/// Binding checks only the static topology. It retains the caller's meta
+/// storage and two bytes per selected table slot (index, union of requested
+/// flags). Invoking checks each selected slot against its current privileges,
+/// borrow state and delegation policy, then rebuilds the native ABI records.
+/// Repeating an index preserves each ordered meta, including intentional
+/// writable aliases. Different indices are not merged by address.
+///
+/// This is not an authorization token. No previous invocation's live checks,
+/// account lengths, data pointers or signer authority are cached.
+pub struct PreparedIndexedCpi<'p, 'a> {
+    program_id: &'a Address,
+    accounts: &'a [AccountView<'a>],
+    metas: &'p [InstructionAccount<'a>],
+    unique: &'p [[u8; 2]],
+    #[cfg(not(target_os = "solana"))]
+    roles: &'p [u8],
+}
+
+impl<'p, 'a> PreparedIndexedCpi<'p, 'a> {
+    /// Bind borrowed (table index, privilege flags) pairs to caller storage.
+    ///
+    /// Scratch holds one meta per role and one two-byte entry per distinct
+    /// selected slot. The unique entries are ordered by first occurrence.
+    /// A failed bind may write scratch, but cannot produce a prepared plan.
+    /// Live admission happens only on invocation, not during binding.
+    #[inline]
+    pub fn new(
+        program_id: &'a Address,
+        accounts: &'a [AccountView<'a>],
+        roles: &'p [u8],
+        metas: &'p mut [MaybeUninit<InstructionAccount<'a>>],
+        unique: &'p mut [[u8; 2]],
+    ) -> Result<Self, ProgramError> {
+        let count = roles.len() / 2;
+        if roles.len() & 1 != 0 || count > MAX_CPI_ACCOUNTS {
+            return Err(ProgramError::InvalidArgument);
+        }
+        let metas = metas
+            .get_mut(..count)
+            .ok_or(ProgramError::InvalidArgument)?;
+        // Every slot index is a byte. At most 255 roles means a valid
+        // projection position is 0..254; 255 denotes an unseen slot.
+        let mut positions = [u8::MAX; 256];
+        let mut info_count = 0usize;
+        for (role, meta) in roles.chunks_exact(2).zip(metas.iter_mut()) {
+            let [index, flags] = role else {
+                return Err(ProgramError::InvalidArgument);
+            };
+            if *flags & !(FORWARD_WRITABLE | FORWARD_SIGNER) != 0 {
+                return Err(ProgramError::InvalidArgument);
+            }
+            let account = accounts
+                .get(usize::from(*index))
+                .ok_or(ProgramError::NotEnoughAccountKeys)?;
+            let position = &mut positions[usize::from(*index)];
+            if *position == u8::MAX {
+                let entry = unique
+                    .get_mut(info_count)
+                    .ok_or(ProgramError::InvalidArgument)?;
+                *entry = [*index, *flags];
+                *position = u8::try_from(info_count).map_err(|_| ProgramError::InvalidArgument)?;
+                info_count += 1;
+            } else {
+                let entry = unique
+                    .get_mut(usize::from(*position))
+                    .ok_or(ProgramError::InvalidArgument)?;
+                entry[1] |= *flags;
+            }
+            meta.write(InstructionAccount::new(
+                account.address(),
+                *flags & FORWARD_WRITABLE != 0,
+                *flags & FORWARD_SIGNER != 0,
+            ));
+        }
+        // SAFETY: every complete pair initialized its matching meta in
+        // the exact-length prefix. The shared borrow of scratch prevents
+        // edits to the projection throughout the lifetime of this plan.
+        let metas = unsafe {
+            core::slice::from_raw_parts(metas.as_ptr().cast::<InstructionAccount<'a>>(), count)
+        };
+        let unique = unique
+            .get(..info_count)
+            .ok_or(ProgramError::InvalidArgument)?;
+        Ok(Self {
+            program_id,
+            accounts,
+            metas,
+            unique,
+            #[cfg(not(target_os = "solana"))]
+            roles,
+        })
+    }
+
+    /// Number of ordered roles, including repeats.
+    #[inline(always)]
+    pub fn account_count(&self) -> usize {
+        self.metas.len()
+    }
+
+    /// Number of selected table slots.
+    #[inline(always)]
+    pub fn info_count(&self) -> usize {
+        self.unique.len()
+    }
+
+    /// The exact ordered instruction, for inspection or signing.
+    /// Constructing this view does not perform live validation.
+    #[inline(always)]
+    pub fn instruction<'data>(&self, data: &'data [u8]) -> InstructionView<'a, '_, 'a, 'data> {
+        InstructionView {
+            program_id: self.program_id,
+            accounts: self.metas,
+            data,
+        }
+    }
+
+    /// Invoke the same topology with new bytes and signer seeds.
+    ///
+    /// A union of requested privileges is sufficient for admission of each
+    /// selected slot: a writable role requires an exclusive borrow check,
+    /// which also satisfies a readonly role; a signer role requires signer
+    /// authority even if another occurrence does not. All original metas
+    /// retain their individual flags. When several checks would fail, the
+    /// first error can differ from an unprepared per-role check.
+    #[inline]
+    pub fn invoke_signed_in(
+        &self,
+        data: &[u8],
+        signers_seeds: &[Signer<'_, '_>],
+        records: &mut [MaybeUninit<CpiAccount<'a>>],
+    ) -> ProgramResult {
+        let records = records
+            .get_mut(..self.unique.len())
+            .ok_or(ProgramError::InvalidArgument)?;
+        let pda_signs = signer_authority_supplied(signers_seeds);
+        for ([index, flags], record) in self.unique.iter().copied().zip(records.iter_mut()) {
+            let account = self
+                .accounts
+                .get(usize::from(index))
+                .ok_or(ProgramError::NotEnoughAccountKeys)?;
+            let header = account.header_word();
+            let writable = flags & FORWARD_WRITABLE != 0;
+            if writable && header & HEADER_WRITABLE == 0 {
+                return Err(ProgramError::Immutable);
+            }
+            if flags & FORWARD_SIGNER != 0 && header & HEADER_SIGNER == 0 && !pda_signs {
+                return Err(ProgramError::MissingRequiredSignature);
+            }
+            forward_check_borrow(account, header, writable)?;
+            record.write(CpiAccount::from(account));
+        }
+        if crate::write_policy::lamport_gate_active() {
+            for &[index, flags] in self.unique {
+                if flags & FORWARD_WRITABLE != 0 {
+                    let account = self
+                        .accounts
+                        .get(usize::from(index))
+                        .ok_or(ProgramError::NotEnoughAccountKeys)?;
+                    crate::write_policy::check_lamport_delegation(account.address())?;
+                }
+            }
+        }
+        let instruction = self.instruction(data);
+        #[cfg(not(target_os = "solana"))]
+        if let Some(result) =
+            forward_indexed_emulate(&instruction, self.accounts, self.roles, signers_seeds)
+        {
+            return result;
+        }
+        // SAFETY: private construction bound every meta to its selected
+        // table slot, and the complete union of each slot's requested
+        // privileges, current borrows and delegation has been checked.
+        // The record loop initialized the entire exact-length slice.
+        let records = unsafe {
+            core::slice::from_raw_parts(records.as_ptr().cast::<CpiAccount<'a>>(), records.len())
+        };
+        // SAFETY: all records and metas refer to the same live account
+        // table, and there is no intervening user code before submission.
+        unsafe { invoke_signed_unchecked(&instruction, records, signers_seeds) }
+    }
 }
 
 /// Explicit alias for Hopper's validated CPI path.

@@ -27,7 +27,7 @@
 
 use core::mem::MaybeUninit;
 
-use crate::instruction::{InstructionAccount, InstructionView, Signer};
+use crate::instruction::{CpiAccount, InstructionAccount, InstructionView, Signer};
 use crate::{
     account::AccountView, address::Address, context::same_record, error::ProgramError,
     result::ProgramResult,
@@ -759,7 +759,7 @@ pub struct PreparedCpi<'p, 'a, const MAX_ACCTS: usize> {
     plan: &'p [u16],
 }
 
-impl<const MAX_ACCTS: usize> PreparedCpi<'_, '_, MAX_ACCTS> {
+impl<'a, const MAX_ACCTS: usize> PreparedCpi<'_, 'a, MAX_ACCTS> {
     /// Number of ordered metas.
     #[inline(always)]
     pub fn account_count(&self) -> usize {
@@ -778,15 +778,20 @@ impl<const MAX_ACCTS: usize> PreparedCpi<'_, '_, MAX_ACCTS> {
         self.invoke_signed(data, &[])
     }
 
-    /// Invoke with borrowed bytes and PDA signers. Live state is checked
-    /// anew, even if this plan was used earlier in the same instruction.
-    #[inline]
-    pub fn invoke_signed(&self, data: &[u8], signers: &[Signer<'_, '_>]) -> ProgramResult {
+    #[inline(always)]
+    fn check_live(&self, signers: &[Signer<'_, '_>]) -> ProgramResult {
         for &plan in self.plan {
             let info = self.views[(plan >> 2) as usize];
             check_live_meta(info, plan & 1 != 0, plan & 2 != 0, !signers.is_empty())?;
         }
-        check_delegation(self.metas)?;
+        check_delegation(self.metas)
+    }
+
+    /// Invoke with borrowed bytes and PDA signers. Live state is checked
+    /// anew, even if this plan was used earlier in the same instruction.
+    #[inline]
+    pub fn invoke_signed(&self, data: &[u8], signers: &[Signer<'_, '_>]) -> ProgramResult {
+        self.check_live(signers)?;
         let instruction = InstructionView {
             program_id: self.program_id,
             data,
@@ -798,6 +803,32 @@ impl<const MAX_ACCTS: usize> PreparedCpi<'_, '_, MAX_ACCTS> {
         // were checked just above.
         // Submission builds new ABI account records, including lengths.
         unsafe { crate::cpi::submit_deduped::<MAX_ACCTS>(&instruction, self.infos, signers) }
+    }
+
+    /// Invoke the prepared topology using caller-owned ABI scratch.
+    ///
+    /// Scratch must hold at least info_count() records. The records are
+    /// rebuilt from current account lengths and flags on each invocation,
+    /// not retained as a proof across calls.
+    #[inline]
+    pub fn invoke_signed_in(
+        &self,
+        data: &[u8],
+        signers: &[Signer<'_, '_>],
+        scratch: &mut [MaybeUninit<CpiAccount<'a>>],
+    ) -> ProgramResult {
+        if self.infos.len() > scratch.len() || self.infos.len() > crate::cpi::MAX_CPI_ACCOUNTS {
+            return Err(ProgramError::InvalidArgument);
+        }
+        self.check_live(signers)?;
+        let instruction = InstructionView {
+            program_id: self.program_id,
+            data,
+            accounts: self.metas,
+        };
+        // SAFETY: the prepared topology establishes correspondence and the
+        // live checks establish the privileges, borrows and delegation.
+        unsafe { crate::cpi::submit_deduped_in(&instruction, self.infos, signers, scratch) }
     }
 }
 
