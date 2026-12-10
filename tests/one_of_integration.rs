@@ -692,6 +692,11 @@ fn a_client_names_the_variant_when_it_decides_who_signs() {
     use hopper_sdk::builder::{AccountMeta, BuildError, InstructionBuilder};
 
     let manifest = program_manifest();
+    let go = hopper::hopper_schema::go_client::GoClientGen(manifest).to_string();
+    assert!(go.contains("ApproverAs string"));
+    if let Some(path) = std::env::var_os("HOPPER_GO_CHOICES_CLIENT") {
+        std::fs::write(path, go).unwrap();
+    }
     let row = |ix: &str, account: &str| {
         *manifest
             .instructions

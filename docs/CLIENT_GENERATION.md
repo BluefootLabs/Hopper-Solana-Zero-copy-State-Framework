@@ -501,8 +501,7 @@ is, and the key is written only where the spelling does not. A returned
 value is one scalar or it is bytes, so `resolved` here is always a scalar's
 name.
 
-Every client but Go's has a decoder for each instruction that returns
-something. Hand it the return data of a simulation, after checking that this
+Every client in the unreleased workspace has a decoder for each instruction that returns a value. Hand it the return data of a simulation, after checking that this
 program is the one that set it.
 
 | Client | Decoder | `u64` | `Address` | bytes |
@@ -512,11 +511,12 @@ program is the one that set it.
 | Rust | `decode_level_return(&data)` | `u64` | `Pubkey` | `[u8; N]` |
 | Kotlin | `decodeLevelReturn(data)` | `ULong` | `PublicKey` | `ByteArray` |
 | Python | `decode_level_return(data)` | `int` | `bytes` | `bytes` |
+| Go | `DecodeLevelReturn(data)` | `uint64` | `Pubkey` | `[N]byte` |
 | C | `hopper_decode_level_return(data, data_len, &out)` | `uint64_t` | `HopperPubkey` | `uint8_t[N]` |
 
 Each one takes the exact length and nothing else. A wrong length is a thrown
 error in TypeScript, `ClientError::ReturnDataLength` in Rust, an
-`IllegalArgumentException` in Kotlin, a `ValueError` in Python and
+`IllegalArgumentException` in Kotlin, a `ValueError` in Python, an error in Go, and
 `HOPPER_CLIENT_RETURN_LENGTH` in C. Rust has `<NAME>_RETURN_LEN` and C has
 `HOPPER_<NAME>_RETURN_LEN`, the size to give a buffer. The Rust variant and
 the C code exist only in the client of a program that returns something. A
@@ -563,7 +563,7 @@ const run = createPayInstruction(
 );
 ```
 
-The builder refuses a count the program would refuse, writes each group after the context's own accounts in the order the program takes them, and sets the signer and writable flags the group declares. A `[Title<'info>; 3]` field takes exactly three. A `Rest` or an `InTurn` field takes none to its bound. Remaining accounts that a handler declares after an array are still the `remainingAccounts` argument. The Kit builder does the same with addresses and signers, and the builders that derive addresses pass the groups through. The Rust, Kotlin, C and Python generators take the same groups in their own terms. Each section below says how. The Go generator does not write group accounts yet.
+The builder refuses a count the program would refuse, writes each group after the context's own accounts in the order the program takes them, and sets the signer and writable flags the group declares. A `[Title<'info>; 3]` field takes exactly three. A `Rest` or an `InTurn` field takes none to its bound. Remaining accounts that a handler declares after an array are still the `remainingAccounts` argument. The Kit builder does the same with addresses and signers, and the builders that derive addresses pass the groups through. The Rust, Kotlin, C, Python and Go generators expose the same group order and bounds.
 
 ### Accounts at a fixed address
 
@@ -603,7 +603,7 @@ An account that can be at more than one address gets none, and the caller still 
 
 A fixed account can be a seed. Give that context a `ledger` under `seeds = [b"ledger", token_program]` and the builder derives it from the token program's address. The caller passes neither. A recipe that names a fixed account reads the address the same way, so an associated token account under a fixed token program derives from the wallet and the mint.
 
-The Kit builder writes the same accounts with `address("..")`, and its resolved builder reads the address where a recipe names the account. The Kotlin, Python, C and Rust sections below say what each of those does. The Go generator still asks for every account.
+The Kit builder writes the same accounts with `address("..")`, and its resolved builder reads the address where a recipe names the account. The Kotlin, Python, C and Rust sections below say what each of those does. The explicit Go builder accepts each top-level key. Its resolved builder also fills fixed addresses when the instruction has a derivable account.
 
 On the token fixture in [`bench/token-init`](../bench/token-init/program/src/lib.rs), 19 accounts over 11 instructions are no longer asked for.
 
@@ -665,7 +665,7 @@ What each client does with an account the group fixes:
 | Python | `"address"` on the account's row of `ACCOUNT_GROUPS`, written when a group's mapping leaves the account out |
 | `hopper_sdk` builder | `group("hives", &[comb, keeper])`. All five work too, and a fixed one the program would refuse is `BuildError::GroupFixedAccountMismatch` |
 | `hopper manager invoke` | `--group hives=comb:<address>,keeper:<address>`. The printout marks the rest `(fixed)` |
-| Go | takes no account groups |
+| Go | writes a literal `Pubkey` for each fixed member omitted from the generated group keys |
 
 The program's own `ix` builders still take every account of a group. [`tests/group_fixed_addresses.rs`](../tests/group_fixed_addresses.rs) runs that group through the program and checks each client's text.
 
@@ -1553,6 +1553,12 @@ Go generation emits a single stdlib-only package with:
 - `Build<Instruction>Instruction` helpers with discriminator-prefixed data
 - event structs and decoders keyed by event tag
 
+In the unreleased workspace, a Go accounts struct has a slice of keys for each typed account group. For example, `SwapAndCountAccounts.Pair` takes two `SheetKeys`, followed on the wire by the optional `RemainingAccounts []AccountMeta` field. The builder checks each count and preserves the order and privileges of trailing accounts. For a grouped `OneOf` whose variants differ in signer status, set the companion field such as `SignoffAs` to the manifest variant name. Both the explicit and resolved builders use these rules.
+
+When a named `OneOf` account has variants with different signer requirements, set its `<Field>As` string to the manifest variant name. For example, `ApproverAs: "Harbormaster"` requests a signature while `ApproverAs: "Board"` passes the same slot without one. An empty selector on a named account preserves the manifest row's default signer flag. The program ID used to omit an optional account stays read-only and unsigned.
+
+A fixed-size return produces `Decode<Instruction>Return` and `<Instruction>ReturnLen`. Check the return's program ID before decoding. The decoder requires the exact wire length, reads supported scalars and addresses through their resolved types, and returns fixed byte arrays for opaque values and 128-bit integers.
+
 For instructions with a derivable account, the unreleased Go builder
 `BuildResolved<Instruction>Instruction`
 uses the same typed arguments to derive required accounts and encode the
@@ -1568,6 +1574,16 @@ Use `Find<Instruction><Account>Address` for one address and its bump.
 slots filled in. For an optional slot, pass its key or the executing program
 ID to omit it. An omitted slot carries no signer or writable privilege.
 `Build<Instruction>Instruction` accepts a fully specified account list.
+
+The unreleased Go client can return all required PDA bumps while resolving the accounts. When an instruction takes a bump argument, use the returned field and pass the resolved accounts to the explicit builder. Each required address is derived once.
+
+```go
+accounts, bumps, err := ResolveInitializeAccountsWithBumps(programID, InitializeAccounts{Authority: authority}, InitializeArgs{})
+if err != nil {
+    return Instruction{}, err
+}
+return BuildInitializeInstruction(programID, accounts, InitializeArgs{Bump: bumps.Counter})
+```
 
 The generated package deliberately avoids choosing a Go Solana SDK. Callers can
 adapt the emitted `Instruction` into their RPC or transaction-building library.

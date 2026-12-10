@@ -11,6 +11,7 @@ use alloc::{format, string::String};
 use core::fmt;
 
 mod addresses;
+mod groups;
 
 use crate::roll::{self, Owner, Roll};
 use crate::{
@@ -218,7 +219,7 @@ fn write_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest, names: &Rol
     writeln!(f, "\t\treturn out, ErrBufferTooSmall")?;
     writeln!(f, "\t}}")?;
     for field in layout.fields.iter() {
-        write_field_decode(f, field, "out.")?;
+        write_field_decode_at(f, field, field.offset as usize)?;
     }
     writeln!(f, "\treturn out, nil")?;
     writeln!(f, "}}")?;
@@ -318,10 +319,17 @@ fn write_instruction(
         writeln!(f)?;
     }
 
+    let tail = groups::AccountTail::new(ix);
+    tail.write_types(f, prog, ix, names)?;
     writeln!(f, "type {accounts} struct {{")?;
     for account in ix.accounts.iter() {
-        writeln!(f, "\t{} Pubkey", pascal_case(account.name))?;
+        let field = pascal_case(account.name);
+        writeln!(f, "\t{field} Pubkey")?;
+        if !crate::clientgen::account_asked_variants(prog, ix, account).is_empty() {
+            writeln!(f, "\t{field}As string")?;
+        }
     }
+    tail.write_fields(f, prog, ix, names)?;
     writeln!(f, "}}")?;
     writeln!(f)?;
 
@@ -331,6 +339,7 @@ fn write_instruction(
         write!(f, ", args {args}")?;
     }
     writeln!(f, ") (Instruction, error) {{")?;
+    tail.write_count_checks(f, ix)?;
     if ix.args.iter().any(|arg| arg.encoding != ArgEncoding::Fixed) {
         write_dynamic_data(f, ix)?;
     } else {
@@ -358,6 +367,18 @@ fn write_instruction(
             writeln!(f)?;
         }
     }
+    for account in ix.accounts {
+        let variants = crate::clientgen::account_asked_variants(prog, ix, account);
+        if !variants.is_empty() {
+            write_variant_signer(
+                f,
+                "accounts",
+                &pascal_case(account.name),
+                variants,
+                Some(account.signer),
+            )?;
+        }
+    }
     writeln!(f, "\tmetas := []AccountMeta{{")?;
     for (idx, account) in ix.accounts.iter().enumerate() {
         let field = pascal_case(account.name);
@@ -368,10 +389,16 @@ fn write_instruction(
                 format!("{enabled}")
             }
         };
+        let signer = if crate::clientgen::account_asked_variants(prog, ix, account).is_empty() {
+            flag(account.signer)
+        } else if crate::clientgen::account_is_optional(prog, ix, account) {
+            format!("accounts.{field} != programID && signs{field}")
+        } else {
+            format!("signs{field}")
+        };
         writeln!(
             f,
-            "\t\t{{Pubkey: accounts.{field}, IsSigner: {}, IsWritable: {}, Layout: \"{}\"}},",
-            flag(account.signer),
+            "\t\t{{Pubkey: accounts.{field}, IsSigner: {signer}, IsWritable: {}, Layout: \"{}\"}},",
             // An account a complete write set clears goes read-only, as
             // it does in every client.
             flag(ix.effective_writable(idx, account.writable)),
@@ -379,13 +406,57 @@ fn write_instruction(
         )?;
     }
     writeln!(f, "\t}}")?;
+    tail.write_metas(f)?;
     writeln!(
         f,
         "\treturn Instruction{{ProgramID: programID, Accounts: metas, Data: data}}, nil"
     )?;
     writeln!(f, "}}")?;
     writeln!(f)?;
+    if let Some(returned) = ix.returns {
+        let size = returned.size;
+        let len = n("", "ReturnLen");
+        let decode = n("Decode", "Return");
+        let wire = crate::clientgen::returned_read_type(&returned);
+        let ty = go_wire_type(wire, size);
+        writeln!(f, "const {len} = {size}")?;
+        writeln!(
+            f,
+            "// {decode} reads return data after the caller has verified the producing program."
+        )?;
+        writeln!(f, "func {decode}(data []byte) ({ty}, error) {{")?;
+        writeln!(f, "\tvar value {ty}")?;
+        writeln!(f, "\tif len(data) != {len} {{ return value, fmt.Errorf(\"return data length: expected %d, got %d\", {len}, len(data)) }}")?;
+        write_value_decode(f, wire, size, "value", 0)?;
+        writeln!(f, "\treturn value, nil\n}}\n")?;
+    }
     Ok(())
+}
+
+fn write_variant_signer(
+    f: &mut fmt::Formatter<'_>,
+    receiver: &str,
+    field: &str,
+    variants: &[crate::ChoiceVariant],
+    default_signer: Option<bool>,
+) -> fmt::Result {
+    let indent = if receiver == "group" { "\t\t" } else { "\t" };
+    writeln!(
+        f,
+        "{indent}var signs{field} bool\n{indent}switch {receiver}.{field}As {{"
+    )?;
+    // Existing top-level builders accepted just a key and used the row's signer flag.
+    if let Some(signer) = default_signer {
+        writeln!(f, "{indent}case \"\": signs{field} = {signer}")?;
+    }
+    for variant in variants {
+        writeln!(
+            f,
+            "{indent}case {:?}: signs{field} = {}",
+            variant.name, variant.signer
+        )?;
+    }
+    writeln!(f, "{indent}default: return Instruction{{}}, fmt.Errorf(\"unknown {field} variant %q\", {receiver}.{field}As)\n{indent}}}")
 }
 
 fn write_event(f: &mut fmt::Formatter<'_>, event: &EventDescriptor, names: &Roll) -> fmt::Result {
@@ -419,7 +490,7 @@ fn write_event(f: &mut fmt::Formatter<'_>, event: &EventDescriptor, names: &Roll
     writeln!(f, "\t\treturn out, ErrTagMismatch")?;
     writeln!(f, "\t}}")?;
     for field in event.fields.iter() {
-        write_event_field_decode(f, field, "out.")?;
+        write_field_decode_at(f, field, field.offset as usize + 1)?;
     }
     writeln!(f, "\treturn out, nil")?;
     writeln!(f, "}}")?;
@@ -427,80 +498,56 @@ fn write_event(f: &mut fmt::Formatter<'_>, event: &EventDescriptor, names: &Roll
     Ok(())
 }
 
-fn write_field_decode(
-    f: &mut fmt::Formatter<'_>,
-    field: &FieldDescriptor,
-    target_prefix: &str,
-) -> fmt::Result {
-    write_field_decode_at(f, field, target_prefix, field.offset as usize)
-}
-
-fn write_event_field_decode(
-    f: &mut fmt::Formatter<'_>,
-    field: &FieldDescriptor,
-    target_prefix: &str,
-) -> fmt::Result {
-    write_field_decode_at(f, field, target_prefix, field.offset as usize + 1)
-}
-
 fn write_field_decode_at(
     f: &mut fmt::Formatter<'_>,
     field: &FieldDescriptor,
-    target_prefix: &str,
     offset: usize,
 ) -> fmt::Result {
-    let name = pascal_case(field.name);
-    let end = offset + field.size as usize;
-    match crate::clientgen::canonical_wire_type(field.value_type()) {
-        "u8" => writeln!(f, "\t{}{} = data[{}]", target_prefix, name, offset),
-        "i8" => writeln!(f, "\t{}{} = int8(data[{}])", target_prefix, name, offset),
+    let target = format!("out.{}", pascal_case(field.name));
+    write_value_decode(f, field.value_type(), field.size, &target, offset)
+}
+
+fn write_value_decode(
+    f: &mut fmt::Formatter<'_>,
+    wire: &str,
+    size: u16,
+    target: &str,
+    offset: usize,
+) -> fmt::Result {
+    let end = offset + usize::from(size);
+    match crate::clientgen::canonical_wire_type(wire) {
+        "u8" => writeln!(f, "\t{target} = data[{offset}]"),
+        "i8" => writeln!(f, "\t{target} = int8(data[{offset}])"),
         "u16" => writeln!(
             f,
-            "\t{}{} = binary.LittleEndian.Uint16(data[{}:{}])",
-            target_prefix, name, offset, end
+            "\t{target} = binary.LittleEndian.Uint16(data[{offset}:{end}])"
         ),
         "i16" => writeln!(
             f,
-            "\t{}{} = int16(binary.LittleEndian.Uint16(data[{}:{}]))",
-            target_prefix, name, offset, end
+            "\t{target} = int16(binary.LittleEndian.Uint16(data[{offset}:{end}]))"
         ),
         "u32" => writeln!(
             f,
-            "\t{}{} = binary.LittleEndian.Uint32(data[{}:{}])",
-            target_prefix, name, offset, end
+            "\t{target} = binary.LittleEndian.Uint32(data[{offset}:{end}])"
         ),
         "i32" => writeln!(
             f,
-            "\t{}{} = int32(binary.LittleEndian.Uint32(data[{}:{}]))",
-            target_prefix, name, offset, end
+            "\t{target} = int32(binary.LittleEndian.Uint32(data[{offset}:{end}]))"
         ),
         "u64" => writeln!(
             f,
-            "\t{}{} = binary.LittleEndian.Uint64(data[{}:{}])",
-            target_prefix, name, offset, end
+            "\t{target} = binary.LittleEndian.Uint64(data[{offset}:{end}])"
         ),
         "i64" => writeln!(
             f,
-            "\t{}{} = int64(binary.LittleEndian.Uint64(data[{}:{}]))",
-            target_prefix, name, offset, end
+            "\t{target} = int64(binary.LittleEndian.Uint64(data[{offset}:{end}]))"
         ),
-        "bool" => writeln!(f, "\t{}{} = data[{}] != 0", target_prefix, name, offset),
-        "Pubkey" => writeln!(
-            f,
-            "\tcopy({}{}[:], data[{}:{}])",
-            target_prefix, name, offset, end
-        ),
-        _ => writeln!(
-            f,
-            "\tcopy({}{}[:], data[{}:{}])",
-            target_prefix, name, offset, end
-        ),
+        "bool" => writeln!(f, "\t{target} = data[{offset}] != 0"),
+        _ => writeln!(f, "\tcopy({target}[:], data[{offset}:{end}])"),
     }
 }
 
-/// Write one fixed-size value into `base`, which is the data slice of an
-/// instruction of fixed length and the slice at the running cursor of one
-/// that carries a string or a vector.
+/// Write one fixed-size value at the encoder's current offset.
 fn write_arg_encode(
     f: &mut fmt::Formatter<'_>,
     canonical: &str,
@@ -724,7 +771,11 @@ fn vec_element_go_type(arg: &crate::ArgDescriptor, element_size: u16) -> String 
 }
 
 fn go_type(field: &FieldDescriptor) -> String {
-    match crate::clientgen::canonical_wire_type(field.value_type()) {
+    go_wire_type(field.value_type(), field.size)
+}
+
+fn go_wire_type(wire: &str, size: u16) -> String {
+    match crate::clientgen::canonical_wire_type(wire) {
         "u8" => "byte".into(),
         "i8" => "int8".into(),
         "u16" => "uint16".into(),
@@ -735,7 +786,7 @@ fn go_type(field: &FieldDescriptor) -> String {
         "i64" => "int64".into(),
         "bool" => "bool".into(),
         "Pubkey" => "Pubkey".into(),
-        _ => format!("[{}]byte", field.size),
+        _ => format!("[{size}]byte"),
     }
 }
 
@@ -1327,10 +1378,13 @@ mod tests {
             out.contains("return findProgramAddress(accounts.Cellar,"),
             "{out}"
         );
-        let resolved = out.split("func ResolvePressAccounts(").nth(1).unwrap();
+        let resolved = out
+            .split("func ResolvePressAccountsWithBumps(")
+            .nth(1)
+            .unwrap();
         assert!(
-            resolved.find("accounts.Basket, _, err").unwrap()
-                < resolved.find("accounts.Tally, _, err").unwrap()
+            resolved.find("accounts.Basket, bumps.Basket, err").unwrap()
+                < resolved.find("accounts.Tally, bumps.Tally, err").unwrap()
         );
         let tokens = crate::Base58Address(PRESS_TOKENS);
         let token_accounts = crate::Base58Address(PRESS_TOKEN_ACCOUNTS);
