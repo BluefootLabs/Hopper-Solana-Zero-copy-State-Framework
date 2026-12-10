@@ -200,12 +200,48 @@ pub fn inspect(_ctx: Ctx<Read>, args: bridge::inputs::Inspect<'_>) -> Result<u64
 
 Here `invalid_arguments` maps a parsing failure to the original program's
 error. The generated parser checks lengths, UTF-8, option tags, booleans and
-fieldless enum tags, including inside borrowed structs and vectors. It accepts
-trailing instruction bytes as Anchor does. Supported shapes include integers,
-keys, strings, bytes, arrays and fixed-size Borsh structs composed of supported
-fields, vectors of supported fixed-size elements, and options. A selected shape
-that needs a custom parser produces a compile error naming the instruction and
-argument. The weighbridge uses a custom parser for its enum with payloads.
+enum tags, including inside borrowed structs and vectors. It accepts trailing
+instruction bytes as Anchor does.
+
+No argument needs a parser written by hand. A fixed-size struct is read in
+place. A type of varying length becomes a borrowed view in `bridge::views`.
+A struct that holds a string is a struct of `&str` and integers. An enum
+whose variants carry values is a Rust enum. A vector of either is a
+`BorshSeq`: checked once when the arguments are read, then walked with no
+copy and no allocation. `decode { * }` selects every instruction in the IDL.
+
+```rust,ignore
+hopper::declare_program!(bridge, "idl/weighbridge.json", decode { * });
+
+#[instruction(parse_tail = bridge::inputs::Admit::parse, decode_error = invalid_arguments)]
+pub fn admit(_ctx: Ctx<Read>, args: bridge::inputs::Admit<'_>) -> Result<u64, ProgramError> {
+    let toll = args.stop.toll.unwrap_or(args.fee);
+    Ok(match args.class {
+        bridge::views::Class::Car => toll,
+        bridge::views::Class::Truck { axles } => toll + u64::from(axles),
+        bridge::views::Class::Convoy(count, lead) => toll * u64::from(count) + lead.len() as u64,
+    })
+}
+```
+
+The same views read stored Borsh. `BorshReader::new(bytes).view::<bridge::views::Ledger>()`
+checks a whole ledger and borrows its strings and vectors from the account.
+Lend a large view to a closure and keep it off the return path: returning
+the weighbridge's ledger view copied thirty words and cost `peek` 119 CU.
+
+A float is an `f32` or an `f64`, and a NaN is refused as Borsh refuses it.
+A `u256` is its 32 little-endian bytes.
+
+Three shapes are refused by name at compile time: a generic type, a type
+that holds itself with no vector between, and a vector of values that take
+no bytes. Under `decode { * }` an instruction with such an argument keeps
+its bytes as `undecoded: &[u8]`, so the rest of the program still builds.
+
+The decoders are held to the Borsh crate. A test encodes three calls with
+Borsh's own derive, cuts each at every length and sets every byte to every
+value. Of 107,776 inputs, Borsh and the generated decoder accept 70,305 to
+the same bytes and refuse the other 37,471.
+[Test](../tests/declare_program_views.rs)
 [Complete example](../bench/anchor-idl/replacement/src/lib.rs)
 
 The weighbridge also uses `#[program(split_account_scan = true, ...)]`.

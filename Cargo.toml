@@ -235,6 +235,9 @@ hopper-runtime = { workspace = true, features = ["thread-local-registry"] }
 hopper-sdk = { workspace = true }
 serde_json = "1"
 trybuild = "1"
+# Borsh itself: the argument decoders generated from an Anchor IDL must
+# accept and refuse exactly what it does.
+borsh = { version = "1", features = ["derive"] }
 
 [features]
 # `simd-0321` selects the r2 instruction-data pointer for the eager

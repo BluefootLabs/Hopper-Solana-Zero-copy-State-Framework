@@ -300,7 +300,7 @@ Implemented now:
 
 - `ExternalZeroCopy::View<'a>`.
 - `ExternalOverlay`, and the account types `declare_program!` generates from an Anchor IDL.
-- `BorshReader`, for Borsh bytes read in place.
+- `BorshReader`, for Borsh bytes read in place, with `BorshView` and `BorshSeq` for whole values and vectors of them.
 - `ExternalAccount::view()` and `with_view()`.
 - `ExternalResolve`.
 - Checked external lenses.

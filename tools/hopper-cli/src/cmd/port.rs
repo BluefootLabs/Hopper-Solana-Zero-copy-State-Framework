@@ -8,6 +8,11 @@ use std::path::Path;
 
 const USAGE: &str = "hopper port --idl <anchor.json> --out <new-directory> [--crate <anchor-directory>] [--local-hopper <directory>]";
 
+/// The return types a handler publishes as return data by declaring them.
+const RETURNED: [&str; 9] = [
+    "u16", "u32", "u64", "u128", "i16", "i32", "i64", "i128", "bool",
+];
+
 fn identifier(value: &Value) -> Result<String, String> {
     let name = value["name"]
         .as_str()
@@ -26,6 +31,113 @@ fn identifier(value: &Value) -> Result<String, String> {
     syn::parse_str::<syn::Ident>(&snake)
         .map_err(|_| format!("unsupported Rust identifier {name:?}"))?;
     Ok(snake)
+}
+
+/// The importer's type name for an instruction or its accounts.
+fn pascal(snake: &str) -> String {
+    snake
+        .split('_')
+        .filter(|s| !s.is_empty())
+        .map(|s| s[..1].to_uppercase() + &s[1..])
+        .collect()
+}
+
+/// The `docs` of an IDL entry, each as one line that can follow `///`.
+/// The IDL is somebody else's file: a line break in it must not end the
+/// comment it is written into.
+fn docs(entry: &Value, indent: &str, out: &mut String) {
+    for line in entry
+        .get("docs")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+    {
+        let line: String = line.chars().filter(|c| !c.is_control()).collect();
+        writeln!(out, "{indent}/// {}", line.trim()).unwrap();
+    }
+}
+
+/// One seed of a derived address, in words.
+fn seed_note(seed: &Value) -> String {
+    let path = seed
+        .get("path")
+        .and_then(Value::as_str)
+        .filter(|path| {
+            !path.is_empty()
+                && path
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'.')
+        })
+        .unwrap_or("?");
+    match seed.get("kind").and_then(Value::as_str) {
+        Some("const") => {
+            let bytes: Option<Vec<u8>> =
+                seed.get("value").and_then(Value::as_array).and_then(|v| {
+                    v.iter()
+                        .map(|b| b.as_u64().and_then(|b| u8::try_from(b).ok()))
+                        .collect()
+                });
+            match bytes {
+                Some(bytes)
+                    if !bytes.is_empty()
+                        && bytes
+                            .iter()
+                            .all(|b| b.is_ascii_alphanumeric() || b"_-. ".contains(b)) =>
+                {
+                    format!("b\"{}\"", String::from_utf8_lossy(&bytes))
+                }
+                Some(bytes) => format!("{bytes:?}"),
+                None => "a constant".into(),
+            }
+        }
+        Some("account") => format!("the account {path}"),
+        Some("arg") => format!("the argument {path}"),
+        _ => "a seed this does not read".into(),
+    }
+}
+
+/// What the IDL says about one account beyond its flags. The stub does not
+/// check any of it, so each line is a comment for the port's author.
+fn account_notes(account: &Value, out: &mut String) {
+    if let Some(address) = account
+        .get("address")
+        .and_then(Value::as_str)
+        .filter(|a| !a.is_empty() && a.bytes().all(|b| b.is_ascii_alphanumeric()))
+    {
+        writeln!(out, "    // The original fixes this address: {address}").unwrap();
+    }
+    if let Some(seeds) = account.pointer("/pda/seeds").and_then(Value::as_array) {
+        let seeds: Vec<String> = seeds.iter().map(seed_note).collect();
+        let program = account
+            .pointer("/pda/program")
+            .map(|program| format!(", under the program given by {}", seed_note(program)))
+            .unwrap_or_default();
+        writeln!(
+            out,
+            "    // The original derives this address from the seeds [{}]{program}.",
+            seeds.join(", ")
+        )
+        .unwrap();
+    }
+    let relations: Vec<&str> = account
+        .get("relations")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|name| {
+            !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        })
+        .collect();
+    if !relations.is_empty() {
+        writeln!(
+            out,
+            "    // The original checks that these accounts name this one: {}.",
+            relations.join(", ")
+        )
+        .unwrap();
+    }
 }
 
 fn account_fields(
@@ -63,6 +175,8 @@ fn account_fields(
         } else {
             "UncheckedAccount<'info>"
         };
+        docs(account, "    ", fields);
+        account_notes(account, fields);
         if flag("writable", "isMut")? {
             fields.push_str("    #[account(mut)]\n");
         }
@@ -130,8 +244,24 @@ fn generate(args: &[String]) -> Result<usize, String> {
         .get("--crate")
         .map(|path| source_handlers(path))
         .transpose()?;
-    let mut source = String::from("#![cfg_attr(target_os = \"solana\", no_std)]\n\nuse hopper::prelude::*;\nhopper::nostd_runtime!();\nhopper::declare_program!(original, \"idl/original.json\");\n\n");
+    let takes_arguments = |ix: &Value| ix["args"].as_array().is_some_and(|args| !args.is_empty());
+    // `decode { * }` generates a checked, borrowed decoder for the
+    // arguments of every instruction, so each stub takes them typed.
+    let decoded = instructions.iter().any(takes_arguments);
+    let mut source = String::from(
+        "#![cfg_attr(target_os = \"solana\", no_std)]\n\nuse hopper::prelude::*;\nhopper::nostd_runtime!();\n",
+    );
+    source.push_str(if decoded {
+        "hopper::declare_program!(original, \"idl/original.json\", decode { * });\n\n"
+    } else {
+        "hopper::declare_program!(original, \"idl/original.json\");\n\n"
+    });
     let mut handlers = String::from("#[program(discriminators = \"idl/original.json\", require_all_instructions, unknown_discriminator_error = 101)]\nmod replacement {\n    use super::*;\n");
+    if decoded {
+        handlers.push_str(
+            "\n    // Anchor answers arguments it cannot read with error 102.\n    fn invalid_arguments(_: ProgramError) -> ProgramError {\n        ProgramError::Custom(102)\n    }\n",
+        );
+    }
     let mut names = BTreeSet::new();
     let mut context_names = BTreeSet::new();
     for ix in instructions {
@@ -153,15 +283,10 @@ fn generate(args: &[String]) -> Result<usize, String> {
             &mut BTreeSet::new(),
             &mut fields,
         )?;
+        let ty = pascal(&name);
         let mut context = "&mut Context<'_>".to_owned();
         if !fields.is_empty() {
-            let ty = format!(
-                "{}Accounts",
-                name.split('_')
-                    .filter(|s| !s.is_empty())
-                    .map(|s| s[..1].to_uppercase() + &s[1..])
-                    .collect::<String>()
-            );
+            let ty = format!("{ty}Accounts");
             if !context_names.insert(ty.clone()) {
                 return Err(format!("duplicate generated context {ty}"));
             }
@@ -172,7 +297,31 @@ fn generate(args: &[String]) -> Result<usize, String> {
             .unwrap();
             context = format!("Ctx<{ty}>");
         }
-        writeln!(handlers, "\n    #[instruction]\n    pub fn {name}(_ctx: {context}) -> ProgramResult {{\n        Err(ProgramError::InvalidInstructionData)\n    }}").unwrap();
+        handlers.push('\n');
+        docs(ix, "    ", &mut handlers);
+        let mut parameters = format!("_ctx: {context}");
+        if takes_arguments(ix) {
+            writeln!(handlers, "    #[instruction(parse_tail = original::inputs::{ty}::parse, decode_error = invalid_arguments)]").unwrap();
+            write!(parameters, ", _args: original::inputs::{ty}").unwrap();
+        } else {
+            handlers.push_str("    #[instruction]\n");
+        }
+        let output = match ix.get("returns") {
+            None | Some(Value::Null) => "ProgramResult".to_owned(),
+            Some(Value::String(ty)) if RETURNED.contains(&ty.as_str()) => {
+                format!("Result<{ty}, ProgramError>")
+            }
+            Some(other) => {
+                // JSON text has no line break in it.
+                writeln!(
+                    handlers,
+                    "    // The original publishes return data of the IDL type {other}."
+                )
+                .unwrap();
+                "ProgramResult".to_owned()
+            }
+        };
+        writeln!(handlers, "    pub fn {name}({parameters}) -> {output} {{\n        Err(ProgramError::InvalidInstructionData)\n    }}").unwrap();
     }
     source.push_str(&handlers);
     source.push_str("}\n");
@@ -235,7 +384,7 @@ pub fn cmd_port(args: &[String]) {
         return;
     }
     match generate(args) {
-        Ok(n) => println!("Created {n} handler stubs. Implement the original constraints, argument and return encodings, business rules and errors before upgrading."),
+        Ok(n) => println!("Created {n} handler stubs. Each takes the original accounts and typed arguments and refuses the call. Implement the original constraints, return encodings, business rules and errors before upgrading."),
         Err(e) => { eprintln!("{e}"); std::process::exit(1); }
     }
 }
@@ -245,33 +394,39 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    #[test]
-    fn port_keeps_the_original_interface_and_refuses_to_overwrite() {
+    fn ported(doc: &Value) -> (String, crate::sdk_dir::Staging, Vec<String>) {
         let root = crate::sdk_dir::Staging::new(&std::env::temp_dir(), Path::new("")).unwrap();
         let idl = root.path().join("bridge.json");
         let output = root.path().join("replacement");
-        let doc = json!({"metadata":{"spec":"0.1.0"}, "instructions":[{
-            "name":"settleFee","discriminator":[23, 91],"accounts":[
-                {"name":"book","accounts":[{"name":"payer","writable":true,"signer":true}]},
-                {"name":"tip","optional":true}],"args":[]
-        }],"errors":[{"name":"FeeTooHigh","code":6084}]});
-        let json = serde_json::to_string_pretty(&doc).unwrap();
-        fs::write(&idl, &json).unwrap();
+        fs::write(&idl, serde_json::to_string_pretty(doc).unwrap()).unwrap();
         let args = vec![
             "--idl".into(),
             idl.display().to_string(),
             "--out".into(),
             output.display().to_string(),
         ];
-        assert_eq!(generate(&args).unwrap(), 1);
-        assert_eq!(
-            fs::read_to_string(output.join("idl/original.json")).unwrap(),
-            json
-        );
+        generate(&args).unwrap();
         let code = fs::read_to_string(output.join("src/lib.rs")).unwrap();
         syn::parse_file(&code).unwrap();
+        (code, root, args)
+    }
+
+    #[test]
+    fn port_keeps_the_original_interface_and_refuses_to_overwrite() {
+        let doc = json!({"metadata":{"spec":"0.1.0"}, "instructions":[{
+            "name":"settleFee","discriminator":[23, 91],"accounts":[
+                {"name":"book","accounts":[{"name":"payer","writable":true,"signer":true}]},
+                {"name":"tip","optional":true}],"args":[]
+        }],"errors":[{"name":"FeeTooHigh","code":6084}]});
+        let (code, root, args) = ported(&doc);
+        let output = root.path().join("replacement");
+        assert_eq!(
+            fs::read_to_string(output.join("idl/original.json")).unwrap(),
+            serde_json::to_string_pretty(&doc).unwrap()
+        );
         for item in [
-            "pub fn settle_fee",
+            "hopper::declare_program!(original, \"idl/original.json\");",
+            "    #[instruction]\n    pub fn settle_fee(_ctx: Ctx<SettleFeeAccounts>) -> ProgramResult {",
             "#[account(mut)]\n    pub book_payer: Signer",
             "pub tip: Option<UncheckedAccount",
             "FEE_TOO_HIGH: u32 = 6084",
@@ -279,7 +434,41 @@ mod tests {
         ] {
             assert!(code.contains(item), "{item}");
         }
+        // No instruction takes arguments, so nothing is decoded.
+        assert!(!code.contains("invalid_arguments"));
         assert!(generate(&args).unwrap_err().contains("already exists"));
         assert_eq!(fs::read_to_string(output.join("src/lib.rs")).unwrap(), code);
+    }
+
+    #[test]
+    fn a_stub_takes_the_arguments_and_names_what_the_idl_says_of_each_account() {
+        let doc = json!({"instructions":[
+            {"name":"openVault","docs":["Open a vault.\nmod injected {}"],"discriminator":[1],
+             "accounts":[
+                {"name":"vault","writable":true,"docs":["Where the funds rest."],"pda":{"seeds":[
+                    {"kind":"const","value":[118,97,117,108,116]},
+                    {"kind":"account","path":"owner"},
+                    {"kind":"arg","path":"id"},
+                    {"kind":"const","value":[0,255]}]}},
+                {"name":"owner","signer":true,"relations":["vault"]},
+                {"name":"systemProgram","address":"11111111111111111111111111111111"}],
+             "args":[{"name":"id","type":"u64"}],"returns":"u64"},
+            {"name":"label","discriminator":[2],"accounts":[],
+             "args":[{"name":"text","type":"string"}],"returns":"string"},
+            {"name":"ping","discriminator":[3],"accounts":[],"args":[]}]});
+        let (code, _root, _) = ported(&doc);
+        for item in [
+            "hopper::declare_program!(original, \"idl/original.json\", decode { * });",
+            "    fn invalid_arguments(_: ProgramError) -> ProgramError {\n        ProgramError::Custom(102)\n    }",
+            // A line break in the IDL's text stays inside the comment.
+            "    /// Open a vault.mod injected {}\n    #[instruction(parse_tail = original::inputs::OpenVault::parse, decode_error = invalid_arguments)]\n    pub fn open_vault(_ctx: Ctx<OpenVaultAccounts>, _args: original::inputs::OpenVault) -> Result<u64, ProgramError> {",
+            "    /// Where the funds rest.\n    // The original derives this address from the seeds [b\"vault\", the account owner, the argument id, [0, 255]].\n    #[account(mut)]\n    pub vault: UncheckedAccount<'info>,",
+            "    // The original checks that these accounts name this one: vault.\n    pub owner: Signer<'info>,",
+            "    // The original fixes this address: 11111111111111111111111111111111\n    pub system_program: UncheckedAccount<'info>,",
+            "    // The original publishes return data of the IDL type \"string\".\n    pub fn label(_ctx: &mut Context<'_>, _args: original::inputs::Label) -> ProgramResult {",
+            "    #[instruction]\n    pub fn ping(_ctx: &mut Context<'_>) -> ProgramResult {",
+        ] {
+            assert!(code.contains(item), "{item}\n{code}");
+        }
     }
 }

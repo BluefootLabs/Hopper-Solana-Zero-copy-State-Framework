@@ -1992,7 +1992,10 @@ starts where the ones before it end, and is a method that walks there:
   structs that hold strings: the field is `Encoded`, the bytes of that one
   value. `hopper::interface::BorshReader` reads them in place: `u32()`,
   `str()`, `option()`, `pods::<T>()` and the rest, each moving past what
-  it read.
+  it read. `view::<T>()` reads a whole value of any `BorshView` type and
+  `seq::<T>()` a vector of them as a `BorshSeq`, checked once and walked
+  with no copy. The types in `bridge::views`, generated for decoded
+  arguments, are `BorshView` types.
 - A type whose end the macro cannot find stops the list: a generic type, a
   map. The fields before it are generated, the ones after it are not, and
   `as_bytes()` always has the whole account.

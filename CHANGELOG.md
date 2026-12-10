@@ -9,6 +9,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 - Reduce the one-account macro hello to 112 CU and 816 bytes while keeping empty data and unknown selectors on the original refusal path.
 - Port all thirteen weighbridge instructions and add `hopper port` to scaffold an Anchor replacement from its IDL and check handler names against its source.
+- The original Anchor clients now cover all thirteen weighbridge
+  instructions. A second Rust and TypeScript pair builds the ledger and
+  dial calls, sixteen rows that match byte for byte, and both compiled
+  programs write the same accounts and return the same bytes for each.
+- An Anchor port needs no argument parser written by hand.
+  `declare_program!(bridge, "idl.json", decode { * })` decodes every
+  instruction in the IDL. An argument of varying length becomes a borrowed
+  view in `bridge::views`: a struct that holds a string, an enum whose
+  variants carry values, a vector of either. Under it the runtime gains
+  `BorshView`, `BorshSeq`, `BorshArray` and `BorshReader::view`, `seq`,
+  `run`, `f32` and `f64`: one
+  checked pass, no copy, no allocation. On the weighbridge port the views
+  beat the parsers they replaced on every row, for 2,488 more bytes:
+  `record` of a 532-byte ledger went from 2,621 to 2,012 CU, where Anchor
+  takes 9,063. Floats are read with Borsh's refusal of a NaN, and a test
+  holds the decoders to the Borsh crate over 107,776 changed inputs.
+  `hopper port` now writes each stub with its typed arguments, return
+  type, IDL docs and account notes.
+  [Measurements](bench/anchor-idl/README.md#generated-views-against-parsers-written-by-hand)
 - A key that signs no transaction can authorize one exact instruction.
   `crypto::intent` fixes the signed message (deployment, programs,
   authority, suite, key epoch, nonce, slot window, each account role in
