@@ -179,6 +179,7 @@ fn main() {
         "fetch" => cmd_fetch(&args[2..]),
 
         // Lifecycle
+        "port" => cmd::port::cmd_port(&args[2..]),
         "init" => cmd::lifecycle::cmd_init(&args[2..]),
         "add" => cmd::add::cmd_add(&args[2..]),
         "build" => cmd::lifecycle::cmd_build(&args[2..]),
@@ -2642,6 +2643,7 @@ fn print_usage() {
     );
     println!();
     println!("  Lifecycle:");
+    println!("    hopper port --idl <file> --out <dir> [--crate <dir>] [--local-hopper <dir>]");
     println!("    hopper init [path]                 Create a Hopper project (wizard if no path)");
     println!("    hopper add [-i|-s|-e <name>]       Scaffold an instruction, state, or error into the current project");
     println!("    hopper build [--host|--sbf]        Build the current project (default: SBF)");

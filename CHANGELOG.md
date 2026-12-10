@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## 0.6.0 (unreleased): checked wire contracts
 
+- Reduce the one-account macro hello to 112 CU and 816 bytes while keeping empty data and unknown selectors on the original refusal path.
+- Port all thirteen weighbridge instructions and add `hopper port` to scaffold an Anchor replacement from its IDL and check handler names against its source.
 - A key that signs no transaction can authorize one exact instruction.
   `crypto::intent` fixes the signed message (deployment, programs,
   authority, suite, key epoch, nonce, slot window, each account role in

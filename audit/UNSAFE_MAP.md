@@ -11,14 +11,14 @@ one, with a SHA-256 of its code.
 
 ## Totals
 
-- Sites: 1,059 (329 more inside test and proof modules are not listed)
-- `specific`: a `SAFETY` comment or `# Safety` section written for the site: 981
+- Sites: 1,060 (329 more inside test and proof modules are not listed)
+- `specific`: a `SAFETY` comment or `# Safety` section written for the site: 982
 - `shared`: the `SAFETY` comment of a neighbouring site within three lines: 78
 - `unlabelled`: a comment directly above with no `SAFETY` label: 0
 - `boilerplate`: the sentence every unreasoned site carries: 0
 - `none`: no comment next to the site: 0
-- Enclosing function called by name from a test, proof, or fuzz target: 573 of 847 attributable
-- Not called by name, reached through a function a test calls: 257
+- Enclosing function called by name from a test, proof, or fuzz target: 573 of 848 attributable
+- Not called by name, reached through a function a test calls: 258
 - Compiled for the VM only, so covered by the compiled-program suites and devnet, not by host tests: 29
 - Attributable, on the host, and not reached from any test: 0
 
@@ -40,7 +40,7 @@ names too common to attribute (`new`, `get`, `load`).
 
 | Crate | Sites | Specific | Shared | Unlabelled | Boilerplate | None | Public unsafe fn | Called from a test |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `hopper-runtime` | 463 | 444 | 19 | 0 | 0 | 0 | 81 | 237 |
+| `hopper-runtime` | 464 | 445 | 19 | 0 | 0 | 0 | 81 | 237 |
 | `hopper-native` | 366 | 318 | 48 | 0 | 0 | 0 | 43 | 235 |
 | `hopper-core` | 126 | 117 | 9 | 0 | 0 | 0 | 6 | 60 |
 | `hopper-macros-proc` | 47 | 47 | 0 | 0 | 0 | 0 | 5 | 4 |
@@ -63,7 +63,7 @@ names too common to attribute (`new`, `get`, `load`).
 | `crates/hopper-runtime/src/syscalls.rs` | 46 | 0 | 38 |
 | `crates/hopper-native/src/entrypoint.rs` | 33 | 0 | 20 |
 | `crates/hopper-runtime/src/account_wrappers.rs` | 33 | 0 | 7 |
-| `crates/hopper-runtime/src/lib.rs` | 32 | 0 | 31 |
+| `crates/hopper-runtime/src/lib.rs` | 33 | 0 | 32 |
 | `crates/hopper-builtins/src/lib.rs` | 31 | 0 | 9 |
 | `crates/hopper-native/src/pod.rs` | 31 | 0 | 30 |
 | `crates/hopper-native/src/project.rs` | 27 | 0 | 15 |

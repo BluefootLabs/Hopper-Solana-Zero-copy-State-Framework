@@ -1144,7 +1144,22 @@ macro_rules! hopper_exact_entrypoint {
             const FIXED_PAYLOAD: bool = false $( $( || $width.is_some() )? )*;
             const DEFER_EMPTY: bool = FIXED_PAYLOAD && WIDEST > 1
                 && $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED;
-            let disc = if DEFER_EMPTY {
+            const ONLY_ZERO: bool = true $(&& ($disc == 0 $(|| !$guard)?))*;
+            let disc = if ONLY_ZERO && WIDEST == 1 {
+                // On the wire, the seven high bytes of the little-endian length
+                // are followed by the selector. At tag zero the overlapping word
+                // is len >> 8, strictly below every positive length. Any other
+                // tag sets bit 56 or higher, beyond an SVM input region's size.
+                // This checks both conditions with one comparison.
+                // SAFETY: the loader supplies the length before ix_data and
+                // at least one readable byte after it, even for empty data
+                // where the first byte belongs to the trailing program ID.
+                let word = unsafe { core::ptr::read_unaligned(ix_data.sub(7).cast::<u64>()) };
+                if ix_len as u64 <= u64::from_le(word) {
+                    return $crate::__hopper_entry_unknown!();
+                }
+                0
+            } else if DEFER_EMPTY {
                 // SAFETY: the program ID follows even when ix_len is zero.
                 unsafe { *ix_data }
             } else {
