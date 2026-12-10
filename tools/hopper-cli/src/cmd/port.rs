@@ -97,15 +97,26 @@ fn seed_note(seed: &Value) -> String {
     }
 }
 
-/// What the IDL says about one account beyond its flags. The stub does not
-/// check any of it, so each line is a comment for the port's author.
-fn account_notes(account: &Value, out: &mut String) {
-    if let Some(address) = account
+/// The one address the IDL allows this account, when it is 32 bytes of
+/// base58. The stub checks it, as the original does.
+fn fixed_address(account: &Value) -> Option<&str> {
+    account
         .get("address")
         .and_then(Value::as_str)
-        .filter(|a| !a.is_empty() && a.bytes().all(|b| b.is_ascii_alphanumeric()))
-    {
-        writeln!(out, "    // The original fixes this address: {address}").unwrap();
+        .filter(|address| {
+            let mut bytes = [0u8; 32];
+            matches!(bs58::decode(address).onto(&mut bytes), Ok(32))
+        })
+}
+
+/// What the IDL says about one account beyond its flags. The stub checks a
+/// fixed address and nothing else here, so the other lines are comments
+/// for the port's author.
+fn account_notes(account: &Value, out: &mut String) {
+    if fixed_address(account).is_some() {
+        out.push_str("    // The original fixes this address, and so does this. Anchor answers\n");
+        out.push_str("    // another account here with 2012, or 3008 for a program and 3015\n");
+        out.push_str("    // for a sysvar.\n");
     }
     if let Some(seeds) = account.pointer("/pda/seeds").and_then(Value::as_array) {
         let seeds: Vec<String> = seeds.iter().map(seed_note).collect();
@@ -177,8 +188,15 @@ fn account_fields(
         };
         docs(account, "    ", fields);
         account_notes(account, fields);
+        let mut rules = Vec::new();
         if flag("writable", "isMut")? {
-            fields.push_str("    #[account(mut)]\n");
+            rules.push("mut".to_string());
+        }
+        if let Some(address) = fixed_address(account) {
+            rules.push(format!("address = ::hopper::address!(\"{address}\")"));
+        }
+        if !rules.is_empty() {
+            writeln!(fields, "    #[account({})]", rules.join(", ")).unwrap();
         }
         if flag("optional", "isOptional")? {
             writeln!(fields, "    pub {name}: Option<{ty}>,").unwrap();
@@ -451,7 +469,10 @@ mod tests {
                     {"kind":"arg","path":"id"},
                     {"kind":"const","value":[0,255]}]}},
                 {"name":"owner","signer":true,"relations":["vault"]},
-                {"name":"systemProgram","address":"11111111111111111111111111111111"}],
+                {"name":"systemProgram","address":"11111111111111111111111111111111"},
+                {"name":"clock","writable":true,"optional":true,
+                 "address":"SysvarC1ock11111111111111111111111111111111"},
+                {"name":"oddity","address":"not an address\n#[cfg(any())]"}],
              "args":[{"name":"id","type":"u64"}],"returns":"u64"},
             {"name":"label","discriminator":[2],"accounts":[],
              "args":[{"name":"text","type":"string"}],"returns":"string"},
@@ -464,11 +485,17 @@ mod tests {
             "    /// Open a vault.mod injected {}\n    #[instruction(parse_tail = original::inputs::OpenVault::parse, decode_error = invalid_arguments)]\n    pub fn open_vault(_ctx: Ctx<OpenVaultAccounts>, _args: original::inputs::OpenVault) -> Result<u64, ProgramError> {",
             "    /// Where the funds rest.\n    // The original derives this address from the seeds [b\"vault\", the account owner, the argument id, [0, 255]].\n    #[account(mut)]\n    pub vault: UncheckedAccount<'info>,",
             "    // The original checks that these accounts name this one: vault.\n    pub owner: Signer<'info>,",
-            "    // The original fixes this address: 11111111111111111111111111111111\n    pub system_program: UncheckedAccount<'info>,",
+            // An address the IDL fixes is checked, not noted.
+            "    // The original fixes this address, and so does this. Anchor answers\n    // another account here with 2012, or 3008 for a program and 3015\n    // for a sysvar.\n    #[account(address = ::hopper::address!(\"11111111111111111111111111111111\"))]\n    pub system_program: UncheckedAccount<'info>,",
+            "    #[account(mut, address = ::hopper::address!(\"SysvarC1ock11111111111111111111111111111111\"))]\n    pub clock: Option<UncheckedAccount<'info>>,",
+            // Text that is not an address is left out.
+            "    pub oddity: UncheckedAccount<'info>,",
             "    // The original publishes return data of the IDL type \"string\".\n    pub fn label(_ctx: &mut Context<'_>, _args: original::inputs::Label) -> ProgramResult {",
             "    #[instruction]\n    pub fn ping(_ctx: &mut Context<'_>) -> ProgramResult {",
         ] {
             assert!(code.contains(item), "{item}\n{code}");
         }
+        assert!(!code.contains("not an address"));
+        assert!(!code.contains("cfg(any())"));
     }
 }
