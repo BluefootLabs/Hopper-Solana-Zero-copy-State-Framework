@@ -59,30 +59,43 @@ impl<'a, 'info> core::marker::Unpin for hopper_solana::transfer::TokenTransferSn
 impl<'a, 'info> core::marker::UnsafeUnpin for hopper_solana::transfer::TokenTransferSnapshot<'a, 'info> [auto]
 impl<'a, 'info> core::panic::unwind_safe::RefUnwindSafe for hopper_solana::transfer::TokenTransferSnapshot<'a, 'info> [auto]
 impl<'a, 'info> core::panic::unwind_safe::UnwindSafe for hopper_solana::transfer::TokenTransferSnapshot<'a, 'info> [auto]
+impl<'a> core::clone::Clone for hopper_solana::crypto::ed25519::Ed25519Payload<'a>
 impl<'a> core::clone::Clone for hopper_solana::interface::InterfaceMint<'a>
 impl<'a> core::clone::Clone for hopper_solana::interface::InterfaceTokenAccount<'a>
+impl<'a> core::cmp::Eq for hopper_solana::crypto::ed25519::Ed25519Payload<'a>
+impl<'a> core::cmp::PartialEq for hopper_solana::crypto::ed25519::Ed25519Payload<'a>
+impl<'a> core::fmt::Debug for hopper_solana::crypto::ed25519::Ed25519Payload<'a>
 impl<'a> core::fmt::Debug for hopper_solana::interface::InterfaceMint<'a>
 impl<'a> core::fmt::Debug for hopper_solana::interface::InterfaceTokenAccount<'a>
+impl<'a> core::marker::Copy for hopper_solana::crypto::ed25519::Ed25519Payload<'a>
 impl<'a> core::marker::Copy for hopper_solana::interface::InterfaceMint<'a>
 impl<'a> core::marker::Copy for hopper_solana::interface::InterfaceTokenAccount<'a>
+impl<'a> core::marker::Freeze for hopper_solana::crypto::ed25519::Ed25519Payload<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_solana::interface::InterfaceMint<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_solana::interface::InterfaceTokenAccount<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_solana::token2022_ext::TransferHook<'a> [auto]
+impl<'a> core::marker::Send for hopper_solana::crypto::ed25519::Ed25519Payload<'a> [auto]
 impl<'a> core::marker::Send for hopper_solana::interface::InterfaceMint<'a> [auto]
 impl<'a> core::marker::Send for hopper_solana::interface::InterfaceTokenAccount<'a> [auto]
 impl<'a> core::marker::Send for hopper_solana::token2022_ext::TransferHook<'a> [auto]
+impl<'a> core::marker::StructuralPartialEq for hopper_solana::crypto::ed25519::Ed25519Payload<'a>
+impl<'a> core::marker::Sync for hopper_solana::crypto::ed25519::Ed25519Payload<'a> [auto]
 impl<'a> core::marker::Sync for hopper_solana::interface::InterfaceMint<'a> [auto]
 impl<'a> core::marker::Sync for hopper_solana::interface::InterfaceTokenAccount<'a> [auto]
 impl<'a> core::marker::Sync for hopper_solana::token2022_ext::TransferHook<'a> [auto]
+impl<'a> core::marker::Unpin for hopper_solana::crypto::ed25519::Ed25519Payload<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_solana::interface::InterfaceMint<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_solana::interface::InterfaceTokenAccount<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_solana::token2022_ext::TransferHook<'a> [auto]
+impl<'a> core::marker::UnsafeUnpin for hopper_solana::crypto::ed25519::Ed25519Payload<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_solana::interface::InterfaceMint<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_solana::interface::InterfaceTokenAccount<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_solana::token2022_ext::TransferHook<'a> [auto]
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_solana::crypto::ed25519::Ed25519Payload<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_solana::interface::InterfaceMint<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_solana::interface::InterfaceTokenAccount<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_solana::token2022_ext::TransferHook<'a> [auto]
+impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_solana::crypto::ed25519::Ed25519Payload<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_solana::interface::InterfaceMint<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_solana::interface::InterfaceTokenAccount<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_solana::token2022_ext::TransferHook<'a> [auto]
@@ -167,11 +180,13 @@ pub fn hopper_solana::cpi_guard::check_token_2022_program_owner(account: &hopper
 pub fn hopper_solana::cpi_guard::check_token_program_owner(account: &hopper_runtime::account::AccountView<'_>) -> hopper_runtime::result::ProgramResult
 pub fn hopper_solana::cpi_guard::current_instruction_index(sysvar_data: &[u8]) -> core::result::Result<u16, hopper_runtime::error::ProgramError>
 pub fn hopper_solana::cpi_guard::instruction_count(sysvar_data: &[u8]) -> core::result::Result<u16, hopper_runtime::error::ProgramError>
+pub fn hopper_solana::crypto::ed25519::Ed25519Payload::matches(&self, public_key: &[u8], message: &[u8], signature: &[u8]) -> bool
 pub fn hopper_solana::crypto::ed25519::check_ed25519_signature(sysvar_data: &[u8], ed25519_ix_index: u16, expected_signer: &[u8; 32], expected_message: &[u8]) -> core::result::Result<(), hopper_runtime::error::ProgramError>
 pub fn hopper_solana::crypto::ed25519::check_ed25519_signature_at(sysvar_data: &[u8], ed25519_ix_index: u16, signature_index: usize, expected_signer: &[u8; 32], expected_message: &[u8]) -> core::result::Result<(), hopper_runtime::error::ProgramError>
 pub fn hopper_solana::crypto::ed25519::check_ed25519_signer(sysvar_data: &[u8], ed25519_ix_index: u16, expected_signer: &[u8; 32]) -> core::result::Result<(), hopper_runtime::error::ProgramError>
 pub fn hopper_solana::crypto::ed25519::check_ed25519_signer_at(sysvar_data: &[u8], ed25519_ix_index: u16, signature_index: usize, expected_signer: &[u8; 32]) -> core::result::Result<(), hopper_runtime::error::ProgramError>
 pub fn hopper_solana::crypto::ed25519::verify_ed25519_precompile_proof(instructions: &hopper_runtime::account::AccountView<'_>, ed25519_ix_index: u16, signature_index: usize, expected_signer: &[u8], expected_message: &[u8], expected_signature: &[u8]) -> core::result::Result<(), hopper_runtime::error::ProgramError>
+pub fn hopper_solana::crypto::ed25519::with_ed25519_precompile_payload<R>(instructions: &hopper_runtime::account::AccountView<'_>, ed25519_ix_index: u16, signature_index: usize, read: impl core::ops::function::FnOnce(hopper_solana::crypto::ed25519::Ed25519Payload<'_>) -> core::result::Result<R, hopper_runtime::error::ProgramError>) -> core::result::Result<R, hopper_runtime::error::ProgramError>
 pub fn hopper_solana::crypto::merkle::sha256_leaf(data: &[u8]) -> [u8; 32]
 pub fn hopper_solana::crypto::merkle::verify_merkle_proof(root: &[u8; 32], leaf: &[u8; 32], proof: &[[u8; 32]]) -> core::result::Result<(), hopper_runtime::error::ProgramError>
 pub fn hopper_solana::crypto::secp256k1::check_secp256k1_instruction(sysvar_data: &[u8], secp256k1_ix_index: u16, expected_eth_address: &[u8; 20], expected_message: &[u8]) -> hopper_runtime::result::ProgramResult
@@ -274,6 +289,9 @@ pub fn hopper_solana::typed_cpi::token_transfer_checked<'a>(source: &'a hopper_r
 pub fn hopper_solana::typed_cpi::token_transfer_checked_signed<'a>(source: &'a hopper_runtime::account::AccountView<'a>, mint: &'a hopper_runtime::account::AccountView<'a>, destination: &'a hopper_runtime::account::AccountView<'a>, authority: &'a hopper_runtime::account::AccountView<'a>, amount: u64, decimals: u8, signers: &[hopper_runtime::instruction::Signer<'_, '_>]) -> hopper_runtime::result::ProgramResult
 pub fn hopper_solana::typed_cpi::transfer_sol<'a>(from: &'a hopper_runtime::account::AccountView<'a>, to: &'a hopper_runtime::account::AccountView<'a>, lamports: u64) -> hopper_runtime::result::ProgramResult
 pub fn hopper_solana::typed_cpi::transfer_sol_signed<'a>(from: &'a hopper_runtime::account::AccountView<'a>, to: &'a hopper_runtime::account::AccountView<'a>, lamports: u64, signers: &[hopper_runtime::instruction::Signer<'_, '_>]) -> hopper_runtime::result::ProgramResult
+pub hopper_solana::crypto::ed25519::Ed25519Payload::message: &'a [u8]
+pub hopper_solana::crypto::ed25519::Ed25519Payload::public_key: &'a [u8]
+pub hopper_solana::crypto::ed25519::Ed25519Payload::signature: &'a [u8]
 pub hopper_solana::interface::InterfaceMint::kind: hopper_solana::interface::TokenProgramKind
 pub hopper_solana::interface::InterfaceTokenAccount::kind: hopper_solana::interface::TokenProgramKind
 pub hopper_solana::oracle::PythEma::conf: u64
@@ -308,6 +326,7 @@ pub mod hopper_solana::token2022_ext
 pub mod hopper_solana::transfer
 pub mod hopper_solana::twap
 pub mod hopper_solana::typed_cpi
+pub struct hopper_solana::crypto::ed25519::Ed25519Payload<'a> {}
 pub struct hopper_solana::interface::InterfaceMint<'a> { .. }
 pub struct hopper_solana::interface::InterfaceTokenAccount<'a> { .. }
 pub struct hopper_solana::oracle::PythEma {}

@@ -142,13 +142,7 @@ pub fn verify_ed25519_precompile_proof(
     expected_message: &[u8],
     expected_signature: &[u8],
 ) -> Result<(), ProgramError> {
-    if instructions.address() != &crate::constants::SYSVAR_INSTRUCTIONS_ID {
-        return Err(ProgramError::InvalidArgument);
-    }
-    instructions.check_owned_by(&SYSVAR_OWNER)?;
-    if instructions.is_writable() || instructions.is_signer() {
-        return Err(ProgramError::InvalidArgument);
-    }
+    check_instructions_sysvar(instructions)?;
     if expected_signer.len() != PUBKEY_LEN || expected_signature.len() != SIGNATURE_LEN {
         return Err(ProgramError::InvalidInstructionData);
     }
@@ -163,14 +157,70 @@ pub fn verify_ed25519_precompile_proof(
     )
 }
 
-fn check_preceding_proof(
+/// One entry of an Ed25519 precompile instruction: the key, the message
+/// and the signature the runtime verified together.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ed25519Payload<'a> {
+    pub public_key: &'a [u8],
+    pub message: &'a [u8],
+    pub signature: &'a [u8],
+}
+
+impl Ed25519Payload<'_> {
+    /// Whether these are the bytes the runtime verified. A signed-intent
+    /// verifier whose proof was borrowed from this entry has nothing else
+    /// to decide for the Ed25519 scheme.
+    #[inline]
+    pub fn matches(&self, public_key: &[u8], message: &[u8], signature: &[u8]) -> bool {
+        self.public_key == public_key && self.message == message && self.signature == signature
+    }
+}
+
+/// Borrow what an earlier Ed25519 precompile instruction verified, for as
+/// long as `read` runs.
+///
+/// The transaction already carries the key, the message and the signature
+/// in that instruction. A program that takes its signed-intent proof from
+/// here needs no proof account and copies nothing: the message it checks
+/// and the signature it names are the sysvar's own bytes.
+///
+/// The sysvar is held to the same tests as in
+/// [`verify_ed25519_precompile_proof`]: its address, owner and privileges,
+/// a precompile instruction that ran before the current one, and offsets
+/// that stay inside that instruction. Which key signed is the caller's to
+/// decide: compare `public_key` with the key its own policy holds.
+///
+/// On a host without a verifying SVM, a fabricated sysvar is not evidence
+/// of cryptographic validity.
+#[inline]
+pub fn with_ed25519_precompile_payload<R>(
+    instructions: &AccountView<'_>,
+    ed25519_ix_index: u16,
+    signature_index: usize,
+    read: impl FnOnce(Ed25519Payload<'_>) -> Result<R, ProgramError>,
+) -> Result<R, ProgramError> {
+    check_instructions_sysvar(instructions)?;
+    let data = instructions.try_borrow()?;
+    read(preceding_payload(&data, ed25519_ix_index, signature_index)?)
+}
+
+#[inline]
+fn check_instructions_sysvar(instructions: &AccountView<'_>) -> Result<(), ProgramError> {
+    if instructions.address() != &crate::constants::SYSVAR_INSTRUCTIONS_ID {
+        return Err(ProgramError::InvalidArgument);
+    }
+    instructions.check_owned_by(&SYSVAR_OWNER)?;
+    if instructions.is_writable() || instructions.is_signer() {
+        return Err(ProgramError::InvalidArgument);
+    }
+    Ok(())
+}
+
+fn preceding_payload(
     sysvar_data: &[u8],
     ed25519_ix_index: u16,
     signature_index: usize,
-    expected_signer: &[u8],
-    expected_message: &[u8],
-    expected_signature: &[u8],
-) -> Result<(), ProgramError> {
+) -> Result<Ed25519Payload<'_>, ProgramError> {
     let count = instruction_count(sysvar_data)?;
     let current = current_index(sysvar_data)?;
     if current >= count || ed25519_ix_index >= current {
@@ -180,11 +230,23 @@ fn check_preceding_proof(
     let offsets = signature_offsets(ix_data, signature_index)?;
     offsets.require_inline()?;
     offsets.require_payload_bounds(ix_data)?;
-    if inline_range(ix_data, offsets.public_key_offset, PUBKEY_LEN)? != expected_signer
-        || offsets.message_size != expected_message.len()
-        || inline_range(ix_data, offsets.message_offset, offsets.message_size)? != expected_message
-        || inline_range(ix_data, offsets.signature_offset, SIGNATURE_LEN)? != expected_signature
-    {
+    Ok(Ed25519Payload {
+        public_key: inline_range(ix_data, offsets.public_key_offset, PUBKEY_LEN)?,
+        message: inline_range(ix_data, offsets.message_offset, offsets.message_size)?,
+        signature: inline_range(ix_data, offsets.signature_offset, SIGNATURE_LEN)?,
+    })
+}
+
+fn check_preceding_proof(
+    sysvar_data: &[u8],
+    ed25519_ix_index: u16,
+    signature_index: usize,
+    expected_signer: &[u8],
+    expected_message: &[u8],
+    expected_signature: &[u8],
+) -> Result<(), ProgramError> {
+    let signed = preceding_payload(sysvar_data, ed25519_ix_index, signature_index)?;
+    if !signed.matches(expected_signer, expected_message, expected_signature) {
         return Err(ProgramError::MissingRequiredSignature);
     }
     Ok(())
@@ -411,6 +473,33 @@ mod tests {
             );
         }
         assert!(check_preceding_proof(&sysvar, 0, 2, &SIGNER_B, MESSAGE_B, &[3; 64]).is_err());
+    }
+
+    #[test]
+    fn preceding_payload_borrows_the_bytes_the_precompile_carried() {
+        let ix_data = ed25519_data(&[
+            (SIGNER_A, MESSAGE_A, SAME_INSTRUCTION),
+            (SIGNER_B, MESSAGE_B, SAME_INSTRUCTION),
+        ]);
+        let sysvar = sysvar_with_preceding_instruction(&ix_data);
+        let signed = preceding_payload(&sysvar, 0, 1).unwrap();
+        assert_eq!(signed.public_key, &SIGNER_B[..]);
+        assert_eq!(signed.message, MESSAGE_B);
+        assert_eq!(signed.signature, &[3; 64][..]);
+        // Nothing is copied: each slice lies inside the sysvar's bytes.
+        let whole = sysvar.as_ptr_range();
+        for part in [signed.public_key, signed.message, signed.signature] {
+            let part = part.as_ptr_range();
+            assert!(whole.start <= part.start && part.end <= whole.end);
+        }
+        assert!(signed.matches(&SIGNER_B, MESSAGE_B, &[3; 64]));
+        assert!(!signed.matches(&SIGNER_A, MESSAGE_B, &[3; 64]));
+        assert!(!signed.matches(&SIGNER_B, MESSAGE_A, &[3; 64]));
+        assert!(!signed.matches(&SIGNER_B, MESSAGE_B, &[4; 64]));
+        // An entry the instruction does not have, and an instruction
+        // that has not run yet.
+        assert!(preceding_payload(&sysvar, 0, 2).is_err());
+        assert!(preceding_payload(&sysvar, 1, 0).is_err());
     }
 
     #[test]

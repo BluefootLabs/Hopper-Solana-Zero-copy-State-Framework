@@ -25,8 +25,8 @@ all five accounts as they were.
 
 The accepted case uses 96% of a 1.4 million CU transaction, so this is a
 measurement of what a post-quantum check costs in a program today, not a
-recipe. The same call path takes an Ed25519 verifier at a small fraction
-of that.
+recipe. The same call path under an Ed25519 key costs
+[2,616 CU](../intent-ed25519/README.md).
 
 ```powershell
 cargo build-sbf --manifest-path bench/intent-mldsa/Cargo.toml --arch v3 --sbf-out-dir target/hopper/intent-mldsa
