@@ -1,0 +1,445 @@
+{
+  "runner": "Pinned Pina treasury flow, original guardian and admin-signer variant",
+  "trials": [
+    {
+      "trial": "control",
+      "elfSha256": "0842b60b5ea92d345f1afc79f1944274a98c12e6e7156e11966a41148b538a4b",
+      "bytes": 21208,
+      "guardianPause": 66,
+      "adminPause": 63,
+      "deposit": 1227,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "keytail",
+      "elfSha256": "d538b5cd8e67581fef1fe7886d759711c1a242e477f99f22f1677d0a612ebaaa",
+      "bytes": 21208,
+      "guardianPause": 66,
+      "adminPause": 64,
+      "deposit": 1227,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "keyhead",
+      "elfSha256": "3e4057f4c28975edc51cf309af451b8961b4369961345a99a3c99c7d4bf85847",
+      "bytes": 21208,
+      "guardianPause": 66,
+      "adminPause": 64,
+      "deposit": 1227,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "key16",
+      "elfSha256": "b4c4cd13cf72959c755e4ac9e4d2c9eb8429f850e0bb1c9ca23c1231e28d52a8",
+      "bytes": 21256,
+      "guardianPause": 70,
+      "adminPause": 68,
+      "deposit": 1227,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 70,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "keytailgate",
+      "elfSha256": "f5488e96718a737a964a7d3eb6534e755a9f6f0bbd43d9e10a6170c49295b602",
+      "bytes": 21224,
+      "guardianPause": 68,
+      "adminPause": 66,
+      "deposit": 1227,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 68,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "pair",
+      "elfSha256": "751cb3fde2fc9abce99f724db6f4ced4b85c710d24a01d386b115121b84da155",
+      "bytes": 21208,
+      "guardianPause": 66,
+      "adminPause": 63,
+      "deposit": 1227,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "math",
+      "elfSha256": "3de711eec1f3c163564f72fa46d6012f4a72122f2fd3055faa07d59c71494de3",
+      "bytes": 21224,
+      "guardianPause": 66,
+      "adminPause": 63,
+      "deposit": 1228,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1228,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "mathpair",
+      "elfSha256": "86db3cd38c3e645f56b8465af7debcef10a34ceca6c4a1b60a2092ec854aea0c",
+      "bytes": 21224,
+      "guardianPause": 66,
+      "adminPause": 63,
+      "deposit": 1228,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1228,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "paircold",
+      "elfSha256": "c208f1b4a37311fc1ad77a4519fb178226d7df76ebe9c745ba6d381606f9e214",
+      "bytes": 21416,
+      "guardianPause": 66,
+      "adminPause": 63,
+      "deposit": 1240,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1240,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "payafter",
+      "elfSha256": "3de711eec1f3c163564f72fa46d6012f4a72122f2fd3055faa07d59c71494de3",
+      "bytes": 21224,
+      "guardianPause": 66,
+      "adminPause": 63,
+      "deposit": 1228,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1228,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "branchless",
+      "elfSha256": "f0b4beb99d043e73581c16eddbd99e3ba82e178a1ccacf4aa1037790bc6f4c2c",
+      "bytes": 21200,
+      "guardianPause": 66,
+      "adminPause": 63,
+      "deposit": 1227,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "late",
+      "elfSha256": "8c36b84e49d35cc6ff175bfb3bdd9f66fe3f1a981193747164172b68cffb66a9",
+      "bytes": 21256,
+      "guardianPause": 66,
+      "adminPause": 63,
+      "deposit": 1232,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1232,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "consumed",
+      "elfSha256": "69d932f4e530f21a552b5856298872662c2ce72ba948d10d3aa5fc805eb412f9",
+      "bytes": 21208,
+      "guardianPause": 66,
+      "adminPause": 63,
+      "deposit": 1227,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "consumedbranch",
+      "elfSha256": "f2c39a5a05b65b2d8a2dbfa1fa7fd76e1b8442c5e9ea13b01e2f12ed00a26644",
+      "bytes": 21200,
+      "guardianPause": 66,
+      "adminPause": 63,
+      "deposit": 1227,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "consumedcold",
+      "elfSha256": "1ae078a414c2f3da67c30d21372f96e912f743a6acec3ebccb08cdc354187d9f",
+      "bytes": 21360,
+      "guardianPause": 66,
+      "adminPause": 63,
+      "deposit": 1236,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1236,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "earlywire",
+      "elfSha256": "0842b60b5ea92d345f1afc79f1944274a98c12e6e7156e11966a41148b538a4b",
+      "bytes": 21208,
+      "guardianPause": 66,
+      "adminPause": 63,
+      "deposit": 1227,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "wireconsumed",
+      "elfSha256": "69d932f4e530f21a552b5856298872662c2ce72ba948d10d3aa5fc805eb412f9",
+      "bytes": 21208,
+      "guardianPause": 66,
+      "adminPause": 63,
+      "deposit": 1227,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "coldbyte",
+      "elfSha256": "597d3f732bae3ae47ab4444b2dd6f82959ecd837961580e8285f5d7e5008df92",
+      "bytes": 21256,
+      "guardianPause": 66,
+      "adminPause": 63,
+      "deposit": 1227,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "coldafter",
+      "elfSha256": "1e9ebd533cbce0cf201af458c33499c27c2adf779fc92be02eeb5098b0bd77ac",
+      "bytes": 21256,
+      "guardianPause": 66,
+      "adminPause": 63,
+      "deposit": 1227,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "canonicalfast",
+      "elfSha256": "789cebfee753adbbc20b8835bb6fd8bf755af22251274da691efcb1fb8413764",
+      "bytes": 21224,
+      "guardianPause": 67,
+      "adminPause": 64,
+      "deposit": 1227,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 67,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "authoritycold",
+      "elfSha256": "ffe0d79d25e5ebcaeed244619c6e0af0d580c34c26ee910040adc13e9dd992e1",
+      "bytes": 21320,
+      "guardianPause": 76,
+      "adminPause": 73,
+      "deposit": 1227,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 76,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    {
+      "trial": "bothcold",
+      "elfSha256": "0e3aef9421c3e4ee28a6438c95d7993380cbf04945a5a42c4ed55d3ae046639f",
+      "bytes": 21368,
+      "guardianPause": 76,
+      "adminPause": 73,
+      "deposit": 1227,
+      "guardianFlow": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 76,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    }
+  ]
+}
