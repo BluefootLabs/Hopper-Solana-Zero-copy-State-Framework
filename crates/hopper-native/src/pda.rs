@@ -214,50 +214,13 @@ pub fn verify_program_address(
 
     #[cfg(target_os = "solana")]
     {
-        let n = seeds.len();
-        let mut slices = core::mem::MaybeUninit::<[&[u8]; MAX_SEEDS + 2]>::uninit();
-        let slice_ptr = slices.as_mut_ptr() as *mut &[u8];
-
-        let mut i = 0;
-        while i < n {
-            // SAFETY: `validate_seeds` bounded `n`, so every index written is
-            // inside the `MAX_SEEDS + 2` descriptor array; `write`
-            // initializes a slot without reading the uninitialized memory it
-            // replaces.
-            unsafe { slice_ptr.add(i).write(seeds[i]) };
-            i += 1;
-        }
-        // SAFETY: `validate_seeds` bounded `n`, so every index written is
-        // inside the `MAX_SEEDS + 2` descriptor array; `write` initializes a
-        // slot without reading the uninitialized memory it replaces.
-        unsafe {
-            slice_ptr.add(n).write(program_id.as_ref());
-            slice_ptr.add(n + 1).write(PDA_MARKER_BYTES.as_slice());
-        }
-
-        // SAFETY: The first `n + 2` descriptors were initialized above, and
-        // only that prefix is exposed.
-        let input = unsafe { core::slice::from_raw_parts(slice_ptr, n + 2) };
-        let mut hash = core::mem::MaybeUninit::<[u8; 32]>::uninit();
-
-        // SAFETY: `input` is `n + 2` initialized descriptors whose slices are
-        // all live; `hash` has room for the 32 bytes the syscall writes.
-        unsafe {
-            crate::syscalls::sol_sha256(
-                input as *const _ as *const u8,
-                input.len() as u64,
-                hash.as_mut_ptr() as *mut u8,
-            );
-        }
-
-        // SAFETY: `sol_sha256` wrote all 32 bytes of `hash` (it aborts the
-        // transaction otherwise), and `Address` is `#[repr(transparent)]`
-        // over `[u8; 32]`.
-        let derived = unsafe { &*(hash.as_ptr() as *const Address) };
-        if derived == expected {
-            Ok(())
+        if let Some((&[bump], base)) = seeds.split_last() {
+            let mut suffix = [0u8; 33];
+            suffix[0] = *bump;
+            suffix[1..].copy_from_slice(program_id.as_ref());
+            check_pda_digest(base, &suffix, expected)
         } else {
-            Err(ProgramError::InvalidSeeds)
+            check_pda_digest(seeds, program_id.as_ref(), expected)
         }
     }
     #[cfg(not(target_os = "solana"))]
@@ -267,6 +230,39 @@ pub fn verify_program_address(
         } else {
             Err(ProgramError::InvalidSeeds)
         }
+    }
+}
+
+/// Hash the caller-validated seed slices followed by the fixed suffix and marker.
+#[cfg(target_os = "solana")]
+#[inline(always)]
+fn check_pda_digest(
+    seeds: &[&[u8]],
+    suffix: &[u8],
+    expected: &Address,
+) -> Result<(), ProgramError> {
+    let mut inputs = [core::mem::MaybeUninit::<&[u8]>::uninit(); MAX_SEEDS + 2];
+    for (entry, seed) in inputs.iter_mut().zip(seeds) {
+        entry.write(seed);
+    }
+    let count = seeds.len();
+    inputs[count].write(suffix);
+    inputs[count + 1].write(PDA_MARKER_BYTES);
+    let mut digest = core::mem::MaybeUninit::<Address>::uninit();
+    // SAFETY: the first count + 2 initialized descriptors and their bytes remain live until
+    // the syscall returns. Address is transparent over its 32 digest bytes.
+    unsafe {
+        crate::syscalls::sol_sha256(
+            inputs.as_ptr().cast(),
+            (count + 2) as u64,
+            digest.as_mut_ptr().cast(),
+        );
+    }
+    // SAFETY: sol_sha256 initialized the whole output before returning.
+    if unsafe { digest.assume_init_ref() } == expected {
+        Ok(())
+    } else {
+        Err(ProgramError::InvalidSeeds)
     }
 }
 
@@ -281,98 +277,7 @@ pub fn based_try_find_program_address(
 ) -> Result<(Address, u8), ProgramError> {
     validate_seeds(seeds, MAX_SEEDS - 1)?;
 
-    #[cfg(target_os = "solana")]
-    {
-        let n = seeds.len();
-        let mut slices = core::mem::MaybeUninit::<[&[u8]; MAX_SEEDS + 2]>::uninit();
-        let slice_ptr = slices.as_mut_ptr() as *mut &[u8];
-
-        let mut i = 0;
-        while i < n {
-            // SAFETY: `validate_seeds` bounded `n`, so every index written is
-            // inside the `MAX_SEEDS + 2` descriptor array; `write`
-            // initializes a slot without reading the uninitialized memory it
-            // replaces.
-            unsafe { slice_ptr.add(i).write(seeds[i]) };
-            i += 1;
-        }
-        // SAFETY: `validate_seeds` bounded `n`, so every index written is
-        // inside the `MAX_SEEDS + 2` descriptor array; `write` initializes a
-        // slot without reading the uninitialized memory it replaces.
-        unsafe {
-            slice_ptr.add(n + 1).write(program_id.as_ref());
-            slice_ptr.add(n + 2).write(PDA_MARKER_BYTES.as_slice());
-        }
-
-        let mut hash = core::mem::MaybeUninit::<[u8; 32]>::uninit();
-        let mut bump: u64 = u8::MAX as u64;
-
-        loop {
-            let bump_seed = [bump as u8];
-            // SAFETY: n <= MAX_SEEDS - 1. Install this iteration's immutable
-            // seed before constructing the initialized prefix. The syscall
-            // consumes it synchronously; no shared seed reference is reused
-            // after the next iteration rewrites the descriptor array.
-            unsafe {
-                slice_ptr
-                    .add(n)
-                    .write(core::slice::from_raw_parts(bump_seed.as_ptr(), 1))
-            };
-            let input = unsafe { core::slice::from_raw_parts(slice_ptr, n + 3) };
-
-            // SAFETY: All n + 3 descriptors are initialized, every referenced
-            // byte is live for the call, and hash has space for its 32-byte output.
-            unsafe {
-                crate::syscalls::sol_sha256(
-                    input as *const _ as *const u8,
-                    input.len() as u64,
-                    hash.as_mut_ptr() as *mut u8,
-                );
-            }
-
-            // SAFETY: `hash` was fully written by sol_sha256 above; the
-            // syscall only reads 32 bytes from it.
-            // Return code semantics: 0 = the point IS on the ed25519 curve
-            // (not a valid PDA), nonzero = off-curve (valid PDA).
-            let curve_rc = unsafe {
-                crate::syscalls::sol_curve_validate_point(
-                    CURVE25519_EDWARDS,
-                    hash.as_ptr() as *const u8,
-                    core::ptr::null_mut(),
-                )
-            };
-
-            if curve_rc != 0 {
-                return Ok((
-                    // SAFETY: `sol_sha256` wrote all 32 bytes of `hash` in
-                    // this iteration before the curve check read them.
-                    Address::new_from_array(unsafe { hash.assume_init() }),
-                    bump as u8,
-                ));
-            }
-
-            if bump == 0 {
-                break;
-            }
-            bump -= 1;
-        }
-
-        Err(ProgramError::InvalidSeeds)
-    }
-    #[cfg(not(target_os = "solana"))]
-    {
-        let mut bump = u8::MAX;
-        loop {
-            let hash = pda_hash(seeds, Some(bump), program_id);
-            if !crate::curve25519::is_on_curve(&hash) {
-                return Ok((Address::new_from_array(hash), bump));
-            }
-            if bump == 0 {
-                return Err(ProgramError::InvalidSeeds);
-            }
-            bump -= 1;
-        }
-    }
+    first_viable_bump(seeds, -1, program_id).ok_or(ProgramError::InvalidSeeds)
 }
 
 /// Refuse `bump` unless it is the canonical bump of `seeds`: the highest
@@ -397,88 +302,99 @@ pub fn require_canonical_bump(
     if bump == u8::MAX {
         return Ok(());
     }
-    refuse_if_a_higher_bump_derives(seeds, bump, program_id)
+    validate_seeds(seeds, MAX_SEEDS - 1)?;
+    if first_viable_bump(seeds, i64::from(bump), program_id).is_some() {
+        return Err(ProgramError::InvalidSeeds);
+    }
+    Ok(())
 }
 
-/// Specialize the seed descriptors and their length checks at the call site.
+/// Search candidates strictly above `above`; -1 includes bump zero. Both callers
+/// validate the original Solana seed count and each seed's length first.
 #[inline(always)]
-fn refuse_if_a_higher_bump_derives(
-    seeds: &[&[u8]],
-    bump: u8,
-    program_id: &Address,
-) -> Result<(), ProgramError> {
-    validate_seeds(seeds, MAX_SEEDS - 1)?;
-
+fn first_viable_bump(seeds: &[&[u8]], above: i64, program_id: &Address) -> Option<(Address, u8)> {
     #[cfg(target_os = "solana")]
     {
-        let n = seeds.len();
-        let mut slices = core::mem::MaybeUninit::<[&[u8]; MAX_SEEDS + 2]>::uninit();
-        let slice_ptr = slices.as_mut_ptr() as *mut &[u8];
-        let mut i = 0;
-        while i < n {
-            // SAFETY: `validate_seeds` bounded `n` below `MAX_SEEDS`, so the
-            // index is inside the `MAX_SEEDS + 2` descriptor array, and
-            // `write` initializes the slot without reading it.
-            unsafe { slice_ptr.add(i).write(seeds[i]) };
-            i += 1;
-        }
-        // SAFETY: `n + 2 < MAX_SEEDS + 2`, and `write` initializes each slot
-        // without reading it.
-        unsafe {
-            slice_ptr.add(n + 1).write(program_id.as_ref());
-            slice_ptr.add(n + 2).write(PDA_MARKER_BYTES.as_slice());
-        }
+        use core::mem::MaybeUninit;
 
-        let mut hash = core::mem::MaybeUninit::<[u8; 32]>::uninit();
-        let mut candidate = u8::MAX;
-        while candidate > bump {
-            let candidate_seed = [candidate];
-            // SAFETY: slot `n` is inside the array (see above). The slice
-            // points at `candidate_seed`, which lives until the end of this
-            // iteration, and the syscall below reads it before then.
-            unsafe {
-                slice_ptr
-                    .add(n)
-                    .write(core::slice::from_raw_parts(candidate_seed.as_ptr(), 1))
-            };
-            // SAFETY: the first `n + 3` descriptors are initialized.
-            let input = unsafe { core::slice::from_raw_parts(slice_ptr, n + 3) };
-            // SAFETY: every descriptor points at live bytes for the call and
-            // `hash` has room for the 32-byte output.
+        // The candidate changes between synchronous hash calls. Keep its input
+        // descriptor stable and point the others at their original bytes.
+        #[derive(Clone, Copy)]
+        #[repr(C)]
+        struct HashInput {
+            bytes: *const u8,
+            len: u64,
+        }
+        const _: () = assert!(core::mem::size_of::<HashInput>() == 16);
+        #[repr(C)]
+        struct BumpAndProgram {
+            bump: core::cell::Cell<u8>,
+            program: [u8; 32],
+        }
+        const _: () = assert!(core::mem::size_of::<BumpAndProgram>() == 33);
+        let suffix = BumpAndProgram {
+            bump: core::cell::Cell::new(0),
+            program: *program_id.as_array(),
+        };
+        let mut inputs = [MaybeUninit::<HashInput>::uninit(); MAX_SEEDS + 2];
+        for (entry, seed) in inputs.iter_mut().zip(seeds) {
+            entry.write(HashInput {
+                bytes: seed.as_ptr(),
+                len: seed.len() as u64,
+            });
+        }
+        inputs[seeds.len()].write(HashInput {
+            bytes: core::ptr::from_ref(&suffix).cast(),
+            len: 33,
+        });
+        inputs[seeds.len() + 1].write(HashInput {
+            bytes: PDA_MARKER_BYTES.as_ptr(),
+            len: PDA_MARKER_BYTES.len() as u64,
+        });
+
+        let mut hash = MaybeUninit::<[u8; 32]>::uninit();
+        let mut candidate = i64::from(u8::MAX);
+        while candidate > above {
+            suffix.bump.set(candidate as u8);
+            // SAFETY: the first seeds.len() + 2 C-layout descriptors point at
+            // live, initialized bytes. The syscall reads them synchronously
+            // and writes the entire 32-byte digest before returning.
             unsafe {
                 crate::syscalls::sol_sha256(
-                    input as *const _ as *const u8,
-                    input.len() as u64,
-                    hash.as_mut_ptr() as *mut u8,
+                    inputs.as_ptr().cast(),
+                    (seeds.len() + 2) as u64,
+                    hash.as_mut_ptr().cast(),
                 );
             }
-            // SAFETY: `sol_sha256` wrote all 32 bytes of `hash`, which is
-            // all the syscall reads. It returns 0 for a point on the curve
-            // and nonzero for one off it, which is a valid address.
+            // SAFETY: the hash syscall initialized exactly the 32 bytes the
+            // curve syscall reads. Its result pointer is unused by this syscall.
             let off_curve = unsafe {
                 crate::syscalls::sol_curve_validate_point(
                     CURVE25519_EDWARDS,
-                    hash.as_ptr() as *const u8,
+                    hash.as_ptr().cast(),
                     core::ptr::null_mut(),
                 )
             } != 0;
             if off_curve {
-                return Err(ProgramError::InvalidSeeds);
+                // SAFETY: sol_sha256 wrote the whole digest on this iteration.
+                return Some((
+                    Address::new_from_array(unsafe { hash.assume_init() }),
+                    candidate as u8,
+                ));
             }
             candidate -= 1;
         }
-        Ok(())
+        None
     }
     #[cfg(not(target_os = "solana"))]
     {
-        let mut candidate = u8::MAX;
-        while candidate > bump {
-            if !crate::curve25519::is_on_curve(&pda_hash(seeds, Some(candidate), program_id)) {
-                return Err(ProgramError::InvalidSeeds);
+        for candidate in ((above + 1)..=i64::from(u8::MAX)).rev() {
+            let hash = pda_hash(seeds, Some(candidate as u8), program_id);
+            if !crate::curve25519::is_on_curve(&hash) {
+                return Some((Address::new_from_array(hash), candidate as u8));
             }
-            candidate -= 1;
         }
-        Ok(())
+        None
     }
 }
 

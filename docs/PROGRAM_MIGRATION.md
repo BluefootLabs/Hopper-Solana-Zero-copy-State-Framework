@@ -153,10 +153,103 @@ The two programs are measured side by side in
 | `#[event]` | `#[hopper::event]` |
 | The IDL | The manifest, with an Anchor IDL projection and generated clients |
 
-Instruction discriminators are one byte where Anchor's are eight, and the
-account header is 16 bytes where Anchor's discriminator is eight. Clients
-are regenerated from the manifest, and accounts that already exist need a
-migration or an external adapter, below.
+In the unreleased 0.6.0 checkout, put the existing client's Anchor IDL beside the program and use
+`#[program(discriminators = "idl/original.json")]`. Mark each ported handler
+with `#[instruction]`. Hopper looks up the handler by name at compile time.
+It supports one to eight discriminator bytes and reserves the selectors of
+unported instructions. An explicit tag on a ported handler must match the IDL.
+The path is relative to the crate's Cargo.toml. Add `require_all_instructions`
+to the program attribute when every instruction must be present. Compilation then
+lists any IDL instructions missing a handler.
+
+The program still supplies the original account order and privileges, argument
+encoding, persisted layout, results and errors its clients depend on. A final
+`&[u8]` handler argument can read Borsh bytes directly. To read an existing
+account, generate its adapter with `declare_program!` and bind an
+`ExternalAccount`. Hopper's native headered layouts use a 16-byte header.
+Replay the original client against both programs at the same program ID before
+upgrading. The weighbridge fixture exercises that process for its scale.
+
+Clients can branch on a transaction's numeric error. Port that part of the
+interface with `#[instruction(decode_error = wire_error, bind_error = account_error)]`.
+`wire_error(ProgramError) -> ProgramError` handles argument decoding.
+`account_error` handles a failure while constructing the typed context. It takes
+the error, a slice of the accounts visible to the binder and the instruction
+bytes after the selector, and returns a `ProgramError`. A port can use them to reproduce
+the original precedence when several constraints fail. Both hooks
+return an error. Handler, CPI and entrypoint errors retain their own paths.
+For example, the weighbridge returns custom error 102 for a truncated argument
+even when the account is also read-only. If a client uses Anchor's structured
+errors, it also reads the program logs. The weighbridge emits the original
+`ConstraintZero` message when it rejects repeated initialization, and the
+original TypeScript SDK checks the parsed code, account name and message.
+
+For an Anchor port, select incoming instructions from the original IDL.
+The generated type reads arguments in declaration order. This example counts
+the intact seals in a borrowed vector. A vector of fixed-size
+structs borrows the instruction bytes, including at unaligned offsets.
+
+```rust,ignore
+hopper::declare_program!(bridge, "idl/weighbridge.json", decode { inspect });
+
+#[instruction(parse_tail = bridge::inputs::Inspect::parse, decode_error = invalid_arguments)]
+pub fn inspect(_ctx: Ctx<Read>, args: bridge::inputs::Inspect<'_>) -> Result<u64, ProgramError> {
+    Ok(args.seals.iter().filter(|seal| seal.intact.get()).count() as u64)
+}
+```
+
+Here `invalid_arguments` maps a parsing failure to the original program's
+error. The generated parser checks lengths, UTF-8, option tags, booleans and
+fieldless enum tags, including inside borrowed structs and vectors. It accepts
+trailing instruction bytes as Anchor does. Supported shapes include integers,
+keys, strings, bytes, arrays and fixed-size Borsh structs composed of supported
+fields, vectors of supported fixed-size elements, and options. A selected shape
+that needs a custom parser produces a compile error naming the instruction and
+argument. The weighbridge uses a custom parser for its enum with payloads.
+[Complete example](../bench/anchor-idl/replacement/src/lib.rs)
+
+The weighbridge also uses `#[program(split_account_scan = true, ...)]`.
+On loaders with the account pointer table, the generated entrypoint passes the
+table directly to the program. A separate function holds the scratch space for
+older loaders that need to walk the accounts. This lets the compiler inline the
+program bridge on the table path. Compare the deployed size and CU for your own
+instructions before choosing this option. It applies to the full-account
+entrypoint. The tiny profile already has a count-exact entrypoint.
+
+An original client may also inspect the error for an unrecognized selector.
+On a full-account program, set `unknown_discriminator_error = 101` in
+`#[program(...)]` to return that custom code for unmatched instructions. The
+weighbridge uses 101 because its original Anchor dispatcher returns that code
+for a truncated selector and for an unregistered one. This setting applies
+before any handler runs. Once a selector matches, its handler's `decode_error`
+and `bind_error` mappings apply.
+
+Use `parse_tail` when the original program has its own argument format. Hopper
+decodes the ordinary leading arguments, gives the remaining bytes to your
+parser once, then binds the accounts. The parser can return references into
+the input. The handler takes that value by its Rust type. For example, this
+port reads a length-prefixed Borsh string following a native one-byte mode:
+
+```rust,ignore
+fn read_label(bytes: &[u8]) -> Result<&str, ProgramError> {
+    hopper::hopper_runtime::BorshReader::new(bytes).str()
+}
+
+#[instruction(3, parse_tail = read_label)]
+pub fn label(_ctx: Ctx<Read>, mode: u8, name: &str) -> ProgramResult {
+    require!(mode == 0, ProgramError::InvalidArgument);
+    hopper::hopper_runtime::log::log(name);
+    Ok(())
+}
+```
+
+A context constraint can use the encoded tail. Declare the context argument as
+`&[u8]` and set `ctx_args` on the handler to the number of context arguments.
+The generated instruction builder also takes the already-encoded tail as `&[u8]`.
+The manifest advertises it as `Rest`. The parser owns trailing-byte policy
+and can use `decode_error` to report the original program's numeric error.
+The weighbridge uses this path for structs, enum variants, optional values
+and vectors whose elements it reads in place.
 
 ## Account and asset contract
 
@@ -176,8 +269,9 @@ wire format must remain unchanged. A framework change does not make old account
 bytes compatible automatically.
 
 Use bounded strings/vectors for capped variable fields, and explicit final tails
-for deliberate remaining-byte formats. Export the manifest, regenerate clients,
-and compare instruction payloads and account flags with the intended ABI.
+for deliberate remaining-byte formats. Export the manifest and generate clients
+for a new ABI. For an existing ABI, replay the original clients and check the
+instruction payloads, account flags, results and state bytes.
 
 Run compiled success, refusal, and rollback fixtures. Deploy the tested artifact
 on devnet and verify real balances and account closures. See

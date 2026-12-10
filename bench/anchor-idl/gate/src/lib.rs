@@ -23,14 +23,14 @@ pub struct Read<'info> {
     pub lane: UncheckedAccount<'info>,
 }
 
-#[program]
+#[program(discriminators = "../caller/idl/gate.json", require_all_instructions)]
 mod gate {
     use super::*;
 
     /// Three for one, refused below the floor the caller names.
     ///
     /// `sha256("global:quote_price")[..8]`.
-    #[instruction(discriminator = [105, 5, 163, 213, 9, 51, 124, 90])]
+    #[instruction]
     pub fn quote_price(ctx: Ctx<Read>, amount: u64, floor: u64) -> Result<u64, ProgramError> {
         let _ = ctx;
         let price = amount
@@ -46,7 +46,7 @@ mod gate {
     /// of length, then the text.
     ///
     /// `sha256("global:label_len")[..8]`.
-    #[instruction(discriminator = [94, 205, 127, 76, 201, 53, 1, 142])]
+    #[instruction]
     pub fn label_len(ctx: Ctx<Read>, label: &[u8]) -> Result<u64, ProgramError> {
         let _ = ctx;
         let (len, text) = label

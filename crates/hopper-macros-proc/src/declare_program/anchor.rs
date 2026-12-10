@@ -77,6 +77,34 @@ pub(super) fn is_anchor_idl(document: &Value) -> bool {
         })
 }
 
+/// The selector used by both outgoing calls and incoming program dispatch.
+pub(crate) fn instruction_discriminator(
+    ix: &Value,
+    written: &str,
+    span: &LitStr,
+) -> syn::Result<Vec<u8>> {
+    let bytes = match ix.get("discriminator") {
+        Some(value) => serde_json::from_value::<Vec<u8>>(value.clone()).map_err(|_| {
+            syn::Error::new_spanned(
+                span,
+                format!("Anchor IDL: the `discriminator` of `{written}` is not a list of bytes"),
+            )
+        })?,
+        None => {
+            let mut hash = Sha256::new();
+            hash.update(b"global:");
+            hash.update(camel_to_snake(written).as_bytes());
+            hash.finalize()[..8].to_vec()
+        }
+    };
+    if !(1..=8).contains(&bytes.len()) {
+        return Err(syn::Error::new_spanned(span, format!(
+            "Anchor IDL: `{written}` has a discriminator of {} bytes, and an instruction starts with 1 to 8", bytes.len()
+        )));
+    }
+    Ok(bytes)
+}
+
 /// The Anchor IDL `idl` as a Hopper manifest's `name`, `program_id` and
 /// `instructions`.
 pub(super) fn to_manifest(idl: &Value, span: &LitStr) -> syn::Result<Value> {
@@ -113,26 +141,7 @@ pub(super) fn to_manifest(idl: &Value, span: &LitStr) -> syn::Result<Value> {
         // The first bytes of the instruction data. Anchor 0.30 and later
         // write them out. Before that they were always the first eight
         // bytes of sha256("global:<name in snake case>").
-        let discriminator: Vec<u8> = match ix.get("discriminator") {
-            Some(bytes) => serde_json::from_value(bytes.clone()).map_err(|_| {
-                refuse(format!(
-                    "Anchor IDL: the `discriminator` of `{written}` is not a list of bytes"
-                ))
-            })?,
-            None => {
-                let mut hash = Sha256::new();
-                hash.update(b"global:");
-                hash.update(snake.as_bytes());
-                hash.finalize()[..8].to_vec()
-            }
-        };
-        if discriminator.is_empty() || discriminator.len() > 8 {
-            return Err(refuse(format!(
-                "Anchor IDL: `{written}` has a discriminator of {} bytes, and an instruction \
-                 starts with 1 to 8",
-                discriminator.len()
-            )));
-        }
+        let discriminator = instruction_discriminator(ix, written, span)?;
 
         let mut accounts = Vec::new();
         flatten_accounts(

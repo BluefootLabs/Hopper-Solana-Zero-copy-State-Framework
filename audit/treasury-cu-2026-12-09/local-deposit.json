@@ -1,0 +1,47 @@
+{
+  "program": "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+  "treasury": "72C86zr2EyXkD5WHETE7GiW4DnMs9U5CCRweMR5EMPvn",
+  "beforeLamports": 1586880,
+  "afterLamports": 2586880,
+  "storedTotal": "1000000",
+  "transactions": {
+    "initialize": {
+      "signature": "pw6EK4RhCBN5hTXYYkTjuznrM8MTBxjACi2YTDNeuD4ZPfALtPa6dqJt8CKq154yLkvowTKt1NckEMHQNVoFzMp",
+      "slot": 9,
+      "cu": 1401,
+      "error": null
+    },
+    "deposit": {
+      "signature": "2ajh9KTonPNNcaxxNQJMMwPKQAFkQGPAP2ozT7oDzMXPnDoskLf7FEaUwwJ31ptaH9su9ydmFpeUeEQTZ2yHcDGt",
+      "slot": 10,
+      "cu": 1227,
+      "error": null
+    },
+    "zero": {
+      "signature": "3HyNjNC3RDFWQDgGBxWeEbGxTzKkvefEjNsJf7oqgz4prC486aJipKshZi8FhRMmTskKRbxi83qSeu7WnQU67nwH",
+      "slot": 11,
+      "cu": 78,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidArgument"
+        ]
+      }
+    },
+    "overflow": {
+      "signature": "2gXzsmBycJuPdadYULhbjdSMp63fSvXYcUbid1R8DeN5KYuwADwGQXhMCJMhrAZCmRWtRn7TFKh2k8fHuTKnHGpo",
+      "slot": 12,
+      "cu": 81,
+      "error": {
+        "InstructionError": [
+          0,
+          "ArithmeticOverflow"
+        ]
+      }
+    }
+  },
+  "validator": "solana-test-validator 4.4.2 (src:1def29ed; feat:9fd5a0b5, client:Agave)",
+  "cluster": "local",
+  "bytes": 21208,
+  "sha256": "f1f9d1de10a8a188fb930543edede71e9884b2ed541ff62a9c9e155779402b89"
+}

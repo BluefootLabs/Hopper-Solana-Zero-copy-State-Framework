@@ -1,8 +1,8 @@
-# Programs written with Anchor: calls into them, and their accounts read in place
+# Calling and replacing programs written with Anchor
 
-A Hopper program calling two others through `declare_program!` over their
-Anchor IDLs, and reading the accounts one of them keeps. All three are
-compiled and run.
+A Hopper caller uses two Anchor IDLs to invoke programs and read their
+accounts. A fourth program takes over seven instructions at the reference
+program's address. Each fixture runs as a compiled SBF program.
 
 - `caller`: the Hopper program. It imports both IDLs, passes its own
   arguments on through the generated calls, and reads the weighbridge's
@@ -14,6 +14,9 @@ compiled and run.
   the dispatcher, the Borsh decoding and the account types are Anchor's
   own. It is a crate of its own with its own lockfile, outside the Hopper
   workspace.
+- `replacement` implements `tare`, `tally`, `adjust`, `inspect`, `admit`,
+  `weigh` and `declare` in Hopper. It imports the selectors, scale layout
+  and checked argument decoders for four instructions from the original IDL.
 
 `caller/idl/weighbridge.json` is the IDL Anchor builds for the weighbridge.
 It was built with `anchor_lang_idl::build::IdlBuilder` from `anchor-lang-idl`
@@ -175,6 +178,113 @@ units to 1,477.
 
 The suite also passes with all three programs built for sBPF v0.
 
+## Replaying an existing Anchor client
+
+The reference crate's `scale_client` example uses Anchor's generated
+`InstructionData` and `ToAccountMetas` implementations. It emits the program
+ID, account address, signer and writable flags, and instruction bytes. The
+verifier sends those instructions unchanged to each SBF program in Mollusk at
+the weighbridge's address. The `scale_client.cjs` example builds the same
+39 calls independently with Anchor's TypeScript 1.2.0 client. Its bytes,
+program ID and account metas match the Rust client's.
+
+The port implements seven of the weighbridge's thirteen IDL instructions.
+`declare_program!(bridge, "../caller/idl/weighbridge.json", decode { adjust, inspect, weigh, declare })`
+generates inputs that the handlers can borrow directly. In `weigh`, for example,
+the plate borrows the client's UTF-8 bytes and the loads borrow its little-endian
+integers, even when the first integer is unaligned. `admit` uses a custom decoder
+for its enum with payloads. The remaining handlers are `audit`, `calibrate`,
+`gauge`, `peek`, `record` and `total`.
+
+The seven-handler Hopper ELF occupies **12,608 bytes**. The earlier five-handler
+ELF was 9,800 bytes. Every successful operation in the table that the earlier
+port supported now uses fewer CU. A refused second initialization rose from
+206 to 209 CU. Both builds check the full discriminator, the accounts, and the wire
+arguments. The seven-handler build opts into `split_account_scan = true` and
+returns the original dispatcher's error 101 for an unrecognized selector.
+
+| Original client instruction | Anchor 1.2.0 | Hopper 0.6.0 | Execution |
+|---|---:|---:|---|
+| Initialize the scale (`tare`) | 1,224 | 232 | Mollusk, same initial account |
+| Read its totals (`tally`) | 1,159 | 710 | Local Agave ledger, before and after upgrade |
+| Adjust, all options present | 1,005 | 549 | Same ledger, same eight returned bytes |
+| Repeat initialization, error 2013 | 1,911 | 209 | Same ledger, same account after failure |
+| Unregistered selector, error 101 | 1,386 | 23 | Same ledger, same account after failure |
+| Inspect 0 / 3 / 16 seals | 896 / 1,256 / 2,647 | 436 / 707 / 1,865 | Same ledger, matching return data |
+| Admit car / truck / convoy, absent toll | 1,065 / 1,092 / 1,401 | 448 / 477 / 703 | Same ledger, matching return data |
+| Admit car / truck / convoy, zero toll | 1,133 / 1,160 / 1,469 | 514 / 543 / 769 | Same ledger, matching return data |
+| Weigh, three client payloads | 700 / 1,054 / 1,899 | 262 / 438 / 1,021 | Same ledger, matching return data |
+| Declare, all optional fields absent / all populated | 784 / 1,501 | 204 / 647 | Same ledger, matching return data |
+
+The original Anchor program initializes the account on the ledger. Mollusk
+also runs the Hopper initialization from the same starting bytes. The current
+read checks the IDL's account adapter and keeps the validated borrow.
+[Seven-instruction upgrade and transaction logs](../../audit/anchor-idl-inputs-upgrade-2026-12-09.json) · [Five-instruction baseline](../../audit/anchor-parsed-tail-upgrade-2026-12-09.json)
+
+The reference fixture also builds a Rust library for its original client.
+For the deploy-only comparison, build the same reference source and lockfile
+in a separate directory with `crate-type = ["cdylib"]` and pass `--lto`
+to both builds. The verifier runs the same client instructions with either ELF.
+
+Both writes produce identical account data and preserve the eight spare bytes
+after the scale. Each implementation reads the other's output and returns the
+same eight bytes. Both refuse repeated initialization, a read-only write, a
+truncated instruction, a foreign owner, insufficient rent and a read of a
+blank account. The verifier checks the exact custom error and rollback for
+each failure. A truncated argument takes precedence over a read-only account.
+For `adjust`, the original client sends every combination of the three optional
+fields with both boolean values, and the verifier compares the returned bytes.
+For `inspect`, the clients send zero, three and sixteen seals. For `admit`,
+they send all three enum variants with an absent toll and with a zero toll.
+The `weigh` and `declare` cases exercise unaligned integers, multibyte strings,
+and the difference between absent and present-but-empty optional fields.
+Mollusk checks all 922 truncated argument prefixes of the 21 `inspect`, `admit`,
+`weigh` and `declare` calls, invalid tags, invalid booleans, invalid UTF-8,
+trailing bytes, missing accounts and extra accounts. For each of the seven
+selectors it tests every partial length and a change to each of its eight bytes.
+The original and ported programs must return the same code and preserve the
+same account bytes on failure.
+
+A separate replay runs a local Agave 4.4.2 validator. Anchor initializes the
+scale, the upgradeable loader installs the Hopper ELF at the same address,
+and the original client reads the existing scale again. The test checks the
+deployed ELF, stored account, return data and transaction slots. It submits a
+second initialization before and after the upgrade. Anchor's TypeScript SDK
+parses both transaction logs as `ConstraintZero` (2013), with the same message
+and the same account name, `scale`. The original two-instruction build used
+731 CU for the read. [Original Rust client replay](../../audit/anchor-scale-upgrade-2026-12-09.json) · [Original TypeScript LTO replay](../../audit/anchor-scale-ts-lto-upgrade-2026-12-09.json) · [Three-instruction upgrade](../../audit/anchor-error-parity-upgrade-2026-12-09.json)
+
+To reproduce with the compiled reference from the next section, use an absolute
+output directory and run these additional commands at the workspace root.
+
+```sh
+out=/tmp/anchor-idl
+cargo build-sbf --manifest-path bench/anchor-idl/replacement/Cargo.toml --tools-version v1.57 --lto --arch v3 --sbf-out-dir "$out" -- --locked
+cargo run --quiet --locked --manifest-path bench/anchor-idl/reference/Cargo.toml --example scale_client > "$out/scale-client.txt"
+HOPPER_SCALE_CLIENT="$out/scale-client.txt" \
+HOPPER_ANCHOR_IDL_WEIGHBRIDGE_SBF="$out/weighbridge.so" \
+HOPPER_ANCHOR_IDL_REPLACEMENT_SBF="$out/hopper_anchor_idl_replacement.so" \
+  cargo test --locked -p hopper-framework-verifier --test anchor_replacement_sbf -- --ignored --nocapture
+```
+
+With the Agave CLI, `solana-test-validator`, and Python's `cryptography`
+package installed, this command runs the loader upgrade on a temporary ledger.
+
+```sh
+npm install --prefix /tmp/hopper-anchor-client --ignore-scripts @anchor-lang/core@1.2.0
+export NODE_PATH=/tmp/hopper-anchor-client/node_modules
+node bench/anchor-idl/reference/examples/scale_client.cjs > "$out/scale-ts.txt"
+diff -u "$out/scale-client.txt" "$out/scale-ts.txt"
+python3 bench/anchor-idl/replay_upgrade.py "$out/weighbridge.so" "$out/hopper_anchor_idl_replacement.so" "$out/scale-ts.txt" --check-unknown-discriminator > "$out/upgrade.json"
+```
+
+Pass the receipt to the original TypeScript client to compare the structured
+error on either side of the upgrade.
+
+```sh
+node bench/anchor-idl/reference/examples/scale_client.cjs --check-upgrade "$out/upgrade.json"
+```
+
 ## Run it
 
 ```sh
@@ -189,5 +299,5 @@ HOPPER_ANCHOR_IDL_WEIGHBRIDGE_SBF=$out/weighbridge.so \
   cargo test -p hopper-framework-verifier --locked --test anchor_idl_sbf -- --ignored --nocapture
 ```
 
-The two gate tests need only the first two programs. Nothing here is
-deployed. The weighbridge's address is a key generated for the fixture.
+The two gate tests need only the first two programs. The weighbridge's
+address is a key generated for the fixture.

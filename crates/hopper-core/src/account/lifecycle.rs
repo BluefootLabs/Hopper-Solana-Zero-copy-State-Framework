@@ -33,14 +33,7 @@ pub fn zero_init(data: &mut [u8]) {
 
 #[inline]
 fn move_all_lamports(account: &AccountView<'_>, destination: &AccountView<'_>) -> ProgramResult {
-    let lamports = account.lamports();
-    let new_dest = destination
-        .lamports()
-        .checked_add(lamports)
-        .ok_or(ProgramError::ArithmeticOverflow)?;
-    destination.try_set_lamports(new_dest)?;
-    account.try_set_lamports(0)?;
-    Ok(())
+    hopper_runtime::transfer_lamports(account, destination, account.lamports())
 }
 
 /// Safely close a program-owned account by draining all lamports to `destination`.
@@ -95,7 +88,7 @@ fn close_into(
     // destroyed inside program scope, and the transaction only fails later at
     // the runtime's global lamport-sum check (competitor bug class: Quasar
     // #240). Refuse up front, before any mutation.
-    if account.address() == destination.address() {
+    if account.is_same_account(destination) {
         return Err(ProgramError::InvalidArgument);
     }
 
@@ -497,6 +490,31 @@ mod tests {
         assert_eq!(result, Err(ProgramError::AccountBorrowFailed));
         assert_eq!(account.lamports(), 10);
         assert_eq!(destination.lamports(), 5);
+    }
+
+    #[test]
+    fn closed_account_and_recipient_keep_their_balances_on_policy_refusal() {
+        use hopper_runtime::write_policy::{
+            install_lamport_gate, write_policy_violation, WritePolicy, WriteRange,
+            RAW_SURFACES_GUARDED,
+        };
+
+        if !RAW_SURFACES_GUARDED {
+            return;
+        }
+        let (_source_backing, source) = make_account(8, 10, 7);
+        let (_recipient_backing, recipient) = make_account(0, 5, 8);
+        let accounts = [source, recipient];
+        static POLICY: WritePolicy =
+            WritePolicy::with_lamports(&[WriteRange::whole_account(0)], &[1]);
+        let _gate = install_lamport_gate(&accounts, &POLICY);
+
+        assert_eq!(
+            safe_close_with_sentinel(&accounts[0], &accounts[1], &program_id()),
+            Err(write_policy_violation(0))
+        );
+        assert_eq!((accounts[0].lamports(), accounts[1].lamports()), (10, 5));
+        assert_ne!(accounts[0].try_borrow().unwrap()[0], CLOSE_SENTINEL);
     }
 
     #[test]

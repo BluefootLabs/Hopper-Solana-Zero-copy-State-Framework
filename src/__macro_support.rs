@@ -294,6 +294,87 @@ macro_rules! arg_prefixes {
 }
 arg_prefixes!(A B C D E F G H I J K L);
 
+/// Select a wire-backed or owned argument while binding a typed context.
+/// Inherent methods select types with an identical wire representation.
+/// The trait fallback calls the author's decoder for every other type.
+pub struct BindArg<T>(pub core::marker::PhantomData<T>);
+
+pub struct OwnedArg<T>(T);
+
+impl<T> OwnedArg<T> {
+    #[inline(always)]
+    pub fn as_arg(&self) -> &T {
+        &self.0
+    }
+
+    #[inline(always)]
+    pub fn into_arg(self) -> T {
+        self.0
+    }
+}
+
+pub struct BorrowedArg<'a, T>(&'a T);
+
+impl<T: Copy> BorrowedArg<'_, T> {
+    #[inline(always)]
+    pub fn as_arg(&self) -> &T {
+        self.0
+    }
+
+    #[inline(always)]
+    pub fn into_arg(self) -> T {
+        *self.0
+    }
+}
+
+pub trait DecodeOwnedArg<'a, T: DecodeInstructionArg<'a>> {
+    #[inline(always)]
+    fn read_for_bind<const LAST: bool>(
+        &self,
+        decoder: &mut Decoder<'a>,
+    ) -> Result<OwnedArg<T>, ProgramError> {
+        if LAST {
+            T::decode_last(decoder).map(OwnedArg)
+        } else {
+            T::decode(decoder).map(OwnedArg)
+        }
+    }
+}
+
+impl<'a, T: DecodeInstructionArg<'a>> DecodeOwnedArg<'a, T> for BindArg<T> {}
+
+impl BindArg<Address> {
+    #[inline(always)]
+    pub fn read_for_bind<'a, const LAST: bool>(
+        &self,
+        decoder: &mut Decoder<'a>,
+    ) -> Result<BorrowedArg<'a, Address>, ProgramError> {
+        let bytes = decoder.read_array_ref::<32>()?;
+        if LAST {
+            decoder.finish()?;
+        }
+        // SAFETY: Address is transparent over [u8; 32], has alignment one,
+        // and accepts every bit pattern. The reference borrows the wire bytes.
+        Ok(BorrowedArg(unsafe {
+            &*(bytes as *const [u8; 32]).cast::<Address>()
+        }))
+    }
+}
+
+impl<const N: usize> BindArg<[u8; N]> {
+    #[inline(always)]
+    pub fn read_for_bind<'a, const LAST: bool>(
+        &self,
+        decoder: &mut Decoder<'a>,
+    ) -> Result<BorrowedArg<'a, [u8; N]>, ProgramError> {
+        let bytes = decoder.read_array_ref::<N>()?;
+        if LAST {
+            decoder.finish()?;
+        }
+        Ok(BorrowedArg(bytes))
+    }
+}
+
 /// Decode a single authored handler argument from instruction bytes.
 pub trait DecodeInstructionArg<'a>: Sized {
     /// Maximum wire footprint when supplied by a decoder.
@@ -1200,6 +1281,32 @@ mod tests {
         let decoded = T::decode(&mut decoder).unwrap();
         decoder.finish().unwrap();
         (decoded, written)
+    }
+
+    #[test]
+    fn binding_borrows_fixed_wire_arguments_and_observes_decoder_boundaries() {
+        type Key = Address;
+        let wire = [7; 35];
+        let mut decoder = Decoder::new(&wire[1..]);
+        let key = BindArg::<Key>(core::marker::PhantomData)
+            .read_for_bind::<false>(&mut decoder)
+            .unwrap();
+        assert_eq!(key.as_arg().as_bytes().as_ptr(), wire[1..].as_ptr());
+        let tail = BindArg::<[u8; 2]>(core::marker::PhantomData)
+            .read_for_bind::<true>(&mut decoder)
+            .unwrap();
+        assert_eq!(tail.as_arg().as_ptr(), wire[33..].as_ptr());
+        assert_eq!(key.into_arg(), Address::new([7; 32]));
+        assert_eq!(tail.into_arg(), [7; 2]);
+        for len in [31, 33] {
+            assert!(BindArg::<Address>(core::marker::PhantomData)
+                .read_for_bind::<true>(&mut Decoder::new(&wire[..len]))
+                .is_err());
+        }
+        // A type with value restrictions still uses its own decoder.
+        assert!(BindArg::<bool>(core::marker::PhantomData)
+            .read_for_bind::<true>(&mut Decoder::new(&[2]))
+            .is_err());
     }
 
     /// A call `declare_program!` generates writes a string and a vector

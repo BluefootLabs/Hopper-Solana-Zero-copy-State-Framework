@@ -109,9 +109,12 @@ mod vault_program {
         ctx.accounts.vault.deposits.checked_add_assign(1)?;
 
         let authority = ctx.accounts.authority.as_account();
-        ctx.accounts
-            .vault
-            .receive_system_transfer(authority, amount)
+        hopper::system::Transfer {
+            from: authority,
+            to: ctx.accounts.vault.release(),
+            lamports: amount,
+        }
+        .invoke()
     }
 
     #[instruction(2)]

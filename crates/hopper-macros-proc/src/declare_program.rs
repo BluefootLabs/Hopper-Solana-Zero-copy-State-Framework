@@ -53,6 +53,11 @@
 //! let out: u64 = amm::cpi::Swap { pool, user, amount_in, minimum_out }.invoke()?;
 //! ```
 //!
+//! An incoming handler can also borrow its arguments from the same IDL.
+//! Select each instruction whose arguments the port consumes. For example,
+//! `decode { inspect }` generates `inputs::Inspect::parse` for use with
+//! `#[instruction(parse_tail = amm::inputs::Inspect::parse)]`.
+//!
 //! Every instruction gets a typed call, and the call writes what Borsh
 //! writes. A `string` is a `&str`, `bytes` and a `vec` are slices, an
 //! `option` is an `Option`:
@@ -95,16 +100,19 @@ use sha2::{Digest, Sha256};
 use syn::{parse2, Ident, LitStr, Token};
 mod accounts;
 mod anchor;
+pub(crate) use anchor::instruction_discriminator;
 mod facts;
 
 /// Input of the `declare_program!` macro: `<ident>, "path/to/manifest.json"`,
-/// then optionally `id = "<address>"` and `facts { .. }`, in either order.
+/// followed by optional `id = "<address>"`, `facts { .. }` and `decode { .. }`
+/// selections in any order.
 struct Input {
     module_name: Ident,
     manifest_path: LitStr,
     /// The address the importing crate says the program is deployed at.
     id: Option<LitStr>,
     facts: Vec<facts::Binding>,
+    decode: Vec<Ident>,
 }
 
 impl syn::parse::Parse for Input {
@@ -114,6 +122,7 @@ impl syn::parse::Parse for Input {
         let manifest_path: LitStr = input.parse()?;
         let mut id: Option<LitStr> = None;
         let mut facts = Vec::new();
+        let mut decode = Vec::new();
         while !input.is_empty() {
             input.parse::<Token![,]>()?;
             if input.is_empty() {
@@ -126,6 +135,22 @@ impl syn::parse::Parse for Input {
                 }
                 input.parse::<Token![=]>()?;
                 id = Some(input.parse()?);
+            } else if keyword == "decode" {
+                if !decode.is_empty() {
+                    return Err(syn::Error::new(keyword.span(), "`decode` is given twice"));
+                }
+                let content;
+                syn::braced!(content in input);
+                decode = content
+                    .parse_terminated(Ident::parse, Token![,])?
+                    .into_iter()
+                    .collect();
+                if decode.is_empty() {
+                    return Err(syn::Error::new(
+                        keyword.span(),
+                        "select at least one instruction to decode",
+                    ));
+                }
             } else if keyword == "facts" {
                 if !facts.is_empty() {
                     return Err(syn::Error::new(keyword.span(), "`facts` is given twice"));
@@ -145,7 +170,7 @@ impl syn::parse::Parse for Input {
             } else {
                 return Err(syn::Error::new(
                     keyword.span(),
-                    "expected `id = \"<address>\"` or `facts { NAME: [Body, ...] }`",
+                    "expected `id = \"<address>\"`, `decode { instruction, ... }` or `facts { NAME: [Body, ...] }`",
                 ));
             }
         }
@@ -154,6 +179,7 @@ impl syn::parse::Parse for Input {
             manifest_path,
             id,
             facts,
+            decode,
         })
     }
 }
@@ -164,6 +190,7 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
         manifest_path,
         id,
         facts,
+        decode,
     } = parse2(input)?;
 
     // Resolve relative paths against CARGO_MANIFEST_DIR so users can
@@ -251,20 +278,20 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
     // which deployment it calls, and it has to be an address. A
     // `program_id` in the manifest is used when the macro call gives none
     // and the string decodes.
-    let decode = |text: &str| -> Option<Vec<u8>> {
+    let decode_address = |text: &str| -> Option<Vec<u8>> {
         bs58::decode(text)
             .into_vec()
             .ok()
             .filter(|bytes| bytes.len() == 32)
     };
     let program_id_bytes: Option<Vec<u8>> = match &id {
-        Some(literal) => Some(decode(&literal.value()).ok_or_else(|| {
+        Some(literal) => Some(decode_address(&literal.value()).ok_or_else(|| {
             syn::Error::new_spanned(
                 literal,
                 "declare_program!: `id` must be a base58 address of 32 bytes",
             )
         })?),
-        None => decode(program_id_str),
+        None => decode_address(program_id_str),
     };
     let id_item = match &program_id_bytes {
         Some(bytes) => quote! {
@@ -293,6 +320,14 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
     let account_items = match &anchor_idl {
         Some(idl) => accounts::generate(idl, &manifest_path, program_id_bytes.is_some())?,
         None => TokenStream::new(),
+    };
+    let inputs = if decode.is_empty() {
+        TokenStream::new()
+    } else {
+        let idl = anchor_idl.as_ref().ok_or_else(|| {
+            syn::Error::new_spanned(&manifest_path, "`decode` requires the original Anchor IDL")
+        })?;
+        accounts::inputs::generate(idl, &decode)?
     };
 
     let mut instruction_items: Vec<TokenStream> = Vec::new();
@@ -353,6 +388,7 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
             #id_item
 
             #account_items
+            #inputs
 
             /// One call per instruction: accounts, arguments, the CPI, and
             /// the value the instruction returns.
@@ -1910,7 +1946,7 @@ fn byte_array_len(canonical: &str) -> Option<usize> {
 /// We need this because manifest instruction names follow the
 /// in-code Rust fn name (snake_case already) in practice, but
 /// Hopper also accepts CamelCase in older manifests.
-fn camel_to_snake(s: &str) -> String {
+pub(crate) fn camel_to_snake(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 4);
     for (i, c) in s.chars().enumerate() {
         if c.is_uppercase() && i > 0 {

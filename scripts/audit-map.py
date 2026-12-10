@@ -382,6 +382,32 @@ def build() -> dict:
                 reached_from[callee] = reached_from[function]
                 frontier.append(callee)
 
+    # A macro's body can expand another macro, so a test that invokes the
+    # outer one runs the inner one's code. The same walk, over macro names.
+    # They carry their `!`, which keeps them apart from function names.
+    expands = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)!\s*[\(\[\{]")
+    expanded_by: dict[str, set[str]] = {}
+    for name in sources:
+        text, masked = parsed[name]
+        in_test = [(a, b) for a, b, _ in test_items(masked)]
+        for start, end, macro in spans(masked, r"\bmacro_rules!\s*([A-Za-z_][A-Za-z0-9_]*)"):
+            if any(a <= start <= b for a, b in in_test):
+                continue
+            inner = {m + "!" for m in expands.findall(masked[start:end]) if m != macro}
+            expanded_by.setdefault(macro + "!", set()).update(inner)
+    invoked_by_tests: set[str] = set()
+    for _, body in region_index:
+        invoked_by_tests.update(m + "!" for m in expands.findall(body) if m + "!" in expanded_by)
+    for macro in sorted(invoked_by_tests):
+        reached_from.setdefault(macro, macro)
+    frontier = deque(sorted(invoked_by_tests))
+    while frontier:
+        macro = frontier.popleft()
+        for inner in sorted(expanded_by.get(macro, ())):
+            if inner in expanded_by and inner not in reached_from:
+                reached_from[inner] = reached_from[macro]
+                frontier.append(inner)
+
     for name in sources:
         text, masked = parsed[name]
         lines = text.split("\n")
@@ -567,7 +593,8 @@ def render(data: dict) -> str:
     add("\"Reached through\" follows calls by name inside the audited sources,")
     add("starting from the functions the tests call. It is a text match, so it")
     add("over-counts a little where two functions share a name and under-counts")
-    add("calls made through a trait or a macro.")
+    add("calls made through a trait. A macro that expands another macro is")
+    add("followed the same way; a function that expands one is not.")
     add("")
     add("Reading the numbers: \"boilerplate\" means the site carries the sentence")
     add("\"part of Hopper's reviewed zero-copy/backend boundary\", which says a")

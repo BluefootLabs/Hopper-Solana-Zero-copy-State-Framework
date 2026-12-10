@@ -118,6 +118,36 @@ impl Treasury {
     }
 }
 
+#[test]
+#[ignore = "requires HOPPER_TREASURY_FIXTURE_SBF"]
+fn empty_data_is_refused_even_when_the_program_id_starts_with_a_live_tag() {
+    let elf = std::fs::read(std::env::var("HOPPER_TREASURY_FIXTURE_SBF").unwrap()).unwrap();
+    // Pause has a fixed-size argument. Execute takes no arguments. An empty
+    // instruction sits immediately before this program ID in the loader frame.
+    for (tag, expected_accounts) in [(2, 2), (9, 5)] {
+        let mut id = [0x91; 32];
+        id[0] = tag;
+        let program = Pubkey::new_from_array(id);
+        let mut svm = Mollusk::default();
+        svm.add_program_with_loader_and_elf(&program, &LOADER_V3, &elf);
+        for count in [0, expected_accounts, expected_accounts + 1] {
+            let states: Vec<_> = (0..count)
+                .map(|i| (Pubkey::new_from_array([0x20 + i; 32]), wallet(1_000_000)))
+                .collect();
+            let metas = states
+                .iter()
+                .map(|(key, _)| AccountMeta::new(*key, false))
+                .collect();
+            let result =
+                svm.process_instruction(&Instruction::new_with_bytes(program, &[], metas), &states);
+            assert_eq!(
+                result.raw_result,
+                Err(InstructionError::InvalidInstructionData)
+            );
+        }
+    }
+}
+
 /// Everything the flow leaves behind, for the refusal tests to start from.
 struct Flow {
     admin: Account,
@@ -125,6 +155,50 @@ struct Flow {
     member_one: Account,
     member_two: Account,
     proposal: Account,
+}
+
+#[test]
+#[ignore = "requires the compiled treasury fixture"]
+fn deposit_accepts_the_maximum_total_and_preserves_error_order_and_balances() {
+    let t = Treasury::new();
+    let (flow, _) = run_to_approval(&t);
+    let key = t.treasury.0;
+    for (previous, amount, paused, error) in [
+        (u64::MAX - 1, 1u64, 0, None),
+        (u64::MAX, 1, 0, Some(InstructionError::ArithmeticOverflow)),
+        (1, u64::MAX, 0, Some(InstructionError::ArithmeticOverflow)),
+        (u64::MAX, 1, 1, Some(InstructionError::InvalidAccountData)),
+        (u64::MAX, 0, 1, Some(InstructionError::InvalidArgument)),
+        (0, 0, 0, Some(InstructionError::InvalidArgument)),
+    ] {
+        let mut treasury = flow.treasury.clone();
+        treasury.data[16] = paused;
+        treasury.data[59..67].copy_from_slice(&previous.to_le_bytes());
+        let mut ix = vec![3];
+        ix.extend_from_slice(&amount.to_le_bytes());
+        let result = t.run(
+            &ix,
+            &[
+                (ADMIN, true, true, flow.admin.clone()),
+                (key, false, true, treasury.clone()),
+                t.system(),
+            ],
+        );
+        if let Some(error) = error {
+            assert_eq!(result.raw_result, Err(error));
+            assert_eq!(account(&result, &key), treasury);
+            assert_eq!(account(&result, &ADMIN), flow.admin);
+        } else {
+            assert_eq!(result.raw_result, Ok(()));
+            let updated = account(&result, &key);
+            assert_eq!(word(&updated, 59), u64::MAX);
+            assert_eq!(updated.lamports, treasury.lamports + amount);
+            assert_eq!(
+                account(&result, &ADMIN).lamports,
+                flow.admin.lamports - amount
+            );
+        }
+    }
 }
 
 /// Run the published flow through `approve_proposal`, checking state as it
@@ -695,6 +769,17 @@ fn set_paused_covers_admin_guardian_and_refusal_paths() {
     let paused_treasury = account(&guardian_pause, &treasury_key);
     assert_eq!(paused_treasury.data[16], 1);
     assert_eq!(paused_treasury.data[17..], flow.treasury.data[17..]);
+    for wire_value in 2..=u8::MAX {
+        let result = t.run(
+            &[2, wire_value],
+            &[
+                (NEW_GUARDIAN, true, false, wallet(1_000_000)),
+                (treasury_key, false, true, flow.treasury.clone()),
+            ],
+        );
+        assert_eq!(result.raw_result, Ok(()), "wire value {wire_value}");
+        assert_eq!(account(&result, &treasury_key), paused_treasury);
+    }
 
     let guardian_unpause = t.run(
         &[2, 0],

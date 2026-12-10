@@ -31,18 +31,21 @@ compared, so the toolchain bump moved nothing.
 
 ## The hello program, instruction by instruction
 
-The raw tier's hello is four instructions: load the string, call the log
-syscall, return zero, exit. The framework's is nine:
+On sBPF v0 the successful raw path executes five disassembled instructions.
+It loads the string pointer and length, calls the log syscall, sets the
+return value and exits. The framework's successful path executes thirteen.
+The four loads and four comparisons ahead of the same log check the following
+conditions. The double-width immediate counts as one decoded instruction in both paths.
 
 | Instruction | What it checks |
 |---|---|
 | load data length, branch on zero | an instruction with no discriminator is refused |
 | load `data[0]`, branch on non-zero | only the handler the tag names runs |
-| load account count, branch if under one | the context's account floor |
+| load account count, branch if it differs from one | the context's exact account count |
 | load the account's signer flag, branch on clear | the `Signer` field |
 | log, return zero, exit | the handler |
 
-Eight instructions and eight compute units apart. Four of the eight are
+The successful paths differ by eight instructions and eight compute units. Four of the eight are
 checks the raw tier does not make at all, and the other four are the loads
 those checks read. There is no bookkeeping in the gap to remove.
 
@@ -82,3 +85,5 @@ from the off-chain tier.
 4. The counter, hello and vault rows are at the floor the log syscall sets.
    Further gains there need a heavier workload where the checks Hopper
    makes are the ones the program would have written by hand anyway.
+
+The December 8 performance PR benchmarks a later runtime at `c1605e1c`. Its default counter measured 340 CU per update, its canonical stored-seed counter measured 171 CU, and its treasury occupied 22,856 bytes. The table above records the earlier `cf7b1ba` build. [Later benchmark and toolchain](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/ce2092f2aeced2eb8d37f2fc285912117b5428cf/bench/framework-comparison/results/RESULTS.txt)

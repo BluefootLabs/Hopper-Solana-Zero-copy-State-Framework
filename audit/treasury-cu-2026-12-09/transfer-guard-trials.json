@@ -1,0 +1,242 @@
+{
+  "verifier": "Pina Mollusk 0.15.1 treasury flow and its admin-signer variant",
+  "verifierArgs": [
+    "--program-id",
+    "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+    "--case",
+    "treasury",
+    "--initialize-takes-bump",
+    "--ix",
+    "init_treasury=00",
+    "--ix",
+    "set_guardian=01",
+    "--ix",
+    "set_paused=02",
+    "--ix",
+    "deposit=03",
+    "--ix",
+    "add_member=04",
+    "--ix",
+    "update_member=05",
+    "--ix",
+    "remove_member=06",
+    "--ix",
+    "create_proposal=07",
+    "--ix",
+    "approve_proposal=08",
+    "--ix",
+    "execute_proposal=09"
+  ],
+  "instructionOrder": [
+    "init_treasury",
+    "set_guardian",
+    "set_paused",
+    "deposit",
+    "add_member",
+    "update_member",
+    "create_proposal",
+    "approve_proposal",
+    "execute_proposal",
+    "remove_member"
+  ],
+  "trials": [
+    {
+      "change": "Unmodified treasury and runtime",
+      "sha256": "2b1dee760d47c2f93f9965032fbde740304a2c8884ead7726f44e12e236662b9",
+      "bytes": 21232,
+      "guardianFlowCU": [
+        1401,
+        76,
+        66,
+        1229,
+        1470,
+        132,
+        1566,
+        186,
+        224,
+        198
+      ],
+      "adminPauseCU": 63
+    },
+    {
+      "change": "Construct System transfer metadata after borrow and policy checks",
+      "sha256": "2490433ba81664605ec41590239904aac743c62f6e04870b3067a89312a64614",
+      "bytes": 21248,
+      "guardianFlowCU": [
+        1401,
+        76,
+        66,
+        1229,
+        1470,
+        132,
+        1566,
+        186,
+        224,
+        198
+      ],
+      "adminPauseCU": 63
+    },
+    {
+      "change": "Outline failures in the general require macro",
+      "sha256": "f6eec1164d3ae04066920f8088f14da84846abcccddf82d900d7804d11ad64cd",
+      "bytes": 21640,
+      "guardianFlowCU": [
+        1401,
+        76,
+        65,
+        1229,
+        1470,
+        132,
+        1566,
+        232,
+        220,
+        198
+      ],
+      "adminPauseCU": 63
+    },
+    {
+      "change": "Combine late CPI metadata and outlined require failures",
+      "sha256": "e6240fcd0a28fb14d806c872b2cf4f24e722f2980e6158306012e15e78f10cf3",
+      "bytes": 21656,
+      "guardianFlowCU": [
+        1401,
+        76,
+        65,
+        1229,
+        1470,
+        132,
+        1566,
+        232,
+        220,
+        198
+      ],
+      "adminPauseCU": 63
+    },
+    {
+      "change": "Outline only the pause authority refusal, returning a Result",
+      "sha256": "2b1dee760d47c2f93f9965032fbde740304a2c8884ead7726f44e12e236662b9",
+      "bytes": 21232,
+      "guardianFlowCU": [
+        1401,
+        76,
+        66,
+        1229,
+        1470,
+        132,
+        1566,
+        186,
+        224,
+        198
+      ],
+      "adminPauseCU": 63
+    },
+    {
+      "change": "Outline only construction of the pause authority error",
+      "sha256": "2b1dee760d47c2f93f9965032fbde740304a2c8884ead7726f44e12e236662b9",
+      "bytes": 21232,
+      "guardianFlowCU": [
+        1401,
+        76,
+        66,
+        1229,
+        1470,
+        132,
+        1566,
+        186,
+        224,
+        198
+      ],
+      "adminPauseCU": 63
+    },
+    {
+      "change": "Express pause authorization as an early return",
+      "sha256": "2b1dee760d47c2f93f9965032fbde740304a2c8884ead7726f44e12e236662b9",
+      "bytes": 21232,
+      "guardianFlowCU": [
+        1401,
+        76,
+        66,
+        1229,
+        1470,
+        132,
+        1566,
+        186,
+        224,
+        198
+      ],
+      "adminPauseCU": 63
+    },
+    {
+      "change": "Route only the pause authority refusal through a generic cold helper",
+      "sha256": "2b1dee760d47c2f93f9965032fbde740304a2c8884ead7726f44e12e236662b9",
+      "bytes": 21232,
+      "guardianFlowCU": [
+        1401,
+        76,
+        66,
+        1229,
+        1470,
+        132,
+        1566,
+        186,
+        224,
+        198
+      ],
+      "adminPauseCU": 63
+    },
+    {
+      "change": "Evaluate both System transfer borrow checks before combining their results",
+      "sha256": "2b1dee760d47c2f93f9965032fbde740304a2c8884ead7726f44e12e236662b9",
+      "bytes": 21232,
+      "guardianFlowCU": [
+        1401,
+        76,
+        66,
+        1229,
+        1470,
+        132,
+        1566,
+        186,
+        224,
+        198
+      ],
+      "adminPauseCU": 63
+    },
+    {
+      "change": "Combine the boolean outcomes of both System transfer borrow checks",
+      "sha256": "2b1dee760d47c2f93f9965032fbde740304a2c8884ead7726f44e12e236662b9",
+      "bytes": 21232,
+      "guardianFlowCU": [
+        1401,
+        76,
+        66,
+        1229,
+        1470,
+        132,
+        1566,
+        186,
+        224,
+        198
+      ],
+      "adminPauseCU": 63
+    },
+    {
+      "change": "Check the System transfer destination borrow before the source",
+      "sha256": "2b1dee760d47c2f93f9965032fbde740304a2c8884ead7726f44e12e236662b9",
+      "bytes": 21232,
+      "guardianFlowCU": [
+        1401,
+        76,
+        66,
+        1229,
+        1470,
+        132,
+        1566,
+        186,
+        224,
+        198
+      ],
+      "adminPauseCU": 63
+    }
+  ]
+}

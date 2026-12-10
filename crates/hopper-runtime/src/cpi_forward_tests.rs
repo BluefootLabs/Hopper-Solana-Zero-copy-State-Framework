@@ -272,7 +272,15 @@ fn prepared_plan_rechecks_a_gate_installed_after_binding() {
     use crate::dyn_cpi::{CpiPlan, CpiRole};
     use crate::write_policy::{try_install_ambient_gate_with_args, WritePolicy, WriteRange};
 
-    static POLICY: WritePolicy = WritePolicy::with_lamports(&[WriteRange::whole_account(0)], &[0]);
+    const DATA: &[WriteRange] = &[WriteRange::whole_account(0)];
+    static POLICY: WritePolicy = WritePolicy::with_lamports(
+        if crate::write_policy::RAW_SURFACES_GUARDED {
+            DATA
+        } else {
+            &[]
+        },
+        &[0],
+    );
     const PLAN: CpiPlan<2> =
         CpiPlan::new([CpiRole::new(0, true, true), CpiRole::new(1, true, false)]);
     let set = accounts(&[(1, 100, true, true), (2, 20, false, true)]);

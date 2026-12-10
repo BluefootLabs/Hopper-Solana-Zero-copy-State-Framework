@@ -1,0 +1,107 @@
+{
+  "validator": "solana-test-validator 4.4.2 (src:1def29ed; feat:9fd5a0b5, client:Agave)",
+  "program": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD",
+  "upgrade": {
+    "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD",
+    "signature": "4gybtoYSS7ycrpw2aD2teRRKx7PA5P438Vtvr9vXrvksTgF4vdwKF49aGMyzhvpAzwFcZzmoKcqAzFBaqCgERVsM",
+    "slot": 12
+  },
+  "referenceSha256": "d624e555841b331559651695f621db5771ee2360aa839a026951ff6c2ae0eafb",
+  "replacementSha256": "866fc23cc97c83ba28773e94c88c8f328654cf1f1af863df072a70b9982c1189",
+  "stateSha256": "a1fcf7476be132e43074ea383cbe2b25bd411ac5f2286b879cf5bd19078c7de5",
+  "tare": {
+    "signature": "24ugSghfcMqaSwgCV2nhfFJZyMsLWu7qW3q6mXP2sPNwzpNcDXstc5URsBc8iufxvFkvbzu5ZzAdTLP9yNbPPMNa",
+    "slot": 4,
+    "cu": 1224,
+    "returned": null
+  },
+  "before": {
+    "signature": "BKoEY8vtxcPybvuqR7yodg2bzCfjVJXCBBHzPZacCNSSBcVJMLGPANBkPEF7RhMA8tVYJ4nvAbuGJ2kMswcYKUZ",
+    "slot": 5,
+    "cu": 1159,
+    "returned": {
+      "data": [
+        "wT9LM8O0Uh0=",
+        "base64"
+      ],
+      "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+    }
+  },
+  "after": {
+    "signature": "5M7dKWHkRCAveTYWtqN1jRgCDnYzzuh5eNcKyjqavysZ1mc9UM4ZVsaMC7Ags5jtuQaVESr7GRd4jWBzGoaeThFu",
+    "slot": 14,
+    "cu": 736,
+    "returned": {
+      "data": [
+        "wT9LM8O0Uh0=",
+        "base64"
+      ],
+      "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+    }
+  },
+  "repeatBefore": {
+    "signature": "PZpvxF6yeLAnSUfV2BmcuRzVBrMKirGzsnvKp6uYzzB3aimoarcCLMn83HgoCNkEkBQfjiPmXi6JxPjLtvedbqD",
+    "slot": 7,
+    "cu": 1911,
+    "returned": null,
+    "error": {
+      "InstructionError": [
+        0,
+        {
+          "Custom": 2013
+        }
+      ]
+    },
+    "logs": [
+      "Program BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD invoke [1]",
+      "Program log: Instruction: Tare",
+      "Program log: AnchorError caused by account: scale. Error Code: ConstraintZero. Error Number: 2013. Error Message: Expected zero account discriminant.",
+      "Program BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD consumed 1911 of 200000 compute units",
+      "Program BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD failed: custom program error: 0x7dd"
+    ]
+  },
+  "repeatAfter": {
+    "signature": "2KfYRf1Q6jBGAAuUWVMAmviwHJnYLmfvvLFrziKjwrCyjrXph5wB4jjWFt2N7GyWQ2bqipAosrXZvAvUjb5djqZz",
+    "slot": 16,
+    "cu": 351,
+    "returned": null,
+    "error": {
+      "InstructionError": [
+        0,
+        {
+          "Custom": 2013
+        }
+      ]
+    },
+    "logs": [
+      "Program BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD invoke [1]",
+      "Program log: AnchorError caused by account: scale. Error Code: ConstraintZero. Error Number: 2013. Error Message: Expected zero account discriminant.",
+      "Program BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD consumed 351 of 200000 compute units",
+      "Program BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD failed: custom program error: 0x7dd"
+    ]
+  },
+  "adjustBefore": {
+    "signature": "23VE6E36QHME5HACQu6ZvkMrN2DJnzoVtHGcYLpPds1iN2S1M1xjG3sP3t5u3gpYHST7ed7TDigHCGP2UdeXcXfu",
+    "slot": 6,
+    "cu": 1005,
+    "returned": {
+      "data": [
+        "AyBBIttwQPs=",
+        "base64"
+      ],
+      "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+    }
+  },
+  "adjustAfter": {
+    "signature": "hs9spoVc5jGv4jEaz79TDKAjpKJBVHJ11ot25JEPzmuN52hXbrFuXUoeEtwns8uR3UcTCEWRyMjUya5ixLmzEeB",
+    "slot": 15,
+    "cu": 555,
+    "returned": {
+      "data": [
+        "AyBBIttwQPs=",
+        "base64"
+      ],
+      "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+    }
+  }
+}

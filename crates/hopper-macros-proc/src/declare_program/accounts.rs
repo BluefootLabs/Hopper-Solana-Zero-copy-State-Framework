@@ -68,6 +68,7 @@ use syn::{Ident, LitStr};
 
 use super::anchor::{field_name, spelled};
 use super::camel_to_snake;
+pub(super) mod inputs;
 
 /// How deep a chain of type definitions is followed before it is taken for
 /// a cycle.
@@ -196,7 +197,7 @@ enum Overlay {
     /// Bytes the macro has no narrower type for.
     Raw,
     /// An enum whose variants carry nothing: the variant's index.
-    Enum,
+    Enum(usize),
     Array(Box<Fixed>, usize),
     /// A struct generated in `types`.
     Struct(String),
@@ -672,7 +673,7 @@ impl<'a> Reader<'a> {
                 if c_enum {
                     fixed(4, 4, Overlay::Raw)
                 } else {
-                    fixed(1, 1, Overlay::Enum)
+                    fixed(1, 1, Overlay::Enum(variants.len()))
                 }
             }
             "type" => self.fixed_of(body.get("alias")?, context, depth + 1),
@@ -791,7 +792,7 @@ impl<'a> Reader<'a> {
     /// The Rust type laid over a value of fixed size.
     fn overlay_type(fixed: &Fixed) -> TokenStream {
         match &fixed.overlay {
-            Overlay::U8 | Overlay::Enum => quote!(u8),
+            Overlay::U8 | Overlay::Enum(_) => quote!(u8),
             Overlay::I8 => quote!(i8),
             Overlay::Int { wire, .. } => {
                 let wire = format_ident!("{}", wire);
@@ -1074,7 +1075,7 @@ impl<'a> Reader<'a> {
         };
         match read {
             Read::Fixed(fixed) => match &fixed.overlay {
-                Overlay::U8 | Overlay::Enum => (quote!(u8), quote!(reader.u8()?)),
+                Overlay::U8 | Overlay::Enum(_) => (quote!(u8), quote!(reader.u8()?)),
                 Overlay::I8 => (quote!(i8), quote!(reader.i8()?)),
                 Overlay::Int { native, .. } => {
                     let native = format_ident!("{}", native);

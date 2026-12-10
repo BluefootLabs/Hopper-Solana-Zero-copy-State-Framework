@@ -1766,6 +1766,13 @@ impl<'info> AccountView<'info> {
         }
     }
 
+    /// Whether both views name the same account. The loader shares the record
+    /// of a duplicate account. Host views compare the keys by value.
+    #[inline(always)]
+    pub fn is_same_account(&self, other: &AccountView<'_>) -> bool {
+        crate::context::same_record(self, other)
+    }
+
     /// Chainable ownership check.
     #[inline(always)]
     pub fn check_owned_by(&self, program: &Address) -> Result<&Self, ProgramError> {
@@ -2145,7 +2152,7 @@ impl<'info> AccountView<'info> {
 
     #[inline]
     fn close_to_preflighted(&self, destination: &AccountView<'_>) -> ProgramResult {
-        if crate::address::address_eq(self.address(), destination.address()) {
+        if self.is_same_account(destination) {
             return Err(ProgramError::InvalidArgument);
         }
         self.check_borrow_mut()?;

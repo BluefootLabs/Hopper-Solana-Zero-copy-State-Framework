@@ -1,0 +1,448 @@
+{
+  "sizes": {
+    "counter_hopper.so": {
+      "before": {
+        "bytes": 3976,
+        "sha256": "c25b4d1c5ec3638793d8e427bfc2d32ef7ccccbb934d303a5cd2609a7ffd4445"
+      },
+      "after": {
+        "bytes": 4024,
+        "sha256": "67e8c73f864be7e7e8b7f00f061889518b51d82d2da50670a28bfc6aa8a5c83a"
+      }
+    },
+    "counter_hopper_seeded.so": {
+      "before": {
+        "bytes": 4208,
+        "sha256": "3a8f7e13d9f77e9c85c5fc5b122a14c4536ac264438801d69a051c09b4688462"
+      },
+      "after": {
+        "bytes": 4232,
+        "sha256": "8d41698c04b025b43ed7235148928e05921d00201dd1623436edc0cac7e36445"
+      }
+    },
+    "hello_hopper.so": {
+      "before": {
+        "bytes": 824,
+        "sha256": "fdfc550244e89c0bd5af1be829c65bf20976cfc5685e8403da66ebea6c07c5a5"
+      },
+      "after": {
+        "bytes": 824,
+        "sha256": "fdfc550244e89c0bd5af1be829c65bf20976cfc5685e8403da66ebea6c07c5a5"
+      }
+    },
+    "treasury_hopper.so": {
+      "before": {
+        "bytes": 22856,
+        "sha256": "2d6deb6d19b5048a00c876020cd9c7bd7c902e1ff6f56a2fe3f3be10907a3014"
+      },
+      "after": {
+        "bytes": 22856,
+        "sha256": "2d6deb6d19b5048a00c876020cd9c7bd7c902e1ff6f56a2fe3f3be10907a3014"
+      }
+    },
+    "vault_hopper.so": {
+      "before": {
+        "bytes": 7696,
+        "sha256": "f7e6eec51a997ac37415b87956ecc5a40ec52276b4fa50fc153dc05825c0db5c"
+      },
+      "after": {
+        "bytes": 7696,
+        "sha256": "f7e6eec51a997ac37415b87956ecc5a40ec52276b4fa50fc153dc05825c0db5c"
+      }
+    }
+  },
+  "samples": [
+    {
+      "file": "counter_hopper_seeded.so",
+      "bump": 255,
+      "program": "Be1H6fpCWPoPyYJF1E1GpL5jkZ1sWUvSS13SGbTwNV3z",
+      "before": {
+        "initialize": 1483,
+        "increment": 171
+      },
+      "after": {
+        "initialize": 1481,
+        "increment": 171
+      }
+    },
+    {
+      "file": "counter_hopper_seeded.so",
+      "bump": 254,
+      "program": "BaGaCvDdwWwNBXaCQH5eLF8V7MDn9ahzqUt1nFuePWeX",
+      "before": {
+        "initialize": 1823,
+        "increment": 171
+      },
+      "after": {
+        "initialize": 1817,
+        "increment": 171
+      }
+    },
+    {
+      "file": "counter_hopper_seeded.so",
+      "bump": 253,
+      "program": "CAQh4hJgsmD3dNmKPqdRZTf8moSPib94Xx7i9zgbDUNE",
+      "before": {
+        "initialize": 2150,
+        "increment": 171
+      },
+      "after": {
+        "initialize": 2128,
+        "increment": 171
+      }
+    },
+    {
+      "file": "counter_hopper_seeded.so",
+      "bump": 252,
+      "program": "JDENvEYwtFvfBB5LAmyQo4cArcT4u3MTdqcZM4czcUTu",
+      "before": {
+        "initialize": 2477,
+        "increment": 171
+      },
+      "after": {
+        "initialize": 2439,
+        "increment": 171
+      }
+    },
+    {
+      "file": "counter_hopper_seeded.so",
+      "bump": 250,
+      "program": "HgoYVddFXYMVMNoZNrQTRK8Dgzw97eHovC3GaSN9fE5u",
+      "before": {
+        "initialize": 3131,
+        "increment": 171
+      },
+      "after": {
+        "initialize": 3061,
+        "increment": 171
+      }
+    },
+    {
+      "file": "counter_hopper_seeded.so",
+      "bump": 248,
+      "program": "9BXj3yP4hnxwJMwDgFBjA18Rgvf28qS6deAPTeMDFDvm",
+      "before": {
+        "initialize": 3785,
+        "increment": 171
+      },
+      "after": {
+        "initialize": 3683,
+        "increment": 171
+      }
+    },
+    {
+      "file": "counter_hopper.so",
+      "bump": 255,
+      "program": "Be1H6fpCWPoPyYJF1E1GpL5jkZ1sWUvSS13SGbTwNV3z",
+      "before": {
+        "initialize": 1469,
+        "increment": 340
+      },
+      "after": {
+        "initialize": 1469,
+        "increment": 336
+      }
+    },
+    {
+      "file": "counter_hopper.so",
+      "bump": 254,
+      "program": "BaGaCvDdwWwNBXaCQH5eLF8V7MDn9ahzqUt1nFuePWeX",
+      "before": {
+        "initialize": 1469,
+        "increment": 340
+      },
+      "after": {
+        "initialize": 1469,
+        "increment": 336
+      }
+    },
+    {
+      "file": "counter_hopper.so",
+      "bump": 253,
+      "program": "CAQh4hJgsmD3dNmKPqdRZTf8moSPib94Xx7i9zgbDUNE",
+      "before": {
+        "initialize": 1469,
+        "increment": 340
+      },
+      "after": {
+        "initialize": 1469,
+        "increment": 336
+      }
+    },
+    {
+      "file": "counter_hopper.so",
+      "bump": 252,
+      "program": "JDENvEYwtFvfBB5LAmyQo4cArcT4u3MTdqcZM4czcUTu",
+      "before": {
+        "initialize": 1469,
+        "increment": 340
+      },
+      "after": {
+        "initialize": 1469,
+        "increment": 336
+      }
+    },
+    {
+      "file": "counter_hopper.so",
+      "bump": 250,
+      "program": "HgoYVddFXYMVMNoZNrQTRK8Dgzw97eHovC3GaSN9fE5u",
+      "before": {
+        "initialize": 1469,
+        "increment": 340
+      },
+      "after": {
+        "initialize": 1469,
+        "increment": 336
+      }
+    },
+    {
+      "file": "counter_hopper.so",
+      "bump": 248,
+      "program": "9BXj3yP4hnxwJMwDgFBjA18Rgvf28qS6deAPTeMDFDvm",
+      "before": {
+        "initialize": 1469,
+        "increment": 340
+      },
+      "after": {
+        "initialize": 1469,
+        "increment": 336
+      }
+    }
+  ],
+  "peers": [
+    {
+      "name": "Hopper default",
+      "elf": "counter_hopper.so",
+      "bytes": 4024,
+      "sha256": "67e8c73f864be7e7e8b7f00f061889518b51d82d2da50670a28bfc6aa8a5c83a",
+      "accountBytes": 25,
+      "bump": 250,
+      "verifierArgs": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-data",
+        "00",
+        "--increment-data",
+        "01",
+        "--account-size",
+        "25",
+        "--account-discriminator",
+        "01",
+        "--bump-offset",
+        "16",
+        "--count-offset",
+        "17",
+        "--initialize-takes-bump"
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1469,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 336,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "Hopper canonical stored seeds",
+      "elf": "counter_hopper_seeded.so",
+      "bytes": 4232,
+      "sha256": "8d41698c04b025b43ed7235148928e05921d00201dd1623436edc0cac7e36445",
+      "accountBytes": 57,
+      "bump": 250,
+      "verifierArgs": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-data",
+        "00",
+        "--increment-data",
+        "01",
+        "--account-size",
+        "57",
+        "--account-discriminator",
+        "5d",
+        "--bump-offset",
+        "56",
+        "--count-offset",
+        "16",
+        "--initialize-takes-bump"
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 3061,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 171,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "Quasar 0.2.0-release (5d6adbb)",
+      "elf": "counter_quasar.so",
+      "bytes": 10568,
+      "sha256": "16b85e6e0800b5e3409346bf3147a8dfea298542f06124978bb12c0d41ba2658",
+      "accountBytes": 10,
+      "bump": 250,
+      "verifierArgs": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-data",
+        "00",
+        "--increment-data",
+        "01",
+        "--account-size",
+        "10",
+        "--account-discriminator",
+        "01",
+        "--bump-offset",
+        "1",
+        "--count-offset",
+        "2"
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 3447,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 338,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "Pina",
+      "elf": "counter_pina.so",
+      "bytes": 4256,
+      "sha256": "61c10f14edc02981b489f4aafbbc001262b730d1f9dd6a07b4ae2cf2b41a9a74",
+      "accountBytes": 10,
+      "bump": 250,
+      "verifierArgs": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-data",
+        "00",
+        "--increment-data",
+        "01",
+        "--account-size",
+        "10",
+        "--account-discriminator",
+        "01",
+        "--bump-offset",
+        "1",
+        "--count-offset",
+        "2",
+        "--initialize-takes-bump"
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1484,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 342,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "Pinocchio 0.12.0",
+      "elf": "counter_pinocchio.so",
+      "bytes": 5336,
+      "sha256": "df64173bca301141018e6eea3e95f091c704c719f7203f4b96d1e662e81ca30e",
+      "accountBytes": 10,
+      "bump": 250,
+      "verifierArgs": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-data",
+        "00",
+        "--increment-data",
+        "01",
+        "--account-size",
+        "10",
+        "--account-discriminator",
+        "01",
+        "--bump-offset",
+        "1",
+        "--count-offset",
+        "2",
+        "--initialize-takes-bump"
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1489,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 1719,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "name": "Anchor v2 rc.4",
+      "elf": "counter_anchor_v2.so",
+      "bytes": 8216,
+      "sha256": "7a9a08c3db03399ea7db373e1582cc166b858316ff326bbb8d691636214ef39a",
+      "accountBytes": 24,
+      "bump": 250,
+      "verifierArgs": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-data",
+        "afaf6d1f0d989bed",
+        "--increment-data",
+        "0b12680968ae3b21",
+        "--account-size",
+        "24",
+        "--account-discriminator",
+        "6217cd9f0eca4f8b",
+        "--bump-offset",
+        "16",
+        "--count-offset",
+        "8"
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 3556,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 640,
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "baselineCommit": "ce2092f2aeced2eb8d37f2fc285912117b5428cf",
+  "toolchain": "cargo-build-sbf 4.4.0, platform-tools v1.57, Windows x86-64, sBPF v3, fat LTO, opt-level 3, one codegen unit, overflow checks disabled"
+}

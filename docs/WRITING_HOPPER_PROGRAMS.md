@@ -741,11 +741,10 @@ Things to know:
 - A group's rules see the group. They do not see the instruction's
   arguments or the context's other accounts. Check those in the handler.
 - The manifest has a row for each group field: the group's name, how many
-  the context takes and the flags of each account. The TypeScript, Rust,
-  Kotlin, C and Python clients are built from it. The Go client does not
-  write group accounts yet, and the Anchor IDL cannot say that an account
-  repeats. A caller there appends them in order after the context's own,
-  with the flags the group declares.
+  the context takes and the flags of each account. TypeScript, Rust,
+  Kotlin, C, Python and Go use these rows to build the account list.
+  With an Anchor IDL client, append the repeated accounts after the
+  context's own, in order, with the flags the group declares.
 - A `OneOf` field of a group is published with the flags the field
   declares and its variants. The program's own key marks a variant that
   signs, and a generated client asks for the variant in the group's keys
@@ -1002,10 +1001,9 @@ and `hopper manager accounts list` match on the same bytes.
 given. Compact layouts cannot declare seeds: without the fingerprint there
 is nothing to show where an account came from.
 
-The counter in
-[`bench/framework-comparison`](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/programs/counter/hopper-seeded/src/lib.rs)
-updates in 181 compute units this way and in 350 by hashing. The account is
-57 bytes where the hashed one is 25.
+In the December 9 development build, updating the canonical stored-seed
+counter used 170 CU and a 57-byte account. Checking the address by hashing
+used 335 CU and a 25-byte account. [Counter measurements](../audit/treasury-cu-2026-12-09/README.md)
 [The compiled tests](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs)
 run the refusals: another signer, every byte of the stored authority, another
 owner, another layout's header, a key that signs in place of the derived
@@ -2106,6 +2104,10 @@ ctx.accounts.vault.received.checked_add_assign(amount)?;
   the handler's question.
 - `hopper::system::Transfer` builds the same fixed instruction for two
   accounts that are not held, under the same lamport rule.
+- After the final typed write, `let to = ctx.accounts.vault.release();`
+  consumes the hold and returns the account view. Pass `to` to `Transfer`
+  or another checked CPI builder. The vault and treasury deposits in the
+  framework comparison both use this form.
 - Any other CPI that names a held account writable still goes through
   `lend_mut`, which checks the owner and the layout again when the call
   returns.

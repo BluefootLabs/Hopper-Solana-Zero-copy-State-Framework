@@ -76,8 +76,7 @@ pub fn transfer_lamports(
     // funnel, destroying lamports on the error path, a transfer must be
     // all-or-nothing. (Same pattern as the host System-transfer
     // emulation in `cpi.rs`.)
-    crate::write_policy::check_lamport_mutation(from.address())?;
-    crate::write_policy::check_lamport_mutation(to.address())?;
+    crate::write_policy::check_lamport_pair(from.address(), to.address())?;
     from.require_writable()?;
     to.require_writable()?;
 

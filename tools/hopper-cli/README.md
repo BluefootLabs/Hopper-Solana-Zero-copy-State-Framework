@@ -4,6 +4,8 @@ In the 0.6 workspace, a program with an account-key address argument exports its
 
 Create, build, test, and inspect Hopper programs from the command line.
 
+The 0.6 workspace's `hopper init --template quasar-port` generates a multisig with a bounded member list. To rename it or add a member, pass the writable multisig, a signing authority and enough additional signing members to meet its threshold. The generated README gives a 2-of-3 example.
+
 Export a consumer's dependency declaration with `hopper compile --emit manifest` and generate its TypeScript SDK with `hopper compile --emit ts`. A wallet can then resolve an entire chain of signed parent indices in its final draft. [Build the release registry and generate its clients](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/release-registry-2026-11-29/README.md#reproduce)
 
 The development CLI also validates two-input contracts and the requirement that both reviews identify one common origin. Its generated client links the branches against the final unsigned draft. [Build and test the two-builder registry](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/quorum-facts-2026-11-29/README.md#reproduce)

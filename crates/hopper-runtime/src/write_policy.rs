@@ -1206,12 +1206,25 @@ impl SpinlockGateStore {
 #[cfg(any(target_os = "solana", test))]
 pub(crate) const SBF_GATE_DEPTH: usize = 2;
 
+// The optional checker receives four scalars. A data range travels in one
+// word, with the offset in its low half and the size in its high half.
+// This keeps the Rust enum and its payload off the caller's stack.
+#[cfg(any(target_os = "solana", test))]
+#[derive(Clone, Copy)]
+enum GateOperation {
+    Lamports,
+    Delegation,
+    #[cfg(not(feature = "unguarded-raw-surfaces"))]
+    Data,
+    #[cfg(not(feature = "unguarded-raw-surfaces"))]
+    Transition,
+}
 /// Register the policy evaluator only when a gate is installed. Mutation
 /// sites load this optional callback instead of referencing the evaluator
 /// directly, so programs with no installation path can discard that code.
 /// The callback is a program function, never a borrowed account pointer.
 #[cfg(any(target_os = "solana", test))]
-type GateChecker = fn(&GateStore<SBF_GATE_DEPTH>, &Address, GateCheck) -> ProgramResult;
+type GateChecker = fn(&GateStore<SBF_GATE_DEPTH>, &Address, GateOperation, u64) -> ProgramResult;
 
 #[cfg(any(target_os = "solana", test))]
 #[repr(C)]
@@ -1229,7 +1242,22 @@ impl SbfGateState {
         args: &[u32],
     ) -> Result<u64, GateInstallError> {
         let token = self.store.install_with_args(accounts, policy, args)?;
-        self.checker = Some(GateStore::check);
+        self.checker = Some(|store, address, op, range| {
+            #[cfg(feature = "unguarded-raw-surfaces")]
+            let _ = range;
+            let check = match op {
+                GateOperation::Lamports => GateCheck::Lamports,
+                GateOperation::Delegation => GateCheck::Delegation,
+                #[cfg(not(feature = "unguarded-raw-surfaces"))]
+                GateOperation::Data => GateCheck::Data {
+                    offset: range as u32,
+                    size: (range >> 32) as u32,
+                },
+                #[cfg(not(feature = "unguarded-raw-surfaces"))]
+                GateOperation::Transition => GateCheck::Transition,
+            };
+            store.check(address, check)
+        });
         Ok(token)
     }
 
@@ -1243,7 +1271,20 @@ impl SbfGateState {
     #[inline(always)]
     fn check(&self, address: &Address, check: GateCheck) -> ProgramResult {
         match self.checker {
-            Some(checker) => checker(&self.store, address, check),
+            Some(checker) => {
+                let (op, range) = match check {
+                    GateCheck::Lamports => (GateOperation::Lamports, 0),
+                    GateCheck::Delegation => (GateOperation::Delegation, 0),
+                    #[cfg(not(feature = "unguarded-raw-surfaces"))]
+                    GateCheck::Data { offset, size } => (
+                        GateOperation::Data,
+                        u64::from(offset) | (u64::from(size) << 32),
+                    ),
+                    #[cfg(not(feature = "unguarded-raw-surfaces"))]
+                    GateCheck::Transition => (GateOperation::Transition, 0),
+                };
+                checker(&self.store, address, op, range)
+            }
             None => Ok(()),
         }
     }
@@ -1628,14 +1669,20 @@ pub(crate) fn check_lamport_mutation(address: &Address) -> ProgramResult {
 /// no balance outside the list changes and no byte outside a declared
 /// range changes.
 ///
-/// Only `cpi::invoke_system_transfer` calls this, and it builds the
-/// program id, the discriminator and both metas itself. It must not be
-/// called for an instruction or a program a caller chose.
+/// Direct balance moves and the fixed System transfer use this check. The
+/// latter builds its own program ID, discriminator and metas. A CPI chosen
+/// by the caller requires the delegation check.
 #[inline(always)]
 pub(crate) fn check_lamport_pair(from: &Address, to: &Address) -> ProgramResult {
     if !gate_store::any_active() {
         return Ok(());
     }
+    check_active_lamport_pair(from, to)
+}
+
+#[cold]
+#[inline(never)]
+fn check_active_lamport_pair(from: &Address, to: &Address) -> ProgramResult {
     gate_store::check(from, GateCheck::Lamports)?;
     gate_store::check(to, GateCheck::Lamports)
 }
@@ -1696,7 +1743,8 @@ pub const RAW_SURFACES_GUARDED: bool = !cfg!(feature = "unguarded-raw-surfaces")
 /// whole-account data grant and lamport permission. Same value-compare
 /// contract as [`check_lamport_mutation`]. The fixed System transfer is
 /// the single exemption, see [`check_lamport_pair`].
-#[inline]
+#[cfg_attr(target_os = "solana", inline(never))]
+#[cfg_attr(not(target_os = "solana"), inline)]
 pub(crate) fn check_lamport_delegation(address: &Address) -> ProgramResult {
     gate_store::check(address, GateCheck::Delegation)
 }

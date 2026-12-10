@@ -800,12 +800,12 @@ macro_rules! hopper_init {
             entry_ungated = false
         )
     }};
-    (@derive_plain $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, rent = $rent:expr, entry_ungated = $entry_ungated:expr) => {{
+    (@derive_plain $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, rent = $rent:expr, entry_ungated = $entry_ungated:expr $(, share_funded = $shared:expr)?) => {{
         $crate::hopper_init!(
             @create $payer, $account, $system, $program_id, $layout, $space,
             signers = $signers, bump = $bump, rent = $rent,
             refuse_existing = false,
-            entry_ungated = $entry_ungated,
+            entry_ungated = $entry_ungated, $(share_funded = $shared,)?
             stamp = |__hopper_data: &mut [u8],
                      __hopper_init_bump: ::core::option::Option<u8>|
              -> $crate::hopper_runtime::ProgramResult {
@@ -838,12 +838,12 @@ macro_rules! hopper_init {
             entry_ungated = false
         )
     }};
-    (@derive_seeded $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, stored_seeds = [$(($index:expr, $seed:expr)),* $(,)?], rent = $rent:expr, entry_ungated = $entry_ungated:expr) => {{
+    (@derive_seeded $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, stored_seeds = [$(($index:expr, $seed:expr)),* $(,)?], rent = $rent:expr, entry_ungated = $entry_ungated:expr $(, share_funded = $shared:expr)?) => {{
         $crate::hopper_init!(
             @create $payer, $account, $system, $program_id, $layout, $space,
             signers = $signers, bump = $bump, rent = $rent,
             refuse_existing = false,
-            entry_ungated = $entry_ungated,
+            entry_ungated = $entry_ungated, $(share_funded = $shared,)?
             stamp = |__hopper_data: &mut [u8],
                      __hopper_init_bump: ::core::option::Option<u8>|
              -> $crate::hopper_runtime::ProgramResult {
@@ -869,7 +869,7 @@ macro_rules! hopper_init {
             }
         )
     }};
-    (@create $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, rent = $rent:expr, refuse_existing = $refuse_existing:tt, entry_ungated = $entry_ungated:expr, stamp = $stamp:expr) => {{
+    (@create $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, rent = $rent:expr, refuse_existing = $refuse_existing:tt, entry_ungated = $entry_ungated:expr, $(share_funded = $shared:expr,)? stamp = $stamp:expr) => {{
         let payer = $payer;
         let account = $account;
         let program_id = $program_id;
@@ -921,7 +921,7 @@ macro_rules! hopper_init {
                 space,
                 owner: program_id,
             }
-            .invoke_signed_at(__hopper_init_signers, __hopper_entry_ungated)?;
+            .invoke_signed_planned_at(__hopper_init_signers, __hopper_entry_ungated, false $(|| $shared)?)?;
         }
 
         // The account's data was allocated by the System Program inside the

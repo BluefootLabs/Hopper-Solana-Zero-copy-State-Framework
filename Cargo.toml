@@ -108,6 +108,7 @@ members = [
     "bench/typed-calls/journal",
     "bench/typed-calls/scribe",
     "bench/anchor-idl/gate",
+    "bench/anchor-idl/replacement",
     "bench/anchor-idl/caller",
     "bench/sibling-introspection/program",
     "bench/pda-boundaries/program",
