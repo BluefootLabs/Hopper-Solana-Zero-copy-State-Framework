@@ -14,9 +14,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
   leaves the signature scheme to a verifier the program supplies, so a
   policy can ask for Ed25519, a post-quantum scheme, or both.
   `PreparedCpi::invoke_authorized_account` runs a prepared call only under
-  a proof for exactly that call. With ML-DSA-44 verified in the program a
-  signed transfer from a program address costs 1,345,601 CU, and a replay
-  is refused in 1,498. The TypeScript SDK carries the codec as
+  a proof for exactly that call. Under an Ed25519 key the proof is
+  borrowed from the transaction's own Ed25519 instruction with
+  `with_ed25519_precompile_payload`, no proof account and no copy: a
+  signed transfer from a program address costs 2,616 CU and a replay is
+  refused in 1,029. With ML-DSA-44 verified in the program the same
+  transfer costs 1,345,601 CU. The TypeScript SDK carries the codec as
   `hopperIntents`. [Guide](docs/CRYPTO_CAPABILITIES.md#signed-intents)
 
 - A CPI can be wider than one stack frame. `cpi::forward_in` and

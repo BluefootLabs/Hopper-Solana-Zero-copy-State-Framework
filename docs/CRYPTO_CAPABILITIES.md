@@ -17,7 +17,7 @@ without losing the exact bytes your protocol depends on.
 | Ed25519 precompile | `check_ed25519_signature`, `check_ed25519_signature_at`, `check_ed25519_signer`, `check_ed25519_signer_at` | Ed25519 program + instructions sysvar | Shipped |
 | Secp256k1 precompile | `check_secp256k1_instruction`, `check_secp256k1_instruction_at`, `check_secp256k1_instruction_at_cross_instruction`, `check_secp256k1_message_hash` | secp256k1 native program + instructions sysvar | Shipped |
 | Secp256k1 recover | `secp256k1_recover`, `recover_ethereum_address` | `sol_secp256k1_recover` | Shipped on-chain |
-| Signed intents | `hopper::crypto::intent`, `PreparedCpi::invoke_authorized`, `invoke_authorized_account`, `verify_ed25519_precompile_proof` | A verifier the program supplies, Clock sysvar | Shipped |
+| Signed intents | `hopper::crypto::intent`, `PreparedCpi::invoke_authorized`, `invoke_authorized_account`, `with_ed25519_precompile_payload`, `verify_ed25519_precompile_proof` | A verifier the program supplies, Clock sysvar | Shipped |
 | Merkle inclusion | `hopper_solana::crypto::merkle` | SHA-256 helper | Shipped |
 | Curve group operations | `curve_group_add`, `curve_group_sub`, `curve_group_mul`, `curve_multiscalar_mul` | `sol_curve_group_op`, `sol_curve_multiscalar_mul` | Shipped behind `crypto-curve` |
 | Poseidon | `poseidon_hashv`, `poseidon_hash`, `poseidon_bn254_x5` | `sol_poseidon` | Shipped behind `crypto-poseidon` |
@@ -178,16 +178,60 @@ Three limits. An intent does not make its signer a Solana signer. It covers
 one instruction, not the transaction around it. And the verifier you pass
 in is trusted code: it must refuse a scheme it does not know.
 
-For Ed25519, `verify_ed25519_precompile_proof` is a ready verifier. It
-checks the Instructions sysvar's address and owner itself, and it accepts
-only a precompile instruction that ran before the current one, with the
-key, the message and the signature stored inline.
+### With an Ed25519 key
 
-With ML-DSA-44 verified inside the program, a signed transfer out of a
-program address costs 1,345,601 CU in a 281,328 byte program. A refusal
-before the verifier runs costs under 1,700 CU, so nearly all of that is
-the signature check, and it leaves little of a 1.4 million CU transaction
-for anything else. A replayed intent is refused in 1,498 CU.
+The transaction already carries an Ed25519 proof when it holds an Ed25519
+instruction: the key, the message and the signature sit in that
+instruction's data, and the runtime has verified them before the program
+runs. `with_ed25519_precompile_payload` lends the program those three
+slices out of the Instructions sysvar. Nothing is copied and no proof
+account is needed.
+
+```rust
+use hopper::crypto::intent::IntentProof;
+use hopper::crypto::with_ed25519_precompile_payload;
+
+with_ed25519_precompile_payload(instructions, ed25519_ix_index, 0, |signed| {
+    let signatures = [signed.signature];
+    let proof = IntentProof { message: signed.message, signatures: &signatures };
+    PLAN.with_bound(&TARGET_PROGRAM, accounts, |call| {
+        call.invoke_authorized_account(
+            &data,
+            &signers,
+            &mut authority,
+            &DEPLOYMENT,
+            window,
+            &proof,
+            |scheme, key, message, signature| {
+                if scheme == ED25519 && signed.matches(key, message, signature) {
+                    Ok(())
+                } else {
+                    Err(ProgramError::MissingRequiredSignature)
+                }
+            },
+        )
+    })
+})?;
+```
+
+The reader checks the sysvar's address and owner itself, and it accepts
+only a precompile instruction that ran before the current one, with the
+key, the message and the signature stored inline. The key is the policy's
+to name: `matches` compares it with the key the authority account holds.
+`verify_ed25519_precompile_proof` makes the same checks for a program that
+keeps its proof somewhere else.
+
+A signed transfer out of a program address costs 2,616 CU this way, in a
+12,904 byte program. A replay is refused in 1,029 CU.
+[Fixture](../bench/intent-ed25519/README.md)
+
+### With a post-quantum key
+
+With ML-DSA-44 verified inside the program, the same transfer costs
+1,345,601 CU in a 281,328 byte program. A refusal before the verifier runs
+costs under 1,700 CU, so nearly all of that is the signature check, and it
+leaves little of a 1.4 million CU transaction for anything else. A
+replayed intent is refused in 1,498 CU.
 [Fixture](../bench/intent-mldsa/README.md)
 
 ## Feature-gated heavy crypto
