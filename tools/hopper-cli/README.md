@@ -44,10 +44,11 @@ The source-workspace SDK also exposes `describeInstructionCalls(ix, programId).o
 creates a standalone crate with the original selectors, account roles and
 custom error numbers. Each stub takes the original arguments, decoded and
 checked, and has the original return type. Docs in the IDL become doc
-comments, and each account carries a note of the address, seeds and
-relations the IDL records for it. The optional `--crate` checks handler
-names in the original inline program module. Implement the handler bodies
-and account checks, and verify original client requests before upgrading.
+comments. An address the IDL fixes for an account becomes an `address`
+constraint. Seeds and relations are notes on the field. The optional
+`--crate` checks handler names in the original inline program module.
+Implement the handler bodies and account checks, and verify original
+client requests before upgrading.
 Use `--local-hopper` for the unreleased version.
 
 ## Install

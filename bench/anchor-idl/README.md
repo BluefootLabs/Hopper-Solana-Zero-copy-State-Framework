@@ -210,8 +210,10 @@ hopper port --idl bench/anchor-idl/caller/idl/weighbridge.json --crate bench/anc
 The generated crate imports the original IDL, keeps the account order and
 signer/writable flags, and names the original custom error numbers. Each
 handler takes the original arguments, decoded and checked, and has the
-original return type. Docs in the IDL become doc comments. Each account
-carries a note of the address, seeds and relations the IDL records for it.
+original return type. Docs in the IDL become doc comments. An address the
+IDL fixes for an account becomes an `address` constraint, so the stub
+refuses any other account there. Seeds and relations are notes on the
+field.
 The handlers refuse every call until you implement the original program's
 rules, account checks, output and errors. The command leaves an existing
 output directory alone. Run on this IDL it writes thirteen stubs that build

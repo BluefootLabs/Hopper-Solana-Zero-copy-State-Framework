@@ -13,6 +13,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
   instructions. A second Rust and TypeScript pair builds the ledger and
   dial calls, sixteen rows that match byte for byte, and both compiled
   programs write the same accounts and return the same bytes for each.
+- `hopper port` checks an address the IDL fixes. The account's field
+  gets `#[account(address = ..)]`, so a stub refuses any other account
+  there before its author writes a line.
 - An Anchor port needs no argument parser written by hand.
   `declare_program!(bridge, "idl.json", decode { * })` decodes every
   instruction in the IDL. An argument of varying length becomes a borrowed
