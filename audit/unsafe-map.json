@@ -3192,7 +3192,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 8139,
+   "line": 8143,
    "kind": "fn",
    "function": "__hopper_view_at",
    "type": null,
@@ -3209,7 +3209,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::raw_unchecked#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 8667,
+   "line": 8675,
    "kind": "fn",
    "function": "raw_unchecked",
    "type": null,
@@ -3226,7 +3226,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::accounts_binding_fragments#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11684,
+   "line": 11692,
    "kind": "block",
    "function": "accounts_binding_fragments",
    "type": null,
@@ -3243,7 +3243,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::accounts_binding_fragments#2",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11701,
+   "line": 11709,
    "kind": "block",
    "function": "accounts_binding_fragments",
    "type": null,
@@ -3260,7 +3260,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::accounts_binding_fragments#3",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11714,
+   "line": 11722,
    "kind": "block",
    "function": "accounts_binding_fragments",
    "type": null,
@@ -3277,7 +3277,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::accounts_binding_fragments#4",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11731,
+   "line": 11739,
    "kind": "block",
    "function": "accounts_binding_fragments",
    "type": null,
@@ -3294,7 +3294,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11803,
+   "line": 11811,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3311,7 +3311,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#2",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11810,
+   "line": 11818,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3328,7 +3328,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#3",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11817,
+   "line": 11825,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3345,7 +3345,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#4",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11825,
+   "line": 11833,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3362,7 +3362,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#5",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11832,
+   "line": 11840,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3379,7 +3379,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#6",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11843,
+   "line": 11851,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3396,7 +3396,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#7",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11853,
+   "line": 11861,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3413,7 +3413,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#8",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11864,
+   "line": 11872,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3430,7 +3430,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#9",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11872,
+   "line": 11880,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3447,7 +3447,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#10",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11880,
+   "line": 11888,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3464,7 +3464,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#11",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11887,
+   "line": 11895,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -14081,12 +14081,12 @@
     "bench/canonical-pda/program/src/lib.rs",
     "bench/mint-plan/program/src/lib.rs",
     "bench/route-legs/router/src/context_plan.rs",
+    "bench/runtime-gate/entry/src/lib.rs",
     "crates/hopper-runtime/src/choice.rs (test module)",
     "crates/hopper-runtime/src/group.rs (test module)",
     "examples/hopper-sentinel/tests/flagship_host.rs",
     "examples/hopper-sentinel/tests/grillo_e2e.rs",
-    "tests/composite_contexts_integration.rs",
-    "tests/composite_options_integration.rs"
+    "tests/composite_contexts_integration.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -14515,12 +14515,12 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::new_from_entrypoint#1",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 115,
+   "line": 120,
    "kind": "fn",
    "function": "new_from_entrypoint",
    "type": "Context",
    "public": true,
-   "justification": "Must only be called at the start of a Solana VM entrypoint invocation before any `WriteGate` has been installed in the current invocation.",
+   "justification": "Must only be called at the start of a Solana VM entrypoint invocation before any `WriteGate` has been installed in the current invocation. The caller must also see that the context is bound before any code that could install a gate runs, or that [`forget_entry_proof`](Self::forget_entry_proof) is called first. The generated dispatcher decodes arguments from the instruction bytes and binds, and nothing else runs between the two.",
    "justification_class": "specific",
    "tests": [
     "crates/hopper-runtime/src/unsafe_site_tests.rs"
@@ -14534,7 +14534,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::parametric_write_args#1",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 150,
+   "line": 176,
    "kind": "block",
    "function": "parametric_write_args",
    "type": "Context",
@@ -14551,7 +14551,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::tail_seq_mut#1",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 838,
+   "line": 864,
    "kind": "block",
    "function": "tail_seq_mut",
    "type": "Context",
@@ -14570,7 +14570,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::tail_seq_ref#1",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 879,
+   "line": 905,
    "kind": "block",
    "function": "tail_seq_ref",
    "type": "Context",
@@ -14589,7 +14589,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::raw_ref#1",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 957,
+   "line": 983,
    "kind": "fn",
    "function": "raw_ref",
    "type": "Context",
@@ -14611,7 +14611,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::raw_ref#2",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 967,
+   "line": 993,
    "kind": "block",
    "function": "raw_ref",
    "type": "Context",
@@ -14633,7 +14633,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::raw_mut#1",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 976,
+   "line": 1002,
    "kind": "fn",
    "function": "raw_mut",
    "type": "Context",
@@ -14653,7 +14653,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::raw_mut#2",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 989,
+   "line": 1015,
    "kind": "block",
    "function": "raw_mut",
    "type": "Context",
@@ -14673,7 +14673,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::raw_unchecked#1",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 1005,
+   "line": 1031,
    "kind": "fn",
    "function": "raw_unchecked",
    "type": "Context",
@@ -14690,7 +14690,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::raw_unchecked#2",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 1011,
+   "line": 1037,
    "kind": "block",
    "function": "raw_unchecked",
    "type": "Context",
@@ -14707,7 +14707,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::as_mut_ptr#1",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 1037,
+   "line": 1063,
    "kind": "fn",
    "function": "as_mut_ptr",
    "type": "Context",
@@ -14724,7 +14724,7 @@
   {
    "id": "crates/hopper-runtime/src/context.rs::read_data#1",
    "file": "crates/hopper-runtime/src/context.rs",
-   "line": 1087,
+   "line": 1113,
    "kind": "block",
    "function": "read_data",
    "type": "Context",

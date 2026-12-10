@@ -2866,11 +2866,17 @@ fn handler_invocation_form(
             // could not read. Without the feature this is `decode(..)?`.
             let line = format!("{fn_name} failed: argument {}", handler.arg_names[index]);
             if let Some(parse) = tail_parser(index) {
+                // The parser is the author's function and it runs before
+                // the bind. A count-exact entry's context still says no
+                // gate has been installed, which the bind may no longer
+                // take for granted. Every other context never said so.
+                let forget = tiny.then(|| quote!(ctx.forget_entry_proof();));
                 return quote! {
                     let __hopper_tail_bytes = __hopper_decoder.take_remaining();
                     let #arg_ident = ::hopper::__runtime::__hopper_named_try!(#line,
                         #parse(__hopper_tail_bytes) #decode_error
                     );
+                    #forget
                 };
             }
             if bind_views {

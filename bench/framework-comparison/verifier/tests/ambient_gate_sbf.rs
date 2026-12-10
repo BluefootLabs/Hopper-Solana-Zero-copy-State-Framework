@@ -240,3 +240,84 @@ fn system_transfer_effect_preserves_data_permissions_in_sbf() {
         );
     }
 }
+
+/// A count-exact program begins with no gate installed, and a context its
+/// dispatcher binds skips the gate lookup on that proof. A gate a handler
+/// installs by hand comes later, so a bind after it has to look.
+#[test]
+#[ignore = "requires HOPPER_GATE_ENTRY_SBF pointing to the compiled entry-gate fixture"]
+fn a_gate_installed_by_hand_governs_a_later_bind_in_sbf() {
+    let path = std::env::var("HOPPER_GATE_ENTRY_SBF").expect("set HOPPER_GATE_ENTRY_SBF");
+    let elf = std::fs::read(path).expect("read entry-gate fixture ELF");
+    let program_id = Pubkey::new_from_array([86; 32]);
+    let payer = Pubkey::new_from_array([87; 32]);
+    let tally = Pubkey::new_from_array([88; 32]);
+    let system = keyed_account_for_system_program();
+    let mut svm = Mollusk::default();
+    svm.add_program_with_loader_and_elf(&program_id, &LOADER_V3, &elf);
+
+    let empty = vec![
+        (payer, Account::new(1_000_000_000, 0, &system.0)),
+        (tally, Account::new(0, 0, &system.0)),
+        system.clone(),
+    ];
+    let open = |case: u8| {
+        Instruction::new_with_bytes(
+            program_id,
+            &[case],
+            vec![
+                AccountMeta::new(payer, true),
+                AccountMeta::new(tally, true),
+                AccountMeta::new_readonly(system.0, false),
+            ],
+        )
+    };
+    let post = |case: u8, amount: u64| {
+        let mut data = vec![case];
+        data.extend_from_slice(&amount.to_le_bytes());
+        Instruction::new_with_bytes(program_id, &data, vec![AccountMeta::new(tally, false)])
+    };
+
+    // Creation under the gate that lets no balance move is refused and
+    // leaves both accounts as they were.
+    let sealed = svm.process_instruction(&open(4), &empty);
+    assert_eq!(sealed.raw_result, Err(InstructionError::Custom(0xD001)));
+    assert_eq!(sealed.resulting_accounts, empty);
+    println!(
+        "open under a sealed gate: {} CU",
+        sealed.compute_units_consumed
+    );
+
+    let opened = svm.process_instruction(&open(0), &empty);
+    assert_eq!(opened.raw_result, Ok(()));
+    println!("open: {} CU", opened.compute_units_consumed);
+    let created = opened.resulting_accounts[1].1.clone();
+    assert_eq!(created.owner, program_id);
+    let total_at = created.data.len() - 8;
+    let held = vec![(tally, created)];
+
+    let plain = svm.process_instruction(&post(1, 5), &held);
+    assert_eq!(plain.raw_result, Ok(()));
+    let mut expected = held.clone();
+    expected[0].1.data[total_at..].copy_from_slice(&5u64.to_le_bytes());
+    assert_eq!(plain.resulting_accounts, expected);
+    println!("post: {} CU", plain.compute_units_consumed);
+
+    // The gate grants no byte, so the hold may not open.
+    let refused = svm.process_instruction(&post(2, 5), &held);
+    assert_eq!(refused.raw_result, Err(InstructionError::Custom(0xD000)));
+    assert_eq!(refused.resulting_accounts, held);
+    println!(
+        "post under a sealed gate: {} CU",
+        refused.compute_units_consumed
+    );
+
+    // The gate grants the account, so the same bind writes.
+    let granted = svm.process_instruction(&post(3, 5), &held);
+    assert_eq!(granted.raw_result, Ok(()));
+    assert_eq!(granted.resulting_accounts, expected);
+    println!(
+        "post under a granting gate: {} CU",
+        granted.compute_units_consumed
+    );
+}

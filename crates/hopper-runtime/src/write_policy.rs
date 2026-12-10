@@ -1567,6 +1567,14 @@ pub fn try_install_lamport_gate<'accounts>(
 /// mutation, account transitions, writable CPI delegation, and accounts
 /// outside the declared write-set are governed for the guard's lifetime.
 ///
+/// A handler that installs a gate by hand and then binds a typed context
+/// with `bind`, `bind_with_args` or `bind_at` gets a governed bind: the
+/// hold it opens and the account it creates are both checked. The one bind
+/// that does not look is the dispatcher's own in a `profile = "tiny"`
+/// program, which runs before the handler, when no gate can be installed
+/// yet. Argument decoders run ahead of that bind and see only instruction
+/// bytes, so install gates from handlers, not from a decoder.
+///
 /// Under the `unguarded-raw-surfaces` size opt-out, installing a policy
 /// that declares data write ranges is refused with
 /// [`AMBIENT_GATE_UNGUARDED_BUILD`], that build cannot enforce the raw

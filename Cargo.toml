@@ -89,6 +89,7 @@ members = [
     "bench/framework-comparison/programs/treasury/hopper",
     "bench/framework-comparison/verifier",
     "bench/runtime-gate/program",
+    "bench/runtime-gate/entry",
     "bench/borrowed-args/program",
     "bench/argument-forms/program",
     "bench/held-growth/program",

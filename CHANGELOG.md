@@ -7,6 +7,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## 0.6.0 (unreleased): checked wire contracts
 
+- A gate installed by hand governs a bind that follows it in a
+  `profile = "tiny"` program. The dispatcher's bind skips the gate lookup
+  because it runs before any handler, and a context bound from inside a
+  handler was skipping it too: under a gate that lets no balance move, an
+  `init` field still ran its funded System creation, and a `StateMut` field
+  still opened its hold. `bind`, `bind_with_args` and `bind_at` now look
+  for a gate, and so does the dispatcher after a `parse_tail` function has
+  run. No benchmark program changes by a byte. A program that binds by hand
+  outside the tiny profile gains one instruction a bind.
+  [Fixture](bench/runtime-gate/README.md)
+
 - The `quasar-port` starter requires the stored threshold of distinct signing
   members to rename a multisig or add a signer. It rejects duplicate member
   keys at initialization. Existing projects generated from the starter need

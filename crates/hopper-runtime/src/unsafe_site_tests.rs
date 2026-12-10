@@ -592,6 +592,16 @@ fn prevalidated_holds_borrow_unborrowed_and_project_held_seeds() {
     ctx.set_write_policy(&EMPTY_POLICY);
     assert!(!ctx.is_entry_ungated());
 
+    // A bind the dispatcher did not make gives the proof up, and nothing
+    // brings it back.
+    // SAFETY: a host test context; no gate is installed on this thread yet.
+    let mut fresh = unsafe { Context::new_from_entrypoint(&pid, &views, &[]) };
+    assert!(fresh.is_entry_ungated());
+    fresh.forget_entry_proof();
+    assert!(!fresh.is_entry_ungated());
+    fresh.forget_entry_proof();
+    assert!(!fresh.is_entry_ungated());
+
     // A validated hold follows the configured raw data-write contract.
     let _gate = try_install_ambient_gate_with_args(&views, &EMPTY_POLICY, &[]).unwrap();
     views[0].check_loadable::<SeededBox>().unwrap();
