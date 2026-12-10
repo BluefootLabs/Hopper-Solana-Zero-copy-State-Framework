@@ -45,3 +45,12 @@ devnet deployment. It checked balances, proposal execution and account
 contents and matched the deployed ELF before and after the flow. Guardian
 pause cost 66 CU and deposit cost 1,227 CU. The 21,208-byte ELF matches the
 local peer-verifier run by SHA-256.
+
+We also built 21 treasury alternatives and ran all ten instructions with
+both the guardian and admin versions of the verifier. The trials changed
+the authority comparison, pause-byte normalization, overflow check,
+transfer borrow checks and the point where the destination releases its
+exclusive borrow. The best costs were still 66 CU for guardian pause, 63
+for admin pause and 1,227 for deposit. One variant saved eight bytes while
+leaving all three costs unchanged. The deployed treasury is the control.
+[Per-build hashes, sizes and instruction costs](treasury-trials.json)
