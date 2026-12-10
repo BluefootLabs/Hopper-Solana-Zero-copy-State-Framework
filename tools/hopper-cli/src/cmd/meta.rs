@@ -65,6 +65,7 @@ const TOP_LEVEL: &[&str] = &[
     "profile",
     "fetch",
     "init",
+    "port",
     "build",
     "test",
     "deploy",
@@ -96,7 +97,7 @@ const BASH_COMPLETION: &str = r#"_hopper() {
     local cur prev words cword
     _init_completion || return
     if [ "$cword" -eq 1 ]; then
-        COMPREPLY=($(compgen -W "schema compile inspect explain client profile fetch init build test deploy upgrade close migrate dump verify audit-check solana-check keys config lint fuzz expand tx manager doctor actions mobile test-gen completions version help" -- "$cur"))
+        COMPREPLY=($(compgen -W "schema compile inspect explain client profile fetch init port build test deploy upgrade close migrate dump verify audit-check solana-check keys config lint fuzz expand tx manager doctor actions mobile test-gen completions version help" -- "$cur"))
         return
     fi
     case "${words[1]}" in
@@ -128,6 +129,7 @@ _hopper() {
         'profile:bench or ELF flamegraph'
         'fetch:pull application-provisioned legacy manifest PDA'
         'init:scaffold a Hopper project'
+        'port:scaffold an Anchor replacement'
         'build:compile (optionally --watch)'
         'test:run tests (optionally --watch)'
         'deploy:deploy an SBF artifact'
@@ -166,6 +168,7 @@ complete -c hopper -n '__fish_use_subcommand' -a 'explain' -d 'narrate account/r
 complete -c hopper -n '__fish_use_subcommand' -a 'client' -d 'generate TS/KT/PY clients'
 complete -c hopper -n '__fish_use_subcommand' -a 'profile' -d 'bench or ELF flamegraph'
 complete -c hopper -n '__fish_use_subcommand' -a 'fetch' -d 'pull application-provisioned legacy manifest PDA'
+complete -c hopper -n '__fish_use_subcommand' -a 'port' -d 'scaffold an Anchor replacement'
 complete -c hopper -n '__fish_use_subcommand' -a 'init' -d 'scaffold a Hopper project'
 complete -c hopper -n '__fish_use_subcommand' -a 'build' -d 'compile (optionally --watch)'
 complete -c hopper -n '__fish_use_subcommand' -a 'test' -d 'run tests (optionally --watch)'
@@ -197,7 +200,7 @@ const POWERSHELL_COMPLETION: &str = r#"Register-ArgumentCompleter -Native -Comma
     param($wordToComplete, $commandAst, $cursorPosition)
 
     $words = @($commandAst.CommandElements | ForEach-Object { $_.ToString() })
-    $top = @('schema','compile','inspect','explain','client','profile','fetch','init','build','test','deploy','upgrade','close','migrate','dump','verify','audit-check','solana-check','keys','config','lint','fuzz','expand','tx','manager','doctor','actions','mobile','test-gen','completions','version','help')
+    $top = @('schema','compile','inspect','explain','client','profile','fetch','init','port','build','test','deploy','upgrade','close','migrate','dump','verify','audit-check','solana-check','keys','config','lint','fuzz','expand','tx','manager','doctor','actions','mobile','test-gen','completions','version','help')
     $nested = @{
         keys = @('new','list','print','pda','sync')
         config = @('get','set','list','reset','path')

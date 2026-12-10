@@ -421,7 +421,11 @@ that its original clients handle. In the weighbridge port, Anchor's TypeScript
 client reads the same scale after the upgrade and still reports
 `ConstraintZero` (2013) on a second initialization. Its original Rust and
 TypeScript clients produce identical bytes for 39 calls across seven instructions.
-The port imports checked incoming arguments for four handlers from the same IDL
+The current replacement implements all thirteen selectors. Its six ledger
+and dial handlers run against accounts written by both compiled programs.
+See the [replacement readiness roadmap](docs/REPLACEMENT_READINESS.md) for the migration command, public receipts and open comparisons.
+
+The December 9 port imported checked incoming arguments for four handlers from the same IDL
 the clients use. It borrows strings, vectors of integers and vectors of structs
 directly from those instructions.
 [Weighbridge migration and measurements](bench/anchor-idl/README.md#replaying-an-existing-anchor-client)

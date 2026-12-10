@@ -62,12 +62,14 @@ impl Harness {
 
     /// The same, with the program written with Anchor at its own address.
     fn with_bridge() -> Self {
+        Self::with_bridge_elf("HOPPER_ANCHOR_IDL_WEIGHBRIDGE_SBF")
+    }
+
+    fn with_bridge_elf(var: &str) -> Self {
         let mut harness = Self::new();
-        harness.svm.add_program_with_loader_and_elf(
-            &BRIDGE,
-            &LOADER_V3,
-            &elf("HOPPER_ANCHOR_IDL_WEIGHBRIDGE_SBF"),
-        );
+        harness
+            .svm
+            .add_program_with_loader_and_elf(&BRIDGE, &LOADER_V3, &elf(var));
         harness
     }
 
@@ -932,4 +934,72 @@ fn zero_copy_accounts_are_read_as_the_program_lays_them_out() {
         Err(InstructionError::AccountDataTooSmall)
     );
     assert!(h.bridge("gauge", &[], DIAL, &short).raw_result.is_err());
+}
+
+#[test]
+#[ignore = "requires both weighbridge ELFs"]
+fn both_writers_produce_accounts_that_both_programs_can_read() {
+    let anchor = Harness::with_bridge();
+    let hopper = Harness::with_bridge_elf("HOPPER_ANCHOR_IDL_REPLACEMENT_SBF");
+    let calibrate = [
+        &[7u8][..],
+        &88u64.to_le_bytes(),
+        &[1],
+        &u128::MAX.to_le_bytes(),
+        &23u32.to_le_bytes(),
+        &[0],
+        &45u32.to_le_bytes(),
+        &[1],
+        &67u16.to_le_bytes(),
+    ]
+    .concat();
+    let cases = ledgers()
+        .into_iter()
+        .map(|l| ("record", l.borsh(), LEDGER, &["peek", "total", "audit"][..]))
+        .chain(std::iter::once((
+            "calibrate",
+            calibrate,
+            DIAL,
+            &["gauge"][..],
+        )));
+    for (writer, input, key, readers) in cases {
+        let mut blank = Harness::blank(8 + input.len().max(64) + 29);
+        let last = blank.data.len() - 1;
+        blank.data[last] = 0xc1;
+        let write = |h: &Harness| {
+            let result = h.bridge(writer, &input, key, &blank);
+            assert_eq!(result.raw_result, Ok(()), "{writer}");
+            result
+                .resulting_accounts
+                .into_iter()
+                .find(|(address, _)| *address == key)
+                .unwrap()
+                .1
+        };
+        let original = write(&anchor);
+        let replacement = write(&hopper);
+        assert_eq!(original, replacement, "{writer}");
+        assert_eq!(original.data[last], 0xc1);
+        for vm in [&anchor, &hopper] {
+            assert_eq!(
+                vm.bridge(writer, &input, key, &original).raw_result,
+                Err(InstructionError::Custom(2013))
+            );
+        }
+        for reader in readers {
+            let expected = anchor.bridge(reader, &[], key, &replacement);
+            let actual = hopper.bridge(reader, &[], key, &original);
+            assert_eq!(actual.raw_result, Ok(()), "{reader}");
+            assert_eq!(expected.raw_result, Ok(()), "{reader}");
+            assert_eq!(expected.return_data, actual.return_data, "{reader}");
+            let mut foreign = original.clone();
+            foreign.owner = Pubkey::new_unique();
+            for vm in [&anchor, &hopper] {
+                assert_eq!(
+                    vm.bridge(reader, &[], key, &foreign).raw_result,
+                    Err(InstructionError::Custom(3007))
+                );
+            }
+        }
+    }
 }

@@ -1,7 +1,7 @@
 # Calling and replacing programs written with Anchor
 
 A Hopper caller uses two Anchor IDLs to invoke programs and read their
-accounts. A fourth program takes over seven instructions at the reference
+accounts. A fourth program takes over all thirteen instructions at the reference
 program's address. Each fixture runs as a compiled SBF program.
 
 - `caller`: the Hopper program. It imports both IDLs, passes its own
@@ -188,7 +188,31 @@ the weighbridge's address. The `scale_client.cjs` example builds the same
 39 calls independently with Anchor's TypeScript 1.2.0 client. Its bytes,
 program ID and account metas match the Rust client's.
 
-The port implements seven of the weighbridge's thirteen IDL instructions.
+The remaining six handlers read and write two forms of account. Ledger uses
+variable-width Borsh fields, including a vector of stops containing strings.
+Dial uses a padded C layout. The compiled differential test initializes each
+account with both binaries, compares the complete accounts including spare
+capacity, reads them in both directions and checks repeated initialization
+and foreign ownership.
+
+On December 10, the original Anchor client ran every instruction on both
+sides of a public devnet upgrade. It then read the surviving accounts and
+compared their data and return values. See the [deployment and transaction
+receipts](../../audit/weighbridge-devnet-2026-12-10/README.md).
+
+To start a port of your own, use the source checkout of the CLI:
+
+```sh
+hopper port --idl bench/anchor-idl/caller/idl/weighbridge.json --crate bench/anchor-idl/reference --out /tmp/bridge-port --local-hopper .
+```
+
+The generated crate imports the original IDL, keeps the account order and
+signer/writable flags, and names the original custom error numbers. Its
+handlers refuse every call until you implement the original program's rules,
+argument decoding, output and errors. The command leaves an existing output
+directory alone.
+
+The December 9 upgrade below measured the first seven handlers. The current fixture requires all thirteen selectors at compile time.
 `declare_program!(bridge, "../caller/idl/weighbridge.json", decode { adjust, inspect, weigh, declare })`
 generates inputs that the handlers can borrow directly. In `weigh`, for example,
 the plate borrows the client's UTF-8 bytes and the loads borrow its little-endian
@@ -196,7 +220,7 @@ integers, even when the first integer is unaligned. `admit` uses a custom decode
 for its enum with payloads. The remaining handlers are `audit`, `calibrate`,
 `gauge`, `peek`, `record` and `total`.
 
-The seven-handler Hopper ELF occupies **12,608 bytes**. The earlier five-handler
+The December 9 seven-handler Hopper ELF occupied **12,608 bytes**. The earlier five-handler
 ELF was 9,800 bytes. Every successful operation in the table that the earlier
 port supported now uses fewer CU. A refused second initialization rose from
 206 to 209 CU. Both builds check the full discriminator, the accounts, and the wire
@@ -292,10 +316,12 @@ out=/tmp/anchor-idl
 cargo build-sbf --manifest-path bench/anchor-idl/gate/Cargo.toml --arch v3 --sbf-out-dir $out -- --locked
 cargo build-sbf --manifest-path bench/anchor-idl/caller/Cargo.toml --arch v3 --sbf-out-dir $out -- --locked
 cargo build-sbf --manifest-path bench/anchor-idl/reference/Cargo.toml --arch v3 --sbf-out-dir $out -- --locked
+cargo build-sbf --manifest-path bench/anchor-idl/replacement/Cargo.toml --arch v3 --sbf-out-dir $out -- --locked
 
 HOPPER_ANCHOR_IDL_CALLER_SBF=$out/hopper_anchor_idl_caller.so \
 HOPPER_ANCHOR_IDL_GATE_SBF=$out/hopper_anchor_idl_gate.so \
 HOPPER_ANCHOR_IDL_WEIGHBRIDGE_SBF=$out/weighbridge.so \
+HOPPER_ANCHOR_IDL_REPLACEMENT_SBF=$out/hopper_anchor_idl_replacement.so \
   cargo test -p hopper-framework-verifier --locked --test anchor_idl_sbf -- --ignored --nocapture
 ```
 

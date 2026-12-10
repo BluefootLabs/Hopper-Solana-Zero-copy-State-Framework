@@ -1,4 +1,4 @@
-//! Seven weighbridge instructions at their existing address and wire layout.
+//! The weighbridge at its existing address and wire layout.
 #![cfg_attr(target_os = "solana", no_std)]
 
 use hopper::prelude::*;
@@ -12,6 +12,7 @@ mod sbf {
 #[allow(dead_code)]
 #[path = "../../reference/src/fold.rs"]
 mod fold;
+mod ledger;
 
 hopper::declare_program!(
     bridge,
@@ -20,7 +21,8 @@ hopper::declare_program!(
         adjust,
         inspect,
         weigh,
-        declare
+        declare,
+        calibrate
     }
 );
 
@@ -43,8 +45,31 @@ pub struct Read<'info> {
     pub lane: UncheckedAccount<'info>,
 }
 
+#[derive(Accounts)]
+pub struct Record<'info> {
+    #[account(mut)]
+    pub ledger: UncheckedAccount<'info>,
+}
+
+#[derive(Accounts)]
+pub struct Books<'info> {
+    pub ledger: UncheckedAccount<'info>,
+}
+
+#[derive(Accounts)]
+pub struct Calibrate<'info> {
+    #[account(mut)]
+    pub dial: UncheckedAccount<'info>,
+}
+
+#[derive(Accounts)]
+pub struct Dials<'info> {
+    pub dial: UncheckedAccount<'info>,
+}
+
 #[program(
     discriminators = "../caller/idl/weighbridge.json",
+    require_all_instructions,
     split_account_scan = true,
     unknown_discriminator_error = 101
 )]
@@ -110,6 +135,183 @@ mod replacement {
 
     fn invalid_arguments(_: ProgramError) -> ProgramError {
         ProgramError::Custom(102)
+    }
+
+    fn record_input(data: &[u8]) -> Result<&[u8], ProgramError> {
+        Ok(ledger::parse::<false>(data)?.body)
+    }
+
+    fn account_body<'a>(bytes: &'a [u8], tag: &[u8; 8]) -> Result<&'a [u8], ProgramError> {
+        let (actual, body) = bytes
+            .split_first_chunk::<8>()
+            .ok_or(ProgramError::Custom(3001))?;
+        if actual != tag {
+            return Err(ProgramError::Custom(3002));
+        }
+        Ok(body)
+    }
+
+    fn check_owner(account: &AccountView<'_>) -> ProgramResult {
+        if account.owned_by(&bridge::ID) {
+            Ok(())
+        } else if account.owned_by(&Address::new_from_array([0; 32])) && account.lamports() == 0 {
+            Err(ProgramError::Custom(3012))
+        } else {
+            Err(ProgramError::Custom(3007))
+        }
+    }
+
+    fn before_initialize(account: &AccountView<'_>, tag: &[u8; 8]) -> ProgramResult {
+        let bytes = account.try_borrow()?;
+        let (current, body) = bytes
+            .split_first_chunk::<8>()
+            .ok_or(ProgramError::Custom(3003))?;
+        let ledger = tag == &bridge::accounts::Ledger::DISCRIMINATOR;
+        if current != &[0; 8] {
+            let name = if ledger {
+                "AnchorError caused by account: ledger. Error Code: ConstraintZero. Error Number: 2013. Error Message: Expected zero account discriminant."
+            } else {
+                "AnchorError caused by account: dial. Error Code: ConstraintZero. Error Number: 2013. Error Message: Expected zero account discriminant."
+            };
+            hopper::hopper_runtime::log::log(name);
+            return Err(ProgramError::Custom(2013));
+        }
+        if ledger {
+            check_owner(account)?;
+            ledger::parse::<false>(body).map_err(|_| ProgramError::Custom(3003))?;
+        } else if !account.owned_by(&bridge::ID) {
+            return Err(ProgramError::Custom(3007));
+        }
+        Ok(())
+    }
+
+    fn write_error(err: ProgramError, accounts: &[AccountView<'_>], tag: &[u8; 8]) -> ProgramError {
+        match (accounts.first(), err) {
+            (None, _) => ProgramError::Custom(3005),
+            (Some(account), ProgramError::Immutable) => before_initialize(account, tag)
+                .err()
+                .unwrap_or(ProgramError::Custom(2000)),
+            (_, err) => err,
+        }
+    }
+    fn record_error(err: ProgramError, accounts: &[AccountView<'_>], _: &[u8]) -> ProgramError {
+        write_error(err, accounts, &bridge::accounts::Ledger::DISCRIMINATOR)
+    }
+    fn calibrate_error(err: ProgramError, accounts: &[AccountView<'_>], _: &[u8]) -> ProgramError {
+        write_error(err, accounts, &bridge::accounts::Dial::DISCRIMINATOR)
+    }
+
+    fn initialize(
+        account: &AccountView<'_>,
+        tag: &[u8; 8],
+        write: impl FnOnce(&mut [u8]) -> ProgramResult,
+    ) -> ProgramResult {
+        before_initialize(account, tag)?;
+        hopper::hopper_runtime::rent::check_rent_exempt(account).map_err(|err| match err {
+            ProgramError::AccountNotRentExempt => ProgramError::Custom(2005),
+            other => other,
+        })?;
+        let mut bytes = account.try_borrow_mut()?;
+        let (current, body) = bytes
+            .split_first_chunk_mut::<8>()
+            .ok_or(ProgramError::Custom(3003))?;
+        write(body)?;
+        *current = *tag;
+        Ok(())
+    }
+
+    #[instruction(parse_tail = record_input, decode_error = invalid_arguments, bind_error = record_error)]
+    pub fn record(ctx: Ctx<Record>, entry: &[u8]) -> ProgramResult {
+        initialize(
+            ctx.accounts.ledger.as_account(),
+            &bridge::accounts::Ledger::DISCRIMINATOR,
+            |body| {
+                body.get_mut(..entry.len())
+                    .ok_or(ProgramError::Custom(3004))?
+                    .copy_from_slice(entry);
+                Ok(())
+            },
+        )
+    }
+
+    fn read_ledger<const AUDIT: bool>(
+        account: &AccountView<'_>,
+        read: impl FnOnce(ledger::Ledger<'_>) -> u64,
+    ) -> Result<u64, ProgramError> {
+        check_owner(account)?;
+        let data = account.try_borrow()?;
+        let body = account_body(&data, &bridge::accounts::Ledger::DISCRIMINATOR)?;
+        Ok(read(
+            ledger::parse::<AUDIT>(body).map_err(|_| ProgramError::Custom(3003))?,
+        ))
+    }
+
+    #[instruction(bind_error = read_error)]
+    pub fn peek(ctx: Ctx<Books>) -> Result<u64, ProgramError> {
+        read_ledger::<false>(ctx.accounts.ledger.as_account(), |l| l.peek)
+    }
+    #[instruction(bind_error = read_error)]
+    pub fn total(ctx: Ctx<Books>) -> Result<u64, ProgramError> {
+        read_ledger::<false>(ctx.accounts.ledger.as_account(), |l| fold::total(l.total))
+    }
+    #[instruction(bind_error = read_error)]
+    pub fn audit(ctx: Ctx<Books>) -> Result<u64, ProgramError> {
+        read_ledger::<true>(ctx.accounts.ledger.as_account(), |l| l.audit)
+    }
+
+    #[instruction(parse_tail = bridge::inputs::Calibrate::parse, decode_error = invalid_arguments, bind_error = calibrate_error)]
+    pub fn calibrate(ctx: Ctx<Calibrate>, args: bridge::inputs::Calibrate) -> ProgramResult {
+        use bridge::types::{Dial, Notch};
+        use core::mem::{offset_of, size_of};
+        initialize(
+            ctx.accounts.dial.as_account(),
+            &bridge::accounts::Dial::DISCRIMINATOR,
+            |body| {
+                let b = body
+                    .first_chunk_mut::<{ size_of::<Dial>() }>()
+                    .ok_or(ProgramError::Custom(3003))?;
+                b[offset_of!(Dial, kind)] = args.kind;
+                let level = offset_of!(Dial, level);
+                b[level..level + 8].copy_from_slice(&args.level.to_le_bytes());
+                b[offset_of!(Dial, armed)] = args.armed.into();
+                let peak = offset_of!(Dial, peak);
+                b[peak..peak + 16].copy_from_slice(&args.peak.to_le_bytes());
+                for (i, (at, low)) in [
+                    (args.first_at, args.first_low),
+                    (args.second_at, args.second_low),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let start = offset_of!(Dial, notches) + i * size_of::<Notch>();
+                    b[start..start + 4].copy_from_slice(&at.to_le_bytes());
+                    b[start + offset_of!(Notch, low)] = low.into();
+                }
+                let ticks = offset_of!(Dial, ticks);
+                b[ticks..ticks + 2].copy_from_slice(&args.ticks.to_le_bytes());
+                Ok(())
+            },
+        )
+    }
+
+    #[instruction(bind_error = read_error)]
+    pub fn gauge(ctx: Ctx<Dials>) -> Result<u64, ProgramError> {
+        let account = ctx.accounts.dial.as_account();
+        if !account.owned_by(&bridge::ID) {
+            return Err(ProgramError::Custom(3007));
+        }
+        let data = account.try_borrow()?;
+        account_body(&data, &bridge::accounts::Dial::DISCRIMINATOR)?;
+        let dial =
+            bridge::accounts::Dial::from_bytes(&data).map_err(|_| ProgramError::Custom(3003))?;
+        Ok(fold::gauge(
+            dial.kind,
+            dial.level.get(),
+            dial.armed.get(),
+            dial.peak.get(),
+            dial.notches.map(|n| (n.at.get(), n.low.get())),
+            dial.ticks.get(),
+        ))
     }
 
     fn read_error(error: ProgramError, accounts: &[AccountView<'_>], _: &[u8]) -> ProgramError {
@@ -275,7 +477,7 @@ mod tests {
     #[test]
     fn host_manifest_lists_the_implemented_client_selectors() {
         let rows = replacement::__HOPPER_INSTRUCTION_DESCRIPTORS;
-        assert_eq!(rows.len(), 7);
+        assert_eq!(rows.len(), 13);
         for (name, expected) in [
             ("tare", bridge::TARE_DISCRIMINATOR),
             ("tally", bridge::TALLY_DISCRIMINATOR),
@@ -284,6 +486,12 @@ mod tests {
             ("admit", bridge::ADMIT_DISCRIMINATOR),
             ("weigh", bridge::WEIGH_DISCRIMINATOR),
             ("declare", bridge::DECLARE_DISCRIMINATOR),
+            ("record", bridge::RECORD_DISCRIMINATOR),
+            ("peek", bridge::PEEK_DISCRIMINATOR),
+            ("audit", bridge::AUDIT_DISCRIMINATOR),
+            ("total", bridge::TOTAL_DISCRIMINATOR),
+            ("gauge", bridge::GAUGE_DISCRIMINATOR),
+            ("calibrate", bridge::CALIBRATE_DISCRIMINATOR),
         ] {
             let row = rows.iter().find(|row| row.name == name).unwrap();
             assert_eq!(row.discriminator, expected);

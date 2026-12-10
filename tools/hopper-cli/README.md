@@ -38,6 +38,15 @@ In the unreleased workspace, `hopper compile --emit ts <manifest> --out-dir gene
 
 The source-workspace SDK also exposes `describeInstructionCalls(ix, programId).outcomes`. A declared field outcome names the role, field, relation and argument. For a fixed-position operand the SDK returns a copy of its encoded bytes. [Read a deposit's contract](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-smoke/README.md#caller-specified-field-outcomes)
 
+## Start an Anchor port
+
+`hopper port --idl <anchor.json> --crate <anchor-crate> --out <new-directory> --local-hopper <hopper-checkout>`
+creates a standalone crate with the original selectors, account roles and
+custom error numbers. The optional `--crate` checks handler names in the
+original inline program module. Implement the handler bodies and verify
+original client requests before upgrading. Use `--local-hopper` for the
+unreleased version.
+
 ## Install
 
 Install the 0.5.0 release:

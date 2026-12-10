@@ -6,6 +6,14 @@ Numbers below are dated fixtures, not guarantees for other applications.
 
 Run `python scripts/bench-framework-comparison.py --check-docs` to compare the four developer guide tables with the latest local results JSON. This check also prints the expected table if a guide drifts.
 
+## Public devnet check, December 10, 2026
+
+The macro hello now checks its single zero selector and nonempty data with
+one comparison. The program fell from 824 to 816 bytes and from 113 to
+112 CU. The pinned Pinocchio program took 111 CU. The 21,208-byte treasury
+completed all ten instructions on devnet, including guardian pause at 66 CU
+and deposit at 1,227 CU. [ELF hashes and finalized transactions](audit/weighbridge-devnet-2026-12-10/README.md)
+
 ## Default treasury and vault, December 9, 2026
 
 | Program ELF | Hopper before | Hopper after | Pinocchio | Pina | Quasar | Anchor v2 |

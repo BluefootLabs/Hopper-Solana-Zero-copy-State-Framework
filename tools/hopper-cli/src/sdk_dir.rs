@@ -4,13 +4,13 @@ use std::path::{Path, PathBuf};
 
 // Build outside the destination. Renaming a complete nonempty directory makes
 // concurrent publishers compete on one filesystem operation.
-struct Staging {
+pub(crate) struct Staging {
     path: PathBuf,
     published: bool,
 }
 
 impl Staging {
-    fn new(parent: &Path, destination: &Path) -> io::Result<Self> {
+    pub(crate) fn new(parent: &Path, destination: &Path) -> io::Result<Self> {
         loop {
             let mut nonce = [0u8; 16];
             getrandom::getrandom(&mut nonce).map_err(|err| io::Error::other(err.to_string()))?;
@@ -30,7 +30,11 @@ impl Staging {
             }
         }
     }
-    fn publish(&mut self, destination: &Path) -> io::Result<()> {
+    pub(crate) fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub(crate) fn publish(&mut self, destination: &Path) -> io::Result<()> {
         fs::rename(&self.path, destination)?;
         self.published = true;
         Ok(())

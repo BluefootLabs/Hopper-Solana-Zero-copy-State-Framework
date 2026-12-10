@@ -1,0 +1,122 @@
+{
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "program": "AyWoKf6vZjc4Gvf5ZpQmj9FCd3vVF8ct4B39VikuJRPU",
+  "deploymentSlot": 531515922,
+  "elfBytes": 136160,
+  "elfSha256": "cb4994d0356f2817bfa5d633150f36c7a1cefab11aba8f0aabcff98ad1d21d4e",
+  "transactions": [
+    {
+      "name": "record",
+      "signature": "33yiPn6SAPpxaXN2Wxc1Sdfvf4mLKNSqPym5FejGW1QbqvNnfKjPv2WgFBEdzyqNQfbu8KpqJsX3nWVJnVZ3mtBK",
+      "slot": 531515934,
+      "cu": 12072
+    },
+    {
+      "name": "peek",
+      "signature": "CMWVYdBuAZ3uyVbh9VAfyoT35EJAkw3uubvG9Cb5z3NdmKrm7brVQnKEkunhLKVTMMqGY6xUYugSEnJmVBVnRRs",
+      "slot": 531515938,
+      "cu": 6136,
+      "value": "P+BgC0vdF98="
+    },
+    {
+      "name": "total",
+      "signature": "mzJ6GhABCZg9gUYZ1195tXJpM8JMbx8KwcT6CwG5nyn6zYWyeKtE5QSFLsMXgXPB99NSg9eE7NS9H1YMjFF1sq6",
+      "slot": 531515942,
+      "cu": 6058,
+      "value": "bV+Q8MAh8FI="
+    },
+    {
+      "name": "audit",
+      "signature": "doSQPeHwpthNRYnY58EceJjk3eNyDcAraUGbKDtRz3yTKwtvyHNfgAwizsMkYBAaPp9yhYERcpNp6r9wkdp4q3s",
+      "slot": 531515947,
+      "cu": 7818,
+      "value": "yEDuzPn7Blk="
+    },
+    {
+      "name": "tare",
+      "signature": "2rYkFUueFoSQp7SmoHpTUfJtBtSaBdNhswpMrMoiz2uj8ApcBL4cobb6snXhJ8eii4RSgp689C61HXdeadzeiNQB",
+      "slot": 531515969,
+      "cu": 2243
+    },
+    {
+      "name": "tally",
+      "signature": "2oTCFA7GJNREmfejuWe4BuZDfPuH7A3aHK8BGyBtaJedZaWuxCbjhbnkbFCexuo358X3TjpBcrmrZZKLkcFF25VY",
+      "slot": 531515973,
+      "cu": 1673,
+      "value": "A2H88UGlM3Y="
+    },
+    {
+      "name": "calibrate",
+      "signature": "ERjJJQV2LvKgwaHB4AnT7eTqp3TTmbGmRz3eycowpgY9uyVJRGsTW9qCbJjEL5h2gnB66wRqX9JLNcVarfRJ5Wz",
+      "slot": 531515977,
+      "cu": 2553
+    },
+    {
+      "name": "gauge",
+      "signature": "3ywpwhXcgM1wYSu9zMJpbyUXPxdas6GNt8wAnoHzKUjo3YWdag4GvcUTgrfY2kiYcE8uoCeW1Vp8uPdNjiNcRV8y",
+      "slot": 531515981,
+      "cu": 1528,
+      "value": "T38bhNeIx+Q="
+    },
+    {
+      "name": "weigh",
+      "signature": "2PwaT9euwdYAMN2aUdYcnLMMEpgoWQeAmi5twYh5XfCweuoQ6cKcN3SXTuYkBctDQKJCXqUPvep2d38jRCa3PN69",
+      "slot": 531515990,
+      "cu": 2005,
+      "value": "3V+a+15Dk6M="
+    },
+    {
+      "name": "declare",
+      "signature": "2CuDAkW5MBCqXLdHB9zi6VWWMGjXK7pqEz2RGP2JDn8hTy2LiQLrcxpJUsumR7KRnsSQVEB8xrWZbp2CxEBGfMZU",
+      "slot": 531515994,
+      "cu": 2553,
+      "value": "rB+9yHW6vbo="
+    },
+    {
+      "name": "inspect",
+      "signature": "4FyiYxH1qJzkT4xTrHuEgCvBoEA1Ncx5jdniPCyHvXhYmZPzX7hxRWbfydEVNkx65XZFwxHLpTWHM9mc3LJ9iuwp",
+      "slot": 531515998,
+      "cu": 1804,
+      "value": "/J8o4e7SbCc="
+    },
+    {
+      "name": "admit",
+      "signature": "4E2MCSZQNecKCV9k7UpWvcyq7aWow14CW9QRsnpZySEeenoJbkqPS4AuwuYADPZhjGpJPoFMFWumRmwBe41niYra",
+      "slot": 531516002,
+      "cu": 1970,
+      "value": "cN+e4AyjIMk="
+    },
+    {
+      "name": "adjust",
+      "signature": "3Ki83PBWVF1KLSnRtvboTfJXPKsMyq2pkW8kS66khBNd9MCYx4HQ6Gxa9JqgYFtbqt9hM8EEoQ3DMWgfR5P8Z3ej",
+      "slot": 531516007,
+      "cu": 1686,
+      "value": "aARltF3cEPQ="
+    }
+  ],
+  "accounts": {
+    "ledger": {
+      "address": "5sHmxYUNCgooQh1TLTZBMbM1xm1hqGUYaUWg48i5mdK5",
+      "sha256": "3c657a83e4419ec250b8d5a840b8bafadab7026bd98e598924e107ca4b3c3e82",
+      "reads": {
+        "peek": "P+BgC0vdF98=",
+        "total": "bV+Q8MAh8FI=",
+        "audit": "yEDuzPn7Blk="
+      }
+    },
+    "scale": {
+      "address": "EVYqzzo3rNgcY7TbUGJRE8PBwFec8i28cHXhFNEUpAnp",
+      "sha256": "9d732cff496053bb8a3937261068db1862c9702923428f9a1ab68abd04843f09",
+      "reads": {
+        "tally": "A2H88UGlM3Y="
+      }
+    },
+    "dial": {
+      "address": "7Q2CoAKF2DwG1Zcaiz5yXFwLvDDXQtRCSNcg1DCL5u98",
+      "sha256": "6c31930d8caa798dfb4d6e1a1fc14a25e31c5004155ebc303173abb0bd57a0d1",
+      "reads": {
+        "gauge": "T38bhNeIx+Q="
+      }
+    }
+  }
+}

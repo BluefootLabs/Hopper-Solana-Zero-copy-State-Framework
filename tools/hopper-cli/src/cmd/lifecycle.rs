@@ -1661,7 +1661,7 @@ fn normalize_crate_name(input: &str) -> String {
     output.trim_matches('_').to_string()
 }
 
-fn render_hopper_dependency(local_path: Option<&str>, template: Template) -> String {
+pub(super) fn render_hopper_dependency(local_path: Option<&str>, template: Template) -> String {
     let features = template.cargo_features();
     match local_path {
         Some(path) => format!(
@@ -1685,7 +1685,7 @@ fn render_template_lib_rs(template: Template) -> String {
     }
 }
 
-fn render_cargo_toml(crate_name: &str, dependency: &str) -> String {
+pub(super) fn render_cargo_toml(crate_name: &str, dependency: &str) -> String {
     format!(
         "[package]\nname = \"{crate_name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\nlicense = \"Apache-2.0\"\npublish = false\ndescription = \"Hopper program scaffold\"\n\n# `cdylib` alone: with an rlib in the list cargo drops `-C lto` for the\n# on-chain artifact and the release profile below loses its size win. Unit\n# tests live in src/lib.rs under #[cfg(test)], which needs no rlib.\n[lib]\ncrate-type = [\"cdylib\"]\n\n[dependencies]\n{dependency}\n\n[lints.rust]\nunexpected_cfgs = {{ level = \"allow\", check-cfg = ['cfg(target_os, values(\"solana\"))'] }}\n\n# On-chain release profile: a single code-generation unit and full LTO.\n# Application arithmetic keeps overflow checks enabled.\n[profile.release]\noverflow-checks = true\nlto = \"fat\"\ncodegen-units = 1\n\n[profile.release.build-override]\nopt-level = 3\nincremental = false\ncodegen-units = 1\n\n# The reviewed Hopper substrate opts back out of overflow checks: its\n# arithmetic is explicitly checked/widened where it matters and its parsing\n# loops are bounds-guarded by construction, so the flag only adds flat CU\n# there. YOUR program crate keeps full checking. This mirrors the Hopper\n# workspace's own release profile, which is the configuration used for its\n# published CU figures.\n[profile.release.package.hopper-native]\noverflow-checks = false\n[profile.release.package.hopper-runtime]\noverflow-checks = false\n[profile.release.package.hopper-lang]\noverflow-checks = false\n"
     )
