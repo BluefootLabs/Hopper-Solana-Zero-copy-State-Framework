@@ -127,6 +127,30 @@ pub(super) fn write_finders(
         format_args!("Resolve{instruction}Accounts"),
     );
     writeln!(f, "func {resolver}(programID Pubkey, accounts {accounts_type}{args_param}) ({accounts_type}, error) {{")?;
+    let bumps_type = if required.is_empty() {
+        None
+    } else {
+        let with_bumps = names.name(
+            Owner::instruction(ix.name),
+            format_args!("Resolve{instruction}AccountsWithBumps"),
+        );
+        let bumps = names.name(
+            Owner::instruction(ix.name),
+            format_args!("{instruction}Bumps"),
+        );
+        writeln!(f, "\taccounts, _, err := {with_bumps}(programID, accounts{args_call})\n\treturn accounts, err\n}}\n")?;
+        writeln!(f, "type {bumps} struct {{")?;
+        for (field, _) in &required {
+            writeln!(f, "\t{field} byte")?;
+        }
+        writeln!(f, "}}\n")?;
+        writeln!(
+            f,
+            "// {with_bumps} returns required PDA addresses and their canonical bumps in one pass."
+        )?;
+        writeln!(f, "func {with_bumps}(programID Pubkey, accounts {accounts_type}{args_param}) ({accounts_type}, {bumps}, error) {{")?;
+        Some(bumps)
+    };
     for account in ix.accounts.iter().filter(|acc| {
         !clientgen::account_is_optional(prog, ix, acc)
             && clientgen::account_fixed(prog, ix, acc).is_some()
@@ -138,17 +162,22 @@ pub(super) fn write_finders(
             account_key(prog, ix, account.name)
         )?;
     }
-    if !required.is_empty() {
-        writeln!(f, "\tvar err error")?;
+    if let Some(bumps) = bumps_type {
+        writeln!(f, "\tvar bumps {bumps}\n\tvar err error")?;
+        for (field, finder) in required {
+            writeln!(
+                f,
+                "\taccounts.{field}, bumps.{field}, err = {finder}(programID, accounts{args_call})"
+            )?;
+            writeln!(
+                f,
+                "\tif err != nil {{ return {accounts_type}{{}}, {bumps}{{}}, err }}"
+            )?;
+        }
+        writeln!(f, "\treturn accounts, bumps, nil\n}}\n")?;
+    } else {
+        writeln!(f, "\treturn accounts, nil\n}}\n")?;
     }
-    for (field, finder) in required {
-        writeln!(
-            f,
-            "\taccounts.{field}, _, err = {finder}(programID, accounts{args_call})"
-        )?;
-        writeln!(f, "\tif err != nil {{ return {accounts_type}{{}}, err }}")?;
-    }
-    writeln!(f, "\treturn accounts, nil\n}}\n")?;
     let builder = names.name(
         Owner::instruction(ix.name),
         format_args!("Build{instruction}Instruction"),

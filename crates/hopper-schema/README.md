@@ -33,12 +33,12 @@ Rust name. TypeScript instruction builders check fixed byte argument lengths
 before encoding, preventing short inputs from being padded or long inputs
 from overlapping another argument. Rust's generated argument is `[u8; N]`.
 
-Bounded instruction arguments have checked Rust, TypeScript and Python encoders.
-Rust also generates checked decoders and returns `Result` from bounded builders;
-Python represents elements as exact-width `bytes` and counts string capacity in
-UTF-8 bytes. C, Go and Kotlin builders refuse these encodings explicitly before
-producing data. Scalar and container aliases retain their manifest widths and
-encodings. See the [migration guide](https://hopperzero.dev/docs/migration-0-6).
+TypeScript, Rust, Python, Kotlin, Go and C builders check bounded arguments
+before emitting the instruction. Rust also generates checked decoders and
+returns `Result` from bounded builders. Python represents vector elements as
+exact-width `bytes` and counts string capacity in UTF-8 bytes. Scalar and
+container aliases retain their manifest widths and encodings.
+[Migration guide](https://hopperzero.dev/docs/migration-0-6)
 
 ## What's in here
 
@@ -52,7 +52,7 @@ encodings. See the [migration guide](https://hopperzero.dev/docs/migration-0-6).
 - **Schema diff** - Field-level diffing between layout versions.
 - **Compatibility classification** - Identical, WireCompatible, AppendSafe, MigrationRequired, or Incompatible.
 - **Migration planner** - Segment-role-aware migration steps between layout versions.
-- **Client generation** - TypeScript, Kotlin (`org.sol4k`), Python, Rust, Go, and C generators from program manifests.
+- **Client generation** - TypeScript, Kotlin (`org.sol4k`), Python, Rust, Go, and C generators from program manifests. The unreleased Go generator reads repeated account groups, variant signer flags, trailing account limits and fixed-size returns from the program's declarations. Its `Resolve<Instruction>AccountsWithBumps` helper returns the required derived addresses and their canonical bumps in one pass.
 - **Field intents** - Semantic annotations such as Balance, Authority, Timestamp, and Counter.
 - **Field rules** (new in 0.5) - `FieldRule` carries a `#[check]` rule as written, the inclusive integer bounds it decides, and whether those bounds are the whole rule. `FieldRule::change_to` classifies a change between two releases as unchanged, tightened, widened, or rewritten, and `ManifestJsonWithRules` exports the rules under `fieldRules`.
 - **Account decoding** - Header and field-level decode from raw bytes using manifest metadata.

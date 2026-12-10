@@ -213,9 +213,25 @@ fn the_manifest_and_the_solana_idl_say_what_each_alias_resolves_to() {
 fn every_client_decodes_the_type_behind_the_alias() {
     use hopper::hopper_schema::c_client::CClientGen;
     use hopper::hopper_schema::clientgen::{KtInstructions, TsInstructions, TsKitClient};
+    use hopper::hopper_schema::go_client::GoClientGen;
     use hopper::hopper_schema::python_client::PyInstructions;
     use hopper::hopper_schema::rust_client::RsClientGen;
 
+    let go = GoClientGen(program_manifest()).to_string();
+    for (name, ty) in [
+        ("Level", "uint64"),
+        ("Keeper", "Pubkey"),
+        ("Drift", "int32"),
+        ("Flooding", "bool"),
+        ("Stamp", "[12]byte"),
+    ] {
+        assert!(go.contains(&format!(
+            "func Decode{name}Return(data []byte) ({ty}, error)"
+        )));
+    }
+    if let Some(path) = std::env::var_os("HOPPER_GO_RETURNS_CLIENT") {
+        std::fs::write(path, go).unwrap();
+    }
     let web3 = format!("{}", TsInstructions(&PROGRAM_MANIFEST));
     assert!(
         web3.contains("export function decodeLevelReturn(data: Uint8Array): bigint {"),

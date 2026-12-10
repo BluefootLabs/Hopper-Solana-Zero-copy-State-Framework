@@ -1111,10 +1111,18 @@ fn the_manifest_says_what_each_group_is() {
     use hopper::hopper_schema::c_client::CClientGen;
     use hopper::hopper_schema::clientgen::{KtInstructions, TsInstructions, TsKitClient};
     use hopper::hopper_schema::codama::ManifestJson;
+    use hopper::hopper_schema::go_client::GoClientGen;
     use hopper::hopper_schema::python_client::PyInstructions;
     use hopper::hopper_schema::rust_client::RsClientGen;
     use hopper::hopper_schema::{ChoiceVariant, GroupAccountDescriptor};
 
+    let go = GoClientGen(program_manifest()).to_string();
+    assert!(go.contains("Watches []WatchKeys"));
+    assert!(go.contains("SignoffAs string"));
+    assert!(go.contains("RemainingAccounts []AccountMeta"));
+    if let Some(path) = std::env::var_os("HOPPER_GO_GROUPS_CLIENT") {
+        std::fs::write(path, go).unwrap();
+    }
     let remaining = |name: &str| {
         PROGRAM_MANIFEST
             .instructions
