@@ -1,0 +1,137 @@
+{
+  "cluster": "devnet",
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "program": "7YiKSSYCpZnPN2B3ukM2WXf7acvv9LPeA8dfVi4omqYx",
+  "treasury": "49iE7KRav2xpuYgmPacEeiHAJidxBbYx3Ua49VJoEZHP",
+  "payer": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+  "proposer": "GcjDR6TryRkKYchp5bVKYMbnv6k88ZBbAKHeSfi5XhMd",
+  "voter": "6DLXeuJeKTwZyodGQWJ7eVjoUFkg1ZcA4gkEV7aBbdXP",
+  "member": "Bq4hsLf79jHp1m4FnAxAcaZgHA3qqRwa52Mi6Jke1HyJ",
+  "voterMember": "3CAEs1gAzgr5CjfE1SXHxhHAfRKrW8ied2no6Te1kokC",
+  "proposal": "6uHMZERnzEyE7RdfAYDnyUYf7WC4h33RXSXrkGibHLKk",
+  "elfBytes": 21608,
+  "sha256": "ee2ade7c6218666ba6febb886f914fed6b3efd82277f3a38eacc54dbee4ab813",
+  "deployment": {
+    "programId": "7YiKSSYCpZnPN2B3ukM2WXf7acvv9LPeA8dfVi4omqYx",
+    "signature": "4xzrUmYn9xgpgdfPYd3DiKwDkeznYCWPZ3mFt7QfdpxzgR3sfdgc55eWYMExq13rgdQXMkJubqFuL7WX8ecwJ9QG"
+  },
+  "transactions": [
+    {
+      "instruction": "fund_proposer",
+      "signature": "4m7B2LfTNCakewDdPUYbxQddGoygQ6MgBvQShBcksNSx19JWGSBHM6ywsehzs6Me2SHMDGZDjkEnLtkX2EmfcWNL",
+      "slot": 531138454,
+      "cu": 150,
+      "account": "GcjDR6TryRkKYchp5bVKYMbnv6k88ZBbAKHeSfi5XhMd",
+      "lamports": 6000000,
+      "accountHex": ""
+    },
+    {
+      "instruction": "init_treasury",
+      "signature": "XREa1Yt7Tq2v1aBa6j11LnxfVMgwrT5AFZziKsn3LxTbqzMwQ27ZUAuHDEPXLgxDdsxcsSSniTFwDugeNy9av1n",
+      "slot": 531138463,
+      "cu": 1429,
+      "account": "49iE7KRav2xpuYgmPacEeiHAJidxBbYx3Ua49VJoEZHP",
+      "lamports": 587100,
+      "accountHex": "5d010000540bdd9e21bb101e01000000000001e8065d22185312a3a7ae182e48f6ddf73c29a524b2c2cb54cb8ec55035b1b6dc000000000000000000000000000000003988bfd757b77bc3e10f15f95c2e0449046c253ed3956e963cab698cf5062f61ff"
+    },
+    {
+      "instruction": "set_guardian",
+      "signature": "2rCsS5hD2y4y6JGAGrJ6eCamDLYqYb4iBrsNVk771fTUy1vkzjJTaKRrSyLjKaKL4Rxa3qPFYjphgf2RzBwS2FRn",
+      "slot": 531138472,
+      "cu": 86,
+      "account": "49iE7KRav2xpuYgmPacEeiHAJidxBbYx3Ua49VJoEZHP",
+      "lamports": 587100,
+      "accountHex": "5d010000540bdd9e21bb101e010000000000014d737c3c50eb4efbdc39434b76f8086de8f881e68f289e5fd20efd25e6fae002000000000000000000000000000000003988bfd757b77bc3e10f15f95c2e0449046c253ed3956e963cab698cf5062f61ff"
+    },
+    {
+      "instruction": "set_paused",
+      "signature": "2VrPu6S3dSvocrohxFwVt2SCux6BeWNS5XcfuwuMeBmqmvhevfZD3Xi355Hai2zFUeCoy2HfCxWboMHnK5kyMhbt",
+      "slot": 531138480,
+      "cu": 75,
+      "account": "49iE7KRav2xpuYgmPacEeiHAJidxBbYx3Ua49VJoEZHP",
+      "lamports": 587100,
+      "accountHex": "5d010000540bdd9e21bb101e010000000100014d737c3c50eb4efbdc39434b76f8086de8f881e68f289e5fd20efd25e6fae002000000000000000000000000000000003988bfd757b77bc3e10f15f95c2e0449046c253ed3956e963cab698cf5062f61ff"
+    },
+    {
+      "instruction": "unpause",
+      "signature": "5ERhNVGCTaPf3UALk1SuNam6ymssmZJDUa5J71z3k1Y4HikjF2QhPMLjnciXe6Bv7JxzzcE8oyhxM4xcRgyNMzu5",
+      "slot": 531138529,
+      "cu": 76,
+      "account": "49iE7KRav2xpuYgmPacEeiHAJidxBbYx3Ua49VJoEZHP",
+      "lamports": 587100,
+      "accountHex": "5d010000540bdd9e21bb101e010000000000014d737c3c50eb4efbdc39434b76f8086de8f881e68f289e5fd20efd25e6fae002000000000000000000000000000000003988bfd757b77bc3e10f15f95c2e0449046c253ed3956e963cab698cf5062f61ff"
+    },
+    {
+      "instruction": "deposit",
+      "signature": "5WwzjSF7Zmw5n2A8dTfF3pBfpYUVoUBKVrY5swgi9CmVt1JFfURxaLtND8SvQzsSisxR5Q6kD3E41iZZivfSbaES",
+      "slot": 531138538,
+      "cu": 1236,
+      "account": "49iE7KRav2xpuYgmPacEeiHAJidxBbYx3Ua49VJoEZHP",
+      "lamports": 1587100,
+      "accountHex": "5d010000540bdd9e21bb101e010000000000014d737c3c50eb4efbdc39434b76f8086de8f881e68f289e5fd20efd25e6fae002000000000000000040420f00000000003988bfd757b77bc3e10f15f95c2e0449046c253ed3956e963cab698cf5062f61ff"
+    },
+    {
+      "instruction": "add_member",
+      "signature": "2h8dwjorUL2V8p5SK11e2d19eKqGqWVCftb8bYNaGD4LTWZiCxiqZaY38iP3gFZ73MXbJSsdxULp8gaPYGWbvsdJ",
+      "slot": 531138548,
+      "cu": 1490,
+      "account": "Bq4hsLf79jHp1m4FnAxAcaZgHA3qqRwa52Mi6Jke1HyJ",
+      "lamports": 584525,
+      "accountHex": "5d01000086cbd538e2b3c7ce010000000301000000000000000040420f00000000002ece525814957f54913a96f40e77fe764879a714f9b4374fe3c5a9185e0710bee8065d22185312a3a7ae182e48f6ddf73c29a524b2c2cb54cb8ec55035b1b6dcfc"
+    },
+    {
+      "instruction": "add_voting_member",
+      "signature": "5T2Hx7nQ731To5CdnBhxbETjQnDB4h78pbP6Wzcb9EDVDyZfWsoi65JyHm1sgCTTTAiNXo862tCHibYpZjPkZDQs",
+      "slot": 531138557,
+      "cu": 1490,
+      "account": "3CAEs1gAzgr5CjfE1SXHxhHAfRKrW8ied2no6Te1kokC",
+      "lamports": 584525,
+      "accountHex": "5d01000086cbd538e2b3c7ce010000000101000000000000000020a10700000000002ece525814957f54913a96f40e77fe764879a714f9b4374fe3c5a9185e0710be4d737c3c50eb4efbdc39434b76f8086de8f881e68f289e5fd20efd25e6fae002f8"
+    },
+    {
+      "instruction": "update_member",
+      "signature": "45i9JLrtRgtwDMSPkeU3ik2VcAsB83ftsEJBTLezrVVCZ4WAqpRvjU9AENkXgZtFvmqLy4T8PSDfhsJmPNM2VmtM",
+      "slot": 531138564,
+      "cu": 132,
+      "account": "Bq4hsLf79jHp1m4FnAxAcaZgHA3qqRwa52Mi6Jke1HyJ",
+      "lamports": 584525,
+      "accountHex": "5d01000086cbd538e2b3c7ce010000000301000000000000000080841e00000000002ece525814957f54913a96f40e77fe764879a714f9b4374fe3c5a9185e0710bee8065d22185312a3a7ae182e48f6ddf73c29a524b2c2cb54cb8ec55035b1b6dcfc"
+    },
+    {
+      "instruction": "create_proposal",
+      "signature": "5Z797WLTy5jTfvd84Z53b3L1keNujoNAiJYmJ8XWhkKL6D6sovjnL2HDcHKgx7qkV4D11i9JxEf9Qksvu31NvCV7",
+      "slot": 531138615,
+      "cu": 1579,
+      "account": "6uHMZERnzEyE7RdfAYDnyUYf7WC4h33RXSXrkGibHLKk",
+      "lamports": 749325,
+      "accountHex": "5d0100006d9e7ade70decc25010000000000e8065d22185312a3a7ae182e48f6ddf73c29a524b2c2cb54cb8ec55035b1b6dc3988bfd757b77bc3e10f15f95c2e0449046c253ed3956e963cab698cf5062f6190d003000000000000000000000000000000000000000000000000000000000000000000000000002ece525814957f54913a96f40e77fe764879a714f9b4374fe3c5a9185e0710be0000000000000000fe"
+    },
+    {
+      "instruction": "approve_proposal",
+      "signature": "2hh7Zw743GKwsJQAL1atgx4sWkEGBpwMb4YNRJwG2kXFossHgq5VPHFkCzJA7jsNZFCNm1tWXQKZcsgQXLtRKxdp",
+      "slot": 531138624,
+      "cu": 188,
+      "account": "6uHMZERnzEyE7RdfAYDnyUYf7WC4h33RXSXrkGibHLKk",
+      "lamports": 749325,
+      "accountHex": "5d0100006d9e7ade70decc25010000000001e8065d22185312a3a7ae182e48f6ddf73c29a524b2c2cb54cb8ec55035b1b6dc3988bfd757b77bc3e10f15f95c2e0449046c253ed3956e963cab698cf5062f6190d00300000000004d737c3c50eb4efbdc39434b76f8086de8f881e68f289e5fd20efd25e6fae0022ece525814957f54913a96f40e77fe764879a714f9b4374fe3c5a9185e0710be0000000000000000fe"
+    },
+    {
+      "instruction": "execute_proposal",
+      "signature": "5jt5NNQeQq94DFgyo8uzhejmeMfiDPfgcj9M8CzxvPC2Dir13acyyevwUdX3WRvQZcQscBXEmv3CqCt8WQvauSuo",
+      "slot": 531138632,
+      "cu": 226,
+      "account": "6uHMZERnzEyE7RdfAYDnyUYf7WC4h33RXSXrkGibHLKk",
+      "lamports": 749325,
+      "accountHex": "5d0100006d9e7ade70decc25010000000101e8065d22185312a3a7ae182e48f6ddf73c29a524b2c2cb54cb8ec55035b1b6dc3988bfd757b77bc3e10f15f95c2e0449046c253ed3956e963cab698cf5062f6190d00300000000004d737c3c50eb4efbdc39434b76f8086de8f881e68f289e5fd20efd25e6fae0022ece525814957f54913a96f40e77fe764879a714f9b4374fe3c5a9185e0710be0000000000000000fe"
+    },
+    {
+      "instruction": "remove_member",
+      "signature": "4mq8Pq6v4BEnvjSao7xtA8DnU3xwzNGnkxTg6UynUcsg2p9ZhKwyHigx9dzidCcyDNH2QaSmDkNH2r5dNNXc48bv",
+      "slot": 531138643,
+      "cu": 200,
+      "account": "3CAEs1gAzgr5CjfE1SXHxhHAfRKrW8ied2no6Te1kokC",
+      "lamports": 0,
+      "accountHex": null
+    }
+  ]
+}

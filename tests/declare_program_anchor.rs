@@ -9,11 +9,75 @@ use hopper::prelude::{AccountView, ProgramError, WireI64, WireU32};
 
 // The IDL Anchor 0.30 and later write: a discriminator on each instruction,
 // `writable` and `signer` flags, nested account groups, defined types.
-hopper::declare_program!(lanes, "tests/fixtures/anchor_idl_lanes.json");
+hopper::declare_program!(
+    lanes,
+    "tests/fixtures/anchor_idl_lanes.json",
+    decode { post_rates, quote }
+);
 
 // The IDL before that: `isMut` and `isSigner`, camelCase names, and no
 // discriminators, which are derived from the instruction name.
-hopper::declare_program!(old_desk, "tests/fixtures/anchor_idl_legacy.json");
+hopper::declare_program!(
+    old_desk,
+    "tests/fixtures/anchor_idl_legacy.json",
+    decode { initialize }
+);
+
+#[test]
+fn incoming_and_outgoing_calls_share_the_idl_and_borrow_the_original_bytes() {
+    let mut buffer = [0; 96];
+    let rates = [WireU32::new(513), WireU32::new(u32::MAX)];
+    let call = lanes::cpi::PostRates {
+        lane_id: 17,
+        rates: &rates,
+        memo: Some("été"),
+        valid_until: None,
+        codes: &[7, 9],
+        flags: Some(&[1, 0]),
+    };
+    let wire = call.encode(&mut buffer).unwrap();
+    let body = &wire[lanes::POST_RATES_DISCRIMINATOR.len()..];
+    let args = lanes::inputs::PostRates::parse(body).unwrap();
+    assert_eq!(args.lane_id, 17);
+    assert_eq!(args.rates[1].get(), u32::MAX);
+    assert_eq!(args.rates.as_ptr().cast::<u8>(), body[12..].as_ptr());
+    assert_eq!(args.memo, Some("été"));
+    assert_eq!(args.codes, &[7, 9]);
+    assert_eq!(args.valid_until, None);
+    assert!(args.flags.unwrap()[0].get());
+    let mut invalid = body.to_vec();
+    *invalid.last_mut().unwrap() = 2;
+    assert!(matches!(
+        lanes::inputs::PostRates::parse(&invalid),
+        Err(ProgramError::InvalidAccountData)
+    ));
+    for end in 0..body.len() {
+        assert!(lanes::inputs::PostRates::parse(&body[..end]).is_err());
+    }
+    let old = [3; 40];
+    let legacy = old_desk::inputs::Initialize::parse(&old).unwrap();
+    assert_eq!(legacy.opening_float, u64::from_le_bytes([3; 8]));
+    assert_eq!(legacy.keeper.as_array().as_ptr(), old[8..].as_ptr());
+}
+
+#[test]
+fn borrowed_structs_validate_nested_enum_and_boolean_fields() {
+    // amount followed by QuoteParams { side, limit: Limit(u64, bool) }.
+    let mut body = [0u8; 18];
+    body[8] = 1;
+    body[17] = 1;
+    let quote = lanes::inputs::Quote::parse(&body).unwrap();
+    assert_eq!(quote.params.side, 1);
+    assert!(quote.params.limit.1.get());
+    for offset in [8, 17] {
+        let mut invalid = body;
+        invalid[offset] = 2;
+        assert!(matches!(
+            lanes::inputs::Quote::parse(&invalid),
+            Err(ProgramError::InvalidAccountData)
+        ));
+    }
+}
 
 #[test]
 fn an_anchor_idl_names_the_program_and_its_address() {

@@ -2204,6 +2204,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hopper-anchor-idl-replacement"
+version = "0.0.0"
+dependencies = [
+ "hopper-lang",
+]
+
+[[package]]
 name = "hopper-argument-forms-fixture"
 version = "0.0.0"
 dependencies = [

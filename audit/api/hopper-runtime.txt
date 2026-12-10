@@ -2483,7 +2483,7 @@ macro hopper_runtime::error! macro_rules! error { ( $e:expr ) => { ... }; }
 macro hopper_runtime::fast_entrypoint! macro_rules! fast_entrypoint { ( $process_instruction:expr ) => { ... }; ( $process_instruction:expr, $maximum:expr ) => { ... }; }
 macro hopper_runtime::hopper_emit_cpi! macro_rules! hopper_emit_cpi { ( $program_id:expr, $event_authority:expr, $bump:expr, $event:expr ) => { ... }; }
 macro hopper_runtime::hopper_entrypoint! macro_rules! hopper_entrypoint { ( $process_instruction:expr ) => { ... }; ( $process_instruction:expr, $maximum:expr ) => { ... }; }
-macro hopper_runtime::hopper_exact_entrypoint! macro_rules! hopper_exact_entrypoint { ( $( ( $disc:literal $( if $guard:expr )?, $floor:expr, $bound:expr, $helper:path ) ),* $(,)? ) => { ... }; }
+macro hopper_runtime::hopper_exact_entrypoint! macro_rules! hopper_exact_entrypoint { ( $( ( $disc:literal $( if $guard:expr )?, $floor:expr, $bound:expr, $helper:path $(, $width:expr, $line:literal)? ) ),* $(,)? ) => { ... }; }
 macro hopper_runtime::hopper_fast_entrypoint! macro_rules! hopper_fast_entrypoint { ( $process_instruction:expr ) => { ... }; ( $process_instruction:expr, $maximum:expr ) => { ... }; }
 macro hopper_runtime::hopper_lazy_entrypoint! macro_rules! hopper_lazy_entrypoint { ( $process:expr ) => { ... }; }
 macro hopper_runtime::hopper_log! macro_rules! hopper_log { ($label:expr, $a:expr) => { ... }; ($label:expr, $a:expr, $b:expr) => { ... }; ($label:expr, $a:expr, $b:expr, $c:expr) => { ... }; ($label:expr, $a:expr, $b:expr, $c:expr, $d:expr) => { ... }; ($label:expr, $a:expr, $b:expr, $c:expr, $d:expr, $e:expr) => { ... }; ($msg:expr) => { ... }; }
@@ -2965,6 +2965,7 @@ pub fn hopper_runtime::AccountView::init_compact_dynamic<T: hopper_runtime::Comp
 pub fn hopper_runtime::AccountView::init_compact_mut<T: hopper_runtime::CompactLayout>(&self) -> core::result::Result<hopper_runtime::RefMut<'_, T>, hopper_runtime::ProgramError>
 pub fn hopper_runtime::AccountView::init_layout<T: hopper_runtime::LayoutContract>(&self) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::AccountView::is_data_empty(&self) -> bool
+pub fn hopper_runtime::AccountView::is_same_account(&self, other: &hopper_runtime::AccountView<'_>) -> bool
 pub fn hopper_runtime::AccountView::is_signer(&self) -> bool
 pub fn hopper_runtime::AccountView::is_writable(&self) -> bool
 pub fn hopper_runtime::AccountView::lamports(&self) -> u64
@@ -3325,6 +3326,7 @@ pub fn hopper_runtime::StateMut::lend<R>(&mut self, f: impl core::ops::function:
 pub fn hopper_runtime::StateMut::lend_mut<R>(&mut self, f: impl core::ops::function::FnOnce(&'info hopper_runtime::AccountView<'info>) -> R) -> R
 pub fn hopper_runtime::StateMut::receive_system_transfer(&mut self, from: &hopper_runtime::AccountView<'_>, lamports: u64) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::StateMut::receive_system_transfer_signed(&mut self, from: &hopper_runtime::AccountView<'_>, lamports: u64, signers: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::StateMut::release(self) -> &'info hopper_runtime::AccountView<'info>
 pub fn hopper_runtime::StateMut::resize(&mut self, new_len: usize) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::StateMut::resize_paid_by(&mut self, new_len: usize, payer: &hopper_runtime::AccountView<'_>) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::StateMut::seeds(&self) -> core::result::Result<&<T as hopper_runtime::layout::StoredSeeds>::Seeds, hopper_runtime::ProgramError>

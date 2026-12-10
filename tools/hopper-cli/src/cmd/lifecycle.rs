@@ -1749,148 +1749,18 @@ mod tests {
 }
 
 fn render_lib_rs_quasar_port() -> String {
-    r##"//! Bounded dynamic-tail port scaffold: fixed vault + dynamic multisig tail.
-
-#![cfg_attr(target_os = "solana", no_std)]
-#![allow(dead_code)]
-
-use hopper::prelude::*;
-use hopper::systems::{init_header, HopperHeader};
-
-#[cfg(target_os = "solana")]
-mod __hopper_sbf {
-    hopper::no_allocator!();
-
-    hopper::nostd_panic_handler!();
-}
-
-#[derive(Clone, Copy)]
-#[repr(C)]
-#[hopper::state(disc = 1, version = 1)]
-pub struct Vault {
-    #[role(authority)]
-    pub authority: Address,
-
-    #[role(balance)]
-    pub balance: WireU64,
-
-    #[role(bump)]
-    pub bump: u8,
-}
-
-#[hopper::account(discriminator = 7, version = 1)]
-pub struct Multisig<'a> {
-    #[role(threshold)]
-    pub threshold: u64,
-    pub label: String<'a, 32>,
-    pub signers: Vec<'a, Address, 10>,
-}
-
-#[derive(Accounts)]
-pub struct RenameMultisig<'info> {
-    #[account(mut)]
-    pub multisig: Account<'info, Multisig>,
-    pub authority: Signer<'info>,
-}
-
-#[derive(Accounts)]
-pub struct AddSigner<'info> {
-    #[account(mut)]
-    pub multisig: Account<'info, Multisig>,
-    pub authority: Signer<'info>,
-}
-
-impl<'info> RenameMultisig<'info> {
-    pub fn rename(&self, label: &str) -> ProgramResult {
-        self.multisig.set_label(label)
-    }
-}
-
-impl<'info> AddSigner<'info> {
-    pub fn add_signer(&self, signer: Address) -> ProgramResult {
-        self.multisig.push_unique_signer(signer).map(|_| ())
-    }
-}
-
-#[program]
-mod quasar_port {
-    use super::*;
-
-    #[instruction(0)]
-    pub fn rename(ctx: Ctx<RenameMultisig>, label: HopperString<32>) -> ProgramResult {
-        ctx.accounts.rename(label.as_str()?)
-    }
-
-    #[instruction(1)]
-    pub fn add_signer(ctx: Ctx<AddSigner>, signer: Address) -> ProgramResult {
-        ctx.accounts.add_signer(signer)
-    }
-}
-
-pub fn initialize_multisig_data(
-    data: &mut [u8],
-    threshold: u64,
-    label: &str,
-    signers: &[Address],
-) -> ProgramResult {
-    if data.len() < Multisig::ALLOC_SPACE {
-        return Err(ProgramError::AccountDataTooSmall);
-    }
-    if threshold == 0 || threshold as usize > signers.len() {
-        return Err(ProgramError::InvalidInstructionData);
-    }
-
-    init_header::<Multisig>(data)?;
-    let body = Multisig::overlay_mut(&mut data[HopperHeader::SIZE..Multisig::TAIL_PREFIX_OFFSET])?;
-    *body = Multisig::new(threshold);
-
-    let tail = MultisigTail {
-        label: HopperString::from_str(label)?,
-        signers: HopperVec::from_slice(signers)?,
-    };
-    Multisig::tail_write(data, &tail)?;
-    Ok(())
-}
-
-pub fn threshold_met(data: &[u8], approvals: &[Address]) -> Result<bool, ProgramError> {
-    if data.len() < Multisig::TAIL_PREFIX_OFFSET {
-        return Err(ProgramError::AccountDataTooSmall);
-    }
-    let body = Multisig::overlay(&data[HopperHeader::SIZE..Multisig::TAIL_PREFIX_OFFSET])?;
-    let needed = body.threshold() as usize;
-    if needed == 0 {
-        return Ok(false);
-    }
-
-    let signers = Multisig::signers(data)?;
-    let mut approved = 0usize;
-    for signer in signers {
-        if approvals.iter().any(|candidate| candidate == signer) {
-            approved += 1;
-            if approved >= needed {
-                return Ok(true);
-            }
-        }
-    }
-    Ok(false)
-}
-
-pub fn rename_multisig_data(data: &mut [u8], label: &str) -> ProgramResult {
-    Multisig::set_label(data, label)
-}
-
-pub fn add_signer_data(data: &mut [u8], signer: Address) -> ProgramResult {
-    Multisig::push_unique_signer(data, signer).map(|_| ())
-}
-"##
-    .to_string()
+    include_str!("../../templates/quasar-port.rs").to_owned()
 }
 
 fn render_readme(crate_name: &str, template: Template) -> String {
-    format!(
+    let mut readme = format!(
         "# {crate_name}\n\nGenerated with `hopper init` (template: `{}`). Hopper-native by default, proc-macro authoring path enabled.\n\nDocs: <https://hopperzero.dev>\n\n## Verify\n\n```bash\nhopper build --host    # host typecheck\nhopper test\nhopper build           # SBF build\n```\n\n## Project config\n\nSee `Hopper.toml` for the declarative project configuration\n(toolchain, testing framework, default backend).\n\n## Benchmarks\n\n`hopper profile bench` runs the framework primitive lab. Add scenario-specific benchmarks under `bench/`.\n",
         template.name()
-    )
+    );
+    if template == Template::QuasarPort {
+        readme.push_str("\n## Approve multisig changes\n\nFor `rename` and `add_signer`, pass the writable multisig, a signing authority, and up to nine additional signers. The signatures must cover the stored threshold of distinct members. A 2-of-3 account needs signatures from two different members in the same instruction.\n");
+    }
+    readme
 }
 
 fn render_bench_readme() -> String {
@@ -2426,7 +2296,7 @@ mod tests {
             "pub multisig: Account<'info, Multisig>",
             "pub authority: Signer<'info>",
             "pub fn rename(ctx: Ctx<RenameMultisig>, label: HopperString<32>)",
-            "ctx.accounts.rename(label.as_str()?)",
+            "ctx.accounts.rename(label.as_str()?, others)",
         ] {
             assert!(
                 source.contains(required),

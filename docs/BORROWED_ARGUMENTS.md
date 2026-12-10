@@ -8,6 +8,14 @@ use matching workspace crates until the next coordinated publication.
 struct. Checked parsers validate the fields while keeping the result borrowed
 from the caller's buffer. They do not allocate or copy the whole argument struct.
 
+A typed handler can also take an ordinary `Address` or `[u8; N]` by value.
+With inferred context arguments, Hopper borrows its bytes while binding the
+accounts. For example, a treasury initializer can pass a bump to the System
+Program and read the guardian address from the original instruction after
+the account is created. The handler signature and client encoding stay the
+same. Type aliases use the same path. User-defined decoders retain their
+validation and their rules for the last argument.
+
 ## Compose a wire type once
 
 ```rust

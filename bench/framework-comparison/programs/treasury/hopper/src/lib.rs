@@ -226,26 +226,35 @@ mod treasury_program {
             treasury.seeds()?.admin == *authority || treasury.guardian == *authority,
             ProgramError::IncorrectAuthority
         );
-        treasury.paused = u8::from(paused != 0);
+        // Adding 255 carries into bit eight for every nonzero wire byte.
+        treasury.paused = ((u16::from(paused) + 255) >> 8) as u8;
         Ok(())
     }
 
     #[instruction(3)]
     pub fn deposit(ctx: Ctx<Deposit>, amount: u64) -> ProgramResult {
-        require!(amount > 0, ProgramError::InvalidArgument);
-        require!(
-            ctx.accounts.treasury.paused == 0,
-            ProgramError::InvalidAccountData
-        );
-        ctx.accounts
-            .treasury
-            .total_deposited
-            .checked_add_assign(amount)?;
+        let treasury = &mut ctx.accounts.treasury;
+        let previous = treasury.total_deposited.get();
+        let next = previous.wrapping_add(amount);
+        // A strict increase proves the amount was positive and the sum fit.
+        if next <= previous || treasury.paused != 0 {
+            return Err(if amount == 0 {
+                ProgramError::InvalidArgument
+            } else if treasury.paused != 0 {
+                ProgramError::InvalidAccountData
+            } else {
+                ProgramError::ArithmeticOverflow
+            });
+        }
+        treasury.total_deposited.set(next);
 
         let depositor = ctx.accounts.depositor.as_account();
-        ctx.accounts
-            .treasury
-            .receive_system_transfer(depositor, amount)
+        hopper::system::Transfer {
+            from: depositor,
+            to: ctx.accounts.treasury.release(),
+            lamports: amount,
+        }
+        .invoke()
     }
 
     #[instruction(4)]

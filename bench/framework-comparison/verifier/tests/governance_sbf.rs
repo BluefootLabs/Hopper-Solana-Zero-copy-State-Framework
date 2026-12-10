@@ -7,6 +7,8 @@ use solana_pubkey::Pubkey;
 use std::vec::Vec;
 #[path = "../../../../examples/hopper-bounded-multisig/src/state.rs"]
 mod multisig;
+#[path = "../../../../tools/hopper-cli/templates/quasar-port.rs"]
+mod port_starter;
 #[allow(dead_code)]
 #[path = "../../../../examples/hopper-treasury/src/state.rs"]
 mod treasury;
@@ -193,6 +195,43 @@ fn string(value: &str) -> Vec<u8> {
     let mut bytes = (value.len() as u16).to_le_bytes().to_vec();
     bytes.extend(value.as_bytes());
     bytes
+}
+
+#[test]
+#[ignore = "set HOPPER_QUASAR_PORT_STARTER_SBF to the ELF built by hopper init --template quasar-port and hopper build"]
+fn generated_port_requires_distinct_member_approvals_for_management() {
+    let mut h = Harness::new("HOPPER_QUASAR_PORT_STARTER_SBF");
+    let member = |index: usize| Address::new(h.accounts[index].0.to_bytes());
+    let initial = [member(4), member(5)];
+    let added = member(6);
+    let mut account = Account::new(10_000_000, port_starter::Multisig::ALLOC_SPACE, &h.program);
+    port_starter::initialize_multisig_data(&mut account.data, 2, "ops", &initial).unwrap();
+    h.accounts[1].1 = account;
+
+    for (tag, payload) in [(0, string("team")), (1, added.as_array().to_vec())] {
+        for approvals in [
+            vec![(4, false, true)],
+            vec![(4, false, true), (5, false, false)],
+            vec![(4, false, true), (4, false, true)],
+            vec![(2, false, true), (5, false, true)],
+        ] {
+            let mut roles = vec![(1, true, false)];
+            roles.extend(approvals);
+            h.refuse(&h.ix(tag, &payload, &roles));
+        }
+        let ix = h.ix(
+            tag,
+            &payload,
+            &[(1, true, false), (4, false, true), (5, false, true)],
+        );
+        let mut expected = h.accounts.clone();
+        if tag == 0 {
+            port_starter::rename_multisig_data(&mut expected[1].1.data, "team").unwrap();
+        } else {
+            port_starter::add_signer_data(&mut expected[1].1.data, added).unwrap();
+        }
+        h.accept(&ix, expected);
+    }
 }
 
 #[test]

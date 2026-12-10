@@ -36,6 +36,12 @@ The IDL's accounts are types too. `ExternalAccount<'info, bridge::accounts::Ledg
 
 ## What it costs
 
+On December 9 the development treasury used the fewest CU on eight of ten
+instructions, and the vault did so on all four. Both produced the smallest
+executables in the five-framework comparison. The default counter updated in
+335 CU and the canonical stored-seed counter in 170 CU. The tables below
+record the December 8 measurements. [December 9 benchmarks](../audit/treasury-cu-2026-12-09/README.md)
+
 | Local Mollusk run, 2026-12-08 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
 |---|---:|---:|---:|
 | Hello world | 111 CU, 3,160 B | 105 CU, 1,232 B | 113 CU, 1,464 B |

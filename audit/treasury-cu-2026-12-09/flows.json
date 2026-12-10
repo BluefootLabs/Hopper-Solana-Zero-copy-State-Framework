@@ -1,0 +1,1095 @@
+{
+  "profile": "Windows x86-64, cargo-build-sbf 4.4.0, platform-tools v1.57, sBPF v3, fat LTO, one codegen unit, opt-level 3, overflow checks disabled",
+  "peerFixtureCommit": "c6976b68a322557bbb21a587ec390d85fc976b37",
+  "verifier": "Pina framework-comparison verifier for vault and treasury, Mollusk 0.15.1",
+  "workloads": {
+    "hello": {
+      "anchor_v2": {
+        "case": "hello",
+        "program_id": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "bytes": 2416,
+        "instructions": [
+          {
+            "name": "hello",
+            "compute_units": 158,
+            "ok": true
+          }
+        ],
+        "sha256": "5f8922bc8eb57fb19329c0474a23e322c292c6837034d75d18fc7c654565a358",
+        "framework": "anchor_v2",
+        "verifierArgs": [
+          "--program-id",
+          "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+          "--case",
+          "hello",
+          "--hello-data",
+          "95763bdcc47fa1b3",
+          "--expect-log",
+          "Hello, Solana!"
+        ]
+      },
+      "hopper": {
+        "case": "hello",
+        "program_id": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "bytes": 824,
+        "instructions": [
+          {
+            "name": "hello",
+            "compute_units": 113,
+            "ok": true
+          }
+        ],
+        "framework": "hopper",
+        "sha256": "fdfc550244e89c0bd5af1be829c65bf20976cfc5685e8403da66ebea6c07c5a5",
+        "verifierArgs": [
+          "--program-id",
+          "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+          "--case",
+          "hello",
+          "--hello-data",
+          "00",
+          "--expect-log",
+          "Hello, Solana!"
+        ]
+      },
+      "pina": {
+        "case": "hello",
+        "program_id": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "bytes": 912,
+        "instructions": [
+          {
+            "name": "hello",
+            "compute_units": 130,
+            "ok": true
+          }
+        ],
+        "sha256": "77cfc81d7865cfb756455b8f059e00fc93687c491095545aebd9beb98a36466d",
+        "framework": "pina",
+        "verifierArgs": [
+          "--program-id",
+          "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+          "--case",
+          "hello",
+          "--hello-data",
+          "00",
+          "--expect-log",
+          "Hello, Solana!"
+        ]
+      },
+      "pinocchio": {
+        "case": "hello",
+        "program_id": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "bytes": 2520,
+        "instructions": [
+          {
+            "name": "hello",
+            "compute_units": 111,
+            "ok": true
+          }
+        ],
+        "sha256": "996050b6590521b13acb4c7281365a9a8cea0f7578edfa1600cb6270c68e154c",
+        "framework": "pinocchio",
+        "verifierArgs": [
+          "--program-id",
+          "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+          "--case",
+          "hello",
+          "--hello-data",
+          "",
+          "--expect-log",
+          "Hello, Solana!"
+        ]
+      },
+      "quasar": {
+        "case": "hello",
+        "program_id": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "bytes": 1248,
+        "instructions": [
+          {
+            "name": "hello",
+            "compute_units": 119,
+            "ok": true
+          }
+        ],
+        "sha256": "6ff2e7ab1ed470ae97ddedd2b98097efc175aa99394f373b93ca62409961ae4a",
+        "framework": "quasar",
+        "verifierArgs": [
+          "--program-id",
+          "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+          "--case",
+          "hello",
+          "--hello-data",
+          "00",
+          "--expect-log",
+          "Hello, Solana!"
+        ]
+      }
+    },
+    "vault": {
+      "anchor_v2": {
+        "case": "vault",
+        "program_id": "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "bytes": 36744,
+        "instructions": [
+          {
+            "name": "initialize",
+            "compute_units": 2179,
+            "ok": true
+          },
+          {
+            "name": "deposit",
+            "compute_units": 2342,
+            "ok": true
+          },
+          {
+            "name": "withdraw",
+            "compute_units": 588,
+            "ok": true
+          },
+          {
+            "name": "close",
+            "compute_units": 577,
+            "ok": true
+          }
+        ],
+        "sha256": "626eafc49d9169e8610171c348a3bf3ae0f49e56a47c7b258810773ca060c185",
+        "framework": "anchor_v2",
+        "verifierArgs": [
+          "--program-id",
+          "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+          "--case",
+          "vault",
+          "--ix",
+          "initialize=afaf6d1f0d989bed",
+          "--ix",
+          "deposit=f223c68952e1f2b6",
+          "--ix",
+          "withdraw=b712469c946da122",
+          "--ix",
+          "close=62a5c9b16c41ce60"
+        ]
+      },
+      "hopper": {
+        "case": "vault",
+        "program_id": "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "bytes": 7240,
+        "instructions": [
+          {
+            "name": "initialize",
+            "compute_units": 1369,
+            "ok": true
+          },
+          {
+            "name": "deposit",
+            "compute_units": 1245,
+            "ok": true
+          },
+          {
+            "name": "withdraw",
+            "compute_units": 91,
+            "ok": true
+          },
+          {
+            "name": "close",
+            "compute_units": 126,
+            "ok": true
+          }
+        ],
+        "framework": "hopper",
+        "sha256": "99a05a5a9cb4821b3d291874bd4fadb921d319caea5c7f44f441c34d32e234d1",
+        "verifierArgs": [
+          "--program-id",
+          "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+          "--case",
+          "vault",
+          "--initialize-takes-bump",
+          "--ix",
+          "initialize=00",
+          "--ix",
+          "deposit=01",
+          "--ix",
+          "withdraw=02",
+          "--ix",
+          "close=03"
+        ]
+      },
+      "pina": {
+        "case": "vault",
+        "program_id": "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "bytes": 7736,
+        "instructions": [
+          {
+            "name": "initialize",
+            "compute_units": 1399,
+            "ok": true
+          },
+          {
+            "name": "deposit",
+            "compute_units": 1474,
+            "ok": true
+          },
+          {
+            "name": "withdraw",
+            "compute_units": 298,
+            "ok": true
+          },
+          {
+            "name": "close",
+            "compute_units": 324,
+            "ok": true
+          }
+        ],
+        "sha256": "de8a6e7058abd2dfbc0d134b3497aad29c437449e3b6ebd8af93e10a643726eb",
+        "framework": "pina",
+        "verifierArgs": [
+          "--program-id",
+          "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+          "--case",
+          "vault",
+          "--initialize-takes-bump",
+          "--verify-prefund",
+          "--account-size",
+          "50",
+          "--ix",
+          "initialize=00",
+          "--ix",
+          "deposit=01",
+          "--ix",
+          "withdraw=02",
+          "--ix",
+          "close=03"
+        ]
+      },
+      "pinocchio": {
+        "case": "vault",
+        "program_id": "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "bytes": 8096,
+        "instructions": [
+          {
+            "name": "initialize",
+            "compute_units": 1393,
+            "ok": true
+          },
+          {
+            "name": "deposit",
+            "compute_units": 2837,
+            "ok": true
+          },
+          {
+            "name": "withdraw",
+            "compute_units": 1656,
+            "ok": true
+          },
+          {
+            "name": "close",
+            "compute_units": 1675,
+            "ok": true
+          }
+        ],
+        "sha256": "6fcd95775a84f995d958a0e054c888dd5d918e028728e26b9619a0c35809c106",
+        "framework": "pinocchio",
+        "verifierArgs": [
+          "--program-id",
+          "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+          "--case",
+          "vault",
+          "--initialize-takes-bump",
+          "--ix",
+          "initialize=00",
+          "--ix",
+          "deposit=01",
+          "--ix",
+          "withdraw=02",
+          "--ix",
+          "close=03"
+        ]
+      },
+      "quasar": {
+        "case": "vault",
+        "program_id": "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "bytes": 14240,
+        "instructions": [
+          {
+            "name": "initialize",
+            "compute_units": 2104,
+            "ok": true
+          },
+          {
+            "name": "deposit",
+            "compute_units": 1443,
+            "ok": true
+          },
+          {
+            "name": "withdraw",
+            "compute_units": 285,
+            "ok": true
+          },
+          {
+            "name": "close",
+            "compute_units": 254,
+            "ok": true
+          }
+        ],
+        "sha256": "2e52c353359c3c88b99508877579de151699602029ef32766f7a794caa9503b2",
+        "framework": "quasar",
+        "verifierArgs": [
+          "--program-id",
+          "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+          "--case",
+          "vault",
+          "--ix",
+          "initialize=00",
+          "--ix",
+          "deposit=01",
+          "--ix",
+          "withdraw=02",
+          "--ix",
+          "close=03"
+        ]
+      }
+    },
+    "treasury": {
+      "anchor_v2": {
+        "case": "treasury",
+        "program_id": "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "bytes": 65704,
+        "instructions": [
+          {
+            "name": "init_treasury",
+            "compute_units": 1935,
+            "ok": true
+          },
+          {
+            "name": "set_guardian",
+            "compute_units": 612,
+            "ok": true
+          },
+          {
+            "name": "set_paused",
+            "compute_units": 147,
+            "ok": true
+          },
+          {
+            "name": "deposit",
+            "compute_units": 1912,
+            "ok": true
+          },
+          {
+            "name": "add_member",
+            "compute_units": 3201,
+            "ok": true
+          },
+          {
+            "name": "update_member",
+            "compute_units": 1188,
+            "ok": true
+          },
+          {
+            "name": "create_proposal",
+            "compute_units": 3004,
+            "ok": true
+          },
+          {
+            "name": "approve_proposal",
+            "compute_units": 1306,
+            "ok": true
+          },
+          {
+            "name": "execute_proposal",
+            "compute_units": 1374,
+            "ok": true
+          },
+          {
+            "name": "remove_member",
+            "compute_units": 1224,
+            "ok": true
+          }
+        ],
+        "sha256": "9b8cdf40cf8d3501218d5d785f6d7d1ee4db2d48256cb91f7de1e2d4de2c595b",
+        "framework": "anchor_v2",
+        "verifierArgs": [
+          "--program-id",
+          "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+          "--case",
+          "treasury",
+          "--ix",
+          "init_treasury=6998ad339e97310e",
+          "--ix",
+          "set_guardian=93f332799aa4321e",
+          "--ix",
+          "set_paused=5b3c7dc0b0e1a6da",
+          "--ix",
+          "deposit=f223c68952e1f2b6",
+          "--ix",
+          "add_member=0d747b827ec63922",
+          "--ix",
+          "update_member=2ee503c22f69d31c",
+          "--ix",
+          "remove_member=ab39e796a7801237",
+          "--ix",
+          "create_proposal=847444aed8a0c616",
+          "--ix",
+          "approve_proposal=886c665562720793",
+          "--ix",
+          "execute_proposal=ba3c74856c806f1c"
+        ]
+      },
+      "hopper": {
+        "case": "treasury",
+        "program_id": "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "bytes": 21248,
+        "instructions": [
+          {
+            "name": "init_treasury",
+            "compute_units": 1401,
+            "ok": true
+          },
+          {
+            "name": "set_guardian",
+            "compute_units": 76,
+            "ok": true
+          },
+          {
+            "name": "set_paused",
+            "compute_units": 67,
+            "ok": true
+          },
+          {
+            "name": "deposit",
+            "compute_units": 1229,
+            "ok": true
+          },
+          {
+            "name": "add_member",
+            "compute_units": 1470,
+            "ok": true
+          },
+          {
+            "name": "update_member",
+            "compute_units": 132,
+            "ok": true
+          },
+          {
+            "name": "create_proposal",
+            "compute_units": 1566,
+            "ok": true
+          },
+          {
+            "name": "approve_proposal",
+            "compute_units": 186,
+            "ok": true
+          },
+          {
+            "name": "execute_proposal",
+            "compute_units": 224,
+            "ok": true
+          },
+          {
+            "name": "remove_member",
+            "compute_units": 198,
+            "ok": true
+          }
+        ],
+        "framework": "hopper",
+        "sha256": "40fa6caaea15d81c4118cda0e2f5cba2e58543a2ee0369a7c5d060a68c7184b2",
+        "verifierArgs": [
+          "--program-id",
+          "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+          "--case",
+          "treasury",
+          "--initialize-takes-bump",
+          "--ix",
+          "init_treasury=00",
+          "--ix",
+          "set_guardian=01",
+          "--ix",
+          "set_paused=02",
+          "--ix",
+          "deposit=03",
+          "--ix",
+          "add_member=04",
+          "--ix",
+          "update_member=05",
+          "--ix",
+          "remove_member=06",
+          "--ix",
+          "create_proposal=07",
+          "--ix",
+          "approve_proposal=08",
+          "--ix",
+          "execute_proposal=09"
+        ]
+      },
+      "pina": {
+        "case": "treasury",
+        "program_id": "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "bytes": 22424,
+        "instructions": [
+          {
+            "name": "init_treasury",
+            "compute_units": 1419,
+            "ok": true
+          },
+          {
+            "name": "set_guardian",
+            "compute_units": 269,
+            "ok": true
+          },
+          {
+            "name": "set_paused",
+            "compute_units": 82,
+            "ok": true
+          },
+          {
+            "name": "deposit",
+            "compute_units": 1273,
+            "ok": true
+          },
+          {
+            "name": "add_member",
+            "compute_units": 1665,
+            "ok": true
+          },
+          {
+            "name": "update_member",
+            "compute_units": 526,
+            "ok": true
+          },
+          {
+            "name": "create_proposal",
+            "compute_units": 1760,
+            "ok": true
+          },
+          {
+            "name": "approve_proposal",
+            "compute_units": 595,
+            "ok": true
+          },
+          {
+            "name": "execute_proposal",
+            "compute_units": 653,
+            "ok": true
+          },
+          {
+            "name": "remove_member",
+            "compute_units": 606,
+            "ok": true
+          }
+        ],
+        "sha256": "53b878288d015e2685cff2f84efc45626d47335c81b62c0b44382cbc089b30c0",
+        "framework": "pina",
+        "verifierArgs": [
+          "--program-id",
+          "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+          "--case",
+          "treasury",
+          "--initialize-takes-bump",
+          "--ix",
+          "init_treasury=00",
+          "--ix",
+          "set_guardian=01",
+          "--ix",
+          "set_paused=02",
+          "--ix",
+          "deposit=03",
+          "--ix",
+          "add_member=04",
+          "--ix",
+          "update_member=05",
+          "--ix",
+          "remove_member=06",
+          "--ix",
+          "create_proposal=07",
+          "--ix",
+          "approve_proposal=08",
+          "--ix",
+          "execute_proposal=09"
+        ]
+      },
+      "pinocchio": {
+        "case": "treasury",
+        "program_id": "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "bytes": 21632,
+        "instructions": [
+          {
+            "name": "init_treasury",
+            "compute_units": 1437,
+            "ok": true
+          },
+          {
+            "name": "set_guardian",
+            "compute_units": 1677,
+            "ok": true
+          },
+          {
+            "name": "set_paused",
+            "compute_units": 87,
+            "ok": true
+          },
+          {
+            "name": "deposit",
+            "compute_units": 1259,
+            "ok": true
+          },
+          {
+            "name": "add_member",
+            "compute_units": 3090,
+            "ok": true
+          },
+          {
+            "name": "update_member",
+            "compute_units": 3349,
+            "ok": true
+          },
+          {
+            "name": "create_proposal",
+            "compute_units": 3150,
+            "ok": true
+          },
+          {
+            "name": "approve_proposal",
+            "compute_units": 3378,
+            "ok": true
+          },
+          {
+            "name": "execute_proposal",
+            "compute_units": 3440,
+            "ok": true
+          },
+          {
+            "name": "remove_member",
+            "compute_units": 3353,
+            "ok": true
+          }
+        ],
+        "sha256": "ed6b3f9426b9edb66fe6cc3ccdd582e8d63487816200b9a7424d7a20057df692",
+        "framework": "pinocchio",
+        "verifierArgs": [
+          "--program-id",
+          "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+          "--case",
+          "treasury",
+          "--initialize-takes-bump",
+          "--ix",
+          "init_treasury=00",
+          "--ix",
+          "set_guardian=01",
+          "--ix",
+          "set_paused=02",
+          "--ix",
+          "deposit=03",
+          "--ix",
+          "add_member=04",
+          "--ix",
+          "update_member=05",
+          "--ix",
+          "remove_member=06",
+          "--ix",
+          "create_proposal=07",
+          "--ix",
+          "approve_proposal=08",
+          "--ix",
+          "execute_proposal=09"
+        ]
+      },
+      "quasar": {
+        "case": "treasury",
+        "program_id": "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "bytes": 33536,
+        "instructions": [
+          {
+            "name": "init_treasury",
+            "compute_units": 1835,
+            "ok": true
+          },
+          {
+            "name": "set_guardian",
+            "compute_units": 263,
+            "ok": true
+          },
+          {
+            "name": "set_paused",
+            "compute_units": 65,
+            "ok": true
+          },
+          {
+            "name": "deposit",
+            "compute_units": 1217,
+            "ok": true
+          },
+          {
+            "name": "add_member",
+            "compute_units": 2826,
+            "ok": true
+          },
+          {
+            "name": "update_member",
+            "compute_units": 537,
+            "ok": true
+          },
+          {
+            "name": "create_proposal",
+            "compute_units": 2579,
+            "ok": true
+          },
+          {
+            "name": "approve_proposal",
+            "compute_units": 621,
+            "ok": true
+          },
+          {
+            "name": "execute_proposal",
+            "compute_units": 683,
+            "ok": true
+          },
+          {
+            "name": "remove_member",
+            "compute_units": 584,
+            "ok": true
+          }
+        ],
+        "sha256": "1553d3825984ade12936f9f7543d22cfbbcbda6745a7c1cdbf164595f6ee8eb1",
+        "framework": "quasar",
+        "verifierArgs": [
+          "--program-id",
+          "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+          "--case",
+          "treasury",
+          "--ix",
+          "init_treasury=00",
+          "--ix",
+          "set_guardian=01",
+          "--ix",
+          "set_paused=02",
+          "--ix",
+          "deposit=03",
+          "--ix",
+          "add_member=04",
+          "--ix",
+          "update_member=05",
+          "--ix",
+          "remove_member=06",
+          "--ix",
+          "create_proposal=07",
+          "--ix",
+          "approve_proposal=08",
+          "--ix",
+          "execute_proposal=09"
+        ]
+      }
+    },
+    "counter": {
+      "hopper": {
+        "case": "counter",
+        "program_id": "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "bytes": 4040,
+        "instructions": [
+          {
+            "name": "initialize",
+            "compute_units": 1463,
+            "ok": true
+          },
+          {
+            "name": "increment",
+            "compute_units": 335,
+            "ok": true
+          }
+        ],
+        "framework": "hopper",
+        "sha256": "e5cd364bd71f189fecd0c4999020a7c058cf096a20977196f911db612c66cdf7",
+        "verifierArgs": [
+          "--program-id",
+          "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+          "--case",
+          "counter",
+          "--initialize-data",
+          "00",
+          "--increment-data",
+          "01",
+          "--account-size",
+          "25",
+          "--account-discriminator",
+          "01",
+          "--bump-offset",
+          "16",
+          "--count-offset",
+          "17",
+          "--initialize-takes-bump"
+        ]
+      }
+    },
+    "canonical-counter": {
+      "hopper": {
+        "case": "counter",
+        "program_id": "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "bytes": 4248,
+        "instructions": [
+          {
+            "name": "initialize",
+            "compute_units": 3055,
+            "ok": true
+          },
+          {
+            "name": "increment",
+            "compute_units": 170,
+            "ok": true
+          }
+        ],
+        "framework": "hopper",
+        "sha256": "d9276b50b6faad6586c102ad1a5a2b63ef19d2c91f834a14b7f541700e5b2e29",
+        "verifierArgs": [
+          "--program-id",
+          "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+          "--case",
+          "counter",
+          "--initialize-data",
+          "00",
+          "--increment-data",
+          "01",
+          "--account-size",
+          "57",
+          "--account-discriminator",
+          "5d",
+          "--bump-offset",
+          "56",
+          "--count-offset",
+          "16",
+          "--initialize-takes-bump"
+        ]
+      }
+    }
+  },
+  "before": {
+    "treasury": {
+      "case": "treasury",
+      "program_id": "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+      "bytes": 21608,
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1429,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 86,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 75,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1236,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 1490,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 132,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 1579,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 188,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 226,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 200,
+          "ok": true
+        }
+      ],
+      "framework": "hopper",
+      "sha256": "ee2ade7c6218666ba6febb886f914fed6b3efd82277f3a38eacc54dbee4ab813",
+      "verifierArgs": [
+        "--program-id",
+        "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "--case",
+        "treasury",
+        "--initialize-takes-bump",
+        "--ix",
+        "init_treasury=00",
+        "--ix",
+        "set_guardian=01",
+        "--ix",
+        "set_paused=02",
+        "--ix",
+        "deposit=03",
+        "--ix",
+        "add_member=04",
+        "--ix",
+        "update_member=05",
+        "--ix",
+        "remove_member=06",
+        "--ix",
+        "create_proposal=07",
+        "--ix",
+        "approve_proposal=08",
+        "--ix",
+        "execute_proposal=09"
+      ]
+    },
+    "vault": {
+      "case": "vault",
+      "program_id": "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+      "bytes": 7408,
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1373,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1252,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 95,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 127,
+          "ok": true
+        }
+      ],
+      "framework": "hopper",
+      "sha256": "94f7339d195a44f36393a9a472f08f3463c4be50ce38970b5381ef20a2bc029c",
+      "verifierArgs": [
+        "--program-id",
+        "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "--case",
+        "vault",
+        "--initialize-takes-bump",
+        "--ix",
+        "initialize=00",
+        "--ix",
+        "deposit=01",
+        "--ix",
+        "withdraw=02",
+        "--ix",
+        "close=03"
+      ]
+    },
+    "hello": {
+      "case": "hello",
+      "program_id": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+      "bytes": 824,
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 113,
+          "ok": true
+        }
+      ],
+      "framework": "hopper",
+      "sha256": "fdfc550244e89c0bd5af1be829c65bf20976cfc5685e8403da66ebea6c07c5a5",
+      "verifierArgs": [
+        "--program-id",
+        "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "--case",
+        "hello",
+        "--hello-data",
+        "00",
+        "--expect-log",
+        "Hello, Solana!"
+      ]
+    },
+    "counter": {
+      "case": "counter",
+      "program_id": "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+      "bytes": 4048,
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1466,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 336,
+          "ok": true
+        }
+      ],
+      "framework": "hopper",
+      "sha256": "bc75443d93146ee52974efd56fea83cbeb9b2e9ee07ea20a527efb3562297e58",
+      "verifierArgs": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-data",
+        "00",
+        "--increment-data",
+        "01",
+        "--account-size",
+        "25",
+        "--account-discriminator",
+        "01",
+        "--bump-offset",
+        "16",
+        "--count-offset",
+        "17",
+        "--initialize-takes-bump"
+      ]
+    },
+    "canonical-counter": {
+      "case": "counter",
+      "program_id": "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+      "bytes": 4256,
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 3058,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 171,
+          "ok": true
+        }
+      ],
+      "framework": "hopper",
+      "sha256": "6289e9d4bc448f49e0dd1a1928060125fd7e5fd2fc9ac478e73bb7513e26e4e2",
+      "verifierArgs": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-data",
+        "00",
+        "--increment-data",
+        "01",
+        "--account-size",
+        "57",
+        "--account-discriminator",
+        "5d",
+        "--bump-offset",
+        "56",
+        "--count-offset",
+        "16",
+        "--initialize-takes-bump"
+      ]
+    }
+  },
+  "peerMeasurements": "Pinned peer ELFs from the preceding December 9 builds were hash-checked and replayed on all four workloads: hello, default counter, vault and treasury. The canonical stored-seed counter is a Hopper control. See ../pda-search-2026-12-09/counters.json for the counter peer identities and arguments."
+}

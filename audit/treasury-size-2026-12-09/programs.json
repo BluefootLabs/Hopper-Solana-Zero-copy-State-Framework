@@ -1,0 +1,1386 @@
+{
+  "command": "python scripts/build-programs-sbf.py --arch v3 --tools-version v1.57 --offline --out <new target directory>",
+  "profiles": {
+    "before": "manifest release settings",
+    "after": "manifest release settings",
+    "afterPeerProfile": {
+      "CARGO_PROFILE_RELEASE_LTO": "fat",
+      "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "1",
+      "CARGO_PROFILE_RELEASE_OPT_LEVEL": "3",
+      "CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS": "false"
+    }
+  },
+  "sourceManifestSha256": {
+    "before": "e45ee3f370fdeb13c248787cc08acd25ea3193b323a5d73208a51f97d96782ce",
+    "after": "1aad38c9d7c7735c563c00bfa13911f0c43efcf63cefe8911f097e5512debce2",
+    "afterPeerProfile": "c0e18f2352ea60c34175c9d06bb35a12a68088c9728cdb5d351adbc512f5889d"
+  },
+  "packages": 85,
+  "sizeChanges": {
+    "smaller": 55,
+    "sameSize": 17,
+    "larger": 13
+  },
+  "programs": [
+    {
+      "package": "counter-hopper",
+      "elf": "counter_hopper.so",
+      "before": {
+        "bytes": 4024,
+        "sha256": "67e8c73f864be7e7e8b7f00f061889518b51d82d2da50670a28bfc6aa8a5c83a"
+      },
+      "after": {
+        "bytes": 4048,
+        "sha256": "bc75443d93146ee52974efd56fea83cbeb9b2e9ee07ea20a527efb3562297e58"
+      },
+      "afterPeerProfile": {
+        "bytes": 4048,
+        "sha256": "bc75443d93146ee52974efd56fea83cbeb9b2e9ee07ea20a527efb3562297e58"
+      }
+    },
+    {
+      "package": "counter-hopper-quoted",
+      "elf": "counter_hopper_quoted.so",
+      "before": {
+        "bytes": 3672,
+        "sha256": "0eb3967c0b8974a65e9dce66b99f000c0eeb98d3d26240d3890206775a1551b5"
+      },
+      "after": {
+        "bytes": 3672,
+        "sha256": "0eb3967c0b8974a65e9dce66b99f000c0eeb98d3d26240d3890206775a1551b5"
+      },
+      "afterPeerProfile": {
+        "bytes": 3672,
+        "sha256": "0eb3967c0b8974a65e9dce66b99f000c0eeb98d3d26240d3890206775a1551b5"
+      }
+    },
+    {
+      "package": "counter-hopper-seeded",
+      "elf": "counter_hopper_seeded.so",
+      "before": {
+        "bytes": 4232,
+        "sha256": "8d41698c04b025b43ed7235148928e05921d00201dd1623436edc0cac7e36445"
+      },
+      "after": {
+        "bytes": 4256,
+        "sha256": "6289e9d4bc448f49e0dd1a1928060125fd7e5fd2fc9ac478e73bb7513e26e4e2"
+      },
+      "afterPeerProfile": {
+        "bytes": 4256,
+        "sha256": "6289e9d4bc448f49e0dd1a1928060125fd7e5fd2fc9ac478e73bb7513e26e4e2"
+      }
+    },
+    {
+      "package": "counter-hopper-seeded-any",
+      "elf": "counter_hopper_seeded_any.so",
+      "before": {
+        "bytes": 3824,
+        "sha256": "f1764bb6b46b595e19def255a45c410651868c5201ab3901d34051cacbe30fd9"
+      },
+      "after": {
+        "bytes": 3848,
+        "sha256": "423108e84ccddf46a7aee9c47c8076fe649fdcc6910f14635ff63c859be96985"
+      },
+      "afterPeerProfile": {
+        "bytes": 3848,
+        "sha256": "423108e84ccddf46a7aee9c47c8076fe649fdcc6910f14635ff63c859be96985"
+      }
+    },
+    {
+      "package": "counter-hopper-substrate",
+      "elf": "counter_hopper_substrate.so",
+      "before": {
+        "bytes": 4832,
+        "sha256": "dd40cd9c0ae3935d1a4bfd14ba8794edb578231fd6b9097fbc98d557aade9511"
+      },
+      "after": {
+        "bytes": 4752,
+        "sha256": "71136d66654f2685677c043b3b5f5ce4a6c946b649ef9ce62eb870fc0e6465b0"
+      },
+      "afterPeerProfile": {
+        "bytes": 4752,
+        "sha256": "71136d66654f2685677c043b3b5f5ce4a6c946b649ef9ce62eb870fc0e6465b0"
+      }
+    },
+    {
+      "package": "hello-hopper",
+      "elf": "hello_hopper.so",
+      "before": {
+        "bytes": 824,
+        "sha256": "fdfc550244e89c0bd5af1be829c65bf20976cfc5685e8403da66ebea6c07c5a5"
+      },
+      "after": {
+        "bytes": 824,
+        "sha256": "fdfc550244e89c0bd5af1be829c65bf20976cfc5685e8403da66ebea6c07c5a5"
+      },
+      "afterPeerProfile": {
+        "bytes": 824,
+        "sha256": "fdfc550244e89c0bd5af1be829c65bf20976cfc5685e8403da66ebea6c07c5a5"
+      }
+    },
+    {
+      "package": "hello-hopper-substrate",
+      "elf": "hello_hopper_substrate.so",
+      "before": {
+        "bytes": 592,
+        "sha256": "ca5eb7d1dfc81b79cbdb107e384a5219e25b79b9a13efa26bbefccdff950181a"
+      },
+      "after": {
+        "bytes": 592,
+        "sha256": "ca5eb7d1dfc81b79cbdb107e384a5219e25b79b9a13efa26bbefccdff950181a"
+      },
+      "afterPeerProfile": {
+        "bytes": 592,
+        "sha256": "ca5eb7d1dfc81b79cbdb107e384a5219e25b79b9a13efa26bbefccdff950181a"
+      }
+    },
+    {
+      "package": "hopper-account-changes",
+      "elf": "hopper_account_changes.so",
+      "before": {
+        "bytes": 10968,
+        "sha256": "1a78737db8eaea5cd512d9dc2935ef8556b0189d76b16469c6ba0a9106af5026"
+      },
+      "after": {
+        "bytes": 10784,
+        "sha256": "c04fdfa80d3e297b6bcb5afbc089c5865c952db3bb4606395acb169a24cd45f9"
+      },
+      "afterPeerProfile": {
+        "bytes": 10784,
+        "sha256": "c04fdfa80d3e297b6bcb5afbc089c5865c952db3bb4606395acb169a24cd45f9"
+      }
+    },
+    {
+      "package": "hopper-account-facts",
+      "elf": "hopper_account_facts.so",
+      "before": {
+        "bytes": 3976,
+        "sha256": "191519c6d7535dacef2c96334b4a529e07396159a0319325aee3b8e4dcc50d1d"
+      },
+      "after": {
+        "bytes": 3976,
+        "sha256": "191519c6d7535dacef2c96334b4a529e07396159a0319325aee3b8e4dcc50d1d"
+      },
+      "afterPeerProfile": {
+        "bytes": 3976,
+        "sha256": "191519c6d7535dacef2c96334b4a529e07396159a0319325aee3b8e4dcc50d1d"
+      }
+    },
+    {
+      "package": "hopper-account-groups-fixture",
+      "elf": "hopper_account_groups_fixture.so",
+      "before": {
+        "bytes": 21408,
+        "sha256": "7725c9644d02d1544f069c49c20f9469a34bba16d24c0fff275b7f3228a61c83"
+      },
+      "after": {
+        "bytes": 19952,
+        "sha256": "05b4590ed7060cf0b42e922a99f5fb4c22ffb9073ba54b91c4724eeb94ffe4f3"
+      },
+      "afterPeerProfile": {
+        "bytes": 18880,
+        "sha256": "c8d8ae1ef8bd0b906b621289ad37f29b89226dc4487de085cfac51ec398473b2"
+      }
+    },
+    {
+      "package": "hopper-account-observation",
+      "elf": "hopper_account_observation.so",
+      "before": {
+        "bytes": 10784,
+        "sha256": "4ca2e9f3c15999abef939ca185265dc82137d0f586bde66a3ede004c880d82cd"
+      },
+      "after": {
+        "bytes": 10784,
+        "sha256": "4ca2e9f3c15999abef939ca185265dc82137d0f586bde66a3ede004c880d82cd"
+      },
+      "afterPeerProfile": {
+        "bytes": 10784,
+        "sha256": "4ca2e9f3c15999abef939ca185265dc82137d0f586bde66a3ede004c880d82cd"
+      }
+    },
+    {
+      "package": "hopper-anchor-idl-caller",
+      "elf": "hopper_anchor_idl_caller.so",
+      "before": {
+        "bytes": 45112,
+        "sha256": "1c27cfcdf4d096174bd414a672e0475c536bef24eb7f50ade12af74d484cf061"
+      },
+      "after": {
+        "bytes": 45184,
+        "sha256": "df589e58328c9294236d9d91983710a96e5a681f722b99f2dd725b4c5f2baa45"
+      },
+      "afterPeerProfile": {
+        "bytes": 45288,
+        "sha256": "b809fa62c02ad61fe8de2ff50ad905929462ea6c68299193925ea1f61ce3a45b"
+      }
+    },
+    {
+      "package": "hopper-anchor-idl-gate",
+      "elf": "hopper_anchor_idl_gate.so",
+      "before": {
+        "bytes": 3824,
+        "sha256": "961ec1f60fb930d9b647a34726ee6712a5cf27f682480092acc3f0c9b32996d6"
+      },
+      "after": {
+        "bytes": 3824,
+        "sha256": "961ec1f60fb930d9b647a34726ee6712a5cf27f682480092acc3f0c9b32996d6"
+      },
+      "afterPeerProfile": {
+        "bytes": 3824,
+        "sha256": "961ec1f60fb930d9b647a34726ee6712a5cf27f682480092acc3f0c9b32996d6"
+      }
+    },
+    {
+      "package": "hopper-argument-forms-fixture",
+      "elf": "hopper_argument_forms_fixture.so",
+      "before": {
+        "bytes": 8568,
+        "sha256": "73ff2d07147669d77bc84226d5f51bf7abd4fa01d597a2a493097354836bbf33"
+      },
+      "after": {
+        "bytes": 8592,
+        "sha256": "990cce6e1ea8eecd61d9c5b9ea1985d730ef86dfda230e3d45292673113d5910"
+      },
+      "afterPeerProfile": {
+        "bytes": 8592,
+        "sha256": "990cce6e1ea8eecd61d9c5b9ea1985d730ef86dfda230e3d45292673113d5910"
+      }
+    },
+    {
+      "package": "hopper-argus-guard",
+      "elf": "hopper_argus_guard.so",
+      "before": {
+        "bytes": 7128,
+        "sha256": "7a32f04f9b64d6d49e56b2e1090238ea723f9af3bec2a87aa03380ae11619044"
+      },
+      "after": {
+        "bytes": 6928,
+        "sha256": "0eedccf68200ff058263dab4af16f14b2b76ae6ef72fbb79accbe9ec121536ab"
+      },
+      "afterPeerProfile": {
+        "bytes": 6928,
+        "sha256": "0eedccf68200ff058263dab4af16f14b2b76ae6ef72fbb79accbe9ec121536ab"
+      }
+    },
+    {
+      "package": "hopper-balance-checkpoint",
+      "elf": "hopper_balance_checkpoint.so",
+      "before": {
+        "bytes": 10232,
+        "sha256": "1e50712af2c10aadb9df433fe0845d466eb646d4560581b0df707e7c5804f233"
+      },
+      "after": {
+        "bytes": 10176,
+        "sha256": "97d965da8217558da4652aa26eee786d4757f47de3106ab7ac3021369b05e7c4"
+      },
+      "afterPeerProfile": {
+        "bytes": 10176,
+        "sha256": "97d965da8217558da4652aa26eee786d4757f47de3106ab7ac3021369b05e7c4"
+      }
+    },
+    {
+      "package": "hopper-borrowed-args-fixture",
+      "elf": "hopper_borrowed_args_fixture.so",
+      "before": {
+        "bytes": 4264,
+        "sha256": "9c60bfc6be41fda0f765a9f1038866d829918e98eae2897e6df2b219cdced0ec"
+      },
+      "after": {
+        "bytes": 4248,
+        "sha256": "692cf8e57c9f357bde9f9d71e0e0eef1281f4e32773234a5ab9c01f910df5058"
+      },
+      "afterPeerProfile": {
+        "bytes": 4248,
+        "sha256": "692cf8e57c9f357bde9f9d71e0e0eef1281f4e32773234a5ab9c01f910df5058"
+      }
+    },
+    {
+      "package": "hopper-borrowed-slices-fixture",
+      "elf": "hopper_borrowed_slices_fixture.so",
+      "before": {
+        "bytes": 5808,
+        "sha256": "9255b25e22f94e257500abf0964de87467321ab2c3af65d0c3bf732f51e1d7ac"
+      },
+      "after": {
+        "bytes": 5800,
+        "sha256": "4c1a50800b86f28072a544a5284f832310ac374b13ba9c25e75d83c5ef0b9d79"
+      },
+      "afterPeerProfile": {
+        "bytes": 5800,
+        "sha256": "4c1a50800b86f28072a544a5284f832310ac374b13ba9c25e75d83c5ef0b9d79"
+      }
+    },
+    {
+      "package": "hopper-bounded-multisig",
+      "elf": "hopper_bounded_multisig.so",
+      "before": {
+        "bytes": 52888,
+        "sha256": "7dc8ed2445600f2e14b3c2c156d9f1c29425fba3f76e7247ea5540b8e08c7bae"
+      },
+      "after": {
+        "bytes": 52560,
+        "sha256": "cfa652abe78a0202fbfb9381d4edef85ed3742a12cf12066c2c547beb0715043"
+      },
+      "afterPeerProfile": {
+        "bytes": 52216,
+        "sha256": "fc30c90a86e1f699fb246cfac9218ed12ce54eaa5631b0ae9c79fc97ec0d4f9a"
+      }
+    },
+    {
+      "package": "hopper-byte-allowance",
+      "elf": "hopper_byte_allowance.so",
+      "before": {
+        "bytes": 22480,
+        "sha256": "b67a87f4a95e44a1b30355882ff32bb617c546857c40d353a3f1e6d8fd5399c9"
+      },
+      "after": {
+        "bytes": 22432,
+        "sha256": "5a46f9517e9272e78a040ad94b1e8488589d57e6aba5da00c25454aea942bff9"
+      },
+      "afterPeerProfile": {
+        "bytes": 22432,
+        "sha256": "5a46f9517e9272e78a040ad94b1e8488589d57e6aba5da00c25454aea942bff9"
+      }
+    },
+    {
+      "package": "hopper-canonical-pda-fixture",
+      "elf": "hopper_canonical_pda_fixture.so",
+      "before": {
+        "bytes": 18056,
+        "sha256": "996c03d79229f0832a7d12f48388aeeaea11da7c2e6613e8983df8bdd03a4361"
+      },
+      "after": {
+        "bytes": 17456,
+        "sha256": "6def8bca7523ef1aea5ba67a1ec1aa408d1d9a0bb94b5507cda99ed7093aca0f"
+      },
+      "afterPeerProfile": {
+        "bytes": 17456,
+        "sha256": "6def8bca7523ef1aea5ba67a1ec1aa408d1d9a0bb94b5507cda99ed7093aca0f"
+      }
+    },
+    {
+      "package": "hopper-checked-cpi-fixture",
+      "elf": "hopper_checked_cpi_fixture.so",
+      "before": {
+        "bytes": 3480,
+        "sha256": "3812289b6125138891658706c17151a2b72ad2474bf622bf7fe53ed68c001414"
+      },
+      "after": {
+        "bytes": 3480,
+        "sha256": "3812289b6125138891658706c17151a2b72ad2474bf622bf7fe53ed68c001414"
+      },
+      "afterPeerProfile": {
+        "bytes": 3480,
+        "sha256": "3812289b6125138891658706c17151a2b72ad2474bf622bf7fe53ed68c001414"
+      }
+    },
+    {
+      "package": "hopper-cicada",
+      "elf": "hopper_cicada.so",
+      "before": {
+        "bytes": 133816,
+        "sha256": "3e4ee4bfbfe9e783d57fb28892d232449cd4850e92e39f630ba9071632cab06c"
+      },
+      "after": {
+        "bytes": 133360,
+        "sha256": "57332f0885065d77fd4fcd5d904ed326ae2ebbe1e25213796fdc8c3472a1ede5"
+      },
+      "afterPeerProfile": {
+        "bytes": 133216,
+        "sha256": "797ae3381e8151da732fcfa78c70d88eb536345f3b57c14c3f19bc5c2b7e2c6a"
+      }
+    },
+    {
+      "package": "hopper-cicada-canonical-route-fixture",
+      "elf": "hopper_cicada_canonical_route_fixture.so",
+      "before": {
+        "bytes": 14808,
+        "sha256": "9ae1c7bdc845572746f71d976e569684a7c5da9011c080e53ffa87e6e62178e0"
+      },
+      "after": {
+        "bytes": 14696,
+        "sha256": "f35f5eadb48c93e95b18e089513718f1c33aa7cc7dda34ce8c41e81a3fd92a91"
+      },
+      "afterPeerProfile": {
+        "bytes": 14696,
+        "sha256": "f35f5eadb48c93e95b18e089513718f1c33aa7cc7dda34ce8c41e81a3fd92a91"
+      }
+    },
+    {
+      "package": "hopper-cicada-route-fixture",
+      "elf": "hopper_cicada_route_fixture.so",
+      "before": {
+        "bytes": 4984,
+        "sha256": "cdb638dda911d3ea7ea12751d9aa95816b343b82269803faeca0375a5a2310a3"
+      },
+      "after": {
+        "bytes": 4864,
+        "sha256": "616ac5961f709d62ad2c0eb637b9675e447b5d766509b3173795073e9a4739d6"
+      },
+      "afterPeerProfile": {
+        "bytes": 4864,
+        "sha256": "616ac5961f709d62ad2c0eb637b9675e447b5d766509b3173795073e9a4739d6"
+      }
+    },
+    {
+      "package": "hopper-compact-vault",
+      "elf": "hopper_compact_vault.so",
+      "before": {
+        "bytes": 4088,
+        "sha256": "724affe94cec44793da2f9f04b4a81e823f8210ff262a7c7f2e0c7a9c773516a"
+      },
+      "after": {
+        "bytes": 4040,
+        "sha256": "517368ba8658c46744d36b5568ee2c15cba88fc72ca338c22d5fd4310c7159de"
+      },
+      "afterPeerProfile": {
+        "bytes": 4040,
+        "sha256": "517368ba8658c46744d36b5568ee2c15cba88fc72ca338c22d5fd4310c7159de"
+      }
+    },
+    {
+      "package": "hopper-confidential-lab",
+      "elf": "hopper_confidential_lab.so",
+      "before": {
+        "bytes": 42064,
+        "sha256": "78a411d6ee27aff6cb2c37caece413dd2745a1c64a4e256fb722c6f1fed73e92"
+      },
+      "after": {
+        "bytes": 41928,
+        "sha256": "27f45cd31cbb7b1f006575384ca599ee0e3def047376abcfad229a413212f36d"
+      },
+      "afterPeerProfile": {
+        "bytes": 41928,
+        "sha256": "27f45cd31cbb7b1f006575384ca599ee0e3def047376abcfad229a413212f36d"
+      }
+    },
+    {
+      "package": "hopper-counter",
+      "elf": "hopper_counter.so",
+      "before": {
+        "bytes": 1528,
+        "sha256": "e132fe8d2d843cd36973527c43ccb7b4105fe97d42994e35d86a9ffc741ea9ee"
+      },
+      "after": {
+        "bytes": 1528,
+        "sha256": "e132fe8d2d843cd36973527c43ccb7b4105fe97d42994e35d86a9ffc741ea9ee"
+      },
+      "afterPeerProfile": {
+        "bytes": 1528,
+        "sha256": "e132fe8d2d843cd36973527c43ccb7b4105fe97d42994e35d86a9ffc741ea9ee"
+      }
+    },
+    {
+      "package": "hopper-derived-facts",
+      "elf": "hopper_derived_facts.so",
+      "before": {
+        "bytes": 12584,
+        "sha256": "ad15a5d473ae96c51d51d3ee35bef9e8c8c6ad310f7ce47297637c93df487f04"
+      },
+      "after": {
+        "bytes": 12568,
+        "sha256": "162c1aba375cde1f0ee8373710ada1290cff5ff0206a92d56b829bf3caeee77d"
+      },
+      "afterPeerProfile": {
+        "bytes": 12504,
+        "sha256": "376c659699937f181f5ec70abed417ba8f7ab7ab93fc6a9b69e78ba6f6bf17fa"
+      }
+    },
+    {
+      "package": "hopper-devnet-audit",
+      "elf": "hopper_devnet_audit.so",
+      "before": {
+        "bytes": 24880,
+        "sha256": "377b9f04b095fbf289c7a77ea7c9f7ce53c22feed9568b75807f90f802cc39ae"
+      },
+      "after": {
+        "bytes": 24592,
+        "sha256": "e5694df3012564a2f66b0376ca95817cda8de2d0be915a8a2e02663294124454"
+      },
+      "afterPeerProfile": {
+        "bytes": 29344,
+        "sha256": "17b2712d22e4237d1e1331de68ee86383c7ea1d107c264753d387a1980c09551"
+      }
+    },
+    {
+      "package": "hopper-escrow",
+      "elf": "hopper_escrow.so",
+      "before": {
+        "bytes": 41688,
+        "sha256": "78270fb45cc9f07e006110840063ffad4f9b250bd11f03ea4c0c5a35761c2842"
+      },
+      "after": {
+        "bytes": 41760,
+        "sha256": "415da57d2e55ecf2f254c6b7d00c4a765b426426a6199c4fb4863755c4851830"
+      },
+      "afterPeerProfile": {
+        "bytes": 41760,
+        "sha256": "415da57d2e55ecf2f254c6b7d00c4a765b426426a6199c4fb4863755c4851830"
+      }
+    },
+    {
+      "package": "hopper-external-oracle",
+      "elf": "hopper_external_oracle.so",
+      "before": {
+        "bytes": 3656,
+        "sha256": "6df6c8934d86cdb27b5c924f200fa602bd43847baca2cd082581df0da14f3f2b"
+      },
+      "after": {
+        "bytes": 3664,
+        "sha256": "2aec10cd46769ebf67da7f72197b13235d5a6d05045e9bf82850774fe6b34ca3"
+      },
+      "afterPeerProfile": {
+        "bytes": 3664,
+        "sha256": "2aec10cd46769ebf67da7f72197b13235d5a6d05045e9bf82850774fe6b34ca3"
+      }
+    },
+    {
+      "package": "hopper-function-lab",
+      "elf": "hopper_function_lab.so",
+      "before": {
+        "bytes": 16328,
+        "sha256": "f64763d3a51f3da16c27c9d403958c6bcccc63ebd6f2760a3d3b3fcff7f144e8"
+      },
+      "after": {
+        "bytes": 16184,
+        "sha256": "6805ac224f3a0a677a7426c750682dcf3bde82f56d25648fef2678410fe3a9cf"
+      },
+      "afterPeerProfile": {
+        "bytes": 15512,
+        "sha256": "31f3b6581552d1bc173eb276fdb1d6b401a21fbedfac5eb50fcfa9dad2cfa9bb"
+      }
+    },
+    {
+      "package": "hopper-held-growth-fixture",
+      "elf": "hopper_held_growth_fixture.so",
+      "before": {
+        "bytes": 15352,
+        "sha256": "cdd5d8a7a45c818dad90b9215afdcf3a0e9b83e82cd2450b8f07f566f649ac23"
+      },
+      "after": {
+        "bytes": 15000,
+        "sha256": "26b81ae14d2d58fdc14d9799ec9c441bc54fe2c2edec66205f3335c0ba0301ac"
+      },
+      "afterPeerProfile": {
+        "bytes": 15000,
+        "sha256": "26b81ae14d2d58fdc14d9799ec9c441bc54fe2c2edec66205f3335c0ba0301ac"
+      }
+    },
+    {
+      "package": "hopper-imported-guards",
+      "elf": "hopper_imported_guards.so",
+      "before": {
+        "bytes": 24672,
+        "sha256": "99e5c65a408d62096e4d5af5ccfaabcfa249aa90bc85dbd148edc6718dfa5fbd"
+      },
+      "after": {
+        "bytes": 24672,
+        "sha256": "99e5c65a408d62096e4d5af5ccfaabcfa249aa90bc85dbd148edc6718dfa5fbd"
+      },
+      "afterPeerProfile": {
+        "bytes": 27568,
+        "sha256": "a1638a7999d1b086929297b98531498b3f10d2bb27d8b6ad550f66d3b68d98bb"
+      }
+    },
+    {
+      "package": "hopper-indexed-inventory",
+      "elf": "hopper_indexed_inventory.so",
+      "before": {
+        "bytes": 6568,
+        "sha256": "a1fc018c31a85cf2823436ec916d8744160096782c9307c9248a5b87fc55155d"
+      },
+      "after": {
+        "bytes": 6496,
+        "sha256": "8ba305d87df0c9f0b0f48b4f52fb9dbacd6a8ed23dd27f6c3ec36f1fb4c20154"
+      },
+      "afterPeerProfile": {
+        "bytes": 6496,
+        "sha256": "8ba305d87df0c9f0b0f48b4f52fb9dbacd6a8ed23dd27f6c3ec36f1fb4c20154"
+      }
+    },
+    {
+      "package": "hopper-migration",
+      "elf": "hopper_migration.so",
+      "before": {
+        "bytes": 14144,
+        "sha256": "92dac021614f1da5b92805731f25944a0ac7664494552588ba2daf038407e9d9"
+      },
+      "after": {
+        "bytes": 13704,
+        "sha256": "5083087ce10d5096024548edd308fa5a9025e4f584af1cda5e480206a090199f"
+      },
+      "afterPeerProfile": {
+        "bytes": 13704,
+        "sha256": "5083087ce10d5096024548edd308fa5a9025e4f584af1cda5e480206a090199f"
+      }
+    },
+    {
+      "package": "hopper-mint-plan-fixture",
+      "elf": "hopper_mint_plan_fixture.so",
+      "before": {
+        "bytes": 17008,
+        "sha256": "13916ca43def326511e65fb8422c15994b4085f063136ad12c7e327296959cbf"
+      },
+      "after": {
+        "bytes": 15976,
+        "sha256": "9ec1ab0a2073e179ae79046c028b8b214b2f119134c0a672a6f1973a58c243fd"
+      },
+      "afterPeerProfile": {
+        "bytes": 15984,
+        "sha256": "fa5ec9d4d07c640efc8ef16f50eb9565c4a6b4622606c6d249feb6378b6758cb"
+      }
+    },
+    {
+      "package": "hopper-native-lifecycle-fixture",
+      "elf": "hopper_native_lifecycle_fixture.so",
+      "before": {
+        "bytes": 9752,
+        "sha256": "7e82d65472e66041767b9b4821eb0ba706fde9e8fd4eb04235915f8a80892e5c"
+      },
+      "after": {
+        "bytes": 9824,
+        "sha256": "3d6a4f548d752270e39a10d955458d6c3827bc735c34fdb0bef7b8cc1b79e694"
+      },
+      "afterPeerProfile": {
+        "bytes": 9752,
+        "sha256": "8cc61f98488735176f7fb53d8ec7b154b72aea7cf1a6a08d2d197f956392faf1"
+      }
+    },
+    {
+      "package": "hopper-nft-mint",
+      "elf": "hopper_nft_mint.so",
+      "before": {
+        "bytes": 25824,
+        "sha256": "fc9f862ab56a2e4f17d6d2c55ce97cffe5adadd928c8271a3159a0b4a9931c2d"
+      },
+      "after": {
+        "bytes": 24304,
+        "sha256": "a5d1be490757edd9481d2709b5c2c8aed1b56dc5ee68ed62ec87611a6d0ba1bd"
+      },
+      "afterPeerProfile": {
+        "bytes": 24304,
+        "sha256": "a5d1be490757edd9481d2709b5c2c8aed1b56dc5ee68ed62ec87611a6d0ba1bd"
+      }
+    },
+    {
+      "package": "hopper-once",
+      "elf": "hopper_once.so",
+      "before": {
+        "bytes": 17200,
+        "sha256": "d189e0aba9be6d20aa7c616885c81c0afb27d979ac48b6c932bfee1323083261"
+      },
+      "after": {
+        "bytes": 16624,
+        "sha256": "230f37ffbc35dd34b462dddcae0130448e6a2c78a19a11920442a8806cea882a"
+      },
+      "afterPeerProfile": {
+        "bytes": 16624,
+        "sha256": "230f37ffbc35dd34b462dddcae0130448e6a2c78a19a11920442a8806cea882a"
+      }
+    },
+    {
+      "package": "hopper-one-of-fixture",
+      "elf": "hopper_one_of_fixture.so",
+      "before": {
+        "bytes": 7104,
+        "sha256": "d012d1633f34af0412218b673d5d1f635f41aad61ce7c756aeef7cb550bb3a51"
+      },
+      "after": {
+        "bytes": 7040,
+        "sha256": "7a28e9fb8f858f2351b0452e38c800ebc9428a09d447ef3897d290bdb0783fee"
+      },
+      "afterPeerProfile": {
+        "bytes": 7040,
+        "sha256": "7a28e9fb8f858f2351b0452e38c800ebc9428a09d447ef3897d290bdb0783fee"
+      }
+    },
+    {
+      "package": "hopper-orderbook",
+      "elf": "hopper_orderbook.so",
+      "before": {
+        "bytes": 17296,
+        "sha256": "8c6fb2ef46200a97602c1d903537775efda16a47d2d4681194af1f35c5f7621e"
+      },
+      "after": {
+        "bytes": 16520,
+        "sha256": "0cdec6df69065de60e858cb282764658799d3d5bbf274c6eeaee96abcaf91c0d"
+      },
+      "afterPeerProfile": {
+        "bytes": 16520,
+        "sha256": "0cdec6df69065de60e858cb282764658799d3d5bbf274c6eeaee96abcaf91c0d"
+      }
+    },
+    {
+      "package": "hopper-parity-vault",
+      "elf": "hopper_parity_vault.so",
+      "before": {
+        "bytes": 4648,
+        "sha256": "c6ce9f6c42af54e415be3effe9ce546cfde2634cc7ed2f5c6a4976a438b1e2a5"
+      },
+      "after": {
+        "bytes": 4672,
+        "sha256": "788615012802205becd85462fa7b9f8ccdd6acf986b143b136f4db5001de4348"
+      },
+      "afterPeerProfile": {
+        "bytes": 4672,
+        "sha256": "788615012802205becd85462fa7b9f8ccdd6acf986b143b136f4db5001de4348"
+      }
+    },
+    {
+      "package": "hopper-pda-boundaries-fixture",
+      "elf": "hopper_pda_boundaries_fixture.so",
+      "before": {
+        "bytes": 11216,
+        "sha256": "18a62ccf075c548420fa4f3ccab44fcf36f01728970c15b86e1d6a9ef435df4d"
+      },
+      "after": {
+        "bytes": 11216,
+        "sha256": "18a62ccf075c548420fa4f3ccab44fcf36f01728970c15b86e1d6a9ef435df4d"
+      },
+      "afterPeerProfile": {
+        "bytes": 11216,
+        "sha256": "18a62ccf075c548420fa4f3ccab44fcf36f01728970c15b86e1d6a9ef435df4d"
+      }
+    },
+    {
+      "package": "hopper-policy-vault",
+      "elf": "hopper_policy_vault.so",
+      "before": {
+        "bytes": 8168,
+        "sha256": "decc1392a8422f9ad753aedae0aa6c97af36f531fe5fc9e24f69a94d09b55e9e"
+      },
+      "after": {
+        "bytes": 8200,
+        "sha256": "547f7414175ea9a3dc504024b835d74ce95fe1fc5b198d3558383e9943d72888"
+      },
+      "afterPeerProfile": {
+        "bytes": 8200,
+        "sha256": "547f7414175ea9a3dc504024b835d74ce95fe1fc5b198d3558383e9943d72888"
+      }
+    },
+    {
+      "package": "hopper-proc-vault",
+      "elf": "hopper_proc_vault.so",
+      "before": {
+        "bytes": 10376,
+        "sha256": "694bc30356e1b88f0f8a8baa0f96d6cc6438f6c1acfeb413b39690feeec92ef9"
+      },
+      "after": {
+        "bytes": 10360,
+        "sha256": "5d647d881d6af0fb69872b41d0ac25e9d19d1c211c07ada994bc18d96fc564c6"
+      },
+      "afterPeerProfile": {
+        "bytes": 10360,
+        "sha256": "5d647d881d6af0fb69872b41d0ac25e9d19d1c211c07ada994bc18d96fc564c6"
+      }
+    },
+    {
+      "package": "hopper-record-ledger",
+      "elf": "hopper_record_ledger.so",
+      "before": {
+        "bytes": 11368,
+        "sha256": "1508273a60ffd06abbd892d8d547d2bbf74a69ccf5427de68d1c3323404314d0"
+      },
+      "after": {
+        "bytes": 11256,
+        "sha256": "703d25d036ff256d673bf51fe74c4417806134c70dcefd54f6db64f1106a00a2"
+      },
+      "afterPeerProfile": {
+        "bytes": 11256,
+        "sha256": "703d25d036ff256d673bf51fe74c4417806134c70dcefd54f6db64f1106a00a2"
+      }
+    },
+    {
+      "package": "hopper-record-limit-fixture",
+      "elf": "hopper_record_limit_fixture.so",
+      "before": {
+        "bytes": 34696,
+        "sha256": "fd1b4c74ba9edd6448e95483a85d8afb79af947dc48a9a4c28b548dea140ee77"
+      },
+      "after": {
+        "bytes": 34656,
+        "sha256": "145ac69c5d434f68e6b20596a48c61ed8bc7e47a6ad47961c49362e634dd4080"
+      },
+      "afterPeerProfile": {
+        "bytes": 33088,
+        "sha256": "7607ba849aec234d68e7f711f9d8727fa04d8b3536e8fd431ef83457255b3102"
+      }
+    },
+    {
+      "package": "hopper-record-quote",
+      "elf": "hopper_record_quote.so",
+      "before": {
+        "bytes": 23576,
+        "sha256": "5892af4151c9558878aeb73b9c46287c11a44e49baac8d23095c7eed02be36fb"
+      },
+      "after": {
+        "bytes": 23072,
+        "sha256": "c7db8b3cced8398554c6b276178b7939b8a6dae5ddd98bf71fd1bb41961b99fe"
+      },
+      "afterPeerProfile": {
+        "bytes": 23016,
+        "sha256": "062841f69a78973b711f7f7a478445c23d11faf33488195d608b5b6368e65c89"
+      }
+    },
+    {
+      "package": "hopper-registry",
+      "elf": "hopper_registry.so",
+      "before": {
+        "bytes": 10672,
+        "sha256": "b2dd980558ab89d287897df0e2b45b9ed47615eb2b623148cab116df5be2c0c8"
+      },
+      "after": {
+        "bytes": 10640,
+        "sha256": "f394b9c1a7451e802da58b75a8e6ab5de36a60b3d75442a6d68d821bbc1c785c"
+      },
+      "afterPeerProfile": {
+        "bytes": 10592,
+        "sha256": "ca4bfc2914b8510c8292be7fb14859db2aae35a3e902452d4a82eefcbb87c154"
+      }
+    },
+    {
+      "package": "hopper-release-registry",
+      "elf": "hopper_release_registry.so",
+      "before": {
+        "bytes": 16024,
+        "sha256": "454399a6c8b7d42b851bb666d4098aaea30c6781e3b4f509ba111fa20cd3fe59"
+      },
+      "after": {
+        "bytes": 15896,
+        "sha256": "96abaeae454885b74f9cfc2234c7e741aab3d0647841dd81f2bfdfa391375c60"
+      },
+      "afterPeerProfile": {
+        "bytes": 15896,
+        "sha256": "96abaeae454885b74f9cfc2234c7e741aab3d0647841dd81f2bfdfa391375c60"
+      }
+    },
+    {
+      "package": "hopper-return-provenance-fixture",
+      "elf": "hopper_return_provenance_fixture.so",
+      "before": {
+        "bytes": 5000,
+        "sha256": "ca0e08c7bdc3fa05d06997b953588353d42786dc6fa2db22772d149032f607fa"
+      },
+      "after": {
+        "bytes": 5000,
+        "sha256": "ca0e08c7bdc3fa05d06997b953588353d42786dc6fa2db22772d149032f607fa"
+      },
+      "afterPeerProfile": {
+        "bytes": 5000,
+        "sha256": "5db15eb702e2bcc90bcb8c760a99e024b8072a476a78e28bcd943c8080221965"
+      }
+    },
+    {
+      "package": "hopper-route-legs-router",
+      "elf": "hopper_route_legs_router.so",
+      "before": {
+        "bytes": 3096,
+        "sha256": "67234208dcbf5184aaafa76eec22e4c41038ccde89aaa5771c24ff5ea83c67fd"
+      },
+      "after": {
+        "bytes": 3128,
+        "sha256": "9daf8a3a339a464024389189f7e703ab59f1394b78f3106320b35bf23f7921f0"
+      },
+      "afterPeerProfile": {
+        "bytes": 3128,
+        "sha256": "9daf8a3a339a464024389189f7e703ab59f1394b78f3106320b35bf23f7921f0"
+      }
+    },
+    {
+      "package": "hopper-route-legs-venue",
+      "elf": "hopper_route_legs_venue.so",
+      "before": {
+        "bytes": 2032,
+        "sha256": "87c642eee9ebbf759c272b15bf0603a3c834f911f4f1d4c0f230f029a9ae2cd5"
+      },
+      "after": {
+        "bytes": 2016,
+        "sha256": "409f393f96aa189c2677e913b78be10f582ef25d0dc85c8712cd50a90c3450f9"
+      },
+      "afterPeerProfile": {
+        "bytes": 2016,
+        "sha256": "409f393f96aa189c2677e913b78be10f582ef25d0dc85c8712cd50a90c3450f9"
+      }
+    },
+    {
+      "package": "hopper-router",
+      "elf": "hopper_router.so",
+      "before": {
+        "bytes": 3304,
+        "sha256": "2421b450f3ff0891caf2a13b63ceae3b1b6bbf44df3de0701feb5bbf2d0254a7"
+      },
+      "after": {
+        "bytes": 3304,
+        "sha256": "25cadf41a31c18d1e20c72f62b3773628d453f0bd8be66acef7fa9a883f5c193"
+      },
+      "afterPeerProfile": {
+        "bytes": 3304,
+        "sha256": "25cadf41a31c18d1e20c72f62b3773628d453f0bd8be66acef7fa9a883f5c193"
+      }
+    },
+    {
+      "package": "hopper-runtime-choice",
+      "elf": "hopper_runtime_choice.so",
+      "before": {
+        "bytes": 9624,
+        "sha256": "f82856ae64e7f44cfa855511f8891b556ccbbf4ed4d79a5e4079ebbbc8c972e6"
+      },
+      "after": {
+        "bytes": 9496,
+        "sha256": "c8d7b8826702c8fcd294cbe24d334bc3f6e7353dbd962a00b39f6f5951ee48d9"
+      },
+      "afterPeerProfile": {
+        "bytes": 9496,
+        "sha256": "c8d7b8826702c8fcd294cbe24d334bc3f6e7353dbd962a00b39f6f5951ee48d9"
+      }
+    },
+    {
+      "package": "hopper-runtime-gate-fixture",
+      "elf": "hopper_runtime_gate_fixture.so",
+      "before": {
+        "bytes": 38040,
+        "sha256": "e34f3569c2b6de4302f988bc58326d39ec46b763e4b0d8e8a147cd3534bba826"
+      },
+      "after": {
+        "bytes": 37008,
+        "sha256": "410ddc1473777dcb5f478639e9366394ff53da4a23027235af86820447aa215b"
+      },
+      "afterPeerProfile": {
+        "bytes": 37008,
+        "sha256": "410ddc1473777dcb5f478639e9366394ff53da4a23027235af86820447aa215b"
+      }
+    },
+    {
+      "package": "hopper-runtime-lab",
+      "elf": "hopper_runtime_lab.so",
+      "before": {
+        "bytes": 21448,
+        "sha256": "778beaa4485cf3b85f3741cfed2f08ddfcb88c4e3fe7ac6b193f12c125b8e17f"
+      },
+      "after": {
+        "bytes": 21448,
+        "sha256": "778beaa4485cf3b85f3741cfed2f08ddfcb88c4e3fe7ac6b193f12c125b8e17f"
+      },
+      "afterPeerProfile": {
+        "bytes": 21448,
+        "sha256": "d3cc612f1b215774e4438524dfba98ae99d8fe3ccf3129b33db62bd850eaf662"
+      }
+    },
+    {
+      "package": "hopper-runtime-lifecycle-fixture",
+      "elf": "hopper_runtime_lifecycle_fixture.so",
+      "before": {
+        "bytes": 20368,
+        "sha256": "350d0b7295b1ccef61f6a9dd134cd3f9cdcaccf907d66689c325b25f770c7fca"
+      },
+      "after": {
+        "bytes": 19544,
+        "sha256": "8347e4b70899b1bb863e0a0ee10786ff8e162109c2aee0291aebae49055c3584"
+      },
+      "afterPeerProfile": {
+        "bytes": 19544,
+        "sha256": "8347e4b70899b1bb863e0a0ee10786ff8e162109c2aee0291aebae49055c3584"
+      }
+    },
+    {
+      "package": "hopper-sentinel",
+      "elf": "hopper_sentinel.so",
+      "before": {
+        "bytes": 59456,
+        "sha256": "a593099084d51ee04a578e35e6409a796c7195798c738d66676d0a224ecfbb53"
+      },
+      "after": {
+        "bytes": 58872,
+        "sha256": "9332d478de56ec766b4841f38d4f10c34d4b02a4c9aec80c704b0518b8439eec"
+      },
+      "afterPeerProfile": {
+        "bytes": 58872,
+        "sha256": "9332d478de56ec766b4841f38d4f10c34d4b02a4c9aec80c704b0518b8439eec"
+      }
+    },
+    {
+      "package": "hopper-showcase",
+      "elf": "hopper_showcase.so",
+      "before": {
+        "bytes": 11312,
+        "sha256": "582ecd61f39941af327f4845b504774c4cf9d7b3f744cb803b3e5b1b70011155"
+      },
+      "after": {
+        "bytes": 11136,
+        "sha256": "9e144a182dea38433b6f6d116c59c8191c38a89914c8eeab419d519a27d06fc5"
+      },
+      "afterPeerProfile": {
+        "bytes": 11136,
+        "sha256": "9e144a182dea38433b6f6d116c59c8191c38a89914c8eeab419d519a27d06fc5"
+      }
+    },
+    {
+      "package": "hopper-sibling-introspection-fixture",
+      "elf": "hopper_sibling_introspection_fixture.so",
+      "before": {
+        "bytes": 12360,
+        "sha256": "e9eb50573ef9847e0a964ef9b4439dddf6f7ea6cddf40f02a4236fb7b096174f"
+      },
+      "after": {
+        "bytes": 12360,
+        "sha256": "e9eb50573ef9847e0a964ef9b4439dddf6f7ea6cddf40f02a4236fb7b096174f"
+      },
+      "afterPeerProfile": {
+        "bytes": 12360,
+        "sha256": "e9eb50573ef9847e0a964ef9b4439dddf6f7ea6cddf40f02a4236fb7b096174f"
+      }
+    },
+    {
+      "package": "hopper-smoke",
+      "elf": "hopper_smoke.so",
+      "before": {
+        "bytes": 37432,
+        "sha256": "c02accc7aa05fb6803d3fe2d1c53ac05d2a8c6bfb841c818de154f310c344100"
+      },
+      "after": {
+        "bytes": 36560,
+        "sha256": "86317ac991522236397efedf8d440f05ca3c9ce8bcdb3056efd112a03603d6d4"
+      },
+      "afterPeerProfile": {
+        "bytes": 36560,
+        "sha256": "86317ac991522236397efedf8d440f05ca3c9ce8bcdb3056efd112a03603d6d4"
+      }
+    },
+    {
+      "package": "hopper-stablecoin-memo-pay",
+      "elf": "hopper_stablecoin_memo_pay.so",
+      "before": {
+        "bytes": 15936,
+        "sha256": "6cf2a4546692bcf9cb2caedbca940b6a706d67d3c8ebb7b163bac6889c6d1d50"
+      },
+      "after": {
+        "bytes": 15584,
+        "sha256": "059c65fffb4ce1e5e5a3c6ff36230441c0e7068da591dc7591ced2c425111d49"
+      },
+      "afterPeerProfile": {
+        "bytes": 15584,
+        "sha256": "059c65fffb4ce1e5e5a3c6ff36230441c0e7068da591dc7591ced2c425111d49"
+      }
+    },
+    {
+      "package": "hopper-styx-ferry",
+      "elf": "hopper_styx_ferry.so",
+      "before": {
+        "bytes": 24696,
+        "sha256": "3afb36233938c02973c9af0c1ac121fc860bbae91972119a8346e1299790476d"
+      },
+      "after": {
+        "bytes": 24512,
+        "sha256": "203d28a0c2953c0106cf7f85868ec78f69f3dc324e235cdc3b74b68afb1c3f01"
+      },
+      "afterPeerProfile": {
+        "bytes": 24512,
+        "sha256": "203d28a0c2953c0106cf7f85868ec78f69f3dc324e235cdc3b74b68afb1c3f01"
+      }
+    },
+    {
+      "package": "hopper-tail-lab",
+      "elf": "hopper_tail_lab.so",
+      "before": {
+        "bytes": 21632,
+        "sha256": "c8a020c52d8c9e0f9ca62c02a35728add7b49cbfa58d9983cec97e907d538859"
+      },
+      "after": {
+        "bytes": 20984,
+        "sha256": "dd44db17aed3ef72269ea5e6d99296778a6bb79c79d05c46ad4da5c4156f6fe5"
+      },
+      "afterPeerProfile": {
+        "bytes": 21152,
+        "sha256": "722ccde794b4c60c9d4fa2aa2882f61df8178f6e2f89b8fb17f3a0a78dca8cba"
+      }
+    },
+    {
+      "package": "hopper-ticket-ranges",
+      "elf": "hopper_ticket_ranges.so",
+      "before": {
+        "bytes": 27104,
+        "sha256": "dbeb95e263243f202c9d9598dcf903bcb124f00118d10e4faa0ff0954093a55a"
+      },
+      "after": {
+        "bytes": 26528,
+        "sha256": "b4663f56a2ce514ce478b9020d869afbc48a9a86152cd423e82e0d2ec9a8efb3"
+      },
+      "afterPeerProfile": {
+        "bytes": 26528,
+        "sha256": "b4663f56a2ce514ce478b9020d869afbc48a9a86152cd423e82e0d2ec9a8efb3"
+      }
+    },
+    {
+      "package": "hopper-token-2022-ata",
+      "elf": "hopper_token_2022_ata.so",
+      "before": {
+        "bytes": 11336,
+        "sha256": "dc88fd97c84d0b536d59282e503d24462d25ea44d97a12e37560af17b3ea48b2"
+      },
+      "after": {
+        "bytes": 10184,
+        "sha256": "7168bc57055785b7db85f6a52781c9311afa1fed29af4ee978652701e4428825"
+      },
+      "afterPeerProfile": {
+        "bytes": 10184,
+        "sha256": "7168bc57055785b7db85f6a52781c9311afa1fed29af4ee978652701e4428825"
+      }
+    },
+    {
+      "package": "hopper-token-2022-transfer-hook",
+      "elf": "hopper_token_2022_transfer_hook.so",
+      "before": {
+        "bytes": 9920,
+        "sha256": "95cb8e6de986e31e89eb20ba7f2a6c1c48d5aaefe8e09398d69ec393163c3cec"
+      },
+      "after": {
+        "bytes": 9152,
+        "sha256": "5dca409a880a688442b5a4a0df99b8093a5c028c511d79e3cf31313ced892d32"
+      },
+      "afterPeerProfile": {
+        "bytes": 9104,
+        "sha256": "03bfaad81d38191b419ec95e5c67a3c5e1fa54154279690933df0cfb36e18130"
+      }
+    },
+    {
+      "package": "hopper-token-2022-vault",
+      "elf": "hopper_token_2022_vault.so",
+      "before": {
+        "bytes": 25344,
+        "sha256": "943347ce50ed5691bd9637bc4b5d50c0e524f68388c739a6583474be542bfb54"
+      },
+      "after": {
+        "bytes": 23688,
+        "sha256": "a47ca28073570b0e5717c5fe32693f5865f0180c86a37da3209c32baec711cbf"
+      },
+      "afterPeerProfile": {
+        "bytes": 23688,
+        "sha256": "a47ca28073570b0e5717c5fe32693f5865f0180c86a37da3209c32baec711cbf"
+      }
+    },
+    {
+      "package": "hopper-token-init-fixture",
+      "elf": "hopper_token_init_fixture.so",
+      "before": {
+        "bytes": 43928,
+        "sha256": "4eb6aea1d6c45ddfd0c4f73c5e8cfef23d8ebb0b6ec51edc9fb4890baf437d1f"
+      },
+      "after": {
+        "bytes": 43352,
+        "sha256": "610a139e61b34c809b37e0b55755c938f1aa8af9c49b615329b7c9ceb39ad077"
+      },
+      "afterPeerProfile": {
+        "bytes": 43352,
+        "sha256": "610a139e61b34c809b37e0b55755c938f1aa8af9c49b615329b7c9ceb39ad077"
+      }
+    },
+    {
+      "package": "hopper-token-lab",
+      "elf": "hopper_token_lab.so",
+      "before": {
+        "bytes": 78160,
+        "sha256": "69b4cc86e2d116f452580baf59b4002c7979d468620944f95cbd6f87f08150d0"
+      },
+      "after": {
+        "bytes": 76968,
+        "sha256": "97b513db62f32971eb6c47f058b4d4fafdb07f2cc290f5033703851e8ec4c1f6"
+      },
+      "afterPeerProfile": {
+        "bytes": 76168,
+        "sha256": "7239a3e6721c0c703f9b20407f52441a6b3576d3618707fe9b6c422cba68f0de"
+      }
+    },
+    {
+      "package": "hopper-token-outcomes-fixture",
+      "elf": "hopper_token_outcomes_fixture.so",
+      "before": {
+        "bytes": 9992,
+        "sha256": "4256cebc0a2190dcf372be91396e5211b27c1ebb0b851c852be03877b13b65b9"
+      },
+      "after": {
+        "bytes": 9864,
+        "sha256": "8fadbf76ccf578057fcfe85973e65c8464f8bef1588c63c98bcb84c4b70227ee"
+      },
+      "afterPeerProfile": {
+        "bytes": 9864,
+        "sha256": "8fadbf76ccf578057fcfe85973e65c8464f8bef1588c63c98bcb84c4b70227ee"
+      }
+    },
+    {
+      "package": "hopper-treasury",
+      "elf": "hopper_treasury.so",
+      "before": {
+        "bytes": 11088,
+        "sha256": "e09721d31f4e7b52c76bd4375fb2154e4afee005501327839544bdf877d9430d"
+      },
+      "after": {
+        "bytes": 10888,
+        "sha256": "8498483b350f8083ad32b88f1691f98fa7199214674468850b8f21675ac2128d"
+      },
+      "afterPeerProfile": {
+        "bytes": 10864,
+        "sha256": "0ebd74b4c52daa78c8cb02ce3248a20400546867cd607c14691340ac48656a5c"
+      }
+    },
+    {
+      "package": "hopper-typed-calls-client",
+      "elf": "hopper_typed_calls_client.so",
+      "before": {
+        "bytes": 20096,
+        "sha256": "52edf43b30bbc8ab4af91db088c39bb56138d8f253a3509654af354c9e53291e"
+      },
+      "after": {
+        "bytes": 19880,
+        "sha256": "9fc8b70050b8cc659bc2172247676a5d23b38ffd6d9ae5ee918478d468710d55"
+      },
+      "afterPeerProfile": {
+        "bytes": 19880,
+        "sha256": "9fc8b70050b8cc659bc2172247676a5d23b38ffd6d9ae5ee918478d468710d55"
+      }
+    },
+    {
+      "package": "hopper-typed-calls-desk",
+      "elf": "hopper_typed_calls_desk.so",
+      "before": {
+        "bytes": 4472,
+        "sha256": "a126fd9b0190c7889602d3d198f38e0ac3d195b95b7ffee913696a97232acd54"
+      },
+      "after": {
+        "bytes": 4472,
+        "sha256": "a126fd9b0190c7889602d3d198f38e0ac3d195b95b7ffee913696a97232acd54"
+      },
+      "afterPeerProfile": {
+        "bytes": 4472,
+        "sha256": "a126fd9b0190c7889602d3d198f38e0ac3d195b95b7ffee913696a97232acd54"
+      }
+    },
+    {
+      "package": "hopper-typed-calls-journal",
+      "elf": "hopper_typed_calls_journal.so",
+      "before": {
+        "bytes": 8992,
+        "sha256": "0ad64f03b1e3adff949aa62f0c8f442cf9d05b699280bfec6c9e1dc282557e06"
+      },
+      "after": {
+        "bytes": 8992,
+        "sha256": "0ad64f03b1e3adff949aa62f0c8f442cf9d05b699280bfec6c9e1dc282557e06"
+      },
+      "afterPeerProfile": {
+        "bytes": 8992,
+        "sha256": "0ad64f03b1e3adff949aa62f0c8f442cf9d05b699280bfec6c9e1dc282557e06"
+      }
+    },
+    {
+      "package": "hopper-typed-calls-scribe",
+      "elf": "hopper_typed_calls_scribe.so",
+      "before": {
+        "bytes": 16632,
+        "sha256": "67207f1871eb6a8c7a02d4f955cef4dfe3787db38f06ea6ce7e4fe961076bdd5"
+      },
+      "after": {
+        "bytes": 16704,
+        "sha256": "581e4a643d46f322d47c52ac4c9e80764d022aa5f453dda1d237155b7a0f8ddb"
+      },
+      "afterPeerProfile": {
+        "bytes": 16704,
+        "sha256": "581e4a643d46f322d47c52ac4c9e80764d022aa5f453dda1d237155b7a0f8ddb"
+      }
+    },
+    {
+      "package": "hopper-vault",
+      "elf": "hopper_vault.so",
+      "before": {
+        "bytes": 10896,
+        "sha256": "6ddc24580387e276cc5c47d58bcbf9d21ffb3193647aab0b28753ebe65df0c91"
+      },
+      "after": {
+        "bytes": 10528,
+        "sha256": "787849b6d44308022de333f88de237a3a0973307afa3a68d81c9fb6e38801730"
+      },
+      "afterPeerProfile": {
+        "bytes": 10528,
+        "sha256": "787849b6d44308022de333f88de237a3a0973307afa3a68d81c9fb6e38801730"
+      }
+    },
+    {
+      "package": "hopper-virtual-state",
+      "elf": "hopper_virtual_state.so",
+      "before": {
+        "bytes": 14328,
+        "sha256": "dce2d981712234f5b1aaad9ddcf7825def24932edca8fce4e802215358f0e03e"
+      },
+      "after": {
+        "bytes": 14592,
+        "sha256": "2198d551793ff75c620ffd3c952fec9792bb2d7b3fef86731a7640dbdc97f541"
+      },
+      "afterPeerProfile": {
+        "bytes": 14592,
+        "sha256": "10db3371db3724e80586a388f18cb7828eb043ad03a34906553a88f457c18623"
+      }
+    },
+    {
+      "package": "hopper-xp-program-a",
+      "elf": "hopper_xp_program_a.so",
+      "before": {
+        "bytes": 5192,
+        "sha256": "11f593272289e118ed60ce354f106454af89c0c0b8ccde7632159aff8c7aadbf"
+      },
+      "after": {
+        "bytes": 5104,
+        "sha256": "a84f8d786f6ecb940a67662858191a6cc9565ac7eab87e4c4fcdb7b2cca2fd50"
+      },
+      "afterPeerProfile": {
+        "bytes": 5104,
+        "sha256": "a84f8d786f6ecb940a67662858191a6cc9565ac7eab87e4c4fcdb7b2cca2fd50"
+      }
+    },
+    {
+      "package": "hopper-xp-program-b",
+      "elf": "hopper_xp_program_b.so",
+      "before": {
+        "bytes": 2464,
+        "sha256": "d712fde149208a0bfbfd55a50c55f55a91c13e0889a4c130d9e5e8d22c9456d1"
+      },
+      "after": {
+        "bytes": 2464,
+        "sha256": "d712fde149208a0bfbfd55a50c55f55a91c13e0889a4c130d9e5e8d22c9456d1"
+      },
+      "afterPeerProfile": {
+        "bytes": 2464,
+        "sha256": "d712fde149208a0bfbfd55a50c55f55a91c13e0889a4c130d9e5e8d22c9456d1"
+      }
+    },
+    {
+      "package": "treasury-hopper",
+      "elf": "treasury_hopper.so",
+      "before": {
+        "bytes": 22856,
+        "sha256": "0e519771fedd8146942d8877dcd499a4cfe08102f44fdc1d6563af7049514800"
+      },
+      "after": {
+        "bytes": 21608,
+        "sha256": "b21da1c116163f77bd3d0def722269126182695e4871211180aa9a93cdc146d8"
+      },
+      "afterPeerProfile": {
+        "bytes": 21608,
+        "sha256": "ee2ade7c6218666ba6febb886f914fed6b3efd82277f3a38eacc54dbee4ab813"
+      }
+    },
+    {
+      "package": "vault-hopper",
+      "elf": "vault_hopper.so",
+      "before": {
+        "bytes": 7696,
+        "sha256": "f7e6eec51a997ac37415b87956ecc5a40ec52276b4fa50fc153dc05825c0db5c"
+      },
+      "after": {
+        "bytes": 7408,
+        "sha256": "94f7339d195a44f36393a9a472f08f3463c4be50ce38970b5381ef20a2bc029c"
+      },
+      "afterPeerProfile": {
+        "bytes": 7408,
+        "sha256": "94f7339d195a44f36393a9a472f08f3463c4be50ce38970b5381ef20a2bc029c"
+      }
+    }
+  ]
+}

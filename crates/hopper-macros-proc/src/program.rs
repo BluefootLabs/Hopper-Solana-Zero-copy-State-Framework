@@ -22,13 +22,15 @@
 //! }
 //! ```
 
-use proc_macro2::TokenStream;
+use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote, ToTokens};
 use syn::{
     parse2, punctuated::Punctuated, spanned::Spanned, Attribute, Expr, ExprLit, FnArg,
     GenericArgument, Ident, Item, ItemFn, ItemMod, Lit, Meta, Pat, Path, PathArguments, Result,
     ReturnType, Token, Type, TypePath,
 };
+
+mod instruction_tags;
 
 /// A discovered instruction handler.
 ///
@@ -116,11 +118,17 @@ struct ProgramPolicyArgs {
     enforce_token_checks: Option<bool>,
     allow_unsafe: Option<bool>,
     entrypoint: Option<bool>,
+    split_account_scan: bool,
+    /// Numeric refusal used by an existing full-account dispatch ABI.
+    unknown_discriminator_error: Option<u32>,
     max_accounts: Option<usize>,
     profile: Option<ProgramProfile>,
     manifest: Option<ManifestProfile>,
     /// `builders = false` leaves the `ix` module out.
     builders: Option<bool>,
+    /// Manifest-relative Anchor IDL supplying handler selectors.
+    discriminators: Option<syn::LitStr>,
+    require_all_instructions: Option<Span>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -231,12 +239,17 @@ impl HandlerModifiers {
 /// one copy between them: about 30 compute units more per call, and the
 /// checks are in the program once for all of them. It suits instructions
 /// that run rarely.
-#[derive(Default, Clone, Copy, Debug)]
+#[derive(Default, Clone, Debug)]
 struct InstructionPolicyArgs {
     unsafe_memory: bool,
     skip_token_checks: bool,
     allow_arbitrary_cpi: bool,
     shared_bind: bool,
+    /// Translate failures from this instruction's typed account binding.
+    bind_error: Option<Path>,
+    decode_error: Option<Path>,
+    /// Decode the final wire tail into the handler's authored argument type.
+    parse_tail: Option<Path>,
     ctx_args: u8,
     /// Whether `ctx_args` was written. Left out, the context takes the
     /// leading arguments it declared: see [`Handler::infers_ctx_args`].
@@ -306,8 +319,16 @@ pub(crate) fn expand_program(
     };
 
     crate::observation::expand(items)?;
+    let tags = policy
+        .discriminators
+        .as_ref()
+        .map(instruction_tags::Imported::load)
+        .transpose()?;
     for module_item in items.iter_mut() {
         if let Item::Fn(method) = module_item {
+            if let Some(tags) = &tags {
+                tags.fill(method)?;
+            }
             let form = crate::key_argument::from_attrs(&method.attrs)?;
             method
                 .attrs
@@ -347,6 +368,14 @@ pub(crate) fn expand_program(
                                 "expected an Address instruction argument",
                             )
                         })?;
+                    if handler.instruction_policy.parse_tail.is_some()
+                        && position + 1 == handler.arg_types.len()
+                    {
+                        return Err(syn::Error::new_spanned(
+                            &form.name,
+                            "a parsed tail cannot also be transported as an account key",
+                        ));
+                    }
                     handler.arg_types[position] = syn::parse_quote!(::hopper::prelude::Address);
                     let mut packed = handler.clone();
                     packed.fn_name = format_ident!("key_form_{}", handler.fn_name);
@@ -378,6 +407,27 @@ pub(crate) fn expand_program(
     }
 
     items.extend(key_bounds);
+    if let Some(tags) = &tags {
+        for handler in &handlers {
+            tags.check(
+                &handler.fn_name,
+                &handler.discriminator,
+                key_forms.contains_key(&handler.fn_name),
+            )?;
+        }
+        if policy.require_all_instructions.is_some() {
+            tags.require_all(
+                handlers
+                    .iter()
+                    .filter(|handler| !key_forms.contains_key(&handler.fn_name))
+                    .map(|handler| crate::names::plain(&handler.fn_name)),
+            )?;
+        }
+        let path = &tags.path;
+        items.push(syn::parse_quote! {
+            const _: &[u8] = include_bytes!(#path);
+        });
+    }
     for handler in &handlers {
         let (ContextBinding::Typed { spec }, Some(_)) =
             (&handler.binding, &handler.remaining_accounts_max)
@@ -530,12 +580,16 @@ pub(crate) fn expand_program(
     // const-assert on `__HOPPER_EVENT_CPI_ENABLED` that fails the
     // downstream build ONLY when both the colliding discriminator and
     // an opted-in context exist; the sink arm itself is withheld.
-    let marker_conflict = handlers.iter().any(|h| {
-        h.discriminator.as_slice() == [0xE0]
-            || (h.discriminator.len() >= 2
-                && h.discriminator[0] == 0xE0
-                && h.discriminator[1] == 0x1E)
-    });
+    let imported_marker = tags
+        .as_ref()
+        .is_some_and(|tags| tags.overlapping(&[0xE0, 0x1E]).is_some());
+    let marker_conflict = imported_marker
+        || handlers.iter().any(|h| {
+            h.discriminator.as_slice() == [0xE0]
+                || (h.discriminator.len() >= 2
+                    && h.discriminator[0] == 0xE0
+                    && h.discriminator[1] == 0x1E)
+        });
     let event_sink_live = !typed_specs.is_empty() && !marker_conflict;
 
     // Fast path: every discriminator is exactly one byte. Emit the
@@ -553,6 +607,14 @@ pub(crate) fn expand_program(
     // program's SBF entrypoint, so inlining them there cannot grow a frame
     // that runs on chain.
     let tiny = policy.is_tiny_profile();
+    if tiny && !typed_specs.is_empty() {
+        items.push(syn::parse2(quote! {
+            #[doc(hidden)]
+            const __HOPPER_CREATE_MODE: u32 = if 0usize #( + <#typed_specs>::__HOPPER_HELD_CREATES )* > 1 {
+                ::hopper::hopper_runtime::system::SHARED_CREATE_SITE
+            } else { 0 };
+        })?);
+    }
     let dispatch_inline = if tiny {
         quote! { #[inline(always)] }
     } else {
@@ -600,6 +662,20 @@ pub(crate) fn expand_program(
             let helper = format_ident!("__hopper_dispatch_{}", h.fn_name);
             let exact = format_ident!("__hopper_exact_{}", h.fn_name);
             let floor = exact_account_floor(h);
+            if !h.arg_types.is_empty() && !key_forms.contains_key(&h.fn_name) {
+                let width = format_ident!("__hopper_payload_width_{}", h.fn_name);
+                let types = &h.arg_types;
+                // Resolve aliases and module-private argument types in the
+                // same scope as the decoder that consumes them.
+                out.push(syn::parse2(quote! {
+                    #[doc(hidden)]
+                    #[allow(non_upper_case_globals)]
+                    pub(super) const #width: ::core::option::Option<usize> =
+                        ::hopper::__macro_support::exact_args_len(&[
+                            #(::hopper::__macro_support::fixed_arg_len::<#types>()),*
+                        ]);
+                })?);
+            }
             let body = quote! {
                 // SAFETY: the caller's contract, restated for the
                 // optimizer so the binder's count test and the
@@ -771,13 +847,15 @@ pub(crate) fn expand_program(
     // with `check-logs` logs for it. Without the feature this is the error
     // itself, the tokens the dispatcher always had.
     let unknown_line = "dispatch failed: unknown instruction";
+    let unknown_error = match policy.unknown_discriminator_error {
+        Some(code) => quote!(::hopper::__runtime::ProgramError::Custom(#code)),
+        None => quote!(::hopper::__runtime::ProgramError::InvalidInstructionData),
+    };
     let unknown = quote! {
         ::hopper::__runtime::__hopper_named_refusal!(
             #unknown_line,
-            ::hopper::__runtime::ProgramError::InvalidInstructionData,
-            ::core::result::Result::Err(
-                ::hopper::__runtime::ProgramError::InvalidInstructionData,
-            )
+            #unknown_error,
+            ::core::result::Result::Err(#unknown_error,)
         )
     };
 
@@ -1592,7 +1670,7 @@ pub(crate) fn expand_program(
                 ) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
                     if !__HOPPER_EVENT_CPI_ENABLED {
                         return ::core::result::Result::Err(
-                            ::hopper::__runtime::ProgramError::InvalidInstructionData,
+                            #unknown_error,
                         );
                     }
                     ::hopper::__runtime::cpi_event::handle_event_sink(ctx, data)
@@ -1626,6 +1704,22 @@ pub(crate) fn expand_program(
 
     let program_mod = input.ident.clone();
     let bridge_fn = format_ident!("__hopper_process_instruction_{}", program_mod);
+    let (bridge_result, dispatch) = if policy.split_account_scan {
+        (
+            quote!(u64),
+            quote! {
+                match #program_mod::process_instruction(&mut ctx) {
+                    Ok(()) => ::hopper::__runtime::__hopper_native::SUCCESS,
+                    Err(error) => u64::from(error),
+                }
+            },
+        )
+    } else {
+        (
+            quote!(::core::result::Result<(), ::hopper::__runtime::ProgramError>),
+            quote!(#program_mod::process_instruction(&mut ctx)),
+        )
+    };
     // `fast_entrypoint!` is feature-aware: without `simd-0321` it is an
     // exact alias for the scanning `program_entrypoint!` (byte-identical
     // default builds); with the feature it emits the r2 two-argument
@@ -1635,9 +1729,17 @@ pub(crate) fn expand_program(
     // opt-in: A/B runs measured the r2 path CU-neutral (+/- 2) on
     // in-repo programs for ~368 bytes of dual-path `.text`; its real
     // value is as the base of the SIMD-0449 table path.
-    let entrypoint_macro = match policy.max_accounts() {
-        Some(max_accounts) => quote! { ::hopper::fast_entrypoint!(#bridge_fn, #max_accounts); },
-        None => quote! { ::hopper::fast_entrypoint!(#bridge_fn); },
+    let entrypoint_macro = if policy.split_account_scan {
+        let bound = policy.max_accounts().map_or_else(
+            || quote!({ ::hopper::__runtime::MAX_TX_ACCOUNTS }),
+            |max| quote!(#max),
+        );
+        quote! { ::hopper::hopper_runtime::__hopper_split_entrypoint!(#bridge_fn, #bound); }
+    } else {
+        match policy.max_accounts() {
+            Some(max_accounts) => quote! { ::hopper::fast_entrypoint!(#bridge_fn, #max_accounts); },
+            None => quote! { ::hopper::fast_entrypoint!(#bridge_fn); },
+        }
     };
     // `profile = "tiny"`: count-exact entry. The discriminator is read from
     // the SIMD-0321 `r2` pointer before any account is touched, and the
@@ -1666,7 +1768,17 @@ pub(crate) fn expand_program(
                     (ContextBinding::Raw, _) => raw_bound.clone(),
                 };
                 let floor = exact_account_floor(h);
-                quote! { (#disc, #floor, #bound, #program_mod::#helper) }
+                let wire = if !h.arg_types.is_empty()
+                    && !key_forms.contains_key(&h.fn_name)
+                    && h.instruction_policy.decode_error.is_none()
+                {
+                    let width = format_ident!("__hopper_payload_width_{}", h.fn_name);
+                    let line = format!("{} failed: data length", h.fn_name);
+                    quote! { , #program_mod::#width, #line }
+                } else {
+                    TokenStream::new()
+                };
+                quote! { (#disc, #floor, #bound, #program_mod::#helper #wire) }
             })
             .collect();
         if event_sink_live {
@@ -1688,9 +1800,11 @@ pub(crate) fn expand_program(
     // both under the 4 KiB SBF v1 limit. A program that declares a small
     // `max_accounts` has room to spare, and inlining the bridge into the
     // entrypoint drops a call/return and the argument shuffle per
-    // instruction.
+    // instruction. Programs using split_account_scan keep the scanning array in its own
+    // frame, so their bridge can inline even with the full transaction bound.
     const BRIDGE_INLINE_MAX_ACCOUNTS: usize = 64;
     let bridge_inline: TokenStream = match policy.max_accounts() {
+        _ if policy.split_account_scan => quote! { #[inline(always)] },
         Some(max) if max <= BRIDGE_INLINE_MAX_ACCOUNTS => quote! { #[inline(always)] },
         _ => quote! { #[inline(never)] },
     };
@@ -1713,9 +1827,9 @@ pub(crate) fn expand_program(
                 program_id: &::hopper::__runtime::Address,
                 accounts: &[::hopper::__runtime::AccountView<'_>],
                 instruction_data: &[u8],
-            ) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
+            ) -> #bridge_result {
                 let mut ctx = ::hopper::prelude::Context::new(program_id, accounts, instruction_data);
-                #program_mod::process_instruction(&mut ctx)
+                #dispatch
             }
         }
     } else {
@@ -1982,6 +2096,18 @@ fn parse_program_policy(attr: TokenStream) -> Result<ProgramPolicyArgs> {
     for meta in metas {
         match meta {
             Meta::Path(path) => match path_ident(&path)?.as_str() {
+                "require_all_instructions" => {
+                    if policy
+                        .require_all_instructions
+                        .replace(path.span())
+                        .is_some()
+                    {
+                        return Err(syn::Error::new_spanned(
+                            path,
+                            "require_all_instructions was supplied twice",
+                        ));
+                    }
+                }
                 "strict" => {
                     policy.strict.get_or_insert(true);
                     policy.enforce_token_checks.get_or_insert(true);
@@ -2007,19 +2133,61 @@ fn parse_program_policy(attr: TokenStream) -> Result<ProgramPolicyArgs> {
                     return Err(syn::Error::new(
                         path.span(),
                         format!(
-                            "unknown program policy shorthand `{other}`; expected `strict`, `sealed`, or `raw`",
+                            "unknown program policy shorthand `{other}`; expected `strict`, `sealed`, `raw`, or `require_all_instructions`",
                         ),
                     ));
                 }
             },
             Meta::NameValue(nv) => {
                 let name = path_ident(&nv.path)?;
+                if name == "discriminators" {
+                    let Expr::Lit(ExprLit {
+                        lit: Lit::Str(path),
+                        ..
+                    }) = nv.value
+                    else {
+                        return Err(syn::Error::new_spanned(
+                            nv,
+                            "discriminators expects a path to an Anchor IDL in a string literal",
+                        ));
+                    };
+                    if policy.discriminators.replace(path).is_some() {
+                        return Err(syn::Error::new_spanned(
+                            nv.path,
+                            "discriminators was supplied twice",
+                        ));
+                    }
+                    continue;
+                }
                 if name == "profile" {
                     policy.profile = Some(expect_profile_lit(&nv.value)?);
                     if matches!(policy.profile, Some(ProgramProfile::Raw)) {
                         policy.strict = Some(false);
                         policy.enforce_token_checks = Some(false);
                         policy.allow_unsafe.get_or_insert(true);
+                    }
+                    continue;
+                }
+                if name == "unknown_discriminator_error" {
+                    let Expr::Lit(ExprLit {
+                        lit: Lit::Int(code),
+                        ..
+                    }) = &nv.value
+                    else {
+                        return Err(syn::Error::new_spanned(
+                            nv.value,
+                            "expected a u32 program error code",
+                        ));
+                    };
+                    if policy
+                        .unknown_discriminator_error
+                        .replace(code.base10_parse::<u32>()?)
+                        .is_some()
+                    {
+                        return Err(syn::Error::new_spanned(
+                            nv,
+                            "unknown_discriminator_error was supplied twice",
+                        ));
                     }
                     continue;
                 }
@@ -2037,12 +2205,13 @@ fn parse_program_policy(attr: TokenStream) -> Result<ProgramPolicyArgs> {
                     "enforce_token_checks" => policy.enforce_token_checks = Some(value),
                     "allow_unsafe" => policy.allow_unsafe = Some(value),
                     "entrypoint" => policy.entrypoint = Some(value),
+                    "split_account_scan" => policy.split_account_scan = value,
                     "builders" => policy.builders = Some(value),
                     other => {
                         return Err(syn::Error::new(
                             nv.path.span(),
                             format!(
-                                "unknown program policy lever `{other}`; expected `strict`, `enforce_token_checks`, `allow_unsafe`, `entrypoint`, `builders`, `max_accounts`, `profile`, or `manifest`",
+                                "unknown program policy lever `{other}`; expected `strict`, `enforce_token_checks`, `allow_unsafe`, `entrypoint`, `split_account_scan`, `unknown_discriminator_error`, `builders`, `max_accounts`, `profile`, `manifest`, or `discriminators`",
                             ),
                         ));
                     }
@@ -2057,6 +2226,25 @@ fn parse_program_policy(attr: TokenStream) -> Result<ProgramPolicyArgs> {
         }
     }
 
+    if policy.unknown_discriminator_error.is_some() && policy.profile == Some(ProgramProfile::Tiny)
+    {
+        return Err(syn::Error::new(
+            Span::call_site(),
+            "unknown_discriminator_error is supported by the full-account entrypoint",
+        ));
+    }
+    if policy.split_account_scan && policy.profile == Some(ProgramProfile::Tiny) {
+        return Err(syn::Error::new(Span::call_site(),
+            "split_account_scan applies to the full-account entrypoint; profile = \"tiny\" has a count-exact entrypoint"));
+    }
+    if let Some(span) = policy.require_all_instructions {
+        if policy.discriminators.is_none() {
+            return Err(syn::Error::new(
+                span,
+                "require_all_instructions needs discriminators = \"path/to/idl.json\"",
+            ));
+        }
+    }
     Ok(policy)
 }
 
@@ -2342,6 +2530,14 @@ fn prepare_handler(function: &mut ItemFn, tiny_profile: bool) -> Result<Option<H
     let mut inputs = function.sig.inputs.iter_mut();
     let first = inputs.next().expect("checked above");
     let binding = classify_context_binding(first)?;
+    if let Some(path) = &instruction_policy.bind_error {
+        if matches!(binding, ContextBinding::Raw) {
+            return Err(syn::Error::new_spanned(
+                path,
+                "`bind_error` requires a typed account context",
+            ));
+        }
+    }
 
     let mut arg_names = Vec::new();
     let mut arg_types = Vec::new();
@@ -2366,6 +2562,22 @@ fn prepare_handler(function: &mut ItemFn, tiny_profile: bool) -> Result<Option<H
     // A byte slice takes every byte that is left, so an argument after it
     // would always find the data empty. Say so here, where the handler is
     // written, and not as a refusal on chain.
+    if let Some(parser) = &instruction_policy.parse_tail {
+        let tail = arg_types.last_mut().ok_or_else(|| {
+            syn::Error::new_spanned(parser, "`parse_tail` requires a final instruction argument")
+        })?;
+        // Builders, address recipes and account constraints share the wire
+        // representation. The handler receives the parser's return value.
+        *tail = syn::parse_quote!(&[u8]);
+    }
+    if arg_types.is_empty() {
+        if let Some(path) = &instruction_policy.decode_error {
+            return Err(syn::Error::new_spanned(
+                path,
+                "`decode_error` needs at least one instruction argument",
+            ));
+        }
+    }
     if let Some(early) = arg_types.iter().rev().skip(1).find(|ty| is_rest_arg(ty)) {
         return Err(syn::Error::new_spanned(
             early,
@@ -2425,6 +2637,12 @@ fn prepare_handler(function: &mut ItemFn, tiny_profile: bool) -> Result<Option<H
         // the author spells the handler parameter using a type alias.
         for (name, ty) in arg_names.iter().zip(&mut arg_types) {
             if records.iter().chain(&groups).any(|g| g.uses_id(name)) {
+                if instruction_policy.parse_tail.is_some() && arg_names.last() == Some(name) {
+                    return Err(syn::Error::new_spanned(
+                        ty,
+                        "a parsed tail cannot also be a record ID",
+                    ));
+                }
                 if records.iter().chain(&groups).any(|g| g.uses_address(name)) {
                     return Err(syn::Error::new_spanned(
                         ty,
@@ -2433,6 +2651,12 @@ fn prepare_handler(function: &mut ItemFn, tiny_profile: bool) -> Result<Option<H
                 }
                 *ty = syn::parse_quote!(u64);
             } else if records.iter().chain(&groups).any(|g| g.uses_address(name)) {
+                if instruction_policy.parse_tail.is_some() && arg_names.last() == Some(name) {
+                    return Err(syn::Error::new_spanned(
+                        ty,
+                        "a parsed tail cannot also be a record namespace",
+                    ));
+                }
                 *ty = syn::parse_quote!(::hopper::prelude::Address);
             }
         }
@@ -2535,6 +2759,13 @@ fn handler_invocation_form(
     let fn_name = form.map_or(&handler.fn_name, |(name, _)| name);
     let ctx_args = handler.instruction_policy.ctx_args as usize;
     let site = proc_macro2::Literal::u32_unsuffixed(site);
+    // The low bits identify the bind specialization. The high bit selects
+    // one funded CPI body across contexts that create held accounts.
+    let site = if tiny {
+        quote! { { #site | __HOPPER_CREATE_MODE } }
+    } else {
+        quote! { #site }
+    };
 
     // A handler declared `-> Result<T, ..>` hands its `Ok` value to the
     // dispatcher, which publishes it as return data after everything else
@@ -2554,6 +2785,25 @@ fn handler_invocation_form(
         }},
         None => quote! { ::core::result::Result::Ok(()) },
     };
+    // Retain the original account slice for a port's failure diagnostics.
+    // The binder temporarily borrows the context mutably, and may reorder
+    // independent checks compared with the program being replaced.
+    let bind_accounts = handler
+        .instruction_policy
+        .bind_error
+        .as_ref()
+        .map(|_| quote!(let __hopper_error_accounts = ctx.accounts();));
+    let disc_len = handler.discriminator.len();
+    let bind_error = handler
+        .instruction_policy
+        .bind_error
+        .as_ref()
+        .map(|path| quote!(.map_err(|error| #path(error, __hopper_error_accounts, data.get(#disc_len..).unwrap_or(&[])))));
+    let decode_error = handler
+        .instruction_policy
+        .decode_error
+        .as_ref()
+        .map(|path| quote!(.map_err(#path)));
 
     // Fast path: no instruction args at all.
     if handler.arg_types.is_empty() {
@@ -2573,7 +2823,8 @@ fn handler_invocation_form(
             ContextBinding::Typed { spec } => {
                 let emit = ok_path_touch_map_emit(spec);
                 quote! {{
-                    #returning #fn_name(#spec::__hopper_bind_sited::<#site>(ctx)?)?;
+                    #bind_accounts
+                    #returning #fn_name(#spec::__hopper_bind_sited::<#site>(ctx) #bind_error ?)?;
                     #emit
                     #finish
                 }}
@@ -2584,6 +2835,14 @@ fn handler_invocation_form(
     let arg_idents: Vec<Ident> = (0..handler.arg_types.len())
         .map(|index| format_ident!("__hopper_arg_{index}"))
         .collect();
+    let bind_views = handler.infers_ctx_args() && form.is_none();
+    let tail_parser = |index: usize| {
+        handler
+            .instruction_policy
+            .parse_tail
+            .as_ref()
+            .filter(|_| index + 1 == handler.arg_types.len())
+    };
     let decode_stmts: Vec<_> = handler
         .arg_types
         .iter()
@@ -2606,12 +2865,31 @@ fn handler_invocation_form(
             // A program built with `check-logs` says which argument it
             // could not read. Without the feature this is `decode(..)?`.
             let line = format!("{fn_name} failed: argument {}", handler.arg_names[index]);
+            if let Some(parse) = tail_parser(index) {
+                return quote! {
+                    let __hopper_tail_bytes = __hopper_decoder.take_remaining();
+                    let #arg_ident = ::hopper::__runtime::__hopper_named_try!(#line,
+                        #parse(__hopper_tail_bytes) #decode_error
+                    );
+                };
+            }
+            if bind_views {
+                let last = index + 1 == handler.arg_types.len();
+                return quote! {
+                    #[allow(unused_imports)]
+                    use ::hopper::__macro_support::DecodeOwnedArg as _;
+                    let #arg_ident = ::hopper::__runtime::__hopper_named_try!(#line,
+                        ::hopper::__macro_support::BindArg::<#arg_ty>(::core::marker::PhantomData)
+                            .read_for_bind::<#last>(&mut __hopper_decoder) #decode_error
+                    );
+                };
+            }
             quote! {
                 let #arg_ident: #arg_ty = ::hopper::__runtime::__hopper_named_try!(
                     #line,
                     <#arg_ty as ::hopper::__macro_support::DecodeInstructionArg>::#decode(
                         &mut __hopper_decoder,
-                    )
+                    ) #decode_error
                 );
             }
         })
@@ -2626,23 +2904,49 @@ fn handler_invocation_form(
     //
     // `emit` is the Ok-path, const-guarded touch-map finish call (touch-map);
     // it is empty for raw contexts, which have no typed spec to name.
+    let references = arg_idents.iter().enumerate().map(|(index, id)| {
+        if tail_parser(index).is_some() {
+            quote!(&__hopper_tail_bytes)
+        } else if bind_views {
+            quote!(#id.as_arg())
+        } else {
+            quote!(&#id)
+        }
+    });
+    let values: Vec<_> = arg_idents
+        .iter()
+        .enumerate()
+        .map(|(index, id)| {
+            if bind_views && tail_parser(index).is_none() {
+                quote!(#id.into_arg())
+            } else {
+                quote!(#id)
+            }
+        })
+        .collect();
     let (ctx_expr, emit) = match (&handler.binding, ctx_args) {
         (ContextBinding::Raw, _) => (quote! { ctx }, TokenStream::new()),
         // No `ctx_args` written: the context's binder is handed every
-        // value and keeps the ones it declared. The references are to
-        // locals, and the copies it makes fold into the moves below.
+        // value and keeps the ones it declared. Wire-backed arguments
+        // borrow the input until the context or handler needs the value.
         (ContextBinding::Typed { spec }, _) if handler.infers_ctx_args() => (
-            quote! { #spec::__hopper_bind_from::<_, #site>(ctx, ( #( &#arg_idents, )* ))? },
+            quote! { #spec::__hopper_bind_from::<_, #site>(ctx, ( #( #references, )* )) #bind_error ? },
             ok_path_touch_map_emit(spec),
         ),
         (ContextBinding::Typed { spec }, 0) => (
-            quote! { #spec::__hopper_bind_sited::<#site>(ctx)? },
+            quote! { #spec::__hopper_bind_sited::<#site>(ctx) #bind_error ? },
             ok_path_touch_map_emit(spec),
         ),
         (ContextBinding::Typed { spec }, k) => {
-            let binder_args = &arg_idents[..k];
+            let binder_args = arg_idents[..k].iter().enumerate().map(|(index, id)| {
+                if tail_parser(index).is_some() {
+                    quote!(__hopper_tail_bytes)
+                } else {
+                    quote!(#id)
+                }
+            });
             (
-                quote! { #spec::__hopper_bind_sited::<#site>(ctx, #(#binder_args),*)? },
+                quote! { #spec::__hopper_bind_sited::<#site>(ctx, #(#binder_args),*) #bind_error ? },
                 ok_path_touch_map_emit(spec),
             )
         }
@@ -2654,14 +2958,15 @@ fn handler_invocation_form(
     // still `handler(...)` with no epilogue.
     let call = match &handler.binding {
         ContextBinding::Raw if handler.returns.is_none() => {
-            quote! { #fn_name(#ctx_expr, #(#arg_idents),*) }
+            quote! { #fn_name(#ctx_expr, #(#values),*) }
         }
         ContextBinding::Raw => quote! {
-            #returning #fn_name(#ctx_expr, #(#arg_idents),*)?;
+            #returning #fn_name(#ctx_expr, #(#values),*)?;
             #finish
         },
         ContextBinding::Typed { .. } => quote! {
-            #returning #fn_name(#ctx_expr, #(#arg_idents),*)?;
+            #bind_accounts
+            #returning #fn_name(#ctx_expr, #(#values),*)?;
             #emit
             #finish
         },
@@ -2671,7 +2976,6 @@ fn handler_invocation_form(
     // first payload byte. `disc_len` is the source of truth; it is
     // computed from the parsed bytes (1 for single-byte, N for
     // multi-byte). Single-byte programs keep the exact old offset.
-    let disc_len = handler.discriminator.len();
     // The name a wrong data length is refused under.
     let length_line = format!("{fn_name} failed: data length");
     if form.is_some() {
@@ -2689,12 +2993,12 @@ fn handler_invocation_form(
             let mut __hopper_decoder = ::hopper::__macro_support::Decoder::new(data.get(#disc_len..).unwrap_or(&[]));
             let [selector] = ::hopper::__runtime::__hopper_named_try!(
                 #length_line,
-                __hopper_decoder.read_array::<1>()
+                __hopper_decoder.read_array::<1>() #decode_error
             );
             ctx.with_key_argument(selector, |ctx, __hopper_key| {
                 #logical_bound
                 #(#decode_stmts)*
-                ::hopper::__runtime::__hopper_named_try!(#length_line, __hopper_decoder.finish());
+                ::hopper::__runtime::__hopper_named_try!(#length_line, __hopper_decoder.finish() #decode_error);
                 #call
             })
         }};
@@ -2717,6 +3021,11 @@ fn handler_invocation_form(
     // pair comes out about a kilobyte larger. The cold call tells it which
     // side is the rare one.
     let arg_types = &handler.arg_types;
+    let invalid_data = quote!(::hopper::__runtime::ProgramError::InvalidInstructionData);
+    let logged_length_error = match &handler.instruction_policy.decode_error {
+        Some(map) => quote!(#map(#invalid_data)),
+        None => invalid_data,
+    };
     quote! {{
         const __HOPPER_ARGS_LEN: ::core::option::Option<usize> =
             ::hopper::__macro_support::exact_args_len(&[
@@ -2726,8 +3035,8 @@ fn handler_invocation_form(
             if data.len() != #disc_len + __hopper_args_len {
                 return ::hopper::__runtime::__hopper_named_refusal!(
                     #length_line,
-                    ::hopper::__runtime::ProgramError::InvalidInstructionData,
-                    ::hopper::__runtime::ProgramError::err_invalid_instruction_data()
+                    #logged_length_error,
+                    ::hopper::__runtime::ProgramError::err_invalid_instruction_data() #decode_error
                 );
             }
         }
@@ -3396,6 +3705,26 @@ fn extract_instruction_attribute(
                             "shared_bind" => {
                                 policy.shared_bind = expect_bool_lit(&nv.value)?;
                             }
+                            lever @ ("bind_error" | "decode_error" | "parse_tail") => {
+                                let Expr::Path(path) = &nv.value else {
+                                    return Err(syn::Error::new_spanned(
+                                        &nv.value,
+                                        format!("expected a function path for `{lever}`"),
+                                    ));
+                                };
+                                let slot = match lever {
+                                    "bind_error" => &mut policy.bind_error,
+                                    "decode_error" => &mut policy.decode_error,
+                                    _ => &mut policy.parse_tail,
+                                };
+                                if path.qself.is_some() || slot.replace(path.path.clone()).is_some()
+                                {
+                                    return Err(syn::Error::new_spanned(
+                                        &nv.value,
+                                        format!("supply one function path for `{lever}`"),
+                                    ));
+                                }
+                            }
                             // `ctx_args = K`. forward the first K decoded
                             // instruction args to the typed context's
                             // `bind_with_args(...)`. A u8 cap matches the
@@ -3436,7 +3765,7 @@ fn extract_instruction_attribute(
                                 return Err(syn::Error::new(
                                     nv.path.span(),
                                     format!(
-                                        "unknown instruction policy lever `{other}`; expected `unsafe_memory`, `skip_token_checks`, `allow_arbitrary_cpi`, `shared_bind`, `ctx_args`, or `cu`",
+                                        "unknown instruction policy lever `{other}`; expected `unsafe_memory`, `skip_token_checks`, `allow_arbitrary_cpi`, `shared_bind`, `bind_error`, `decode_error`, `parse_tail`, `ctx_args`, or `cu`",
                                     ),
                                 ));
                             }
@@ -3601,6 +3930,42 @@ mod ctx_args_tests {
     }
 
     #[test]
+    fn error_translation_is_scoped_to_decode_and_bind() {
+        let handler = run_prepare(parse_quote! {
+            #[instruction(7, decode_error = wire::decode, bind_error = wire::accounts)]
+            fn send(ctx: Ctx<Pay>, amount: u64) -> ProgramResult { Ok(()) }
+        })
+        .unwrap();
+        let body = handler_invocation(&handler).to_string().replace(' ', "");
+        assert!(body.contains(".read_for_bind::<true>(&mut__hopper_decoder).map_err(wire::decode)"));
+        assert!(body.contains("wire::accounts(error,__hopper_error_accounts,data.get("));
+        assert!(
+            !body.contains("into_arg()).map_err"),
+            "handler and CPI errors pass through"
+        );
+
+        for function in [
+            parse_quote! { #[instruction(2, bind_error = f)] fn bad(ctx: &mut Context<'_>) -> ProgramResult { Ok(()) } },
+            parse_quote! { #[instruction(2, decode_error = f)] fn bad(ctx: Ctx<Pay>) -> ProgramResult { Ok(()) } },
+            parse_quote! { #[instruction(2, bind_error = a, bind_error = b)] fn bad(ctx: Ctx<Pay>) -> ProgramResult { Ok(()) } },
+        ] {
+            assert!(run_prepare(function).is_err());
+        }
+    }
+
+    #[test]
+    fn a_custom_parser_requires_one_final_wire_argument() {
+        for function in [
+            parse_quote! { #[instruction(2, parse_tail = wire)] fn bad(ctx: Ctx<Pay>) -> ProgramResult { Ok(()) } },
+            parse_quote! { #[instruction(2, parse_tail = a, parse_tail = b)] fn bad(ctx: Ctx<Pay>, value: Input) -> ProgramResult { Ok(()) } },
+            parse_quote! { #[instruction(2, parse_tail = 3)] fn bad(ctx: Ctx<Pay>, value: Input) -> ProgramResult { Ok(()) } },
+            parse_quote! { #[instruction(2, parse_tail = wire)] fn bad(ctx: Ctx<Pay>, first: &[u8], second: Input) -> ProgramResult { Ok(()) } },
+        ] {
+            assert!(run_prepare(function).is_err());
+        }
+    }
+
+    #[test]
     fn ctx_args_without_typed_context_errors_clearly() {
         let f: syn::ItemFn = parse_quote! {
             #[instruction(0, ctx_args = 1)]
@@ -3652,13 +4017,9 @@ mod ctx_args_tests {
             receipt: false,
             remaining_accounts_max: None,
             instruction_policy: InstructionPolicyArgs {
-                unsafe_memory: false,
-                skip_token_checks: false,
-                allow_arbitrary_cpi: false,
-                shared_bind: false,
                 ctx_args: 2,
                 ctx_args_given: true,
-                cu: 0,
+                ..Default::default()
             },
         };
         let raw = handler_invocation(&h).to_string();
@@ -3733,7 +4094,7 @@ mod ctx_args_tests {
         // handed all of them and keeps the ones it declared.
         let flat: String = out.split_whitespace().collect();
         assert!(
-            flat.contains("Deposit::__hopper_bind_from::<_,1>(ctx,(&__hopper_arg_0,))?"),
+            flat.contains("Deposit::__hopper_bind_from::<_,1>(ctx,(__hopper_arg_0.as_arg(),))?"),
             "the context works the count out: {out}",
         );
         assert!(
@@ -3844,13 +4205,9 @@ mod ctx_args_tests {
             receipt: false,
             remaining_accounts_max: None,
             instruction_policy: InstructionPolicyArgs {
-                unsafe_memory: false,
-                skip_token_checks: false,
-                allow_arbitrary_cpi: false,
-                shared_bind: false,
                 ctx_args: 2,
                 ctx_args_given: true,
-                cu: 0,
+                ..Default::default()
             },
         };
         let out = tokens(handler_invocation(&h));
@@ -3989,7 +4346,7 @@ mod dispatch_table_tests {
         fn compact(out: &str) -> String {
             out.chars().filter(|c| !c.is_whitespace()).collect()
         }
-        for profile in [quote!(), quote!(profile = "tiny")] {
+        for (profile, tiny) in [(quote!(), false), (quote!(profile = "tiny"), true)] {
             let out = compact(&expand_normalized(
                 profile,
                 quote! {
@@ -4005,17 +4362,31 @@ mod dispatch_table_tests {
                     }
                 },
             ));
+            let site = |n: u32| {
+                if tiny {
+                    format!("{{{n}|__HOPPER_CREATE_MODE}}")
+                } else {
+                    n.to_string()
+                }
+            };
+            if tiny {
+                assert_eq!(out.matches("<Mark>::__HOPPER_HELD_CREATES").count(), 1);
+                assert_eq!(out.matches("<Reserve>::__HOPPER_HELD_CREATES").count(), 1);
+            }
             // `mark` leaves the count of context arguments to the context.
             assert!(
-                out.contains("Mark::__hopper_bind_from::<_,1>(ctx,"),
+                out.contains(&format!("Mark::__hopper_bind_from::<_,{}>(ctx,", site(1))),
                 "{out}"
             );
             assert!(
-                out.contains("Mark::__hopper_bind_sited::<2>(ctx)?"),
+                out.contains(&format!("Mark::__hopper_bind_sited::<{}>(ctx)?", site(2))),
                 "{out}"
             );
             assert!(
-                out.contains("Reserve::__hopper_bind_sited::<3>(ctx,__hopper_arg_0)?"),
+                out.contains(&format!(
+                    "Reserve::__hopper_bind_sited::<{}>(ctx,__hopper_arg_0)?",
+                    site(3)
+                )),
                 "{out}"
             );
             // No helper goes through the copy every other caller shares.
@@ -4159,6 +4530,28 @@ mod dispatch_table_tests {
         ));
         assert!(out.contains("fast_entrypoint!"), "{out}");
         assert!(!out.contains("hopper_exact_entrypoint!"), "{out}");
+    }
+
+    #[test]
+    fn split_scanning_is_an_explicit_full_account_entry_choice() {
+        let program = quote! {
+            mod example {
+                #[instruction(1)]
+                fn ping(ctx: &mut Context<'_>) -> ProgramResult { Ok(()) }
+            }
+        };
+        assert!(
+            expand_normalized(quote!(split_account_scan = true), program.clone())
+                .contains("__hopper_split_entrypoint")
+        );
+        assert!(expand_normalized(quote!(), program).contains("fast_entrypoint"));
+        assert!(parse_program_policy(quote!(profile = "tiny", split_account_scan = true)).is_err());
+        assert!(parse_program_policy(quote!(unknown_discriminator_error = 4294967296)).is_err());
+        assert!(parse_program_policy(quote!(
+            unknown_discriminator_error = 3,
+            unknown_discriminator_error = 4
+        ))
+        .is_err());
     }
 
     #[test]
@@ -5252,14 +5645,14 @@ mod instruction_builder_tests {
         assert!(
             title.contains(concat!(
                 "::hopper::__runtime::__hopper_named_try!(\"titlefailed:argumentslot\",",
-                "<u8as::hopper::__macro_support::DecodeInstructionArg>::decode(&mut__hopper_decoder,))"
+                "::hopper::__macro_support::BindArg::<u8>(::core::marker::PhantomData).read_for_bind::<false>(&mut__hopper_decoder))"
             )),
             "{title}"
         );
         assert!(
             title.contains(concat!(
                 "::hopper::__runtime::__hopper_named_try!(\"titlefailed:argumenttext\",",
-                "<&stras::hopper::__macro_support::DecodeInstructionArg>::decode_last(&mut__hopper_decoder,))"
+                "::hopper::__macro_support::BindArg::<&str>(::core::marker::PhantomData).read_for_bind::<true>(&mut__hopper_decoder))"
             )),
             "{title}"
         );
@@ -5281,7 +5674,7 @@ mod instruction_builder_tests {
             )),
             "{s}"
         );
-        assert_eq!(title.matches("decode_last").count(), 1, "{title}");
+        assert_eq!(title.matches("read_for_bind::<true>").count(), 1, "{title}");
         assert!(!title.contains("__hopper_decoder.finish()"), "{title}");
         // No arguments, nothing to decode.
         assert!(!fn_window(&s, "__hopper_dispatch_clear").contains("decode_last"));
@@ -5351,7 +5744,7 @@ mod instruction_builder_tests {
         );
         assert!(!packed.contains("decode_last"), "{packed}");
         let plain = fn_window(&s, "__hopper_dispatch_route");
-        assert_eq!(plain.matches("decode_last").count(), 1, "{plain}");
+        assert_eq!(plain.matches("read_for_bind::<true>").count(), 1, "{plain}");
         // The packed form is another way to send `route`, not an
         // instruction of its own.
         assert!(!s.contains("__hopper_ix_key_form_route"), "{s}");

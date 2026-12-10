@@ -6,6 +6,23 @@ Numbers below are dated fixtures, not guarantees for other applications.
 
 Run `python scripts/bench-framework-comparison.py --check-docs` to compare the four developer guide tables with the latest local results JSON. This check also prints the expected table if a guide drifts.
 
+## Default treasury and vault, December 9, 2026
+
+| Program ELF | Hopper before | Hopper after | Pinocchio | Pina | Quasar | Anchor v2 |
+|---|---:|---:|---:|---:|---:|---:|
+| Multisig treasury | 21,608 B | **21,208 B** | 21,632 B | 22,424 B | 33,536 B | 65,704 B |
+| SOL vault | 7,408 B | **7,240 B** | 8,096 B | 7,736 B | 14,240 B | 36,744 B |
+
+The Hopper rebuild and the four pinned peers use the same compiler and release flags. Treasury initialization fell from 1,429 to **1,401 CU**, below Pina's 1,419. Nine treasury instructions used fewer CU and update-member held at 132. Hopper leads eight of ten. Quasar leads on pause (65 versus Hopper's 66) and deposit (1,217 versus 1,227). The vault leads all four instructions at **1,369 / 1,245 / 91 / 126 CU** for initialize, deposit, withdraw and close. [Per-instruction results and reproduction](audit/treasury-cu-2026-12-09/README.md) · [Previous build and pinned peers](audit/treasury-size-2026-12-09/README.md)
+
+## PDA hashing, December 9, 2026
+
+The default counter used **1,469 CU to create and 336 CU to increment** on devnet, with a 4,024-byte executable and a 25-byte account. The canonical stored-seed counter used **3,061 CU to create at bump 250 and 171 CU to increment**, with a 4,232-byte executable and a 57-byte account. Compared with the December 8 builds below, the executables grew by 48 and 24 bytes. Canonical creation saved between 2 and 102 CU across six measured bumps. The two default vault and treasury binaries matched the December 8 builds byte for byte. [Bump sweep, peer rebuilds and finalized receipts](audit/pda-search-2026-12-09/README.md)
+
+## Checked account writes, December 8, 2026
+
+At commit `c1605e1` the default counter used 1,469 CU to create and 340 CU to increment in Mollusk. Its executable was 3,976 bytes. The canonical stored-seed counter used 3,131 CU to create at bump 250 and 171 CU per increment. On public devnet the same Windows-built stored-seed program used 1,483 CU to create at bump 255 and 171 CU to increment. The treasury built to 22,856 bytes. [Independent builds, peer comparisons and finalized transactions](audit/pr-verification-2026-12-08/README.md)
+
 ## Hello world and PDA counter, December 1, 2026
 
 Hopper's own hello and counter programs, each written once on the raw tier

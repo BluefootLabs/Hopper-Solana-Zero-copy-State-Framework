@@ -253,6 +253,12 @@ pub fn scale_by_exemption_threshold(integer_part: u64, threshold_bits: u64) -> u
     if threshold_bits == THRESHOLD_ONE_BITS {
         return integer_part;
     }
+    scale_other_threshold(integer_part, threshold_bits)
+}
+
+#[cold]
+#[inline(never)]
+fn scale_other_threshold(integer_part: u64, threshold_bits: u64) -> u64 {
     if threshold_bits <= THRESHOLD_TWO_BITS {
         return integer_part.saturating_mul(2);
     }

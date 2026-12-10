@@ -230,6 +230,10 @@ pub struct CreateAccountAllowPrefund<'a, 'b> {
     pub owner: &'b Address,
 }
 
+/// Code-generation bit of a bind site that shares the funded CPI encoder.
+#[doc(hidden)]
+pub const SHARED_CREATE_SITE: u32 = 1 << 31;
+
 impl CreateAccountAllowPrefund<'_, '_> {
     #[inline]
     pub fn invoke(&self) -> ProgramResult {
@@ -258,71 +262,121 @@ impl CreateAccountAllowPrefund<'_, '_> {
         signers: &[Signer<'_, '_>],
         entry_ungated: bool,
     ) -> ProgramResult {
+        // SAFETY: carries the same proof as this method.
+        unsafe { self.invoke_signed_planned_at(signers, entry_ungated, false) }
+    }
+
+    /// Select the shared funded CPI encoder when a program creates accounts
+    /// from several contexts. Both encoders perform the same checks.
+    ///
+    /// # Safety
+    ///
+    /// `entry_ungated` carries the entry proof required by [`Self::invoke_signed_at`].
+    #[doc(hidden)]
+    #[inline(always)]
+    pub unsafe fn invoke_signed_planned_at(
+        &self,
+        signers: &[Signer<'_, '_>],
+        entry_ungated: bool,
+        share_funded: bool,
+    ) -> ProgramResult {
         #[cfg(target_os = "solana")]
         if !entry_ungated && crate::write_policy::lamport_gate_active() {
-            self.check_funded_delegation()?;
+            if let Some((from, _)) = self.funding {
+                Self::check_funded_delegation(self.to, from)?;
+            }
         }
         #[cfg(not(target_os = "solana"))]
         let _ = entry_ungated;
-        // SAFETY: on Solana, any active ambient gate for funded creation was
-        // checked above unless `entry_ungated` established that none is
-        // installed; on host, `invoke_signed_funded_create_at` checks the gate.
-        unsafe { self.invoke_signed_ungated(signers) }
+        match self.funding {
+            Some((from, lamports)) => {
+                let data = encoders::encode_create_account_allow_prefund(
+                    lamports,
+                    self.space,
+                    self.owner.as_array(),
+                );
+                // SAFETY: the delegation check above covers both funded paths.
+                // On host the CPI helper also enforces the ambient gate.
+                unsafe {
+                    if share_funded {
+                        Self::invoke_funded_shared(self.to, from, &data, signers)
+                    } else {
+                        Self::invoke_funded(self.to, from, &data, signers)
+                    }
+                }
+            }
+            None => {
+                let data = encoders::encode_create_account_allow_prefund(
+                    0,
+                    self.space,
+                    self.owner.as_array(),
+                );
+                let accounts = [InstructionAccount::writable_signer(self.to.address())];
+                let instruction = InstructionView {
+                    program_id: &SYSTEM_PROGRAM_ID,
+                    data: &data,
+                    accounts: &accounts,
+                };
+                crate::cpi::invoke_signed_builder(&instruction, &[self.to], signers)
+            }
+        }
     }
 
     #[cfg(target_os = "solana")]
     #[cold]
     #[inline(never)]
-    fn check_funded_delegation(&self) -> ProgramResult {
-        if let Some((from, _)) = self.funding {
-            self.to.check_borrow_mut()?;
-            from.check_borrow_mut()?;
-            crate::write_policy::check_lamport_delegation(self.to.address())?;
-            crate::write_policy::check_lamport_delegation(from.address())?;
+    fn check_funded_delegation(to: &AccountView<'_>, from: &AccountView<'_>) -> ProgramResult {
+        for view in [to, from] {
+            view.check_borrow_mut()?;
+        }
+        for view in [to, from] {
+            crate::write_policy::check_lamport_delegation(view.address())?;
         }
         Ok(())
     }
 
+    /// Share CPI setup across initializers. Each caller encodes the System
+    /// instruction where its space and owner are known. The shared function
+    /// receives that wire image and the two views directly, so the caller
+    /// need not materialize a second copy of the builder on the SBF stack.
+    ///
     /// # Safety
     ///
-    /// On Solana targets, the caller must have already verified any active
-    /// ambient lamport gate for funded creation or established an ungated
-    /// top-level VM entrypoint where no `WriteGate` is installed.
-    #[inline]
-    unsafe fn invoke_signed_ungated(&self, signers: &[Signer<'_, '_>]) -> ProgramResult {
-        let data = encoders::encode_create_account_allow_prefund(
-            self.funding.map_or(0, |(_, lamports)| lamports),
-            self.space,
-            self.owner.as_array(),
-        );
+    /// On Solana, the caller must establish that the ambient gate permits
+    /// delegating both `to` and `from`, or that no gate is installed.
+    #[inline(never)]
+    unsafe fn invoke_funded_shared(
+        to: &AccountView<'_>,
+        from: &AccountView<'_>,
+        data: &[u8; 52],
+        signers: &[Signer<'_, '_>],
+    ) -> ProgramResult {
+        // SAFETY: forwarded from invoke_signed_planned_at after the gate check.
+        unsafe { Self::invoke_funded(to, from, data, signers) }
+    }
 
-        match self.funding {
-            Some((from, _)) => {
-                let accounts = [
-                    InstructionAccount::writable_signer(self.to.address()),
-                    InstructionAccount::writable_signer(from.address()),
-                ];
-                let instruction = InstructionView {
-                    program_id: &SYSTEM_PROGRAM_ID,
-                    data: &data,
-                    accounts: &accounts,
-                };
-                // SAFETY: forwarded from `invoke_signed_at`.
-                unsafe {
-                    crate::cpi::invoke_signed_funded_create_at(&instruction, self.to, from, signers)
-                }
-            }
-            None => {
-                let accounts = [InstructionAccount::writable_signer(self.to.address())];
-                let views = [self.to];
-                let instruction = InstructionView {
-                    program_id: &SYSTEM_PROGRAM_ID,
-                    data: &data,
-                    accounts: &accounts,
-                };
-                crate::cpi::invoke_signed_builder(&instruction, &views, signers)
-            }
-        }
+    /// # Safety
+    ///
+    /// On Solana the caller must authorize both writable account metas under
+    /// the current gate, or establish that this invocation has no active gate.
+    #[inline(always)]
+    unsafe fn invoke_funded(
+        to: &AccountView<'_>,
+        from: &AccountView<'_>,
+        data: &[u8; 52],
+        signers: &[Signer<'_, '_>],
+    ) -> ProgramResult {
+        let accounts = [
+            InstructionAccount::writable_signer(to.address()),
+            InstructionAccount::writable_signer(from.address()),
+        ];
+        let instruction = InstructionView {
+            program_id: &SYSTEM_PROGRAM_ID,
+            data,
+            accounts: &accounts,
+        };
+        // SAFETY: forwarded from `invoke_signed_at`.
+        unsafe { crate::cpi::invoke_signed_funded_create_at(&instruction, to, from, signers) }
     }
 }
 

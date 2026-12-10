@@ -1,0 +1,224 @@
+{
+    "case":  "treasury",
+    "program_id":  "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+    "bytes":  21208,
+    "sha256":  "f1f9d1de10a8a188fb930543edede71e9884b2ed541ff62a9c9e155779402b89",
+    "verifier":  "Pinned Pina framework-comparison runner and its admin-signer variant",
+    "verifierArgs":  [
+                         "--program-id",
+                         "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+                         "--case",
+                         "treasury",
+                         "--initialize-takes-bump",
+                         "--ix",
+                         "init_treasury=00",
+                         "--ix",
+                         "set_guardian=01",
+                         "--ix",
+                         "set_paused=02",
+                         "--ix",
+                         "deposit=03",
+                         "--ix",
+                         "add_member=04",
+                         "--ix",
+                         "update_member=05",
+                         "--ix",
+                         "remove_member=06",
+                         "--ix",
+                         "create_proposal=07",
+                         "--ix",
+                         "approve_proposal=08",
+                         "--ix",
+                         "execute_proposal=09"
+                     ],
+    "instructions":  [
+                         {
+                             "name":  "init_treasury",
+                             "compute_units":  1401,
+                             "ok":  true
+                         },
+                         {
+                             "name":  "set_guardian",
+                             "compute_units":  76,
+                             "ok":  true
+                         },
+                         {
+                             "name":  "set_paused",
+                             "compute_units":  66,
+                             "ok":  true
+                         },
+                         {
+                             "name":  "deposit",
+                             "compute_units":  1227,
+                             "ok":  true
+                         },
+                         {
+                             "name":  "add_member",
+                             "compute_units":  1470,
+                             "ok":  true
+                         },
+                         {
+                             "name":  "update_member",
+                             "compute_units":  132,
+                             "ok":  true
+                         },
+                         {
+                             "name":  "create_proposal",
+                             "compute_units":  1566,
+                             "ok":  true
+                         },
+                         {
+                             "name":  "approve_proposal",
+                             "compute_units":  186,
+                             "ok":  true
+                         },
+                         {
+                             "name":  "execute_proposal",
+                             "compute_units":  224,
+                             "ok":  true
+                         },
+                         {
+                             "name":  "remove_member",
+                             "compute_units":  198,
+                             "ok":  true
+                         }
+                     ],
+    "adminInstructions":  [
+                              {
+                                  "name":  "init_treasury",
+                                  "compute_units":  1401,
+                                  "ok":  true
+                              },
+                              {
+                                  "name":  "set_guardian",
+                                  "compute_units":  76,
+                                  "ok":  true
+                              },
+                              {
+                                  "name":  "set_paused",
+                                  "compute_units":  63,
+                                  "ok":  true
+                              },
+                              {
+                                  "name":  "deposit",
+                                  "compute_units":  1227,
+                                  "ok":  true
+                              },
+                              {
+                                  "name":  "add_member",
+                                  "compute_units":  1470,
+                                  "ok":  true
+                              },
+                              {
+                                  "name":  "update_member",
+                                  "compute_units":  132,
+                                  "ok":  true
+                              },
+                              {
+                                  "name":  "create_proposal",
+                                  "compute_units":  1566,
+                                  "ok":  true
+                              },
+                              {
+                                  "name":  "approve_proposal",
+                                  "compute_units":  186,
+                                  "ok":  true
+                              },
+                              {
+                                  "name":  "execute_proposal",
+                                  "compute_units":  224,
+                                  "ok":  true
+                              },
+                              {
+                                  "name":  "remove_member",
+                                  "compute_units":  198,
+                                  "ok":  true
+                              }
+                          ],
+    "trials":  {
+                   "control":  {
+                                   "bytes":  21232,
+                                   "sha256":  "2b1dee760d47c2f93f9965032fbde740304a2c8884ead7726f44e12e236662b9",
+                                   "guardian":  [
+                                                    1401,
+                                                    76,
+                                                    66,
+                                                    1229,
+                                                    1470,
+                                                    132,
+                                                    1566,
+                                                    186,
+                                                    224,
+                                                    198
+                                                ],
+                                   "admin":  [
+                                                 1401,
+                                                 76,
+                                                 63,
+                                                 1229,
+                                                 1470,
+                                                 132,
+                                                 1566,
+                                                 186,
+                                                 224,
+                                                 198
+                                             ]
+                               },
+                   "sign-bit":  {
+                                    "bytes":  21248,
+                                    "sha256":  "40fa6caaea15d81c4118cda0e2f5cba2e58543a2ee0369a7c5d060a68c7184b2",
+                                    "guardian":  [
+                                                     1401,
+                                                     76,
+                                                     67,
+                                                     1229,
+                                                     1470,
+                                                     132,
+                                                     1566,
+                                                     186,
+                                                     224,
+                                                     198
+                                                 ],
+                                    "admin":  [
+                                                  1401,
+                                                  76,
+                                                  64,
+                                                  1229,
+                                                  1470,
+                                                  132,
+                                                  1566,
+                                                  186,
+                                                  224,
+                                                  198
+                                              ]
+                                },
+                   "strict-increase":  {
+                                           "bytes":  21208,
+                                           "sha256":  "0842b60b5ea92d345f1afc79f1944274a98c12e6e7156e11966a41148b538a4b",
+                                           "guardian":  [
+                                                            1401,
+                                                            76,
+                                                            66,
+                                                            1227,
+                                                            1470,
+                                                            132,
+                                                            1566,
+                                                            186,
+                                                            224,
+                                                            198
+                                                        ],
+                                           "admin":  [
+                                                         1401,
+                                                         76,
+                                                         63,
+                                                         1227,
+                                                         1470,
+                                                         132,
+                                                         1566,
+                                                         186,
+                                                         224,
+                                                         198
+                                                     ]
+                                       }
+               }
+}

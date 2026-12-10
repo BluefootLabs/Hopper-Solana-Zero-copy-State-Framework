@@ -794,11 +794,28 @@ macro_rules! hopper_entrypoint {
         $crate::hopper_entrypoint!($process_instruction, { $crate::MAX_TX_ACCOUNTS });
     };
     ( $process_instruction:expr, $maximum:expr ) => {
-        /// # Safety
-        ///
-        /// Called by the Solana runtime; `input` is a valid BPF input buffer.
-        #[no_mangle]
-        pub unsafe extern "C" fn entrypoint(input: *mut u8) -> u64 {
+        $crate::__hopper_scan_entrypoint!([
+            /// # Safety
+            /// The Solana loader must supply a complete, aligned invocation buffer.
+            #[no_mangle]
+            pub unsafe extern "C" fn entrypoint
+        ], result, $process_instruction, $maximum);
+    };
+}
+
+/// Emit the same loader walk for a public entry or a private fallback.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __hopper_scan_entrypoint {
+    (@return result, $call:expr) => {
+        match $call {
+            Ok(()) => $crate::__hopper_native::SUCCESS,
+            Err(error) => error.into(),
+        }
+    };
+    (@return code, $call:expr) => { $call };
+    ([$($signature:tt)*], $mode:ident, $process_instruction:expr, $maximum:expr) => {
+        $($signature)* (input: *mut u8) -> u64 {
             const UNINIT: core::mem::MaybeUninit<$crate::__hopper_native::AccountView<'static>> =
                 core::mem::MaybeUninit::<$crate::__hopper_native::AccountView<'static>>::uninit();
             let mut accounts = [UNINIT; $maximum];
@@ -828,10 +845,9 @@ macro_rules! hopper_entrypoint {
                 )
             };
 
-            match $process_instruction(hopper_program_id, hopper_accounts, instruction_data) {
-                Ok(()) => $crate::__hopper_native::SUCCESS,
-                Err(error) => error.into(),
-            }
+            $crate::__hopper_scan_entrypoint!(@return $mode,
+                $process_instruction(hopper_program_id, hopper_accounts, instruction_data)
+            )
         }
     };
 }
@@ -987,6 +1003,69 @@ macro_rules! hopper_fast_entrypoint {
     };
 }
 
+/// The full-account entry for `#[program(split_account_scan = true)]`. On a table-capable runtime
+/// the loader provides the account slice. Keep the scanner's scratch array
+/// in its own cold frame so the normal entry can inline the program bridge.
+#[doc(hidden)]
+#[cfg(feature = "simd-0449")]
+#[macro_export]
+macro_rules! __hopper_split_entrypoint {
+    ($process:path, $maximum:expr) => {
+        /// # Safety
+        /// Solana supplies a valid loader frame and either its instruction
+        /// data pointer under SIMD-0321 or a null register on older loaders.
+        #[no_mangle]
+        pub unsafe extern "C" fn entrypoint(input: *mut u8, ix_data: *const u8) -> u64 {
+            if ix_data.is_null() || !$crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED {
+                #[inline(never)]
+                fn dispatch(id: &$crate::Address, accounts: &[$crate::AccountView<'_>], data: &[u8]) -> u64 {
+                    $process(id, accounts, data)
+                }
+                $crate::__hopper_scan_entrypoint!([#[cold] #[inline(never)] unsafe fn scan], code, dispatch, $maximum);
+                // SAFETY: the loader frame is valid, even without an instruction pointer.
+                return unsafe { scan(input) };
+            }
+            // SAFETY: the loader puts the instruction length immediately before
+            // the instruction, then the 32-byte program ID and the SIMD-0449
+            // account table after it. The feature selects this ABI. AccountView
+            // has the native table entry's pointer layout; both Address types
+            // are alignment-one byte arrays. The count retains the normal cap.
+            let (id, accounts, data) = unsafe {
+                let len = ::core::ptr::read_unaligned(ix_data.sub(8).cast::<u64>()) as usize;
+                let data = ::core::slice::from_raw_parts(ix_data, len);
+                let id = &*ix_data.add(len).cast::<$crate::Address>();
+                let count = $crate::__hopper_native::raw_input::account_table_len::<$maximum>(input);
+                let table = $crate::__hopper_native::raw_input::account_table(data);
+                let accounts = ::core::slice::from_raw_parts(table.cast::<$crate::AccountView<'_>>(), count);
+                (id, accounts, data)
+            };
+            $process(id, accounts, data)
+        }
+    };
+}
+
+#[doc(hidden)]
+#[cfg(not(feature = "simd-0449"))]
+#[macro_export]
+macro_rules! __hopper_split_entrypoint {
+    ($process:path, $maximum:expr) => {
+        const _: () = {
+            #[inline(never)]
+            fn dispatch(
+                id: &$crate::Address,
+                accounts: &[$crate::AccountView<'_>],
+                data: &[u8],
+            ) -> $crate::ProgramResult {
+                match $process(id, accounts, data) {
+                    0 => Ok(()),
+                    code => Err($crate::ProgramError::from(code)),
+                }
+            }
+            $crate::hopper_fast_entrypoint!(dispatch, $maximum);
+        };
+    };
+}
+
 /// Declare the count-exact program entrypoint.
 ///
 /// Reads the discriminator from the SIMD-0321 `r2` instruction-data pointer
@@ -1022,7 +1101,7 @@ macro_rules! hopper_fast_entrypoint {
 /// equals its bound, the usual case, pays one compare for both limits.
 #[macro_export]
 macro_rules! hopper_exact_entrypoint {
-    ( $( ( $disc:literal $( if $guard:expr )?, $floor:expr, $bound:expr, $helper:path ) ),* $(,)? ) => {
+    ( $( ( $disc:literal $( if $guard:expr )?, $floor:expr, $bound:expr, $helper:path $(, $width:expr, $line:literal)? ) ),* $(,)? ) => {
         $(
             // The walk materializes at most `MAX_TX_ACCOUNTS` views, so a
             // floor past that could never be met.
@@ -1058,9 +1137,21 @@ macro_rules! hopper_exact_entrypoint {
             // walk stores into the input region, which the compiler cannot
             // prove misses the instruction data, so a second read of the
             // byte after the walk would be a second load.
-            let disc: u8 = match instruction_data.first() {
-                ::core::option::Option::Some(&disc) => disc,
-                ::core::option::Option::None => return $crate::__hopper_entry_unknown!(),
+            // SAFETY: even an empty instruction is immediately followed by
+            // the 32-byte program ID. On that input this reads its first
+            // byte. Every possible arm refuses empty data before calling a
+            // handler; a fixed-width arm already has to check its length.
+            const FIXED_PAYLOAD: bool = false $( $( || $width.is_some() )? )*;
+            const DEFER_EMPTY: bool = FIXED_PAYLOAD && WIDEST > 1
+                && $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED;
+            let disc = if DEFER_EMPTY {
+                // SAFETY: the program ID follows even when ix_len is zero.
+                unsafe { *ix_data }
+            } else {
+                match instruction_data.first() {
+                    Some(&disc) => disc,
+                    None => return $crate::__hopper_entry_unknown!(),
+                }
             };
             // SAFETY: `input` is the loader input, which starts with the
             // account count.
@@ -1095,7 +1186,39 @@ macro_rules! hopper_exact_entrypoint {
                     // process a silently truncated batch, and a list below
                     // the floor cannot be bound at all.
                     if total < $floor || total > BOUND {
+                        if DEFER_EMPTY && ix_len == 0 {
+                            return $crate::__hopper_entry_unknown!();
+                        }
                         return $crate::entry_count_refusal(total > BOUND);
+                    }
+                    $(
+                        if let ::core::option::Option::Some(payload) = $width {
+                            let len = payload + 1;
+                            if ix_len != len {
+                                if DEFER_EMPTY && ix_len == 0 {
+                                    return $crate::__hopper_entry_unknown!();
+                                }
+                                return $crate::entry_length_refusal($line);
+                            }
+                            if $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED
+                                && WIDEST > 1 && BOUND == $floor
+                            {
+                                // SAFETY: both dimensions of this frame just
+                                // matched. The loader places the program ID
+                                // after the instruction and supplies exactly
+                                // BOUND canonical record pointers in the table.
+                                unsafe {
+                                    let data = core::slice::from_raw_parts(ix_data, len);
+                                    let id = &*ix_data.add(len).cast::<$crate::Address>();
+                                    let table = $crate::__hopper_native::raw_input::aligned_account_table(data);
+                                    let accounts = core::slice::from_raw_parts(table.cast(), BOUND);
+                                    return $helper(id, accounts, data);
+                                }
+                            }
+                        }
+                    )?
+                    if DEFER_EMPTY && ix_len == 0 {
+                        return $crate::__hopper_entry_unknown!();
                     }
                     let mut views;
                     let accounts: &[$crate::AccountView<'_>] = if
@@ -1203,6 +1326,16 @@ pub fn entry_count_refusal(too_many: bool) -> u64 {
         check_log::refused("dispatch failed: not enough accounts");
         crate::ProgramError::NotEnoughAccountKeys.into()
     }
+}
+
+/// Preserve the decoder's named refusal when the entrypoint checks its width.
+#[doc(hidden)]
+#[cold]
+#[inline(always)]
+pub fn entry_length_refusal(_line: &'static str) -> u64 {
+    #[cfg(feature = "check-logs")]
+    check_log::refused(_line);
+    entry_refusal(crate::ProgramError::InvalidInstructionData)
 }
 
 /// Tell the optimizer what the count-exact entrypoint has already tested:

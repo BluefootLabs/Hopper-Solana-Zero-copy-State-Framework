@@ -25,6 +25,13 @@ pub struct Authorized<'info> {
     pub authority: Signer<'info>,
 }
 
+#[derive(Accounts)]
+#[instruction(text: &[u8])]
+pub struct FramedMemo<'info> {
+    #[account(constraint = text.first() == Some(&2) @ ProgramError::Custom(7042))]
+    pub authority: Signer<'info>,
+}
+
 #[hopper::program(entrypoint = false)]
 mod raw {
     use super::*;
@@ -93,6 +100,128 @@ mod typed {
 }
 
 hopper::program_manifest! { program = typed }
+
+#[hopper::program(entrypoint = false)]
+mod port {
+    use super::*;
+    use core::sync::atomic::{AtomicUsize, Ordering};
+
+    pub(super) static PARSES: AtomicUsize = AtomicUsize::new(0);
+
+    fn read_memo(bytes: &[u8]) -> Result<&str, ProgramError> {
+        PARSES.fetch_add(1, Ordering::Relaxed);
+        core::str::from_utf8(bytes).map_err(|_| ProgramError::InvalidInstructionData)
+    }
+
+    fn read_framed(bytes: &[u8]) -> Result<&str, ProgramError> {
+        let (_, payload) = bytes
+            .split_first()
+            .ok_or(ProgramError::InvalidInstructionData)?;
+        core::str::from_utf8(payload).map_err(|_| ProgramError::InvalidInstructionData)
+    }
+
+    #[instruction(66, ctx_args = 1, parse_tail = read_framed)]
+    pub fn framed(_ctx: Ctx<FramedMemo>, text: &str) -> ProgramResult {
+        assert_eq!(text, "harbor");
+        Ok(())
+    }
+
+    #[instruction(discriminator = [3, 4], parse_tail = read_memo, decode_error = wire_error)]
+    pub fn memo(_ctx: Ctx<Authorized>, mode: u8, text: &str) -> ProgramResult {
+        assert_eq!(mode, 7);
+        assert_eq!(text, "harbor");
+        Ok(())
+    }
+
+    fn wire_error(_: ProgramError) -> ProgramError {
+        ProgramError::Custom(102)
+    }
+
+    fn account_error(err: ProgramError, accounts: &[AccountView<'_>], body: &[u8]) -> ProgramError {
+        assert_eq!(err, ProgramError::NotEnoughAccountKeys);
+        assert!(accounts.is_empty());
+        assert_eq!(body, [7, 0]);
+        ProgramError::Custom(3005)
+    }
+
+    #[instruction(discriminator = [2, 4], decode_error = wire_error, bind_error = account_error)]
+    pub fn accept(_ctx: Ctx<Authorized>, quantity: u16) -> ProgramResult {
+        if quantity == 0 {
+            return Err(ProgramError::InvalidInstructionData);
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn context_constraints_receive_the_encoded_tail() {
+    let id = Address::new([9; 32]);
+    let authority = Address::new([8; 32]);
+    let signer = AccountFixture::new(authority, Address::new([0; 32]), 1, 0).signer();
+    for (frame, expected) in [(2, Ok(())), (1, Err(ProgramError::Custom(7042)))] {
+        let mut encoded = *b"\x02harbor";
+        encoded[0] = frame;
+        let ix = port::ix::framed::<16>(&id, FramedMemoKeys { authority }, &encoded).unwrap();
+        let result = HopperSvm::new().process_instruction(
+            id,
+            ix.data(),
+            core::slice::from_ref(&signer),
+            |id, accounts, data| port::process_instruction(&mut Context::new(id, accounts, data)),
+        );
+        assert_eq!(result.program_result, expected);
+    }
+}
+
+#[test]
+fn a_parsed_tail_keeps_its_wire_builder_and_decodes_once_before_binding() {
+    use core::sync::atomic::Ordering;
+    let id = Address::new([9; 32]);
+    let authority = Address::new([8; 32]);
+    let memo = port::ix::memo::<16>(&id, AuthorizedKeys { authority }, 7, b"harbor").unwrap();
+    assert_eq!(memo.data(), b"\x03\x04\x07harbor");
+    let row = port::__HOPPER_INSTRUCTION_DESCRIPTORS
+        .iter()
+        .find(|ix| ix.name == "memo")
+        .unwrap();
+    assert_eq!(
+        row.args[1].encoding,
+        hopper::hopper_schema::ArgEncoding::Rest
+    );
+    let run = |bytes: &[u8], accounts: &[AccountFixture]| {
+        HopperSvm::new()
+            .process_instruction(id, bytes, accounts, |id, views, data| {
+                port::process_instruction(&mut Context::new(id, views, data))
+            })
+            .program_result
+    };
+    let signer = AccountFixture::new(authority, Address::new([0; 32]), 1, 0).signer();
+    assert_eq!(run(memo.data(), &[signer]), Ok(()));
+    assert_eq!(
+        run(memo.data(), &[]),
+        Err(ProgramError::NotEnoughAccountKeys)
+    );
+    assert_eq!(run(&[3, 4, 7, 255], &[]), Err(ProgramError::Custom(102)));
+    assert_eq!(port::PARSES.load(Ordering::Relaxed), 3);
+}
+
+#[test]
+fn a_fixed_width_port_maps_decode_and_bind_errors_at_their_source() {
+    let id = Address::new([9; 32]);
+    let dispatch = |data: &[u8]| port::process_instruction(&mut Context::new(&id, &[], data));
+    for data in [&[2, 4][..], &[2, 4, 7], &[2, 4, 7, 0, 0]] {
+        assert_eq!(dispatch(data), Err(ProgramError::Custom(102)));
+    }
+    assert_eq!(dispatch(&[2, 4, 7, 0]), Err(ProgramError::Custom(3005)));
+    let signer = AccountFixture::new(Address::new([8; 32]), Address::new([0; 32]), 1, 0).signer();
+    let result =
+        HopperSvm::new().process_instruction(id, &[2, 4, 0, 0], &[signer], |id, views, data| {
+            port::process_instruction(&mut Context::new(id, views, data))
+        });
+    assert_eq!(
+        result.program_result,
+        Err(ProgramError::InvalidInstructionData)
+    );
+}
 
 fn bytes(amount: u64) -> std::vec::Vec<u8> {
     let mut data = vec![1, 1, 0, 255];

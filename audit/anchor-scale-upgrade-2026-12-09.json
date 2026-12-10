@@ -1,0 +1,42 @@
+{
+  "validator": "solana-test-validator 4.4.2 (src:1def29ed; feat:9fd5a0b5, client:Agave)",
+  "program": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD",
+  "upgrade": {
+    "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD",
+    "signature": "63L5fjsQbEkckBGVoJbMM8tBzAtWrLnARLVTF4P2UfCYKS89hHfVPYv663EbRXxJnWvpvENa26vdubVWrn9ZGy1D",
+    "slot": 9
+  },
+  "referenceSha256": "2f0de42c220a5161c24c09a70a578f2c53aa59106b7d7e76bba7f159e5a0cf09",
+  "replacementSha256": "552d289034708f4623cf790f0f13d60cb881fd520d29c791170d26f5e30aab74",
+  "stateSha256": "a1fcf7476be132e43074ea383cbe2b25bd411ac5f2286b879cf5bd19078c7de5",
+  "tare": {
+    "signature": "53S3jVDDqwf1Bs849DCnYk26kQ7c23QJhBUS7p13DeafQ4X8W3kuUVqmjFk2G99PSsZ7Wwt8mZpKCnUvdZRyjiKV",
+    "slot": 4,
+    "cu": 1425,
+    "returned": null
+  },
+  "before": {
+    "signature": "4Lqqb4eF4gyuptiWX5kWTCa8RxmLNhnfguwzrjQZUFyX61jyRAB5FA5uHG8moT54NSyyegoQBSbW51d2sx9gZoFr",
+    "slot": 5,
+    "cu": 1299,
+    "returned": {
+      "data": [
+        "wT9LM8O0Uh0=",
+        "base64"
+      ],
+      "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+    }
+  },
+  "after": {
+    "signature": "455V3wj4XiF51Rrr3jNBRPPWpzZwZrgpW6ZAHGkCnjoU9DgREHrpeV2UaCYyCK82pmb8RdPDjPdys9qUV7LQngSC",
+    "slot": 11,
+    "cu": 731,
+    "returned": {
+      "data": [
+        "wT9LM8O0Uh0=",
+        "base64"
+      ],
+      "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+    }
+  }
+}

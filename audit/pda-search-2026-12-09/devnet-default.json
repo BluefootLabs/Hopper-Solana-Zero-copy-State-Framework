@@ -1,0 +1,32 @@
+{
+  "cluster": "devnet",
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "program": "9Gu31WLvTrBK5ZmRzMAryAsYXEp615jK1auAQb5322s2",
+  "authority": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+  "counter": "2xwPBwLNgjqioUfRoTUqFowKDcs6Ud9sK6aWQMNCAJCk",
+  "bump": 250,
+  "elfBytes": 4024,
+  "sha256": "67e8c73f864be7e7e8b7f00f061889518b51d82d2da50670a28bfc6aa8a5c83a",
+  "deployment": {
+    "programId": "9Gu31WLvTrBK5ZmRzMAryAsYXEp615jK1auAQb5322s2",
+    "signature": "3piqmuCEjbtaGFgvYiZps2jCPU4JkpF3cLU2BnzmhEAgzpo5KdQWU67VBR1nCcemKQrA5qpEdGUBDDnRoVc8Q4HM"
+  },
+  "transactions": [
+    {
+      "instruction": "initialize",
+      "signature": "16aytvHngYBNhi6p8TbkApgdg3FXLhy2epf8ai5v4si92ord7DbGpDupFqaKipXikwdSQmC94u4pJ5bM1dE91R7",
+      "slot": 531119442,
+      "cu": 1469,
+      "count": 0,
+      "accountHex": "0101000093689a3db15ed05501000000fa0000000000000000"
+    },
+    {
+      "instruction": "increment",
+      "signature": "2VzFKR7MycYL8DhYkc8AxHXWYANDhGTroXf1RYhL9C9ezdAnuguVEp4sJDuorCPbaGLdjznbxUR8GGUpwsv1nEW2",
+      "slot": 531119451,
+      "cu": 336,
+      "count": 1,
+      "accountHex": "0101000093689a3db15ed05501000000fa0100000000000000"
+    }
+  ]
+}

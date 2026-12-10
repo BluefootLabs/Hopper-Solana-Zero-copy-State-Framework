@@ -80,6 +80,19 @@ class UnsafeScannerTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.scanner = load_script("check-unsafe-safety-comments.py")
 
+    def test_scans_package_sources_inside_a_separate_build_checkout(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            package = Path(directory) / "target" / "review" / "crate"
+            paths = ["src/lib.rs", "src/nested/state.rs", "src/target/generated.rs", "build.rs"]
+            for name in paths:
+                path = package / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            self.assertEqual(
+                self.scanner.rust_files_for_package(package),
+                {package / name for name in ["src/lib.rs", "src/nested/state.rs", "build.rs"]},
+            )
+
     def test_detects_const_public_unsafe_fn_trait_and_impl(self) -> None:
         source = """
 /// Constructor.

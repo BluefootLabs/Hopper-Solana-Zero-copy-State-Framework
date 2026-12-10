@@ -1,0 +1,95 @@
+{
+  "case": "treasury",
+  "program_id": "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+  "bytes": 21232,
+  "instructions": [
+    {
+      "name": "init_treasury",
+      "compute_units": 1401,
+      "ok": true
+    },
+    {
+      "name": "set_guardian",
+      "compute_units": 76,
+      "ok": true
+    },
+    {
+      "name": "set_paused",
+      "compute_units": 66,
+      "ok": true
+    },
+    {
+      "name": "deposit",
+      "compute_units": 1229,
+      "ok": true
+    },
+    {
+      "name": "add_member",
+      "compute_units": 1470,
+      "ok": true
+    },
+    {
+      "name": "update_member",
+      "compute_units": 132,
+      "ok": true
+    },
+    {
+      "name": "create_proposal",
+      "compute_units": 1566,
+      "ok": true
+    },
+    {
+      "name": "approve_proposal",
+      "compute_units": 186,
+      "ok": true
+    },
+    {
+      "name": "execute_proposal",
+      "compute_units": 224,
+      "ok": true
+    },
+    {
+      "name": "remove_member",
+      "compute_units": 198,
+      "ok": true
+    }
+  ],
+  "sha256": "2b1dee760d47c2f93f9965032fbde740304a2c8884ead7726f44e12e236662b9",
+  "verifierArgs": [
+    "--program-id",
+    "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+    "--case",
+    "treasury",
+    "--initialize-takes-bump",
+    "--ix",
+    "init_treasury=00",
+    "--ix",
+    "set_guardian=01",
+    "--ix",
+    "set_paused=02",
+    "--ix",
+    "deposit=03",
+    "--ix",
+    "add_member=04",
+    "--ix",
+    "update_member=05",
+    "--ix",
+    "remove_member=06",
+    "--ix",
+    "create_proposal=07",
+    "--ix",
+    "approve_proposal=08",
+    "--ix",
+    "execute_proposal=09"
+  ],
+  "cluster": "Mollusk 0.15.1",
+  "adminPause": {
+    "description": "Changed the signer of the measured set_paused instruction from new_guardian to admin in the pinned verifier.",
+    "hopperBefore": 64,
+    "hopperAfter": 63,
+    "quasar": 62,
+    "pina": 80,
+    "pinocchio": 84,
+    "anchor_v2": 144
+  }
+}

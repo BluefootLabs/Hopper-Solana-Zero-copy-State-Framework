@@ -592,12 +592,13 @@ fn prevalidated_holds_borrow_unborrowed_and_project_held_seeds() {
     ctx.set_write_policy(&EMPTY_POLICY);
     assert!(!ctx.is_entry_ungated());
 
-    // Host ambient gate still rejects unpermitted writes through `hold_validated_in`.
+    // A validated hold follows the configured raw data-write contract.
     let _gate = try_install_ambient_gate_with_args(&views, &EMPTY_POLICY, &[]).unwrap();
     views[0].check_loadable::<SeededBox>().unwrap();
     // SAFETY: slot 0 is validated for `SeededBox`; `CLEAN_BIND = false` checks the gate.
     let gated = unsafe { StateMut::<SeededBox>::hold_validated_in::<false, false, 0>(&ctx, 0) };
-    assert!(gated.is_err());
+    assert_eq!(gated.is_err(), crate::write_policy::RAW_SURFACES_GUARDED);
+    drop(gated);
     drop(_gate);
 
     // Zero bump in the trailing seed block is refused by `held_seeds`.

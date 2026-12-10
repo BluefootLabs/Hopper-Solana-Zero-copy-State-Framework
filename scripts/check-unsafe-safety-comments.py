@@ -169,7 +169,7 @@ def rust_files_for_package(package_root: Path) -> set[Path]:
             files.update(
                 path
                 for path in candidate.rglob("*.rs")
-                if not any(component in SKIPPED_COMPONENTS for component in path.parts)
+                if SKIPPED_COMPONENTS.isdisjoint(path.relative_to(candidate).parts)
             )
     build_script = package_root / "build.rs"
     if build_script.is_file():

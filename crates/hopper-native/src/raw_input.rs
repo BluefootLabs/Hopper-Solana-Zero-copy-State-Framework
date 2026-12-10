@@ -791,6 +791,26 @@ pub unsafe fn account_table<'info>(instruction_data: &'info [u8]) -> *const Acco
     ((tail_end + (BPF_ALIGN_OF_U128 - 1)) & !(BPF_ALIGN_OF_U128 - 1)) as *const AccountView<'info>
 }
 
+/// Locate the SIMD-0449 table relative to the aligned instruction start.
+/// A known instruction width makes this a constant offset.
+///
+/// # Safety
+///
+/// The slice must be the complete instruction in a loader frame with the
+/// account-pointer table enabled. The aligned loader starts every canonical
+/// and duplicate record on an eight-byte boundary, writes the eight-byte
+/// instruction length, then the instruction, program ID and table padding.
+#[doc(hidden)]
+#[inline(always)]
+pub unsafe fn aligned_account_table<'info>(
+    instruction_data: &'info [u8],
+) -> *const AccountView<'info> {
+    let offset = (instruction_data.len() + 32 + BPF_ALIGN_OF_U128 - 1) & !(BPF_ALIGN_OF_U128 - 1);
+    // SAFETY: rounding the relative offset on the aligned input reaches
+    // the table inside this frame, or its end when there are no accounts.
+    unsafe { instruction_data.as_ptr().add(offset).cast() }
+}
+
 /// How many entries of the table an entrypoint with room for `MAX` accounts
 /// exposes: the loader's count, under the same 254 clamp as the scanning
 /// walk, so one program reports one count for one input whichever way it
@@ -2654,6 +2674,27 @@ mod kani_proofs {
 
 #[cfg(test)]
 mod loader_count_tests {
+    #[test]
+    fn table_offset_matches_the_aligned_loader_for_every_padding_length() {
+        #[repr(align(8))]
+        struct Frame([u8; 128]);
+        for width in 0..32usize {
+            let mut frame = Frame([0; 128]);
+            // Zero accounts. The next word is the instruction length,
+            // followed by its bytes, the program ID and table padding.
+            frame.0[8..16].copy_from_slice(&(width as u64).to_le_bytes());
+            let data = &frame.0[16..16 + width];
+            // SAFETY: the aligned frame above contains a complete instruction
+            // and a zero-entry pointer table following its program ID.
+            unsafe {
+                assert_eq!(
+                    super::aligned_account_table(data),
+                    super::account_table(data)
+                );
+            }
+        }
+    }
+
     /// The count-exact entrypoint compares this word with the arm's bound
     /// before walking; it is the loader's first eight bytes, little-endian.
     #[test]

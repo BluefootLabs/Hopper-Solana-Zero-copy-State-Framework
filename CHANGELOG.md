@@ -7,6 +7,45 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## 0.6.0 (unreleased): checked wire contracts
 
+- The `quasar-port` starter requires the stored threshold of distinct signing
+  members to rename a multisig or add a signer. It rejects duplicate member
+  keys at initialization. Existing projects generated from the starter need
+  to apply the change in their own program.
+
+- Programs can inherit their instruction selectors from an Anchor IDL at compile
+  time. The optional `require_all_instructions` flag names missing handlers.
+  The original Anchor scale client ran across a loader upgrade to Hopper at the
+  same address and read the original account in place. [Migration fixture](bench/anchor-idl/README.md#replaying-an-existing-anchor-client)
+
+- Instructions can translate argument-decoding and typed account-binding
+  failures independently with `decode_error` and `bind_error`. The scale
+  client receives its original custom error 2013 on repeat initialization
+  across a loader upgrade. [Migration guide](docs/PROGRAM_MIGRATION.md)
+
+- `#[instruction(parse_tail = read_payload)]` decodes a custom wire tail once,
+  before account binding. A handler can borrow its parsed fields from the
+  instruction. Its builder takes the original encoded bytes.
+
+- `declare_program!(bridge, "idl.json", decode { inspect })` generates a
+  checked incoming argument type from an Anchor IDL. Use
+  `bridge::inputs::Inspect::parse` with `parse_tail` to borrow strings,
+  vectors and fixed-size structs in the original instruction.
+
+- Full-account programs can opt into `split_account_scan = true` to inline the
+  program bridge when the loader supplies an account pointer table. The
+  scanning fallback keeps its own stack frame. [Measured migration fixture](bench/anchor-idl/README.md#replaying-an-existing-anchor-client)
+
+- `#[program(unknown_discriminator_error = 101)]` preserves a full-account
+  program's numeric refusal for an unrecognized selector. Handler argument
+  and account errors keep their own mappings.
+
+- Tiny programs with multiple held-account creations share the funded System CPI encoder. The runtime also shares rent and balance authorization code. The default treasury shrank from 22,856 to 21,608 bytes and the SOL vault from 7,696 to 7,408. All ten treasury instructions finalized on devnet. [Measurements and transactions](audit/treasury-size-2026-12-09/README.md)
+
+- Required Go PDA resolution can now return the canonical bumps for the same pass. A caller can put a bump in an instruction argument and use the explicit builder with the resolved accounts. [Go generation](docs/CLIENT_GENERATION.md#go-generation)
+- The native PDA verifier hashes a final one-byte seed together with the program ID. The on-chain finder and canonical validator reuse this hash input across candidates. On devnet the default counter update used 336 CU, and the canonical counter at bump 250 used 3,061 CU to create and 171 CU to update. [Measurements and executable sizes](audit/pda-search-2026-12-09/README.md)
+
+- Generated Go instruction builders accept typed account groups and bounded trailing account metas. A choice account can select its signer requirement by variant, both in a group and in an instruction's named accounts. Generated return decoders check the exact byte length and resolve scalar aliases. [Go client guide](docs/CLIENT_GENERATION.md#go-generation)
+
 - `StateMut` holds an account from the checks its context already made, and a leaf context drops its frame before the handler runs. A validated `StateMut` field tested writable, unborrowed, owner, length and the 16-byte header, and then `StateMut::hold_in` ran the write gate and tested borrow, owner, length and header a second time (`AccountView::borrow_mut_unborrowed`, `Account::load_mut_prevalidated_at`, `StateMut::hold_validated_in`). A `StateMut` field created with `init` at bind wrote the header and stored seeds and then checked owner, length and header again (`Account::created_data_mut_at`, `StateMut::hold_created_in`). Seeded `StateMut` holds copied up to six `Seed` slices into the struct even when the handler never signed with the account; they now keep a pointer to the seed array in the context's `Bumps` and read it only at `as_signer` or `invoke_signed`. `Drop` for `RefMut` is `#[inline(always)]`, so releasing a hold is one byte store. `Context::new_from_entrypoint` records an active outer ambient write gate in one bit of `flags`, so bind-time creation in a context with no `strict_writes` policy and pure seed and space expressions skips the per-CPI gate check unless that bit is set, and `CreateAccountAllowPrefund` moves its prefunded delegation check to a cold helper. A leaf context with scalar arguments and no post-handler close or sweep dispatches through a zero-sized helper with a bind-only constant, freeing its `Bumps` and `Context` before the handler when nothing holds them. On the ten-instruction multisig treasury, sBPF v3, the default binary goes from 25,384 to 22,856 bytes, the smallest in the published table (Pina 23,400, Pinocchio 24,096), and every instruction costs less: `init_treasury` 1,454 to 1,437 compute units, `set_guardian` 92 to 86, `set_paused` 83 to 75 (admin 80 to 72), `deposit` 1,241 to 1,237, `add_member` 1,518 to 1,495, `update_member` 134 to 132, `remove_member` 228 to 209, `create_proposal` 1,592 to 1,588, `approve_proposal` 192 to 188, `execute_proposal` 251 to 228. The SOL vault goes from 8,968 to 7,696 bytes (canonical 9,488 to 8,088, `initialize` 1,749 to 1,721), `withdraw` from 105 to 96 and `close` from 161 to 136. The framework PDA counter goes from 4,760 to 3,976 bytes on sBPF v3, `create` from 1,477 to 1,469 and `update` from 350 to 340 (two compute units over raw), and with stored seeds `update` goes from 181 to 171 while canonical `create` goes from 3,158 to 3,131 and 5,144 to 4,208 bytes. [Measurements](BENCHMARKS.md#sol-vault-and-multisig-treasury-december-4-2026)
 
 - Generated Go packages can resolve the required derived addresses and return the canonical bump for an individual account. Go and C share the same manifest seed interpretation. The Go builder also clears privileges for omitted optional slots. [Go client generation](docs/CLIENT_GENERATION.md#go-generation)

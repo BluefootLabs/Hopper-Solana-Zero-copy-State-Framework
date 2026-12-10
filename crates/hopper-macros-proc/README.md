@@ -62,7 +62,7 @@ example and byte-policy guide.
 | `#[hopper::account]` | Framework account layout; auto-upgrades bounded dynamic `String<'a, N>` / `Vec<'a, T, N>` fields into compact tails |
 | `#[derive(Accounts)]` | Account-context binding with Hopper's documented constraints and wrappers |
 | `#[hopper::context]` (aliases `#[context]`, `#[accounts]`) | Attribute-form account-context binding for lower-level migrations and segment-level borrow vocabulary |
-| `#[hopper::program]` (alias `#[program]`) | Entrypoint bridge plus instruction dispatcher; supports `#[receipt]`, `#[invariant]`, `#[pipeline]`, `#[access_control]` handler attributes |
+| `#[hopper::program]` (alias `#[program]`) | Entrypoint bridge and instruction dispatcher. In 0.6, `discriminators = "idl/original.json"` takes selectors from an Anchor IDL and `require_all_instructions` checks handler coverage. `parse_tail` reads a final argument before accounts bind. Use a custom parser or one generated from the IDL by `declare_program!(bridge, "idl/original.json", decode { inspect })`. Instructions can map wire and typed-context errors with `decode_error` and `bind_error`. Supports `#[receipt]`, `#[invariant]`, `#[pipeline]` and `#[access_control]`. |
 | `#[hopper::migrate]` | Schema-epoch migration edges |
 | `#[hopper::event]` | Event types with discriminator + segment lineage |
 | `#[hopper::error_code]` | Error enums with `code()` / `invariant_idx()` + `CODE_TABLE` / `INVARIANT_TABLE`, `From<E> for ProgramError` |
@@ -77,6 +77,11 @@ example and byte-policy guide.
 | `#[derive(HopperInitSpace)]` | `INIT_SPACE` derive for hand-authored Pod structs |
 
 ## Borrowed argument validation (0.6)
+
+Full-account programs can set `#[program(split_account_scan = true)]` to
+keep the loader fallback's account array in a separate stack frame. This lets
+the account-table path inline the program bridge. The weighbridge fixture
+measures the CU and program-size tradeoff. [Weighbridge measurements](../../bench/anchor-idl/README.md#replaying-an-existing-anchor-client)
 
 Accept a declared layout directly as `&MyArgs` in a `#[hopper::program]`
 handler. The generated decoder borrows its fixed bytes, validates nested values,

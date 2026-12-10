@@ -1257,6 +1257,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     let accounts_bound_field = accounts_binding.bound_field;
     let clean_gate = accounts_binding.clean_gate;
     let leaf_bind = accounts_binding.leaf_bind;
+    let held_creates = ctx_fields.iter().filter(|field| held_init(field)).count();
     // A `Rest` binds its groups after the bound context is built, into the
     // field it is. Empty for every other context, which is then written as
     // it always was.
@@ -5100,6 +5101,18 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             };
             let init_takes_args =
                 has_instruction_args && (cf.attr.seeds.is_some() || cf.attr.quoted_rent.is_some());
+            let gate = if init_at_bind(cf, &context_options) && clean_gate {
+                quote! { (__HOPPER_BASE == 0 && self.ctx.is_entry_ungated()) }
+            } else {
+                quote! { false }
+            };
+            let init_ungated = if held_init(cf) {
+                quote! { , entry_ungated = #gate, share_funded = (__HOPPER_SITE & ::hopper::hopper_runtime::system::SHARED_CREATE_SITE != 0) }
+            } else if init_at_bind(cf, &context_options) && clean_gate {
+                quote! { , entry_ungated = #gate }
+            } else {
+                TokenStream::new()
+            };
             let init_invoke = if let Some(seeds) = &cf.attr.seeds {
                 let seed_exprs: Vec<_> = seeds.iter().collect();
                 // Sibling accounts named by the PDA-init seeds resolve as
@@ -5168,11 +5181,6 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         )?;
                     }
                 });
-                let init_ungated = if init_at_bind(cf, &context_options) && clean_gate {
-                    quote! { , entry_ungated = (__HOPPER_BASE == 0 && self.ctx.is_entry_ungated()) }
-                } else {
-                    TokenStream::new()
-                };
                 let seeded_creation = quote! {
                     #(#constant_checks)*
                     #canonical_check
@@ -5235,11 +5243,6 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     }
                 }
             } else {
-                let init_ungated = if init_at_bind(cf, &context_options) && clean_gate {
-                    quote! { , entry_ungated = (__HOPPER_BASE == 0 && self.ctx.is_entry_ungated()) }
-                } else {
-                    TokenStream::new()
-                };
                 let refusal = refuse_declared_seeds(
                     field_ty,
                     "this layout declares the seeds its address derives from, so it is created at them: give this `init` field `seeds = [..]` and a `bump`",
@@ -8346,6 +8349,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             pub const __HOPPER_GROUPS_TAKE_THE_REST: bool = #groups_take_the_rest;
             #[doc(hidden)]
             pub const __HOPPER_LEAF_BIND: bool = #leaf_bind;
+            #[doc(hidden)]
+            pub const __HOPPER_HELD_CREATES: usize = #held_creates;
             pub const RECEIPT_EXPECTED: bool = #receipt_expected;
             pub const MUTABLE_ACCOUNT_COUNT: usize = #mutable_account_count;
 

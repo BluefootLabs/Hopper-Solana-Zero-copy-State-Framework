@@ -1,0 +1,16 @@
+[package]
+name = "hopper-anchor-idl-replacement"
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Hopper implementation of the weighbridge scale instructions for its existing Anchor client."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+hopper = { workspace = true, features = ["proc-macros"] }
+
+[lints]
+workspace = true

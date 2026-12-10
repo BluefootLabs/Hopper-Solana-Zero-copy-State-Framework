@@ -1,0 +1,85 @@
+{
+  "source": "ce2092f2aeced2eb8d37f2fc285912117b5428cf",
+  "platformTools": "v1.57",
+  "sbfArch": "v3",
+  "cargoBuildSbf": {
+    "windows": "4.4.0",
+    "linux": "4.5.0"
+  },
+  "mollusk": "0.15.1",
+  "canonicalCounterReplayBump": 250,
+  "programs": [
+    {
+      "file": "counter_hopper.so",
+      "bytes": 3976,
+      "cu": {
+        "initialize": 1469,
+        "increment": 340
+      },
+      "sha256": {
+        "windows": "c25b4d1c5ec3638793d8e427bfc2d32ef7ccccbb934d303a5cd2609a7ffd4445",
+        "linux": "ff0e3ef285e8e57953d042f5b02a3c1e510f4d072b1cc48cdc3ef86cbb2db262"
+      },
+      "publishedSha256": "ff0e3ef285e8e57953d042f5b02a3c1e510f4d072b1cc48cdc3ef86cbb2db262"
+    },
+    {
+      "file": "counter_hopper_seeded.so",
+      "bytes": 4208,
+      "cu": {
+        "initialize": 3131,
+        "increment": 171
+      },
+      "sha256": {
+        "windows": "3a8f7e13d9f77e9c85c5fc5b122a14c4536ac264438801d69a051c09b4688462",
+        "linux": "cff2214b95e7eeaea8f416062175575352ced79f466fd3d63003b702f8710550"
+      },
+      "publishedSha256": "cff2214b95e7eeaea8f416062175575352ced79f466fd3d63003b702f8710550"
+    },
+    {
+      "file": "hello_hopper.so",
+      "bytes": 824,
+      "cu": {
+        "hello": 113
+      },
+      "sha256": {
+        "windows": "fdfc550244e89c0bd5af1be829c65bf20976cfc5685e8403da66ebea6c07c5a5",
+        "linux": "fdfc550244e89c0bd5af1be829c65bf20976cfc5685e8403da66ebea6c07c5a5"
+      },
+      "publishedSha256": "fdfc550244e89c0bd5af1be829c65bf20976cfc5685e8403da66ebea6c07c5a5"
+    },
+    {
+      "file": "vault_hopper.so",
+      "bytes": 7696,
+      "cu": {
+        "initialize": 1376,
+        "deposit": 1253,
+        "withdraw": 96,
+        "close": 136
+      },
+      "sha256": {
+        "windows": "f7e6eec51a997ac37415b87956ecc5a40ec52276b4fa50fc153dc05825c0db5c",
+        "linux": "f7e6eec51a997ac37415b87956ecc5a40ec52276b4fa50fc153dc05825c0db5c"
+      }
+    },
+    {
+      "file": "treasury_hopper.so",
+      "bytes": 22856,
+      "cu": {
+        "init_treasury": 1437,
+        "set_guardian": 86,
+        "set_paused": 75,
+        "deposit": 1237,
+        "add_member": 1495,
+        "update_member": 132,
+        "create_proposal": 1588,
+        "approve_proposal": 188,
+        "execute_proposal": 228,
+        "remove_member": 209
+      },
+      "sha256": {
+        "windows": "2d6deb6d19b5048a00c876020cd9c7bd7c902e1ff6f56a2fe3f3be10907a3014",
+        "linux": "2d6deb6d19b5048a00c876020cd9c7bd7c902e1ff6f56a2fe3f3be10907a3014"
+      }
+    }
+  ]
+}

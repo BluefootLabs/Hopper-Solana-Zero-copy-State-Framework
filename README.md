@@ -92,6 +92,10 @@ the bump the caller sends, as the Pinocchio and Pina counters it is measured
 against do. Leave it out and `init` also checks the bump is the canonical
 one, so each authority has one counter.
 
+The December 9 development build fits the ten-instruction multisig treasury in **21,208 bytes**, 424 bytes below handwritten Pinocchio. Initialization takes **1,401 CU**, 18 below Pina. Hopper leads eight of ten treasury instructions across the five default builds. Quasar leads by 1 CU on pause for either signer and 10 CU on deposit. The four-instruction SOL vault builds to **7,240 bytes** and uses the fewest CU on all four instructions. [Programs, compiler settings and verification](audit/treasury-cu-2026-12-09/README.md)
+
+The default counter update used **335 CU** in the same local run. Keeping the canonical bump and authority in the account brought repeated updates to **170 CU**. [Current measurements](audit/treasury-cu-2026-12-09/README.md) · [Counter layouts and earlier devnet transactions](audit/pda-search-2026-12-09/README.md)
+
 | PDA counter, sBPF v3 | Program size | Create | Update |
 |---|---:|---:|---:|
 | Hopper, seeds on the account, any bump, balance quoted | 3,672 B | 1,354 CU | 171 CU |
@@ -409,6 +413,19 @@ The
 runs against a compiled program written with Anchor, through the IDL
 Anchor builds for it.
 
+For an in-place port in the unreleased 0.6.0 checkout, `#[program(discriminators = "idl/original.json")]`
+lets each `#[instruction]` handler inherit its existing Anchor selector. Add
+`require_all_instructions` to report any missing handlers at compile time.
+An instruction can also translate argument-decoding and account-binding errors
+that its original clients handle. In the weighbridge port, Anchor's TypeScript
+client reads the same scale after the upgrade and still reports
+`ConstraintZero` (2013) on a second initialization. Its original Rust and
+TypeScript clients produce identical bytes for 39 calls across seven instructions.
+The port imports checked incoming arguments for four handlers from the same IDL
+the clients use. It borrows strings, vectors of integers and vectors of structs
+directly from those instructions.
+[Weighbridge migration and measurements](bench/anchor-idl/README.md#replaying-an-existing-anchor-client)
+
 The IDL's accounts come with it.
 `ExternalAccount<'info, bridge::accounts::Ledger>` in a context checks the
 owner, the discriminator and the length. Then `ledger.fee.get()` and
@@ -454,9 +471,9 @@ so the stored bytes are the seeds of the address. `Increment` checks the owner a
 fingerprint, which show your program created the account, then compares the
 signer with the stored authority. No hash runs.
 
-The update costs 181 compute units. The same counter checked by hashing
-costs 350, Pina 0.25.1 costs 346 and Quasar 338. You pay for it with 32 more
-bytes of account.
+In the December 9 development build, updating the counter used 170 CU with
+stored seeds and 335 CU with a hash. Storing the authority increases the
+account from 25 to 57 bytes. [Counter measurements](audit/treasury-cu-2026-12-09/README.md)
 
 The authority and the bump are not fields of `Counter`. They sit after its
 fields in the account, and `ctx.accounts.counter.seeds()?` reads them. A

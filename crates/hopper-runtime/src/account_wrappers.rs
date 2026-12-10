@@ -704,6 +704,17 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
         self.guard.lend_shared(|| f(view, unsafe { &*state }))
     }
 
+    /// End the exclusive data borrow and return the underlying account view.
+    ///
+    /// Use this after the final typed write when the next operation needs
+    /// the account for a CPI. Consuming the hold runs its usual destructor.
+    /// The CPI builder then checks the borrow state and write policy for the
+    /// privileges requested by that call.
+    #[inline(always)]
+    pub fn release(self) -> &'info AccountView<'info> {
+        self.view
+    }
+
     /// Receive lamports through the builtin System Program without
     /// relinquishing the layout proof to arbitrary handler code.
     ///
@@ -2428,6 +2439,23 @@ mod resolver_tests {
     }
 
     #[test]
+    fn releasing_a_hold_makes_its_original_record_borrowable() {
+        let (_backing, account) = stamped_vault(1);
+        let mut held = StateMut::<VaultV1>::try_new(&account, &PROGRAM_A).unwrap();
+        held.balance = 19u64.to_le_bytes();
+        assert_eq!(
+            account.check_borrow(),
+            Err(crate::ProgramError::AccountBorrowFailed)
+        );
+        let released = held.release();
+        assert!(core::ptr::eq(released, &account));
+        assert_eq!(
+            released.load_mut::<VaultV1>().unwrap().balance,
+            19u64.to_le_bytes()
+        );
+    }
+
+    #[test]
     fn held_system_transfer_preserves_layout_and_reclaims_on_refusal() {
         let (_backing, account) = stamped_vault(1);
         let (_source_backing, source) =
@@ -2491,10 +2519,15 @@ mod resolver_tests {
         let views = [source, account];
         let mut held = StateMut::<VaultV1>::try_new(&views[1], &PROGRAM_A).unwrap();
 
-        // The destination has data authority but not lamport authority.
-        // A specialized transfer must not bypass the existing CPI gate.
+        // A held destination still needs lamport authority. In the guarded
+        // profile grant both data ranges so only its balance is restricted.
+        const DATA: &[WriteRange] = &[WriteRange::whole_account(0), WriteRange::whole_account(1)];
         static POLICY: WritePolicy = WritePolicy::with_lamports(
-            &[WriteRange::whole_account(0), WriteRange::whole_account(1)],
+            if crate::write_policy::RAW_SURFACES_GUARDED {
+                DATA
+            } else {
+                &[]
+            },
             &[0],
         );
         {

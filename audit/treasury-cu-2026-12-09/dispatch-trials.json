@@ -1,0 +1,206 @@
+{
+  "compiler": "platform-tools v1.57, sBPF v3, fat LTO, opt-level 3, one codegen unit, overflow checks off",
+  "verifierArgs": [
+    "--program-id",
+    "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+    "--case",
+    "treasury",
+    "--initialize-takes-bump",
+    "--ix",
+    "init_treasury=00",
+    "--ix",
+    "set_guardian=01",
+    "--ix",
+    "set_paused=02",
+    "--ix",
+    "deposit=03",
+    "--ix",
+    "add_member=04",
+    "--ix",
+    "update_member=05",
+    "--ix",
+    "remove_member=06",
+    "--ix",
+    "create_proposal=07",
+    "--ix",
+    "approve_proposal=08",
+    "--ix",
+    "execute_proposal=09"
+  ],
+  "instructionOrder": [
+    "init_treasury",
+    "set_guardian",
+    "set_paused",
+    "deposit",
+    "add_member",
+    "update_member",
+    "create_proposal",
+    "approve_proposal",
+    "execute_proposal",
+    "remove_member"
+  ],
+  "trials": [
+    {
+      "change": "Current source, cold-path experiment control",
+      "sha256": "2b1dee760d47c2f93f9965032fbde740304a2c8884ead7726f44e12e236662b9",
+      "bytes": 21232,
+      "guardianFlowCU": [
+        1401,
+        76,
+        66,
+        1229,
+        1470,
+        132,
+        1566,
+        186,
+        224,
+        198
+      ],
+      "adminPauseCU": 63
+    },
+    {
+      "change": "Move the writable/borrow failure diagnosis to a cold function",
+      "sha256": "fbaa668a1813cd7c990710f667d34ececaf3fdd68f508e5c16bae98b4493789d",
+      "bytes": 20920,
+      "guardianFlowCU": [
+        1401,
+        76,
+        66,
+        1229,
+        1470,
+        132,
+        1565,
+        185,
+        225,
+        196
+      ],
+      "adminPauseCU": 63
+    },
+    {
+      "change": "Move the signer/writable failure diagnosis to a cold function",
+      "sha256": "554721ea14567d5fc14da9c9b7a825f726d5d39cdef477b46fd9ef2e3eb972b9",
+      "bytes": 22120,
+      "guardianFlowCU": [
+        1404,
+        79,
+        67,
+        1228,
+        1469,
+        138,
+        1569,
+        193,
+        226,
+        195
+      ],
+      "adminPauseCU": 64
+    },
+    {
+      "change": "Move both failure diagnoses to cold functions",
+      "sha256": "cabd17081ba87ca17fff967f4ac12bc26f51fb025b3048739b23c03f7bcdb56f",
+      "bytes": 22152,
+      "guardianFlowCU": [
+        1404,
+        79,
+        67,
+        1228,
+        1470,
+        141,
+        1568,
+        193,
+        226,
+        195
+      ],
+      "adminPauseCU": 64
+    },
+    {
+      "change": "Current source, dispatcher experiment control",
+      "sha256": "2b1dee760d47c2f93f9965032fbde740304a2c8884ead7726f44e12e236662b9",
+      "bytes": 21232,
+      "guardianFlowCU": [
+        1401,
+        76,
+        66,
+        1229,
+        1470,
+        132,
+        1566,
+        186,
+        224,
+        198
+      ],
+      "adminPauseCU": 63
+    },
+    {
+      "change": "Inline the deposit dispatch body into the entrypoint",
+      "sha256": "6cfb931713d1b2db678ccc977a3400dc5151218d1c005865a187bcd39118ac71",
+      "bytes": 21176,
+      "guardianFlowCU": [
+        1402,
+        77,
+        67,
+        1230,
+        1469,
+        131,
+        1565,
+        187,
+        225,
+        199
+      ],
+      "adminPauseCU": 64
+    },
+    {
+      "change": "Inline deposit and clamp the pause input with a conditional",
+      "sha256": "ee511a89c3b424c718b09a42854830aa42bb4e597cf8a5337b71451cedd563af",
+      "bytes": 21192,
+      "guardianFlowCU": [
+        1402,
+        77,
+        68,
+        1230,
+        1469,
+        131,
+        1565,
+        187,
+        225,
+        199
+      ],
+      "adminPauseCU": 65
+    },
+    {
+      "change": "Give pause its own dispatch frame",
+      "sha256": "d1f9e028c3fac00c46510349162871fb13f51f96446d64551a47210f09c92efd",
+      "bytes": 21288,
+      "guardianFlowCU": [
+        1401,
+        76,
+        73,
+        1229,
+        1470,
+        132,
+        1565,
+        186,
+        224,
+        198
+      ],
+      "adminPauseCU": 70
+    },
+    {
+      "change": "Inline deposit and lower errors directly in exact dispatch helpers",
+      "sha256": "71a824bfa39451db0ef5a1f4df3c41d2121fabee90cb6e448e712ccf8ae0e122",
+      "bytes": 22312,
+      "guardianFlowCU": [
+        1400,
+        78,
+        69,
+        1233,
+        1505,
+        133,
+        1619,
+        241,
+        235,
+        209
+      ],
+      "adminPauseCU": 66
+    }
+  ]
+}

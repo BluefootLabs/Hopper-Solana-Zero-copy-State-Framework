@@ -1,0 +1,736 @@
+{
+  "validator": "solana-test-validator 4.4.2 (src:1def29ed; feat:9fd5a0b5, client:Agave)",
+  "program": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD",
+  "upgrade": {
+    "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD",
+    "signature": "4ywPTvG7ASXwZVGzo538z9GTqmEFKQce5RLCcJHfks5v5YqqY3i6JcfrsZu4UPBsfgSwxDKZggvm6XMe5xCxHK53",
+    "slot": 39
+  },
+  "referenceSha256": "d624e555841b331559651695f621db5771ee2360aa839a026951ff6c2ae0eafb",
+  "replacementSha256": "665ab30469f9b599597f60d994c1826e9b33b01d21381f0e227cfc0916f622a5",
+  "stateSha256": "a1fcf7476be132e43074ea383cbe2b25bd411ac5f2286b879cf5bd19078c7de5",
+  "tare": {
+    "signature": "3ij7WC6S6m63QhFz4Z7TTJ75jjRVBXKaW423FuGYBNbFiD1Gv4XNTAknjXvacuNozVKsQ3KxLvAvJpDfrLks4Rc3",
+    "slot": 4,
+    "cu": 1224,
+    "returned": null
+  },
+  "before": {
+    "signature": "3QBszfHgCTHFuFpBC37KrTMcEPR3g38VRujZK3Joah4Ym1Sj3zvfMu8QDSMphGbXsPmMQVMRCP3rhDYAJiuc8rCT",
+    "slot": 5,
+    "cu": 1159,
+    "returned": {
+      "data": [
+        "wT9LM8O0Uh0=",
+        "base64"
+      ],
+      "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+    }
+  },
+  "after": {
+    "signature": "4pG5SebSYKAEW7Dt62fNTHcoA81YP9J3Q57MraoUMmaBVRwZUewkCp7FdBr8fSSbymnfBxwhxZ5ia1QMzYWzuw2n",
+    "slot": 41,
+    "cu": 710,
+    "returned": {
+      "data": [
+        "wT9LM8O0Uh0=",
+        "base64"
+      ],
+      "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+    }
+  },
+  "repeatBefore": {
+    "signature": "4xfy86BWaiDwxPT5QGU8noA33wbLPAcJJkzzPGSheYgEQ6Ddw7GwWc8AT183aPn57BGszDMsLT4BB4i3ScJsyye4",
+    "slot": 28,
+    "cu": 1911,
+    "returned": null,
+    "error": {
+      "InstructionError": [
+        0,
+        {
+          "Custom": 2013
+        }
+      ]
+    },
+    "logs": [
+      "Program BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD invoke [1]",
+      "Program log: Instruction: Tare",
+      "Program log: AnchorError caused by account: scale. Error Code: ConstraintZero. Error Number: 2013. Error Message: Expected zero account discriminant.",
+      "Program BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD consumed 1911 of 200000 compute units",
+      "Program BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD failed: custom program error: 0x7dd"
+    ]
+  },
+  "repeatAfter": {
+    "signature": "3geMyEah3jo3QyAp6zmAHsGULwWCARec62yZ6LQqsmpQKxqUJLsz1WDCp2AESVzHTZ4kp6uzRknfdnqq6GywwjvJ",
+    "slot": 64,
+    "cu": 209,
+    "returned": null,
+    "error": {
+      "InstructionError": [
+        0,
+        {
+          "Custom": 2013
+        }
+      ]
+    },
+    "logs": [
+      "Program BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD invoke [1]",
+      "Program log: AnchorError caused by account: scale. Error Code: ConstraintZero. Error Number: 2013. Error Message: Expected zero account discriminant.",
+      "Program BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD consumed 209 of 200000 compute units",
+      "Program BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD failed: custom program error: 0x7dd"
+    ]
+  },
+  "adjustBefore": {
+    "signature": "36N6mjbTqfUfn22gt153r2GTubTEjYdaTeXLhMzf2wQDWPdcjQPuzxaiNoZv5xa9fAjZfhhcDYZy6kggfwd95c5N",
+    "slot": 6,
+    "cu": 1005,
+    "returned": {
+      "data": [
+        "AyBBIttwQPs=",
+        "base64"
+      ],
+      "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+    }
+  },
+  "adjustAfter": {
+    "signature": "4ibdtWTjZjxkubvrGsxmjf57GFKBcCmxENyCTUHwPLbgvMWKcEtsPuxRKRmSRpp1FM1YdNhTuoGkZEv1t4kL7HxL",
+    "slot": 42,
+    "cu": 549,
+    "returned": {
+      "data": [
+        "AyBBIttwQPs=",
+        "base64"
+      ],
+      "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+    }
+  },
+  "reads": [
+    {
+      "instruction": "inspect",
+      "data": "c0888ea44506f37700000000616161616161616161616161616161616161616161616161616161616161616100",
+      "before": {
+        "signature": "3d12wDfqfogxUFYkZZa2duQcrtBQR8AvsPENEcHmcm9TNia4Cw8QqH4sdbvohgvwhEUM4FwHC6vExEp8wLhur3n",
+        "slot": 7,
+        "cu": 896,
+        "returned": {
+          "data": [
+            "PKCZRy7T2jg=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "4MCXEREd2i5VseZAjZXeVWShF6DBqvPHvQjqdELcWztLbB2pCeYvCsCJ2Np6KErJCWxtGqyT8y4i7AVMKZm6k9iU",
+        "slot": 43,
+        "cu": 436,
+        "returned": {
+          "data": [
+            "PKCZRy7T2jg=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "inspect",
+      "data": "c0888ea44506f37703000000ffffffffffffffff01feffffffffffffff00fdffffffffffffff01616161616161616161616161616161616161616161616161616161616161616101",
+      "before": {
+        "signature": "iK6LBDZKVfseJ4TvZ2VBiuN5qNSSot3YmwyB9hN7srvFL3X6hfGcfdEfJDmCyG82WscyQ3xwezrWjb5sZAw88TD",
+        "slot": 8,
+        "cu": 1256,
+        "returned": {
+          "data": [
+            "AADs7ZBNOdg=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "54AzGNfQzoQA5U794FQuRJXCv83pJrWH27X9SQByVKc7evwoYfCBR4wnRcQpfYQP3fzHcJWG5pdgEtcQujRqY8HF",
+        "slot": 44,
+        "cu": 707,
+        "returned": {
+          "data": [
+            "AADs7ZBNOdg=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "inspect",
+      "data": "c0888ea44506f37710000000ffffffffffffffff01feffffffffffffff00fdffffffffffffff01fcffffffffffffff00fbffffffffffffff01faffffffffffffff00f9ffffffffffffff01f8ffffffffffffff00f7ffffffffffffff01f6ffffffffffffff00f5ffffffffffffff01f4ffffffffffffff00f3ffffffffffffff01f2ffffffffffffff00f1ffffffffffffff01f0ffffffffffffff00616161616161616161616161616161616161616161616161616161616161616101",
+      "before": {
+        "signature": "28MKFpqSVaiaMxSSsJdrcUDbECLDPNMctZ8L1FaHSQUzcWZ7WfxGSMzKckQ7pyWhksa2drXTM8hkrgz5ayDGrPQZ",
+        "slot": 9,
+        "cu": 2647,
+        "returned": {
+          "data": [
+            "TaCzZKQCliE=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "2NpZEf1stq1rirrNdmdZDjgiWF3apBbAht49dKZWCGcwob9TQjTYqKfXoD8YmiiKTi5MchdPpLmnTz39ZfDwXpwZ",
+        "slot": 45,
+        "cu": 1865,
+        "returned": {
+          "data": [
+            "TaCzZKQCliE=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "admit",
+      "data": "c0a9048af85ab82f070000004dc3a16c616761ff2a01000000ffffffffffffffff",
+      "before": {
+        "signature": "3DnXRrjGJi7gx4RmUVHeayp5mhsXdk3294LG5NGSJE9ATtH4ocyK9qPeA7TyeXzkSt27w16W8jy5HjLRaicFkTYf",
+        "slot": 10,
+        "cu": 1065,
+        "returned": {
+          "data": [
+            "DuZvCDTqrRU=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "5K4ihfBBm4jw2aTrXtSzFt3rWZ6CFenn4JhKsH11Lyr8NEbSvKvv8EvESRX6vDVPDTdmx18G9XSaq8fBqWGkGQYc",
+        "slot": 46,
+        "cu": 448,
+        "returned": {
+          "data": [
+            "DuZvCDTqrRU=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "admit",
+      "data": "c0a9048af85ab82f070000004dc3a16c616761ff2a0100000106ffffffffffffffff",
+      "before": {
+        "signature": "5esBrvAd2uFmmmMP23qahwJZqCChViyC53hEbf28ccs8uHQx43xJ4ioWVmNU1hcZUuEZZGNHdjKdsAnYMbp4tD6t",
+        "slot": 11,
+        "cu": 1092,
+        "returned": {
+          "data": [
+            "pMV+j/QBl1w=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "2t9NupPHUSn57UeeeXWcKo9Q1S4jYTb8kUHLnBNy7oFCUj9mJKHDCiscGRT72agbcM7f81PsQWWkFPkqgQB3xqza",
+        "slot": 47,
+        "cu": 477,
+        "returned": {
+          "data": [
+            "pMV+j/QBl1w=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "admit",
+      "data": "c0a9048af85ab82f070000004dc3a16c616761ff2a0100000201020700000054c58d6b79c58dffffffffffffffff",
+      "before": {
+        "signature": "4Kxe9LsayXpd7mG8HVsNfXxuAReJggSHU7iAh3FBWWmhscWyk6b3niy5sEPNWTDRyUESQhgvy2a4HvbJqh5Pg5a4",
+        "slot": 12,
+        "cu": 1401,
+        "returned": {
+          "data": [
+            "3jqfWr30rDU=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "L7myLoM9sfT54wUw16kpuiAeKHTZkzEqb1zWHcnGUyXLZp5m2WZ9hZEuf3UWoNTZtAfj69B7h3nwTLtiShxUkob",
+        "slot": 48,
+        "cu": 703,
+        "returned": {
+          "data": [
+            "3jqfWr30rDU=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "admit",
+      "data": "c0a9048af85ab82f070000004dc3a16c616761ff2a010001000000000000000000ffffffffffffffff",
+      "before": {
+        "signature": "2Y5F5F5cx5Q2oyUWJ1vzqGP65XXogvSLq2AsNfWrDog6RAhSfQthvkmtHT6Z3C3TKiCzUSqgkgcxf2sUEHDed2m3",
+        "slot": 13,
+        "cu": 1133,
+        "returned": {
+          "data": [
+            "jj7mc5QeKF0=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "56yt2vELjUzbG3ZS1uLAdx1wDqY16gpAmv7ba4iA61uLBaKupypkh7JFPfHCFi9hd9SYajVmpu8Cw9hjYzBV4E5T",
+        "slot": 49,
+        "cu": 514,
+        "returned": {
+          "data": [
+            "jj7mc5QeKF0=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "admit",
+      "data": "c0a9048af85ab82f070000004dc3a16c616761ff2a01000100000000000000000106ffffffffffffffff",
+      "before": {
+        "signature": "4CB3qpe2RYUSw7vBVbyXcGenC9EoQQcGQaiFQpSrt3jEsqYqf1zipL8KNQCaU48J7VJhy9NWpy4cEKovgwApq8P1",
+        "slot": 14,
+        "cu": 1160,
+        "returned": {
+          "data": [
+            "JB7VZNn0ppg=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "4RTLpjXLerXuMQPhVX8qNpZCNtnbNYLCibZxT6HJc7YsSFH2NKidGFVbVJQ73Ex2U84dB5XZZmhiaUJ2hpqRrtus",
+        "slot": 50,
+        "cu": 543,
+        "returned": {
+          "data": [
+            "JB7VZNn0ppg=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "admit",
+      "data": "c0a9048af85ab82f070000004dc3a16c616761ff2a01000100000000000000000201020700000054c58d6b79c58dffffffffffffffff",
+      "before": {
+        "signature": "2HZEipEUysHGiUhiNeqNyBFqCyhpop84gaHCua21JAdSnhdn9hVEW1fWmZL6KnvTDMxqx4cPtzDeTiy8dBPcufPi",
+        "slot": 15,
+        "cu": 1469,
+        "returned": {
+          "data": [
+            "XuLYqBHgYm0=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "36J2Ve9m8oHHXAvcVDb3AdirfMiYKPwDPzDkTA9x5LFVn3jFyq4RSBUTkHvj3T1hp7q8X2uKAeRU2ASydaYkAKWu",
+        "slot": 51,
+        "cu": 769,
+        "returned": {
+          "data": [
+            "XuLYqBHgYm0=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "weigh",
+      "data": "e760f06b0113fd4d000000000000000000",
+      "before": {
+        "signature": "43FRS1cnbsoL4zM7G27tDqmLtbsWSwB2oUrE9F2kRpAFCBh1iDZZyp1vQy4nvKwPzwSKN7EhUuv1makYhJEMcSo6",
+        "slot": 16,
+        "cu": 700,
+        "returned": {
+          "data": [
+            "hoj+qN92MoQ=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "rAQ2AnxNV6NUYUG1RmAymnWFWadN4hxrvYazXYEC7jL9CfcT4bH4azfXPkjfugcGbXmnA5j5i6dvw2vwWQDeC6j",
+        "slot": 52,
+        "cu": 262,
+        "returned": {
+          "data": [
+            "hoj+qN92MoQ=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "weigh",
+      "data": "e760f06b0113fd4d0100000041030000000000000001efcdabffffffff0100000000",
+      "before": {
+        "signature": "3BtSDPrYMUVcKzmn4D7e4zTXpPLrJaDwZbdhmAQjzLgD4Cqs5QB4wHUvnw8D5b4Ct7degP9YdBX189iAcdT6hZAh",
+        "slot": 17,
+        "cu": 1054,
+        "returned": {
+          "data": [
+            "hcClax9CQEE=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "65gJLoZbE4WyteND2Lzou8ZFTSK7g5ZrygM1meWwiEbo1QUUSuyTx5piuG8YeJ7uhryEibhrrgqqqSWacdY4MNXU",
+        "slot": 53,
+        "cu": 438,
+        "returned": {
+          "data": [
+            "hcClax9CQEE=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "weigh",
+      "data": "e760f06b0113fd4d070000004dc3a16c616761100000000102000001020000010200000102000001020000010200000102000001020000010200000102000001020000010200000102000001020000010200000102000001ffffffff",
+      "before": {
+        "signature": "LyW4zCL5zpB3guKXuVA9pUczj9bkPRVxBCQWZFsjBnqvuBQiWjTJ1iE76sKhREg24dDeWub6BrJnZ1dSBkgqRg4",
+        "slot": 18,
+        "cu": 1899,
+        "returned": {
+          "data": [
+            "KcBx4qtbvmc=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "4L6fEE4Tnc7B4qanK1fz4RyRWnLM81taN39tDnpAQZUiovaU5mdwtzHncDUkCnKHeZUG5frUVXnvkMnj3MNue9SN",
+        "slot": 54,
+        "cu": 1021,
+        "returned": {
+          "data": [
+            "KcBx4qtbvmc=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "declare",
+      "data": "ff7568f5939ea08303000000fa00ff000000",
+      "before": {
+        "signature": "2BncQcjbCA4NJcxsky8NTzYPsHAoRY6dH2CdjvjbhSh4ft2cyWr2KxJ3ibZrFriBbZ5DHGwcLD2PwfYfUsfiDx5t",
+        "slot": 19,
+        "cu": 784,
+        "returned": {
+          "data": [
+            "FkNLo4aYNfo=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "3nk1uLjP3Yj1sbNyKb8xXTu5Frzc5FEqmARYTgeHcjHwreUdo6JESQVaWHQmDJVHNZWijbkAVFFSghRe7j87pYzf",
+        "slot": 55,
+        "cu": 204,
+        "returned": {
+          "data": [
+            "FkNLo4aYNfo=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "declare",
+      "data": "ff7568f5939ea08303000000fa00ff0152525252525252525252525252525252525252525252525252525252525252520000",
+      "before": {
+        "signature": "4S1P4DAPZkUdBc18xFKMdHMqQASuacYAqwHCZzU7rWTs3U7xdes6Yhg7V5tRCwuusqU6563K29WNFiQLWmNK1thC",
+        "slot": 20,
+        "cu": 1017,
+        "returned": {
+          "data": [
+            "yJTvbs3fX94=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "2jG5n5Q7Zwt2raGZADFY1soEqcHHYuVM5ZdQ5CGtRyiTqK6MEkNtnxGAwKdcYhuaP4GYR2PTfz2hr4H8C9TJdWC6",
+        "slot": 56,
+        "cu": 407,
+        "returned": {
+          "data": [
+            "yJTvbs3fX94=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "declare",
+      "data": "ff7568f5939ea08303000000fa00ff000102000000c38500",
+      "before": {
+        "signature": "4exoiBQ3ieqeuobbqTsbZodxMFg9WQk5bp7wu5y15E5ek2kMfJe3sL87GAC4b8dTMpiUNtBVKD2kvQ2cog6FYZgX",
+        "slot": 21,
+        "cu": 1009,
+        "returned": {
+          "data": [
+            "lpGdJJ2OyYs=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "2iFvd9Ez8cKXR19XxV75xGb7PwQwQMN5CFDe2tTi2KraTDoDukJR12RKJXmZXgdyke8RBrVGAguucJHHNGf9P1PR",
+        "slot": 57,
+        "cu": 300,
+        "returned": {
+          "data": [
+            "lpGdJJ2OyYs=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "declare",
+      "data": "ff7568f5939ea08303000000fa00ff0152525252525252525252525252525252525252525252525252525252525252520102000000c38500",
+      "before": {
+        "signature": "2afxpD69pVxrCESywJMQHUPn2uQDPUV53hERqet59Mp3HQCbzsuiEhDtrtLsq33mujq4RZEKewBxXYuLRefMaX7F",
+        "slot": 22,
+        "cu": 1242,
+        "returned": {
+          "data": [
+            "hNRsSXN4q1U=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "5iFKe5gRUPt8PAjrNDrJktpHHVCNDCRBGAmkyrRsbRUrp6edho9ENrDAMdqwsiysq41r6bdKL8Lr4EqnouraibYf",
+        "slot": 58,
+        "cu": 503,
+        "returned": {
+          "data": [
+            "hNRsSXN4q1U=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "declare",
+      "data": "ff7568f5939ea08303000000fa00ff0000010300000000000102ffff",
+      "before": {
+        "signature": "5EqAV7w2793QLnUXddZ7GpRs3qqDJoFRC96HnJKVsxCkfEdjQqnF41R1s4Ns3qdKotC5MqVxKSSnyCNViXFAHoHa",
+        "slot": 23,
+        "cu": 1043,
+        "returned": {
+          "data": [
+            "oKWCaa8hTlE=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "2bfhjhuN6QpsnPAh1q6Nh88caHAjD44vm2nTVz3JfPtK87yp9J6RwyodiKEn1fKFdGmERMTvHdd2jPzxvtm9SXWR",
+        "slot": 59,
+        "cu": 348,
+        "returned": {
+          "data": [
+            "oKWCaa8hTlE=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "declare",
+      "data": "ff7568f5939ea08303000000fa00ff01525252525252525252525252525252525252525252525252525252525252525200010300000000000102ffff",
+      "before": {
+        "signature": "3nLmWx6BgrEjNnCQxqyGT7WvxzaGVQnWrTbpMvsVNtck43twmUeUCoiTh9WTJrf7UrEijzgcpxKpvzS5BeP2QqCg",
+        "slot": 24,
+        "cu": 1276,
+        "returned": {
+          "data": [
+            "sqIxag80FAk=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "HRDbtKwds2maSjGGzkDWCnv1GgHRB3aH3akLoSVcqzBpCQwFhhr7wXLJ5iRmR1drJTyrr2YLKV3kJM8yY1JL8FV",
+        "slot": 60,
+        "cu": 551,
+        "returned": {
+          "data": [
+            "sqIxag80FAk=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "declare",
+      "data": "ff7568f5939ea08303000000fa00ff000102000000c385010300000000000102ffff",
+      "before": {
+        "signature": "55Cc9w5B4Co9NJKQ3gAVq9gzgQQfi7K3aJR8E2Qu3GM8wRBqBuMt5CqwD9BLWSt5RRCyKnvzWtJfjKh3wQ164mrq",
+        "slot": 25,
+        "cu": 1268,
+        "returned": {
+          "data": [
+            "ICxkHrVSEaE=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "4GL7NQxprWCaqDWyoBzCb7Q6FfdBqm1UvEMnvNsi8yK12HYoLToJ6Kv8F7Q4dwoDXnWCKmQxctcBhLtd3KRK5i9x",
+        "slot": 61,
+        "cu": 444,
+        "returned": {
+          "data": [
+            "ICxkHrVSEaE=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "declare",
+      "data": "ff7568f5939ea08303000000fa00ff0152525252525252525252525252525252525252525252525252525252525252520102000000c385010300000000000102ffff",
+      "before": {
+        "signature": "4uQoaGgdhwLJQJY131zsypT198b2fYSK3FS62yrUiyEWp2AFiLhEDQeoGG85E1giM6fBn3xb2s3izUVqjqh8je4n",
+        "slot": 26,
+        "cu": 1501,
+        "returned": {
+          "data": [
+            "rsHRAsMATvA=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "dd92iorP7aTFRvgkg9rmb4FZZSBecwNRn5gsBo7a3Hy4FYF51iSH7zszNhJ1Ki2bf7jw8cPHE1sF2UhkLhazx5t",
+        "slot": 62,
+        "cu": 647,
+        "returned": {
+          "data": [
+            "rsHRAsMATvA=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    },
+    {
+      "instruction": "declare",
+      "data": "ff7568f5939ea0830000000001525252525252525252525252525252525252525252525252525252525252525201000000000100000000",
+      "before": {
+        "signature": "3CdzKXm46dLLsGmahg49jdeHex9SoihepHfnYjsi1WJzpcvARzkWzctvL4ESFuVewnMf3ahz5uz5XVDsUTAtjcD1",
+        "slot": 27,
+        "cu": 1026,
+        "returned": {
+          "data": [
+            "PsB6f3dflE8=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      },
+      "after": {
+        "signature": "3gyR9c84CZ84TvZ5e3JZ1YK8nehL3G1884aEVwJc3X9P8yGRs7GiHjjbhWh5CPGgd7fZwRFeKrHJCa33hE2srCuK",
+        "slot": 63,
+        "cu": 506,
+        "returned": {
+          "data": [
+            "PsB6f3dflE8=",
+            "base64"
+          ],
+          "programId": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        }
+      }
+    }
+  ],
+  "unknownBefore": {
+    "signature": "2X5LsvbUwH5EWR2BUJ6xBnuHc6Mo7bLR3TBkcpxzksnvWezEXVNn8ARNQnKC3vHbRYDkATwGdSnxdD7csSYRMr9D",
+    "slot": 29,
+    "cu": 1386,
+    "returned": null,
+    "error": {
+      "InstructionError": [
+        0,
+        {
+          "Custom": 101
+        }
+      ]
+    },
+    "logs": [
+      "Program BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD invoke [1]",
+      "Program log: AnchorError occurred. Error Code: InstructionFallbackNotFound. Error Number: 101. Error Message: Fallback functions are not supported.",
+      "Program BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD consumed 1386 of 200000 compute units",
+      "Program BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD failed: custom program error: 0x65"
+    ]
+  },
+  "unknownAfter": {
+    "signature": "5YRFvjtCg9MoNKdMnV8whjgB1Cz26s2X8tHp6WP4zYrUQCmBfNVFhR4oHe2prfU79nU3fJ8FMB48UxJJphaowVfF",
+    "slot": 65,
+    "cu": 23,
+    "returned": null,
+    "error": {
+      "InstructionError": [
+        0,
+        {
+          "Custom": 101
+        }
+      ]
+    },
+    "logs": [
+      "Program BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD invoke [1]",
+      "Program BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD consumed 23 of 200000 compute units",
+      "Program BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD failed: custom program error: 0x65"
+    ]
+  }
+}
