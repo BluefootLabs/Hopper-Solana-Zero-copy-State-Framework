@@ -969,16 +969,21 @@ fn both_writers_produce_accounts_that_both_programs_can_read() {
         let write = |h: &Harness| {
             let result = h.bridge(writer, &input, key, &blank);
             assert_eq!(result.raw_result, Ok(()), "{writer}");
-            result
+            let account = result
                 .resulting_accounts
                 .into_iter()
                 .find(|(address, _)| *address == key)
                 .unwrap()
-                .1
+                .1;
+            (account, result.compute_units_consumed)
         };
-        let original = write(&anchor);
-        let replacement = write(&hopper);
+        let (original, anchor_units) = write(&anchor);
+        let (replacement, hopper_units) = write(&hopper);
         assert_eq!(original, replacement, "{writer}");
+        println!(
+            "{writer} of {} bytes: Anchor {anchor_units} CU, Hopper {hopper_units} CU",
+            input.len()
+        );
         assert_eq!(original.data[last], 0xc1);
         for vm in [&anchor, &hopper] {
             assert_eq!(
@@ -986,12 +991,80 @@ fn both_writers_produce_accounts_that_both_programs_can_read() {
                 Err(InstructionError::Custom(2013))
             );
         }
+        // Every prefix of the arguments, and every byte of them set to a
+        // value Borsh never writes for a flag or a tag, gets the same answer
+        // from both programs: the same error, or the same account.
+        let outcome = |h: &Harness, bytes: &[u8]| {
+            let result = h.bridge(writer, bytes, key, &blank);
+            let written = result
+                .resulting_accounts
+                .into_iter()
+                .find(|(address, _)| *address == key)
+                .unwrap()
+                .1;
+            (result.raw_result, written)
+        };
+        let mut refused = 0;
+        let mut accepted = 0;
+        let mut aborted = 0;
+        let mut same = |bytes: &[u8], what: &str| {
+            let expected = outcome(&anchor, bytes);
+            let actual = outcome(&hopper, bytes);
+            if expected.0 == Err(InstructionError::ProgramFailedToComplete) {
+                // A count the original cannot hold: it allocates for it and
+                // runs out of memory. The port reads in place, so it gets
+                // as far as seeing the bytes are not there and refuses the
+                // arguments.
+                assert_eq!(
+                    actual,
+                    (Err(InstructionError::Custom(102)), blank.clone()),
+                    "{writer}: {what}"
+                );
+                aborted += 1;
+                return;
+            }
+            assert_eq!(actual, expected, "{writer}: {what}");
+            match expected.0 {
+                Ok(()) => accepted += 1,
+                Err(error) => {
+                    assert_eq!(error, InstructionError::Custom(102), "{writer}: {what}");
+                    assert_eq!(expected.1, blank, "{writer}: {what}");
+                    refused += 1;
+                }
+            }
+        };
+        for end in 0..input.len() {
+            same(&input[..end], &format!("the first {end} bytes"));
+        }
+        for at in 0..input.len() {
+            for value in [2, 0x80, 0xff] {
+                if input[at] == value {
+                    continue;
+                }
+                let mut changed = input.clone();
+                changed[at] = value;
+                same(&changed, &format!("byte {at} set to {value}"));
+            }
+        }
+        println!(
+            "{writer} of {} bytes, changed: {refused} refused alike, {accepted} accepted \
+             alike, {aborted} refused where the original ran out of memory",
+            input.len()
+        );
+        assert!(refused >= input.len());
+        assert!(accepted > 0);
         for reader in readers {
             let expected = anchor.bridge(reader, &[], key, &replacement);
             let actual = hopper.bridge(reader, &[], key, &original);
             assert_eq!(actual.raw_result, Ok(()), "{reader}");
             assert_eq!(expected.raw_result, Ok(()), "{reader}");
             assert_eq!(expected.return_data, actual.return_data, "{reader}");
+            println!(
+                "{reader} after {writer} of {} bytes: Anchor {} CU, Hopper {} CU",
+                input.len(),
+                expected.compute_units_consumed,
+                actual.compute_units_consumed
+            );
             let mut foreign = original.clone();
             foreign.owner = Pubkey::new_unique();
             for vm in [&anchor, &hopper] {

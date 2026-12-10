@@ -119,7 +119,7 @@ pub use address::Address;
 pub use audit::{AccountAudit, DuplicateAccount};
 pub use behavior::{BehaviorChecked, BehaviorWrite, HopperBehavior};
 pub use borrow::{Ref, RefMut};
-pub use borsh::BorshReader;
+pub use borsh::{BorshArray, BorshReader, BorshSeq, BorshSeqIter, BorshView};
 pub use bounded_slice::BoundedSlice;
 pub use bounded_str::{parse_str_exact, parse_str_prefix, BoundedStr, MAX_STR_ARG_LEN};
 pub use choice::{

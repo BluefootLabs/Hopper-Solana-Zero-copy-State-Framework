@@ -56,7 +56,26 @@
 //! An incoming handler can also borrow its arguments from the same IDL.
 //! Select each instruction whose arguments the port consumes. For example,
 //! `decode { inspect }` generates `inputs::Inspect::parse` for use with
-//! `#[instruction(parse_tail = amm::inputs::Inspect::parse)]`.
+//! `#[instruction(parse_tail = amm::inputs::Inspect::parse)]`. `decode { * }`
+//! selects every instruction.
+//!
+//! An argument that varies in length is borrowed too. A struct that holds a
+//! string, or an enum whose variants carry values, gets a view in `views`
+//! with the same fields and variants, and a vector of them is a `BorshSeq`
+//! that is checked once and read in order:
+//!
+//! ```ignore
+//! hopper::declare_program!(amm, "idl/amm.json", decode { route });
+//!
+//! #[instruction(parse_tail = amm::inputs::Route::parse)]
+//! pub fn route(_ctx: Ctx<Read>, args: amm::inputs::Route<'_>) -> Result<u64, ProgramError> {
+//!     Ok(args.hops.iter().map(|hop| u64::from(hop.fee_bps)).sum())
+//! }
+//! ```
+//!
+//! A float is an `f32` or an `f64`, and a NaN is refused as Borsh refuses
+//! it. `tests/declare_program_views.rs` holds the decoders to the Borsh
+//! crate one changed byte at a time.
 //!
 //! Every instruction gets a typed call, and the call writes what Borsh
 //! writes. A `string` is a `&str`, `bytes` and a `vec` are slices, an
@@ -112,7 +131,7 @@ struct Input {
     /// The address the importing crate says the program is deployed at.
     id: Option<LitStr>,
     facts: Vec<facts::Binding>,
-    decode: Vec<Ident>,
+    decode: accounts::inputs::Selection,
 }
 
 impl syn::parse::Parse for Input {
@@ -122,7 +141,7 @@ impl syn::parse::Parse for Input {
         let manifest_path: LitStr = input.parse()?;
         let mut id: Option<LitStr> = None;
         let mut facts = Vec::new();
-        let mut decode = Vec::new();
+        let mut decode = accounts::inputs::Selection::Named(Vec::new());
         while !input.is_empty() {
             input.parse::<Token![,]>()?;
             if input.is_empty() {
@@ -141,10 +160,20 @@ impl syn::parse::Parse for Input {
                 }
                 let content;
                 syn::braced!(content in input);
-                decode = content
-                    .parse_terminated(Ident::parse, Token![,])?
-                    .into_iter()
-                    .collect();
+                decode = if content.peek(Token![*]) {
+                    content.parse::<Token![*]>()?;
+                    if !content.is_empty() {
+                        return Err(content.error("`*` selects every instruction and stands alone"));
+                    }
+                    accounts::inputs::Selection::All(keyword.span())
+                } else {
+                    accounts::inputs::Selection::Named(
+                        content
+                            .parse_terminated(Ident::parse, Token![,])?
+                            .into_iter()
+                            .collect(),
+                    )
+                };
                 if decode.is_empty() {
                     return Err(syn::Error::new(
                         keyword.span(),
@@ -170,7 +199,7 @@ impl syn::parse::Parse for Input {
             } else {
                 return Err(syn::Error::new(
                     keyword.span(),
-                    "expected `id = \"<address>\"`, `decode { instruction, ... }` or `facts { NAME: [Body, ...] }`",
+                    "expected `id = \"<address>\"`, `decode { instruction, ... }`, `decode { * }` or `facts { NAME: [Body, ...] }`",
                 ));
             }
         }

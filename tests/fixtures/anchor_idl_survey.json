@@ -1,0 +1,78 @@
+{
+  "address": "SurveyDesk111111111111111111111111111111111",
+  "metadata": {
+    "name": "survey_desk",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "A survey desk: a chart is drawn from readings, labels and marks."
+  },
+  "instructions": [
+    {
+      "name": "chart",
+      "docs": ["Every shape a reading can arrive in, floats included."],
+      "discriminator": [61, 204, 17, 93, 148, 5, 230, 72],
+      "accounts": [
+        { "name": "surveyor", "signer": true },
+        { "name": "sheet", "writable": true }
+      ],
+      "args": [
+        { "name": "scale", "type": "f64" },
+        { "name": "bias", "type": { "option": "f32" } },
+        { "name": "heights", "type": { "vec": "f32" } },
+        { "name": "corners", "type": { "array": ["f64", 2] } },
+        { "name": "serial", "type": "u256" },
+        { "name": "bands", "type": { "vec": { "vec": { "defined": { "name": "Band" } } } } },
+        { "name": "labels", "type": { "vec": { "array": ["string", 2] } } },
+        { "name": "grid", "type": { "vec": { "option": { "array": ["u32", 3] } } } },
+        { "name": "marks", "type": { "vec": { "defined": { "name": "Mark" } } } },
+        { "name": "note", "type": { "defined": { "name": "Note" } } }
+      ]
+    },
+    {
+      "name": "level",
+      "discriminator": [9, 141, 66, 212, 30, 187, 3, 119],
+      "accounts": [{ "name": "sheet", "writable": true }],
+      "args": [{ "name": "reading", "type": "f32" }]
+    }
+  ],
+  "types": [
+    {
+      "name": "Band",
+      "docs": ["How high a reading sits."],
+      "type": {
+        "kind": "enum",
+        "variants": [{ "name": "Low" }, { "name": "Mid" }, { "name": "High" }]
+      }
+    },
+    {
+      "name": "Mark",
+      "docs": ["One point on the chart."],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "at", "type": "f64" },
+          { "name": "band", "type": { "defined": { "name": "Band" } } },
+          { "name": "kept", "type": "bool" }
+        ]
+      }
+    },
+    {
+      "name": "Note",
+      "docs": ["What the surveyor wrote on the sheet."],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          { "name": "Plain" },
+          { "name": "Text", "fields": ["string"] },
+          {
+            "name": "Pinned",
+            "fields": [
+              { "name": "at", "type": "f64" },
+              { "name": "by", "type": "pubkey" }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

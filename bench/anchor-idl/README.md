@@ -14,9 +14,10 @@ program's address. Each fixture runs as a compiled SBF program.
   the dispatcher, the Borsh decoding and the account types are Anchor's
   own. It is a crate of its own with its own lockfile, outside the Hopper
   workspace.
-- `replacement` implements `tare`, `tally`, `adjust`, `inspect`, `admit`,
-  `weigh` and `declare` in Hopper. It imports the selectors, scale layout
-  and checked argument decoders for four instructions from the original IDL.
+- `replacement` implements all thirteen instructions in Hopper. It imports
+  the selectors, the scale layout and the checked argument decoders from
+  the original IDL, and reads the Borsh ledger through the view generated
+  for it. It has no parser written by hand.
 
 `caller/idl/weighbridge.json` is the IDL Anchor builds for the weighbridge.
 It was built with `anchor_lang_idl::build::IdlBuilder` from `anchor-lang-idl`
@@ -207,18 +208,59 @@ hopper port --idl bench/anchor-idl/caller/idl/weighbridge.json --crate bench/anc
 ```
 
 The generated crate imports the original IDL, keeps the account order and
-signer/writable flags, and names the original custom error numbers. Its
-handlers refuse every call until you implement the original program's rules,
-argument decoding, output and errors. The command leaves an existing output
-directory alone.
+signer/writable flags, and names the original custom error numbers. Each
+handler takes the original arguments, decoded and checked, and has the
+original return type. Docs in the IDL become doc comments. Each account
+carries a note of the address, seeds and relations the IDL records for it.
+The handlers refuse every call until you implement the original program's
+rules, account checks, output and errors. The command leaves an existing
+output directory alone. Run on this IDL it writes thirteen stubs that build
+for SBF as they are, 8,600 bytes.
 
 The December 9 upgrade below measured the first seven handlers. The current fixture requires all thirteen selectors at compile time.
-`declare_program!(bridge, "../caller/idl/weighbridge.json", decode { adjust, inspect, weigh, declare })`
+`declare_program!(bridge, "../caller/idl/weighbridge.json", decode { adjust, inspect, weigh, declare, calibrate, admit, record })`
 generates inputs that the handlers can borrow directly. In `weigh`, for example,
 the plate borrows the client's UTF-8 bytes and the loads borrow its little-endian
-integers, even when the first integer is unaligned. `admit` uses a custom decoder
-for its enum with payloads. The remaining handlers are `audit`, `calibrate`,
-`gauge`, `peek`, `record` and `total`.
+integers, even when the first integer is unaligned. `admit` takes its struct
+with a string and its enum with payloads as generated views. `record` takes a
+whole ledger the same way, and `peek`, `total` and `audit` read the stored
+ledger through that view. The dial and the scale are fixed layouts.
+
+### Generated views against parsers written by hand
+
+The port first read the ledger and `admit` with parsers written by hand.
+The generated views replaced them and lowered every row. The ELF grew from
+29,640 to 32,128 bytes, so this is a trade: 2,488 bytes for the compute
+below. Mollusk 0.15, sBPF v3, platform-tools v1.57, measured 2026-12-10.
+The ledger rows are for ledgers of 157, 293 and 532 argument bytes, the
+`admit` rows for a car, a truck and a convoy.
+
+| Instruction | Anchor 1.2.0 | Hopper, parsers by hand | Hopper, generated views |
+|---|---:|---:|---:|
+| `record` | 4,528 / 6,975 / 9,063 | 1,089 / 1,912 / 2,621 | 659 / 1,415 / 2,012 |
+| `peek` | 1,503 / 3,190 / 4,307 | 588 / 1,411 / 2,120 | 552 / 1,312 / 1,911 |
+| `total` | 1,409 / 3,096 / 4,213 | 649 / 1,472 / 2,181 | 451 / 1,211 / 1,810 |
+| `audit` | 2,593 / 5,221 / 7,907 | 1,857 / 4,001 / 6,678 | 1,626 / 3,668 / 6,204 |
+| `admit`, absent toll | 1,065 / 1,092 / 1,401 | 456 / 485 / 711 | 455 / 483 / 686 |
+| `admit`, zero toll | 1,133 / 1,160 / 1,469 | 522 / 551 / 777 | 521 / 549 / 752 |
+
+`peek` and `total` grow with the ledger here, unlike the caller's rows
+above, because the port keeps Anchor's behavior: the original deserializes
+the whole account before any handler runs, so a ledger with one bad byte
+past the field must be refused by the port too.
+
+The view is lent to a closure and not returned. A ledger view is thirty
+words, and returning it copied them: `peek` on the smallest ledger cost 671
+CU returned and 552 lent.
+
+The verifier also holds the generated decoder to Anchor's Borsh one byte
+at a time. For each `record` and `calibrate` call it cuts the arguments at
+every length and sets every byte to 2, 0x80 and 0xff, then runs both
+programs. Of 3,991 changed inputs, 1,566 are refused by both with error 102
+and the account untouched, and 2,227 are accepted by both with the same
+account written. In the other 198 the original allocates for a count the
+input cannot hold and runs out of memory. The port reads in place, sees the
+bytes are not there, and refuses with 102.
 
 The December 9 seven-handler Hopper ELF occupied **12,608 bytes**. The earlier five-handler
 ELF was 9,800 bytes. Every successful operation in the table that the earlier
@@ -278,6 +320,15 @@ parses both transaction logs as `ConstraintZero` (2013), with the same message
 and the same account name, `scale`. The original two-instruction build used
 731 CU for the read. [Original Rust client replay](../../audit/anchor-scale-upgrade-2026-12-09.json) · [Original TypeScript LTO replay](../../audit/anchor-scale-ts-lto-upgrade-2026-12-09.json) · [Three-instruction upgrade](../../audit/anchor-error-parity-upgrade-2026-12-09.json)
 
+The other six instructions have a client pair of their own. `ledger_client`
+records three ledgers, of 165, 267 and 622 bytes of call data, and reads
+each back through `peek`, `total` and `audit`. It calibrates two dials and
+reads each through `gauge`. Anchor's Rust and TypeScript clients print the
+same sixteen rows. From each row both programs write the same account or
+return the same eight bytes. Both refuse a second write with 2013 and answer
+a cut or changed selector with 101. With the 39 rows above, the original
+clients cover all thirteen instructions.
+
 To reproduce with the compiled reference from the next section, use an absolute
 output directory and run these additional commands at the workspace root.
 
@@ -285,7 +336,9 @@ output directory and run these additional commands at the workspace root.
 out=/tmp/anchor-idl
 cargo build-sbf --manifest-path bench/anchor-idl/replacement/Cargo.toml --tools-version v1.57 --lto --arch v3 --sbf-out-dir "$out" -- --locked
 cargo run --quiet --locked --manifest-path bench/anchor-idl/reference/Cargo.toml --example scale_client > "$out/scale-client.txt"
+cargo run --quiet --locked --manifest-path bench/anchor-idl/reference/Cargo.toml --example ledger_client > "$out/ledger-client.txt"
 HOPPER_SCALE_CLIENT="$out/scale-client.txt" \
+HOPPER_LEDGER_CLIENT="$out/ledger-client.txt" \
 HOPPER_ANCHOR_IDL_WEIGHBRIDGE_SBF="$out/weighbridge.so" \
 HOPPER_ANCHOR_IDL_REPLACEMENT_SBF="$out/hopper_anchor_idl_replacement.so" \
   cargo test --locked -p hopper-framework-verifier --test anchor_replacement_sbf -- --ignored --nocapture
@@ -299,6 +352,8 @@ npm install --prefix /tmp/hopper-anchor-client --ignore-scripts @anchor-lang/cor
 export NODE_PATH=/tmp/hopper-anchor-client/node_modules
 node bench/anchor-idl/reference/examples/scale_client.cjs > "$out/scale-ts.txt"
 diff -u "$out/scale-client.txt" "$out/scale-ts.txt"
+node bench/anchor-idl/reference/examples/ledger_client.cjs > "$out/ledger-ts.txt"
+diff -u "$out/ledger-client.txt" "$out/ledger-ts.txt"
 python3 bench/anchor-idl/replay_upgrade.py "$out/weighbridge.so" "$out/hopper_anchor_idl_replacement.so" "$out/scale-ts.txt" --check-unknown-discriminator > "$out/upgrade.json"
 ```
 

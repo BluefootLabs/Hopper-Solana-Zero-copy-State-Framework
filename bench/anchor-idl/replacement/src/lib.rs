@@ -22,7 +22,9 @@ hopper::declare_program!(
         inspect,
         weigh,
         declare,
-        calibrate
+        calibrate,
+        admit,
+        record
     }
 );
 
@@ -75,7 +77,6 @@ pub struct Dials<'info> {
 )]
 mod replacement {
     use super::*;
-    use hopper::hopper_runtime::BorshReader;
 
     // Anchor's JS client reconstructs the structured error from this log.
     // Keep it on the refusal path so a successful write emits nothing.
@@ -138,7 +139,7 @@ mod replacement {
     }
 
     fn record_input(data: &[u8]) -> Result<&[u8], ProgramError> {
-        Ok(ledger::parse::<false>(data)?.body)
+        ledger::with(data, |_, body| body)
     }
 
     fn account_body<'a>(bytes: &'a [u8], tag: &[u8; 8]) -> Result<&'a [u8], ProgramError> {
@@ -178,7 +179,7 @@ mod replacement {
         }
         if ledger {
             check_owner(account)?;
-            ledger::parse::<false>(body).map_err(|_| ProgramError::Custom(3003))?;
+            ledger::with(body, |_, _| ()).map_err(|_| ProgramError::Custom(3003))?;
         } else if !account.owned_by(&bridge::ID) {
             return Err(ProgramError::Custom(3007));
         }
@@ -234,29 +235,27 @@ mod replacement {
         )
     }
 
-    fn read_ledger<const AUDIT: bool>(
+    fn read_ledger(
         account: &AccountView<'_>,
-        read: impl FnOnce(ledger::Ledger<'_>) -> u64,
+        read: impl FnOnce(&ledger::Ledger<'_>) -> u64,
     ) -> Result<u64, ProgramError> {
         check_owner(account)?;
         let data = account.try_borrow()?;
         let body = account_body(&data, &bridge::accounts::Ledger::DISCRIMINATOR)?;
-        Ok(read(
-            ledger::parse::<AUDIT>(body).map_err(|_| ProgramError::Custom(3003))?,
-        ))
+        ledger::with(body, |ledger, _| read(ledger)).map_err(|_| ProgramError::Custom(3003))
     }
 
     #[instruction(bind_error = read_error)]
     pub fn peek(ctx: Ctx<Books>) -> Result<u64, ProgramError> {
-        read_ledger::<false>(ctx.accounts.ledger.as_account(), |l| l.peek)
+        read_ledger(ctx.accounts.ledger.as_account(), ledger::peek)
     }
     #[instruction(bind_error = read_error)]
     pub fn total(ctx: Ctx<Books>) -> Result<u64, ProgramError> {
-        read_ledger::<false>(ctx.accounts.ledger.as_account(), |l| fold::total(l.total))
+        read_ledger(ctx.accounts.ledger.as_account(), |l| fold::total(l.total))
     }
     #[instruction(bind_error = read_error)]
     pub fn audit(ctx: Ctx<Books>) -> Result<u64, ProgramError> {
-        read_ledger::<true>(ctx.accounts.ledger.as_account(), |l| l.audit)
+        read_ledger(ctx.accounts.ledger.as_account(), ledger::audit)
     }
 
     #[instruction(parse_tail = bridge::inputs::Calibrate::parse, decode_error = invalid_arguments, bind_error = calibrate_error)]
@@ -385,40 +384,14 @@ mod replacement {
         })
     }
 
-    pub struct Admission<'a> {
-        town: &'a str,
-        km: u32,
-        toll: Option<u64>,
-        class: fold::Class<'a>,
-        fee: u64,
-    }
-
-    fn read_admission(body: &[u8]) -> Result<Admission<'_>, ProgramError> {
-        let mut reader = BorshReader::new(body);
-        let town = reader.str()?;
-        let km = reader.u32()?;
-        let toll = reader.option()?.then(|| reader.u64()).transpose()?;
-        let class = match reader.u8()? {
-            0 => fold::Class::Car,
-            1 => fold::Class::Truck {
-                axles: reader.u8()?,
-            },
-            2 => fold::Class::Convoy(reader.u16()?, reader.str()?),
-            _ => return Err(ProgramError::InvalidInstructionData),
-        };
-        Ok(Admission {
-            town,
-            km,
-            toll,
-            class,
-            fee: reader.u64()?,
-        })
-    }
-
-    #[instruction(parse_tail = read_admission, decode_error = invalid_arguments, bind_error = read_error)]
-    pub fn admit(_ctx: Ctx<Read>, args: Admission<'_>) -> Result<u64, ProgramError> {
+    #[instruction(parse_tail = bridge::inputs::Admit::parse, decode_error = invalid_arguments, bind_error = read_error)]
+    pub fn admit(_ctx: Ctx<Read>, args: bridge::inputs::Admit<'_>) -> Result<u64, ProgramError> {
         Ok(fold::admit(
-            args.town, args.km, args.toll, args.class, args.fee,
+            args.stop.town,
+            args.stop.km,
+            args.stop.toll,
+            ledger::class(args.class),
+            args.fee,
         ))
     }
 

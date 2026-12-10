@@ -359,3 +359,124 @@ fn original_scale_client_crosses_the_upgrade_in_both_directions() {
     }
     assert!(lines.next().is_none());
 }
+
+#[test]
+#[ignore = "requires the Anchor client output and both compiled programs"]
+fn original_ledger_and_dial_clients_get_the_same_accounts_and_answers() {
+    let vectors = fs::read_to_string(input("HOPPER_LEDGER_CLIENT")).unwrap();
+    let mut rows = vectors.lines();
+    let id = client(vectors.lines().next().unwrap(), "record").program_id;
+    let anchor = vm("HOPPER_ANCHOR_IDL_WEIGHBRIDGE_SBF", &id);
+    let hopper = vm("HOPPER_ANCHOR_IDL_REPLACEMENT_SBF", &id);
+    let run = |svm: &Mollusk, ix: &Instruction, account: &Account| {
+        svm.process_instruction(ix, &[(ix.accounts[0].pubkey, account.clone())])
+    };
+    // A selector cut short, or with one bit changed, reaches no handler in
+    // either program. Each of the six is checked once.
+    let mut checked_selectors = std::collections::BTreeSet::new();
+    let mut selector = |ix: &Instruction, name: &'static str, account: &Account| {
+        if !checked_selectors.insert(name) {
+            return;
+        }
+        let cut = (0..8).map(|len| ix.data[..len].to_vec());
+        let flipped = (0..8).map(|offset| {
+            let mut data = ix.data.clone();
+            data[offset] ^= 1;
+            data
+        });
+        for data in cut.chain(flipped) {
+            let mut unknown = ix.clone();
+            unknown.data = data;
+            let key = ix.accounts[0].pubkey;
+            for svm in [&anchor, &hopper] {
+                let result = run(svm, &unknown, account);
+                assert_eq!(
+                    result.raw_result,
+                    Err(InstructionError::Custom(101)),
+                    "{name}"
+                );
+                assert!(result.return_data.is_empty(), "{name}");
+                assert_eq!(
+                    result.resulting_accounts,
+                    [(key, account.clone())],
+                    "{name}"
+                );
+            }
+        }
+    };
+    // Each writer, then the readers of what it wrote, in the order the
+    // client sent them.
+    let ledger = ("record", &["peek", "total", "audit"][..]);
+    let dial = ("calibrate", &["gauge"][..]);
+    for (writer, readers) in [ledger, ledger, ledger, dial, dial] {
+        let write = client(rows.next().unwrap(), writer);
+        assert_eq!(write.program_id, id);
+        let key = write.accounts[0].pubkey;
+        assert_eq!(write.accounts, [AccountMeta::new(key, false)]);
+        // Room for what is written and some to spare, with a mark at the
+        // end that neither program may touch.
+        let body = write.data.len() - 8;
+        let mut blank = Account::new(1_000_000_000, 8 + body.max(64) + 29, &id);
+        let last = blank.data.len() - 1;
+        blank.data[last] = 0xc1;
+        selector(&write, writer, &blank);
+        let old = run(&anchor, &write, &blank);
+        let new = run(&hopper, &write, &blank);
+        assert_eq!(old.raw_result, Ok(()), "{writer}");
+        assert_eq!(new.raw_result, Ok(()), "{writer}");
+        assert_eq!(new.resulting_accounts, old.resulting_accounts, "{writer}");
+        let stored = &old.resulting_accounts[0].1;
+        assert_eq!(stored.data[last], 0xc1);
+        if writer == "record" {
+            // A ledger is stored as the client wrote it.
+            assert_eq!(&stored.data[8..8 + body], &write.data[8..]);
+        }
+        println!(
+            "{writer} of {body} bytes: Anchor {} CU, Hopper {} CU",
+            old.compute_units_consumed, new.compute_units_consumed
+        );
+        // Neither writes over an account that is already written.
+        for svm in [&anchor, &hopper] {
+            let again = run(svm, &write, stored);
+            assert_eq!(
+                again.raw_result,
+                Err(InstructionError::Custom(2013)),
+                "{writer}"
+            );
+            assert_eq!(
+                again.resulting_accounts,
+                [(key, stored.clone())],
+                "{writer}"
+            );
+        }
+        for &reader in readers {
+            let read = client(rows.next().unwrap(), reader);
+            assert_eq!(read.program_id, id);
+            assert_eq!(read.accounts, [AccountMeta::new_readonly(key, false)]);
+            selector(&read, reader, stored);
+            let theirs = run(&anchor, &read, stored);
+            let ours = run(&hopper, &read, stored);
+            assert_eq!(theirs.raw_result, Ok(()), "{reader}");
+            assert_eq!(ours.raw_result, Ok(()), "{reader}");
+            assert_eq!(theirs.return_data.len(), 8, "{reader}");
+            assert_eq!(ours.return_data, theirs.return_data, "{reader}");
+            assert_eq!(
+                theirs.resulting_accounts,
+                [(key, stored.clone())],
+                "{reader}"
+            );
+            assert_eq!(
+                ours.resulting_accounts, theirs.resulting_accounts,
+                "{reader}"
+            );
+            // The account the port wrote reads the same in the original.
+            let crossed = run(&anchor, &read, &new.resulting_accounts[0].1);
+            assert_eq!(crossed.return_data, theirs.return_data, "{reader}");
+            println!(
+                "  {reader}: Anchor {} CU, Hopper {} CU",
+                theirs.compute_units_consumed, ours.compute_units_consumed
+            );
+        }
+    }
+    assert!(rows.next().is_none());
+}

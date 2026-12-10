@@ -2582,6 +2582,7 @@ dependencies = [
 name = "hopper-lang"
 version = "0.6.0"
 dependencies = [
+ "borsh",
  "hopper-anchor",
  "hopper-associated-token",
  "hopper-builtins",

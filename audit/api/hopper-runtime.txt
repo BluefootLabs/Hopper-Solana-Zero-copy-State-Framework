@@ -12,6 +12,7 @@ const hopper_runtime::AccountLayout::SCHEMA_EPOCH: u32 = 1
 const hopper_runtime::AccountLayout::TYPE_OFFSET: usize
 const hopper_runtime::AccountLayout::VERSION: u8
 const hopper_runtime::AccountLayout::WIRE_FINGERPRINT: u64
+const hopper_runtime::BorshView::MIN_LEN: usize
 const hopper_runtime::ChoiceArm::ADMITS_ANY: bool = false
 const hopper_runtime::ChoiceArm::SIGNS: bool = false
 const hopper_runtime::ChoiceArm::WRITES: bool
@@ -72,6 +73,7 @@ fn hopper_runtime::AccountChoice::admit(account: &'info hopper_runtime::AccountV
 fn hopper_runtime::AccountChoice::choose(account: &'info hopper_runtime::AccountView<'info>, program_id: &hopper_runtime::Address) -> core::result::Result<Self, hopper_runtime::ProgramError>;
 fn hopper_runtime::AccountGroup::bind_group(accounts: &'info [hopper_runtime::AccountView<'info>], program_id: &hopper_runtime::Address) -> core::result::Result<Self, hopper_runtime::ProgramError>;
 fn hopper_runtime::AccountLayout::required_len() -> usize { .. }
+fn hopper_runtime::BorshView::read(reader: &mut hopper_runtime::BorshReader<'a>) -> core::result::Result<Self, hopper_runtime::ProgramError>;
 fn hopper_runtime::ChoiceArm::admits(account: &'info hopper_runtime::AccountView<'info>, program_id: &hopper_runtime::Address) -> hopper_runtime::ProgramResult;
 fn hopper_runtime::ChoiceArm::bind(account: &'info hopper_runtime::AccountView<'info>, program_id: &hopper_runtime::Address, rules: impl core::ops::function::FnOnce(&Self) -> hopper_runtime::ProgramResult) -> core::result::Result<Self, hopper_runtime::ProgramError> { .. }
 fn hopper_runtime::ChoiceArm::bind_if_admitted(account: &'info hopper_runtime::AccountView<'info>, program_id: &hopper_runtime::Address, rules: impl core::ops::function::FnOnce(&Self) -> hopper_runtime::ProgramResult) -> core::result::Result<core::option::Option<Self>, hopper_runtime::ProgramError> { .. }
@@ -1089,20 +1091,28 @@ impl<'a, T, const N: usize> !core::marker::Sync for hopper_runtime::RemainingExt
 impl<'a, T, const N: usize> !core::marker::Sync for hopper_runtime::SegmentsMut<'a, T, N> [auto]
 impl<'a, T, const N: usize> !core::panic::unwind_safe::UnwindSafe for hopper_runtime::SegmentsMut<'a, T, N> [auto]
 impl<'a, T, const N: usize> core::fmt::Debug for hopper_runtime::SegmentsMut<'a, T, N>
+impl<'a, T, const N: usize> core::marker::Freeze for hopper_runtime::BorshArray<'a, T, N> [auto]
 impl<'a, T, const N: usize> core::marker::Freeze for hopper_runtime::BoundedSlice<'a, T, N> [auto]
 impl<'a, T, const N: usize> core::marker::Freeze for hopper_runtime::RemainingExternalAccounts<'a, T, N> where T: ?core::marker::Sized [auto]
 impl<'a, T, const N: usize> core::marker::Freeze for hopper_runtime::SegmentsMut<'a, T, N> [auto]
+impl<'a, T, const N: usize> core::marker::Send for hopper_runtime::BorshArray<'a, T, N> [auto]
 impl<'a, T, const N: usize> core::marker::Send for hopper_runtime::BoundedSlice<'a, T, N> where T: core::marker::Sync [auto]
+impl<'a, T, const N: usize> core::marker::Sync for hopper_runtime::BorshArray<'a, T, N> [auto]
 impl<'a, T, const N: usize> core::marker::Sync for hopper_runtime::BoundedSlice<'a, T, N> where T: core::marker::Sync [auto]
+impl<'a, T, const N: usize> core::marker::Unpin for hopper_runtime::BorshArray<'a, T, N> [auto]
 impl<'a, T, const N: usize> core::marker::Unpin for hopper_runtime::BoundedSlice<'a, T, N> [auto]
 impl<'a, T, const N: usize> core::marker::Unpin for hopper_runtime::RemainingExternalAccounts<'a, T, N> where T: core::marker::Unpin + ?core::marker::Sized [auto]
 impl<'a, T, const N: usize> core::marker::Unpin for hopper_runtime::SegmentsMut<'a, T, N> [auto]
+impl<'a, T, const N: usize> core::marker::UnsafeUnpin for hopper_runtime::BorshArray<'a, T, N> [auto]
 impl<'a, T, const N: usize> core::marker::UnsafeUnpin for hopper_runtime::BoundedSlice<'a, T, N> [auto]
 impl<'a, T, const N: usize> core::marker::UnsafeUnpin for hopper_runtime::RemainingExternalAccounts<'a, T, N> where T: ?core::marker::Sized [auto]
 impl<'a, T, const N: usize> core::marker::UnsafeUnpin for hopper_runtime::SegmentsMut<'a, T, N> [auto]
+impl<'a, T, const N: usize> core::ops::deref::Deref for hopper_runtime::BorshArray<'a, T, N>
+impl<'a, T, const N: usize> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::BorshArray<'a, T, N> [auto]
 impl<'a, T, const N: usize> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::BoundedSlice<'a, T, N> where T: core::panic::unwind_safe::RefUnwindSafe [auto]
 impl<'a, T, const N: usize> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::RemainingExternalAccounts<'a, T, N> where T: core::panic::unwind_safe::RefUnwindSafe + ?core::marker::Sized [auto]
 impl<'a, T, const N: usize> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::SegmentsMut<'a, T, N> [auto]
+impl<'a, T, const N: usize> core::panic::unwind_safe::UnwindSafe for hopper_runtime::BorshArray<'a, T, N> [auto]
 impl<'a, T, const N: usize> core::panic::unwind_safe::UnwindSafe for hopper_runtime::BoundedSlice<'a, T, N> where T: core::panic::unwind_safe::RefUnwindSafe [auto]
 impl<'a, T, const N: usize> core::panic::unwind_safe::UnwindSafe for hopper_runtime::RemainingExternalAccounts<'a, T, N> where T: core::panic::unwind_safe::UnwindSafe + ?core::marker::Sized [auto]
 impl<'a, T: core::clone::Clone + hopper_native::pod::Pod, const N: usize> core::clone::Clone for hopper_runtime::BoundedSlice<'a, T, N>
@@ -1110,6 +1120,14 @@ impl<'a, T: core::clone::Clone + hopper_runtime::SeqElement> core::clone::Clone 
 impl<'a, T: core::fmt::Debug + hopper_native::pod::Pod, const N: usize> core::fmt::Debug for hopper_runtime::BoundedSlice<'a, T, N>
 impl<'a, T: core::marker::Copy + hopper_native::pod::Pod, const N: usize> core::marker::Copy for hopper_runtime::BoundedSlice<'a, T, N>
 impl<'a, T: core::marker::Copy + hopper_runtime::SeqElement> core::marker::Copy for hopper_runtime::TailSeq<'a, T>
+impl<'a, T: hopper_runtime::BorshView<'a>, const N: usize> core::iter::traits::collect::IntoIterator for hopper_runtime::BorshArray<'a, T, N>
+impl<'a, T: hopper_runtime::BorshView<'a>, const N: usize> hopper_runtime::BorshView<'a> for hopper_runtime::BorshArray<'a, T, N>
+impl<'a, T: hopper_runtime::BorshView<'a>> core::iter::traits::collect::IntoIterator for &hopper_runtime::BorshSeq<'a, T>
+impl<'a, T: hopper_runtime::BorshView<'a>> core::iter::traits::collect::IntoIterator for hopper_runtime::BorshSeq<'a, T>
+impl<'a, T: hopper_runtime::BorshView<'a>> core::iter::traits::exact_size::ExactSizeIterator for hopper_runtime::BorshSeqIter<'a, T>
+impl<'a, T: hopper_runtime::BorshView<'a>> core::iter::traits::iterator::Iterator for hopper_runtime::BorshSeqIter<'a, T>
+impl<'a, T: hopper_runtime::BorshView<'a>> hopper_runtime::BorshView<'a> for core::option::Option<T>
+impl<'a, T: hopper_runtime::BorshView<'a>> hopper_runtime::BorshView<'a> for hopper_runtime::BorshSeq<'a, T>
 impl<'a, T> !core::marker::Send for hopper_runtime::ForeignLens<'a, T> [auto]
 impl<'a, T> !core::marker::Send for hopper_runtime::Ref<'a, T> [auto]
 impl<'a, T> !core::marker::Send for hopper_runtime::RefMut<'a, T> [auto]
@@ -1130,6 +1148,8 @@ impl<'a, T> !core::panic::unwind_safe::UnwindSafe for hopper_runtime::SegRefMut<
 impl<'a, T> !core::panic::unwind_safe::UnwindSafe for hopper_runtime::SeqTailRead<'a, T> [auto]
 impl<'a, T> !core::panic::unwind_safe::UnwindSafe for hopper_runtime::SeqTailWrite<'a, T> [auto]
 impl<'a, T> !core::panic::unwind_safe::UnwindSafe for hopper_runtime::TailSeqMut<'a, T> [auto]
+impl<'a, T> core::marker::Freeze for hopper_runtime::BorshSeq<'a, T> [auto]
+impl<'a, T> core::marker::Freeze for hopper_runtime::BorshSeqIter<'a, T> [auto]
 impl<'a, T> core::marker::Freeze for hopper_runtime::ForeignLens<'a, T> [auto]
 impl<'a, T> core::marker::Freeze for hopper_runtime::Ref<'a, T> where T: ?core::marker::Sized [auto]
 impl<'a, T> core::marker::Freeze for hopper_runtime::RefMut<'a, T> where T: ?core::marker::Sized [auto]
@@ -1140,12 +1160,18 @@ impl<'a, T> core::marker::Freeze for hopper_runtime::SeqTailWrite<'a, T> [auto]
 impl<'a, T> core::marker::Freeze for hopper_runtime::TailSeq<'a, T> [auto]
 impl<'a, T> core::marker::Freeze for hopper_runtime::TailSeqIter<'a, T> [auto]
 impl<'a, T> core::marker::Freeze for hopper_runtime::TailSeqMut<'a, T> [auto]
+impl<'a, T> core::marker::Send for hopper_runtime::BorshSeq<'a, T> [auto]
+impl<'a, T> core::marker::Send for hopper_runtime::BorshSeqIter<'a, T> [auto]
 impl<'a, T> core::marker::Send for hopper_runtime::TailSeq<'a, T> where T: core::marker::Send [auto]
 impl<'a, T> core::marker::Send for hopper_runtime::TailSeqIter<'a, T> where T: core::marker::Send [auto]
 impl<'a, T> core::marker::Send for hopper_runtime::TailSeqMut<'a, T> where T: core::marker::Send [auto]
+impl<'a, T> core::marker::Sync for hopper_runtime::BorshSeq<'a, T> [auto]
+impl<'a, T> core::marker::Sync for hopper_runtime::BorshSeqIter<'a, T> [auto]
 impl<'a, T> core::marker::Sync for hopper_runtime::TailSeq<'a, T> where T: core::marker::Sync [auto]
 impl<'a, T> core::marker::Sync for hopper_runtime::TailSeqIter<'a, T> where T: core::marker::Sync [auto]
 impl<'a, T> core::marker::Sync for hopper_runtime::TailSeqMut<'a, T> where T: core::marker::Sync [auto]
+impl<'a, T> core::marker::Unpin for hopper_runtime::BorshSeq<'a, T> [auto]
+impl<'a, T> core::marker::Unpin for hopper_runtime::BorshSeqIter<'a, T> [auto]
 impl<'a, T> core::marker::Unpin for hopper_runtime::ForeignLens<'a, T> [auto]
 impl<'a, T> core::marker::Unpin for hopper_runtime::Ref<'a, T> where T: ?core::marker::Sized [auto]
 impl<'a, T> core::marker::Unpin for hopper_runtime::RefMut<'a, T> where T: ?core::marker::Sized [auto]
@@ -1156,6 +1182,8 @@ impl<'a, T> core::marker::Unpin for hopper_runtime::SeqTailWrite<'a, T> where T:
 impl<'a, T> core::marker::Unpin for hopper_runtime::TailSeq<'a, T> where T: core::marker::Unpin [auto]
 impl<'a, T> core::marker::Unpin for hopper_runtime::TailSeqIter<'a, T> where T: core::marker::Unpin [auto]
 impl<'a, T> core::marker::Unpin for hopper_runtime::TailSeqMut<'a, T> where T: core::marker::Unpin [auto]
+impl<'a, T> core::marker::UnsafeUnpin for hopper_runtime::BorshSeq<'a, T> [auto]
+impl<'a, T> core::marker::UnsafeUnpin for hopper_runtime::BorshSeqIter<'a, T> [auto]
 impl<'a, T> core::marker::UnsafeUnpin for hopper_runtime::ForeignLens<'a, T> [auto]
 impl<'a, T> core::marker::UnsafeUnpin for hopper_runtime::Ref<'a, T> where T: ?core::marker::Sized [auto]
 impl<'a, T> core::marker::UnsafeUnpin for hopper_runtime::RefMut<'a, T> where T: ?core::marker::Sized [auto]
@@ -1166,6 +1194,8 @@ impl<'a, T> core::marker::UnsafeUnpin for hopper_runtime::SeqTailWrite<'a, T> [a
 impl<'a, T> core::marker::UnsafeUnpin for hopper_runtime::TailSeq<'a, T> [auto]
 impl<'a, T> core::marker::UnsafeUnpin for hopper_runtime::TailSeqIter<'a, T> [auto]
 impl<'a, T> core::marker::UnsafeUnpin for hopper_runtime::TailSeqMut<'a, T> [auto]
+impl<'a, T> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::BorshSeq<'a, T> [auto]
+impl<'a, T> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::BorshSeqIter<'a, T> [auto]
 impl<'a, T> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::ForeignLens<'a, T> where T: core::panic::unwind_safe::RefUnwindSafe [auto]
 impl<'a, T> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::Ref<'a, T> where T: core::panic::unwind_safe::RefUnwindSafe + ?core::marker::Sized [auto]
 impl<'a, T> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::RefMut<'a, T> where T: core::panic::unwind_safe::RefUnwindSafe + ?core::marker::Sized [auto]
@@ -1176,6 +1206,8 @@ impl<'a, T> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::SeqTailW
 impl<'a, T> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::TailSeq<'a, T> where T: core::panic::unwind_safe::RefUnwindSafe [auto]
 impl<'a, T> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::TailSeqIter<'a, T> where T: core::panic::unwind_safe::RefUnwindSafe [auto]
 impl<'a, T> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::TailSeqMut<'a, T> where T: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<'a, T> core::panic::unwind_safe::UnwindSafe for hopper_runtime::BorshSeq<'a, T> [auto]
+impl<'a, T> core::panic::unwind_safe::UnwindSafe for hopper_runtime::BorshSeqIter<'a, T> [auto]
 impl<'a, T> core::panic::unwind_safe::UnwindSafe for hopper_runtime::ForeignLens<'a, T> where T: core::panic::unwind_safe::RefUnwindSafe [auto]
 impl<'a, T> core::panic::unwind_safe::UnwindSafe for hopper_runtime::Ref<'a, T> where T: core::panic::unwind_safe::RefUnwindSafe + ?core::marker::Sized [auto]
 impl<'a, T> core::panic::unwind_safe::UnwindSafe for hopper_runtime::TailSeq<'a, T> where T: core::panic::unwind_safe::UnwindSafe [auto]
@@ -1233,6 +1265,7 @@ impl<'a, const N: usize> core::panic::unwind_safe::RefUnwindSafe for hopper_runt
 impl<'a, const N: usize> core::panic::unwind_safe::UnwindSafe for hopper_runtime::BoundedStr<'a, N> [auto]
 impl<'a, const N: usize> core::panic::unwind_safe::UnwindSafe for hopper_runtime::RemainingAccountViews<'a, N> [auto]
 impl<'a, const N: usize> core::panic::unwind_safe::UnwindSafe for hopper_runtime::RemainingSigners<'a, N> [auto]
+impl<'a, const N: usize> hopper_runtime::BorshView<'a> for &'a [u8; N]
 impl<'a> !core::marker::Send for hopper_runtime::AccountAudit<'a> [auto]
 impl<'a> !core::marker::Send for hopper_runtime::Context<'a> [auto]
 impl<'a> !core::marker::Send for hopper_runtime::CpiAccount<'a> [auto]
@@ -2141,6 +2174,22 @@ impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::token_metadata
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::token_metadata_ix::UpdateTokenGroupAuthority<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::token_metadata_ix::UpdateTokenGroupMaxSize<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::token_mint::MintExtension<'a> [auto]
+impl<'a> hopper_runtime::BorshView<'a> for &'a [u8]
+impl<'a> hopper_runtime::BorshView<'a> for &'a hopper_runtime::Address
+impl<'a> hopper_runtime::BorshView<'a> for &'a str
+impl<'a> hopper_runtime::BorshView<'a> for bool
+impl<'a> hopper_runtime::BorshView<'a> for f32
+impl<'a> hopper_runtime::BorshView<'a> for f64
+impl<'a> hopper_runtime::BorshView<'a> for i128
+impl<'a> hopper_runtime::BorshView<'a> for i16
+impl<'a> hopper_runtime::BorshView<'a> for i32
+impl<'a> hopper_runtime::BorshView<'a> for i64
+impl<'a> hopper_runtime::BorshView<'a> for i8
+impl<'a> hopper_runtime::BorshView<'a> for u128
+impl<'a> hopper_runtime::BorshView<'a> for u16
+impl<'a> hopper_runtime::BorshView<'a> for u32
+impl<'a> hopper_runtime::BorshView<'a> for u64
+impl<'a> hopper_runtime::BorshView<'a> for u8
 impl<'accounts> core::fmt::Debug for hopper_runtime::write_policy::LamportGateGuard<'accounts>
 impl<'accounts> core::marker::Freeze for hopper_runtime::write_policy::LamportGateGuard<'accounts> [auto]
 impl<'accounts> core::marker::Send for hopper_runtime::write_policy::LamportGateGuard<'accounts> [auto]
@@ -2410,10 +2459,12 @@ impl<K: core::fmt::Debug, const MAX: usize> core::fmt::Debug for hopper_runtime:
 impl<K: core::marker::Copy, const MAX: usize> core::default::Default for hopper_runtime::RestKeys<K, MAX>
 impl<K: core::marker::Copy, const MAX: usize> core::marker::Copy for hopper_runtime::RestKeys<K, MAX>
 impl<K: core::marker::Copy, const N: usize, const MAX: usize> core::convert::From<[K; N]> for hopper_runtime::RestKeys<K, MAX>
+impl<T, const N: usize> core::clone::Clone for hopper_runtime::BorshArray<'_, T, N>
 impl<T, const N: usize> core::clone::Clone for hopper_runtime::BoundedVec<T, N> where T: hopper_runtime::TailCodec + core::marker::Copy + core::default::Default + core::clone::Clone
 impl<T, const N: usize> core::cmp::Eq for hopper_runtime::BoundedVec<T, N> where T: hopper_runtime::TailCodec + core::marker::Copy + core::default::Default + core::cmp::Eq
 impl<T, const N: usize> core::cmp::PartialEq for hopper_runtime::BoundedVec<T, N> where T: hopper_runtime::TailCodec + core::marker::Copy + core::default::Default + core::cmp::PartialEq
 impl<T, const N: usize> core::default::Default for hopper_runtime::BoundedVec<T, N> where T: hopper_runtime::TailCodec + core::marker::Copy + core::default::Default
+impl<T, const N: usize> core::marker::Copy for hopper_runtime::BorshArray<'_, T, N>
 impl<T, const N: usize> core::marker::Copy for hopper_runtime::BoundedVec<T, N> where T: hopper_runtime::TailCodec + core::marker::Copy + core::default::Default + core::marker::Copy
 impl<T, const N: usize> core::marker::Freeze for hopper_runtime::BoundedVec<T, N> where T: core::marker::Freeze [auto]
 impl<T, const N: usize> core::marker::Send for hopper_runtime::BoundedVec<T, N> where T: core::marker::Send [auto]
@@ -2475,6 +2526,8 @@ impl<T: hopper_runtime::LayoutContract + hopper_runtime::ZeroCopy> hopper_runtim
 impl<T: hopper_runtime::SeqElement> core::iter::traits::iterator::Iterator for hopper_runtime::TailSeqIter<'_, T>
 impl<T: hopper_runtime::TailCodec> hopper_runtime::TailCodec for core::option::Option<T>
 impl<T: hopper_runtime::ZeroCopy> hopper_runtime::WireLayout for T
+impl<T> core::clone::Clone for hopper_runtime::BorshSeq<'_, T>
+impl<T> core::marker::Copy for hopper_runtime::BorshSeq<'_, T>
 impl<T> core::marker::Freeze for hopper_runtime::LayoutChecked<T> [auto]
 impl<T> core::marker::Freeze for hopper_runtime::OptionByte<T> where T: core::marker::Freeze [auto]
 impl<T> core::marker::Send for hopper_runtime::LayoutChecked<T> where T: core::marker::Send [auto]
@@ -2595,6 +2648,9 @@ pub const fn hopper_runtime::Address::to_bytes(&self) -> [u8; 32]
 pub const fn hopper_runtime::BehaviorWrite::new(offset: u32, size: u32) -> Self
 pub const fn hopper_runtime::BorshReader::new(bytes: &'a [u8]) -> Self
 pub const fn hopper_runtime::BorshReader::remaining(&self) -> &'a [u8]
+pub const fn hopper_runtime::BorshSeq::as_bytes(&self) -> &'a [u8]
+pub const fn hopper_runtime::BorshSeq::is_empty(&self) -> bool
+pub const fn hopper_runtime::BorshSeq::len(&self) -> usize
 pub const fn hopper_runtime::BoundedSlice::as_slice(&self) -> &'a [T]
 pub const fn hopper_runtime::BoundedSlice::is_empty(&self) -> bool
 pub const fn hopper_runtime::BoundedSlice::len(&self) -> usize
@@ -3097,6 +3153,8 @@ pub fn hopper_runtime::BorshReader::bool(&mut self) -> core::result::Result<bool
 pub fn hopper_runtime::BorshReader::byte_vec(&mut self) -> core::result::Result<&'a [u8], hopper_runtime::ProgramError>
 pub fn hopper_runtime::BorshReader::bytes(&mut self, len: usize) -> core::result::Result<&'a [u8], hopper_runtime::ProgramError>
 pub fn hopper_runtime::BorshReader::count(&mut self) -> core::result::Result<usize, hopper_runtime::ProgramError>
+pub fn hopper_runtime::BorshReader::f32(&mut self) -> core::result::Result<f32, hopper_runtime::ProgramError>
+pub fn hopper_runtime::BorshReader::f64(&mut self) -> core::result::Result<f64, hopper_runtime::ProgramError>
 pub fn hopper_runtime::BorshReader::i128(&mut self) -> core::result::Result<i128, hopper_runtime::ProgramError>
 pub fn hopper_runtime::BorshReader::i16(&mut self) -> core::result::Result<i16, hopper_runtime::ProgramError>
 pub fn hopper_runtime::BorshReader::i32(&mut self) -> core::result::Result<i32, hopper_runtime::ProgramError>
@@ -3105,6 +3163,8 @@ pub fn hopper_runtime::BorshReader::i8(&mut self) -> core::result::Result<i8, ho
 pub fn hopper_runtime::BorshReader::option(&mut self) -> core::result::Result<bool, hopper_runtime::ProgramError>
 pub fn hopper_runtime::BorshReader::pod<T: hopper_native::pod::Pod>(&mut self) -> core::result::Result<&'a T, hopper_runtime::ProgramError>
 pub fn hopper_runtime::BorshReader::pods<T: hopper_native::pod::Pod>(&mut self) -> core::result::Result<&'a [T], hopper_runtime::ProgramError>
+pub fn hopper_runtime::BorshReader::run<T: hopper_runtime::BorshView<'a>>(&mut self, count: usize) -> core::result::Result<hopper_runtime::BorshSeq<'a, T>, hopper_runtime::ProgramError>
+pub fn hopper_runtime::BorshReader::seq<T: hopper_runtime::BorshView<'a>>(&mut self) -> core::result::Result<hopper_runtime::BorshSeq<'a, T>, hopper_runtime::ProgramError>
 pub fn hopper_runtime::BorshReader::skip(&mut self, len: usize) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::BorshReader::skip_counted(&mut self, width: usize) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::BorshReader::str(&mut self) -> core::result::Result<&'a str, hopper_runtime::ProgramError>
@@ -3113,6 +3173,8 @@ pub fn hopper_runtime::BorshReader::u16(&mut self) -> core::result::Result<u16, 
 pub fn hopper_runtime::BorshReader::u32(&mut self) -> core::result::Result<u32, hopper_runtime::ProgramError>
 pub fn hopper_runtime::BorshReader::u64(&mut self) -> core::result::Result<u64, hopper_runtime::ProgramError>
 pub fn hopper_runtime::BorshReader::u8(&mut self) -> core::result::Result<u8, hopper_runtime::ProgramError>
+pub fn hopper_runtime::BorshReader::view<T: hopper_runtime::BorshView<'a>>(&mut self) -> core::result::Result<T, hopper_runtime::ProgramError>
+pub fn hopper_runtime::BorshSeq::iter(&self) -> hopper_runtime::BorshSeqIter<'a, T>
 pub fn hopper_runtime::BoundedSlice::new(values: &'a [T]) -> core::result::Result<Self, hopper_runtime::ProgramError>
 pub fn hopper_runtime::BoundedSlice::parse_exact(input: &'a [u8]) -> core::result::Result<Self, hopper_runtime::ProgramError>
 pub fn hopper_runtime::BoundedSlice::parse_prefix(input: &'a [u8]) -> core::result::Result<(Self, &'a [u8]), hopper_runtime::ProgramError>
@@ -4678,7 +4740,10 @@ pub struct hopper_runtime::AccountView<'info> { .. }
 pub struct hopper_runtime::Address(_)
 pub struct hopper_runtime::BehaviorChecked<B, O> { .. }
 pub struct hopper_runtime::BehaviorWrite {}
+pub struct hopper_runtime::BorshArray<'a, T, const N: usize>(_)
 pub struct hopper_runtime::BorshReader<'a> { .. }
+pub struct hopper_runtime::BorshSeq<'a, T> { .. }
+pub struct hopper_runtime::BorshSeqIter<'a, T> { .. }
 pub struct hopper_runtime::BoundedSlice<'a, T: hopper_native::pod::Pod, const N: usize> { .. }
 pub struct hopper_runtime::BoundedStr<'a, const N: usize> { .. }
 pub struct hopper_runtime::BoundedString<const N: usize> { .. }
@@ -4789,7 +4854,10 @@ pub struct hopper_runtime::behavior::BehaviorChecked<B, O> { .. }
 pub struct hopper_runtime::behavior::BehaviorWrite {}
 pub struct hopper_runtime::borrow::Ref<'a, T: ?core::marker::Sized> { .. }
 pub struct hopper_runtime::borrow::RefMut<'a, T: ?core::marker::Sized> { .. }
+pub struct hopper_runtime::borsh::BorshArray<'a, T, const N: usize>(_)
 pub struct hopper_runtime::borsh::BorshReader<'a> { .. }
+pub struct hopper_runtime::borsh::BorshSeq<'a, T> { .. }
+pub struct hopper_runtime::borsh::BorshSeqIter<'a, T> { .. }
 pub struct hopper_runtime::bounded_slice::BoundedSlice<'a, T: hopper_native::pod::Pod, const N: usize> { .. }
 pub struct hopper_runtime::bounded_str::BoundedStr<'a, const N: usize> { .. }
 pub struct hopper_runtime::choice::ChoiceVariant {}
@@ -5054,6 +5122,7 @@ pub struct hopper_runtime::write_policy::WriteRange {}
 pub trait hopper_runtime::AccountChoice<'info>: core::marker::Sized
 pub trait hopper_runtime::AccountGroup<'info>: core::marker::Sized
 pub trait hopper_runtime::AccountLayout: hopper_runtime::WireLayout
+pub trait hopper_runtime::BorshView<'a>: core::marker::Sized
 pub trait hopper_runtime::ChoiceArm<'info>: core::marker::Sized
 pub trait hopper_runtime::ChoiceKey [dyn compatible]
 pub trait hopper_runtime::CompactDynamicLayout: core::marker::Sized + core::marker::Copy + hopper_native::pod::Pod
@@ -5084,6 +5153,7 @@ pub trait hopper_runtime::account_wrappers::InterfaceAccountResolve: hopper_runt
 pub trait hopper_runtime::account_wrappers::InterfaceSpec: 'static
 pub trait hopper_runtime::account_wrappers::ProgramId: 'static
 pub trait hopper_runtime::behavior::HopperBehavior<T: hopper_runtime::LayoutContract>
+pub trait hopper_runtime::borsh::BorshView<'a>: core::marker::Sized
 pub trait hopper_runtime::choice::AccountChoice<'info>: core::marker::Sized
 pub trait hopper_runtime::choice::ChoiceArm<'info>: core::marker::Sized
 pub trait hopper_runtime::choice::ChoiceKey [dyn compatible]

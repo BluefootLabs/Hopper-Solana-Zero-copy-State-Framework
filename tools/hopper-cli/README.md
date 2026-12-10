@@ -42,10 +42,13 @@ The source-workspace SDK also exposes `describeInstructionCalls(ix, programId).o
 
 `hopper port --idl <anchor.json> --crate <anchor-crate> --out <new-directory> --local-hopper <hopper-checkout>`
 creates a standalone crate with the original selectors, account roles and
-custom error numbers. The optional `--crate` checks handler names in the
-original inline program module. Implement the handler bodies and verify
-original client requests before upgrading. Use `--local-hopper` for the
-unreleased version.
+custom error numbers. Each stub takes the original arguments, decoded and
+checked, and has the original return type. Docs in the IDL become doc
+comments, and each account carries a note of the address, seeds and
+relations the IDL records for it. The optional `--crate` checks handler
+names in the original inline program module. Implement the handler bodies
+and account checks, and verify original client requests before upgrading.
+Use `--local-hopper` for the unreleased version.
 
 ## Install
 
