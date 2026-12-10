@@ -31,9 +31,9 @@
 //! ```
 
 use hopper_runtime::address;
-use hopper_runtime::{error::ProgramError, Address};
+use hopper_runtime::{error::ProgramError, AccountView, Address};
 
-use crate::introspect::{instruction_data_range, program_id_at};
+use crate::introspect::{current_index, instruction_count, instruction_data_range, program_id_at};
 
 /// Ed25519 precompile program address.
 pub const ED25519_PROGRAM: Address = address!("Ed25519SigVerify111111111111111111111111111");
@@ -49,6 +49,8 @@ const SIGNATURE_LEN: usize = 64;
 
 /// Solana's sentinel for data stored in the same precompile instruction.
 const SAME_INSTRUCTION: u16 = u16::MAX;
+
+const SYSVAR_OWNER: Address = address!("Sysvar1111111111111111111111111111111111111");
 
 #[derive(Clone, Copy)]
 struct Ed25519Offsets {
@@ -116,6 +118,75 @@ pub fn check_ed25519_signature_at(
         return Err(ProgramError::InvalidArgument);
     }
 
+    Ok(())
+}
+
+/// Authenticate an exact signature, public key and message using the
+/// runtime-owned Instructions sysvar.
+///
+/// Unlike the byte-level introspection helpers, this checks the sysvar's
+/// identity, owner and privileges itself. The selected precompile must
+/// precede the current top-level instruction. Only inline offsets are
+/// supported; cross-instruction references fail closed. The signature
+/// argument must match the bytes verified by the runtime, so this can be
+/// used as a backend for an account-backed signed-intent proof.
+///
+/// On a host without a verifying SVM, a fabricated sysvar is not evidence
+/// of cryptographic validity. Host callers must independently verify.
+#[inline]
+pub fn verify_ed25519_precompile_proof(
+    instructions: &AccountView<'_>,
+    ed25519_ix_index: u16,
+    signature_index: usize,
+    expected_signer: &[u8],
+    expected_message: &[u8],
+    expected_signature: &[u8],
+) -> Result<(), ProgramError> {
+    if instructions.address() != &crate::constants::SYSVAR_INSTRUCTIONS_ID {
+        return Err(ProgramError::InvalidArgument);
+    }
+    instructions.check_owned_by(&SYSVAR_OWNER)?;
+    if instructions.is_writable() || instructions.is_signer() {
+        return Err(ProgramError::InvalidArgument);
+    }
+    if expected_signer.len() != PUBKEY_LEN || expected_signature.len() != SIGNATURE_LEN {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+    let data = instructions.try_borrow()?;
+    check_preceding_proof(
+        &data,
+        ed25519_ix_index,
+        signature_index,
+        expected_signer,
+        expected_message,
+        expected_signature,
+    )
+}
+
+fn check_preceding_proof(
+    sysvar_data: &[u8],
+    ed25519_ix_index: u16,
+    signature_index: usize,
+    expected_signer: &[u8],
+    expected_message: &[u8],
+    expected_signature: &[u8],
+) -> Result<(), ProgramError> {
+    let count = instruction_count(sysvar_data)?;
+    let current = current_index(sysvar_data)?;
+    if current >= count || ed25519_ix_index >= current {
+        return Err(ProgramError::InvalidInstructionData);
+    }
+    let ix_data = ed25519_instruction_data(sysvar_data, ed25519_ix_index)?;
+    let offsets = signature_offsets(ix_data, signature_index)?;
+    offsets.require_inline()?;
+    offsets.require_payload_bounds(ix_data)?;
+    if inline_range(ix_data, offsets.public_key_offset, PUBKEY_LEN)? != expected_signer
+        || offsets.message_size != expected_message.len()
+        || inline_range(ix_data, offsets.message_offset, offsets.message_size)? != expected_message
+        || inline_range(ix_data, offsets.signature_offset, SIGNATURE_LEN)? != expected_signature
+    {
+        return Err(ProgramError::MissingRequiredSignature);
+    }
     Ok(())
 }
 
@@ -315,6 +386,75 @@ mod tests {
             check_ed25519_signature_at(&sysvar, 0, 1, &SIGNER_A, MESSAGE_A),
             Err(ProgramError::InvalidAccountData)
         );
+    }
+
+    #[test]
+    fn preceding_proof_matches_all_three_payloads() {
+        let ix_data = ed25519_data(&[
+            (SIGNER_A, MESSAGE_A, SAME_INSTRUCTION),
+            (SIGNER_B, MESSAGE_B, SAME_INSTRUCTION),
+        ]);
+        let sysvar = sysvar_with_preceding_instruction(&ix_data);
+        assert_eq!(
+            check_preceding_proof(&sysvar, 0, 1, &SIGNER_B, MESSAGE_B, &[3; 64]),
+            Ok(())
+        );
+        for (key, message, signature) in [
+            (&SIGNER_A[..], MESSAGE_B, &[3; 64][..]),
+            (&SIGNER_B[..], MESSAGE_A, &[3; 64][..]),
+            (&SIGNER_B[..], MESSAGE_B, &[4; 64][..]),
+            (&SIGNER_B[..], MESSAGE_B, &[3; 63][..]),
+        ] {
+            assert_eq!(
+                check_preceding_proof(&sysvar, 0, 1, key, message, signature),
+                Err(ProgramError::MissingRequiredSignature)
+            );
+        }
+        assert!(check_preceding_proof(&sysvar, 0, 2, &SIGNER_B, MESSAGE_B, &[3; 64]).is_err());
+    }
+
+    #[test]
+    fn current_and_future_precompiles_are_not_authorization() {
+        let ix_data = ed25519_data(&[(SIGNER_A, MESSAGE_A, SAME_INSTRUCTION)]);
+        let mut sysvar = sysvar_with_preceding_instruction(&ix_data);
+        let n = sysvar.len();
+        for current in [0u16, 2, u16::MAX] {
+            sysvar[n - 2..].copy_from_slice(&current.to_le_bytes());
+            assert_eq!(
+                check_preceding_proof(&sysvar, 0, 0, &SIGNER_A, MESSAGE_A, &[3; 64]),
+                Err(ProgramError::InvalidInstructionData)
+            );
+        }
+        let cross = ed25519_data(&[(SIGNER_A, MESSAGE_A, 1)]);
+        let sysvar = sysvar_with_preceding_instruction(&cross);
+        assert!(check_preceding_proof(&sysvar, 0, 0, &SIGNER_A, MESSAGE_A, &[3; 64]).is_err());
+    }
+
+    #[test]
+    fn preceding_proof_refuses_fake_instruction_program() {
+        let ix_data = ed25519_data(&[(SIGNER_A, MESSAGE_A, SAME_INSTRUCTION)]);
+        let mut sysvar = sysvar_with_preceding_instruction(&ix_data);
+        // Two offsets, then the first instruction's account count.
+        sysvar[8] ^= 1;
+        assert!(check_preceding_proof(&sysvar, 0, 0, &SIGNER_A, MESSAGE_A, &[3; 64]).is_err());
+    }
+
+    fn sysvar_with_preceding_instruction(ix_data: &[u8]) -> Vec<u8> {
+        let first = 6u16;
+        let second = first + 36 + ix_data.len() as u16;
+        let mut data = Vec::new();
+        data.extend_from_slice(&2u16.to_le_bytes());
+        data.extend_from_slice(&first.to_le_bytes());
+        data.extend_from_slice(&second.to_le_bytes());
+        data.extend_from_slice(&0u16.to_le_bytes());
+        data.extend_from_slice(ED25519_PROGRAM.as_ref());
+        data.extend_from_slice(&(ix_data.len() as u16).to_le_bytes());
+        data.extend_from_slice(ix_data);
+        data.extend_from_slice(&0u16.to_le_bytes());
+        data.extend_from_slice(&[42; 32]);
+        data.extend_from_slice(&0u16.to_le_bytes());
+        data.extend_from_slice(&1u16.to_le_bytes());
+        data
     }
 
     fn ed25519_data(signatures: &[([u8; 32], &[u8], u16)]) -> Vec<u8> {

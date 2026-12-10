@@ -17,6 +17,7 @@ without losing the exact bytes your protocol depends on.
 | Ed25519 precompile | `check_ed25519_signature`, `check_ed25519_signature_at`, `check_ed25519_signer`, `check_ed25519_signer_at` | Ed25519 program + instructions sysvar | Shipped |
 | Secp256k1 precompile | `check_secp256k1_instruction`, `check_secp256k1_instruction_at`, `check_secp256k1_instruction_at_cross_instruction`, `check_secp256k1_message_hash` | secp256k1 native program + instructions sysvar | Shipped |
 | Secp256k1 recover | `secp256k1_recover`, `recover_ethereum_address` | `sol_secp256k1_recover` | Shipped on-chain |
+| Signed intents | `hopper::crypto::intent`, `PreparedCpi::invoke_authorized`, `invoke_authorized_account`, `verify_ed25519_precompile_proof` | A verifier the program supplies, Clock sysvar | Shipped |
 | Merkle inclusion | `hopper_solana::crypto::merkle` | SHA-256 helper | Shipped |
 | Curve group operations | `curve_group_add`, `curve_group_sub`, `curve_group_mul`, `curve_multiscalar_mul` | `sol_curve_group_op`, `sol_curve_multiscalar_mul` | Shipped behind `crypto-curve` |
 | Poseidon | `poseidon_hashv`, `poseidon_hash`, `poseidon_bn254_x5` | `sol_poseidon` | Shipped behind `crypto-poseidon` |
@@ -125,6 +126,69 @@ let eth_address = recover_ethereum_address(message_hash, recovery_id, signature)
 when the transaction can include a native secp256k1 verification instruction,
 especially for batches. Reach for recovery when the protocol truly needs the
 recovered key in-program.
+
+## Signed intents
+
+A signed intent lets a key that signs no transaction authorize one exact
+instruction. The key signs a fixed message: a deployment id, the authorizing
+program, the authority account, the target program, a suite number, a key
+epoch, a nonce, a slot window, every account in order with its writable and
+signer bits, and the instruction bytes. Change any of them and the message
+no longer matches.
+
+Hopper builds or checks that message and keeps the replay counter. It does
+not pick a signature scheme. The program hands in a verifier, so one code
+path takes an Ed25519 check today, a post-quantum scheme when its cost
+fits, or both at once.
+
+```rust
+use hopper::crypto::intent::{authority::AuthorityAccount, decode_intent_proof};
+
+let mut authority = AuthorityAccount::load(authority_account, &authority_address, program_id)?;
+let mut slots = [&[][..]; 2];
+let proof = decode_intent_proof(&proof_bytes, 2, &mut slots)?;
+
+PLAN.with_bound(&TARGET_PROGRAM, accounts, |call| {
+    call.invoke_authorized_account(
+        &data,
+        &signers,
+        &mut authority,
+        &DEPLOYMENT,
+        window,
+        &proof,
+        |scheme, key, message, signature| verify(scheme, key, message, signature),
+    )
+})?;
+```
+
+The call runs only if the proof's message is the message of that prepared
+call: same target, same accounts in the same order with the same flags,
+same bytes. The plan supplies them, so a relayer cannot hand the verifier
+one instruction and the runtime another.
+
+The authority account stores the policy: a suite, and one record for each
+signature it requires, with a scheme, a key and the signature size. Every
+record has to verify, in order, so a hybrid policy cannot be answered with
+its classical half. An accepted intent moves the nonce up by one and a
+refused one leaves it alone. `rotate` replaces the policy under the
+signatures of the old one and moves the key epoch, so nothing signed for
+the old keys works again.
+
+Three limits. An intent does not make its signer a Solana signer. It covers
+one instruction, not the transaction around it. And the verifier you pass
+in is trusted code: it must refuse a scheme it does not know.
+
+For Ed25519, `verify_ed25519_precompile_proof` is a ready verifier. It
+checks the Instructions sysvar's address and owner itself, and it accepts
+only a precompile instruction that ran before the current one, with the
+key, the message and the signature stored inline.
+
+With ML-DSA-44 verified inside the program, a signed transfer out of a
+program address costs 1,345,601 CU in a 281,328 byte program. A refusal
+before the verifier runs costs under 1,700 CU, so nearly all of that is
+the signature check, and it leaves little of a 1.4 million CU transaction
+for anything else. A replayed intent is refused in 1,498 CU.
+[Fixture](../bench/intent-mldsa/README.md)
 
 ## Feature-gated heavy crypto
 

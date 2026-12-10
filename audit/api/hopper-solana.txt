@@ -171,6 +171,7 @@ pub fn hopper_solana::crypto::ed25519::check_ed25519_signature(sysvar_data: &[u8
 pub fn hopper_solana::crypto::ed25519::check_ed25519_signature_at(sysvar_data: &[u8], ed25519_ix_index: u16, signature_index: usize, expected_signer: &[u8; 32], expected_message: &[u8]) -> core::result::Result<(), hopper_runtime::error::ProgramError>
 pub fn hopper_solana::crypto::ed25519::check_ed25519_signer(sysvar_data: &[u8], ed25519_ix_index: u16, expected_signer: &[u8; 32]) -> core::result::Result<(), hopper_runtime::error::ProgramError>
 pub fn hopper_solana::crypto::ed25519::check_ed25519_signer_at(sysvar_data: &[u8], ed25519_ix_index: u16, signature_index: usize, expected_signer: &[u8; 32]) -> core::result::Result<(), hopper_runtime::error::ProgramError>
+pub fn hopper_solana::crypto::ed25519::verify_ed25519_precompile_proof(instructions: &hopper_runtime::account::AccountView<'_>, ed25519_ix_index: u16, signature_index: usize, expected_signer: &[u8], expected_message: &[u8], expected_signature: &[u8]) -> core::result::Result<(), hopper_runtime::error::ProgramError>
 pub fn hopper_solana::crypto::merkle::sha256_leaf(data: &[u8]) -> [u8; 32]
 pub fn hopper_solana::crypto::merkle::verify_merkle_proof(root: &[u8; 32], leaf: &[u8; 32], proof: &[[u8; 32]]) -> core::result::Result<(), hopper_runtime::error::ProgramError>
 pub fn hopper_solana::crypto::secp256k1::check_secp256k1_instruction(sysvar_data: &[u8], secp256k1_ix_index: u16, expected_eth_address: &[u8; 20], expected_message: &[u8]) -> hopper_runtime::result::ProgramResult

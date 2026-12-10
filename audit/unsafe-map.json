@@ -4304,6 +4304,7 @@
    "tests": [
     "bench/borrowed-args/program/src/lib.rs",
     "bench/borrowed-slices/program/src/lib.rs",
+    "bench/intent-mldsa/src/lib.rs",
     "bench/route-legs/reference/src/lib.rs",
     "bench/route-legs/router/src/lib.rs",
     "bench/route-legs/router/src/repeated.rs",
@@ -4312,8 +4313,7 @@
     "crates/hopper-core/tests/trust_tests.rs",
     "crates/hopper-native/tests/unsafe_accessors.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
-    "crates/hopper-runtime/src/cpi_forward_tests.rs",
-    "crates/hopper-runtime/src/instruction.rs (test module)"
+    "crates/hopper-runtime/src/cpi_forward_tests.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -4362,6 +4362,7 @@
    "tests": [
     "bench/function-lab/program/src/lib.rs",
     "bench/held-growth/program/src/lib.rs",
+    "bench/intent-mldsa/src/lib.rs",
     "bench/lifecycle/native/src/lib.rs",
     "bench/lifecycle/runtime/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
@@ -4370,8 +4371,7 @@
     "crates/hopper-native/src/lazy.rs (test module)",
     "crates/hopper-native/src/raw_input.rs (test module)",
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
-    "crates/hopper-native/tests/lifecycle_preflight.rs",
-    "crates/hopper-native/tests/loader_input_conformance.rs"
+    "crates/hopper-native/tests/lifecycle_preflight.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -4780,14 +4780,14 @@
     "bench/anchor-idl/replacement/src/lib.rs",
     "bench/framework-comparison/reference/counter/src/lib.rs",
     "bench/function-lab/program/src/lib.rs",
+    "bench/intent-mldsa/src/lib.rs",
     "bench/lifecycle/native/src/lib.rs",
     "bench/lifecycle/runtime/src/lib.rs",
     "bench/route-legs/venue/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
     "crates/hopper-core/tests/competitor_bug_classes.rs",
     "crates/hopper-native/tests/borrow_aware_readers.rs",
-    "crates/hopper-native/tests/cpi_borrow_preflight.rs",
-    "crates/hopper-native/tests/lifecycle_preflight.rs"
+    "crates/hopper-native/tests/cpi_borrow_preflight.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -4810,14 +4810,14 @@
     "bench/anchor-idl/replacement/src/lib.rs",
     "bench/framework-comparison/reference/counter/src/lib.rs",
     "bench/function-lab/program/src/lib.rs",
+    "bench/intent-mldsa/src/lib.rs",
     "bench/lifecycle/native/src/lib.rs",
     "bench/lifecycle/runtime/src/lib.rs",
     "bench/route-legs/venue/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
     "crates/hopper-core/tests/competitor_bug_classes.rs",
     "crates/hopper-native/tests/borrow_aware_readers.rs",
-    "crates/hopper-native/tests/cpi_borrow_preflight.rs",
-    "crates/hopper-native/tests/lifecycle_preflight.rs"
+    "crates/hopper-native/tests/cpi_borrow_preflight.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -4840,14 +4840,14 @@
     "bench/anchor-idl/replacement/src/lib.rs",
     "bench/framework-comparison/reference/counter/src/lib.rs",
     "bench/function-lab/program/src/lib.rs",
+    "bench/intent-mldsa/src/lib.rs",
     "bench/lifecycle/native/src/lib.rs",
     "bench/lifecycle/runtime/src/lib.rs",
     "bench/route-legs/venue/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
     "crates/hopper-core/tests/competitor_bug_classes.rs",
     "crates/hopper-native/tests/borrow_aware_readers.rs",
-    "crates/hopper-native/tests/cpi_borrow_preflight.rs",
-    "crates/hopper-native/tests/lifecycle_preflight.rs"
+    "crates/hopper-native/tests/cpi_borrow_preflight.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -4870,14 +4870,14 @@
     "bench/anchor-idl/replacement/src/lib.rs",
     "bench/framework-comparison/reference/counter/src/lib.rs",
     "bench/function-lab/program/src/lib.rs",
+    "bench/intent-mldsa/src/lib.rs",
     "bench/lifecycle/native/src/lib.rs",
     "bench/lifecycle/runtime/src/lib.rs",
     "bench/route-legs/venue/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
     "crates/hopper-core/tests/competitor_bug_classes.rs",
     "crates/hopper-native/tests/borrow_aware_readers.rs",
-    "crates/hopper-native/tests/cpi_borrow_preflight.rs",
-    "crates/hopper-native/tests/lifecycle_preflight.rs"
+    "crates/hopper-native/tests/cpi_borrow_preflight.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -15661,7 +15661,7 @@
   {
    "id": "crates/hopper-runtime/src/crypto.rs::secp256k1_recover#1",
    "file": "crates/hopper-runtime/src/crypto.rs",
-   "line": 177,
+   "line": 180,
    "kind": "block",
    "function": "secp256k1_recover",
    "type": null,
@@ -15680,7 +15680,7 @@
   {
    "id": "crates/hopper-runtime/src/crypto.rs::curve_validate_point#1",
    "file": "crates/hopper-runtime/src/crypto.rs",
-   "line": 218,
+   "line": 221,
    "kind": "block",
    "function": "curve_validate_point",
    "type": null,
@@ -15700,7 +15700,7 @@
   {
    "id": "crates/hopper-runtime/src/crypto.rs::curve_group_op#1",
    "file": "crates/hopper-runtime/src/crypto.rs",
-   "line": 239,
+   "line": 242,
    "kind": "block",
    "function": "curve_group_op",
    "type": null,
@@ -15717,7 +15717,7 @@
   {
    "id": "crates/hopper-runtime/src/crypto.rs::curve_group_mul#1",
    "file": "crates/hopper-runtime/src/crypto.rs",
-   "line": 284,
+   "line": 287,
    "kind": "block",
    "function": "curve_group_mul",
    "type": null,
@@ -15737,7 +15737,7 @@
   {
    "id": "crates/hopper-runtime/src/crypto.rs::curve_multiscalar_mul#1",
    "file": "crates/hopper-runtime/src/crypto.rs",
-   "line": 313,
+   "line": 316,
    "kind": "block",
    "function": "curve_multiscalar_mul",
    "type": null,
@@ -15756,7 +15756,7 @@
   {
    "id": "crates/hopper-runtime/src/crypto.rs::poseidon_hashv#1",
    "file": "crates/hopper-runtime/src/crypto.rs",
-   "line": 345,
+   "line": 348,
    "kind": "block",
    "function": "poseidon_hashv",
    "type": null,
@@ -15775,7 +15775,7 @@
   {
    "id": "crates/hopper-runtime/src/crypto.rs::alt_bn128_group_op#1",
    "file": "crates/hopper-runtime/src/crypto.rs",
-   "line": 384,
+   "line": 387,
    "kind": "block",
    "function": "alt_bn128_group_op",
    "type": null,
@@ -15792,7 +15792,7 @@
   {
    "id": "crates/hopper-runtime/src/crypto.rs::alt_bn128_compression_op#1",
    "file": "crates/hopper-runtime/src/crypto.rs",
-   "line": 406,
+   "line": 409,
    "kind": "block",
    "function": "alt_bn128_compression_op",
    "type": null,
@@ -15809,7 +15809,7 @@
   {
    "id": "crates/hopper-runtime/src/crypto.rs::big_mod_exp#1",
    "file": "crates/hopper-runtime/src/crypto.rs",
-   "line": 529,
+   "line": 532,
    "kind": "block",
    "function": "big_mod_exp",
    "type": null,

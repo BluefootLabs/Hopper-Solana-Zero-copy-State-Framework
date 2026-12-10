@@ -7,6 +7,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## 0.6.0 (unreleased): checked wire contracts
 
+- A key that signs no transaction can authorize one exact instruction.
+  `crypto::intent` fixes the signed message (deployment, programs,
+  authority, suite, key epoch, nonce, slot window, each account role in
+  order, data), keeps the replay counter in an authority account and
+  leaves the signature scheme to a verifier the program supplies, so a
+  policy can ask for Ed25519, a post-quantum scheme, or both.
+  `PreparedCpi::invoke_authorized_account` runs a prepared call only under
+  a proof for exactly that call. With ML-DSA-44 verified in the program a
+  signed transfer from a program address costs 1,345,601 CU, and a replay
+  is refused in 1,498. The TypeScript SDK carries the codec as
+  `hopperIntents`. [Guide](docs/CRYPTO_CAPABILITIES.md#signed-intents)
+
 - A CPI can be wider than one stack frame. `cpi::forward_in` and
   `forward_with_flags_in` relay into scratch the caller owns: one call of
   96 accounts costs 7,960 CU. `invoke_signed_deduped_in` and

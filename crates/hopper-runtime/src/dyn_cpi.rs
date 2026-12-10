@@ -830,6 +830,76 @@ impl<'a, const MAX_ACCTS: usize> PreparedCpi<'_, 'a, MAX_ACCTS> {
         // live checks establish the privileges, borrows and delegation.
         unsafe { crate::cpi::submit_deduped_in(&instruction, self.infos, signers, scratch) }
     }
+
+    /// Verify a signed intent against this prepared topology and invoke it.
+    ///
+    /// The target program and ordered metas come from this plan, never from
+    /// a separate instruction supplied to the verifier. The payload is the
+    /// same borrowed slice passed to the CPI. After verification, invocation
+    /// still checks live privileges, borrows and delegation. Signer seeds
+    /// remain subject to the runtime's normal signer derivation checks.
+    ///
+    /// The caller must use a trusted verifier and a validated authority
+    /// policy, with an exclusive borrow of its persistent nonce. The nonce
+    /// account cannot be handed off while that exclusive borrow is live.
+    /// Keep the proof bytes immutable, and do not let the verifier perform
+    /// unrelated state changes. The nonce is advanced before dispatch;
+    /// a returned CPI error restores it. A runtime abort rolls back the
+    /// transaction. Propagate errors to preserve the application's atomic
+    /// state transition.
+    #[inline]
+    pub fn invoke_authorized(
+        &self,
+        data: &[u8],
+        signers: &[Signer<'_, '_>],
+        mut authorization: crate::crypto::intent::IntentAuthorization<'_, '_>,
+        verify: impl FnMut(u16, &[u8], &[u8], &[u8]) -> ProgramResult,
+    ) -> ProgramResult {
+        let instruction = InstructionView {
+            program_id: self.program_id,
+            data,
+            accounts: self.metas,
+        };
+        let previous = *authorization.next_nonce;
+        authorization.verify_and_consume(&instruction, verify)?;
+        let result = self.invoke_signed(data, signers);
+        if result.is_err() {
+            *authorization.next_nonce = previous;
+        }
+        result
+    }
+
+    /// Invoke this exact plan under an exclusively held persistent authority.
+    ///
+    /// The account's suite, keys, key epoch and replay counter come from
+    /// its validated state; the slot comes from the runtime Clock. The
+    /// deployment must be selected by the application, not the submitter.
+    /// The verifier must be trusted. The authority account and borrowed
+    /// proof storage cannot be handed off writable during this call.
+    /// Ordinary live privilege, borrow and delegation checks remain in
+    /// force. A locally returned CPI refusal restores the nonce; a failed
+    /// on-chain callee aborts and rolls back the transaction.
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    pub fn invoke_authorized_account(
+        &self,
+        data: &[u8],
+        signers: &[Signer<'_, '_>],
+        authority: &mut crate::crypto::intent::authority::AuthorityAccount<'_>,
+        deployment: &[u8; 32],
+        window: crate::crypto::intent::IntentWindow,
+        proof: &crate::crypto::intent::IntentProof<'_, '_>,
+        backend: impl FnMut(u16, &[u8], &[u8], &[u8]) -> ProgramResult,
+    ) -> ProgramResult {
+        let instruction = InstructionView {
+            program_id: self.program_id,
+            data,
+            accounts: self.metas,
+        };
+        authority.execute(deployment, window, &instruction, proof, backend, || {
+            self.invoke_signed(data, signers)
+        })
+    }
 }
 
 #[cfg(test)]

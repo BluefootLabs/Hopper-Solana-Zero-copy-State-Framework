@@ -1,5 +1,8 @@
 //! Runtime cryptography helpers built on Solana syscalls and precompiles.
 
+/// Scheme-independent signed instruction transcripts and replay checks.
+pub mod intent;
+
 use crate::{Address, ProgramError};
 
 pub type Sha256Hash = [u8; 32];
