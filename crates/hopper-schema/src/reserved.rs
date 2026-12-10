@@ -531,7 +531,9 @@ pub(crate) const TYPESCRIPT_KEPT: &[&str] = typescript_globals![
     "describeError",
     "layoutFingerprint",
     "v1Limits",
-    // What `index.ts` exports of its own and from `transactions.ts`.
+    // What `index.ts` exports of its own and from `transactions.ts`, and
+    // the name it gives `intents.ts` as a whole.
+    "hopperIntents",
     "TransactionPlanRequest",
     "compareTransactionPlans",
     "AccountFactBinding",

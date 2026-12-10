@@ -1360,7 +1360,10 @@ fn write_ts_client(
     write!(f, "{}", TsIndex(prog))?;
     writeln!(f)?;
     writeln!(f, "=== transactions.ts ===")?;
-    f.write_str(TS_TRANSACTIONS_MODULE)
+    f.write_str(TS_TRANSACTIONS_MODULE)?;
+    writeln!(f)?;
+    writeln!(f, "=== intents.ts ===")?;
+    f.write_str(ts_intents_module())
 }
 
 /// What a generated TypeScript client calls an instruction's arguments,
@@ -3796,6 +3799,11 @@ pub struct TsIndex<'a>(pub &'a ProgramManifest);
 /// Compiled message decoding and ordered account-lock scheduling for `transactions.ts`.
 pub const TS_TRANSACTIONS_MODULE: &str = include_str!("clientgen/transactions.ts");
 
+/// Canonical signed-intent codec emitted with the TypeScript SDK.
+pub fn ts_intents_module() -> &'static str {
+    include_str!("clientgen/intents.ts")
+}
+
 impl<'a> fmt::Display for TsIndex<'a> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let prog = self.0;
@@ -3808,6 +3816,7 @@ impl<'a> fmt::Display for TsIndex<'a> {
         writeln!(f, "export * from \"./accounts\";")?;
         writeln!(f, "export * from \"./instructions\";")?;
         writeln!(f, "export * from \"./events\";")?;
+        writeln!(f, "export * as hopperIntents from \"./intents\";")?;
         writeln!(f, "export {{ bindAccountFact, findAccountFact, linkAccountFacts, planAccountTable, scheduleTransactions, type AccountFactBinding, type AccountFactBodyLayout, type AccountFactExpectation, type AccountFactStep, type AccountFactTree, type AccountFactTreeBinding, type TransactionScheduleInput }} from \"./transactions\";")?;
         writeln!(f)?;
         f.write_str(include_str!("clientgen/transaction_plans.ts"))
@@ -3834,6 +3843,8 @@ impl<'a> fmt::Display for TsIndex<'a> {
 /// === index.ts ===
 /// <contents>
 /// === transactions.ts ===
+/// <contents>
+/// === intents.ts ===
 /// <contents>
 /// ```
 pub struct TsClientGen<'a>(pub &'a ProgramManifest);
@@ -6485,6 +6496,7 @@ mod tests {
         assert!(output.contains("export * from \"./accounts\";"));
         assert!(output.contains("export * from \"./instructions\";"));
         assert!(output.contains("export * from \"./events\";"));
+        assert!(output.contains("export * as hopperIntents from \"./intents\";"));
     }
 
     #[test]
@@ -6496,6 +6508,8 @@ mod tests {
         assert!(output.contains("=== instructions.ts ==="));
         assert!(output.contains("=== events.ts ==="));
         assert!(output.contains("=== index.ts ==="));
+        assert!(output.contains("=== intents.ts ==="));
+        assert!(output.ends_with(ts_intents_module()));
     }
 
     #[test]
@@ -9270,6 +9284,7 @@ mod tests {
                 continue;
             }
             let from_other = line.starts_with("import ")
+                || line.starts_with("export * as ")
                 || line.starts_with("export {")
                 || line.starts_with("export type {");
             if from_other {
@@ -9281,7 +9296,7 @@ mod tests {
                             open = true;
                         }
                     },
-                    // `import * as name from ..`
+                    // `import * as name from ..`, and the same exported.
                     None => {
                         let bound = line.split(" from ").next().unwrap();
                         names.push(ident(bound.rsplit(' ').next().unwrap()));
@@ -9322,7 +9337,8 @@ mod tests {
         let end = out.find("=== transactions.ts ===").unwrap();
         let mut modules = out[..index].to_string();
         for line in out[index..end].lines() {
-            if line.starts_with("export ") && !line.starts_with("export *") {
+            let whole = line.starts_with("export *") && !line.starts_with("export * as ");
+            if line.starts_with("export ") && !whole {
                 modules.push_str(line);
                 modules.push('\n');
             }

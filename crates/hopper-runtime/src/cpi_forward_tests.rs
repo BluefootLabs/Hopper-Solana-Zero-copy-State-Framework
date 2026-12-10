@@ -15,11 +15,14 @@ struct Accounts {
 }
 
 fn accounts(spec: &[(u8, u64, bool, bool)]) -> Accounts {
+    accounts_with_len(spec, 8)
+}
+
+fn accounts_with_len(spec: &[(u8, u64, bool, bool)], data_len: usize) -> Accounts {
     let mut backing = Vec::new();
     let mut views = Vec::new();
     for &(key, lamports, signer, writable) in spec {
-        // Room for the header and eight data bytes.
-        let mut words = std::vec![0u64; (RuntimeAccount::SIZE + 8).div_ceil(8)];
+        let mut words = std::vec![0u64; (RuntimeAccount::SIZE + data_len).div_ceil(8)];
         let raw = words.as_mut_ptr().cast::<RuntimeAccount>();
         // SAFETY: the word allocation fits the header and stays alive in
         // `backing` for as long as the views do.
@@ -33,7 +36,7 @@ fn accounts(spec: &[(u8, u64, bool, bool)]) -> Accounts {
                 address: Address::new_from_array([key; 32]).into(),
                 owner: Address::new_from_array([0; 32]).into(),
                 lamports,
-                data_len: 8,
+                data_len: data_len as u64,
             });
         }
         // SAFETY: an initialized, aligned header followed by its data bytes.
@@ -1284,6 +1287,494 @@ fn prepared_indexed_topology_keeps_roles_and_rechecks_union_privileges() {
 }
 
 #[test]
+fn signed_intent_executes_only_the_prepared_action() {
+    use crate::crypto::intent::{
+        encode_intent, IntentAuthorization, IntentDomain, IntentWindow, RequiredSignature,
+    };
+    use crate::dyn_cpi::{CpiPlan, CpiRole};
+    use crate::instruction::InstructionView;
+
+    const PLAN: CpiPlan<2> =
+        CpiPlan::new([CpiRole::new(0, true, true), CpiRole::new(1, true, false)]);
+    const SWAPPED: CpiPlan<2> =
+        CpiPlan::new([CpiRole::new(1, true, true), CpiRole::new(0, true, false)]);
+    let set = accounts(&[
+        (71, 100, true, true),
+        (72, 20, true, true),
+        (73, 0, false, true),
+    ]);
+    let (from, to, authority) = (&set.views[0], &set.views[1], &set.views[2]);
+    let authorizing_program = Address::new_from_array([74; 32]);
+    let domain = IntentDomain {
+        deployment: &[75; 32],
+        authorizing_program: &authorizing_program,
+        authority_account: authority.address(),
+        suite: 7,
+        key_epoch: 1,
+    };
+    let window = IntentWindow {
+        nonce: 0,
+        valid_from_slot: 1,
+        valid_until_slot: 3,
+    };
+    let data = transfer(7);
+    let metas = [
+        InstructionAccount::writable_signer(from.address()),
+        InstructionAccount::writable(to.address()),
+    ];
+    let mut scratch = [0u8; 262];
+    let message = encode_intent(
+        &domain,
+        window,
+        &InstructionView {
+            program_id: &SYSTEM,
+            data: &data,
+            accounts: &metas,
+        },
+        &mut scratch,
+    )
+    .unwrap();
+    let requirements = [RequiredSignature {
+        scheme: 1,
+        public_key: &[76; 32],
+        min_signature_len: 64,
+        max_signature_len: 64,
+    }];
+    let signature = [77; 64];
+    let signatures = [&signature[..]];
+    let mut guard = authority.try_borrow_mut().unwrap();
+    let nonce: &mut [u8; 8] = (&mut guard[..]).try_into().unwrap();
+
+    // Even a backend that would accept these test signatures must not
+    // be called for a different target, privilege set, order or payload.
+    let changed_program = Address::new_from_array([78; 32]);
+    const DEMOTED: CpiPlan<2> =
+        CpiPlan::new([CpiRole::new(0, true, false), CpiRole::new(1, true, false)]);
+    for (plan, target, payload) in [
+        (&PLAN, &changed_program, data),
+        (&SWAPPED, &SYSTEM, data),
+        (&DEMOTED, &SYSTEM, data),
+        (&PLAN, &SYSTEM, transfer(8)),
+    ] {
+        assert_eq!(
+            plan.with_bound(target, &set.views, |call| {
+                call.invoke_authorized(
+                    &payload,
+                    &[],
+                    IntentAuthorization {
+                        domain: &domain,
+                        window,
+                        current_slot: 2,
+                        next_nonce: nonce,
+                        message,
+                        requirements: &requirements,
+                        signatures: &signatures,
+                    },
+                    |_, _, _, _| panic!("different action reached verifier"),
+                )
+            }),
+            Err(ProgramError::InvalidInstructionData)
+        );
+        assert_eq!(*nonce, [0; 8]);
+        assert_eq!((from.lamports(), to.lamports()), (100, 20));
+    }
+
+    PLAN.with_bound(&SYSTEM, &set.views, |call| {
+        for refusal in [true, false] {
+            let result = call.invoke_authorized(
+                &data,
+                &[],
+                IntentAuthorization {
+                    domain: &domain,
+                    window,
+                    current_slot: 2,
+                    next_nonce: nonce,
+                    message,
+                    requirements: &requirements,
+                    signatures: &signatures,
+                },
+                |scheme, key, bytes, sig| {
+                    assert_eq!(scheme, 1);
+                    assert_eq!(key, requirements[0].public_key);
+                    assert_eq!(bytes.as_ptr(), message.as_ptr());
+                    assert_eq!(sig.as_ptr(), signature.as_ptr());
+                    // Exercise dispatch binding, not signature cryptography.
+                    if refusal {
+                        Err(ProgramError::MissingRequiredSignature)
+                    } else {
+                        Ok(())
+                    }
+                },
+            );
+            if refusal {
+                assert_eq!(result, Err(ProgramError::MissingRequiredSignature));
+                assert_eq!(*nonce, [0; 8]);
+                assert_eq!((from.lamports(), to.lamports()), (100, 20));
+            } else {
+                result?;
+            }
+        }
+        assert_eq!(*nonce, 1u64.to_le_bytes());
+        assert_eq!((from.lamports(), to.lamports()), (93, 27));
+        assert_eq!(
+            call.invoke_authorized(
+                &data,
+                &[],
+                IntentAuthorization {
+                    domain: &domain,
+                    window,
+                    current_slot: 2,
+                    next_nonce: nonce,
+                    message,
+                    requirements: &requirements,
+                    signatures: &signatures,
+                },
+                |_, _, _, _| panic!("replay reached verifier"),
+            ),
+            Err(ProgramError::InvalidInstructionData)
+        );
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(*nonce, 1u64.to_le_bytes());
+    assert_eq!((from.lamports(), to.lamports()), (93, 27));
+}
+
+#[test]
+fn signed_intent_dispatch_refusal_restores_nonce() {
+    use crate::crypto::intent::{
+        encode_intent, IntentAuthorization, IntentDomain, IntentWindow, RequiredSignature,
+    };
+    use crate::dyn_cpi::{CpiPlan, CpiRole};
+    use crate::instruction::InstructionView;
+    const PLAN: CpiPlan<2> =
+        CpiPlan::new([CpiRole::new(0, true, true), CpiRole::new(1, true, false)]);
+    let set = accounts(&[
+        (81, 100, true, true),
+        (82, 20, false, true),
+        (83, 0, false, true),
+    ]);
+    let (from, to, authority) = (&set.views[0], &set.views[1], &set.views[2]);
+    let domain = IntentDomain {
+        deployment: &[84; 32],
+        authorizing_program: &SYSTEM,
+        authority_account: authority.address(),
+        suite: 7,
+        key_epoch: 1,
+    };
+    let window = IntentWindow {
+        nonce: 0,
+        valid_from_slot: 1,
+        valid_until_slot: 3,
+    };
+    let data = transfer(7);
+    let metas = [
+        InstructionAccount::writable_signer(from.address()),
+        InstructionAccount::writable(to.address()),
+    ];
+    let requirements = [RequiredSignature {
+        scheme: 1,
+        public_key: &[85; 32],
+        min_signature_len: 64,
+        max_signature_len: 64,
+    }];
+    let signature = [86; 64];
+    let signatures = [&signature[..]];
+    let mut scratch = [0u8; 262];
+    let message = encode_intent(
+        &domain,
+        window,
+        &InstructionView {
+            program_id: &SYSTEM,
+            data: &data,
+            accounts: &metas,
+        },
+        &mut scratch,
+    )
+    .unwrap();
+    let mut guard = authority.try_borrow_mut().unwrap();
+    let nonce: &mut [u8; 8] = (&mut guard[..]).try_into().unwrap();
+
+    PLAN.with_bound(&SYSTEM, &set.views, |call| {
+        // The verifier may run while a live borrow exists, but successful
+        // verification does not entitle a CPI to bypass that borrow.
+        let mut held = None;
+        assert_eq!(
+            call.invoke_authorized(
+                &data,
+                &[],
+                IntentAuthorization {
+                    domain: &domain,
+                    window,
+                    current_slot: 2,
+                    next_nonce: nonce,
+                    message,
+                    requirements: &requirements,
+                    signatures: &signatures,
+                },
+                |_, _, _, _| {
+                    held = Some(to.try_borrow()?);
+                    Ok(())
+                },
+            ),
+            Err(ProgramError::AccountBorrowFailed)
+        );
+        assert_eq!(*nonce, [0; 8]);
+        assert_eq!((from.lamports(), to.lamports()), (100, 20));
+        drop(held);
+        call.invoke_authorized(
+            &data,
+            &[],
+            IntentAuthorization {
+                domain: &domain,
+                window,
+                current_slot: 2,
+                next_nonce: nonce,
+                message,
+                requirements: &requirements,
+                signatures: &signatures,
+            },
+            |_, _, _, _| Ok(()),
+        )
+    })
+    .unwrap();
+    assert_eq!(*nonce, 1u64.to_le_bytes());
+    assert_eq!((from.lamports(), to.lamports()), (93, 27));
+}
+
+fn authority_policy_bytes(suite: u16, keys: &[(u16, u32, &[u8])]) -> Vec<u8> {
+    let mut bytes = b"HOPPOL01".to_vec();
+    bytes.extend_from_slice(&suite.to_le_bytes());
+    bytes.extend_from_slice(&(keys.len() as u16).to_le_bytes());
+    for &(scheme, signature_len, key) in keys {
+        bytes.extend_from_slice(&scheme.to_le_bytes());
+        bytes.extend_from_slice(&[0, 0]);
+        bytes.extend_from_slice(&signature_len.to_le_bytes());
+        bytes.extend_from_slice(&signature_len.to_le_bytes());
+        bytes.extend_from_slice(&(key.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(key);
+    }
+    bytes
+}
+
+#[test]
+fn authority_account_persists_policy_and_rotates_only_under_the_old_keys() {
+    use crate::crypto::intent::{
+        authority::{AuthorityAccount, AuthorityPolicy},
+        encode_intent, IntentDomain, IntentProof, IntentWindow,
+    };
+    use crate::instruction::InstructionView;
+
+    let set = accounts_with_len(&[(91, 100, false, true), (92, 100, false, true)], 256);
+    let account = &set.views[0];
+    let other = &set.views[1];
+    let expected = account.address();
+    let old = authority_policy_bytes(7, &[(1, 64, &[1; 32]), (2, 128, &[2; 32])]);
+    let new = authority_policy_bytes(8, &[(3, 64, &[3; 32])]);
+    let old_policy = AuthorityPolicy::parse(&old).unwrap();
+    assert_eq!(old_policy.signature_count(), 2);
+
+    assert_eq!(
+        AuthorityAccount::initialize(other, expected, &SYSTEM, 1, old_policy),
+        Err(ProgramError::IncorrectAuthority)
+    );
+    let foreign = Address::new_from_array([99; 32]);
+    assert!(AuthorityAccount::initialize(account, expected, &foreign, 1, old_policy).is_err());
+    assert_eq!(
+        AuthorityAccount::initialize(account, expected, &SYSTEM, 0, old_policy),
+        Err(ProgramError::InvalidArgument)
+    );
+    AuthorityAccount::initialize(account, expected, &SYSTEM, 1, old_policy).unwrap();
+    assert_eq!(
+        AuthorityAccount::initialize(account, expected, &SYSTEM, 1, old_policy),
+        Err(ProgramError::AccountAlreadyInitialized)
+    );
+
+    let deployment = [9; 32];
+    let window = IntentWindow {
+        nonce: 0,
+        valid_from_slot: 0,
+        valid_until_slot: 0,
+    };
+    let domain = IntentDomain {
+        deployment: &deployment,
+        authorizing_program: &SYSTEM,
+        authority_account: expected,
+        suite: 7,
+        key_epoch: 1,
+    };
+    let mut rotation = b"HOPROT01".to_vec();
+    rotation.extend_from_slice(&new);
+    let metas = [InstructionAccount::writable(expected)];
+    let action = InstructionView {
+        program_id: &SYSTEM,
+        accounts: &metas,
+        data: &rotation,
+    };
+    let mut message_scratch = [0u8; 512];
+    let message = encode_intent(&domain, window, &action, &mut message_scratch).unwrap();
+    let a = [4; 64];
+    let b = [5; 128];
+    let signatures = [&a[..], &b[..]];
+    let proof = IntentProof {
+        message,
+        signatures: &signatures,
+    };
+    let mut authority = AuthorityAccount::load(account, expected, &SYSTEM).unwrap();
+    assert_eq!(authority.epoch_and_nonce().unwrap(), (1, 0));
+    assert!(AuthorityAccount::load(account, expected, &SYSTEM).is_err());
+
+    // The second required signature fails. Neither nonce nor keys change.
+    assert_eq!(
+        authority.rotate(
+            &deployment,
+            window,
+            &rotation,
+            &proof,
+            |scheme, _, _, _| {
+                if scheme == 2 {
+                    Err(ProgramError::MissingRequiredSignature)
+                } else {
+                    Ok(())
+                }
+            },
+            |_| panic!("failed old policy reached replacement validation"),
+        ),
+        Err(ProgramError::MissingRequiredSignature)
+    );
+    assert_eq!(authority.epoch_and_nonce().unwrap(), (1, 0));
+    assert_eq!(authority.policy().unwrap().encoded(), old);
+
+    // A signed rotation can still be disallowed by the application's policy.
+    assert_eq!(
+        authority.rotate(
+            &deployment,
+            window,
+            &rotation,
+            &proof,
+            |_, _, _, _| Ok(()),
+            |_| Err(ProgramError::InvalidArgument),
+        ),
+        Err(ProgramError::InvalidArgument)
+    );
+    assert_eq!(authority.epoch_and_nonce().unwrap(), (1, 0));
+
+    let mut changed = rotation.clone();
+    *changed.last_mut().unwrap() ^= 1;
+    assert_eq!(
+        authority.rotate(
+            &deployment,
+            window,
+            &changed,
+            &proof,
+            |_, _, _, _| panic!("changed policy reached verifier"),
+            |_| panic!("changed policy reached replacement validation"),
+        ),
+        Err(ProgramError::InvalidInstructionData)
+    );
+
+    let mut seen = 0;
+    authority
+        .rotate(
+            &deployment,
+            window,
+            &rotation,
+            &proof,
+            |scheme, key, bytes, signature| {
+                seen += 1;
+                assert_eq!(scheme, seen);
+                assert_eq!(key, &[scheme as u8; 32]);
+                assert_eq!(bytes.as_ptr(), message.as_ptr());
+                assert_eq!(
+                    signature.as_ptr(),
+                    signatures[usize::from(scheme - 1)].as_ptr()
+                );
+                Ok(())
+            },
+            |policy| {
+                assert_eq!(policy.suite(), 8);
+                assert_eq!(policy.signature_count(), 1);
+                Ok(())
+            },
+        )
+        .unwrap();
+    assert_eq!(seen, 2);
+    assert_eq!(authority.epoch_and_nonce().unwrap(), (2, 1));
+    assert_eq!(authority.policy().unwrap().encoded(), new);
+
+    // The old proof no longer reaches the backend.
+    assert_eq!(
+        authority.rotate(
+            &deployment,
+            window,
+            &rotation,
+            &proof,
+            |_, _, _, _| panic!("old proof reached verifier"),
+            |_| panic!("old proof reached replacement validation"),
+        ),
+        Err(ProgramError::InvalidInstructionData)
+    );
+    let new_window = IntentWindow { nonce: 1, ..window };
+    let new_domain = IntentDomain {
+        suite: 8,
+        key_epoch: 2,
+        ..domain
+    };
+    let mut new_scratch = [0u8; 512];
+    let new_message = encode_intent(&new_domain, new_window, &action, &mut new_scratch).unwrap();
+    let new_signatures = [&a[..]];
+    let new_proof = IntentProof {
+        message: new_message,
+        signatures: &new_signatures,
+    };
+    authority
+        .consume(
+            &deployment,
+            new_window,
+            &action,
+            &new_proof,
+            |scheme, key, _, _| {
+                assert_eq!(scheme, 3);
+                assert_eq!(key, &[3; 32]);
+                Ok(())
+            },
+        )
+        .unwrap();
+    assert_eq!(authority.epoch_and_nonce().unwrap(), (2, 2));
+    drop(authority);
+    let bytes = account.try_borrow().unwrap();
+    assert!(bytes[32 + new.len()..32 + old.len()]
+        .iter()
+        .all(|&byte| byte == 0));
+}
+
+#[test]
+fn authority_policy_rejects_malformed_key_records_without_backend_work() {
+    use crate::crypto::intent::authority::AuthorityPolicy;
+    let policy = authority_policy_bytes(7, &[(1, 64, &[1; 32]), (2, 128, &[2; 32])]);
+    for end in 0..policy.len() {
+        assert!(AuthorityPolicy::parse(&policy[..end]).is_err());
+    }
+    let mut extended = policy.clone();
+    extended.push(0);
+    assert!(AuthorityPolicy::parse(&extended).is_err());
+    for (offset, value) in [
+        (0, 0),
+        (8, 0),
+        (10, 0),
+        (12, 0),
+        (14, 1),
+        (16, 0),
+        (20, 0),
+        (24, 0),
+    ] {
+        let mut changed = policy.clone();
+        changed[offset] = value;
+        assert!(AuthorityPolicy::parse(&changed).is_err(), "offset {offset}");
+    }
+}
+
+#[test]
 fn prepared_indexed_topology_reuses_memory_and_refreshes_each_transfer() {
     use crate::cpi::PreparedIndexedCpi;
     use crate::instruction::CpiAccount;
@@ -1329,4 +1820,141 @@ fn prepared_indexed_topology_does_not_retain_delegation_between_calls() {
     plan.invoke_signed_in(&transfer(7), &[], &mut records)
         .unwrap();
     assert_eq!((set.views[0].lamports(), set.views[1].lamports()), (86, 34));
+}
+
+#[test]
+fn persistent_authority_dispatch_binds_exact_plan_and_restores_failed_nonce() {
+    use crate::crypto::intent::{
+        authority::{AuthorityAccount, AuthorityPolicy},
+        encode_intent, IntentDomain, IntentProof, IntentWindow,
+    };
+    use crate::dyn_cpi::{CpiPlan, CpiRole};
+    use crate::instruction::InstructionView;
+
+    const PLAN: CpiPlan<2> =
+        CpiPlan::new([CpiRole::new(0, true, true), CpiRole::new(1, true, false)]);
+    let set = accounts_with_len(
+        &[
+            (101, 100, true, true),
+            (102, 20, false, true),
+            (103, 0, false, true),
+        ],
+        256,
+    );
+    let (from, to, account) = (&set.views[0], &set.views[1], &set.views[2]);
+    let policy = authority_policy_bytes(7, &[(1, 64, &[4; 32]), (2, 128, &[5; 32])]);
+    AuthorityAccount::initialize(
+        account,
+        account.address(),
+        &SYSTEM,
+        1,
+        AuthorityPolicy::parse(&policy).unwrap(),
+    )
+    .unwrap();
+    let mut authority = AuthorityAccount::load(account, account.address(), &SYSTEM).unwrap();
+    let deployment = [6; 32];
+    let window = IntentWindow {
+        nonce: 0,
+        valid_from_slot: 0,
+        valid_until_slot: 0,
+    };
+    let domain = IntentDomain {
+        deployment: &deployment,
+        authorizing_program: &SYSTEM,
+        authority_account: account.address(),
+        suite: 7,
+        key_epoch: 1,
+    };
+    let metas = [
+        InstructionAccount::writable_signer(from.address()),
+        InstructionAccount::writable(to.address()),
+    ];
+    let data = transfer(7);
+    let action = InstructionView {
+        program_id: &SYSTEM,
+        accounts: &metas,
+        data: &data,
+    };
+    let mut message_scratch = [0; 262];
+    let message = encode_intent(&domain, window, &action, &mut message_scratch).unwrap();
+    let a = [7; 64];
+    let b = [8; 128];
+    let signatures = [&a[..], &b[..]];
+    let proof = IntentProof {
+        message,
+        signatures: &signatures,
+    };
+
+    PLAN.with_bound(&SYSTEM, &set.views, |call| {
+        assert_eq!(
+            call.invoke_authorized_account(
+                &transfer(8),
+                &[],
+                &mut authority,
+                &deployment,
+                window,
+                &proof,
+                |_, _, _, _| panic!("substituted action")
+            ),
+            Err(ProgramError::InvalidInstructionData)
+        );
+        assert_eq!(authority.epoch_and_nonce().unwrap(), (1, 0));
+        {
+            let _held = to.try_borrow()?;
+            assert_eq!(
+                call.invoke_authorized_account(
+                    &data,
+                    &[],
+                    &mut authority,
+                    &deployment,
+                    window,
+                    &proof,
+                    |_, _, _, _| Ok(())
+                ),
+                Err(ProgramError::AccountBorrowFailed)
+            );
+            assert_eq!(authority.epoch_and_nonce().unwrap(), (1, 0));
+            assert_eq!((from.lamports(), to.lamports()), (100, 20));
+        }
+        let mut seen = 0;
+        call.invoke_authorized_account(
+            &data,
+            &[],
+            &mut authority,
+            &deployment,
+            window,
+            &proof,
+            |scheme, key, bytes, signature| {
+                seen += 1;
+                assert_eq!(scheme, seen);
+                assert_eq!(key, &[scheme as u8 + 3; 32]);
+                assert_eq!(bytes.as_ptr(), message.as_ptr());
+                assert_eq!(
+                    signature.as_ptr(),
+                    signatures[usize::from(scheme - 1)].as_ptr()
+                );
+                Ok(())
+            },
+        )?;
+        assert_eq!(seen, 2);
+        assert_eq!(authority.epoch_and_nonce().unwrap(), (1, 1));
+        assert_eq!((from.lamports(), to.lamports()), (93, 27));
+        assert_eq!(
+            call.invoke_authorized_account(
+                &data,
+                &[],
+                &mut authority,
+                &deployment,
+                window,
+                &proof,
+                |_, _, _, _| panic!("replayed action")
+            ),
+            Err(ProgramError::InvalidInstructionData)
+        );
+        Ok(())
+    })
+    .unwrap();
+    drop(authority);
+    let reloaded = AuthorityAccount::load(account, account.address(), &SYSTEM).unwrap();
+    assert_eq!(reloaded.epoch_and_nonce().unwrap(), (1, 1));
 }

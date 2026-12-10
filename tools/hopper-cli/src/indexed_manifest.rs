@@ -335,6 +335,10 @@ impl ManifestDocument {
                 "transactions.ts",
                 hopper_schema::clientgen::TS_TRANSACTIONS_MODULE.to_owned(),
             ),
+            (
+                "intents.ts",
+                hopper_schema::clientgen::ts_intents_module().to_owned(),
+            ),
         ];
         if !self.indexes.is_empty() {
             files.push(("indexed.ts", self.indexed_module()));

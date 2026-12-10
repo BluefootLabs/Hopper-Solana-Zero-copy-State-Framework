@@ -229,6 +229,7 @@ impl core::clone::Clone for hopper_runtime::WritableChecked
 impl core::clone::Clone for hopper_runtime::WriteRange
 impl core::clone::Clone for hopper_runtime::crank::CrankMarker
 impl core::clone::Clone for hopper_runtime::crypto::ProcessedInstruction
+impl core::clone::Clone for hopper_runtime::crypto::intent::IntentWindow
 impl core::clone::Clone for hopper_runtime::dyn_cpi::CpiRole
 impl core::clone::Clone for hopper_runtime::dyn_cpi::CpiSlot
 impl core::clone::Clone for hopper_runtime::ix::Meta
@@ -265,6 +266,7 @@ impl core::cmp::Eq for hopper_runtime::TokenExtensionsChecked
 impl core::cmp::Eq for hopper_runtime::Unchecked
 impl core::cmp::Eq for hopper_runtime::WritableChecked
 impl core::cmp::Eq for hopper_runtime::WriteRange
+impl core::cmp::Eq for hopper_runtime::crypto::intent::IntentWindow
 impl core::cmp::Eq for hopper_runtime::dyn_cpi::CpiRole
 impl core::cmp::Eq for hopper_runtime::dyn_cpi::CpiSlot
 impl core::cmp::Eq for hopper_runtime::ix::Meta
@@ -302,6 +304,7 @@ impl core::cmp::PartialEq for hopper_runtime::TokenExtensionsChecked
 impl core::cmp::PartialEq for hopper_runtime::Unchecked
 impl core::cmp::PartialEq for hopper_runtime::WritableChecked
 impl core::cmp::PartialEq for hopper_runtime::WriteRange
+impl core::cmp::PartialEq for hopper_runtime::crypto::intent::IntentWindow
 impl core::cmp::PartialEq for hopper_runtime::dyn_cpi::CpiRole
 impl core::cmp::PartialEq for hopper_runtime::dyn_cpi::CpiSlot
 impl core::cmp::PartialEq for hopper_runtime::ix::Meta
@@ -368,6 +371,7 @@ impl core::fmt::Debug for hopper_runtime::WritePolicy
 impl core::fmt::Debug for hopper_runtime::WriteRange
 impl core::fmt::Debug for hopper_runtime::crank::CrankMarker
 impl core::fmt::Debug for hopper_runtime::crypto::ProcessedInstruction
+impl core::fmt::Debug for hopper_runtime::crypto::intent::IntentWindow
 impl core::fmt::Debug for hopper_runtime::dyn_cpi::CpiRole
 impl core::fmt::Debug for hopper_runtime::dyn_cpi::CpiSlot
 impl core::fmt::Debug for hopper_runtime::ix::Meta
@@ -410,6 +414,7 @@ impl core::marker::Copy for hopper_runtime::Unchecked
 impl core::marker::Copy for hopper_runtime::WritableChecked
 impl core::marker::Copy for hopper_runtime::WriteRange
 impl core::marker::Copy for hopper_runtime::crank::CrankMarker
+impl core::marker::Copy for hopper_runtime::crypto::intent::IntentWindow
 impl core::marker::Copy for hopper_runtime::dyn_cpi::CpiRole
 impl core::marker::Copy for hopper_runtime::dyn_cpi::CpiSlot
 impl core::marker::Copy for hopper_runtime::ix::Meta
@@ -457,6 +462,7 @@ impl core::marker::Freeze for hopper_runtime::WritePolicy [auto]
 impl core::marker::Freeze for hopper_runtime::WriteRange [auto]
 impl core::marker::Freeze for hopper_runtime::crank::CrankMarker [auto]
 impl core::marker::Freeze for hopper_runtime::crypto::ProcessedInstruction [auto]
+impl core::marker::Freeze for hopper_runtime::crypto::intent::IntentWindow [auto]
 impl core::marker::Freeze for hopper_runtime::dyn_cpi::CpiRole [auto]
 impl core::marker::Freeze for hopper_runtime::dyn_cpi::CpiSlot [auto]
 impl core::marker::Freeze for hopper_runtime::ix::Meta [auto]
@@ -508,6 +514,7 @@ impl core::marker::Send for hopper_runtime::WritePolicy [auto]
 impl core::marker::Send for hopper_runtime::WriteRange [auto]
 impl core::marker::Send for hopper_runtime::crank::CrankMarker [auto]
 impl core::marker::Send for hopper_runtime::crypto::ProcessedInstruction [auto]
+impl core::marker::Send for hopper_runtime::crypto::intent::IntentWindow [auto]
 impl core::marker::Send for hopper_runtime::dyn_cpi::CpiRole [auto]
 impl core::marker::Send for hopper_runtime::dyn_cpi::CpiSlot [auto]
 impl core::marker::Send for hopper_runtime::ix::Meta [auto]
@@ -547,6 +554,7 @@ impl core::marker::StructuralPartialEq for hopper_runtime::TokenExtensionsChecke
 impl core::marker::StructuralPartialEq for hopper_runtime::Unchecked
 impl core::marker::StructuralPartialEq for hopper_runtime::WritableChecked
 impl core::marker::StructuralPartialEq for hopper_runtime::WriteRange
+impl core::marker::StructuralPartialEq for hopper_runtime::crypto::intent::IntentWindow
 impl core::marker::StructuralPartialEq for hopper_runtime::dyn_cpi::CpiRole
 impl core::marker::StructuralPartialEq for hopper_runtime::dyn_cpi::CpiSlot
 impl core::marker::StructuralPartialEq for hopper_runtime::ix::Meta
@@ -594,6 +602,7 @@ impl core::marker::Sync for hopper_runtime::WritePolicy [auto]
 impl core::marker::Sync for hopper_runtime::WriteRange [auto]
 impl core::marker::Sync for hopper_runtime::crank::CrankMarker [auto]
 impl core::marker::Sync for hopper_runtime::crypto::ProcessedInstruction [auto]
+impl core::marker::Sync for hopper_runtime::crypto::intent::IntentWindow [auto]
 impl core::marker::Sync for hopper_runtime::dyn_cpi::CpiRole [auto]
 impl core::marker::Sync for hopper_runtime::dyn_cpi::CpiSlot [auto]
 impl core::marker::Sync for hopper_runtime::ix::Meta [auto]
@@ -645,6 +654,7 @@ impl core::marker::Unpin for hopper_runtime::WritePolicy [auto]
 impl core::marker::Unpin for hopper_runtime::WriteRange [auto]
 impl core::marker::Unpin for hopper_runtime::crank::CrankMarker [auto]
 impl core::marker::Unpin for hopper_runtime::crypto::ProcessedInstruction [auto]
+impl core::marker::Unpin for hopper_runtime::crypto::intent::IntentWindow [auto]
 impl core::marker::Unpin for hopper_runtime::dyn_cpi::CpiRole [auto]
 impl core::marker::Unpin for hopper_runtime::dyn_cpi::CpiSlot [auto]
 impl core::marker::Unpin for hopper_runtime::ix::Meta [auto]
@@ -696,6 +706,7 @@ impl core::marker::UnsafeUnpin for hopper_runtime::WritePolicy [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::WriteRange [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::crank::CrankMarker [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::crypto::ProcessedInstruction [auto]
+impl core::marker::UnsafeUnpin for hopper_runtime::crypto::intent::IntentWindow [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::dyn_cpi::CpiRole [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::dyn_cpi::CpiSlot [auto]
 impl core::marker::UnsafeUnpin for hopper_runtime::ix::Meta [auto]
@@ -750,6 +761,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::WritePolicy [au
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::WriteRange [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::crank::CrankMarker [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::crypto::ProcessedInstruction [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::crypto::intent::IntentWindow [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::dyn_cpi::CpiRole [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::dyn_cpi::CpiSlot [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::ix::Meta [auto]
@@ -801,6 +813,7 @@ impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::WritePolicy [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::WriteRange [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::crank::CrankMarker [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::crypto::ProcessedInstruction [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::crypto::intent::IntentWindow [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::dyn_cpi::CpiRole [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::dyn_cpi::CpiSlot [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_runtime::ix::Meta [auto]
@@ -966,6 +979,20 @@ impl<'a, 'info> !core::panic::unwind_safe::UnwindSafe for hopper_runtime::LazyCo
 impl<'a, 'info> core::marker::Freeze for hopper_runtime::LazyContext<'a, 'info> [auto]
 impl<'a, 'info> core::marker::Unpin for hopper_runtime::LazyContext<'a, 'info> [auto]
 impl<'a, 'info> core::marker::UnsafeUnpin for hopper_runtime::LazyContext<'a, 'info> [auto]
+impl<'a, 'nonce> !core::panic::unwind_safe::UnwindSafe for hopper_runtime::crypto::intent::IntentAuthorization<'a, 'nonce> [auto]
+impl<'a, 'nonce> core::marker::Freeze for hopper_runtime::crypto::intent::IntentAuthorization<'a, 'nonce> [auto]
+impl<'a, 'nonce> core::marker::Send for hopper_runtime::crypto::intent::IntentAuthorization<'a, 'nonce> [auto]
+impl<'a, 'nonce> core::marker::Sync for hopper_runtime::crypto::intent::IntentAuthorization<'a, 'nonce> [auto]
+impl<'a, 'nonce> core::marker::Unpin for hopper_runtime::crypto::intent::IntentAuthorization<'a, 'nonce> [auto]
+impl<'a, 'nonce> core::marker::UnsafeUnpin for hopper_runtime::crypto::intent::IntentAuthorization<'a, 'nonce> [auto]
+impl<'a, 'nonce> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::crypto::intent::IntentAuthorization<'a, 'nonce> [auto]
+impl<'a, 'scratch> core::marker::Freeze for hopper_runtime::crypto::intent::IntentProof<'a, 'scratch> [auto]
+impl<'a, 'scratch> core::marker::Send for hopper_runtime::crypto::intent::IntentProof<'a, 'scratch> [auto]
+impl<'a, 'scratch> core::marker::Sync for hopper_runtime::crypto::intent::IntentProof<'a, 'scratch> [auto]
+impl<'a, 'scratch> core::marker::Unpin for hopper_runtime::crypto::intent::IntentProof<'a, 'scratch> [auto]
+impl<'a, 'scratch> core::marker::UnsafeUnpin for hopper_runtime::crypto::intent::IntentProof<'a, 'scratch> [auto]
+impl<'a, 'scratch> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::crypto::intent::IntentProof<'a, 'scratch> [auto]
+impl<'a, 'scratch> core::panic::unwind_safe::UnwindSafe for hopper_runtime::crypto::intent::IntentProof<'a, 'scratch> [auto]
 impl<'a, 'x: 'a> hopper_runtime::token::TokenInstruction<'a> for hopper_runtime::token::AmountToUiAmount<'x>
 impl<'a, 'x: 'a> hopper_runtime::token::TokenInstruction<'a> for hopper_runtime::token::ApproveChecked<'x>
 impl<'a, 'x: 'a> hopper_runtime::token::TokenInstruction<'a> for hopper_runtime::token::BurnChecked<'x>
@@ -1218,6 +1245,7 @@ impl<'a> !core::marker::Send for hopper_runtime::RemainingTyped<'a> [auto]
 impl<'a> !core::marker::Send for hopper_runtime::Seed<'a> [auto]
 impl<'a> !core::marker::Send for hopper_runtime::SegmentLease<'a> [auto]
 impl<'a> !core::marker::Send for hopper_runtime::account::RemainingAccounts<'a> [auto]
+impl<'a> !core::marker::Send for hopper_runtime::crypto::intent::authority::AuthorityAccount<'a> [auto]
 impl<'a> !core::marker::Send for hopper_runtime::remaining::RemainingIter<'a> [auto]
 impl<'a> !core::marker::Send for hopper_runtime::system::AdvanceNonceAccount<'a> [auto]
 impl<'a> !core::marker::Send for hopper_runtime::system::Allocate<'a> [auto]
@@ -1321,6 +1349,7 @@ impl<'a> !core::marker::Sync for hopper_runtime::RemainingTyped<'a> [auto]
 impl<'a> !core::marker::Sync for hopper_runtime::Seed<'a> [auto]
 impl<'a> !core::marker::Sync for hopper_runtime::SegmentLease<'a> [auto]
 impl<'a> !core::marker::Sync for hopper_runtime::account::RemainingAccounts<'a> [auto]
+impl<'a> !core::marker::Sync for hopper_runtime::crypto::intent::authority::AuthorityAccount<'a> [auto]
 impl<'a> !core::marker::Sync for hopper_runtime::remaining::RemainingIter<'a> [auto]
 impl<'a> !core::marker::Sync for hopper_runtime::system::AdvanceNonceAccount<'a> [auto]
 impl<'a> !core::marker::Sync for hopper_runtime::system::Allocate<'a> [auto]
@@ -1414,6 +1443,7 @@ impl<'a> !core::marker::Sync for hopper_runtime::token_metadata_ix::UpdateTokenG
 impl<'a> !core::marker::Sync for hopper_runtime::token_metadata_ix::UpdateTokenGroupMaxSize<'a> [auto]
 impl<'a> !core::panic::unwind_safe::UnwindSafe for hopper_runtime::SegmentBorrowGuard<'a> [auto]
 impl<'a> !core::panic::unwind_safe::UnwindSafe for hopper_runtime::SegmentLease<'a> [auto]
+impl<'a> !core::panic::unwind_safe::UnwindSafe for hopper_runtime::crypto::intent::authority::AuthorityAccount<'a> [auto]
 impl<'a> !core::panic::unwind_safe::UnwindSafe for hopper_runtime::log::StackWriter<'a> [auto]
 impl<'a> core::clone::Clone for hopper_runtime::AccountAudit<'a>
 impl<'a> core::clone::Clone for hopper_runtime::BorshReader<'a>
@@ -1423,6 +1453,9 @@ impl<'a> core::clone::Clone for hopper_runtime::Seed<'a>
 impl<'a> core::clone::Clone for hopper_runtime::StoredInstruction<'a>
 impl<'a> core::clone::Clone for hopper_runtime::TailBytes<'a>
 impl<'a> core::clone::Clone for hopper_runtime::TailStr<'a>
+impl<'a> core::clone::Clone for hopper_runtime::crypto::intent::IntentDomain<'a>
+impl<'a> core::clone::Clone for hopper_runtime::crypto::intent::RequiredSignature<'a>
+impl<'a> core::clone::Clone for hopper_runtime::crypto::intent::authority::AuthorityPolicy<'a>
 impl<'a> core::clone::Clone for hopper_runtime::token::MintConfig<'a>
 impl<'a> core::clone::Clone for hopper_runtime::token_2022_ext::ExtensionPolicy<'a>
 impl<'a> core::clone::Clone for hopper_runtime::token_account::TokenAccountPlan<'a>
@@ -1431,10 +1464,14 @@ impl<'a> core::clone::Clone for hopper_runtime::token_metadata_ix::MetadataField
 impl<'a> core::clone::Clone for hopper_runtime::token_mint::MintExtension<'a>
 impl<'a> core::cmp::Eq for hopper_runtime::TailBytes<'a>
 impl<'a> core::cmp::Eq for hopper_runtime::TailStr<'a>
+impl<'a> core::cmp::Eq for hopper_runtime::crypto::intent::IntentDomain<'a>
+impl<'a> core::cmp::Eq for hopper_runtime::crypto::intent::RequiredSignature<'a>
 impl<'a> core::cmp::Eq for hopper_runtime::token_2022_ext::ExtensionPolicy<'a>
 impl<'a> core::cmp::Eq for hopper_runtime::token_metadata_ix::MetadataField<'a>
 impl<'a> core::cmp::PartialEq for hopper_runtime::TailBytes<'a>
 impl<'a> core::cmp::PartialEq for hopper_runtime::TailStr<'a>
+impl<'a> core::cmp::PartialEq for hopper_runtime::crypto::intent::IntentDomain<'a>
+impl<'a> core::cmp::PartialEq for hopper_runtime::crypto::intent::RequiredSignature<'a>
 impl<'a> core::cmp::PartialEq for hopper_runtime::token_2022_ext::ExtensionPolicy<'a>
 impl<'a> core::cmp::PartialEq for hopper_runtime::token_metadata_ix::MetadataField<'a>
 impl<'a> core::convert::From<&'a [u8]> for hopper_runtime::Seed<'a>
@@ -1447,6 +1484,8 @@ impl<'a> core::fmt::Debug for hopper_runtime::Seed<'a>
 impl<'a> core::fmt::Debug for hopper_runtime::SegmentLease<'a>
 impl<'a> core::fmt::Debug for hopper_runtime::StoredInstruction<'a>
 impl<'a> core::fmt::Debug for hopper_runtime::crypto::ProcessedInstructionView<'a>
+impl<'a> core::fmt::Debug for hopper_runtime::crypto::intent::IntentDomain<'a>
+impl<'a> core::fmt::Debug for hopper_runtime::crypto::intent::RequiredSignature<'a>
 impl<'a> core::fmt::Debug for hopper_runtime::token_2022_ext::ExtensionPolicy<'a>
 impl<'a> core::fmt::Debug for hopper_runtime::token_metadata_ix::MetadataField<'a>
 impl<'a> core::iter::traits::iterator::Iterator for hopper_runtime::remaining::RemainingIter<'a>
@@ -1457,6 +1496,9 @@ impl<'a> core::marker::Copy for hopper_runtime::InstructionAccount<'a>
 impl<'a> core::marker::Copy for hopper_runtime::StoredInstruction<'a>
 impl<'a> core::marker::Copy for hopper_runtime::TailBytes<'a>
 impl<'a> core::marker::Copy for hopper_runtime::TailStr<'a>
+impl<'a> core::marker::Copy for hopper_runtime::crypto::intent::IntentDomain<'a>
+impl<'a> core::marker::Copy for hopper_runtime::crypto::intent::RequiredSignature<'a>
+impl<'a> core::marker::Copy for hopper_runtime::crypto::intent::authority::AuthorityPolicy<'a>
 impl<'a> core::marker::Copy for hopper_runtime::token::MintConfig<'a>
 impl<'a> core::marker::Copy for hopper_runtime::token_2022_ext::ExtensionPolicy<'a>
 impl<'a> core::marker::Copy for hopper_runtime::token_account::TokenAccountPlan<'a>
@@ -1482,6 +1524,10 @@ impl<'a> core::marker::Freeze for hopper_runtime::TailBytes<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_runtime::TailStr<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_runtime::account::RemainingAccounts<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_runtime::crypto::ProcessedInstructionView<'a> [auto]
+impl<'a> core::marker::Freeze for hopper_runtime::crypto::intent::IntentDomain<'a> [auto]
+impl<'a> core::marker::Freeze for hopper_runtime::crypto::intent::RequiredSignature<'a> [auto]
+impl<'a> core::marker::Freeze for hopper_runtime::crypto::intent::authority::AuthorityAccount<'a> [auto]
+impl<'a> core::marker::Freeze for hopper_runtime::crypto::intent::authority::AuthorityPolicy<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_runtime::log::StackWriter<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_runtime::remaining::RemainingIter<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_runtime::system::AdvanceNonceAccount<'a> [auto]
@@ -1586,6 +1632,9 @@ impl<'a> core::marker::Send for hopper_runtime::StoredInstruction<'a> [auto]
 impl<'a> core::marker::Send for hopper_runtime::TailBytes<'a> [auto]
 impl<'a> core::marker::Send for hopper_runtime::TailStr<'a> [auto]
 impl<'a> core::marker::Send for hopper_runtime::crypto::ProcessedInstructionView<'a> [auto]
+impl<'a> core::marker::Send for hopper_runtime::crypto::intent::IntentDomain<'a> [auto]
+impl<'a> core::marker::Send for hopper_runtime::crypto::intent::RequiredSignature<'a> [auto]
+impl<'a> core::marker::Send for hopper_runtime::crypto::intent::authority::AuthorityPolicy<'a> [auto]
 impl<'a> core::marker::Send for hopper_runtime::log::StackWriter<'a> [auto]
 impl<'a> core::marker::Send for hopper_runtime::token::MintConfig<'a> [auto]
 impl<'a> core::marker::Send for hopper_runtime::token::MintPlan<'a> [auto]
@@ -1594,6 +1643,8 @@ impl<'a> core::marker::Send for hopper_runtime::token_metadata_ix::MetadataField
 impl<'a> core::marker::Send for hopper_runtime::token_mint::MintExtension<'a> [auto]
 impl<'a> core::marker::StructuralPartialEq for hopper_runtime::TailBytes<'a>
 impl<'a> core::marker::StructuralPartialEq for hopper_runtime::TailStr<'a>
+impl<'a> core::marker::StructuralPartialEq for hopper_runtime::crypto::intent::IntentDomain<'a>
+impl<'a> core::marker::StructuralPartialEq for hopper_runtime::crypto::intent::RequiredSignature<'a>
 impl<'a> core::marker::StructuralPartialEq for hopper_runtime::token_2022_ext::ExtensionPolicy<'a>
 impl<'a> core::marker::StructuralPartialEq for hopper_runtime::token_metadata_ix::MetadataField<'a>
 impl<'a> core::marker::Sync for hopper_runtime::BorshReader<'a> [auto]
@@ -1603,6 +1654,9 @@ impl<'a> core::marker::Sync for hopper_runtime::StoredInstruction<'a> [auto]
 impl<'a> core::marker::Sync for hopper_runtime::TailBytes<'a> [auto]
 impl<'a> core::marker::Sync for hopper_runtime::TailStr<'a> [auto]
 impl<'a> core::marker::Sync for hopper_runtime::crypto::ProcessedInstructionView<'a> [auto]
+impl<'a> core::marker::Sync for hopper_runtime::crypto::intent::IntentDomain<'a> [auto]
+impl<'a> core::marker::Sync for hopper_runtime::crypto::intent::RequiredSignature<'a> [auto]
+impl<'a> core::marker::Sync for hopper_runtime::crypto::intent::authority::AuthorityPolicy<'a> [auto]
 impl<'a> core::marker::Sync for hopper_runtime::log::StackWriter<'a> [auto]
 impl<'a> core::marker::Sync for hopper_runtime::token::MintConfig<'a> [auto]
 impl<'a> core::marker::Sync for hopper_runtime::token::MintPlan<'a> [auto]
@@ -1628,6 +1682,10 @@ impl<'a> core::marker::Unpin for hopper_runtime::TailBytes<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_runtime::TailStr<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_runtime::account::RemainingAccounts<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_runtime::crypto::ProcessedInstructionView<'a> [auto]
+impl<'a> core::marker::Unpin for hopper_runtime::crypto::intent::IntentDomain<'a> [auto]
+impl<'a> core::marker::Unpin for hopper_runtime::crypto::intent::RequiredSignature<'a> [auto]
+impl<'a> core::marker::Unpin for hopper_runtime::crypto::intent::authority::AuthorityAccount<'a> [auto]
+impl<'a> core::marker::Unpin for hopper_runtime::crypto::intent::authority::AuthorityPolicy<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_runtime::log::StackWriter<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_runtime::remaining::RemainingIter<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_runtime::system::AdvanceNonceAccount<'a> [auto]
@@ -1744,6 +1802,10 @@ impl<'a> core::marker::UnsafeUnpin for hopper_runtime::TailBytes<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_runtime::TailStr<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_runtime::account::RemainingAccounts<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_runtime::crypto::ProcessedInstructionView<'a> [auto]
+impl<'a> core::marker::UnsafeUnpin for hopper_runtime::crypto::intent::IntentDomain<'a> [auto]
+impl<'a> core::marker::UnsafeUnpin for hopper_runtime::crypto::intent::RequiredSignature<'a> [auto]
+impl<'a> core::marker::UnsafeUnpin for hopper_runtime::crypto::intent::authority::AuthorityAccount<'a> [auto]
+impl<'a> core::marker::UnsafeUnpin for hopper_runtime::crypto::intent::authority::AuthorityPolicy<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_runtime::log::StackWriter<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_runtime::remaining::RemainingIter<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_runtime::system::AdvanceNonceAccount<'a> [auto]
@@ -1862,6 +1924,10 @@ impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::TailBytes<'
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::TailStr<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::account::RemainingAccounts<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::crypto::ProcessedInstructionView<'a> [auto]
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::crypto::intent::IntentDomain<'a> [auto]
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::crypto::intent::RequiredSignature<'a> [auto]
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::crypto::intent::authority::AuthorityAccount<'a> [auto]
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::crypto::intent::authority::AuthorityPolicy<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::log::StackWriter<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::remaining::RemainingIter<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::system::AdvanceNonceAccount<'a> [auto]
@@ -1976,6 +2042,9 @@ impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::TailBytes<'a> 
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::TailStr<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::account::RemainingAccounts<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::crypto::ProcessedInstructionView<'a> [auto]
+impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::crypto::intent::IntentDomain<'a> [auto]
+impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::crypto::intent::RequiredSignature<'a> [auto]
+impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::crypto::intent::authority::AuthorityPolicy<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::remaining::RemainingIter<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::system::AdvanceNonceAccount<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::system::Allocate<'a> [auto]
@@ -2633,6 +2702,9 @@ pub const fn hopper_runtime::WriteRange::new(account_index: u8, offset: u32, siz
 pub const fn hopper_runtime::WriteRange::tail_from(account_index: u8, offset: u32) -> Self
 pub const fn hopper_runtime::WriteRange::whole_account(account_index: u8) -> Self
 pub const fn hopper_runtime::crank::CrankMarker::seed_count(&self) -> usize
+pub const fn hopper_runtime::crypto::intent::authority::AuthorityPolicy::encoded(&self) -> &'a [u8]
+pub const fn hopper_runtime::crypto::intent::authority::AuthorityPolicy::signature_count(&self) -> usize
+pub const fn hopper_runtime::crypto::intent::authority::AuthorityPolicy::suite(&self) -> u16
 pub const fn hopper_runtime::dyn_cpi::CpiPlan::new(roles: [hopper_runtime::dyn_cpi::CpiRole; N]) -> Self
 pub const fn hopper_runtime::dyn_cpi::CpiPlan::roles(&self) -> &[hopper_runtime::dyn_cpi::CpiRole; N]
 pub const fn hopper_runtime::dyn_cpi::CpiRole::is_signer(self) -> bool
@@ -3446,6 +3518,25 @@ pub fn hopper_runtime::crypto::get_processed_instruction(index: u64) -> core::op
 pub fn hopper_runtime::crypto::get_processed_instruction_data<const MAX_DATA: usize>(index: u64) -> core::option::Option<hopper_runtime::crypto::ProcessedInstructionData<MAX_DATA>>
 pub fn hopper_runtime::crypto::get_processed_instruction_into<'a>(index: u64, data: &'a mut [u8], accounts: &'a mut [hopper_native::introspect::ProcessedInstructionAccount]) -> core::result::Result<core::option::Option<hopper_runtime::crypto::ProcessedInstructionView<'a>>, hopper_runtime::ProgramError>
 pub fn hopper_runtime::crypto::get_stack_height() -> u64
+pub fn hopper_runtime::crypto::intent::IntentAuthorization::verify_and_consume(&mut self, action: &hopper_runtime::InstructionView<'_, '_, '_, '_>, verify: impl core::ops::function::FnMut(u16, &[u8], &[u8], &[u8]) -> hopper_runtime::ProgramResult) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::crypto::intent::authority::AuthorityAccount::consume(&mut self, deployment: &[u8; 32], window: hopper_runtime::crypto::intent::IntentWindow, action: &hopper_runtime::InstructionView<'_, '_, '_, '_>, proof: &hopper_runtime::crypto::intent::IntentProof<'_, '_>, backend: impl core::ops::function::FnMut(u16, &[u8], &[u8], &[u8]) -> hopper_runtime::ProgramResult) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::crypto::intent::authority::AuthorityAccount::epoch_and_nonce(&self) -> core::result::Result<(u64, u64), hopper_runtime::ProgramError>
+pub fn hopper_runtime::crypto::intent::authority::AuthorityAccount::initialize(account: &'a hopper_runtime::AccountView<'_>, expected_address: &hopper_runtime::Address, owner: &hopper_runtime::Address, initial_epoch: u64, policy: hopper_runtime::crypto::intent::authority::AuthorityPolicy<'_>) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::crypto::intent::authority::AuthorityAccount::load(account: &'a hopper_runtime::AccountView<'_>, expected_address: &hopper_runtime::Address, owner: &hopper_runtime::Address) -> core::result::Result<Self, hopper_runtime::ProgramError>
+pub fn hopper_runtime::crypto::intent::authority::AuthorityAccount::policy(&self) -> core::result::Result<hopper_runtime::crypto::intent::authority::AuthorityPolicy<'_>, hopper_runtime::ProgramError>
+pub fn hopper_runtime::crypto::intent::authority::AuthorityAccount::rotate(&mut self, deployment: &[u8; 32], window: hopper_runtime::crypto::intent::IntentWindow, rotation_data: &[u8], proof: &hopper_runtime::crypto::intent::IntentProof<'_, '_>, backend: impl core::ops::function::FnMut(u16, &[u8], &[u8], &[u8]) -> hopper_runtime::ProgramResult, validate_new: impl core::ops::function::FnOnce(hopper_runtime::crypto::intent::authority::AuthorityPolicy<'_>) -> hopper_runtime::ProgramResult) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::crypto::intent::authority::AuthorityPolicy::for_each_requirement(&self, visit: impl core::ops::function::FnMut(hopper_runtime::crypto::intent::RequiredSignature<'a>) -> hopper_runtime::ProgramResult) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::crypto::intent::authority::AuthorityPolicy::parse(encoded: &'a [u8]) -> core::result::Result<Self, hopper_runtime::ProgramError>
+pub fn hopper_runtime::crypto::intent::check_intent_message(domain: &hopper_runtime::crypto::intent::IntentDomain<'_>, window: hopper_runtime::crypto::intent::IntentWindow, action: &hopper_runtime::InstructionView<'_, '_, '_, '_>, message: &[u8]) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::crypto::intent::decode_intent_proof<'a, 'scratch>(bytes: &'a [u8], expected_signatures: usize, scratch: &'scratch mut [&'a [u8]]) -> core::result::Result<hopper_runtime::crypto::intent::IntentProof<'a, 'scratch>, hopper_runtime::ProgramError>
+pub fn hopper_runtime::crypto::intent::encode_intent<'out>(domain: &hopper_runtime::crypto::intent::IntentDomain<'_>, window: hopper_runtime::crypto::intent::IntentWindow, action: &hopper_runtime::InstructionView<'_, '_, '_, '_>, scratch: &'out mut [u8]) -> core::result::Result<&'out [u8], hopper_runtime::ProgramError>
+pub fn hopper_runtime::crypto::intent::encode_intent_proof<'out>(message: &[u8], signatures: &[&[u8]], scratch: &'out mut [u8]) -> core::result::Result<&'out [u8], hopper_runtime::ProgramError>
+pub fn hopper_runtime::crypto::intent::intent_message_len(account_count: usize, data_len: usize) -> core::result::Result<usize, hopper_runtime::ProgramError>
+pub fn hopper_runtime::crypto::intent::intent_proof_len(message: &[u8], signatures: &[&[u8]]) -> core::result::Result<usize, hopper_runtime::ProgramError>
+pub fn hopper_runtime::crypto::intent::verify_and_consume_borrowed_intent(domain: &hopper_runtime::crypto::intent::IntentDomain<'_>, window: hopper_runtime::crypto::intent::IntentWindow, action: &hopper_runtime::InstructionView<'_, '_, '_, '_>, current_slot: u64, next_nonce: &mut [u8; 8], message: &[u8], verify: impl core::ops::function::FnOnce(u16, &[u8]) -> hopper_runtime::ProgramResult) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::crypto::intent::verify_and_consume_intent(domain: &hopper_runtime::crypto::intent::IntentDomain<'_>, window: hopper_runtime::crypto::intent::IntentWindow, action: &hopper_runtime::InstructionView<'_, '_, '_, '_>, current_slot: u64, next_nonce: &mut [u8; 8], scratch: &mut [u8], verify: impl core::ops::function::FnOnce(u16, &[u8]) -> hopper_runtime::ProgramResult) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::crypto::intent::verify_and_consume_required_intent(domain: &hopper_runtime::crypto::intent::IntentDomain<'_>, window: hopper_runtime::crypto::intent::IntentWindow, action: &hopper_runtime::InstructionView<'_, '_, '_, '_>, current_slot: u64, next_nonce: &mut [u8; 8], message: &[u8], requirements: &[hopper_runtime::crypto::intent::RequiredSignature<'_>], signatures: &[&[u8]], verify: impl core::ops::function::FnMut(u16, &[u8], &[u8], &[u8]) -> hopper_runtime::ProgramResult) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::crypto::intent::verify_required_signatures(requirements: &[hopper_runtime::crypto::intent::RequiredSignature<'_>], signatures: &[&[u8]], message: &[u8], verify: impl core::ops::function::FnMut(u16, &[u8], &[u8], &[u8]) -> hopper_runtime::ProgramResult) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::crypto::is_cpi() -> bool
 pub fn hopper_runtime::crypto::is_top_level() -> bool
 pub fn hopper_runtime::crypto::keccak256(inputs: &[&[u8]]) -> core::result::Result<hopper_runtime::crypto::Keccak256Hash, hopper_runtime::ProgramError>
@@ -3483,6 +3574,8 @@ pub fn hopper_runtime::dyn_cpi::DynCpi::with_prepared_allow_aliases<R>(&self, f:
 pub fn hopper_runtime::dyn_cpi::PreparedCpi::account_count(&self) -> usize
 pub fn hopper_runtime::dyn_cpi::PreparedCpi::info_count(&self) -> usize
 pub fn hopper_runtime::dyn_cpi::PreparedCpi::invoke(&self, data: &[u8]) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::dyn_cpi::PreparedCpi::invoke_authorized(&self, data: &[u8], signers: &[hopper_runtime::Signer<'_, '_>], authorization: hopper_runtime::crypto::intent::IntentAuthorization<'_, '_>, verify: impl core::ops::function::FnMut(u16, &[u8], &[u8], &[u8]) -> hopper_runtime::ProgramResult) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::dyn_cpi::PreparedCpi::invoke_authorized_account(&self, data: &[u8], signers: &[hopper_runtime::Signer<'_, '_>], authority: &mut hopper_runtime::crypto::intent::authority::AuthorityAccount<'_>, deployment: &[u8; 32], window: hopper_runtime::crypto::intent::IntentWindow, proof: &hopper_runtime::crypto::intent::IntentProof<'_, '_>, backend: impl core::ops::function::FnMut(u16, &[u8], &[u8], &[u8]) -> hopper_runtime::ProgramResult) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::dyn_cpi::PreparedCpi::invoke_signed(&self, data: &[u8], signers: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::dyn_cpi::PreparedCpi::invoke_signed_in(&self, data: &[u8], signers: &[hopper_runtime::Signer<'_, '_>], scratch: &mut [core::mem::maybe_uninit::MaybeUninit<hopper_runtime::CpiAccount<'a>>]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::ensure_fits_with_rent(account: &hopper_runtime::AccountView<'_>, payer: &hopper_runtime::AccountView<'_>, program_id: &hopper_runtime::Address, min_len: usize) -> core::result::Result<(), hopper_runtime::ProgramError>
@@ -4122,6 +4215,27 @@ pub hopper_runtime::crypto::ProcessedInstructionData::program_id: hopper_runtime
 pub hopper_runtime::crypto::ProcessedInstructionView::accounts: &'a [hopper_native::introspect::ProcessedInstructionAccount]
 pub hopper_runtime::crypto::ProcessedInstructionView::data: &'a [u8]
 pub hopper_runtime::crypto::ProcessedInstructionView::program_id: hopper_runtime::Address
+pub hopper_runtime::crypto::intent::IntentAuthorization::current_slot: u64
+pub hopper_runtime::crypto::intent::IntentAuthorization::domain: &'a hopper_runtime::crypto::intent::IntentDomain<'a>
+pub hopper_runtime::crypto::intent::IntentAuthorization::message: &'a [u8]
+pub hopper_runtime::crypto::intent::IntentAuthorization::next_nonce: &'nonce mut [u8; 8]
+pub hopper_runtime::crypto::intent::IntentAuthorization::requirements: &'a [hopper_runtime::crypto::intent::RequiredSignature<'a>]
+pub hopper_runtime::crypto::intent::IntentAuthorization::signatures: &'a [&'a [u8]]
+pub hopper_runtime::crypto::intent::IntentAuthorization::window: hopper_runtime::crypto::intent::IntentWindow
+pub hopper_runtime::crypto::intent::IntentDomain::authority_account: &'a hopper_runtime::Address
+pub hopper_runtime::crypto::intent::IntentDomain::authorizing_program: &'a hopper_runtime::Address
+pub hopper_runtime::crypto::intent::IntentDomain::deployment: &'a [u8; 32]
+pub hopper_runtime::crypto::intent::IntentDomain::key_epoch: u64
+pub hopper_runtime::crypto::intent::IntentDomain::suite: u16
+pub hopper_runtime::crypto::intent::IntentProof::message: &'a [u8]
+pub hopper_runtime::crypto::intent::IntentProof::signatures: &'scratch [&'a [u8]]
+pub hopper_runtime::crypto::intent::IntentWindow::nonce: u64
+pub hopper_runtime::crypto::intent::IntentWindow::valid_from_slot: u64
+pub hopper_runtime::crypto::intent::IntentWindow::valid_until_slot: u64
+pub hopper_runtime::crypto::intent::RequiredSignature::max_signature_len: u32
+pub hopper_runtime::crypto::intent::RequiredSignature::min_signature_len: u32
+pub hopper_runtime::crypto::intent::RequiredSignature::public_key: &'a [u8]
+pub hopper_runtime::crypto::intent::RequiredSignature::scheme: u16
 pub hopper_runtime::ix::Meta::address: hopper_runtime::Address
 pub hopper_runtime::ix::Meta::is_signer: bool
 pub hopper_runtime::ix::Meta::is_writable: bool
@@ -4506,6 +4620,8 @@ pub mod hopper_runtime::cpi
 pub mod hopper_runtime::cpi_event
 pub mod hopper_runtime::crank
 pub mod hopper_runtime::crypto
+pub mod hopper_runtime::crypto::intent
+pub mod hopper_runtime::crypto::intent::authority
 pub mod hopper_runtime::dyn_cpi
 pub mod hopper_runtime::enum_byte
 pub mod hopper_runtime::field_map
@@ -4686,6 +4802,13 @@ pub struct hopper_runtime::crank::CrankMarker {}
 pub struct hopper_runtime::crypto::ProcessedInstruction {}
 pub struct hopper_runtime::crypto::ProcessedInstructionData<const MAX_DATA: usize> {}
 pub struct hopper_runtime::crypto::ProcessedInstructionView<'a> {}
+pub struct hopper_runtime::crypto::intent::IntentAuthorization<'a, 'nonce> {}
+pub struct hopper_runtime::crypto::intent::IntentDomain<'a> {}
+pub struct hopper_runtime::crypto::intent::IntentProof<'a, 'scratch> {}
+pub struct hopper_runtime::crypto::intent::IntentWindow {}
+pub struct hopper_runtime::crypto::intent::RequiredSignature<'a> {}
+pub struct hopper_runtime::crypto::intent::authority::AuthorityAccount<'a> { .. }
+pub struct hopper_runtime::crypto::intent::authority::AuthorityPolicy<'a> { .. }
 pub struct hopper_runtime::dyn_cpi::CpiPlan<const N: usize> { .. }
 pub struct hopper_runtime::dyn_cpi::CpiRole(_)
 pub struct hopper_runtime::dyn_cpi::CpiSlot { .. }
