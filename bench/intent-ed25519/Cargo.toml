@@ -11,6 +11,9 @@ resolver = "2"
 [lib]
 crate-type = ["cdylib"]
 
+[features]
+cluster-init = []
+
 [dependencies]
 hopper = { package = "hopper-lang", path = "../.." }
 
