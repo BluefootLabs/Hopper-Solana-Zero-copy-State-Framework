@@ -39,6 +39,31 @@ mod onchain {
         accounts: &'info [AccountView<'info>],
         data: &[u8],
     ) -> ProgramResult {
+        #[cfg(feature = "cluster-init")]
+        if data == b"init" {
+            let [authority] = accounts else {
+                return Err(ProgramError::NotEnoughAccountKeys);
+            };
+            authority.check_signer()?;
+            // The new account signs for its own Ed25519 key. Every other
+            // byte selects the same one-key policy as the transfer path.
+            let mut policy = [0u8; 60];
+            policy[..8].copy_from_slice(b"HOPPOL01");
+            policy[8..10].copy_from_slice(&SUITE.to_le_bytes());
+            policy[10] = 1;
+            policy[12..14].copy_from_slice(&ED25519.to_le_bytes());
+            policy[16] = 64;
+            policy[20] = 64;
+            policy[24] = 32;
+            policy[28..].copy_from_slice(authority.address().as_array());
+            return AuthorityAccount::initialize(
+                authority,
+                authority.address(),
+                program_id,
+                1,
+                hopper::crypto::intent::authority::AuthorityPolicy::parse(&policy)?,
+            );
+        }
         let [authority, _, _, system, instructions] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };

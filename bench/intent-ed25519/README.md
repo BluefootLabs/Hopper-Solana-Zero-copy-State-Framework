@@ -46,3 +46,23 @@ cargo test -p hopper-framework-verifier --test intent_ed25519_sbf --locked -- --
 
 Any OpenSSL 3 will do. `HOPPER_OPENSSL` names the binary if it is not on
 the path.
+
+
+## Public devnet
+
+Build with `--features cluster-init` to enable a setup call for a new
+program-owned account. That account signs the call and supplies its own
+Ed25519 public key. The default build used for the Mollusk table above
+contains only the transfer instruction.
+
+After deploying the setup-enabled ELF, run the following with
+`@anchor-lang/core@1.2.0` available to Node.
+
+```sh
+node bench/intent-ed25519/devnet.cjs "$PROGRAM" "$DEVNET_PAYER" "$ELF" receipt.json
+```
+
+On December 10, a transfer of 37 lamports finalized and advanced the
+nonce from zero to one. Reusing the signature in another transaction
+returned the expected instruction error. Both balances and the entire
+authority account matched their post-transfer values. [Devnet receipt](../../audit/intent-ed25519-public-2026-12-10.json)

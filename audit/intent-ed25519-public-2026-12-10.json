@@ -1,0 +1,49 @@
+{
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "program": "DxbZDnq3iiZ6mPWsPoMANS3dqvn24PCwVC9uTPEAjGLL",
+  "deploymentSlot": 531723560,
+  "elfSha256": "f3b9d8390a56d161edaff71341a40883f7bd698993ed140272f7d7cd9541b72d",
+  "authority": "4zWe28MeDSKeJdhGRZzDFV5GyiDYeFy8cWRuoC7PpQph",
+  "funds": "8cnUN8UqXCbuBRKCdKZXHJYj9Xg81jWJMRRzceCp27dj",
+  "recipient": "DU9f5jYxYVuUnzokQ3cn7tsrQDuFdvTiY4DnU1TUJUva",
+  "before": {
+    "nonce": 0,
+    "funds": 330600,
+    "recipient": 330600,
+    "authoritySha256": "9f68dd35bd0afae5a7c9f218be3d9352971c4edac34c732034468053437fec7c"
+  },
+  "after": {
+    "nonce": 1,
+    "funds": 330563,
+    "recipient": 330637,
+    "authoritySha256": "a05d347f5333404c63f4d2a61d5884ed2542123b3494d0fb3ac690ae45ddb726"
+  },
+  "transactions": [
+    {
+      "name": "initialize",
+      "signature": "3reMdAEzNnu7R5GN7e6DHMBS248LettCaoTnwB9Rwn9cKvkfRukNbVbcNSiKBtJ34CBjJ1aZBvqyidoDhiEfzD8P",
+      "slot": 531724056,
+      "error": null,
+      "transactionCU": 1151
+    },
+    {
+      "name": "transfer",
+      "signature": "36zU2tj4KZXo5B6WenWGZPvBNzzZYKxv5T4ovyZ1UTiCFBJmsV9doYM7U2QZPMBakuV7PZEcwhAFRS8RuFcPZmzh",
+      "slot": 531724062,
+      "error": null,
+      "transactionCU": 2619
+    },
+    {
+      "name": "replay",
+      "signature": "4RJf4bdT9qnSDR2EzG2GkyZGUrv7T6jB8WZKQ2gL5ynaxS18zQGeuqGADkNJ9cqCcwu9JQ8djTJzdkmCemxzqEQ7",
+      "slot": 531724069,
+      "error": {
+        "InstructionError": [
+          1,
+          "InvalidInstructionData"
+        ]
+      },
+      "transactionCU": 1031
+    }
+  ]
+}
