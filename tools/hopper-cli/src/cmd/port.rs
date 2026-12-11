@@ -396,14 +396,13 @@ fn generate(args: &[String]) -> Result<usize, String> {
         .map(|path| source_handlers(path))
         .transpose()?;
     let takes_arguments = |ix: &Value| ix["args"].as_array().is_some_and(|args| !args.is_empty());
-    // `decode { * }` generates a checked, borrowed decoder for the
-    // arguments of every instruction, so each stub takes them typed.
+    // A replacement must name an unsupported argument before its handler can run.
     let decoded = instructions.iter().any(takes_arguments);
     let mut source = String::from(
         "#![cfg_attr(target_os = \"solana\", no_std)]\n\nuse hopper::prelude::*;\nhopper::nostd_runtime!();\n",
     );
     source.push_str(if decoded {
-        "hopper::declare_program!(original, \"idl/original.json\", decode { * });\n\n"
+        "hopper::declare_program!(original, \"idl/original.json\", decode_checked { * });\n\n"
     } else {
         "hopper::declare_program!(original, \"idl/original.json\");\n\n"
     });
@@ -635,7 +634,7 @@ mod tests {
             {"name":"ping","discriminator":[3],"accounts":[],"args":[]}]});
         let (code, _root, _) = ported(&doc);
         for item in [
-            "hopper::declare_program!(original, \"idl/original.json\", decode { * });",
+            "hopper::declare_program!(original, \"idl/original.json\", decode_checked { * });",
             "    fn invalid_arguments(_: ProgramError) -> ProgramError {\n        ProgramError::Custom(102)\n    }",
             // A line break in the IDL's text stays inside the comment.
             "    /// Open a vault.mod injected {}\n    #[instruction(parse_tail = original::inputs::OpenVault::parse, decode_error = invalid_arguments)]\n    pub fn open_vault(_ctx: Ctx<OpenVaultAccounts>, _args: original::inputs::OpenVault) -> Result<u64, ProgramError> {",

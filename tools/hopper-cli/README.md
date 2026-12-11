@@ -43,7 +43,9 @@ The source-workspace SDK also exposes `describeInstructionCalls(ix, programId).o
 `hopper port --idl <anchor.json> --crate <anchor-crate> --out <new-directory> --local-hopper <hopper-checkout>`
 creates a standalone crate with the original selectors, account roles and
 custom error numbers. Each stub takes the original arguments, decoded and
-checked, and has the original return type. Docs in the IDL become doc
+checked, and has the original return type. Ports with arguments use
+`decode_checked { * }`. If an IDL type has no checked decoder, the build
+names the instruction and field that need a custom parser. Docs in the IDL become doc
 comments. An address the IDL fixes for an account becomes an `address`
 constraint. Seeds and relations are notes on the field. The optional
 `--crate` checks handler names in the original inline program module.

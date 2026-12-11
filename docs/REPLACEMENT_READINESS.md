@@ -83,3 +83,15 @@ Replay its transactions across an upgrade, including nested CPIs and event
 decoding. Then ask developers unfamiliar with Hopper to complete that port
 from the public instructions and record completion, time and where they
 needed help. Those are still open tests of compatibility and developer experience.
+
+## What changed on December 11
+
+Ports generated with typed arguments now fail compilation if a new IDL argument cannot be decoded.
+For borrowed account and instruction sequences, indexed reads can use the
+validated byte extent to skip preceding elements. In a two-instruction program,
+reading the last of 128 one-byte votes fell from 2,189 to 1,047 CU. With 127
+weighted votes preceding it, the same operation fell from 2,697 to 2,572 CU.
+Both figures compare Hopper with the previous Hopper revision. The study
+includes the peer implementations, Solana feature activations, all 21 measured
+inputs and the independent migration and developer trials still needed.
+[Source study and measurements](../research/borrowed-sequences-2026-12-11.md)

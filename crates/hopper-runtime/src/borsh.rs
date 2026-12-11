@@ -233,9 +233,9 @@ impl<'a> BorshReader<'a> {
     /// A vector whose elements vary in length: a count, then that many
     /// `T`.
     ///
-    /// Every element is read once here to find where the vector ends, so
-    /// a count the bytes cannot hold, or an element Borsh would refuse, is
-    /// an error now and moves nothing. See [`BorshSeq`].
+    /// Validates the entire vector before advancing. Plain fixed-width
+    /// elements share one extent check. Other elements are read in order.
+    /// An invalid value or extent leaves the reader in place.
     #[inline]
     pub fn seq<T: BorshView<'a>>(&mut self) -> Result<BorshSeq<'a, T>, ProgramError> {
         let start = self.rest;
@@ -258,6 +258,16 @@ impl<'a> BorshReader<'a> {
                 T::MIN_LEN > 0,
                 "an element that can take no bytes would let a count alone decide how long the walk runs"
             );
+        }
+        if T::IS_PLAIN {
+            let len = count
+                .checked_mul(T::MIN_LEN)
+                .ok_or(ProgramError::AccountDataTooSmall)?;
+            return Ok(BorshSeq {
+                count,
+                bytes: self.bytes(len)?,
+                of: PhantomData,
+            });
         }
         let from = self.rest;
         // The count is the sender's. One the bytes cannot hold is refused
@@ -337,15 +347,22 @@ pub trait BorshView<'a>: Sized {
     /// refused as an element when the program is built.
     const MIN_LEN: usize;
 
+    /// Set this only when every string of exactly `MIN_LEN` bytes represents
+    /// one value and reading it consumes precisely that width. A sequence
+    /// can then validate its extent in one bounds check. Types with value
+    /// checks, including booleans and floats, use the default.
+    const IS_PLAIN: bool = false;
+
     /// Read one value from the front of `reader` and move past it.
     fn read(reader: &mut BorshReader<'a>) -> Result<Self, ProgramError>;
 }
 
 macro_rules! view_le {
-    ($($name:ident: $ty:ty, $size:literal;)*) => {
+    ($plain:literal; $($name:ident: $ty:ty, $size:literal;)*) => {
         $(
             impl<'a> BorshView<'a> for $ty {
                 const MIN_LEN: usize = $size;
+                const IS_PLAIN: bool = $plain;
 
                 #[inline(always)]
                 fn read(reader: &mut BorshReader<'a>) -> Result<Self, ProgramError> {
@@ -356,7 +373,7 @@ macro_rules! view_le {
     };
 }
 
-view_le! {
+view_le! { true;
     u8: u8, 1;
     i8: i8, 1;
     u16: u16, 2;
@@ -367,6 +384,9 @@ view_le! {
     i32: i32, 4;
     i64: i64, 8;
     i128: i128, 16;
+}
+
+view_le! { false;
     bool: bool, 1;
     f32: f32, 4;
     f64: f64, 8;
@@ -392,6 +412,7 @@ impl<'a> BorshView<'a> for &'a [u8] {
 
 impl<'a> BorshView<'a> for &'a crate::address::Address {
     const MIN_LEN: usize = 32;
+    const IS_PLAIN: bool = true;
 
     #[inline(always)]
     fn read(reader: &mut BorshReader<'a>) -> Result<Self, ProgramError> {
@@ -401,6 +422,7 @@ impl<'a> BorshView<'a> for &'a crate::address::Address {
 
 impl<'a, const N: usize> BorshView<'a> for &'a [u8; N] {
     const MIN_LEN: usize = N;
+    const IS_PLAIN: bool = true;
 
     #[inline(always)]
     fn read(reader: &mut BorshReader<'a>) -> Result<Self, ProgramError> {
@@ -435,6 +457,7 @@ impl<'a, T: BorshView<'a>> BorshView<'a> for BorshSeq<'a, T> {
 
 impl<'a, T: BorshView<'a>, const N: usize> BorshView<'a> for BorshArray<'a, T, N> {
     const MIN_LEN: usize = N.saturating_mul(T::MIN_LEN);
+    const IS_PLAIN: bool = T::IS_PLAIN && N.checked_mul(T::MIN_LEN).is_some();
 
     #[inline(always)]
     fn read(reader: &mut BorshReader<'a>) -> Result<Self, ProgramError> {
@@ -483,9 +506,9 @@ impl<'a, T: BorshView<'a>, const N: usize> IntoIterator for BorshArray<'a, T, N>
 
 /// A Borsh vector whose elements vary in length, read where it lies.
 ///
-/// [`BorshReader::seq`] reads every element once to find where the vector
-/// ends, so what it hands back is known to hold `len` whole elements and
-/// nothing Borsh would refuse. [`iter`](Self::iter) then reads them again
+/// [`BorshReader::seq`] checks the extent of plain fixed-width elements
+/// together and reads other elements to find where the vector ends. The
+/// view holds `len` validated elements. [`iter`](Self::iter) reads them
 /// one at a time, in order. Nothing is copied and nothing is allocated: a
 /// `Vec<String>` is a `BorshSeq<&str>`, and each item is a `&str` into the
 /// bytes the vector arrived in.
@@ -570,8 +593,8 @@ impl<'a, T: BorshView<'a>> Iterator for BorshSeqIter<'a, T> {
         if self.left == 0 {
             return None;
         }
-        // Every element was read once when the vector was. A read that
-        // fails here ends the walk and hands back nothing.
+        // A custom reader that fails on a previously validated element
+        // ends the walk.
         match T::read(&mut self.reader) {
             Ok(value) => {
                 self.left -= 1;
@@ -587,6 +610,26 @@ impl<'a, T: BorshView<'a>> Iterator for BorshSeqIter<'a, T> {
     #[inline(always)]
     fn size_hint(&self) -> (usize, Option<usize>) {
         (self.left, Some(self.left))
+    }
+
+    #[inline]
+    fn nth(&mut self, n: usize) -> Option<T> {
+        if n >= self.left {
+            self.left = 0;
+            return None;
+        }
+        // Every validated element takes at least MIN_LEN bytes. When the
+        // remaining span meets that bound exactly, every remaining element
+        // has that stride, even for a type with variable-length variants.
+        if T::IS_PLAIN || self.reader.remaining().len() == self.left * T::MIN_LEN {
+            self.reader.skip(n * T::MIN_LEN).ok()?;
+            self.left -= n;
+        } else {
+            for _ in 0..n {
+                self.next()?;
+            }
+        }
+        self.next()
     }
 }
 
@@ -972,6 +1015,63 @@ mod tests {
             Err(ProgramError::AccountDataTooSmall)
         );
         assert_eq!(reader.remaining(), short);
+    }
+
+    #[test]
+    fn plain_runs_keep_the_cursor_and_the_iterator_in_bounds() {
+        let data = [9u8, 1, 0, 2, 0, 3, 0, 4, 0, 99];
+        let mut reader = BorshReader::new(&data[1..]);
+        let pairs = reader.run::<BorshArray<'_, u16, 2>>(2).unwrap();
+        assert_eq!(reader.remaining(), &[99]);
+        assert_eq!(pairs.as_bytes().as_ptr(), data[1..].as_ptr());
+        let mut groups = pairs.iter();
+        let mut last = groups.nth(1).unwrap().iter();
+        assert_eq!(last.next(), Some(3));
+        assert_eq!(last.next(), Some(4));
+        assert_eq!(last.nth(usize::MAX), None);
+        assert_eq!(groups.len(), 0);
+        let rest = reader.remaining();
+        assert!(reader.run::<u64>(usize::MAX).is_err());
+        assert_eq!(reader.remaining(), rest);
+    }
+
+    #[test]
+    fn indexed_reads_use_the_width_proved_by_the_remaining_bytes() {
+        use core::cell::Cell;
+        std::thread_local! { static READS: Cell<usize> = const { Cell::new(0) }; }
+        struct Choice(Option<u64>);
+        impl<'a> BorshView<'a> for Choice {
+            const MIN_LEN: usize = 1;
+            fn read(reader: &mut BorshReader<'a>) -> Result<Self, ProgramError> {
+                READS.with(|n| n.set(n.get() + 1));
+                reader.view().map(Self)
+            }
+        }
+        let mut bytes = [0u8; 16];
+        bytes[0] = 1;
+        bytes[1] = 42;
+        let mut reader = BorshReader::new(&bytes);
+        let choices = reader.run::<Choice>(8).unwrap();
+        let mut iter = choices.iter();
+        READS.with(|n| n.set(0));
+        assert_eq!(iter.nth(2).unwrap().0, None);
+        assert_eq!(READS.with(Cell::get), 3);
+        assert_eq!(iter.nth(4).unwrap().0, None);
+        assert_eq!(READS.with(Cell::get), 4);
+        assert!(iter.next().is_none());
+        assert_eq!(choices.iter().next().unwrap().0, Some(42));
+    }
+
+    #[test]
+    fn fixed_width_alone_does_not_validate_boolean_or_float_values() {
+        let data = [0, 1, 0, 2];
+        let mut reader = BorshReader::new(&data);
+        assert!(reader.run::<BorshArray<'_, bool, 2>>(2).is_err());
+        assert_eq!(reader.remaining(), data);
+        let data = f32::NAN.to_le_bytes();
+        let mut reader = BorshReader::new(&data);
+        assert!(reader.run::<f32>(1).is_err());
+        assert_eq!(reader.remaining(), data);
     }
 
     #[test]

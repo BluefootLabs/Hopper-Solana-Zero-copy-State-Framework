@@ -12,6 +12,7 @@ const hopper_runtime::AccountLayout::SCHEMA_EPOCH: u32 = 1
 const hopper_runtime::AccountLayout::TYPE_OFFSET: usize
 const hopper_runtime::AccountLayout::VERSION: u8
 const hopper_runtime::AccountLayout::WIRE_FINGERPRINT: u64
+const hopper_runtime::BorshView::IS_PLAIN: bool = false
 const hopper_runtime::BorshView::MIN_LEN: usize
 const hopper_runtime::ChoiceArm::ADMITS_ANY: bool = false
 const hopper_runtime::ChoiceArm::SIGNS: bool = false

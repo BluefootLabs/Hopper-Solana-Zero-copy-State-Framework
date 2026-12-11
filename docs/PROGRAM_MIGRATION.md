@@ -237,6 +237,17 @@ that holds itself with no vector between, and a vector of values that take
 no bytes. Under `decode { * }` an instruction with such an argument keeps
 its bytes as `undecoded: &[u8]`, so the rest of the program still builds.
 
+New ports with instruction arguments use `decode_checked { * }`. If the generator cannot represent
+an argument, compilation identifies the instruction, argument and type.
+This also catches an incompatible IDL change when you rebuild a port.
+
+Use `values.iter().nth(index)` to read one element of a borrowed sequence.
+The reader checks enum tags and payloads when it constructs the view.
+If the remaining bytes fit exactly one minimum-width value per element,
+the iterator can jump to the index. A sequence containing longer values
+can also qualify after you consume its longer prefix. This works for
+instruction data and stored Borsh accounts with their existing layouts.
+
 The decoders are held to the Borsh crate. A test encodes three calls with
 Borsh's own derive, cuts each at every length and sets every byte to every
 value. Of 107,776 inputs, Borsh and the generated decoder accept 70,305 to

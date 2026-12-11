@@ -1,0 +1,141 @@
+{
+  "zeroPodRevision": "8a607caf7861c932786e3f7d8759a7c066671b25",
+  "idlSha256": "5cf8349136b9cca5e54435bc0418d0c926ce406a2dafa21b75632bf01cb7b082",
+  "verifierSha256": "57334eea1a90ea8ba3f7d84c930c1b97d08bef848c3a640ab373c4eb5b0ff5d8",
+  "hopper": {
+    "elfBytes": 1576,
+    "elfSha256": "b4892251890947cafb18d36e95f42149ee54f904a796d0a5c7f8687e679d29ea",
+    "lockSha256": "373fe83be452c855f1a2fbb8a0faa8081cf384c2df218814ed7d6deebf1f58a1",
+    "rows": [
+      {
+        "count": 8,
+        "path": "wide",
+        "cu": 290
+      },
+      {
+        "count": 8,
+        "path": "unit",
+        "cu": 205
+      },
+      {
+        "count": 8,
+        "path": "mixed",
+        "cu": 266
+      },
+      {
+        "count": 8,
+        "path": "unitSuffix",
+        "cu": 220
+      },
+      {
+        "count": 64,
+        "path": "wide",
+        "cu": 1354
+      },
+      {
+        "count": 64,
+        "path": "unit",
+        "cu": 597
+      },
+      {
+        "count": 64,
+        "path": "mixed",
+        "cu": 1106
+      },
+      {
+        "count": 64,
+        "path": "unitSuffix",
+        "cu": 612
+      },
+      {
+        "count": 128,
+        "path": "wide",
+        "cu": 2570
+      },
+      {
+        "count": 128,
+        "path": "unit",
+        "cu": 1045
+      },
+      {
+        "count": 128,
+        "path": "mixed",
+        "cu": 2066
+      },
+      {
+        "count": 128,
+        "path": "unitSuffix",
+        "cu": 1060
+      }
+    ],
+    "sourceSha256": "e6d13523a79a465a90046aa216d86927eef15f260532ccac710474fa56dfa7c1"
+  },
+  "zeropod": {
+    "elfBytes": 1784,
+    "elfSha256": "a32da663001a278d19d1457699096ffac4c9768e2335348b6e264669d5c246dc",
+    "lockSha256": "96f80dd094678e3458854f574b22a4c4405134df2cd814dfe53c0336e5304cad",
+    "rows": [
+      {
+        "count": 8,
+        "path": "wide",
+        "cu": 398
+      },
+      {
+        "count": 8,
+        "path": "unit",
+        "cu": 370
+      },
+      {
+        "count": 8,
+        "path": "mixed",
+        "cu": 374
+      },
+      {
+        "count": 8,
+        "path": "unitSuffix",
+        "cu": 374
+      },
+      {
+        "count": 64,
+        "path": "wide",
+        "cu": 2302
+      },
+      {
+        "count": 64,
+        "path": "unit",
+        "cu": 2050
+      },
+      {
+        "count": 64,
+        "path": "mixed",
+        "cu": 2054
+      },
+      {
+        "count": 64,
+        "path": "unitSuffix",
+        "cu": 2110
+      },
+      {
+        "count": 128,
+        "path": "wide",
+        "cu": 4478
+      },
+      {
+        "count": 128,
+        "path": "unit",
+        "cu": 3970
+      },
+      {
+        "count": 128,
+        "path": "mixed",
+        "cu": 3974
+      },
+      {
+        "count": 128,
+        "path": "unitSuffix",
+        "cu": 4094
+      }
+    ],
+    "sourceSha256": "9eb28796d5ec2a61fd3652637eeab49eee0c942c5bf0f26582a7c989c782a313"
+  }
+}
