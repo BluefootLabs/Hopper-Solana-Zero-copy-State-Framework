@@ -92,6 +92,8 @@ A clean rebuild of commit `ce2625549176dd037077ba6095b346e19f2d5a21` reproduced 
 
 The remaining five hello and counter variants finalized 26 transactions with 42 checks. Together with the initial two, all seven builds completed on devnet. Creating the canonical stored-seed counter took 1,487 CU at bump 255 on devnet and 3,055 at bump 250 in the pinned benchmark. Its updates took 170 CU on both. The packed vault also matched all four instruction CU readings, preserved its full state on a funded-close refusal, and closed once empty. [Five-variant receipt](devnet-remaining.json) · [Vault transactions](../sbpf-pack-2026-12-11/vault-devnet.json)
 
+The packed 20,872-byte treasury has also completed all ten instructions on devnet. The two signer paths on pause used 66 and 63 CU. Deposit used 1,227 CU, and the recipient received 250,000 lamports at execution. [Current treasury transactions and state snapshots](../sbpf-pack-2026-12-11/treasury-devnet.json)
+
 ## Dispatch experiments
 
 We tried returning the unknown-selector error directly, inlining all entry errors, and inlining only the account-count error. Returning the selector error directly shrank hello to 768 bytes but raised it to 113 CU and raised guardian pause to 108 CU. Inlining all errors grew treasury to 22,312 bytes. Specializing the handler error for single-handler programs gave 776 bytes at 112 CU. Combining it with the direct selector again cost one CU.
