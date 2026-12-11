@@ -29,3 +29,49 @@ The [December 10 public runs](../audit/weighbridge-devnet-2026-12-10/README.md)
 check Hopper independently of the peer comparison. The admin pause path also
 cost one extra CU in the local runner, 63 against 62. Raw hello measured
 105 CU and has its own entrypoint contract.
+
+## What we verified on December 10
+
+The comparison runner reproduced all twelve pinned peer binaries and their
+instruction results across hello, vault and treasury. Hopper's vault led on
+all four instructions. Its treasury led on eight of ten. The three rows
+above still decide the performance claim. [Peer rebuilds](../audit/peer-rebuild-2026-12-10.json)
+
+The upstream check found newer dependency locks in Pina's comparison
+programs and an Anchor v2 RC4 tag. The rebuild receipt identifies the
+exact checkout used. A capability claim about current releases still
+needs a source review against those revisions.
+[Pina lockfile changes](https://github.com/pina-rs/pina/compare/e54da905c161e366f4c0a4d164457aff6a6a4320...c88bc3801df2cdf87c449607855ca885502a4d55) · [Anchor v2 RC4](https://github.com/otter-sec/anchor/tree/2cdb58ba8fd9139942ffe235ed5c5c01072138b8)
+
+For a port whose original source uses canonical bumps and standard seed
+encodings, the scaffold can enforce the IDL's PDA recipes. A recipe it
+cannot translate stops generation in that mode. Account-data seed paths
+and programs with mixed bump policies still need hand-written checks.
+On public devnet, the canonical address reached the unfinished handler.
+Changing either the supplied account or the seed argument returned Anchor
+error 2006. All three transactions finalized against the same verified
+2,584-byte executable. [CLI usage](../tools/hopper-cli/README.md#start-an-anchor-port) · [PDA transactions](../audit/port-pda-devnet-2026-12-10.json)
+
+With `decode { * }`, an imported variable-length Borsh account can expose
+the same borrowed nested types as an instruction. For a supported modern
+IDL, bind the external account first and pass its checked overlay to
+`views::Ledger::from_account`. The view borrows strings and vector elements
+from the account. Unused capacity after the last field is permitted.
+
+The Ed25519 intent fixture finalized a signed transfer on public devnet.
+The same proof submitted in a fresh transaction failed. The authority
+nonce advanced once and exactly 37 lamports moved. [Signed-intent receipt](../audit/intent-ed25519-public-2026-12-10.json)
+
+We also ran `hopper port` against Drift's token faucet with its original
+crate and legacy IDL. It generated all three handler signatures. The Rust
+source checks the faucet PDA and its admin, but that IDL omits the seeds
+and the admin relation. A developer still has to recover those checks
+from source. This exercise covers scaffold generation only.
+[Drift faucet source](https://github.com/drift-labs/protocol-v2/blob/0ae3e3b1db782a6765c3525b3dec38ad4d9d3a62/programs/token_faucet/src/lib.rs) · [Faucet IDL](https://github.com/drift-labs/protocol-v2/blob/0ae3e3b1db782a6765c3525b3dec38ad4d9d3a62/sdk/src/idl/token_faucet.json)
+
+The next replacement test needs an independently maintained application
+with historical accounts and a client that branches on program errors.
+Replay its transactions across an upgrade, including nested CPIs and event
+decoding. Then ask developers unfamiliar with Hopper to complete that port
+from the public instructions and record completion, time and where they
+needed help. Those are still open tests of compatibility and developer experience.
