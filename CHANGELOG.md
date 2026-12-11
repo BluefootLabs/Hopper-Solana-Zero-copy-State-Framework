@@ -7,6 +7,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## 0.6.0 (unreleased): checked wire contracts
 
+- Replay Pinocchio and Anchor 1.x default branches under the pinned release profile. All seven hello and counter variants and the compact vault have devnet receipts. [Comparison audit](audit/framework-baseline-2026-12-11/README.md)
 - Add `hopper pack <built.so> <deployment.so>` for sBPF v3. Two public devnet deployments each required 741,600 fewer rent-exempt lamports at the same CU. [Program sizes, account rent and receipts](audit/sbpf-pack-2026-12-11/README.md)
 - Add `--peer-checkout` to the comparison driver. It runs all 28 pinned release fixtures and fails on a missing instruction or higher CU, ELF size, account bytes or rent.
 - Rebuild all four Quasar fixtures against its development branch. Its 330-CU counter update and 64-CU guardian pause change the comparison. [Source adaptations and receipts](audit/framework-baseline-2026-12-11/quasar-default-branch/README.md)

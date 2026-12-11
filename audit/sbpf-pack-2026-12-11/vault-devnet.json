@@ -1,0 +1,61 @@
+{
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "source": "43fe74f09223dc98f52461a59a5c8325af54dcba",
+  "program": "2YZrR9hGABogvgr6VUVgN9dyeAHKaKyudhMHgisF8xqj",
+  "vault": "5PRG3HjLFkpUcf93s7TVUcmDzHzycnwHLRj87aCmCzqm",
+  "bump": 255,
+  "elfBytes": 6912,
+  "elfSha256": "72d65890b63d02521c922f722aad7b38275f4e486dea15059e8e8d4ccf782b03",
+  "deploySignature": "58q5aP5gmjwX75T9KeffnyXc58x9AudZdZ4hYn2TpQzdhaFqw5goqxNhR626CD6eR3bXu5CMXMyZwqj3Nkga1Juo",
+  "programData": {
+    "programData": "8kvxBs8qjXF91aphVPFSGPnUhfsrVBTRXQA6dzood3fV",
+    "bytes": 6957,
+    "lamports": 18243875
+  },
+  "accountBytes": 65,
+  "accountRentLamports": 496975,
+  "headerHex": "5d010000961d2f742b3a3fee01000000",
+  "transactions": [
+    {
+      "name": "initialize",
+      "signature": "2Dmxr5cXpTB1bGLqArWHQgzDd7gUffG96kVU2mL9BsG8F3FXu8JzVJPG1Dx1BnTnYgsyS46zfDJucTpMenLrXPt6",
+      "slot": 532061260,
+      "error": null,
+      "computeUnits": 1369
+    },
+    {
+      "name": "deposit",
+      "signature": "2wsMP6jxgkDUQqHu3RaVQgVGS7G9rso44Y7VBZqGEGyFT3iLYEQdnBDuSGmUWjVZ3VvJJXG6HW94CMtReynJMH5J",
+      "slot": 532061268,
+      "error": null,
+      "computeUnits": 1245
+    },
+    {
+      "name": "close-funded",
+      "signature": "2cmfss3go8qbKHZzYyNb3NHL3NqV13z5qwvxQAfzRxSPCxgYvYNkG2ooY7Uh9DuRrr9RkB7fNVMJ1o5u7WNwwSdi",
+      "slot": 532061275,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidAccountData"
+        ]
+      },
+      "computeUnits": 86
+    },
+    {
+      "name": "withdraw",
+      "signature": "5L2cFNwnxBKVKWBsPsmguttzu7PoEp2dM64jzoe2UcqrGnCbj4ha1F5T6yPdCehSExvbjJnmg3AEu3Mey6zxkwQp",
+      "slot": 532061287,
+      "error": null,
+      "computeUnits": 91
+    },
+    {
+      "name": "close",
+      "signature": "5YroRict7t6LXqBKfShLb9tHYH3HBcpsxBoPJ3ET9dbpTyhks8sK7SoYJcbPuxRDcWuHPZiTFau1z3gjxaozUrgA",
+      "slot": 532061293,
+      "error": null,
+      "computeUnits": 126
+    }
+  ],
+  "fullStateChecked": true
+}

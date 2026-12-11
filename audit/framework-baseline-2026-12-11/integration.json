@@ -12,5 +12,6 @@
     "hello": 5,
     "counter": 9
   },
-  "canonicalFlowSha256": "6584d3040a77ae586d3af28ce51a2c9544f717685fea66b3cf3236a53e7a97cb"
+  "canonicalFlowSha256": "6584d3040a77ae586d3af28ce51a2c9544f717685fea66b3cf3236a53e7a97cb",
+  "reproducedOnPackagingCommit": "43fe74f09223dc98f52461a59a5c8325af54dcba"
 }

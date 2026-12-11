@@ -1,0 +1,146 @@
+[
+  {
+    "framework": "pinocchio",
+    "case": "hello",
+    "sourceCommit": "6cc831022b2a491086544c4d4fc8c782327ad35a",
+    "sourceBytes": 2520,
+    "sourceSha256": "996050b6590521b13acb4c7281365a9a8cea0f7578edfa1600cb6270c68e154c",
+    "packedBytes": 2232,
+    "packedSha256": "55c26793da311efa671c1b67c6e08dae4b5979019e6ad6952bb6cf149b7616d4"
+  },
+  {
+    "framework": "pinocchio",
+    "case": "counter",
+    "sourceCommit": "6cc831022b2a491086544c4d4fc8c782327ad35a",
+    "sourceBytes": 5336,
+    "sourceSha256": "df64173bca301141018e6eea3e95f091c704c719f7203f4b96d1e662e81ca30e",
+    "packedBytes": 5048,
+    "packedSha256": "9402607faa19b43be7e2b7dfce5f8dda01594acd9f07b9527ff98083bf20a757"
+  },
+  {
+    "framework": "pinocchio",
+    "case": "vault",
+    "sourceCommit": "6cc831022b2a491086544c4d4fc8c782327ad35a",
+    "sourceBytes": 8096,
+    "sourceSha256": "6fcd95775a84f995d958a0e054c888dd5d918e028728e26b9619a0c35809c106",
+    "packedBytes": 7808,
+    "packedSha256": "983af2f2c32b006b51a788262e58c882267136b8c595a823a27fa70d2744c99c"
+  },
+  {
+    "framework": "pinocchio",
+    "case": "treasury",
+    "sourceCommit": "6cc831022b2a491086544c4d4fc8c782327ad35a",
+    "sourceBytes": 21632,
+    "sourceSha256": "ed6b3f9426b9edb66fe6cc3ccdd582e8d63487816200b9a7424d7a20057df692",
+    "packedBytes": 21344,
+    "packedSha256": "5dd6e603f64fbe36408fc4127924ce52092eb69d81aa4502f03f69df28e863c1"
+  },
+  {
+    "framework": "anchor_v1",
+    "case": "hello",
+    "sourceCommit": "bcc23b3d53cddae86db1a5aebe1d4ff758199cfc",
+    "sourceBytes": 63728,
+    "sourceSha256": "69d5f576b35fe69671fd96dacb4042f384831a2d80c61a0a11d033dc44a48b1e",
+    "packedBytes": 63440,
+    "packedSha256": "c56afe0e9ec5bb9b4b5d3fedd49e4a9614f0dcfb9f2c7f30004e4398515f5091"
+  },
+  {
+    "framework": "anchor_v1",
+    "case": "counter",
+    "sourceCommit": "bcc23b3d53cddae86db1a5aebe1d4ff758199cfc",
+    "sourceBytes": 131248,
+    "sourceSha256": "19a658d193238aaa592fcd636f02073387b142a60761cb01388c0c1c8426a468",
+    "packedBytes": 130960,
+    "packedSha256": "bda559eb466c81ef05e4b6244452498adf43e05b2abe7121b669cfd2d385ff03"
+  },
+  {
+    "framework": "anchor_v1",
+    "case": "vault",
+    "sourceCommit": "bcc23b3d53cddae86db1a5aebe1d4ff758199cfc",
+    "sourceBytes": 147392,
+    "sourceSha256": "3d396962801e1ee3d48a98e3e80ac5742fbc81145841e970be7c00aee1c6eb4f",
+    "packedBytes": 147104,
+    "packedSha256": "e656e5f0786887ed96d36e8f3c2c1852479fa58afb5b019367b1abc14668a1ba"
+  },
+  {
+    "framework": "anchor_v1",
+    "case": "treasury",
+    "sourceCommit": "bcc23b3d53cddae86db1a5aebe1d4ff758199cfc",
+    "sourceBytes": 219616,
+    "sourceSha256": "8475a8bd268f06f49fe1d1388ec21d1e79f2318f10c1b6304a80da9140a1fb6d",
+    "packedBytes": 219328,
+    "packedSha256": "b7b5a843d638e98adfc38f8c32b142d28845c9d785776d2ba1bb229ab1145f30"
+  },
+  {
+    "framework": "quasar-master",
+    "case": "hello",
+    "sourceCommit": "b0de7db4cd271654a2dcf78807dd865e98e0b339",
+    "sourceBytes": 1864,
+    "sourceSha256": "ceef4a3e50107789c2cb933263e54b8781527e99d1892eb200cb4faa8d31a398",
+    "packedBytes": 1576,
+    "packedSha256": "801fc6c2afd1c3d03557814715bff6d25bde73118c24f82680d004687f0607e6"
+  },
+  {
+    "framework": "quasar-master",
+    "case": "counter",
+    "sourceCommit": "b0de7db4cd271654a2dcf78807dd865e98e0b339",
+    "sourceBytes": 7216,
+    "sourceSha256": "e4e34c5f2b59042e557811152c8b82ab824a92978274a56e46da84ead7e87e5e",
+    "packedBytes": 6928,
+    "packedSha256": "10eb4ef44107b8270bd14a17fa17abb58e14c0e3360383a600f736ffc39e47e0"
+  },
+  {
+    "framework": "quasar-master",
+    "case": "vault",
+    "sourceCommit": "b0de7db4cd271654a2dcf78807dd865e98e0b339",
+    "sourceBytes": 10768,
+    "sourceSha256": "c58009754b9d082c9b666682ba5ed5ec113c29d8decc4fc910b4c5d501abe25a",
+    "packedBytes": 10480,
+    "packedSha256": "601f032c2e153c94edef139d48fffe6124e25669c88d075783fc6d75ecfbd79d"
+  },
+  {
+    "framework": "quasar-master",
+    "case": "treasury",
+    "sourceCommit": "b0de7db4cd271654a2dcf78807dd865e98e0b339",
+    "sourceBytes": 32400,
+    "sourceSha256": "a4a2d2d108e43d04c3a89c18e0a77d060e6e6733c40689adaacf0bbab31c11b9",
+    "packedBytes": 32112,
+    "packedSha256": "02423436ab77b619ea6b7db75d1477471495497a5b377f6e96140675276d3e32"
+  },
+  {
+    "framework": "anchor-next",
+    "case": "hello",
+    "sourceCommit": "f27abd70ad664a4ec2ce555cad939c465cc165c9",
+    "sourceBytes": 2936,
+    "sourceSha256": "c3f26afc8922a5f699c5a9af7c58b9dc32870bf56b099f9f38ba90776b23069e",
+    "packedBytes": 2648,
+    "packedSha256": "ba8e90bd69d095c999b8f23d613adc327b737308dfb50fec9720352a25347fdc"
+  },
+  {
+    "framework": "anchor-next",
+    "case": "counter",
+    "sourceCommit": "f27abd70ad664a4ec2ce555cad939c465cc165c9",
+    "sourceBytes": 8720,
+    "sourceSha256": "3eb6751586efe3fa1e92ac92d25ac5ad11cdbf4103a15ce74eee1b7883875555",
+    "packedBytes": 8432,
+    "packedSha256": "51dc22e4de91ab4fa99a316bac8e707b7927f6fe6e2d5d7a8a1b129da59e593d"
+  },
+  {
+    "framework": "anchor-next",
+    "case": "vault",
+    "sourceCommit": "f27abd70ad664a4ec2ce555cad939c465cc165c9",
+    "sourceBytes": 50080,
+    "sourceSha256": "9233dfe0523dcbb4e9ce3c4bb9cf936419d0e62a1298077feca86bedc7cdf6e8",
+    "packedBytes": 49792,
+    "packedSha256": "a98176fe861c7c05909f6d49290e5328716999e014b9c8d72403039d0b83014e"
+  },
+  {
+    "framework": "anchor-next",
+    "case": "treasury",
+    "sourceCommit": "f27abd70ad664a4ec2ce555cad939c465cc165c9",
+    "sourceBytes": 79016,
+    "sourceSha256": "d0b93b821d001f4940d996fc28d818205c5cf568771bd2223ab5318525879c2e",
+    "packedBytes": 78728,
+    "packedSha256": "a8357a676dfe080831972763ead443a3533c087e8422760c9d4c959ddd431acd"
+  }
+]

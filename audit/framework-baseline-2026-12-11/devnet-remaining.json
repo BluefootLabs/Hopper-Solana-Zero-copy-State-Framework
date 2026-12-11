@@ -1,0 +1,351 @@
+{
+  "schema": "hopper.framework-fixtures-devnet.v2",
+  "rpc": "https://api.devnet.solana.com",
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "sourceCommit": "43fe74f09223dc98f52461a59a5c8325af54dcba",
+  "resultsSourceCommit": "370004448e376f58eac7790dc67894c91c1d96c3",
+  "resultsGenerated": "2026-12-11 22:42 UTC",
+  "payer": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+  "programs": {
+    "hello-raw": {
+      "id": "7s7U31aVqrNXzmfC6aoVWZAkJWXYgDibDsukV81Q6YhH",
+      "elf": "hello_hopper_substrate.so",
+      "bytes": 592,
+      "elfSha256": "ca5eb7d1dfc81b79cbdb107e384a5219e25b79b9a13efa26bbefccdff950181a",
+      "resultsRow": "Hopper (substrate, sBPFv3)",
+      "deploySignature": "82SBeXsY7truKMfb5Wo8ij2irT3jFrrUBsRgS4adZvkno1BeneVerTW18V19bPuoN8omndqnUb7XL6M6FhQ2rsv"
+    },
+    "counter-raw": {
+      "id": "C5ArYBAUSHKcEvTCLF678azxKdvqqYemAy1qL4QUsw2v",
+      "elf": "counter_hopper_substrate.so",
+      "bytes": 4752,
+      "elfSha256": "71136d66654f2685677c043b3b5f5ce4a6c946b649ef9ce62eb870fc0e6465b0",
+      "resultsRow": "Hopper (substrate, sBPFv3)",
+      "deploySignature": "4spRSUMbPhLuhagy24xdEBeW4Xhy83fZefKq4jMxzQ8Z4xMryssaJ5XDpsqWFSxhBCQdLqcJqKCuGhijpGru4ECS",
+      "counter": "9J5MVxr6LmXkSb4eXLPZKXPW23aLYQquiMVGN4nw8LzZ",
+      "bump": 253
+    },
+    "counter-seeded": {
+      "id": "61AVmn3QovhPRD8qLR36RwmiYnBJU4WWeegomfR533ZH",
+      "elf": "counter_hopper_seeded.so",
+      "bytes": 4208,
+      "elfSha256": "2b1b005c2742444579ddc0408f8173343768fb0fed0bcc4004dc9c4496dc6ca4",
+      "resultsRow": "Hopper (macro, stored seeds, sBPFv3)",
+      "deploySignature": "4iAQjReRHeBxnvyFEt81zEoWCbxiUbkMGdUzNWGZZi7sqw3irq8ZhDFDrbG1KbSZ7pkBU8VDpzuGzpLQr5miGcn7",
+      "counter": "GBrmbBW1vW2A24DxMKa8WKb99HzmzTUu4iw7S5b6dFyM",
+      "bump": 255
+    },
+    "counter-seeded-any": {
+      "id": "4VNXB3kiM1vWh3XzG6wuTqThTEqe2YA5WxkmhpwDGnfq",
+      "elf": "counter_hopper_seeded_any.so",
+      "bytes": 3800,
+      "elfSha256": "6e7f67f9694c674f8514a2211fcaa1b8abf801c45cc5dddb012d460f0a9c6d25",
+      "resultsRow": "Hopper (macro, stored seeds, any bump, sBPFv3)",
+      "deploySignature": "3ZDwZP2MvrTbYKbmVUtPhxNbQuFaxAqY46VWyjJcNMFAGMVQC6QwAfZ9fi7P42ZWdf4Y1ENmJE92QKrHRdgtfUyJ",
+      "counter": "FwmhgYyNp21xZReNRdrC5i5emYgTo9LLmHtmCcBHDDjk",
+      "bump": 254
+    },
+    "counter-quoted": {
+      "id": "54bX742ifW5zTgz57jE6i1eNHtMqXikf7GyRjy3J9cQM",
+      "elf": "counter_hopper_quoted.so",
+      "bytes": 3624,
+      "elfSha256": "525968d6541122f8ed71f4ad1b63ce0399e15149aac5cb3e6baa49f0cc1b6764",
+      "resultsRow": "Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3)",
+      "deploySignature": "5JBjiZBNfi7gPUxJ6awGXcY5k7tjXyGNKbUgG3Fn6MaVbs7qeMZZNZa2BNWM8r4zDUA2PRK6fun37vFsomyfWi2e",
+      "counter": "4AKqej7Dm9dvDp813G8WAa71KcHRRVarvqUu56H4kqqi",
+      "bump": 255
+    }
+  },
+  "transactions": [
+    {
+      "name": "hello-raw",
+      "signature": "5LngvR4Xt6sj8exFxXJYtcmPWz8aEvpZgBKNp7icVkKghaS1G285NuiBmtVMWtZfaW2GZJ76KVDzZ129sQJ7khgU",
+      "slot": 532060301,
+      "error": null,
+      "computeUnits": 105,
+      "molluskComputeUnits": 105
+    },
+    {
+      "name": "counter-raw-create",
+      "signature": "3nX9d8nCWGM4oRE2UZZGT4pJi4FFoBtYqGn1LAhxKRnm36fV2gmYJq2vhcNd4kcz6FRzVokQToPtYySB3wZqoUoa",
+      "slot": 532060308,
+      "error": null,
+      "computeUnits": 1477,
+      "molluskComputeUnits": 1477
+    },
+    {
+      "name": "counter-raw-increment-1",
+      "signature": "5uJCigWpx7jRGnU64AtfBvCnWq2vADZV4UxRTrsCDnoXq5yHqfE9haMb742NPbL7DjtiPzwnLraCnQQYvkNrLw1F",
+      "slot": 532060316,
+      "error": null,
+      "computeUnits": 336,
+      "molluskComputeUnits": 336
+    },
+    {
+      "name": "counter-raw-increment-2",
+      "signature": "3L1TgEgWMohSG5XZx7a2KMKvgTRv6hDJQrPjdNkpPp1N6xf1LB73YMcC5VDuNPx5gmyGhZMRBA452E2NeMMD5r8k",
+      "slot": 532060365,
+      "error": null,
+      "computeUnits": 336,
+      "molluskComputeUnits": 336
+    },
+    {
+      "name": "counter-raw-increment-stranger",
+      "signature": "54Su1Yg5rdybYrNuJgmG27Do9gRCZPy1kYEr5a6x1sERhutdUxaA3e389BxFhasQNtrjVnaUPyxPpoXvTwnUtLvB",
+      "slot": 532060375,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidSeeds"
+        ]
+      },
+      "computeUnits": 229
+    },
+    {
+      "name": "counter-seeded-create-below-canonical",
+      "signature": "3CBPjjoDM6YCDXBsdt2zCxqTRqtMXQcNzLHt2FmpiedS9qPFLYz6G4kvYwpkhEj3zrovXhZEpSnRgUbnxWAuBSUt",
+      "slot": 532060389,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidSeeds"
+        ]
+      },
+      "computeUnits": 400
+    },
+    {
+      "name": "counter-seeded-prefund",
+      "signature": "4U32sVUeLaJc3rPA7HycbwUxZxNZdWXTdxJvWpyDS3iTGU9eVaSLCvr7bPfgV4UVRdRXQaHfstiTHYB3sYqTP3c3",
+      "slot": 532060402,
+      "error": null,
+      "computeUnits": 150
+    },
+    {
+      "name": "counter-seeded-create",
+      "signature": "5ip5qwpz8fbWXYBk2pewM5Wu7HKHoiEhjKXkxsk2vqW6CxKvcdb7VnUzSv377FcEwxABkD7XDkaE6si65QUK23Hv",
+      "slot": 532060410,
+      "error": null,
+      "computeUnits": 1487,
+      "molluskComputeUnits": 3055
+    },
+    {
+      "name": "counter-seeded-increment-1",
+      "signature": "3yRrvGubsPc8X2ZTABVH6joHjENkaCtmrYWr1WedHpHrov6eShAdkwkJ8hGyBPTbgUgmNoqvwv88Va1FWMthVUEF",
+      "slot": 532060419,
+      "error": null,
+      "computeUnits": 170,
+      "molluskComputeUnits": 170
+    },
+    {
+      "name": "counter-seeded-increment-2",
+      "signature": "4SjWz7Qo9ZSnj7WU8NhTYzt9MKUCPha1hFJLJY994NDoe6V3Ls1ResCVRXXMdBJmTzqiuKHQ7WWwLBJtEgsAG4Ai",
+      "slot": 532060468,
+      "error": null,
+      "computeUnits": 170,
+      "molluskComputeUnits": 170
+    },
+    {
+      "name": "counter-seeded-increment-stranger",
+      "signature": "2sFLCWbg2tcyZgj6Lc5y7fXwaDHSmiSpY8yzHxAF1XCMBitfhitooYfgwAnhPQSsrjXRpnQ5UDWDBNETsfBrreQd",
+      "slot": 532060490,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidSeeds"
+        ]
+      },
+      "computeUnits": 57
+    },
+    {
+      "name": "counter-seeded-create-again",
+      "signature": "5LsJbSWHBexAv76cw68vueN9iJNPQ2h44hDwHQzCBGsMWgEzbz5z1m3Ptc8F1W3ppAcuqQkE6SzpN4vUPUaagTpv",
+      "slot": 532060502,
+      "error": {
+        "InstructionError": [
+          0,
+          "AccountAlreadyInitialized"
+        ]
+      },
+      "computeUnits": 42
+    },
+    {
+      "name": "counter-seeded-any-create",
+      "signature": "4Zcb5z8UBBPShrHXgZNwmSXpuyivSvqPzyHtQ2yjVRdGbqRUE2gFmEwG6tK5uLgfLFm9e3NmtpyDPUBCcGGMwLA2",
+      "slot": 532060515,
+      "error": null,
+      "computeUnits": 1472,
+      "molluskComputeUnits": 1472
+    },
+    {
+      "name": "counter-seeded-any-increment-1",
+      "signature": "2aGmvjXTvjGv8vpEQmayS1qF9QpMRLpftk6LE61bDT9WQyjZZa3kpFqwbcgVK9VXQ3TCLDfNroF5makiFBGFd4hm",
+      "slot": 532060521,
+      "error": null,
+      "computeUnits": 170,
+      "molluskComputeUnits": 170
+    },
+    {
+      "name": "counter-seeded-any-increment-2",
+      "signature": "2ycqGWxMX2JHhtdiHaWMhP7obKsQVvAnLmnbH3e8BHsNcq14Bnk5hHpshLPBJw2dPUFCXCGJ65p4sHaVyLD6XL5v",
+      "slot": 532060530,
+      "error": null,
+      "computeUnits": 170,
+      "molluskComputeUnits": 170
+    },
+    {
+      "name": "counter-seeded-any-increment-stranger",
+      "signature": "2iYEQ5QUHcYsPhtoqtVf9HNb9jyPRh8Wqmi7pH9H5iXqtHVgm35SY2XmPAgx62UVtiCbL4oYZjJV3Caw1rFn48DC",
+      "slot": 532060548,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidSeeds"
+        ]
+      },
+      "computeUnits": 57
+    },
+    {
+      "name": "counter-seeded-any-create-again",
+      "signature": "3LhoYYrC8C8vZ38haQLBNhGEch9116wvB5zDP5BAu8tQRmxpQ33UCdgwCANB2yT3FHTjXAMWpt5VafNpc5hDA5DN",
+      "slot": 532060561,
+      "error": {
+        "InstructionError": [
+          0,
+          "AccountAlreadyInitialized"
+        ]
+      },
+      "computeUnits": 42
+    },
+    {
+      "name": "counter-seeded-any-create-lower-bump",
+      "signature": "2MkcicjRcYGwDTUzUmXSERwBnTDoQkidTWdKxGF9T9Pnyi2cvi1eBzsX1tAMMVawrdr27cr6A7bEiPYRsc33fQ8Y",
+      "slot": 532060572,
+      "error": null,
+      "computeUnits": 1472
+    },
+    {
+      "name": "counter-seeded-any-increment-v1",
+      "signature": "3HE1Uru1R84Xhmq64vvq7KvNH1m5YdaQjb67GpbJ571hajh8t3Y4rNvoymgVEdDq6wxxzFoKcaDibciCtLraQ2LM",
+      "slot": 532060579,
+      "error": null,
+      "computeUnits": 170,
+      "molluskComputeUnits": 170
+    },
+    {
+      "name": "counter-quoted-create-quote-zero",
+      "signature": "3fpMAHNwxE4cGH7XvPZWNBufxcFhPck8ZTEMEkGK4XMrJa9z4XiktGXr4GTEUKNHQVrV9frL24gucpj52yzPhn9X",
+      "slot": 532060588,
+      "error": {
+        "InstructionError": [
+          0,
+          "AccountNotRentExempt"
+        ]
+      },
+      "computeUnits": 72
+    },
+    {
+      "name": "counter-quoted-create-quote-short",
+      "signature": "5vy5LM1Ja52GEEnXoiLctvUxpepjZX16xvBfpwpASejhUxh7g4w9wK9yH7FSiJjtRUFWN3CL9GX4ToVdy75ZRngd",
+      "slot": 532060604,
+      "error": {
+        "InsufficientFundsForRent": {
+          "account_index": 1
+        }
+      },
+      "computeUnits": 1351
+    },
+    {
+      "name": "counter-quoted-create",
+      "signature": "3p1X8aWQ3T5kgYhe618EcHHMmJKcrwpYscUAApTZu7GFx2tkSnLjLNZK8mGyMndT8gRkZTdSXa3dYpRs94fATSG5",
+      "slot": 532060622,
+      "error": null,
+      "computeUnits": 1351,
+      "molluskComputeUnits": 1351
+    },
+    {
+      "name": "counter-quoted-increment-1",
+      "signature": "5xaaiedQKBfWCiGZfbUWSrYkAf3Gzk4jtiTyc11UQUWkkRzoib3HHA411FNwosnFLU7Gj99kbuPDLiwLUEoo8rWN",
+      "slot": 532060644,
+      "error": null,
+      "computeUnits": 170,
+      "molluskComputeUnits": 170
+    },
+    {
+      "name": "counter-quoted-increment-2",
+      "signature": "3gnZGSPkpmjGm6L7xQ5H6tJnsUZtRFB9grLYCkkDXbu8AR11XSgjc2LgCuc9QvV74g8fqQi7xwzxWMRZDKtB9c95",
+      "slot": 532060652,
+      "error": null,
+      "computeUnits": 170,
+      "molluskComputeUnits": 170
+    },
+    {
+      "name": "counter-quoted-increment-stranger",
+      "signature": "52nhf1jm22My3qgr65ARr6h4XrFQENvWhqWUUBr6TRFU78WC8wjYDnFDxcziBkZ1YCsAcsrEaTdn7uuqR8Es8cJc",
+      "slot": 532060662,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidSeeds"
+        ]
+      },
+      "computeUnits": 57
+    },
+    {
+      "name": "counter-quoted-create-again",
+      "signature": "3Xj3vDWJfZSH78zYwH4VPwScqokwwhYRM8YRcgS9V2SV6QZHhQTNQfReNz7sPr9GAMGV32egACmE2w5YwzEYAxaN",
+      "slot": 532060675,
+      "error": {
+        "InstructionError": [
+          0,
+          "AccountAlreadyInitialized"
+        ]
+      },
+      "computeUnits": 43
+    }
+  ],
+  "checks": [
+    "before the run: every deployed program equals the ELF results.json measured",
+    "hello-raw: logged `Hello, Solana!`",
+    "hello-raw hello: 105 CU, the Mollusk figure",
+    "counter-raw create: 10 bytes, discriminator 0x01, bump 253, count 0, 355350 lamports",
+    "counter-raw create: 1477 CU, the Mollusk figure",
+    "counter-raw increment 1: 10 bytes, discriminator 0x01, bump 253, count 1, 355350 lamports",
+    "counter-raw increment 1: 336 CU, the Mollusk figure",
+    "counter-raw increment 2: 10 bytes, discriminator 0x01, bump 253, count 2, 355350 lamports",
+    "counter-raw increment 2: 336 CU, the Mollusk figure",
+    "counter-raw-increment-stranger: refused with {\"InstructionError\": [0, \"InvalidSeeds\"]}, account unchanged",
+    "counter-seeded-create-below-canonical: refused with {\"InstructionError\": [0, \"InvalidSeeds\"]}, account unchanged",
+    "counter-seeded: 329600 lamports sent to the counter's address before it exists, 146775 left for the payer to add",
+    "counter-seeded create: 57 bytes, discriminator 0x5d, bump 255, count 0, stored authority is the payer, 476375 lamports",
+    "counter-seeded create: 1487 CU on devnet, 3055 in Mollusk (creation reads the cluster's rent and bump)",
+    "counter-seeded increment 1: 57 bytes, discriminator 0x5d, bump 255, count 1, stored authority is the payer, 476375 lamports",
+    "counter-seeded increment 1: 170 CU, the Mollusk figure",
+    "counter-seeded increment 2: 57 bytes, discriminator 0x5d, bump 255, count 2, stored authority is the payer, 476375 lamports",
+    "counter-seeded increment 2: 170 CU, the Mollusk figure",
+    "counter-seeded-increment-stranger: refused with {\"InstructionError\": [0, \"InvalidSeeds\"]}, account unchanged",
+    "counter-seeded-create-again: refused with {\"InstructionError\": [0, \"AccountAlreadyInitialized\"]}, account unchanged",
+    "counter-seeded-any create: 57 bytes, discriminator 0x5d, bump 254, count 0, stored authority is the payer, 476375 lamports",
+    "counter-seeded-any create: 1472 CU, the Mollusk figure",
+    "counter-seeded-any increment 1: 57 bytes, discriminator 0x5d, bump 254, count 1, stored authority is the payer, 476375 lamports",
+    "counter-seeded-any increment 1: 170 CU, the Mollusk figure",
+    "counter-seeded-any increment 2: 57 bytes, discriminator 0x5d, bump 254, count 2, stored authority is the payer, 476375 lamports",
+    "counter-seeded-any increment 2: 170 CU, the Mollusk figure",
+    "counter-seeded-any-increment-stranger: refused with {\"InstructionError\": [0, \"InvalidSeeds\"]}, account unchanged",
+    "counter-seeded-any-create-again: refused with {\"InstructionError\": [0, \"AccountAlreadyInitialized\"]}, account unchanged",
+    "counter-seeded-any create at a lower bump: 57 bytes, discriminator 0x5d, bump 251, count 0, stored authority is the payer, 476375 lamports",
+    "counter-seeded-any increment in a version 1 transaction: 57 bytes, discriminator 0x5d, bump 254, count 3, stored authority is the payer, 476375 lamports",
+    "counter-seeded-any increment in a version 1 transaction: 170 CU, the Mollusk figure",
+    "counter-quoted-create-quote-zero: refused with {\"InstructionError\": [0, \"AccountNotRentExempt\"]}, account unchanged",
+    "counter-quoted: a quote one lamport below the minimum is refused by the runtime, nothing is created",
+    "counter-quoted create: 57 bytes, discriminator 0x5d, bump 255, count 0, stored authority is the payer, 476375 lamports",
+    "counter-quoted create: 1351 CU, the Mollusk figure",
+    "counter-quoted increment 1: 57 bytes, discriminator 0x5d, bump 255, count 1, stored authority is the payer, 476375 lamports",
+    "counter-quoted increment 1: 170 CU, the Mollusk figure",
+    "counter-quoted increment 2: 57 bytes, discriminator 0x5d, bump 255, count 2, stored authority is the payer, 476375 lamports",
+    "counter-quoted increment 2: 170 CU, the Mollusk figure",
+    "counter-quoted-increment-stranger: refused with {\"InstructionError\": [0, \"InvalidSeeds\"]}, account unchanged",
+    "counter-quoted-create-again: refused with {\"InstructionError\": [0, \"AccountAlreadyInitialized\"]}, account unchanged",
+    "after the run: every deployed program equals the ELF results.json measured"
+  ],
+  "computeUnitMismatches": []
+}

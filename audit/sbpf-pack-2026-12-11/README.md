@@ -13,6 +13,8 @@ We tried ordinary LLVM symbol stripping and section stripping on all 28 release 
 
 All 87 workspace programs produced the same packed bytes as LLVM. Twenty-nine carried Hopper release records and retained those records byte for byte. Packing an already compact image was idempotent. The command also preserved existing output files on a repeated invocation.
 
+All 29 bound programs also passed the release verifier against their generated source manifests before and after packing. The 16 additional Pinocchio, Quasar and Anchor development builds matched LLVM and retained their CU and account observations. [Paired release checks](release-checks.json) ? [Development branch sizes and hashes](branch-packing.json)
+
 The workspace test command passed 3,537 tests with 139 ignored. Workspace Clippy passed with warnings denied.
 
 ## Program rent on public devnet
@@ -25,6 +27,10 @@ We compared fresh deployments of the original and packed programs with the loade
 | Counter | 4,045 / 10,745,475 | 3,757 / 10,003,875 |
 
 Six transactions finalized against the packed binaries. Both counter increments used 335 CU. A different signer received `InvalidSeeds` and repeated initialization returned `AccountAlreadyInitialized`. The account bytes matched after both refusals and the program dumps matched before and after the run. [Signed transactions and state checks](devnet.json) · [ProgramData addresses, balances and hashes](programdata.json)
+
+The 6,912-byte packed vault finalized all four operations at the CU shown in the baseline. Attempting to close it with a balance returned the original error and preserved all 65 account bytes and its lamports. A successful withdrawal then allowed it to close. [Vault receipts](vault-devnet.json)
+
+A fresh packed treasury deployment remains open. At finalized slot 532061719 the test payer held 4,056,316 lamports and devnet quoted 54,190,875 for its ProgramData account. The public faucet declined a top-up. [Earlier treasury devnet build](../treasury-cu-2026-12-09/devnet-2026-12-11.json)
 
 Application accounts have their own rent. Devnet quoted 393,975 lamports for the default 25-byte counter and 476,375 for the 57-byte stored-seed counter. The extra 32 bytes cost **82,400 lamports** at that snapshot. Each 15-byte difference between Hopper's five default layouts and the smallest peer layouts cost **38,625 lamports**. The pinned benchmark VM has a different Rent sysvar and quotes 222,720 and 104,400 for the same differences. [All devnet size quotes and slot range](account-rent.json) · [Pinned VM measurements](../framework-baseline-2026-12-11/README.md#account-bytes-and-rent-exempt-lamports)
 

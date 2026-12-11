@@ -1,0 +1,118 @@
+[
+  {
+    "package": "hopper-account-changes",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-account-facts",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-account-groups-fixture",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-account-observation",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-argument-forms-fixture",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-balance-checkpoint",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-byte-allowance",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-cicada",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-counter",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-derived-facts",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-escrow",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-held-growth-fixture",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-imported-guards",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-indexed-inventory",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-once",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-one-of-fixture",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-record-ledger",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-record-quote",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-release-registry",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-runtime-choice",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-sentinel",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-smoke",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-ticket-ranges",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-token-init-fixture",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-typed-calls-client",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-typed-calls-desk",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-typed-calls-journal",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-typed-calls-scribe",
+    "manifestMatchedBoth": true
+  },
+  {
+    "package": "hopper-vault",
+    "manifestMatchedBoth": true
+  }
+]

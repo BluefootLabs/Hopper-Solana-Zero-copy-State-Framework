@@ -59,6 +59,8 @@ On public devnet the same 25-byte counter required 393,975 lamports. The 57-byte
 
 Pina’s default branch was nine commits past v0.26.0. All eight release-tag executables matched their default-branch counterparts byte for byte. Quasar’s fixtures pin its active 0.2.0 release branch at `5d6adbbe`. The shared driver also builds Pinocchio 0.12.0, Anchor 1.2.2 and Anchor 2.0.0-rc.4. [Pina release builds](pina-release.json) · [Pinned upstream fixture sources](https://github.com/pina-rs/pina/tree/7e49c7dde4b2b0d937c02507296e8bee00a1e954/benchmarks/framework-comparison) · [Upstream releases, default heads and recent issues](upstream.json)
 
+Pinocchio main reproduced all four release hashes. Anchor 1.x master used 2,278 CU on counter increment and 2,604 on treasury deposit. Its improvements preserve the rankings above. [Default branch scorecard and exact lockfiles](default-branches/README.md)
+
 The separate Anchor v2 development branch also completed all four flows.
 Its counter and hello compiled with the same program source. Its vault and
 treasury use the current `CpiContext::new` spelling in place of the RC's
@@ -88,6 +90,8 @@ instruction contract and took 1,351 CU to initialize.
 
 A clean rebuild of commit `ce2625549176dd037077ba6095b346e19f2d5a21` reproduced the four optimized ELF hashes. Fresh deployments of macro hello and the default counter matched their local binaries before and after six finalized transactions. Hello used 112 CU. Counter creation used 1,463 CU and both increments used 335 CU. A different signer received `InvalidSeeds`. Repeating initialization returned `AccountAlreadyInitialized`. Both refusals preserved the counter. The earlier treasury receipt covers its 21,200-byte build. [Signatures and state checks](devnet.json) · [Clean hello and counter comparison](../../bench/framework-comparison/results/results.json) · [Earlier treasury run](../treasury-cu-2026-12-09/devnet-2026-12-11.json)
 
+The remaining five hello and counter variants finalized 26 transactions with 42 checks. Together with the initial two, all seven builds completed on devnet. Creating the canonical stored-seed counter took 1,487 CU at bump 255 on devnet and 3,055 at bump 250 in the pinned benchmark. Its updates took 170 CU on both. The packed vault also matched all four instruction CU readings, preserved its full state on a funded-close refusal, and closed once empty. [Five-variant receipt](devnet-remaining.json) ? [Vault transactions](../sbpf-pack-2026-12-11/vault-devnet.json)
+
 ## Dispatch experiments
 
 We tried returning the unknown-selector error directly, inlining all entry errors, and inlining only the account-count error. Returning the selector error directly shrank hello to 768 bytes but raised it to 113 CU and raised guardian pause to 108 CU. Inlining all errors grew treasury to 22,312 bytes. Specializing the handler error for single-handler programs gave 776 bytes at 112 CU. Combining it with the direct selector again cost one CU.
@@ -100,7 +104,7 @@ Joining the stored bump, program ID and marker in one hash input raised the defa
 
 ## Safety and adoption
 
-The workspace passed 3,535 tests, with 139 ignored in the standard command. The separate compiled refusal suites passed 14 tests. The Tree Borrows Miri suite passed 70 and all five CI fuzz targets completed. Kani verified the eight runtime and 74 SPL harnesses. The full native Kani suite remains open. Six of 13 trap harnesses exhausted a 6.2 GiB virtual-memory budget, and one also exhausted 12 GiB. The alternate solvers and equivalent proof input encodings did not complete the suite. [Commands, scopes and outcomes](verification.json)
+The workspace passed 3,535 tests, with 139 ignored in the standard command. The separate compiled refusal suites passed 14 tests. The Tree Borrows Miri suite passed 70 and all five CI fuzz targets completed. Kani verified the eight runtime and 74 SPL harnesses. Of 27 native Kani harnesses, 11 completed, eight exhausted memory and seven reached their time limit. The oracle stopped after 1,989,511 symbolic steps without a verdict. Six of 13 trap harnesses exhausted a 6.2 GiB virtual-memory budget, and one also exhausted 12 GiB. The alternate solvers and equivalent proof input encodings did not complete the suite. [Commands, scopes and outcomes](verification.json)
 
 An independent Pinocchio program and two live subscriptions survived the Drift upgrade. The three-framework developer trial still needs participants and has no measured completion rate or time to first deployment. [Upgrade receipt](../drift-cpi-upgrade-2026-12-11/README.md) · [Trial protocol](../../bench/anchor-idl/developer-trial.md)
 
