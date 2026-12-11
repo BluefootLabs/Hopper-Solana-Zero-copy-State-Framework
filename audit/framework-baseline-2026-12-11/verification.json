@@ -77,7 +77,36 @@
         "Z3 returned a backend error on the frame proofs. The integer rent proof was stopped after over 58 minutes.",
         "Two isolated proof-frame experiments preserved the explicit bounds. Constructing the frame in place and narrowing the symbolic length each exhausted memory.",
         "The unchanged integer rent harness and an alternative encoding of the same input range both timed out after 180 seconds with the default solver. Neither experiment was retained."
-      ]
+      ],
+      "harnessOutcomes": {
+        "const_and_sysvar_agree_at_launch_snapshot": "verified",
+        "const_rent_exempt_minimum_never_overflows": "verified",
+        "differential_fast_walk_two_accounts": "timed out at 75 seconds",
+        "differential_one_canonical_account": "timed out at 75 seconds",
+        "differential_scan_frame_two_accounts": "timed out at 75 seconds",
+        "differential_skip_only_tail_beyond_max": "timed out at 75 seconds",
+        "differential_three_accounts_symbolic_markers": "timed out at 75 seconds",
+        "differential_two_accounts_symbolic_markers": "timed out at 75 seconds",
+        "differential_zero_accounts": "verified",
+        "oracle_rejects_exactly_the_malformed_markers": "interrupted after symbolic execution, 1989511 steps; no verdict in log",
+        "skip_only_tail_crosses_malformed_marker_dl0": "out of memory",
+        "skip_only_tail_crosses_malformed_marker_dl_nonzero": "out of memory",
+        "stride_lemma_matches_checked_align_offset_formula": "verified",
+        "sysvar_minimum_balance_integer_part_never_overflows": "timed out at 180 seconds",
+        "trap_fires_in_fast_walk_dl0": "out of memory",
+        "trap_fires_in_fast_walk_dl_nonzero": "out of memory",
+        "trap_fires_in_scan_frame_dl0": "out of memory",
+        "trap_fires_in_scan_frame_dl_nonzero": "out of memory",
+        "trap_fires_on_any_duplicate_marker_at_slot_zero": "verified",
+        "trap_fires_on_malformed_marker_in_materialize_range_dl0": "out of memory",
+        "trap_fires_on_malformed_marker_in_materialize_range_dl_nonzero": "out of memory",
+        "trap_frame_layout_is_exact_dl0": "verified",
+        "trap_frame_layout_is_exact_dl_nonzero": "verified",
+        "trap_frame_layout_is_exact_slot_zero": "verified",
+        "trap_slot_zero_marker_0x00_self_reference": "verified",
+        "trap_slot_zero_marker_0x01_forward_reference": "verified",
+        "trap_slot_zero_marker_0xfe_max_forward_reference": "verified"
+      }
     }
   }
 }
