@@ -1,0 +1,103 @@
+{
+  "baselineCommit": "e4041f5cec1f6d356ae06e7a073a119b52f95b39",
+  "target": "sBPF v3, platform-tools v1.57, fat LTO, opt-level 3, one codegen unit, overflow checks off",
+  "runner": "Pina peer-flow-verifier on Mollusk",
+  "verifierSha256": "00c6da216a9baaa29feb8e1489ba187724ef2c29d7877675a1fe071d844cf8b1",
+  "acceptedWorkspaceBuild": {
+    "manifest": "bench/framework-comparison/programs/treasury/hopper/Cargo.toml",
+    "trial": "joint",
+    "bytes": 21200,
+    "elfSha256": "f0b4beb99d043e73581c16eddbd99e3ba82e178a1ccacf4aa1037790bc6f4c2c",
+    "programId": "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+    "verifiedInstructions": 10,
+    "cuMatchedJointAndControl": true,
+    "treasuryFixtureTestsPassed": 6
+  },
+  "trials": {
+    "control": {
+      "expression": "Published treasury source",
+      "bytes": 21208,
+      "elfSha256": "0842b60b5ea92d345f1afc79f1944274a98c12e6e7156e11966a41148b538a4b",
+      "cu": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    "min": {
+      "expression": "paused.min(1)",
+      "bytes": 21224,
+      "elfSha256": "789cebfee753adbbc20b8835bb6fd8bf755af22251274da691efcb1fb8413764",
+      "cu": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 67,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    "borrow": {
+      "expression": "0u8.wrapping_sub(paused).max(paused) >> 7",
+      "bytes": 21248,
+      "elfSha256": "7c5088556449463a4c074fa8ce62ccaf93465685a943d937c38e2fd461b19a15",
+      "cu": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 71,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    "joint": {
+      "expression": "(next <= previous) | (treasury.paused != 0)",
+      "bytes": 21200,
+      "elfSha256": "f0b4beb99d043e73581c16eddbd99e3ba82e178a1ccacf4aa1037790bc6f4c2c",
+      "cu": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 66,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    },
+    "joint_min": {
+      "expression": "Both joint and min",
+      "bytes": 21216,
+      "elfSha256": "865e2772bcf29ca6d3873b4b9ea9d4f3c958195bd185930df8ddd439c26563cf",
+      "cu": {
+        "init_treasury": 1401,
+        "set_guardian": 76,
+        "set_paused": 67,
+        "deposit": 1227,
+        "add_member": 1470,
+        "update_member": 132,
+        "create_proposal": 1566,
+        "approve_proposal": 186,
+        "execute_proposal": 224,
+        "remove_member": 198
+      }
+    }
+  }
+}

@@ -237,7 +237,7 @@ mod treasury_program {
         let previous = treasury.total_deposited.get();
         let next = previous.wrapping_add(amount);
         // A strict increase proves the amount was positive and the sum fit.
-        if next <= previous || treasury.paused != 0 {
+        if (next <= previous) | (treasury.paused != 0) {
             return Err(if amount == 0 {
                 ProgramError::InvalidArgument
             } else if treasury.paused != 0 {

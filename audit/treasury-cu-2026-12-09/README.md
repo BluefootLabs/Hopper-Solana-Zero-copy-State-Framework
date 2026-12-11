@@ -1,8 +1,14 @@
 # Treasury compute and zero-copy instruction binding, December 9, 2026
 
-## Latest local treasury replay
+## December 11 treasury replay
 
-The current treasury is **21,208 bytes**, 424 below handwritten Pinocchio.
+The control rebuilt to 21,208 bytes. We tried four variations of the pause and deposit conditions. Combining the two deposit checks removed eight bytes and kept the control's CU on all ten instructions. The workspace executable measured 21,200 bytes. Six local treasury tests passed, including both pause authorities, maximum deposits, error ordering and balance rollback. [Expressions, executable hashes and all ten rows](deposit-conditions-2026-12-11.json)
+
+The same executable ran all ten instructions on public devnet. Dumps before and after the run matched the workspace build. All ten CU readings matched the local verifier. The second member approved the proposal, execution transferred 250,000 lamports and removal closed the voting member account. [Finalized transactions and account bytes](devnet-2026-12-11.json)
+
+## December 9 local treasury replay
+
+The December 9 treasury was **21,208 bytes**, 424 below handwritten Pinocchio.
 Deposit uses **1,227 CU**. Adding a positive unsigned amount without overflow
 must strictly increase the stored total. The handler checks that condition on
 the success path and preserves the three existing errors in their original
