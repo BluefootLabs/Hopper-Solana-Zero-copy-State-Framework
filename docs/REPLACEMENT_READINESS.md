@@ -37,10 +37,12 @@ instruction results across hello, vault and treasury. Hopper's vault led on
 all four instructions. Its treasury led on eight of ten. The three rows
 above still decide the performance claim. [Peer rebuilds](../audit/peer-rebuild-2026-12-10.json)
 
-The upstream check found newer dependency locks in Pina's comparison
-programs and an Anchor v2 RC4 tag. The rebuild receipt identifies the
-exact checkout used. A capability claim about current releases still
-needs a source review against those revisions.
+We also rebuilt and ran all twelve peers from the updated Pina checkout
+at `c88bc380`, including its Anchor v2 RC4 fixtures. All twelve
+executables matched the pinned builds byte for byte. Every instruction
+returned the same result and used the same CU. These runs cover hello,
+vault and treasury. A capability claim across whole frameworks still
+needs a source review against the current revisions.
 [Pina lockfile changes](https://github.com/pina-rs/pina/compare/e54da905c161e366f4c0a4d164457aff6a6a4320...c88bc3801df2cdf87c449607855ca885502a4d55) · [Anchor v2 RC4](https://github.com/otter-sec/anchor/tree/2cdb58ba8fd9139942ffe235ed5c5c01072138b8)
 
 For a port whose original source uses canonical bumps and standard seed
