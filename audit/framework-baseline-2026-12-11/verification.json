@@ -106,6 +106,14 @@
         "trap_slot_zero_marker_0x00_self_reference": "verified",
         "trap_slot_zero_marker_0x01_forward_reference": "verified",
         "trap_slot_zero_marker_0xfe_max_forward_reference": "verified"
+      },
+      "rentPartitionTrial": {
+        "source": "isolated experiment from ce2625549176dd037077ba6095b346e19f2d5a21",
+        "inputCoverage": "All original billable byte counts; separate harnesses for rates below 2^40 and equal to 2^40.",
+        "operations": "The original checked and saturating addition and multiplication.",
+        "atRateLimit": "verified",
+        "belowRateLimit": "timed out at 100 seconds",
+        "retained": false
       }
     }
   }

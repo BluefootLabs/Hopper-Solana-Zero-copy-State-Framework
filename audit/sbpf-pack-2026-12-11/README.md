@@ -30,7 +30,7 @@ Six transactions finalized against the packed binaries. Both counter increments 
 
 The 6,912-byte packed vault finalized all four operations at the CU shown in the baseline. Attempting to close it with a balance returned the original error and preserved all 65 account bytes and its lamports. A successful withdrawal then allowed it to close. [Vault receipts](vault-devnet.json)
 
-A fresh packed treasury deployment remains open. At finalized slot 532061719 the test payer held 4,056,316 lamports and devnet quoted 54,190,875 for its ProgramData account. The public faucet declined a top-up. [Earlier treasury devnet build](../treasury-cu-2026-12-09/devnet-2026-12-11.json)
+The packed treasury finalized all ten instructions on public devnet. The 20,872-byte executable matched the local hash before and after execution. Its 20,917-byte ProgramData account held 54,190,875 lamports. Guardian pause took 66 CU, admin unpause 63 and deposit 1,227. A second signer approved the proposal and execution credited the recipient 250,000 lamports. We checked every byte and balance of the treasury, two members and proposal after each transaction, including a refused paused deposit and duplicate approval. [Sixteen transactions and account snapshots](treasury-devnet.json)
 
 Application accounts have their own rent. Devnet quoted 393,975 lamports for the default 25-byte counter and 476,375 for the 57-byte stored-seed counter. The extra 32 bytes cost **82,400 lamports** at that snapshot. Each 15-byte difference between Hopper's five default layouts and the smallest peer layouts cost **38,625 lamports**. The pinned benchmark VM has a different Rent sysvar and quotes 222,720 and 104,400 for the same differences. [All devnet size quotes and slot range](account-rent.json) · [Pinned VM measurements](../framework-baseline-2026-12-11/README.md#account-bytes-and-rent-exempt-lamports)
 
@@ -41,4 +41,10 @@ Build the pinned peer grid with the [benchmark command](../framework-baseline-20
 ```sh
 cargo build --locked -p hopper-cli
 python audit/sbpf-pack-2026-12-11/replay.py target/debug/hopper "$LLVM_OBJCOPY" "$OBSERVER" "$OUT/grid" "$PACKED_OUT"
+```
+
+To verify the treasury receipt against public devnet, run the following from the repository root. It reads the deployment and finalized transactions, checks their signers, instruction selectors, errors, CU and balances, and compares the deployed executable and final account bytes. The intermediate account bytes in the receipt were captured during the run. No wallet is required.
+
+```sh
+python audit/sbpf-pack-2026-12-11/verify-treasury.py
 ```
