@@ -66,6 +66,7 @@ fn main() {
 
     let mollusk = load(&elf, &program_id);
     let mut steps = Vec::new();
+    let mut allocation = None;
 
     match arguments.case.as_str() {
         "hello" => {
@@ -160,6 +161,7 @@ fn main() {
             let counter_account = stored(&counter);
             let authority_account = stored(&authority);
             verify_counter_state(&counter_account, &arguments, bump);
+            allocation = Some((counter_account.data.len(), rent_exempt_minimum));
             // The runtime refuses a transaction that leaves a new account
             // below rent exemption. That test runs when the transaction
             // ends, and one Mollusk instruction is not a transaction, so it
@@ -206,7 +208,7 @@ fn main() {
             fail(&format!("{} did not complete successfully", step.name));
         }
     }
-    println!("{}", render(&elf, &arguments, &steps));
+    println!("{}", render(&elf, &arguments, &steps, allocation));
 }
 
 /// Command line for one measurement run.
@@ -328,7 +330,12 @@ fn step(
     }
 }
 
-fn render(elf: &[u8], arguments: &Arguments, steps: &[Step]) -> String {
+fn render(
+    elf: &[u8],
+    arguments: &Arguments,
+    steps: &[Step],
+    allocation: Option<(usize, u64)>,
+) -> String {
     let instructions = steps
         .iter()
         .map(|step| {
@@ -340,8 +347,11 @@ fn render(elf: &[u8], arguments: &Arguments, steps: &[Step]) -> String {
         .collect::<Vec<_>>()
         .join(",");
 
+    let layout = allocation.map_or_else(String::new, |(bytes, rent)| {
+        format!(",\"account_size\":{bytes},\"minimum_lamports\":{rent}")
+    });
     format!(
-        "{{\"case\":\"{}\",\"program_id\":\"{}\",\"bytes\":{},\"instructions\":[{}]}}",
+        "{{\"case\":\"{}\",\"program_id\":\"{}\",\"bytes\":{},\"instructions\":[{}]{layout}}}",
         arguments.case,
         arguments.program_id,
         elf.len(),

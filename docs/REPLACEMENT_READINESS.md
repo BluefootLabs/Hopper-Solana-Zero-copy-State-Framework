@@ -9,9 +9,15 @@ every Anchor, Quasar, Pina or Pinocchio application would need a defined
 population and a much broader migration study.
 [Drift client and upgrade](../audit/port-verification-2026-12-11/README.md)
 
+Drift's faucet now has a second upgrade test. An immutable Pinocchio caller
+sent the same mint instruction before and after the upgrade. Two subscriptions
+stayed connected. The account listener saw balances of 513 and 1,026, and the
+log listener matched each confirmed transaction. The complete mint went from
+7,710 CU to 3,083 CU. [Caller, receipts and reproduction](../audit/drift-cpi-upgrade-2026-12-11/README.md)
+
 | Question | What we can demonstrate | What still needs testing |
 | --- | --- | --- |
-| Will existing instructions work? | The two weighbridge clients agree on 55 calls across all 13 handlers. Drift’s published SDK drives all three faucet operations. Both executables return the same errors for duplicate initialization and a different admin. | Exercise nested CPI callers, event subscribers and multiple historical account versions in a deployed application. |
+| Will existing instructions work? | The two weighbridge clients agree on 55 calls across 13 handlers. Drift’s SDK drives all three operations. An external Pinocchio program minted tokens through both faucet versions, with live account and log subscribers. | Run an application-specific event subscriber across an upgrade that changes a historical account. |
 | Can I keep my accounts? | Both compiled programs write Ledger and Dial accounts, read each other's output and agree on the complete account bytes, including spare capacity. On public devnet the original client exercised all thirteen instructions before and after the loader upgrade. Five reads of the original accounts returned the same eight bytes. [Devnet receipts](../audit/weighbridge-devnet-2026-12-10/README.md) | Exercise several historical account versions from the same application and compare failures as well as successful reads. |
 | How much work is a port? | `hopper port` scaffolds the crate, imports the IDL and account roles, preserves custom error numbers, and can cross-check handler names against the Anchor source. Every stub takes its original arguments already decoded, strings, enums with payloads and nested vectors included, so a port writes no parser. The weighbridge's own parsers were replaced by the generated ones and every row got cheaper. [Numbers](../bench/anchor-idl/README.md#generated-views-against-parsers-written-by-hand) | Measure how long independent developers take to implement, debug and deploy a working port. An IDL cannot supply the original business logic. |
 | Will it cost less? | Compare each instruction, signer path and program size in the pinned fixtures. Raw hello and macro hello have separate entries. | Close every trailing row with the same checks and run the rest of the fixtures against the new build. |
@@ -32,6 +38,12 @@ The [December 10 public runs](../audit/weighbridge-devnet-2026-12-10/README.md)
 check Hopper independently of the peer comparison. The admin pause path also
 cost one extra CU in the local runner, 63 against 62. Raw hello measured
 105 CU and has its own entrypoint contract.
+
+The [December 11 scorecard](../audit/framework-baseline-2026-12-11/README.md)
+adds stable Anchor and Pina 0.26.0 to every default row. Hopper leads 14 of
+17 instructions. Each of its five default account layouts needs 104,400
+more rent-exempt lamports than the smallest peer layout. Pina's optional
+SIMD-0312 counter is 104 bytes smaller than Hopper's default executable.
 
 A local inlining trial shrank the treasury executable from 21,208 to
 21,144 bytes. On the same verifier it raised guardian pause from 66 to
@@ -137,8 +149,7 @@ mint completed all three operations. Both refusals preserved state.
 
 1. Run the [independent developer trial](../bench/anchor-idl/developer-trial.md).
    Record completion, active time and each place the participant needs help.
-2. Replay a complete upgrade with a historical account, an existing event
-   subscriber and an external program calling it by CPI. We have now reproduced
+2. Carry a historical account and an application-specific event subscriber through one upgrade. Drift already covers an external CPI caller and live SPL-account and log subscriptions across a loader upgrade. We have now reproduced
    both 653-byte Whirlpool snapshots and a real trade event through Anchor's
    live subscriber. The devnet probe exercised event delivery. A Whirlpool
    swap and its asset transfers remain outside that test.

@@ -306,14 +306,11 @@ def build_fixture(
 ) -> None:
     env = dict(os.environ)
     env.update(RELEASE_PROFILE)
-    # The arch is always explicit. pina's published rows are sBPF v0, the
-    # default of the cargo-build-sbf it used; cargo-build-sbf 4.4.0 defaults
-    # to v3, so a row that left the choice to the builder would change
-    # meaning with the toolchain.
-    cmd = ["cargo", "build-sbf", "--lto", "--arch", arch or "v0"]
+    cmd = ["cargo", "build-sbf", "--tools-version", "v1.57", "--lto", "--arch", arch or "v0"]
     cmd += ["--manifest-path", str(manifest), "--sbf-out-dir", str(out_dir)]
+    cmd += ["--", "--locked"]
     if features:
-        cmd += ["--", "--features", features]
+        cmd += ["--features", features]
     run(cmd, env=env)
 
 
@@ -327,7 +324,7 @@ def target_dir() -> Path:
 
 
 def build_verifier() -> Path:
-    run(["cargo", "build", "--release", "-p", VERIFIER_PACKAGE], cwd=REPO)
+    run(["cargo", "build", "--locked", "--release", "-p", VERIFIER_PACKAGE], cwd=REPO)
     exe = ".exe" if platform.system() == "Windows" else ""
     path = target_dir() / "release" / f"{VERIFIER_BIN}{exe}"
     if not path.exists():
@@ -368,7 +365,8 @@ def measure(verifier: Path, case: str, so: Path, row: dict[str, object]) -> dict
             raise SystemExit(f"{row['label']} {case}: step {step['name']} failed")
         result[step["name"]] = step["compute_units"]
     if case == "counter":
-        result["account_size"] = row["counter_account"]["size"]  # type: ignore[index]
+        result["account_size"] = report["account_size"]
+        result["minimum_lamports"] = report["minimum_lamports"]
     return result
 
 
@@ -429,14 +427,14 @@ def render_markdown(results: dict[str, object]) -> str:
         "",
         "## Counter",
         "",
-        "| Framework | Source | Size (bytes) | `initialize` CU | `increment` CU | Account bytes | vs Pinocchio size |",
-        "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
+        "| Framework | Source | Size (bytes) | `initialize` CU | `increment` CU | Account bytes | Rent-exempt lamports | vs Pinocchio size |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for row in counter:  # type: ignore[union-attr]
         lines.append(
             f"| {row['label']} | {row['source']} | {row['bytes']:,} | {row['initialize']:,} | "
             f"{row['increment']:,} | {row.get('account_size', '')} | "
-            f"{pct(row['bytes'], PINA_PINOCCHIO_BYTES['counter'])} |"
+            f"{row.get('minimum_lamports', '')} | {pct(row['bytes'], PINA_PINOCCHIO_BYTES['counter'])} |"
         )
 
     lines += [

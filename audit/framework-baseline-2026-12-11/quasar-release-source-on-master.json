@@ -1,0 +1,48 @@
+[
+  {
+    "case": "hello",
+    "ok": false,
+    "lockSha256": "59bdd0f17b67119aac427562fda7c62b9ee1384270dc8e46185702ee4cade45c",
+    "diagnostics": [
+      "error: expected identifier",
+      "error: `#[panic_handler]` function required, but not found",
+      "error: could not compile `hello_quasar` (lib) due to 2 previous errors; 2 warnings emitted"
+    ]
+  },
+  {
+    "case": "counter",
+    "ok": false,
+    "lockSha256": "0da217646d57455c5155efb8dbab83feb44717208436fe9babdafa8ddacc255d",
+    "diagnostics": [
+      "error: unknown init flag `payer`. Only `init` or `init(idempotent)` are valid.",
+      "error: behavior arg `authority` requires a value: `authority = ...`. Bare flags are not supported in behavior groups",
+      "error: expected identifier",
+      "error: `#[panic_handler]` function required, but not found",
+      "error: could not compile `counter_quasar` (lib) due to 4 previous errors; 1 warning emitted"
+    ]
+  },
+  {
+    "case": "vault",
+    "ok": false,
+    "lockSha256": "4fd8a841ec1748e3bf24cc69f3551642fe370e95dbb969672ff7dc2d477fc9f5",
+    "diagnostics": [
+      "error: unknown init flag `payer`. Only `init` or `init(idempotent)` are valid.",
+      "error: behavior arg `authority` requires a value: `authority = ...`. Bare flags are not supported in behavior groups",
+      "error: behavior arg `authority` requires a value: `authority = ...`. Bare flags are not supported in behavior groups",
+      "error: `close(...)` requires `dest = field`",
+      "error: expected identifier"
+    ]
+  },
+  {
+    "case": "treasury",
+    "ok": false,
+    "lockSha256": "c9bafa2040eaaa8a3e373a7c0eca55be38b0c81c6084daf648e50871eb8b2dbd",
+    "diagnostics": [
+      "error: unknown init flag `payer`. Only `init` or `init(idempotent)` are valid.",
+      "error: behavior arg `admin` requires a value: `admin = ...`. Bare flags are not supported in behavior groups",
+      "error: behavior arg `admin` requires a value: `admin = ...`. Bare flags are not supported in behavior groups",
+      "error: behavior arg `admin` requires a value: `admin = ...`. Bare flags are not supported in behavior groups",
+      "error: behavior arg `admin` requires a value: `admin = ...`. Bare flags are not supported in behavior groups"
+    ]
+  }
+]

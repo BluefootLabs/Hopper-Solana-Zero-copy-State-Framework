@@ -57,18 +57,18 @@ dependencies = [
 
 [[package]]
 name = "hopper-native"
-version = "0.5.0"
+version = "0.6.0"
 
 [[package]]
 name = "hopper-runtime"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "hopper-native",
 ]
 
 [[package]]
 name = "hopper-schema"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "hopper-runtime",
  "hopper-systems",
@@ -76,7 +76,7 @@ dependencies = [
 
 [[package]]
 name = "hopper-systems"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "hopper-runtime",
 ]

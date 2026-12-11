@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## 0.6.0 (unreleased): checked wire contracts
 
+- Inline the account-count refusal in generated entrypoints. Fourteen of 87 programs shrank by 40 bytes each. The other 73 kept their executable hashes. [Dispatch trials](audit/framework-baseline-2026-12-11/README.md#dispatch-experiments)
+- The framework comparison now pins platform-tools v1.57 and locks Cargo
+  resolution. Its counter verifier reports both the account's observed
+  length and its rent-exempt minimum. [Four-workload scorecard](audit/framework-baseline-2026-12-11/README.md)
+- Drift's published client and an immutable Pinocchio program now exercise
+  the same mint instruction through a loader upgrade, with account and log
+  subscribers attached on both sides. [Transactions and subscriptions](audit/drift-cpi-upgrade-2026-12-11/README.md)
+
 - `declare_program!` generates named writers for supported fixed-layout Anchor
   accounts and events, including imports that declare no instructions. The
   Drift faucet now writes its four config fields by name and builds to the

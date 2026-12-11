@@ -115,7 +115,10 @@ def main() -> None:
     parser.add_argument("--results", type=Path,
                         default=ROOT / "bench/framework-comparison/results/results.json")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--fixture", choices=[row[0] for row in FIXTURES], action="append",
+                        help="run a named fixture (repeatable, defaults to all seven)")
     args = parser.parse_args()
+    fixtures = [row for row in FIXTURES if not args.fixture or row[0] in args.fixture]
     out = args.out.resolve()
     if not out.is_relative_to(ROOT / "target"):
         raise RuntimeError("output must stay under ignored target/")
@@ -128,7 +131,7 @@ def main() -> None:
     # The local ELFs have to be the ones the benchmark measured.
     results = json.loads(args.results.read_text(encoding="utf-8"))
     measured: dict[str, dict] = {}
-    for name, stem, label, kind, _ in FIXTURES:
+    for name, stem, label, kind, _ in fixtures:
         rows = [row for row in results[kind] if row["label"] == label]
         if len(rows) != 1:
             raise RuntimeError(f"{name}: results.json has no single row `{label}`")
@@ -216,20 +219,20 @@ def main() -> None:
 
     # Deploy every fixture fresh and check the bytes on chain.
     programs: dict[str, dict] = {}
-    for name, stem, label, _, _ in FIXTURES:
+    for name, stem, label, _, _ in fixtures:
         elf_path = args.sbf_dir / f"{stem}.so"
         elf = elf_path.read_bytes()
         key_path, program_id = keypair(name)
         deploy = json.loads(run(["solana", "program", "deploy", str(elf_path), "--program-id", str(key_path),
                                  "--url", RPC, "--keypair", str(args.payer), "--commitment", "finalized",
-                                 "--output", "json"]))
+                                 "--use-rpc", "--max-len", str(len(elf)), "--output", "json"]))
         write(f"deploy-{name}.json", deploy)
         programs[name] = {"id": program_id, "elf": stem + ".so", "bytes": len(elf), "elfSha256": sha256(elf),
                           "resultsRow": label, "deploySignature": deploy.get("signature")}
         print(f"deployed {name}: {program_id}", flush=True)
 
     def verify_deployments(phase: str) -> None:
-        for name, stem, _, _, _ in FIXTURES:
+        for name, stem, _, _, _ in fixtures:
             dump = out / f"{phase}-{name}-onchain.so"
             run(["solana", "program", "dump", programs[name]["id"], str(dump), "--url", RPC,
                  "--keypair", str(args.payer), "--commitment", "finalized"])
@@ -240,7 +243,7 @@ def main() -> None:
     verify_deployments("before")
     stranger_path, stranger = keypair("stranger")
 
-    for name, _, _, kind, layout in FIXTURES:
+    for name, _, _, kind, layout in fixtures:
         program_id = programs[name]["id"]
         program_bytes = b58decode(program_id)
         if kind == "hello":
