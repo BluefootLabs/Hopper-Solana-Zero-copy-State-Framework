@@ -1,5 +1,11 @@
 # Hopper program measurements
 
+The [December 11 same-toolchain scorecard](audit/framework-baseline-2026-12-11/README.md)
+gives CU per instruction, executable bytes, persistent account bytes and
+rent-exempt lamports for hello, counter, vault and treasury. It includes
+Pina 0.26.0, both measured Anchor releases, Quasar's release branch and
+handwritten Pinocchio.
+
 Measure the complete program you intend to deploy: compute units, executable
 size, account space, successful balance changes, refusals, and rollback.
 Numbers below are dated fixtures, not guarantees for other applications.

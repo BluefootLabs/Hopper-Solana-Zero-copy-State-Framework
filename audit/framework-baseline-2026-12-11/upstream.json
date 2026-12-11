@@ -1,0 +1,944 @@
+[
+  {
+    "name": "anchor",
+    "repo": "otter-sec/anchor",
+    "default": "master",
+    "branches": {
+      "master": "bcc23b3d53cddae86db1a5aebe1d4ff758199cfc"
+    },
+    "releases": [
+      {
+        "tag_name": "v1.2.2",
+        "published_at": "2026-10-28T15:26:26Z",
+        "prerelease": false,
+        "html_url": "https://github.com/otter-sec/anchor/releases/tag/v1.2.2"
+      },
+      {
+        "tag_name": "v1.2.1",
+        "published_at": "2026-10-06T11:04:10Z",
+        "prerelease": false,
+        "html_url": "https://github.com/otter-sec/anchor/releases/tag/v1.2.1"
+      },
+      {
+        "tag_name": "v1.2.0",
+        "published_at": "2026-09-04T18:46:47Z",
+        "prerelease": false,
+        "html_url": "https://github.com/otter-sec/anchor/releases/tag/v1.2.0"
+      },
+      {
+        "tag_name": "v1.1.2",
+        "published_at": "2026-06-26T15:16:04Z",
+        "prerelease": false,
+        "html_url": "https://github.com/otter-sec/anchor/releases/tag/v1.1.2"
+      },
+      {
+        "tag_name": "v1.0.3",
+        "published_at": "2026-06-26T16:06:48Z",
+        "prerelease": false,
+        "html_url": "https://github.com/otter-sec/anchor/releases/tag/v1.0.3"
+      },
+      {
+        "tag_name": "v1.1.1",
+        "published_at": "2026-06-25T12:50:45Z",
+        "prerelease": false,
+        "html_url": "https://github.com/otter-sec/anchor/releases/tag/v1.1.1"
+      },
+      {
+        "tag_name": "v1.1.0",
+        "published_at": "2026-06-25T12:17:35Z",
+        "prerelease": false,
+        "html_url": "https://github.com/otter-sec/anchor/releases/tag/v1.1.0"
+      }
+    ],
+    "tags": [
+      {
+        "tag": "v2.0.0-rc.4",
+        "commit": "2cdb58ba8fd9139942ffe235ed5c5c01072138b8"
+      },
+      {
+        "tag": "v2.0.0-rc.3",
+        "commit": "5de4017cf5c362e4b849727cf4ec7b45ce5b17f8"
+      },
+      {
+        "tag": "v2.0.0-rc.2",
+        "commit": "a20660219882af5f199d56ea3f9326f387f89d8b"
+      },
+      {
+        "tag": "v2.0.0-rc.1",
+        "commit": "e4878b6d2c93064957cc78930b84e4431d6f955c"
+      },
+      {
+        "tag": "v1.2.2",
+        "commit": "8d9d1488d9b8af41b266d7513eea2e668adf15a2"
+      },
+      {
+        "tag": "v1.2.1",
+        "commit": "f1d20a94e8857d66e39810039aa5b5eee9ff733e"
+      },
+      {
+        "tag": "v1.2.0",
+        "commit": "84a63f9f7112b23581816436fbcf3f6c515779f9"
+      },
+      {
+        "tag": "v1.1.2",
+        "commit": "24035e2b0035c87e321acc1c05f97793829a87f1"
+      },
+      {
+        "tag": "v1.1.1",
+        "commit": "208c0b78a748700a5ab89b641b8d73e267bcfdb3"
+      },
+      {
+        "tag": "v1.1.0",
+        "commit": "cc45060e73bf49e32c44104ed8d9d488dab774d5"
+      },
+      {
+        "tag": "v1.0.3",
+        "commit": "9bd4f2f41b0407545da1af7348b0419725ce3ce8"
+      },
+      {
+        "tag": "v1.0.2",
+        "commit": "1314a6b83b16e6a31947b372d57988fd0e81559c"
+      }
+    ],
+    "issues": [
+      {
+        "title": "fix(ts): reject account buffers shorter than their layout",
+        "html_url": "https://github.com/otter-sec/anchor/pull/5415",
+        "state": "closed"
+      },
+      {
+        "title": "Update CHANGELOG.md to include references",
+        "html_url": "https://github.com/otter-sec/anchor/pull/5414",
+        "state": "open"
+      },
+      {
+        "title": "feat(ts): parse emit_cpi! events from inner instructions",
+        "html_url": "https://github.com/otter-sec/anchor/pull/5413",
+        "state": "open"
+      },
+      {
+        "title": "chore(v2): Bump yanked serde 1.0.229 to 1.0.230 in Cargo.lock",
+        "html_url": "https://github.com/otter-sec/anchor/pull/5412",
+        "state": "closed"
+      },
+      {
+        "title": "Anchor v2: Check `cargo fmt` in CI",
+        "html_url": "https://github.com/otter-sec/anchor/pull/5411",
+        "state": "closed"
+      }
+    ],
+    "checkout": "bcc23b3d53cddae86db1a5aebe1d4ff758199cfc"
+  },
+  {
+    "name": "pinocchio",
+    "repo": "anza-xyz/pinocchio",
+    "default": "main",
+    "branches": {
+      "main": "6cc831022b2a491086544c4d4fc8c782327ad35a"
+    },
+    "releases": [
+      {
+        "tag_name": "pinocchio@v0.12.0",
+        "published_at": "2026-10-28T14:33:03Z",
+        "prerelease": false,
+        "html_url": "https://github.com/anza-xyz/pinocchio/releases/tag/pinocchio%40v0.12.0"
+      },
+      {
+        "tag_name": "pinocchio@v0.11.2",
+        "published_at": "2026-06-11T14:51:24Z",
+        "prerelease": false,
+        "html_url": "https://github.com/anza-xyz/pinocchio/releases/tag/pinocchio%40v0.11.2"
+      },
+      {
+        "tag_name": "pinocchio@v0.11.1",
+        "published_at": "2026-04-10T14:16:20Z",
+        "prerelease": false,
+        "html_url": "https://github.com/anza-xyz/pinocchio/releases/tag/pinocchio%40v0.11.1"
+      },
+      {
+        "tag_name": "pinocchio@v0.11.0",
+        "published_at": "2026-04-08T21:41:02Z",
+        "prerelease": false,
+        "html_url": "https://github.com/anza-xyz/pinocchio/releases/tag/pinocchio%40v0.11.0"
+      },
+      {
+        "tag_name": "pinocchio@v0.9.3",
+        "published_at": "2026-03-18T17:21:17Z",
+        "prerelease": false,
+        "html_url": "https://github.com/anza-xyz/pinocchio/releases/tag/pinocchio%40v0.9.3"
+      },
+      {
+        "tag_name": "pinocchio@v0.10.2",
+        "published_at": "2026-02-04T13:16:17Z",
+        "prerelease": false,
+        "html_url": "https://github.com/anza-xyz/pinocchio/releases/tag/pinocchio%40v0.10.2"
+      },
+      {
+        "tag_name": "pinocchio@v0.10.1",
+        "published_at": "2026-01-07T22:53:25Z",
+        "prerelease": false,
+        "html_url": "https://github.com/anza-xyz/pinocchio/releases/tag/pinocchio%40v0.10.1"
+      }
+    ],
+    "tags": [
+      {
+        "tag": "pinocchio@v0.12.0",
+        "commit": "85c9d4b141322f2a1eea78c5690372f448991445"
+      },
+      {
+        "tag": "pinocchio@v0.11.2",
+        "commit": "8758463e1bbddecc34fc6dccc7259091eacbb157"
+      },
+      {
+        "tag": "pinocchio@v0.11.1",
+        "commit": "a2ba6529b58d201ce91be5d2bd937e56569ec17a"
+      },
+      {
+        "tag": "pinocchio@v0.11.0",
+        "commit": "eb22a63704f49ba538eab2f3f7a701258dde9cca"
+      },
+      {
+        "tag": "pinocchio@v0.10.2",
+        "commit": "5697fdd59d201466a23d67d0bceb284c5e6d9e79"
+      },
+      {
+        "tag": "pinocchio@v0.10.1",
+        "commit": "8b45b3c6bbb49d79073f6c507dc5e7818f64ad3f"
+      },
+      {
+        "tag": "pinocchio@v0.10.0-rc.1",
+        "commit": "0ba450b5dc0a86ae09d076a030a168c20736f7e9"
+      },
+      {
+        "tag": "pinocchio@v0.10.0",
+        "commit": "d842f80b9e00519be38e64cf4c477b8183447da3"
+      },
+      {
+        "tag": "pinocchio@v0.9.3",
+        "commit": "3a62aff863f1ad92debbacf88fbaf1a09a20db4f"
+      },
+      {
+        "tag": "pinocchio@v0.9.2",
+        "commit": "7ccb7ba4d02c410dc34000713c4803e6922a06da"
+      },
+      {
+        "tag": "pinocchio@v0.9.1",
+        "commit": "b9eb2d456a2e7730713316c72192df4a7157fae6"
+      },
+      {
+        "tag": "pinocchio@v0.9.0",
+        "commit": "2ad5a54a1e4958e1561fd47592a20b60ba5286fa"
+      }
+    ],
+    "issues": [
+      {
+        "title": "Add Makefile to repository",
+        "html_url": "https://github.com/anza-xyz/pinocchio/pull/479",
+        "state": "open"
+      },
+      {
+        "title": "fix: cargo-audit (solana-address bump)",
+        "html_url": "https://github.com/anza-xyz/pinocchio/pull/478",
+        "state": "closed"
+      },
+      {
+        "title": "programs/ata: add `create_with_args` & `update recover_nested`",
+        "html_url": "https://github.com/anza-xyz/pinocchio/pull/477",
+        "state": "closed"
+      },
+      {
+        "title": "build(deps): bump solana-address from 2.9.0 to 2.9.1",
+        "html_url": "https://github.com/anza-xyz/pinocchio/pull/476",
+        "state": "closed"
+      },
+      {
+        "title": "programs/token: Add generic token interface to state",
+        "html_url": "https://github.com/anza-xyz/pinocchio/pull/475",
+        "state": "open"
+      }
+    ],
+    "checkout": "6cc831022b2a491086544c4d4fc8c782327ad35a"
+  },
+  {
+    "name": "quasar",
+    "repo": "blueshift-gg/quasar",
+    "default": "master",
+    "branches": {
+      "0.1.0-release": "03617018c2665340abc63dc9f7becda55a25ce48",
+      "0.2.0-release": "5d6adbbe9866f31b031300065dc4551c6f3f251c",
+      "master": "b0de7db4cd271654a2dcf78807dd865e98e0b339"
+    },
+    "releases": [],
+    "tags": [],
+    "issues": [
+      {
+        "title": "Idempotent mint init accepts an existing mint with a freeze authority or under another token program (regression of #75)",
+        "html_url": "https://github.com/blueshift-gg/quasar/issues/530",
+        "state": "open"
+      },
+      {
+        "title": "chore(bench): update Pinocchio vault to 0.12.0",
+        "html_url": "https://github.com/blueshift-gg/quasar/pull/529",
+        "state": "closed"
+      },
+      {
+        "title": "fix(lang): validate ownership across CPI and owner-only operations",
+        "html_url": "https://github.com/blueshift-gg/quasar/pull/528",
+        "state": "open"
+      },
+      {
+        "title": "fix(derive): check mints when reusing initialized accounts",
+        "html_url": "https://github.com/blueshift-gg/quasar/pull/527",
+        "state": "closed"
+      },
+      {
+        "title": "test: focus assertions on observable behavior",
+        "html_url": "https://github.com/blueshift-gg/quasar/pull/526",
+        "state": "closed"
+      }
+    ],
+    "checkout": "b0de7db4cd271654a2dcf78807dd865e98e0b339"
+  },
+  {
+    "name": "pina",
+    "repo": "pina-rs/pina",
+    "default": "main",
+    "branches": {
+      "main": "7e49c7dde4b2b0d937c02507296e8bee00a1e954"
+    },
+    "releases": [
+      {
+        "tag_name": "v0.26.0",
+        "published_at": "2026-12-05T22:56:43Z",
+        "prerelease": false,
+        "html_url": "https://github.com/pina-rs/pina/releases/tag/v0.26.0"
+      },
+      {
+        "tag_name": "v0.25.1",
+        "published_at": "2026-11-27T09:20:59Z",
+        "prerelease": false,
+        "html_url": "https://github.com/pina-rs/pina/releases/tag/v0.25.1"
+      },
+      {
+        "tag_name": "v0.25.0",
+        "published_at": "2026-11-25T14:11:13Z",
+        "prerelease": false,
+        "html_url": "https://github.com/pina-rs/pina/releases/tag/v0.25.0"
+      },
+      {
+        "tag_name": "v0.24.0",
+        "published_at": "2026-11-06T06:41:08Z",
+        "prerelease": false,
+        "html_url": "https://github.com/pina-rs/pina/releases/tag/v0.24.0"
+      },
+      {
+        "tag_name": "v0.23.0",
+        "published_at": "2026-10-05T12:33:47Z",
+        "prerelease": false,
+        "html_url": "https://github.com/pina-rs/pina/releases/tag/v0.23.0"
+      },
+      {
+        "tag_name": "v0.22.0",
+        "published_at": "2026-09-29T07:03:15Z",
+        "prerelease": false,
+        "html_url": "https://github.com/pina-rs/pina/releases/tag/v0.22.0"
+      },
+      {
+        "tag_name": "v0.21.0",
+        "published_at": "2026-09-25T09:01:00Z",
+        "prerelease": false,
+        "html_url": "https://github.com/pina-rs/pina/releases/tag/v0.21.0"
+      }
+    ],
+    "tags": [
+      {
+        "tag": "v0.26.0",
+        "commit": "3283c66c8f2cb80974fe6847861cf995dd6046c3"
+      },
+      {
+        "tag": "v0.25.1",
+        "commit": "9e51835303344bec30759021466cee4ee95e68f1"
+      },
+      {
+        "tag": "v0.25.0",
+        "commit": "ed43850e39a3836802014f52af0917925551ef6b"
+      },
+      {
+        "tag": "v0.24.0",
+        "commit": "f8dd586aa4d9744e88450a7a2fa25eaee02ed974"
+      },
+      {
+        "tag": "v0.23.0",
+        "commit": "01f7f8370d54d9071b29b2385edae677cba07c91"
+      },
+      {
+        "tag": "v0.22.0",
+        "commit": "5e16155fe9fb887a593b76d3255be699e352c2fb"
+      },
+      {
+        "tag": "v0.21.0",
+        "commit": "9c9130ef6beab8efffcd4e516fd9c5673765fb71"
+      },
+      {
+        "tag": "v0.20.0",
+        "commit": "6eaabac92aa90292fe518c7369a95bb3ae0c76d2"
+      },
+      {
+        "tag": "v0.19.0",
+        "commit": "9f9281a6a9d142b7ee20e81eeec9e369a4d59e2c"
+      },
+      {
+        "tag": "v0.18.0",
+        "commit": "8ed72e98e36d798f68065da718db7f467a7dcb12"
+      },
+      {
+        "tag": "v0.17.0",
+        "commit": "dde14b502ab81746a3e13f1895ff7df5f182f474"
+      },
+      {
+        "tag": "v0.16.0",
+        "commit": "c53ee7edef8c0e0dcb3f66aa32053d7947dcb34f"
+      }
+    ],
+    "issues": [
+      {
+        "title": "chore(dart): resolve solana_kit_accounts 0.11.3 in the client locks",
+        "html_url": "https://github.com/pina-rs/pina/pull/798",
+        "state": "closed"
+      },
+      {
+        "title": "chore(dart): resolve solana_kit 0.11.3 in the generated client locks",
+        "html_url": "https://github.com/pina-rs/pina/pull/797",
+        "state": "closed"
+      },
+      {
+        "title": "chore(deps): bump the npm-dependencies group across 1 directory with 5 updates",
+        "html_url": "https://github.com/pina-rs/pina/pull/796",
+        "state": "open"
+      },
+      {
+        "title": "chore(deps): bump codama-renderers-dart to 0.5.8",
+        "html_url": "https://github.com/pina-rs/pina/pull/795",
+        "state": "closed"
+      },
+      {
+        "title": "chore(deps): bump monochange_snapshot to 0.1.4",
+        "html_url": "https://github.com/pina-rs/pina/pull/794",
+        "state": "closed"
+      }
+    ],
+    "checkout": "c88bc3801df2cdf87c449607855ca885502a4d55"
+  },
+  {
+    "name": "jiminy",
+    "repo": "QuarksBlueFoot/jiminy",
+    "default": "main",
+    "branches": {
+      "main": "fbf8567d457c09f73ea65427f34c4e776ada1cd7"
+    },
+    "releases": [],
+    "tags": [],
+    "issues": [],
+    "checkout": "fbf8567d457c09f73ea65427f34c4e776ada1cd7"
+  },
+  {
+    "name": "star-frame",
+    "repo": "staratlasmeta/star_frame",
+    "default": "main",
+    "branches": {
+      "main": "d13c1f13a76e7fb106ab62876989899b300e4727"
+    },
+    "releases": [
+      {
+        "tag_name": "v0.30.0",
+        "published_at": "2026-02-25T06:01:48Z",
+        "prerelease": false,
+        "html_url": "https://github.com/staratlasmeta/star_frame/releases/tag/v0.30.0"
+      },
+      {
+        "tag_name": "v0.29.0",
+        "published_at": "2026-02-11T08:18:23Z",
+        "prerelease": false,
+        "html_url": "https://github.com/staratlasmeta/star_frame/releases/tag/v0.29.0"
+      },
+      {
+        "tag_name": "v0.28.0",
+        "published_at": "2026-01-09T15:39:17Z",
+        "prerelease": false,
+        "html_url": "https://github.com/staratlasmeta/star_frame/releases/tag/v0.28.0"
+      },
+      {
+        "tag_name": "v0.27.0",
+        "published_at": "2025-11-07T14:55:04Z",
+        "prerelease": false,
+        "html_url": "https://github.com/staratlasmeta/star_frame/releases/tag/v0.27.0"
+      },
+      {
+        "tag_name": "v0.26.3",
+        "published_at": "2025-10-28T18:40:01Z",
+        "prerelease": false,
+        "html_url": "https://github.com/staratlasmeta/star_frame/releases/tag/v0.26.3"
+      },
+      {
+        "tag_name": "v0.26.2",
+        "published_at": "2025-10-15T16:47:01Z",
+        "prerelease": false,
+        "html_url": "https://github.com/staratlasmeta/star_frame/releases/tag/v0.26.2"
+      },
+      {
+        "tag_name": "v0.26.1",
+        "published_at": "2025-10-02T20:38:54Z",
+        "prerelease": false,
+        "html_url": "https://github.com/staratlasmeta/star_frame/releases/tag/v0.26.1"
+      }
+    ],
+    "tags": [
+      {
+        "tag": "v0.30.0",
+        "commit": "7cf2826bbef0f8d39881c21fbf007df43f96e57f"
+      },
+      {
+        "tag": "v0.29.0",
+        "commit": "358e9e2a97aaea6fe87fa77c925b29119a796789"
+      },
+      {
+        "tag": "v0.28.0",
+        "commit": "fed570d6e2c8d867bdafec089806bde069e8f846"
+      },
+      {
+        "tag": "v0.27.0",
+        "commit": "a1c0ca1ad774af751a7cc18c038d96275814280e"
+      },
+      {
+        "tag": "v0.26.3",
+        "commit": "430fd44b0d338b5ee00807a496a70aab3d801f4b"
+      },
+      {
+        "tag": "v0.26.2",
+        "commit": "4c56dc8c904f9987293ee0280b594bd773014841"
+      },
+      {
+        "tag": "v0.26.1",
+        "commit": "98b6612135cf45fc0d2b183c351a388fa6d0c74f"
+      },
+      {
+        "tag": "v0.26.0",
+        "commit": "078cea75e4f14703cf2f4cc06a1e44b73a517ec7"
+      },
+      {
+        "tag": "v0.25.1",
+        "commit": "eb1d9f8b8a3a10e88bfc08bd459433881cce56b6"
+      },
+      {
+        "tag": "v0.25.0",
+        "commit": "7e96f273846a99e8c6deba337685e25137390419"
+      },
+      {
+        "tag": "v0.24.2",
+        "commit": "46dbd5b120693cea45b117baa58e2f774b15eadc"
+      },
+      {
+        "tag": "v0.24.1",
+        "commit": "a5e3d53f520445a4d0a52969b0e4f17d076e78ec"
+      }
+    ],
+    "issues": [
+      {
+        "title": "ci: run workspace tests with nextest and add a doc test step.",
+        "html_url": "https://github.com/staratlasmeta/star_frame/pull/348",
+        "state": "open"
+      },
+      {
+        "title": "ci: build example programs and run ignored SBF tests.",
+        "html_url": "https://github.com/staratlasmeta/star_frame/pull/347",
+        "state": "open"
+      },
+      {
+        "title": "test(examples): mark SBF tests ignored and fix account_test inputs.",
+        "html_url": "https://github.com/staratlasmeta/star_frame/pull/346",
+        "state": "open"
+      },
+      {
+        "title": "fix(star_frame): serialize BorshAccount inner value without Option tag.",
+        "html_url": "https://github.com/staratlasmeta/star_frame/pull/345",
+        "state": "open"
+      },
+      {
+        "title": "chore(deps): refresh Cargo.lock and group dependabot cargo updates",
+        "html_url": "https://github.com/staratlasmeta/star_frame/pull/344",
+        "state": "open"
+      }
+    ],
+    "checkout": "d13c1f13a76e7fb106ab62876989899b300e4727"
+  },
+  {
+    "name": "steel",
+    "repo": "regolith-labs/steel",
+    "default": "master",
+    "branches": {
+      "master": "318c4f53e1215429c75f3330ec29c923f4534527"
+    },
+    "releases": [
+      {
+        "tag_name": "2.1.0",
+        "published_at": "2024-10-23T16:47:03Z",
+        "prerelease": false,
+        "html_url": "https://github.com/regolith-labs/steel/releases/tag/2.1.0"
+      },
+      {
+        "tag_name": "v1.2.0",
+        "published_at": "2024-09-27T06:34:32Z",
+        "prerelease": false,
+        "html_url": "https://github.com/regolith-labs/steel/releases/tag/v1.2.0"
+      }
+    ],
+    "tags": [
+      {
+        "tag": "2.1.0",
+        "commit": "d70e5c4b5539a935b7b318e8c2fbe7e7ccad80ba"
+      },
+      {
+        "tag": "v1.2.0",
+        "commit": "39c3f3e73c11a7d479ed2104ed77c51ec21dbe4f"
+      }
+    ],
+    "issues": [
+      {
+        "title": "docs: update agent docs",
+        "html_url": "https://github.com/regolith-labs/steel/pull/89",
+        "state": "closed"
+      },
+      {
+        "title": "chore(ci): remove reviewer-verdict check",
+        "html_url": "https://github.com/regolith-labs/steel/pull/88",
+        "state": "closed"
+      },
+      {
+        "title": "chore: add AGENTS.md, PR template and review-verdict check",
+        "html_url": "https://github.com/regolith-labs/steel/pull/87",
+        "state": "closed"
+      },
+      {
+        "title": "L-5: replace panics and CLI footguns with errors",
+        "html_url": "https://github.com/regolith-labs/steel/pull/86",
+        "state": "closed"
+      },
+      {
+        "title": "L-4: validate the bump passed to allocate_account_with_bump",
+        "html_url": "https://github.com/regolith-labs/steel/pull/85",
+        "state": "open"
+      }
+    ],
+    "checkout": "318c4f53e1215429c75f3330ec29c923f4534527"
+  },
+  {
+    "name": "typhoon",
+    "repo": "aursen-labs/typhoon",
+    "default": "main",
+    "branches": {
+      "main": "9491aa7ae1b0bc67806769649f190616c6b561ea"
+    },
+    "releases": [
+      {
+        "tag_name": "v0.3.0",
+        "published_at": "2026-04-07T10:46:17Z",
+        "prerelease": false,
+        "html_url": "https://github.com/aursen-labs/typhoon/releases/tag/v0.3.0"
+      },
+      {
+        "tag_name": "v0.2.2",
+        "published_at": "2026-02-27T03:51:53Z",
+        "prerelease": false,
+        "html_url": "https://github.com/aursen-labs/typhoon/releases/tag/v0.2.2"
+      },
+      {
+        "tag_name": "v0.2.1",
+        "published_at": "2026-02-17T05:19:15Z",
+        "prerelease": false,
+        "html_url": "https://github.com/aursen-labs/typhoon/releases/tag/v0.2.1"
+      }
+    ],
+    "tags": [
+      {
+        "tag": "v0.3.0",
+        "commit": "f9bb2524a59717871ec3025afd9ebfc23a73b396"
+      },
+      {
+        "tag": "v0.2.2",
+        "commit": "a953670e492fdb5f6bb99b0bc905e1680c99549a"
+      },
+      {
+        "tag": "v0.2.1",
+        "commit": "f0b7bd2ac622cace5e35e5d4e555de303e0221cd"
+      },
+      {
+        "tag": "v0.2.0",
+        "commit": "5f3a68abff0a682bda6fd13cee144dd4811f8027"
+      },
+      {
+        "tag": "v0.1.0",
+        "commit": "ba3b259c79891ea0cde27cb347415051e5138bcf"
+      }
+    ],
+    "issues": [
+      {
+        "title": "feat: mutable remaining accounts",
+        "html_url": "https://github.com/aursen-labs/typhoon/pull/386",
+        "state": "closed"
+      },
+      {
+        "title": "feat: fully qualified names",
+        "html_url": "https://github.com/aursen-labs/typhoon/pull/385",
+        "state": "open"
+      },
+      {
+        "title": "feat: events",
+        "html_url": "https://github.com/aursen-labs/typhoon/pull/384",
+        "state": "open"
+      },
+      {
+        "title": "feat: guard duplicated router entry",
+        "html_url": "https://github.com/aursen-labs/typhoon/pull/383",
+        "state": "open"
+      },
+      {
+        "title": "fix: remove length prefix",
+        "html_url": "https://github.com/aursen-labs/typhoon/pull/382",
+        "state": "open"
+      }
+    ],
+    "checkout": "9491aa7ae1b0bc67806769649f190616c6b561ea"
+  },
+  {
+    "name": "zeropod",
+    "repo": "blueshift-gg/zeropod",
+    "default": "main",
+    "branches": {
+      "main": "8a607caf7861c932786e3f7d8759a7c066671b25"
+    },
+    "releases": [
+      {
+        "tag_name": "v0.4.0",
+        "published_at": "2026-10-14T06:44:37Z",
+        "prerelease": false,
+        "html_url": "https://github.com/blueshift-gg/zeropod/releases/tag/v0.4.0"
+      },
+      {
+        "tag_name": "v0.3.6",
+        "published_at": "2026-09-15T12:23:25Z",
+        "prerelease": false,
+        "html_url": "https://github.com/blueshift-gg/zeropod/releases/tag/v0.3.6"
+      },
+      {
+        "tag_name": "v0.3.5",
+        "published_at": "2026-08-05T01:55:42Z",
+        "prerelease": false,
+        "html_url": "https://github.com/blueshift-gg/zeropod/releases/tag/v0.3.5"
+      },
+      {
+        "tag_name": "v0.3.2",
+        "published_at": "2026-05-12T19:21:13Z",
+        "prerelease": false,
+        "html_url": "https://github.com/blueshift-gg/zeropod/releases/tag/v0.3.2"
+      },
+      {
+        "tag_name": "v0.3.1",
+        "published_at": "2026-05-12T18:17:05Z",
+        "prerelease": false,
+        "html_url": "https://github.com/blueshift-gg/zeropod/releases/tag/v0.3.1"
+      }
+    ],
+    "tags": [
+      {
+        "tag": "v0.4.0",
+        "commit": "8a607caf7861c932786e3f7d8759a7c066671b25"
+      },
+      {
+        "tag": "v0.3.6",
+        "commit": "74c4757753a65ec095449efd3cab0541bc981cb3"
+      },
+      {
+        "tag": "v0.3.5",
+        "commit": "0f7231d3b557518dfc8fc58b76ecada0439ba856"
+      },
+      {
+        "tag": "v0.3.4",
+        "commit": "864f5e07a98c243a9f2888cd02af1146d0a09eeb"
+      },
+      {
+        "tag": "v0.3.3",
+        "commit": "0f4b85281ece08e399419c757ee37275b637e4eb"
+      },
+      {
+        "tag": "v0.3.2",
+        "commit": "86a6f9f693d636987f4fdc70318c7c9ca3812284"
+      },
+      {
+        "tag": "v0.3.1",
+        "commit": "49d0d3b6901d3a6a5a1a16f1ba1051dab9fa66cc"
+      },
+      {
+        "tag": "v0.1.0",
+        "commit": "1810872cebd5e4ba49c9fe2dff29476a291eff60"
+      }
+    ],
+    "issues": [
+      {
+        "title": "chore(deps): bump borsh from 1.8.1 to 1.9.0",
+        "html_url": "https://github.com/blueshift-gg/zeropod/pull/54",
+        "state": "open"
+      },
+      {
+        "title": "chore(deps): bump zerocopy from 0.8.62 to 0.8.66",
+        "html_url": "https://github.com/blueshift-gg/zeropod/pull/53",
+        "state": "open"
+      },
+      {
+        "title": "chore(deps): bump solana-address from 2.9.0 to 2.9.1",
+        "html_url": "https://github.com/blueshift-gg/zeropod/pull/52",
+        "state": "open"
+      },
+      {
+        "title": "chore(deps): bump zerocopy from 0.8.62 to 0.8.65",
+        "html_url": "https://github.com/blueshift-gg/zeropod/pull/51",
+        "state": "closed"
+      },
+      {
+        "title": "chore(deps): bump zerocopy from 0.8.62 to 0.8.64",
+        "html_url": "https://github.com/blueshift-gg/zeropod/pull/50",
+        "state": "closed"
+      }
+    ],
+    "checkout": "8a607caf7861c932786e3f7d8759a7c066671b25"
+  },
+  {
+    "name": "agave",
+    "repo": "anza-xyz/agave",
+    "default": "master",
+    "branches": {
+      "master": "d404ad70800edd8732b841261542fec309e8ea92"
+    },
+    "releases": [
+      {
+        "tag_name": "v4.5.0",
+        "published_at": "2026-12-08T21:55:58Z",
+        "prerelease": false,
+        "html_url": "https://github.com/anza-xyz/agave/releases/tag/v4.5.0"
+      },
+      {
+        "tag_name": "v4.5.0-rc.1",
+        "published_at": "2026-11-27T18:56:05Z",
+        "prerelease": false,
+        "html_url": "https://github.com/anza-xyz/agave/releases/tag/v4.5.0-rc.1"
+      },
+      {
+        "tag_name": "v4.4.2",
+        "published_at": "2026-11-27T19:04:56Z",
+        "prerelease": false,
+        "html_url": "https://github.com/anza-xyz/agave/releases/tag/v4.4.2"
+      },
+      {
+        "tag_name": "v4.5.0-rc.0",
+        "published_at": "2026-11-25T19:04:00Z",
+        "prerelease": true,
+        "html_url": "https://github.com/anza-xyz/agave/releases/tag/v4.5.0-rc.0"
+      },
+      {
+        "tag_name": "v4.5.0-beta.0",
+        "published_at": "2026-11-06T08:17:22Z",
+        "prerelease": true,
+        "html_url": "https://github.com/anza-xyz/agave/releases/tag/v4.5.0-beta.0"
+      },
+      {
+        "tag_name": "v4.4.1",
+        "published_at": "2026-11-05T18:33:50Z",
+        "prerelease": false,
+        "html_url": "https://github.com/anza-xyz/agave/releases/tag/v4.4.1"
+      },
+      {
+        "tag_name": "v4.4.0",
+        "published_at": "2026-10-28T20:35:10Z",
+        "prerelease": false,
+        "html_url": "https://github.com/anza-xyz/agave/releases/tag/v4.4.0"
+      }
+    ],
+    "tags": [
+      {
+        "tag": "v4.5.0-alpha.4",
+        "commit": "ccddd3dffc7edb1d6ed8182ac8e9cbd73b24b159"
+      },
+      {
+        "tag": "v4.5.0-alpha.3",
+        "commit": "626e6eede4000e831687fa68cf5966053f5bbc53"
+      },
+      {
+        "tag": "v4.5.0-alpha.2",
+        "commit": "9365a53ddd9ceb1539ea5202139ca98ef516b143"
+      },
+      {
+        "tag": "v4.5.0-alpha.1",
+        "commit": "ffa314a0e10f48019cace790f633199a7c782024"
+      },
+      {
+        "tag": "v4.5.0-rc.1",
+        "commit": "a114a93bab6db80ac7964ee8c73af5859f0d26aa"
+      },
+      {
+        "tag": "v4.5.0-beta.0",
+        "commit": "ef54b258ef640c2b643d482e0deefd54863bc885"
+      },
+      {
+        "tag": "v4.5.0-rc.0",
+        "commit": "0acf5a6d727e9b6e7c1106de106437fca00d43d1"
+      },
+      {
+        "tag": "v4.5.0",
+        "commit": "889c59a6add6f8f9ee10aa604d8efd93cd788353"
+      },
+      {
+        "tag": "v4.4.2",
+        "commit": "1def29ed73e3b6ab84dae0a0df02658b412ae67a"
+      },
+      {
+        "tag": "v4.4.1",
+        "commit": "5bb304027fe1a166b02cb26dc8c161593f416fca"
+      },
+      {
+        "tag": "v4.4.0-alpha.5",
+        "commit": "aacdfcc874bfd718c377578bb042f1924f47cf0b"
+      },
+      {
+        "tag": "v4.4.0-alpha.4",
+        "commit": "95f78bdaf3dca1b417424b89a83a4ceb0d233b1b"
+      }
+    ],
+    "issues": [
+      {
+        "title": "accounts-db: Tracks footprint of accounts write cache more accurately",
+        "html_url": "https://github.com/anza-xyz/agave/pull/17389",
+        "state": "open"
+      },
+      {
+        "title": "conformance: bump test-vectors to the stable layout",
+        "html_url": "https://github.com/anza-xyz/agave/pull/17388",
+        "state": "open"
+      },
+      {
+        "title": "vote-program: remove unused `is_commission_update_allowed`",
+        "html_url": "https://github.com/anza-xyz/agave/pull/17387",
+        "state": "closed"
+      },
+      {
+        "title": "Bumps solana-vote-interface version",
+        "html_url": "https://github.com/anza-xyz/agave/pull/17386",
+        "state": "open"
+      },
+      {
+        "title": "Validate deshred messages before resolving address lookup tables",
+        "html_url": "https://github.com/anza-xyz/agave/pull/17385",
+        "state": "open"
+      }
+    ],
+    "checkout": "905a5995e168526439e84de2a00ee3f3e404b3a1"
+  }
+]

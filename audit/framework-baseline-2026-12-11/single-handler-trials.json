@@ -1,0 +1,30 @@
+[
+  {
+    "case": "hello",
+    "program_id": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+    "bytes": 776,
+    "instructions": [
+      {
+        "name": "hello",
+        "compute_units": 112,
+        "ok": true
+      }
+    ],
+    "trial": "single-handler",
+    "sha256": "f00da98a00697a43c2db6737bf590f914d2b656eafd686485efdf9cdc1219285"
+  },
+  {
+    "case": "hello",
+    "program_id": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+    "bytes": 768,
+    "instructions": [
+      {
+        "name": "hello",
+        "compute_units": 113,
+        "ok": true
+      }
+    ],
+    "trial": "single-handler-and-selector",
+    "sha256": "e8de5f06d2d162daef85a81caf1aff8fa5215346b091bd0667e057c9e7ed01eb"
+  }
+]

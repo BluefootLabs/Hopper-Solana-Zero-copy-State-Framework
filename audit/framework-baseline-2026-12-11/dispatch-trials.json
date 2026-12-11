@@ -1,0 +1,198 @@
+[
+  {
+    "variant": "control",
+    "case": "hello",
+    "bytes": 816,
+    "sha256": "067b1ff138e9de772eaf29ecdc15a2d0a80032380230bca917a44de5810e1d26",
+    "cu": {
+      "hello": 112
+    }
+  },
+  {
+    "variant": "control",
+    "case": "counter",
+    "bytes": 4040,
+    "sha256": "e5cd364bd71f189fecd0c4999020a7c058cf096a20977196f911db612c66cdf7",
+    "cu": {
+      "initialize": 1463,
+      "increment": 335
+    }
+  },
+  {
+    "variant": "control",
+    "case": "treasury",
+    "bytes": 21200,
+    "sha256": "f0b4beb99d043e73581c16eddbd99e3ba82e178a1ccacf4aa1037790bc6f4c2c",
+    "cu": {
+      "init_treasury": 1401,
+      "set_guardian": 76,
+      "set_paused": 66,
+      "deposit": 1227,
+      "add_member": 1470,
+      "update_member": 132,
+      "create_proposal": 1566,
+      "approve_proposal": 186,
+      "execute_proposal": 224,
+      "remove_member": 198
+    }
+  },
+  {
+    "variant": "control",
+    "case": "vault",
+    "bytes": 7240,
+    "sha256": "99a05a5a9cb4821b3d291874bd4fadb921d319caea5c7f44f441c34d32e234d1",
+    "cu": {
+      "initialize": 1369,
+      "deposit": 1245,
+      "withdraw": 91,
+      "close": 126
+    }
+  },
+  {
+    "variant": "static-selector",
+    "case": "hello",
+    "bytes": 768,
+    "sha256": "e8de5f06d2d162daef85a81caf1aff8fa5215346b091bd0667e057c9e7ed01eb",
+    "cu": {
+      "hello": 113
+    }
+  },
+  {
+    "variant": "static-selector",
+    "case": "counter",
+    "bytes": 4064,
+    "sha256": "5d10c20af22b407f42cc637b9e0da923be008de808f5f1689abaecdf11dc02b8",
+    "cu": {
+      "initialize": 1465,
+      "increment": 335
+    }
+  },
+  {
+    "variant": "static-selector",
+    "case": "treasury",
+    "bytes": 21552,
+    "sha256": "a06b2ac64069d37734538db6ee8df5ae2ec27767507a874f157bbcd1d5b29fee",
+    "cu": {
+      "init_treasury": 1402,
+      "set_guardian": 77,
+      "set_paused": 108,
+      "deposit": 1228,
+      "add_member": 1471,
+      "update_member": 133,
+      "create_proposal": 1567,
+      "approve_proposal": 187,
+      "execute_proposal": 225,
+      "remove_member": 199
+    }
+  },
+  {
+    "variant": "static-selector",
+    "case": "vault",
+    "bytes": 7272,
+    "sha256": "b493c7d1833db44b9e78006c0dfa36fb52bc1343e8589c42cd8e7fd47880649a",
+    "cu": {
+      "initialize": 1370,
+      "deposit": 1246,
+      "withdraw": 93,
+      "close": 127
+    }
+  },
+  {
+    "variant": "static-refusals",
+    "case": "hello",
+    "bytes": 776,
+    "sha256": "f00da98a00697a43c2db6737bf590f914d2b656eafd686485efdf9cdc1219285",
+    "cu": {
+      "hello": 112
+    }
+  },
+  {
+    "variant": "static-refusals",
+    "case": "counter",
+    "bytes": 4048,
+    "sha256": "00fe2fbbac8637e10642c30896424c63f9e9daa387f509943d6492a5403240f5",
+    "cu": {
+      "initialize": 1466,
+      "increment": 335
+    }
+  },
+  {
+    "variant": "static-refusals",
+    "case": "treasury",
+    "bytes": 22312,
+    "sha256": "4b122aad2a9f8a20dee71d244f1e9cfbd63dd4b6a48251837aecb33bb49e4694",
+    "cu": {
+      "init_treasury": 1399,
+      "set_guardian": 77,
+      "set_paused": 68,
+      "deposit": 1228,
+      "add_member": 1504,
+      "update_member": 134,
+      "create_proposal": 1620,
+      "approve_proposal": 240,
+      "execute_proposal": 234,
+      "remove_member": 208
+    }
+  },
+  {
+    "variant": "static-refusals",
+    "case": "vault",
+    "bytes": 7400,
+    "sha256": "a2ecd772caf0537ad9371d93809a8cc0bd5c4ad22444163383225f8824de87f9",
+    "cu": {
+      "initialize": 1371,
+      "deposit": 1247,
+      "withdraw": 96,
+      "close": 133
+    }
+  },
+  {
+    "variant": "static-count",
+    "case": "hello",
+    "bytes": 776,
+    "sha256": "47f8521edccb12c652bc2622cd5df6a55ae3b3997e70bea1594cd1c451bfb0b8",
+    "cu": {
+      "hello": 112
+    }
+  },
+  {
+    "variant": "static-count",
+    "case": "counter",
+    "bytes": 4000,
+    "sha256": "67fcb1a5474d30de8b88c6aee30a1b4c1ec40ac992c5046ad9376c38cdc618fb",
+    "cu": {
+      "initialize": 1463,
+      "increment": 335
+    }
+  },
+  {
+    "variant": "static-count",
+    "case": "treasury",
+    "bytes": 21160,
+    "sha256": "0ea4343d0c5e78b1e54299e2ff4348398e835e8acc2e13a6fc5a6122994b5950",
+    "cu": {
+      "init_treasury": 1401,
+      "set_guardian": 76,
+      "set_paused": 66,
+      "deposit": 1227,
+      "add_member": 1470,
+      "update_member": 132,
+      "create_proposal": 1566,
+      "approve_proposal": 186,
+      "execute_proposal": 224,
+      "remove_member": 198
+    }
+  },
+  {
+    "variant": "static-count",
+    "case": "vault",
+    "bytes": 7200,
+    "sha256": "3e9febb9bdc87e8c9652fded0d488641584a1159ebddf1906f82bf12764b40d5",
+    "cu": {
+      "initialize": 1369,
+      "deposit": 1245,
+      "withdraw": 91,
+      "close": 126
+    }
+  }
+]

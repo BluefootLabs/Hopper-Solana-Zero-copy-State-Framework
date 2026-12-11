@@ -1,0 +1,82 @@
+[
+  {
+    "case": "hello",
+    "framework": "pina",
+    "ok": true,
+    "features": [],
+    "lockSha256": "a157d3fc72809f53060441b6ec8b444970ea3d6c8fd0f8e8cb60e196d61136f2",
+    "bytes": 912,
+    "sha256": "77cfc81d7865cfb756455b8f059e00fc93687c491095545aebd9beb98a36466d"
+  },
+  {
+    "case": "hello",
+    "framework": "pina-alt",
+    "ok": true,
+    "features": [
+      "benchmark-unchecked"
+    ],
+    "lockSha256": "a157d3fc72809f53060441b6ec8b444970ea3d6c8fd0f8e8cb60e196d61136f2",
+    "bytes": 704,
+    "sha256": "b119596c324cb511b7e4bf287742bd3f22bab113a4fc45056d643f728644fe95"
+  },
+  {
+    "case": "counter",
+    "framework": "pina",
+    "ok": true,
+    "features": [],
+    "lockSha256": "3760f1e9ca3b7eeb0fb5083b62ecda30054cfd93081716c5a491e29ea3f8b428",
+    "bytes": 4256,
+    "sha256": "61c10f14edc02981b489f4aafbbc001262b730d1f9dd6a07b4ae2cf2b41a9a74"
+  },
+  {
+    "case": "counter",
+    "framework": "pina-alt",
+    "ok": true,
+    "features": [
+      "simd-0312"
+    ],
+    "lockSha256": "3760f1e9ca3b7eeb0fb5083b62ecda30054cfd93081716c5a491e29ea3f8b428",
+    "bytes": 3896,
+    "sha256": "9169359e8d030a92324b5bb3c1dd18a94a5dad05d1ac8f759c1aa910b74f27d0"
+  },
+  {
+    "case": "vault",
+    "framework": "pina",
+    "ok": true,
+    "features": [],
+    "lockSha256": "7c4f120c543d96c9467086f87975f831beffac604bed54694bc500cc6433363b",
+    "bytes": 7736,
+    "sha256": "de8a6e7058abd2dfbc0d134b3497aad29c437449e3b6ebd8af93e10a643726eb"
+  },
+  {
+    "case": "vault",
+    "framework": "pina-alt",
+    "ok": true,
+    "features": [
+      "simd-0312"
+    ],
+    "lockSha256": "7c4f120c543d96c9467086f87975f831beffac604bed54694bc500cc6433363b",
+    "bytes": 7816,
+    "sha256": "8bc09d0fd5b8bfdc59b4ecb122940fc60aa6a9bc7c800c098dcea45272916c4b"
+  },
+  {
+    "case": "treasury",
+    "framework": "pina",
+    "ok": true,
+    "features": [],
+    "lockSha256": "3c41e0cc3ff021f96c9f47228c9db06e83a6292f5021e2d8943bce16e3ce74f6",
+    "bytes": 22424,
+    "sha256": "53b878288d015e2685cff2f84efc45626d47335c81b62c0b44382cbc089b30c0"
+  },
+  {
+    "case": "treasury",
+    "framework": "pina-alt",
+    "ok": true,
+    "features": [
+      "simd-0312"
+    ],
+    "lockSha256": "3c41e0cc3ff021f96c9f47228c9db06e83a6292f5021e2d8943bce16e3ce74f6",
+    "bytes": 21792,
+    "sha256": "18b3c02b23c5db1084bf4d7040b3063e883605b07d0a6f988987f3e677be5833"
+  }
+]

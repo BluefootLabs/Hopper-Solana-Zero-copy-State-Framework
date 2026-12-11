@@ -92,9 +92,9 @@ the bump the caller sends, as the Pinocchio and Pina counters it is measured
 against do. Leave it out and `init` also checks the bump is the canonical
 one, so each authority has one counter.
 
-The December 11 development build fits the ten-instruction multisig treasury in **21,200 bytes**, 432 bytes below the pinned handwritten Pinocchio build. Initialization takes **1,401 CU**, 18 below Pina. Hopper leads eight of ten treasury instructions across the five default builds. Quasar leads by 1 CU on pause for either signer and 10 CU on deposit. The four-instruction SOL vault builds to **7,240 bytes** and uses the fewest CU on all four instructions. [Treasury size and CU](audit/treasury-cu-2026-12-09/deposit-conditions-2026-12-11.json) · [Programs, compiler settings and verification](audit/treasury-cu-2026-12-09/README.md)
+The December 11 development build fits the ten-instruction multisig treasury in **21,160 bytes**, 472 bytes below the pinned handwritten Pinocchio build. Initialization takes **1,401 CU**, 18 below Pina. Hopper leads eight of ten treasury instructions across six default builds, including Anchor 1.2.2 and v2 RC4. Quasar leads by 1 CU on pause for either signer and 10 CU on deposit. The four-instruction SOL vault builds to **7,200 bytes** and uses the fewest CU on all four instructions. [Treasury size and CU](audit/framework-baseline-2026-12-11/README.md) · [Programs, compiler settings and verification](audit/treasury-cu-2026-12-09/README.md)
 
-The default counter update used **335 CU** in the same local run. Keeping the canonical bump and authority in the account brought repeated updates to **170 CU**. [Current measurements](audit/treasury-cu-2026-12-09/README.md) · [Counter layouts and earlier devnet transactions](audit/pda-search-2026-12-09/README.md)
+The default counter updates in **335 CU** with a 25-byte account (1,064,880 rent-exempt lamports). Storing the bump and authority brings updates to **170 CU** with 57 bytes (1,287,600 lamports). The default counter ELF is 4,000 bytes. Pina 0.26.0 builds to 4,256 bytes by default and 3,896 with SIMD-0312. [All instruction and rent measurements](audit/framework-baseline-2026-12-11/README.md) · [Counter layouts and earlier devnet transactions](audit/pda-search-2026-12-09/README.md)
 
 | PDA counter, sBPF v3 | Program size | Create | Update |
 |---|---:|---:|---:|

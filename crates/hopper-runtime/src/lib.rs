@@ -1327,10 +1327,11 @@ macro_rules! __hopper_entry_unknown {
 }
 
 /// The entrypoint's return code for an account count outside the matched
-/// instruction's range. Cold and out of line, like [`entry_refusal`].
+/// instruction's range. Inlining lets a fixed account bound fold the
+/// two constant error codes into its existing refusal path.
 #[doc(hidden)]
 #[cold]
-#[inline(never)]
+#[inline(always)]
 pub fn entry_count_refusal(too_many: bool) -> u64 {
     if too_many {
         #[cfg(feature = "check-logs")]

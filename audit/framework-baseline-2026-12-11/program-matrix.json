@@ -1,0 +1,611 @@
+[
+  {
+    "package": "counter-hopper",
+    "baselineBytes": 4040,
+    "baselineSha256": "e5cd364bd71f189fecd0c4999020a7c058cf096a20977196f911db612c66cdf7",
+    "candidateBytes": 4000,
+    "candidateSha256": "67fcb1a5474d30de8b88c6aee30a1b4c1ec40ac992c5046ad9376c38cdc618fb"
+  },
+  {
+    "package": "counter-hopper-quoted",
+    "baselineBytes": 3664,
+    "baselineSha256": "74b33a6db5aba1a0212515a1e5f02586f73024983f45bdb21ed1d812d8aaac9d",
+    "candidateBytes": 3624,
+    "candidateSha256": "525968d6541122f8ed71f4ad1b63ce0399e15149aac5cb3e6baa49f0cc1b6764"
+  },
+  {
+    "package": "counter-hopper-seeded",
+    "baselineBytes": 4248,
+    "baselineSha256": "d9276b50b6faad6586c102ad1a5a2b63ef19d2c91f834a14b7f541700e5b2e29",
+    "candidateBytes": 4208,
+    "candidateSha256": "2b1b005c2742444579ddc0408f8173343768fb0fed0bcc4004dc9c4496dc6ca4"
+  },
+  {
+    "package": "counter-hopper-seeded-any",
+    "baselineBytes": 3840,
+    "baselineSha256": "d6927375f3088b43ae14734dbaae9371b3c6d21e5b0e0103988bde71a2f88f4a",
+    "candidateBytes": 3800,
+    "candidateSha256": "6e7f67f9694c674f8514a2211fcaa1b8abf801c45cc5dddb012d460f0a9c6d25"
+  },
+  {
+    "package": "counter-hopper-substrate",
+    "baselineBytes": 4752,
+    "baselineSha256": "71136d66654f2685677c043b3b5f5ce4a6c946b649ef9ce62eb870fc0e6465b0",
+    "candidateBytes": 4752,
+    "candidateSha256": "71136d66654f2685677c043b3b5f5ce4a6c946b649ef9ce62eb870fc0e6465b0"
+  },
+  {
+    "package": "hello-hopper",
+    "baselineBytes": 816,
+    "baselineSha256": "067b1ff138e9de772eaf29ecdc15a2d0a80032380230bca917a44de5810e1d26",
+    "candidateBytes": 776,
+    "candidateSha256": "47f8521edccb12c652bc2622cd5df6a55ae3b3997e70bea1594cd1c451bfb0b8"
+  },
+  {
+    "package": "hello-hopper-substrate",
+    "baselineBytes": 592,
+    "baselineSha256": "ca5eb7d1dfc81b79cbdb107e384a5219e25b79b9a13efa26bbefccdff950181a",
+    "candidateBytes": 592,
+    "candidateSha256": "ca5eb7d1dfc81b79cbdb107e384a5219e25b79b9a13efa26bbefccdff950181a"
+  },
+  {
+    "package": "hopper-account-changes",
+    "baselineBytes": 10560,
+    "baselineSha256": "669f48fa02e6d6cf6acbddecaaa8c30d009a895f1ee526ff550a505194630d5d",
+    "candidateBytes": 10560,
+    "candidateSha256": "669f48fa02e6d6cf6acbddecaaa8c30d009a895f1ee526ff550a505194630d5d"
+  },
+  {
+    "package": "hopper-account-facts",
+    "baselineBytes": 3792,
+    "baselineSha256": "3d2a1ff286df77d10020f5009996aa054e8f22758c3f661a53a57f491951e8d8",
+    "candidateBytes": 3792,
+    "candidateSha256": "3d2a1ff286df77d10020f5009996aa054e8f22758c3f661a53a57f491951e8d8"
+  },
+  {
+    "package": "hopper-account-groups-fixture",
+    "baselineBytes": 19792,
+    "baselineSha256": "d66e9bcadaca98dfe4e0c56dbb04f538fe6428d132072bdf3d26e7c03130188c",
+    "candidateBytes": 19752,
+    "candidateSha256": "44da6b2f9c7f0a3776d98fe5a6d744a6f6e81034f3ce1d0fdf581c9e1d964161"
+  },
+  {
+    "package": "hopper-account-observation",
+    "baselineBytes": 10664,
+    "baselineSha256": "af3f6c702229b24a2cb1267143c9644488ea2b6063926b01f70d54749cc6f797",
+    "candidateBytes": 10664,
+    "candidateSha256": "af3f6c702229b24a2cb1267143c9644488ea2b6063926b01f70d54749cc6f797"
+  },
+  {
+    "package": "hopper-anchor-idl-caller",
+    "baselineBytes": 45336,
+    "baselineSha256": "d2efcfda734720927e04dd23b030071cd31b4f2fb93dcacaedeb781cc905ecaa",
+    "candidateBytes": 45336,
+    "candidateSha256": "d2efcfda734720927e04dd23b030071cd31b4f2fb93dcacaedeb781cc905ecaa"
+  },
+  {
+    "package": "hopper-anchor-idl-gate",
+    "baselineBytes": 3824,
+    "baselineSha256": "961ec1f60fb930d9b647a34726ee6712a5cf27f682480092acc3f0c9b32996d6",
+    "candidateBytes": 3824,
+    "candidateSha256": "961ec1f60fb930d9b647a34726ee6712a5cf27f682480092acc3f0c9b32996d6"
+  },
+  {
+    "package": "hopper-anchor-idl-replacement",
+    "baselineBytes": 32128,
+    "baselineSha256": "79333f5546c9fa45add2235c60be1c16d341947643623167c25a5cd8d14c041d",
+    "candidateBytes": 32128,
+    "candidateSha256": "79333f5546c9fa45add2235c60be1c16d341947643623167c25a5cd8d14c041d"
+  },
+  {
+    "package": "hopper-argument-forms-fixture",
+    "baselineBytes": 8600,
+    "baselineSha256": "b0751369177d0dfbc780f074b02aac4032761f6239a6092146d07db8fbe4978a",
+    "candidateBytes": 8560,
+    "candidateSha256": "2b29df3a2a4cd2121d6fa770e395c20d04cc7f9d6c65929a33e6c7209c2ecf50"
+  },
+  {
+    "package": "hopper-argus-guard",
+    "baselineBytes": 6928,
+    "baselineSha256": "0eedccf68200ff058263dab4af16f14b2b76ae6ef72fbb79accbe9ec121536ab",
+    "candidateBytes": 6928,
+    "candidateSha256": "0eedccf68200ff058263dab4af16f14b2b76ae6ef72fbb79accbe9ec121536ab"
+  },
+  {
+    "package": "hopper-balance-checkpoint",
+    "baselineBytes": 10176,
+    "baselineSha256": "97d965da8217558da4652aa26eee786d4757f47de3106ab7ac3021369b05e7c4",
+    "candidateBytes": 10176,
+    "candidateSha256": "97d965da8217558da4652aa26eee786d4757f47de3106ab7ac3021369b05e7c4"
+  },
+  {
+    "package": "hopper-borrowed-args-fixture",
+    "baselineBytes": 4248,
+    "baselineSha256": "692cf8e57c9f357bde9f9d71e0e0eef1281f4e32773234a5ab9c01f910df5058",
+    "candidateBytes": 4248,
+    "candidateSha256": "692cf8e57c9f357bde9f9d71e0e0eef1281f4e32773234a5ab9c01f910df5058"
+  },
+  {
+    "package": "hopper-borrowed-slices-fixture",
+    "baselineBytes": 5800,
+    "baselineSha256": "4c1a50800b86f28072a544a5284f832310ac374b13ba9c25e75d83c5ef0b9d79",
+    "candidateBytes": 5800,
+    "candidateSha256": "4c1a50800b86f28072a544a5284f832310ac374b13ba9c25e75d83c5ef0b9d79"
+  },
+  {
+    "package": "hopper-bounded-multisig",
+    "baselineBytes": 52344,
+    "baselineSha256": "5d8564d9598cd3469e1ee06238b87db4d9c5ea0ce034e5dfa07fd6c08c0c0b57",
+    "candidateBytes": 52344,
+    "candidateSha256": "5d8564d9598cd3469e1ee06238b87db4d9c5ea0ce034e5dfa07fd6c08c0c0b57"
+  },
+  {
+    "package": "hopper-byte-allowance",
+    "baselineBytes": 22040,
+    "baselineSha256": "e0d3f1ce88b9dda0d67e17934270769bd816364a2f824e8f4484b4f6eb4724e2",
+    "candidateBytes": 22040,
+    "candidateSha256": "e0d3f1ce88b9dda0d67e17934270769bd816364a2f824e8f4484b4f6eb4724e2"
+  },
+  {
+    "package": "hopper-canonical-pda-fixture",
+    "baselineBytes": 17464,
+    "baselineSha256": "bda3892d74496cea92796b1dd9459b663a84d28852fe5c58ec8e52c82a0aa961",
+    "candidateBytes": 17464,
+    "candidateSha256": "bda3892d74496cea92796b1dd9459b663a84d28852fe5c58ec8e52c82a0aa961"
+  },
+  {
+    "package": "hopper-checked-cpi-fixture",
+    "baselineBytes": 3480,
+    "baselineSha256": "3812289b6125138891658706c17151a2b72ad2474bf622bf7fe53ed68c001414",
+    "candidateBytes": 3480,
+    "candidateSha256": "3812289b6125138891658706c17151a2b72ad2474bf622bf7fe53ed68c001414"
+  },
+  {
+    "package": "hopper-cicada",
+    "baselineBytes": 133088,
+    "baselineSha256": "8c7d628d3acbfeff5f204a11c3fe757433337211f69f35b509f519e86478b334",
+    "candidateBytes": 133088,
+    "candidateSha256": "8c7d628d3acbfeff5f204a11c3fe757433337211f69f35b509f519e86478b334"
+  },
+  {
+    "package": "hopper-cicada-canonical-route-fixture",
+    "baselineBytes": 14696,
+    "baselineSha256": "f35f5eadb48c93e95b18e089513718f1c33aa7cc7dda34ce8c41e81a3fd92a91",
+    "candidateBytes": 14696,
+    "candidateSha256": "f35f5eadb48c93e95b18e089513718f1c33aa7cc7dda34ce8c41e81a3fd92a91"
+  },
+  {
+    "package": "hopper-cicada-route-fixture",
+    "baselineBytes": 4864,
+    "baselineSha256": "616ac5961f709d62ad2c0eb637b9675e447b5d766509b3173795073e9a4739d6",
+    "candidateBytes": 4864,
+    "candidateSha256": "616ac5961f709d62ad2c0eb637b9675e447b5d766509b3173795073e9a4739d6"
+  },
+  {
+    "package": "hopper-compact-vault",
+    "baselineBytes": 4040,
+    "baselineSha256": "517368ba8658c46744d36b5568ee2c15cba88fc72ca338c22d5fd4310c7159de",
+    "candidateBytes": 4040,
+    "candidateSha256": "517368ba8658c46744d36b5568ee2c15cba88fc72ca338c22d5fd4310c7159de"
+  },
+  {
+    "package": "hopper-confidential-lab",
+    "baselineBytes": 41064,
+    "baselineSha256": "48a872c70129f99c8f28a7145841c96ab25e83bf30892f4d38c73543d24c9514",
+    "candidateBytes": 41064,
+    "candidateSha256": "48a872c70129f99c8f28a7145841c96ab25e83bf30892f4d38c73543d24c9514"
+  },
+  {
+    "package": "hopper-counter",
+    "baselineBytes": 1528,
+    "baselineSha256": "e132fe8d2d843cd36973527c43ccb7b4105fe97d42994e35d86a9ffc741ea9ee",
+    "candidateBytes": 1488,
+    "candidateSha256": "0e68e8119b53a43cba548ef45a6aa94c50cc468495622d5d97d413a70d7c1fba"
+  },
+  {
+    "package": "hopper-derived-facts",
+    "baselineBytes": 12568,
+    "baselineSha256": "162c1aba375cde1f0ee8373710ada1290cff5ff0206a92d56b829bf3caeee77d",
+    "candidateBytes": 12568,
+    "candidateSha256": "162c1aba375cde1f0ee8373710ada1290cff5ff0206a92d56b829bf3caeee77d"
+  },
+  {
+    "package": "hopper-devnet-audit",
+    "baselineBytes": 24592,
+    "baselineSha256": "e5694df3012564a2f66b0376ca95817cda8de2d0be915a8a2e02663294124454",
+    "candidateBytes": 24592,
+    "candidateSha256": "e5694df3012564a2f66b0376ca95817cda8de2d0be915a8a2e02663294124454"
+  },
+  {
+    "package": "hopper-entry-gate-fixture",
+    "baselineBytes": 12760,
+    "baselineSha256": "8c907055dd3104eec31ba7642b4321e0d228ba92cc11d4518351ade5bd4d2cf1",
+    "candidateBytes": 12720,
+    "candidateSha256": "c828689a8ae758c3aa505b1769be1c6ee4292c9407b2ffb1329ccf81f38e0bcc"
+  },
+  {
+    "package": "hopper-escrow",
+    "baselineBytes": 41760,
+    "baselineSha256": "415da57d2e55ecf2f254c6b7d00c4a765b426426a6199c4fb4863755c4851830",
+    "candidateBytes": 41760,
+    "candidateSha256": "415da57d2e55ecf2f254c6b7d00c4a765b426426a6199c4fb4863755c4851830"
+  },
+  {
+    "package": "hopper-external-oracle",
+    "baselineBytes": 3656,
+    "baselineSha256": "49e4a13be8cbf0d2245384dfad48833855191d7af830e3ffc3a7bb0182148e4b",
+    "candidateBytes": 3616,
+    "candidateSha256": "400ff6052cea1595a7e590f9bd6f20634af73ade6bbb88d8c1242ed7bb1ca6b4"
+  },
+  {
+    "package": "hopper-function-lab",
+    "baselineBytes": 16184,
+    "baselineSha256": "6805ac224f3a0a677a7426c750682dcf3bde82f56d25648fef2678410fe3a9cf",
+    "candidateBytes": 16184,
+    "candidateSha256": "6805ac224f3a0a677a7426c750682dcf3bde82f56d25648fef2678410fe3a9cf"
+  },
+  {
+    "package": "hopper-held-growth-fixture",
+    "baselineBytes": 15080,
+    "baselineSha256": "da6e9c1deb0e97d5011d8dfd43c20774d61a311791cbca5c1d248ccc2baf721d",
+    "candidateBytes": 15040,
+    "candidateSha256": "bf27e8fc41ed393350ec2b18a9875bd42f378ed1d7eeb146245934e964ef4e48"
+  },
+  {
+    "package": "hopper-imported-guards",
+    "baselineBytes": 24544,
+    "baselineSha256": "b1933f0b39fb35248479dd963b52c7ac784b7cc67ad6ca211bed9f8ae39b47f1",
+    "candidateBytes": 24544,
+    "candidateSha256": "b1933f0b39fb35248479dd963b52c7ac784b7cc67ad6ca211bed9f8ae39b47f1"
+  },
+  {
+    "package": "hopper-indexed-inventory",
+    "baselineBytes": 6496,
+    "baselineSha256": "8ba305d87df0c9f0b0f48b4f52fb9dbacd6a8ed23dd27f6c3ec36f1fb4c20154",
+    "candidateBytes": 6496,
+    "candidateSha256": "8ba305d87df0c9f0b0f48b4f52fb9dbacd6a8ed23dd27f6c3ec36f1fb4c20154"
+  },
+  {
+    "package": "hopper-migration",
+    "baselineBytes": 13704,
+    "baselineSha256": "5083087ce10d5096024548edd308fa5a9025e4f584af1cda5e480206a090199f",
+    "candidateBytes": 13704,
+    "candidateSha256": "5083087ce10d5096024548edd308fa5a9025e4f584af1cda5e480206a090199f"
+  },
+  {
+    "package": "hopper-mint-plan-fixture",
+    "baselineBytes": 15976,
+    "baselineSha256": "966c44d9cb8451b43b8acac25ce97ecd4b651c94d99ebe236448ce228de71a7b",
+    "candidateBytes": 15976,
+    "candidateSha256": "966c44d9cb8451b43b8acac25ce97ecd4b651c94d99ebe236448ce228de71a7b"
+  },
+  {
+    "package": "hopper-native-lifecycle-fixture",
+    "baselineBytes": 9824,
+    "baselineSha256": "3d6a4f548d752270e39a10d955458d6c3827bc735c34fdb0bef7b8cc1b79e694",
+    "candidateBytes": 9824,
+    "candidateSha256": "3d6a4f548d752270e39a10d955458d6c3827bc735c34fdb0bef7b8cc1b79e694"
+  },
+  {
+    "package": "hopper-nft-mint",
+    "baselineBytes": 24304,
+    "baselineSha256": "a5d1be490757edd9481d2709b5c2c8aed1b56dc5ee68ed62ec87611a6d0ba1bd",
+    "candidateBytes": 24304,
+    "candidateSha256": "a5d1be490757edd9481d2709b5c2c8aed1b56dc5ee68ed62ec87611a6d0ba1bd"
+  },
+  {
+    "package": "hopper-once",
+    "baselineBytes": 16336,
+    "baselineSha256": "6dfa3c0bd20b7a29f08c4a51cab7022330f45e44577d4db2aabcd67d40e445c0",
+    "candidateBytes": 16336,
+    "candidateSha256": "6dfa3c0bd20b7a29f08c4a51cab7022330f45e44577d4db2aabcd67d40e445c0"
+  },
+  {
+    "package": "hopper-one-of-fixture",
+    "baselineBytes": 6912,
+    "baselineSha256": "8a2a00ab14f5bde93225c0c37647b25746912552095e9726e4ed0a1679676fd7",
+    "candidateBytes": 6872,
+    "candidateSha256": "e96b6e478321e78eef6ee0aaf33ab8dcffb48ecadea1e0512758b6665ce0e1aa"
+  },
+  {
+    "package": "hopper-orderbook",
+    "baselineBytes": 16520,
+    "baselineSha256": "0cdec6df69065de60e858cb282764658799d3d5bbf274c6eeaee96abcaf91c0d",
+    "candidateBytes": 16520,
+    "candidateSha256": "0cdec6df69065de60e858cb282764658799d3d5bbf274c6eeaee96abcaf91c0d"
+  },
+  {
+    "package": "hopper-parity-vault",
+    "baselineBytes": 4672,
+    "baselineSha256": "788615012802205becd85462fa7b9f8ccdd6acf986b143b136f4db5001de4348",
+    "candidateBytes": 4672,
+    "candidateSha256": "788615012802205becd85462fa7b9f8ccdd6acf986b143b136f4db5001de4348"
+  },
+  {
+    "package": "hopper-pda-boundaries-fixture",
+    "baselineBytes": 11216,
+    "baselineSha256": "18a62ccf075c548420fa4f3ccab44fcf36f01728970c15b86e1d6a9ef435df4d",
+    "candidateBytes": 11216,
+    "candidateSha256": "18a62ccf075c548420fa4f3ccab44fcf36f01728970c15b86e1d6a9ef435df4d"
+  },
+  {
+    "package": "hopper-policy-vault",
+    "baselineBytes": 8200,
+    "baselineSha256": "547f7414175ea9a3dc504024b835d74ce95fe1fc5b198d3558383e9943d72888",
+    "candidateBytes": 8200,
+    "candidateSha256": "547f7414175ea9a3dc504024b835d74ce95fe1fc5b198d3558383e9943d72888"
+  },
+  {
+    "package": "hopper-proc-vault",
+    "baselineBytes": 10360,
+    "baselineSha256": "5d647d881d6af0fb69872b41d0ac25e9d19d1c211c07ada994bc18d96fc564c6",
+    "candidateBytes": 10360,
+    "candidateSha256": "5d647d881d6af0fb69872b41d0ac25e9d19d1c211c07ada994bc18d96fc564c6"
+  },
+  {
+    "package": "hopper-record-ledger",
+    "baselineBytes": 11256,
+    "baselineSha256": "703d25d036ff256d673bf51fe74c4417806134c70dcefd54f6db64f1106a00a2",
+    "candidateBytes": 11256,
+    "candidateSha256": "703d25d036ff256d673bf51fe74c4417806134c70dcefd54f6db64f1106a00a2"
+  },
+  {
+    "package": "hopper-record-limit-fixture",
+    "baselineBytes": 34656,
+    "baselineSha256": "145ac69c5d434f68e6b20596a48c61ed8bc7e47a6ad47961c49362e634dd4080",
+    "candidateBytes": 34656,
+    "candidateSha256": "145ac69c5d434f68e6b20596a48c61ed8bc7e47a6ad47961c49362e634dd4080"
+  },
+  {
+    "package": "hopper-record-quote",
+    "baselineBytes": 23072,
+    "baselineSha256": "c7db8b3cced8398554c6b276178b7939b8a6dae5ddd98bf71fd1bb41961b99fe",
+    "candidateBytes": 23072,
+    "candidateSha256": "c7db8b3cced8398554c6b276178b7939b8a6dae5ddd98bf71fd1bb41961b99fe"
+  },
+  {
+    "package": "hopper-registry",
+    "baselineBytes": 10640,
+    "baselineSha256": "f394b9c1a7451e802da58b75a8e6ab5de36a60b3d75442a6d68d821bbc1c785c",
+    "candidateBytes": 10640,
+    "candidateSha256": "f394b9c1a7451e802da58b75a8e6ab5de36a60b3d75442a6d68d821bbc1c785c"
+  },
+  {
+    "package": "hopper-release-registry",
+    "baselineBytes": 15600,
+    "baselineSha256": "1476f238d9c7f0890c5d400ffca836b67f2fde8e404924cb76d4fd000c8504e2",
+    "candidateBytes": 15600,
+    "candidateSha256": "1476f238d9c7f0890c5d400ffca836b67f2fde8e404924cb76d4fd000c8504e2"
+  },
+  {
+    "package": "hopper-return-provenance-fixture",
+    "baselineBytes": 5000,
+    "baselineSha256": "ca0e08c7bdc3fa05d06997b953588353d42786dc6fa2db22772d149032f607fa",
+    "candidateBytes": 5000,
+    "candidateSha256": "ca0e08c7bdc3fa05d06997b953588353d42786dc6fa2db22772d149032f607fa"
+  },
+  {
+    "package": "hopper-route-legs-router",
+    "baselineBytes": 3128,
+    "baselineSha256": "9daf8a3a339a464024389189f7e703ab59f1394b78f3106320b35bf23f7921f0",
+    "candidateBytes": 3128,
+    "candidateSha256": "9daf8a3a339a464024389189f7e703ab59f1394b78f3106320b35bf23f7921f0"
+  },
+  {
+    "package": "hopper-route-legs-venue",
+    "baselineBytes": 2016,
+    "baselineSha256": "409f393f96aa189c2677e913b78be10f582ef25d0dc85c8712cd50a90c3450f9",
+    "candidateBytes": 2016,
+    "candidateSha256": "409f393f96aa189c2677e913b78be10f582ef25d0dc85c8712cd50a90c3450f9"
+  },
+  {
+    "package": "hopper-router",
+    "baselineBytes": 3304,
+    "baselineSha256": "25cadf41a31c18d1e20c72f62b3773628d453f0bd8be66acef7fa9a883f5c193",
+    "candidateBytes": 3304,
+    "candidateSha256": "25cadf41a31c18d1e20c72f62b3773628d453f0bd8be66acef7fa9a883f5c193"
+  },
+  {
+    "package": "hopper-runtime-choice",
+    "baselineBytes": 9496,
+    "baselineSha256": "c8d7b8826702c8fcd294cbe24d334bc3f6e7353dbd962a00b39f6f5951ee48d9",
+    "candidateBytes": 9496,
+    "candidateSha256": "c8d7b8826702c8fcd294cbe24d334bc3f6e7353dbd962a00b39f6f5951ee48d9"
+  },
+  {
+    "package": "hopper-runtime-gate-fixture",
+    "baselineBytes": 37008,
+    "baselineSha256": "b7a93dea1f29b00d9f9170710ce24c39ebd6d7bca6754fae00459b744e9dec54",
+    "candidateBytes": 37008,
+    "candidateSha256": "b7a93dea1f29b00d9f9170710ce24c39ebd6d7bca6754fae00459b744e9dec54"
+  },
+  {
+    "package": "hopper-runtime-lab",
+    "baselineBytes": 21448,
+    "baselineSha256": "778beaa4485cf3b85f3741cfed2f08ddfcb88c4e3fe7ac6b193f12c125b8e17f",
+    "candidateBytes": 21448,
+    "candidateSha256": "778beaa4485cf3b85f3741cfed2f08ddfcb88c4e3fe7ac6b193f12c125b8e17f"
+  },
+  {
+    "package": "hopper-runtime-lifecycle-fixture",
+    "baselineBytes": 19544,
+    "baselineSha256": "8347e4b70899b1bb863e0a0ee10786ff8e162109c2aee0291aebae49055c3584",
+    "candidateBytes": 19544,
+    "candidateSha256": "8347e4b70899b1bb863e0a0ee10786ff8e162109c2aee0291aebae49055c3584"
+  },
+  {
+    "package": "hopper-sentinel",
+    "baselineBytes": 58776,
+    "baselineSha256": "f8ae88dcb70003ddaa80dfd8d473603e4c9cf5f741a186ae17b2cc6e24b8da71",
+    "candidateBytes": 58776,
+    "candidateSha256": "f8ae88dcb70003ddaa80dfd8d473603e4c9cf5f741a186ae17b2cc6e24b8da71"
+  },
+  {
+    "package": "hopper-showcase",
+    "baselineBytes": 11136,
+    "baselineSha256": "9e144a182dea38433b6f6d116c59c8191c38a89914c8eeab419d519a27d06fc5",
+    "candidateBytes": 11136,
+    "candidateSha256": "9e144a182dea38433b6f6d116c59c8191c38a89914c8eeab419d519a27d06fc5"
+  },
+  {
+    "package": "hopper-sibling-introspection-fixture",
+    "baselineBytes": 12360,
+    "baselineSha256": "e9eb50573ef9847e0a964ef9b4439dddf6f7ea6cddf40f02a4236fb7b096174f",
+    "candidateBytes": 12360,
+    "candidateSha256": "e9eb50573ef9847e0a964ef9b4439dddf6f7ea6cddf40f02a4236fb7b096174f"
+  },
+  {
+    "package": "hopper-smoke",
+    "baselineBytes": 36560,
+    "baselineSha256": "86317ac991522236397efedf8d440f05ca3c9ce8bcdb3056efd112a03603d6d4",
+    "candidateBytes": 36560,
+    "candidateSha256": "86317ac991522236397efedf8d440f05ca3c9ce8bcdb3056efd112a03603d6d4"
+  },
+  {
+    "package": "hopper-stablecoin-memo-pay",
+    "baselineBytes": 15480,
+    "baselineSha256": "4d52ff18037cc0ee3abce2f33d241d70c5d698fddb914b06f301bc98bb049834",
+    "candidateBytes": 15480,
+    "candidateSha256": "4d52ff18037cc0ee3abce2f33d241d70c5d698fddb914b06f301bc98bb049834"
+  },
+  {
+    "package": "hopper-styx-ferry",
+    "baselineBytes": 24240,
+    "baselineSha256": "4a6225ab4e5c33bde92fe0b09a8aa24892860a1424227b5dda1fc871b3000f02",
+    "candidateBytes": 24240,
+    "candidateSha256": "4a6225ab4e5c33bde92fe0b09a8aa24892860a1424227b5dda1fc871b3000f02"
+  },
+  {
+    "package": "hopper-tail-lab",
+    "baselineBytes": 20856,
+    "baselineSha256": "6574548e5a8ec29dc0ea16f27e35fb883290989f47cae765f579cd681b424c0c",
+    "candidateBytes": 20856,
+    "candidateSha256": "6574548e5a8ec29dc0ea16f27e35fb883290989f47cae765f579cd681b424c0c"
+  },
+  {
+    "package": "hopper-ticket-ranges",
+    "baselineBytes": 26288,
+    "baselineSha256": "3da4308166e0caf8aa9501ad1bdd2ee382d2dd7c2f5213d9879d514e875887b8",
+    "candidateBytes": 26288,
+    "candidateSha256": "3da4308166e0caf8aa9501ad1bdd2ee382d2dd7c2f5213d9879d514e875887b8"
+  },
+  {
+    "package": "hopper-token-2022-ata",
+    "baselineBytes": 10184,
+    "baselineSha256": "7168bc57055785b7db85f6a52781c9311afa1fed29af4ee978652701e4428825",
+    "candidateBytes": 10184,
+    "candidateSha256": "7168bc57055785b7db85f6a52781c9311afa1fed29af4ee978652701e4428825"
+  },
+  {
+    "package": "hopper-token-2022-transfer-hook",
+    "baselineBytes": 9152,
+    "baselineSha256": "5dca409a880a688442b5a4a0df99b8093a5c028c511d79e3cf31313ced892d32",
+    "candidateBytes": 9152,
+    "candidateSha256": "5dca409a880a688442b5a4a0df99b8093a5c028c511d79e3cf31313ced892d32"
+  },
+  {
+    "package": "hopper-token-2022-vault",
+    "baselineBytes": 23688,
+    "baselineSha256": "a47ca28073570b0e5717c5fe32693f5865f0180c86a37da3209c32baec711cbf",
+    "candidateBytes": 23688,
+    "candidateSha256": "a47ca28073570b0e5717c5fe32693f5865f0180c86a37da3209c32baec711cbf"
+  },
+  {
+    "package": "hopper-token-init-fixture",
+    "baselineBytes": 43352,
+    "baselineSha256": "610a139e61b34c809b37e0b55755c938f1aa8af9c49b615329b7c9ceb39ad077",
+    "candidateBytes": 43352,
+    "candidateSha256": "610a139e61b34c809b37e0b55755c938f1aa8af9c49b615329b7c9ceb39ad077"
+  },
+  {
+    "package": "hopper-token-lab",
+    "baselineBytes": 76960,
+    "baselineSha256": "e1c87007c269729bdd131a96a1c6f904766e234e38dd067179bac67af2b4d9aa",
+    "candidateBytes": 76960,
+    "candidateSha256": "e1c87007c269729bdd131a96a1c6f904766e234e38dd067179bac67af2b4d9aa"
+  },
+  {
+    "package": "hopper-token-outcomes-fixture",
+    "baselineBytes": 9864,
+    "baselineSha256": "8fadbf76ccf578057fcfe85973e65c8464f8bef1588c63c98bcb84c4b70227ee",
+    "candidateBytes": 9864,
+    "candidateSha256": "8fadbf76ccf578057fcfe85973e65c8464f8bef1588c63c98bcb84c4b70227ee"
+  },
+  {
+    "package": "hopper-treasury",
+    "baselineBytes": 10888,
+    "baselineSha256": "8498483b350f8083ad32b88f1691f98fa7199214674468850b8f21675ac2128d",
+    "candidateBytes": 10888,
+    "candidateSha256": "8498483b350f8083ad32b88f1691f98fa7199214674468850b8f21675ac2128d"
+  },
+  {
+    "package": "hopper-typed-calls-client",
+    "baselineBytes": 19880,
+    "baselineSha256": "9fc8b70050b8cc659bc2172247676a5d23b38ffd6d9ae5ee918478d468710d55",
+    "candidateBytes": 19880,
+    "candidateSha256": "9fc8b70050b8cc659bc2172247676a5d23b38ffd6d9ae5ee918478d468710d55"
+  },
+  {
+    "package": "hopper-typed-calls-desk",
+    "baselineBytes": 4472,
+    "baselineSha256": "a126fd9b0190c7889602d3d198f38e0ac3d195b95b7ffee913696a97232acd54",
+    "candidateBytes": 4472,
+    "candidateSha256": "a126fd9b0190c7889602d3d198f38e0ac3d195b95b7ffee913696a97232acd54"
+  },
+  {
+    "package": "hopper-typed-calls-journal",
+    "baselineBytes": 8992,
+    "baselineSha256": "0ad64f03b1e3adff949aa62f0c8f442cf9d05b699280bfec6c9e1dc282557e06",
+    "candidateBytes": 8992,
+    "candidateSha256": "0ad64f03b1e3adff949aa62f0c8f442cf9d05b699280bfec6c9e1dc282557e06"
+  },
+  {
+    "package": "hopper-typed-calls-scribe",
+    "baselineBytes": 17208,
+    "baselineSha256": "ce48c05326d58758e9e1308b2cd24953570f7f20cf4a2396ce11d32d9cc484c0",
+    "candidateBytes": 17208,
+    "candidateSha256": "ce48c05326d58758e9e1308b2cd24953570f7f20cf4a2396ce11d32d9cc484c0"
+  },
+  {
+    "package": "hopper-vault",
+    "baselineBytes": 10528,
+    "baselineSha256": "787849b6d44308022de333f88de237a3a0973307afa3a68d81c9fb6e38801730",
+    "candidateBytes": 10528,
+    "candidateSha256": "787849b6d44308022de333f88de237a3a0973307afa3a68d81c9fb6e38801730"
+  },
+  {
+    "package": "hopper-virtual-state",
+    "baselineBytes": 14592,
+    "baselineSha256": "2198d551793ff75c620ffd3c952fec9792bb2d7b3fef86731a7640dbdc97f541",
+    "candidateBytes": 14592,
+    "candidateSha256": "2198d551793ff75c620ffd3c952fec9792bb2d7b3fef86731a7640dbdc97f541"
+  },
+  {
+    "package": "hopper-xp-program-a",
+    "baselineBytes": 5104,
+    "baselineSha256": "a84f8d786f6ecb940a67662858191a6cc9565ac7eab87e4c4fcdb7b2cca2fd50",
+    "candidateBytes": 5104,
+    "candidateSha256": "a84f8d786f6ecb940a67662858191a6cc9565ac7eab87e4c4fcdb7b2cca2fd50"
+  },
+  {
+    "package": "hopper-xp-program-b",
+    "baselineBytes": 2464,
+    "baselineSha256": "d712fde149208a0bfbfd55a50c55f55a91c13e0889a4c130d9e5e8d22c9456d1",
+    "candidateBytes": 2464,
+    "candidateSha256": "d712fde149208a0bfbfd55a50c55f55a91c13e0889a4c130d9e5e8d22c9456d1"
+  },
+  {
+    "package": "treasury-hopper",
+    "baselineBytes": 21200,
+    "baselineSha256": "28b9b7d34fd7865b29cc10b41b16c097b95b5a93e5fdda22b615d8e3c76852d7",
+    "candidateBytes": 21160,
+    "candidateSha256": "1035234b17b025b1afb23f8edce1dd2df041c4f1388d00bfd0129048853bfd3d"
+  },
+  {
+    "package": "vault-hopper",
+    "baselineBytes": 7240,
+    "baselineSha256": "99a05a5a9cb4821b3d291874bd4fadb921d319caea5c7f44f441c34d32e234d1",
+    "candidateBytes": 7200,
+    "candidateSha256": "3e9febb9bdc87e8c9652fded0d488641584a1159ebddf1906f82bf12764b40d5"
+  }
+]

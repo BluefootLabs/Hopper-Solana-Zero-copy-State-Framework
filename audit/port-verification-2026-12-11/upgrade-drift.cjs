@@ -16,12 +16,13 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const hash = data => createHash("sha256").update(data).digest("hex");
 const id = new w.PublicKey("V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB");
 
-async function checkImage(rpc, elf) {
-  const account = await rpc.getAccountInfo(id);
+async function checkImage(rpc, elf, programId = id, immutable = false) {
+  const account = await rpc.getAccountInfo(programId);
   const loader = new w.PublicKey("BPFLoaderUpgradeab1e11111111111111111111111");
   assert(account.executable && account.owner.equals(loader));
   const data = await rpc.getAccountInfo(new w.PublicKey(account.data.subarray(4, 36)));
   assert(data.owner.equals(loader) && data.data.readUInt32LE(0) === 3);
+  if (immutable) assert.equal(data.data[12], 0, "caller must have no upgrade authority");
   const bytes = data.data.subarray(45);
   assert(bytes.subarray(0, elf.length).equals(elf));
   assert(bytes.subarray(elf.length).every(byte => byte === 0));
@@ -30,8 +31,9 @@ async function checkImage(rpc, elf) {
 
 async function main() {
   assert.equal(dep("./package.json").version, "2.163.0-beta.0");
-  assert.equal(process.argv.length, 5, "supply reference.so hopper.so receipt.json");
-  const [original, hopper, output] = process.argv.slice(2).map(file => path.resolve(file));
+  assert([5, 6].includes(process.argv.length), "supply reference.so hopper.so receipt.json [caller.so]");
+  const [original, hopper, output, callerFile] = process.argv.slice(2).map(file => path.resolve(file));
+  const caller = callerFile && w.Keypair.generate().publicKey;
   assert(!fs.existsSync(output), "choose a fresh receipt path");
   const port = Number(process.env.HOPPER_TEST_RPC_PORT || 19949);
   const url = `http://127.0.0.1:${port}`;
@@ -52,6 +54,7 @@ async function main() {
     "--rpc-port", String(port), "--faucet-port", String(port + 2),
     "--dynamic-port-range", `${port + 10}-${port + 50}`, "--mint", payer.publicKey.toBase58(),
     "--upgradeable-program", id.toBase58(), original, payer.publicKey.toBase58(),
+    ...(caller ? ["--upgradeable-program", caller.toBase58(), callerFile, payer.publicKey.toBase58()] : []),
   ], { cwd: dir, stdio: ["ignore", log, log] });
   const stopped = new Promise(resolve => validator.once("exit", resolve));
   try {
@@ -67,12 +70,44 @@ async function main() {
     await checkImage(rpc, referenceBytes);
     const mint = await token.createMint(rpc, payer, payer.publicKey, null, 6);
     const recipient = await token.createAccount(rpc, payer, mint, payer.publicKey);
+    const notifications = [];
+    const logCallbacks = new Map();
+    let subscription;
+    let logSubscription;
+    let callerImage;
+    let freeze;
+    if (caller) {
+      const callerBytes = fs.readFileSync(callerFile);
+      freeze = JSON.parse(execFileSync("solana", [
+        "--url", url, "--keypair", keyFile, "--commitment", "confirmed", "--output", "json",
+        "program", "set-upgrade-authority", caller.toBase58(), "--final",
+      ], { encoding: "utf8", timeout: 60000 }));
+      await checkImage(rpc, callerBytes, caller, true);
+      callerImage = hash(callerBytes);
+      subscription = rpc.onAccountChange(recipient, (account, context) => {
+        const balance = token.unpackAccount(recipient, account).amount;
+        notifications.push({ slot: context.slot, balance: String(balance), sha256: hash(account.data) });
+      }, "confirmed");
+      logSubscription = rpc.onLogs(id, (event, context) => {
+        logCallbacks.set(event.signature, { slot: context.slot, err: event.err, logs: event.logs });
+      }, "confirmed");
+    }
     const transactions = [];
     let step;
     const faucet = new TokenFaucet(rpc, { publicKey: payer.publicKey }, id, mint,
       { commitment: "confirmed" }, {
         connection: { toConnection: () => rpc },
         async sendTransaction(tx) {
+          const throughCaller = caller && (step === "originalMint" || step === "hopperMint");
+          if (throughCaller) {
+            assert.equal(tx.instructions.length, 1);
+            const [mintIx] = tx.instructions;
+            assert(mintIx.programId.equals(id));
+            tx.instructions[0] = new w.TransactionInstruction({
+              programId: caller, data: mintIx.data,
+              keys: [...mintIx.keys, { pubkey: id, isWritable: false, isSigner: false }],
+            });
+          }
           const signature = await w.sendAndConfirmTransaction(rpc, tx, [payer], { commitment: "confirmed" });
           let result;
           for (let i = 0; i < 40 && !result; i++) {
@@ -80,7 +115,22 @@ async function main() {
             if (!result) await sleep(250);
           }
           assert(result?.meta && result.meta.err === null);
-          transactions.push({ step, signature, slot: result.slot, cu: result.meta.computeUnitsConsumed });
+          const receipt = { step, signature, slot: result.slot, cu: result.meta.computeUnitsConsumed };
+          if (throughCaller) {
+            const message = result.transaction.message;
+            const keys = message.staticAccountKeys ?? message.accountKeys;
+            const inner = result.meta.innerInstructions.find(group => group.index === 0).instructions;
+            receipt.cpi = inner.map(ix => keys[ix.programIdIndex].toBase58());
+            assert.deepEqual(receipt.cpi, [id.toBase58(), token.TOKEN_PROGRAM_ID.toBase58()]);
+            assert(result.meta.logMessages.includes(`Program ${caller} invoke [1]`));
+            assert(result.meta.logMessages.includes(`Program ${id} invoke [2]`));
+            assert(result.meta.logMessages.includes(`Program ${token.TOKEN_PROGRAM_ID} invoke [3]`));
+            for (let i = 0; i < 60 && !logCallbacks.has(signature); i++) await sleep(250);
+            assert.deepEqual(logCallbacks.get(signature), { slot: result.slot, err: null, logs: result.meta.logMessages });
+            receipt.liveLogsSha256 = hash(Buffer.from(JSON.stringify(result.meta.logMessages)));
+            receipt.wire = tx.instructions[0].data.toString("hex");
+          }
+          transactions.push(receipt);
           return signature;
         },
       });
@@ -98,6 +148,12 @@ async function main() {
       assert.equal(r.amount, amount);
       assert(m.mintAuthority.equals(mintAuthority));
       const accounts = current.map(a => ({ owner: a.owner.toBase58(), lamports: a.lamports, sha256: hash(a.data) }));
+      if (caller && ["originalMint", "hopperMint"].includes(label)) {
+        const { slot } = transactions.find(tx => tx.step === label);
+        for (let i = 0; i < 60 && !notifications.some(n => n.slot === slot); i++) await sleep(250);
+        assert.deepEqual(notifications.filter(n => n.slot === slot),
+          [{ slot, balance: String(amount), sha256: accounts[2].sha256 }]);
+      }
       snapshots.push({ label, accounts, supply: String(amount), balance: String(r.amount), mintAuthority: mintAuthority.toBase58() });
       return accounts;
     }
@@ -117,15 +173,27 @@ async function main() {
     assert(await rpc.getSlot("confirmed") > upgradeSlot);
     assert.deepEqual(await state("afterUpgrade", 513n, authority), before);
     step = "hopperMint";
-    await faucet.mintToUser(recipient, new BN(7));
-    await state(step, 520n, authority);
+    const secondMint = caller ? 513 : 7;
+    const finalSupply = 513n + BigInt(secondMint);
+    await faucet.mintToUser(recipient, new BN(secondMint));
+    await state(step, finalSupply, authority);
     step = "hopperTransfer";
     await faucet.transferMintAuthority();
-    await state(step, 520n, payer.publicKey);
+    await state(step, finalSupply, payer.publicKey);
+    if (caller) {
+      const mints = transactions.filter(tx => tx.cpi);
+      assert.equal(mints.length, 2);
+      assert.equal(mints[0].wire, mints[1].wire);
+      await checkImage(rpc, fs.readFileSync(callerFile), caller, true);
+      await rpc.removeAccountChangeListener(subscription);
+      await rpc.removeOnLogsListener(logSubscription);
+    }
     const result = {
       cluster: "local", validator: validatorVersion, sdk: dep("./package.json").version, program: id.toBase58(),
       referenceSha256: hash(referenceBytes), hopperSha256: hash(hopperBytes), upgrade: upgrade.signature, upgradeSlot,
       config: config.toBase58(), mint: mint.toBase58(), recipient: recipient.toBase58(), transactions, snapshots,
+      ...(caller && { caller: caller.toBase58(), callerSha256: callerImage, callerFreeze: freeze,
+        subscriptions: ["accountSubscribe/confirmed", "logsSubscribe/confirmed"], notifications }),
     };
     fs.writeFileSync(output, JSON.stringify(result, null, 2) + "\n", { flag: "wx" });
     console.log("Drift client completed the in-place upgrade", output);
