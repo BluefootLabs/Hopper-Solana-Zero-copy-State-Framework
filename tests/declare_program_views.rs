@@ -269,3 +269,27 @@ fn a_nan_is_refused_wherever_a_float_is_read() {
     assert!(survey::inputs::Level::parse(&f32::NAN.to_le_bytes()).is_err());
     assert!(survey::inputs::Level::parse(&[0, 0, 0]).is_err());
 }
+
+#[test]
+fn stored_borsh_fields_borrow_the_account_even_when_no_handler_takes_its_type() {
+    let mut bytes = vec![33, 42];
+    bytes.extend(borsh::to_vec(&("book", vec![Note::Text("ink".into())])).unwrap());
+    let used = bytes.len();
+    bytes.extend([0xff; 8]);
+    let account = survey::accounts::Notebook::from_bytes(&bytes).unwrap();
+    let fields = survey::views::Notebook::from_account(account).unwrap();
+    assert_eq!(fields.title.as_ptr(), bytes[6..].as_ptr());
+    let survey::views::Note::Text(text) = fields.notes.iter().next().unwrap() else {
+        panic!("wrong note")
+    };
+    assert_eq!(text, "ink");
+    assert_eq!(text.as_ptr(), bytes[used - 3..].as_ptr());
+    for len in 2..used {
+        if let Ok(account) = survey::accounts::Notebook::from_bytes(&bytes[..len]) {
+            assert!(survey::views::Notebook::from_account(account).is_err());
+        }
+    }
+    bytes[used - 3] = 0xff;
+    let account = survey::accounts::Notebook::from_bytes(&bytes).unwrap();
+    assert!(survey::views::Notebook::from_account(account).is_err());
+}

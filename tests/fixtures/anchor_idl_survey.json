@@ -35,7 +35,18 @@
       "args": [{ "name": "reading", "type": "f32" }]
     }
   ],
+  "accounts": [{ "name": "Notebook", "discriminator": [33, 42] }],
   "types": [
+    {
+      "name": "Notebook",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "title", "type": "string" },
+          { "name": "notes", "type": { "vec": { "defined": { "name": "Note" } } } }
+        ]
+      }
+    },
     {
       "name": "Band",
       "docs": ["How high a reading sits."],
