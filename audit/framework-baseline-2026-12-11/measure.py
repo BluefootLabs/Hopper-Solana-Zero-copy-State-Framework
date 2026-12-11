@@ -54,11 +54,38 @@ def arguments(case, peer):
     return args
 
 
+def compare(reference, observed):
+    """Return regressions for the same fixture contracts, including persistent rent."""
+    before = {(row["case"], row["framework"]): row for row in reference}
+    after = {(row["case"], row["framework"]): row for row in observed}
+    if len(before) != len(reference) or len(after) != len(observed) or before.keys() != after.keys():
+        return ["missing, duplicate or unexpected fixture"]
+    differences = []
+    for (case, peer), current in after.items():
+        prior = before[case, peer]
+        label = f"{case}/{peer}"
+        old_steps, new_steps = prior["instructions"], current["instructions"]
+        if (current["args"] != prior["args"] or current["layouts"].keys() != prior["layouts"].keys()
+                or [s["name"] for s in old_steps] != [s["name"] for s in new_steps]):
+            differences.append(f"{label}: fixture contract or instruction coverage changed")
+            continue
+        measurements = [("ELF bytes", prior["bytes"], current["bytes"])]
+        measurements.extend((a["name"] + " CU", a["compute_units"], b["compute_units"])
+                            for a, b in zip(old_steps, new_steps))
+        for role, allocation in current["layouts"].items():
+            for unit in ("bytes", "minimumLamports"):
+                measurements.append((f"{role} {unit}", prior["layouts"][role][unit], allocation[unit]))
+        differences.extend(f"{label} {name}: {old} -> {new}"
+                           for name, old, new in measurements if new > old)
+    return differences
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("verifier", type=Path)
     parser.add_argument("grid", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--baseline", type=Path, help="reject increases in CU, ELF size or account cost")
     opts = parser.parse_args()
     rows = []
     for case in IDS:
@@ -84,6 +111,10 @@ def main():
             rows.append(dict(case=case, framework=peer, bytes=report["bytes"],
                              sha256=hashlib.sha256(elf.read_bytes()).hexdigest(), args=args,
                              instructions=report["instructions"], layouts=layouts))
+    if opts.baseline:
+        differences = compare(json.loads(opts.baseline.read_bytes()), rows)
+        if differences:
+            raise SystemExit("\n".join(differences))
     opts.output.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf8")
 
 

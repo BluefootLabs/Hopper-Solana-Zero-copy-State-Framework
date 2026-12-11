@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## 0.6.0 (unreleased): checked wire contracts
 
+- Add `--peer-checkout` to the comparison driver. It runs all 28 pinned release fixtures and fails on a missing instruction or higher CU, ELF size, account bytes or rent.
+- Rebuild all four Quasar fixtures against its development branch. Its 330-CU counter update and 64-CU guardian pause change the comparison. [Source adaptations and receipts](audit/framework-baseline-2026-12-11/quasar-default-branch/README.md)
 - Inline the account-count refusal in generated entrypoints. Fourteen of 87 programs shrank by 40 bytes each. The other 73 kept their executable hashes. [Dispatch trials](audit/framework-baseline-2026-12-11/README.md#dispatch-experiments)
 - The framework comparison now pins platform-tools v1.57 and locks Cargo
   resolution. Its counter verifier reports both the account's observed

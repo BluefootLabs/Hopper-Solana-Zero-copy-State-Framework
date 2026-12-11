@@ -1,0 +1,398 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -8 +8 @@
+-#[account(discriminator = 1)]
++#[account(discriminator = 1, set_inner)]
+@@ -21 +21 @@
+-#[account(discriminator = 2)]
++#[account(discriminator = 2, set_inner)]
+@@ -33 +33 @@
+-#[account(discriminator = 3)]
++#[account(discriminator = 3, set_inner)]
+@@ -47,34 +46,0 @@
+-#[derive(InstructionData)]
+-pub struct InitTreasuryArgs {
+-	pub threshold: u8,
+-	pub guardian: Address,
+-}
+-
+-#[derive(InstructionData)]
+-pub struct SetGuardianArgs {
+-	pub new_guardian: Address,
+-}
+-
+-#[derive(InstructionData)]
+-pub struct SetPausedArgs {
+-	pub paused: u8,
+-}
+-
+-#[derive(InstructionData)]
+-pub struct AmountArgs {
+-	pub amount: u64,
+-}
+-
+-#[derive(InstructionData)]
+-pub struct AddMemberArgs {
+-	pub role: u8,
+-	pub limit: u64,
+-}
+-
+-#[derive(InstructionData)]
+-pub struct UpdateMemberArgs {
+-	pub role: u8,
+-	pub limit: u64,
+-	pub active: u8,
+-}
+-
+@@ -85,2 +51,2 @@
+-	#[account(init(payer = admin), seeds(admin))]
+-	pub treasury: Pda<Account<Treasury>>,
++	#[account(init, payer = admin, address = Treasury::seeds(admin.address()))]
++	pub treasury: Account<Treasury>,
+@@ -93,2 +59,2 @@
+-	#[account(mut, has_one(admin), seeds(admin, bump = treasury.bump()))]
+-	pub treasury: Pda<Account<Treasury>>,
++	#[account(mut, has_one(admin), address = Treasury::seeds(admin.address()))]
++	pub treasury: Account<Treasury>,
+@@ -117,2 +83,2 @@
+-	#[account(mut, has_one(admin), seeds(admin, bump = treasury.bump()))]
+-	pub treasury: Pda<Account<Treasury>>,
++	#[account(mut, has_one(admin), address = Treasury::seeds(admin.address()))]
++	pub treasury: Account<Treasury>,
+@@ -120,2 +86,2 @@
+-	#[account(init(payer = admin), seeds(treasury, member_wallet))]
+-	pub member: Pda<Account<Member>>,
++	#[account(init, payer = admin, address = Member::seeds(treasury.address(), member_wallet.address()))]
++	pub member: Account<Member>,
+@@ -128,4 +94,4 @@
+-	#[account(has_one(admin), seeds(admin, bump = treasury.bump()))]
+-	pub treasury: Pda<Account<Treasury>>,
+-	#[account(mut, has_one(treasury), seeds(treasury, member.authority(), bump = member.bump()))]
+-	pub member: Pda<Account<Member>>,
++	#[account(has_one(admin), address = Treasury::seeds(admin.address()))]
++	pub treasury: Account<Treasury>,
++	#[account(mut, has_one(treasury), address = Member::seeds(treasury.address(), &member.authority))]
++	pub member: Account<Member>,
+@@ -138,2 +104,2 @@
+-	#[account(mut, has_one(admin), seeds(admin, bump = treasury.bump()))]
+-	pub treasury: Pda<Account<Treasury>>,
++	#[account(mut, has_one(admin), address = Treasury::seeds(admin.address()))]
++	pub treasury: Account<Treasury>,
+@@ -144,2 +110,2 @@
+-		close(to = admin),
+-		seeds(treasury, member_wallet, bump = member.bump()),
++		close(dest = admin),
++		address = Member::seeds(treasury.address(), member_wallet.address()),
+@@ -147 +113 @@
+-	pub member: Pda<Account<Member>>,
++	pub member: Account<Member>,
+@@ -156,2 +122,2 @@
+-	#[account(has_one(treasury), seeds(treasury, proposer, bump = member.bump()))]
+-	pub member: Pda<Account<Member>>,
++	#[account(has_one(treasury), address = Member::seeds(treasury.address(), proposer.address()))]
++	pub member: Account<Member>,
+@@ -159,2 +125,2 @@
+-	#[account(init(payer = proposer), seeds(treasury, treasury.proposal_nonce()))]
+-	pub proposal: Pda<Account<Proposal>>,
++	#[account(init, payer = proposer, address = Proposal::seeds(treasury.address(), treasury.proposal_nonce.get()))]
++	pub proposal: Account<Proposal>,
+@@ -168,4 +134,4 @@
+-	#[account(has_one(treasury), seeds(treasury, voter, bump = voter_member.bump()))]
+-	pub voter_member: Pda<Account<Member>>,
+-	#[account(mut, has_one(treasury), seeds(treasury, proposal.id(), bump = proposal.bump()))]
+-	pub proposal: Pda<Account<Proposal>>,
++	#[account(has_one(treasury), address = Member::seeds(treasury.address(), voter.address()))]
++	pub voter_member: Account<Member>,
++	#[account(mut, has_one(treasury), address = Proposal::seeds(treasury.address(), proposal.id.get()))]
++	pub proposal: Account<Proposal>,
+@@ -179,4 +145,4 @@
+-	#[account(mut, has_one(treasury), seeds(treasury, executor, bump = executor_member.bump()))]
+-	pub executor_member: Pda<Account<Member>>,
+-	#[account(mut, has_one(treasury), has_one(recipient), seeds(treasury, proposal.id(), bump = proposal.bump()))]
+-	pub proposal: Pda<Account<Proposal>>,
++	#[account(mut, has_one(treasury), address = Member::seeds(treasury.address(), executor.address()))]
++	pub executor_member: Account<Member>,
++	#[account(mut, has_one(treasury), has_one(recipient), address = Proposal::seeds(treasury.address(), proposal.id.get()))]
++	pub proposal: Account<Proposal>,
+@@ -191,3 +157,3 @@
+-	#[instruction(0)]
+-	pub fn init_treasury(mut ctx: Ctx<InitTreasury, InitTreasuryArgs>) -> Result<()> {
+-		require!(ctx.data.threshold > 0, ProgramError::InvalidArgument);
++	#[instruction(discriminator = 0)]
++	pub fn init_treasury(ctx: Ctx<InitTreasury>, threshold: u8, guardian: Address) -> Result<(), ProgramError> {
++		require!(threshold > 0, ProgramError::InvalidArgument);
+@@ -195,2 +161,2 @@
+-		let bump = ctx.accounts.treasury.bump();
+-		ctx.accounts.treasury.set_inner(&Treasury {
++		let bump = ctx.bumps.treasury;
++		ctx.accounts.treasury.set_inner(TreasuryInner {
+@@ -200 +166 @@
+-			threshold: ctx.data.threshold,
++			threshold: threshold,
+@@ -202 +168 @@
+-			guardian: ctx.data.guardian,
++			guardian: guardian,
+@@ -205,12 +171,12 @@
+-		})?;
+-		Ok(())
+-	}
+-
+-	#[instruction(1)]
+-	pub fn set_guardian(mut ctx: Ctx<SetGuardian, SetGuardianArgs>) -> Result<()> {
+-		ctx.accounts.treasury.set_guardian(ctx.data.new_guardian)?;
+-		Ok(())
+-	}
+-
+-	#[instruction(2)]
+-	pub fn set_paused(mut ctx: Ctx<SetPaused, SetPausedArgs>) -> Result<()> {
++		});
++		Ok(())
++	}
++
++	#[instruction(discriminator = 1)]
++	pub fn set_guardian(ctx: Ctx<SetGuardian>, new_guardian: Address) -> Result<(), ProgramError> {
++		ctx.accounts.treasury.guardian = new_guardian;
++		Ok(())
++	}
++
++	#[instruction(discriminator = 2)]
++	pub fn set_paused(ctx: Ctx<SetPaused>, paused: u8) -> Result<(), ProgramError> {
+@@ -220 +186 @@
+-			*t.admin() == auth || *t.guardian() == auth,
++			t.admin == auth || t.guardian == auth,
+@@ -223,7 +189,7 @@
+-		t.set_paused(u8::from(ctx.data.paused != 0))?;
+-		Ok(())
+-	}
+-
+-	#[instruction(3)]
+-	pub fn deposit(mut ctx: Ctx<Deposit, AmountArgs>) -> Result<()> {
+-		let amount = ctx.data.amount;
++		t.paused = u8::from(paused != 0);
++		Ok(())
++	}
++
++	#[instruction(discriminator = 3)]
++	pub fn deposit(ctx: Ctx<Deposit>, amount: u64) -> Result<(), ProgramError> {
++
+@@ -236 +202 @@
+-		require!(treasury.paused() == 0, ProgramError::InvalidAccountData);
++		require!(treasury.paused == 0, ProgramError::InvalidAccountData);
+@@ -238 +204 @@
+-			.total_deposited()
++			.total_deposited.get()
+@@ -241 +207 @@
+-		treasury.set_total_deposited(next)?;
++		treasury.total_deposited = next.into();
+@@ -247,4 +213,4 @@
+-	#[instruction(4)]
+-	pub fn add_member(mut ctx: Ctx<AddMember, AddMemberArgs>) -> Result<()> {
+-		require!(
+-			ctx.data.role >= 1 && ctx.data.role <= 3,
++	#[instruction(discriminator = 4)]
++	pub fn add_member(ctx: Ctx<AddMember>, role: u8, limit: u64) -> Result<(), ProgramError> {
++		require!(
++			role >= 1 && role <= 3,
+@@ -256 +222 @@
+-			.member_count()
++			.member_count
+@@ -259 +225 @@
+-		ctx.accounts.treasury.set_member_count(next_count)?;
++		ctx.accounts.treasury.member_count = next_count;
+@@ -262,2 +228,2 @@
+-		let bump = ctx.accounts.member.bump();
+-		ctx.accounts.member.set_inner(&Member {
++		let bump = ctx.bumps.member;
++		ctx.accounts.member.set_inner(MemberInner {
+@@ -265 +231 @@
+-			role: ctx.data.role,
++			role: role,
+@@ -270,9 +236,9 @@
+-			limit: ctx.data.limit,
+-		})?;
+-		Ok(())
+-	}
+-
+-	#[instruction(5)]
+-	pub fn update_member(mut ctx: Ctx<UpdateMember, UpdateMemberArgs>) -> Result<()> {
+-		require!(
+-			ctx.data.role >= 1 && ctx.data.role <= 3,
++			limit: limit,
++		});
++		Ok(())
++	}
++
++	#[instruction(discriminator = 5)]
++	pub fn update_member(ctx: Ctx<UpdateMember>, role: u8, limit: u64, active: u8) -> Result<(), ProgramError> {
++		require!(
++			role >= 1 && role <= 3,
+@@ -282,10 +248,10 @@
+-		m.set_role(ctx.data.role)?;
+-		m.set_limit(ctx.data.limit)?;
+-		m.set_active(u8::from(ctx.data.active != 0))?;
+-		Ok(())
+-	}
+-
+-	#[instruction(6)]
+-	pub fn remove_member(mut ctx: Ctx<RemoveMember>) -> Result<()> {
+-		require!(
+-			*ctx.accounts.member.authority() == *ctx.accounts.member_wallet.address(),
++		m.role = role;
++		m.limit = limit.into();
++		m.active = u8::from(active != 0);
++		Ok(())
++	}
++
++	#[instruction(discriminator = 6)]
++	pub fn remove_member(ctx: Ctx<RemoveMember>) -> Result<(), ProgramError> {
++		require!(
++			ctx.accounts.member.authority == *ctx.accounts.member_wallet.address(),
+@@ -297 +263 @@
+-			.member_count()
++			.member_count
+@@ -300,7 +266,7 @@
+-		ctx.accounts.treasury.set_member_count(next)?;
+-		Ok(())
+-	}
+-
+-	#[instruction(7)]
+-	pub fn create_proposal(mut ctx: Ctx<CreateProposal, AmountArgs>) -> Result<()> {
+-		let amount = ctx.data.amount;
++		ctx.accounts.treasury.member_count = next;
++		Ok(())
++	}
++
++	#[instruction(discriminator = 7)]
++	pub fn create_proposal(ctx: Ctx<CreateProposal>, amount: u64) -> Result<(), ProgramError> {
++
+@@ -309,6 +275,6 @@
+-			ctx.accounts.treasury.paused() == 0,
+-			ProgramError::InvalidAccountData
+-		);
+-		require!(
+-			*ctx.accounts.member.authority() == *ctx.accounts.proposer.address()
+-				&& ctx.accounts.member.active() != 0,
++			ctx.accounts.treasury.paused == 0,
++			ProgramError::InvalidAccountData
++		);
++		require!(
++			ctx.accounts.member.authority == *ctx.accounts.proposer.address()
++				&& ctx.accounts.member.active != 0,
+@@ -318,4 +284,4 @@
+-			amount <= ctx.accounts.member.limit(),
+-			ProgramError::InvalidArgument
+-		);
+-		let id = ctx.accounts.treasury.proposal_nonce();
++			amount <= ctx.accounts.member.limit.get(),
++			ProgramError::InvalidArgument
++		);
++		let id = ctx.accounts.treasury.proposal_nonce.get();
+@@ -323 +289 @@
+-		ctx.accounts.treasury.set_proposal_nonce(next_nonce)?;
++		ctx.accounts.treasury.proposal_nonce = next_nonce.into();
+@@ -327,2 +293,2 @@
+-		let bump = ctx.accounts.proposal.bump();
+-		ctx.accounts.proposal.set_inner(&Proposal {
++		let bump = ctx.bumps.proposal;
++		ctx.accounts.proposal.set_inner(ProposalInner {
+@@ -338,8 +304,8 @@
+-		})?;
+-		Ok(())
+-	}
+-
+-	#[instruction(8)]
+-	pub fn approve_proposal(mut ctx: Ctx<ApproveProposal>) -> Result<()> {
+-		require!(
+-			ctx.accounts.treasury.paused() == 0,
++		});
++		Ok(())
++	}
++
++	#[instruction(discriminator = 8)]
++	pub fn approve_proposal(ctx: Ctx<ApproveProposal>) -> Result<(), ProgramError> {
++		require!(
++			ctx.accounts.treasury.paused == 0,
+@@ -350,3 +316,3 @@
+-			*ctx.accounts.voter_member.authority() == voter_key
+-				&& ctx.accounts.voter_member.active() != 0
+-				&& (ctx.accounts.voter_member.role() & 1) != 0,
++			ctx.accounts.voter_member.authority == voter_key
++				&& ctx.accounts.voter_member.active != 0
++				&& (ctx.accounts.voter_member.role & 1) != 0,
+@@ -356,5 +322,5 @@
+-			ctx.accounts.proposal.executed() == 0,
+-			ProgramError::InvalidAccountData
+-		);
+-		require!(
+-			*ctx.accounts.proposal.last_approver() != voter_key,
++			ctx.accounts.proposal.executed == 0,
++			ProgramError::InvalidAccountData
++		);
++		require!(
++			ctx.accounts.proposal.last_approver != voter_key,
+@@ -366 +332 @@
+-			.approvals()
++			.approvals
+@@ -369,9 +335,9 @@
+-		ctx.accounts.proposal.set_approvals(next)?;
+-		ctx.accounts.proposal.set_last_approver(voter_key)?;
+-		Ok(())
+-	}
+-
+-	#[instruction(9)]
+-	pub fn execute_proposal(mut ctx: Ctx<ExecuteProposal>) -> Result<()> {
+-		require!(
+-			ctx.accounts.treasury.paused() == 0,
++		ctx.accounts.proposal.approvals = next;
++		ctx.accounts.proposal.last_approver = voter_key;
++		Ok(())
++	}
++
++	#[instruction(discriminator = 9)]
++	pub fn execute_proposal(ctx: Ctx<ExecuteProposal>) -> Result<(), ProgramError> {
++		require!(
++			ctx.accounts.treasury.paused == 0,
+@@ -389,3 +355,3 @@
+-			*executor_member.authority() == exec_key
+-				&& executor_member.active() != 0
+-				&& (executor_member.role() & 2) != 0,
++			executor_member.authority == exec_key
++				&& executor_member.active != 0
++				&& (executor_member.role & 2) != 0,
+@@ -394,3 +360,3 @@
+-		require!(proposal.executed() == 0, ProgramError::InvalidAccountData);
+-		require!(
+-			proposal.approvals() >= treasury.threshold(),
++		require!(proposal.executed == 0, ProgramError::InvalidAccountData);
++		require!(
++			proposal.approvals >= treasury.threshold,
+@@ -399 +365 @@
+-		let amount = proposal.amount();
++		let amount = proposal.amount.get();
+@@ -401 +367 @@
+-			.spent()
++			.spent.get()
+@@ -405,9 +371,14 @@
+-			next_spent <= executor_member.limit(),
+-			ProgramError::InvalidArgument
+-		);
+-		executor_member.set_spent(next_spent)?;
+-		proposal.set_executed(1)?;
+-		treasury.sub_lamports(amount)?;
+-		recipient.add_lamports(amount)
+-	}
+-}
++			next_spent <= executor_member.limit.get(),
++			ProgramError::InvalidArgument
++		);
++		executor_member.spent = next_spent.into();
++		proposal.executed = 1;
++		let source = treasury.to_account_view();
++		let debit = source.lamports().checked_sub(amount).ok_or(ProgramError::InsufficientFunds)?;
++		set_lamports(source, debit);
++		let destination = recipient.to_account_view();
++		let credit = destination.lamports().checked_add(amount).ok_or(ProgramError::ArithmeticOverflow)?;
++		set_lamports(destination, credit);
++		Ok(())
++	}
++}

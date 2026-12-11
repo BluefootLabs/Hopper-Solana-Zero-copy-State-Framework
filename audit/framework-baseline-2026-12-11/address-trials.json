@@ -1,0 +1,124 @@
+[
+  {
+    "variant": "prefix-and-tail",
+    "case": "hello",
+    "bytes": 776,
+    "sha256": "47f8521edccb12c652bc2622cd5df6a55ae3b3997e70bea1594cd1c451bfb0b8",
+    "cu": {
+      "hello": 112
+    },
+    "observations": []
+  },
+  {
+    "variant": "prefix-and-tail",
+    "case": "counter",
+    "bytes": 4328,
+    "sha256": "8cdacfc51d04209358837fc3bcd9dbeff69e5eff8dc6082531878b577748c61c",
+    "cu": {
+      "initialize": 1463,
+      "increment": 342
+    },
+    "observations": [
+      "LAYOUT counter 25 1064880"
+    ]
+  },
+  {
+    "variant": "prefix-and-tail",
+    "case": "vault",
+    "bytes": 7344,
+    "sha256": "5cdea00eda699c2922c63edfe216ea680aa5f1b791266712c52fdac1ab58de2f",
+    "cu": {
+      "initialize": 1369,
+      "deposit": 1245,
+      "withdraw": 91,
+      "close": 126
+    },
+    "observations": [
+      "LAYOUT vault 65 1343280"
+    ]
+  },
+  {
+    "variant": "prefix-and-tail",
+    "case": "treasury",
+    "bytes": 21248,
+    "sha256": "25bed45c5f731382908a4b5e46a62902da28b88a90ee159f9ee6de6bec056bfd",
+    "cu": {
+      "init_treasury": 1401,
+      "set_guardian": 76,
+      "set_paused": 66,
+      "deposit": 1227,
+      "add_member": 1470,
+      "update_member": 132,
+      "create_proposal": 1566,
+      "approve_proposal": 185,
+      "execute_proposal": 225,
+      "remove_member": 201
+    },
+    "observations": [
+      "LAYOUT treasury 100 1586880",
+      "LAYOUT member 99 1579920",
+      "LAYOUT proposal 163 2025360"
+    ]
+  },
+  {
+    "variant": "two-halves",
+    "case": "hello",
+    "bytes": 776,
+    "sha256": "47f8521edccb12c652bc2622cd5df6a55ae3b3997e70bea1594cd1c451bfb0b8",
+    "cu": {
+      "hello": 112
+    },
+    "observations": []
+  },
+  {
+    "variant": "two-halves",
+    "case": "counter",
+    "bytes": 4184,
+    "sha256": "237bfc57e86912fd29d419715026df7475c47d9eeecbaea651d9087a9ceb28bc",
+    "cu": {
+      "initialize": 1463,
+      "increment": 343
+    },
+    "observations": [
+      "LAYOUT counter 25 1064880"
+    ]
+  },
+  {
+    "variant": "two-halves",
+    "case": "vault",
+    "bytes": 7440,
+    "sha256": "2bd7fbba9e77075f5ada726b06038b8776ce8435ab9430597850212dc4ea499a",
+    "cu": {
+      "initialize": 1369,
+      "deposit": 1252,
+      "withdraw": 96,
+      "close": 130
+    },
+    "observations": [
+      "LAYOUT vault 65 1343280"
+    ]
+  },
+  {
+    "variant": "two-halves",
+    "case": "treasury",
+    "bytes": 21904,
+    "sha256": "71dcddd04b8e3956a82ee1adb684a6ff5f3d0c82532265a3b4b60bc8c149b9aa",
+    "cu": {
+      "init_treasury": 1402,
+      "set_guardian": 79,
+      "set_paused": 71,
+      "deposit": 1234,
+      "add_member": 1474,
+      "update_member": 137,
+      "create_proposal": 1580,
+      "approve_proposal": 199,
+      "execute_proposal": 240,
+      "remove_member": 217
+    },
+    "observations": [
+      "LAYOUT treasury 100 1586880",
+      "LAYOUT member 99 1579920",
+      "LAYOUT proposal 163 2025360"
+    ]
+  }
+]

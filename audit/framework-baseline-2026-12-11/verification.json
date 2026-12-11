@@ -1,0 +1,83 @@
+{
+  "runtimeSource": "ce2625549176dd037077ba6095b346e19f2d5a21",
+  "hostRust": "1.96.0",
+  "workspace": {
+    "command": "cargo test --locked --offline --workspace --all-targets -j 3",
+    "trybuild": true,
+    "passed": 3535,
+    "failed": 0,
+    "ignored": 139
+  },
+  "compiledRefusals": {
+    "suites": [
+      "single_selector_sbf",
+      "treasury_fixture_sbf",
+      "vault_fixture_sbf"
+    ],
+    "passed": 14,
+    "failed": 0,
+    "ignored": 0
+  },
+  "miri": {
+    "toolchain": "nightly-2026-08-01",
+    "scope": "scripts/miri-core.sh",
+    "flags": "-Zmiri-tree-borrows",
+    "passed": 70,
+    "failed": 0,
+    "ignored": 0
+  },
+  "fuzz": {
+    "toolchain": "nightly-2026-08-01",
+    "args": [
+      "-max_total_time=15",
+      "-timeout=5"
+    ],
+    "targets": {
+      "fuzz_instruction_frame": {
+        "iterations": 17855343,
+        "seconds": 16
+      },
+      "fuzz_decode_header": {
+        "iterations": 29535572,
+        "seconds": 16
+      },
+      "fuzz_decode_segments": {
+        "iterations": 17114057,
+        "seconds": 16
+      },
+      "fuzz_pod_overlay": {
+        "iterations": 28815782,
+        "seconds": 16
+      },
+      "fuzz_account_view_load": {
+        "iterations": 1483097,
+        "seconds": 16
+      }
+    }
+  },
+  "kani": {
+    "version": "0.67.0",
+    "runtimeTail": 8,
+    "spl": {
+      "hopper-token": 45,
+      "hopper-token-2022": 15,
+      "hopper-associated-token": 3,
+      "hopper-metaplex": 11
+    },
+    "native": {
+      "complete": false,
+      "trapSubset": {
+        "passed": 7,
+        "outOfMemory": 6,
+        "virtualMemoryLimitKiB": 6500000
+      },
+      "retries": [
+        "12 GiB virtual memory on trap_fires_in_scan_frame_dl0: CBMC out of memory",
+        "CBMC array refinement: out of memory. Forcing uninterpreted arrays: CBMC invariant violation.",
+        "Z3 returned a backend error on the frame proofs. The integer rent proof was stopped after over 58 minutes.",
+        "Two isolated proof-frame experiments preserved the explicit bounds. Constructing the frame in place and narrowing the symbolic length each exhausted memory.",
+        "The unchanged integer rent harness and an alternative encoding of the same input range both timed out after 180 seconds with the default solver. Neither experiment was retained."
+      ]
+    }
+  }
+}

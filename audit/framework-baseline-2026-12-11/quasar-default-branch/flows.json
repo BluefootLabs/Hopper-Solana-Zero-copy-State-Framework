@@ -1,0 +1,235 @@
+[
+  {
+    "case": "hello",
+    "program_id": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+    "bytes": 1864,
+    "instructions": [
+      {
+        "name": "hello",
+        "compute_units": 115,
+        "ok": true
+      }
+    ],
+    "framework": "Quasar master",
+    "sourceCommit": "b0de7db4cd271654a2dcf78807dd865e98e0b339",
+    "fixtureCommit": "7e49c7dde4b2b0d937c02507296e8bee00a1e954",
+    "lockSha256": "59bdd0f17b67119aac427562fda7c62b9ee1384270dc8e46185702ee4cade45c",
+    "elfSha256": "ceef4a3e50107789c2cb933263e54b8781527e99d1892eb200cb4faa8d31a398",
+    "args": [
+      "--program-id",
+      "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+      "--case",
+      "hello",
+      "--hello-data",
+      "00",
+      "--expect-log",
+      "Hello, Solana!"
+    ],
+    "layouts": {}
+  },
+  {
+    "case": "counter",
+    "program_id": "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+    "bytes": 7216,
+    "instructions": [
+      {
+        "name": "initialize",
+        "compute_units": 3515,
+        "ok": true
+      },
+      {
+        "name": "increment",
+        "compute_units": 330,
+        "ok": true
+      }
+    ],
+    "framework": "Quasar master",
+    "sourceCommit": "b0de7db4cd271654a2dcf78807dd865e98e0b339",
+    "fixtureCommit": "7e49c7dde4b2b0d937c02507296e8bee00a1e954",
+    "lockSha256": "0da217646d57455c5155efb8dbab83feb44717208436fe9babdafa8ddacc255d",
+    "elfSha256": "e4e34c5f2b59042e557811152c8b82ab824a92978274a56e46da84ead7e87e5e",
+    "args": [
+      "--program-id",
+      "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+      "--case",
+      "counter",
+      "--initialize-data",
+      "00",
+      "--increment-data",
+      "01",
+      "--account-size",
+      "10",
+      "--account-discriminator",
+      "01",
+      "--bump-offset",
+      "1",
+      "--count-offset",
+      "2"
+    ],
+    "layouts": {
+      "counter": {
+        "bytes": 10,
+        "minimumLamports": 960480
+      }
+    }
+  },
+  {
+    "case": "vault",
+    "program_id": "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+    "bytes": 10768,
+    "instructions": [
+      {
+        "name": "initialize",
+        "compute_units": 2110,
+        "ok": true
+      },
+      {
+        "name": "deposit",
+        "compute_units": 1450,
+        "ok": true
+      },
+      {
+        "name": "withdraw",
+        "compute_units": 272,
+        "ok": true
+      },
+      {
+        "name": "close",
+        "compute_units": 273,
+        "ok": true
+      }
+    ],
+    "framework": "Quasar master",
+    "sourceCommit": "b0de7db4cd271654a2dcf78807dd865e98e0b339",
+    "fixtureCommit": "7e49c7dde4b2b0d937c02507296e8bee00a1e954",
+    "lockSha256": "4fd8a841ec1748e3bf24cc69f3551642fe370e95dbb969672ff7dc2d477fc9f5",
+    "elfSha256": "c58009754b9d082c9b666682ba5ed5ec113c29d8decc4fc910b4c5d501abe25a",
+    "args": [
+      "--program-id",
+      "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+      "--case",
+      "vault",
+      "--ix",
+      "initialize=00",
+      "--ix",
+      "deposit=01",
+      "--ix",
+      "withdraw=02",
+      "--ix",
+      "close=03"
+    ],
+    "layouts": {
+      "vault": {
+        "bytes": 50,
+        "minimumLamports": 1238880
+      }
+    }
+  },
+  {
+    "case": "treasury",
+    "program_id": "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+    "bytes": 32400,
+    "instructions": [
+      {
+        "name": "init_treasury",
+        "compute_units": 1818,
+        "ok": true
+      },
+      {
+        "name": "set_guardian",
+        "compute_units": 255,
+        "ok": true
+      },
+      {
+        "name": "set_paused",
+        "compute_units": 64,
+        "ok": true
+      },
+      {
+        "name": "deposit",
+        "compute_units": 1238,
+        "ok": true
+      },
+      {
+        "name": "add_member",
+        "compute_units": 2849,
+        "ok": true
+      },
+      {
+        "name": "update_member",
+        "compute_units": 505,
+        "ok": true
+      },
+      {
+        "name": "create_proposal",
+        "compute_units": 2647,
+        "ok": true
+      },
+      {
+        "name": "approve_proposal",
+        "compute_units": 569,
+        "ok": true
+      },
+      {
+        "name": "execute_proposal",
+        "compute_units": 687,
+        "ok": true
+      },
+      {
+        "name": "remove_member",
+        "compute_units": 552,
+        "ok": true
+      }
+    ],
+    "framework": "Quasar master",
+    "sourceCommit": "b0de7db4cd271654a2dcf78807dd865e98e0b339",
+    "fixtureCommit": "7e49c7dde4b2b0d937c02507296e8bee00a1e954",
+    "lockSha256": "c9bafa2040eaaa8a3e373a7c0eca55be38b0c81c6084daf648e50871eb8b2dbd",
+    "elfSha256": "a4a2d2d108e43d04c3a89c18e0a77d060e6e6733c40689adaacf0bbab31c11b9",
+    "args": [
+      "--program-id",
+      "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+      "--case",
+      "treasury",
+      "--ix",
+      "init_treasury=00",
+      "--ix",
+      "set_guardian=01",
+      "--ix",
+      "set_paused=02",
+      "--ix",
+      "deposit=03",
+      "--ix",
+      "add_member=04",
+      "--ix",
+      "update_member=05",
+      "--ix",
+      "remove_member=06",
+      "--ix",
+      "create_proposal=07",
+      "--ix",
+      "approve_proposal=08",
+      "--ix",
+      "execute_proposal=09"
+    ],
+    "layouts": {
+      "treasury": {
+        "bytes": 85,
+        "minimumLamports": 1482480
+      },
+      "member": {
+        "bytes": 84,
+        "minimumLamports": 1475520
+      },
+      "proposal": {
+        "bytes": 148,
+        "minimumLamports": 1920960
+      }
+    },
+    "adminSigner": {
+      "master": 62,
+      "release": 62,
+      "hopper": 63
+    }
+  }
+]

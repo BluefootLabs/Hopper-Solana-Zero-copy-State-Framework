@@ -46,6 +46,7 @@ import os
 import platform
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -590,7 +591,7 @@ def committed_results() -> dict[str, object] | None:
 
 
 def ratchet(results: dict[str, object], baseline: dict[str, object] | None) -> list[str]:
-    """Every Hopper row whose bytes or any CU column exceed the committed baseline.
+    """Check coverage, CU, executable size and persistent account cost.
 
     Same rule as Pina's compute-unit CI policy: any unapproved increase on a
     same-outcome instruction fails, so a change that costs more must say so
@@ -602,19 +603,53 @@ def ratchet(results: dict[str, object], baseline: dict[str, object] | None) -> l
     lines: list[str] = []
     for case in HOPPER_FIXTURES:
         before = {row["label"]: row for row in baseline.get(case, []) if row.get("source") == "measured here"}
-        for row in results.get(case, []):
-            if row.get("source") != "measured here" or row["label"] not in before:
+        after = {row["label"]: row for row in results.get(case, []) if row.get("source") == "measured here"}
+        for label, old in before.items():
+            if label not in after:
+                lines.append(f"{case} / {label}: missing measured row")
                 continue
-            old = before[row["label"]]
-            for column in ("bytes", "hello", "initialize", "increment"):
-                if column in row and column in old and row[column] > old[column]:
-                    lines.append(f"{case} / {row['label']} / {column}: {old[column]} -> {row[column]}")
+            row = after[label]
+            for column in ("bytes", "hello", "initialize", "increment", "account_size", "minimum_lamports"):
+                if column not in old:
+                    continue
+                if column not in row:
+                    lines.append(f"{case} / {label}: missing {column}")
+                elif row[column] > old[column]:
+                    lines.append(f"{case} / {label} / {column}: {old[column]} -> {row[column]}")
     return lines
+
+
+def measure_peer_grid(checkout: Path, out: Path, skip_build: bool, allow_regression: bool) -> dict[str, str]:
+    recipe = REPO / "audit" / "framework-baseline-2026-12-11"
+    pinned = "7e49c7dde4b2b0d937c02507296e8bee00a1e954"
+    revision = run(["git", "rev-parse", "HEAD"], cwd=checkout).strip()
+    if revision != pinned or run(["git", "status", "--porcelain"], cwd=checkout).strip():
+        raise SystemExit(f"the peer grid needs a clean Pina checkout at {pinned}")
+    observer_target = target_dir() / "pina-observer"
+    observer = observer_target / "release" / ("framework-verifier.exe" if os.name == "nt" else "framework-verifier")
+    if not skip_build:
+        run([sys.executable, str(recipe / "build.py"), str(REPO), str(checkout), str(out)],
+            env=dict(os.environ, CARGO_TARGET_DIR=str(target_dir())))
+        with tempfile.TemporaryDirectory(dir=out) as staging:
+            run([sys.executable, str(recipe / "observe-layouts.py"), str(checkout), str(Path(staging) / "verifier")],
+                env=dict(os.environ, CARGO_TARGET_DIR=str(observer_target)))
+    command = [sys.executable, str(recipe / "measure.py"), str(observer), str(out / "grid"), str(out / "flows.json")]
+    if not allow_regression:
+        command += ["--baseline", str(recipe / "verified-flows.json")]
+    run(command)
+    if run(["git", "rev-parse", "HEAD"], cwd=checkout).strip() != pinned or run(
+        ["git", "status", "--porcelain"], cwd=checkout
+    ).strip():
+        raise SystemExit("the peer checkout changed during the comparison")
+    return {"fixture_commit": pinned, "flows": "flows.json",
+            "flows_sha256": hashlib.sha256((out / "flows.json").read_bytes()).hexdigest()}
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", default=str(REPO / "bench" / "framework-comparison" / "results"))
+    parser.add_argument("--peer-checkout", type=Path,
+                        help="also run the pinned four-workload grid against a local Pina checkout")
     parser.add_argument("--check-docs", action="store_true", help="check guide tables against results.json without building")
     parser.add_argument(
         "--reference-dir",
@@ -699,6 +734,8 @@ def main() -> int:
             table.append({**published, "source": "pina published"})
         results[case] = table
 
+    if args.peer_checkout:
+        results["peer_grid"] = measure_peer_grid(args.peer_checkout.resolve(), out, args.skip_build, args.allow_regression)
     if (run(["git", "rev-parse", "HEAD"], cwd=REPO).strip() != source_commit
             or run(["git", "status", "--porcelain"], cwd=REPO) != source_status):
         raise SystemExit("source changed during benchmark capture; no results published")
