@@ -185,6 +185,13 @@ errors, it also reads the program logs. The weighbridge emits the original
 original TypeScript SDK checks the parsed code, account name and message.
 
 For an Anchor port, select incoming instructions from the original IDL.
+If you also have the original crate, pass it to `hopper port --crate`.
+The generated fields can show the original account types, PDA seeds and
+relationships from crate-root context declarations. Follow the source context
+when it lives elsewhere. These comments are a checklist for implementing
+the handler's constraints. A malformed fixed address in the IDL stops the
+port before it writes the output directory. [CLI usage](../tools/hopper-cli/README.md#start-an-anchor-port)
+
 The generated type reads arguments in declaration order. This example counts
 the intact seals in a borrowed vector. A vector of fixed-size
 structs borrows the instruction bytes, including at unaligned offsets.

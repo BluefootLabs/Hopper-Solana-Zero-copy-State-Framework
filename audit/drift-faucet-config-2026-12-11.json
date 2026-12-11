@@ -1,0 +1,19 @@
+{
+  "cluster": "devnet",
+  "commitment": "finalized",
+  "sourceRevision": "13e8e9b8d614f3b62e3a65a8c372c819e6529aeb",
+  "idlPath": "sdk/src/idl/token_faucet.json",
+  "idlCheckoutSha256": "3172d9fd8cc121460cbf608bec4ffaac1691ed0f3f155bde0370e92951d1ddb5",
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "slot": 531836673,
+  "program": "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+  "config": "A5TtJFy3PgCSg9MdBHLCHtewa7Sx613heaJ5atjNZCtJ",
+  "configBump": 253,
+  "admin": "E7iAhFMa9KvwhJtaPpoqJE4wPZb16zj2Az7PM9YdWK15",
+  "mint": "8zGuJQqwhZafTah7Uc7Z4tXRnguqkn5KLFAP8oV6PHe2",
+  "mintAuthority": "7GWXZ5esgVjUek9zDapKN5QAXPFLT2E7MafLb1p7zF6U",
+  "mintAuthorityNonce": 255,
+  "accountBytes": 105,
+  "sha256": "835b41f92c6b43854cf5d1ac623b302cf431c83cbf3145ea3432ddc96bfb5586",
+  "accountBase64": "2B8xmmp9j47C3/Z1QwHsagn0lv7wLGbGxdshz941BJ8UBWAjlH5JtHat5Q3UfOql0SAeoIMxeX9qex74Dmp6jpN0Pe5qwpHjXR84QBwRtgpOJImlswbypKBbmfP1hDbCpA+bg3m1Ct3/"
+}

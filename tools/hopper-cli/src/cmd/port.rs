@@ -1,4 +1,6 @@
 //! Start a replacement crate from the interface its clients already use.
+mod source;
+
 use super::lifecycle::{render_cargo_toml, render_hopper_dependency, Template};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -9,9 +11,26 @@ use std::path::Path;
 const USAGE: &str = "hopper port --idl <anchor.json> --out <new-directory> [--crate <anchor-directory>] [--local-hopper <directory>] [--pda-bumps canonical]";
 
 /// The return types a handler publishes as return data by declaring them.
-const RETURNED: [&str; 9] = [
-    "u16", "u32", "u64", "u128", "i16", "i32", "i64", "i128", "bool",
-];
+fn return_type(ty: &Value) -> Option<String> {
+    if let Some(atom) = ty.as_str() {
+        return match atom {
+            "pubkey" | "publicKey" => Some("Address".into()),
+            "u8" | "u16" | "u32" | "u64" | "u128" | "i8" | "i16" | "i32" | "i64" | "i128"
+            | "bool" => Some(atom.into()),
+            _ => None,
+        };
+    }
+    let [element, length] = ty.get("array")?.as_array()?.as_slice() else {
+        return None;
+    };
+    let element = element.as_str()?;
+    let length = length.as_u64()?;
+    // A typed return must fit Solana's return-data buffer and occupy at least one byte.
+    if matches!(element, "u8" | "i8") && (1..=1024).contains(&length) {
+        return Some(format!("[{element}; {length}]"));
+    }
+    None
+}
 
 fn identifier(value: &Value) -> Result<String, String> {
     let name = value["name"]
@@ -155,6 +174,7 @@ fn account_fields(
     accounts: &[Value],
     prefix: &str,
     used: &mut BTreeSet<String>,
+    source_fields: Option<&source::FieldNotes>,
     fields: &mut String,
 ) -> Result<(), String> {
     for account in accounts {
@@ -164,6 +184,7 @@ fn account_fields(
                 group.as_array().ok_or("expected an account group")?,
                 &format!("{name}_"),
                 used,
+                None,
                 fields,
             )?;
             continue;
@@ -187,12 +208,24 @@ fn account_fields(
             "UncheckedAccount<'info>"
         };
         docs(account, "    ", fields);
+        if let Some(notes) = source_fields.and_then(|lookup| lookup.get(&name)) {
+            for note in notes {
+                for line in note.lines() {
+                    writeln!(fields, "    // {}", line.trim()).unwrap();
+                }
+            }
+        }
         account_notes(account, fields);
         let mut rules = Vec::new();
         if flag("writable", "isMut")? {
             rules.push("mut".to_string());
         }
-        if let Some(address) = fixed_address(account) {
+        if !account["address"].is_null() {
+            let address = fixed_address(account).ok_or_else(|| {
+                format!(
+                    "invalid fixed address on account {name}: expected a 32-byte base58 public key"
+                )
+            })?;
             rules.push(format!("address = ::hopper::address!(\"{address}\")"));
         }
         if !rules.is_empty() {
@@ -335,36 +368,6 @@ fn pda_checks(ix: &Value) -> Result<String, String> {
     Ok(checks)
 }
 
-fn source_handlers(root: &Path) -> Result<BTreeSet<String>, String> {
-    let source = root.join("src/lib.rs");
-    let body = fs::read_to_string(&source).map_err(|e| format!("{}: {e}", source.display()))?;
-    let file = syn::parse_file(&body).map_err(|e| e.to_string())?;
-    for item in file.items {
-        if let syn::Item::Mod(module) = item {
-            if module.attrs.iter().any(|a| {
-                a.path()
-                    .segments
-                    .last()
-                    .is_some_and(|s| s.ident == "program")
-            }) {
-                let (_, items) = module
-                    .content
-                    .ok_or("expected an inline Anchor program module")?;
-                return Ok(items
-                    .iter()
-                    .filter_map(|item| match item {
-                        syn::Item::Fn(f) if matches!(f.vis, syn::Visibility::Public(_)) => {
-                            Some(f.sig.ident.to_string())
-                        }
-                        _ => None,
-                    })
-                    .collect());
-            }
-        }
-    }
-    Err(format!("no Anchor program module in {}", source.display()))
-}
-
 fn generate(args: &[String]) -> Result<usize, String> {
     let mut opts = BTreeMap::new();
     for pair in args.chunks(2) {
@@ -393,7 +396,7 @@ fn generate(args: &[String]) -> Result<usize, String> {
         .ok_or("expected at least one IDL instruction")?;
     let original = opts
         .get("--crate")
-        .map(|path| source_handlers(path))
+        .map(|path| source::Source::read(path))
         .transpose()?;
     let takes_arguments = |ix: &Value| ix["args"].as_array().is_some_and(|args| !args.is_empty());
     // A replacement must name an unsupported argument before its handler can run.
@@ -419,10 +422,32 @@ fn generate(args: &[String]) -> Result<usize, String> {
         if !names.insert(name.clone()) {
             return Err(format!("duplicate instruction {name}"));
         }
-        if original.as_ref().is_some_and(|set| !set.contains(&name)) {
+        if original
+            .as_ref()
+            .is_some_and(|set| !set.handlers.contains_key(&name))
+        {
             return Err(format!(
                 "IDL handler {name} is missing from the supplied Anchor crate"
             ));
+        }
+        let source_fields = original
+            .as_ref()
+            .and_then(|original| original.fields(&name));
+        if let Some(context) = original
+            .as_ref()
+            .and_then(|original| original.handlers.get(&name))
+        {
+            if source_fields.is_none() {
+                if let Some(context) = context {
+                    writeln!(source, "// Review the original `{name}` context `{context}` for its field types and constraints.").unwrap();
+                } else {
+                    writeln!(
+                        source,
+                        "// Review the account context for `{name}` in the original build."
+                    )
+                    .unwrap();
+                }
+            }
         }
         let mut fields = String::new();
         account_fields(
@@ -431,8 +456,10 @@ fn generate(args: &[String]) -> Result<usize, String> {
                 .ok_or("expected an instruction account list")?,
             "",
             &mut BTreeSet::new(),
+            source_fields,
             &mut fields,
-        )?;
+        )
+        .map_err(|e| format!("instruction {name}: {e}"))?;
         let ty = pascal(&name);
         let mut context = "&mut Context<'_>".to_owned();
         if !fields.is_empty() {
@@ -458,17 +485,17 @@ fn generate(args: &[String]) -> Result<usize, String> {
         }
         let output = match ix.get("returns") {
             None | Some(Value::Null) => "ProgramResult".to_owned(),
-            Some(Value::String(ty)) if RETURNED.contains(&ty.as_str()) => {
-                format!("Result<{ty}, ProgramError>")
-            }
             Some(other) => {
-                // JSON text has no line break in it.
-                writeln!(
-                    handlers,
-                    "    // The original publishes return data of the IDL type {other}."
-                )
-                .unwrap();
-                "ProgramResult".to_owned()
+                if let Some(ty) = return_type(other) {
+                    format!("Result<{ty}, ProgramError>")
+                } else {
+                    writeln!(
+                        handlers,
+                        "    // The original publishes return data of the IDL type {other}."
+                    )
+                    .unwrap();
+                    "ProgramResult".to_owned()
+                }
             }
         };
         let checks = if canonical {
@@ -477,6 +504,13 @@ fn generate(args: &[String]) -> Result<usize, String> {
             String::new()
         };
         writeln!(handlers, "    pub fn {name}({parameters}) -> {output} {{\n{checks}        Err(ProgramError::InvalidInstructionData)\n    }}").unwrap();
+    }
+    if let Some(original) = &original {
+        for (name, context) in &original.handlers {
+            if context.is_some() && !names.contains(name) {
+                writeln!(source, "// Check source handler `{name}`: the supplied IDL has no matching instruction.").unwrap();
+            }
+        }
     }
     source.push_str(&handlers);
     source.push_str("}\n");
@@ -596,6 +630,119 @@ mod tests {
     }
 
     #[test]
+    fn source_review_follows_the_handler_context_and_lists_missing_selectors() {
+        let doc = json!({"instructions":[{"name":"transferAuthority","accounts":[
+            {"name":"config"}, {"name":"admin","isSigner":true}], "args":[]}]});
+        let (_, root, mut args) = ported(&doc);
+        let src = root.path().join("src");
+        fs::create_dir(&src).unwrap();
+        fs::write(
+            src.join("lib.rs"),
+            r#"
+            #[program] mod faucet {
+                use super::*;
+                pub fn transfer_authority(ctx: Context<Transfer>) {}
+                pub fn initialize(ctx: Context<Create>) {}
+                pub fn helper() {}
+            }
+            #[derive(Accounts)] struct Transfer<'a> {
+                #[account(seeds = [b"config", admin.key().as_ref()], bump, has_one = admin)]
+                config: Account<'a, Config>,
+                admin: Signer<'a>,
+            }
+        "#,
+        )
+        .unwrap();
+        let out = root.path().join("from-source");
+        args[3] = out.display().to_string();
+        args.extend(["--crate".into(), root.path().display().to_string()]);
+        generate(&args).unwrap();
+        let body = fs::read_to_string(out.join("src/lib.rs")).unwrap();
+        syn::parse_file(&body).unwrap();
+        assert!(body.contains("Review src/lib.rs Transfer.config"));
+        assert!(body.lines().any(|line| line.trim().starts_with("//")
+            && line.contains("has_one = admin")
+            && line.contains("seeds")));
+        assert!(body.contains("Check source handler `initialize`"));
+        assert!(!body.contains("Check source handler `helper`"));
+        assert!(body.contains("Err(ProgramError::InvalidInstructionData)"));
+
+        let path = src.join("lib.rs");
+        let original = fs::read_to_string(&path).unwrap();
+        fs::write(
+            &path,
+            original.replace("use super::*;", "use super::*; use external::Transfer;"),
+        )
+        .unwrap();
+        let source = source::Source::read(root.path()).unwrap();
+        assert!(source.fields("transfer_authority").is_none());
+        let conditional = original.replace(
+            "pub fn helper() {}",
+            "#[cfg(feature = \"other\")] pub fn transfer_authority(ctx: Context<Elsewhere>) {}",
+        );
+        fs::write(path, conditional).unwrap();
+        let source = source::Source::read(root.path()).unwrap();
+        assert!(source.fields("transfer_authority").is_none());
+    }
+
+    #[test]
+    fn port_preserves_byte_key_and_byte_array_returns() {
+        for (wire, expected) in [
+            (json!("i8"), "i8"),
+            (json!("u8"), "u8"),
+            (json!("publicKey"), "Address"),
+            (json!("pubkey"), "Address"),
+            (json!({"array":["i8", 1]}), "[i8; 1]"),
+            (json!({"array":["u8", 1024]}), "[u8; 1024]"),
+        ] {
+            let (body, _root, _) = ported(
+                &json!({"instructions":[{"name":"read","accounts":[],"args":[],"returns":wire}]}),
+            );
+            assert!(body.contains(&format!("-> Result<{expected}, ProgramError>")));
+        }
+        for wire in [
+            json!({"array":["u8", 0]}),
+            json!({"array":["u8", 1025]}),
+            json!({"array":["bool", 8]}),
+        ] {
+            assert!(return_type(&wire).is_none());
+        }
+    }
+
+    #[test]
+    fn malformed_fixed_addresses_stop_before_the_scaffold_is_written() {
+        let root = crate::sdk_dir::Staging::new(&std::env::temp_dir(), Path::new("")).unwrap();
+        let idl = root.path().join("bad.json");
+        let out = root.path().join("port");
+        for bad in [
+            json!("abcd"),
+            json!(42),
+            json!(""),
+            json!("not an address\n#[cfg(any())]"),
+        ] {
+            fs::write(
+                &idl,
+                json!({"instructions":[{"name":"pay","args":[],"accounts":[
+                {"name":"vault","accounts":[{"name":"bank","address":bad}]}]}]})
+                .to_string(),
+            )
+            .unwrap();
+            let err = generate(&[
+                "--idl".into(),
+                idl.display().to_string(),
+                "--out".into(),
+                out.display().to_string(),
+            ])
+            .unwrap_err();
+            assert!(
+                err.contains("invalid fixed address on account vault_bank"),
+                "{err}"
+            );
+            assert!(!out.exists());
+        }
+    }
+
+    #[test]
     fn canonical_checks_resolve_forward_keys_and_refuse_partial_recipes() {
         let mut ix = json!({"name":"route","args":[{"name":"routeId","type":"u64"}],
             "accounts":[{"name":"vault","optional":true,"pda":{"seeds":[
@@ -626,8 +773,7 @@ mod tests {
                 {"name":"owner","signer":true,"relations":["vault"]},
                 {"name":"systemProgram","address":"11111111111111111111111111111111"},
                 {"name":"clock","writable":true,"optional":true,
-                 "address":"SysvarC1ock11111111111111111111111111111111"},
-                {"name":"oddity","address":"not an address\n#[cfg(any())]"}],
+                 "address":"SysvarC1ock11111111111111111111111111111111"}],
              "args":[{"name":"id","type":"u64"}],"returns":"u64"},
             {"name":"label","discriminator":[2],"accounts":[],
              "args":[{"name":"text","type":"string"}],"returns":"string"},
@@ -643,14 +789,10 @@ mod tests {
             // An address the IDL fixes is checked, not noted.
             "    // The original fixes this address, and so does this. Anchor answers\n    // another account here with 2012, or 3008 for a program and 3015\n    // for a sysvar.\n    #[account(address = ::hopper::address!(\"11111111111111111111111111111111\"))]\n    pub system_program: UncheckedAccount<'info>,",
             "    #[account(mut, address = ::hopper::address!(\"SysvarC1ock11111111111111111111111111111111\"))]\n    pub clock: Option<UncheckedAccount<'info>>,",
-            // Text that is not an address is left out.
-            "    pub oddity: UncheckedAccount<'info>,",
             "    // The original publishes return data of the IDL type \"string\".\n    pub fn label(_ctx: &mut Context<'_>, _args: original::inputs::Label) -> ProgramResult {",
             "    #[instruction]\n    pub fn ping(_ctx: &mut Context<'_>) -> ProgramResult {",
         ] {
             assert!(code.contains(item), "{item}\n{code}");
         }
-        assert!(!code.contains("not an address"));
-        assert!(!code.contains("cfg(any())"));
     }
 }

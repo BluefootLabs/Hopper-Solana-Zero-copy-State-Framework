@@ -86,6 +86,11 @@ needed help. Those are still open tests of compatibility and developer experienc
 
 ## What changed on December 11
 
+The 21,200-byte treasury completed all ten instructions on public devnet
+at the same CU as the local verifier. It is 432 bytes smaller than
+handwritten Pinocchio in the pinned comparison. The three trailing CU
+rows above are still open. [Devnet receipts](../audit/treasury-cu-2026-12-09/devnet-2026-12-11.json)
+
 Ports generated with typed arguments now fail compilation if a new IDL argument cannot be decoded.
 For borrowed account and instruction sequences, indexed reads can use the
 validated byte extent to skip preceding elements. In a two-instruction program,
@@ -95,3 +100,31 @@ Both figures compare Hopper with the previous Hopper revision. The study
 includes the peer implementations, Solana feature activations, all 21 measured
 inputs and the independent migration and developer trials still needed.
 [Source study and measurements](../research/borrowed-sequences-2026-12-11.md)
+
+### What the Drift port still needs
+
+The token faucet exposes three instructions. Its authority-transfer handler
+derives the faucet config from the mint and checks that its stored admin
+signed. The legacy IDL omits both rules. With the original crate supplied,
+`hopper port` now shows the field type and source attributes beside the
+generated field. A developer can see exactly which rules to implement.
+The scaffold still refuses the operation. A complete port must initialize
+the original config layout, mint through the token program and transfer mint
+authority under the original signer seeds.
+[Drift program](https://github.com/drift-labs/protocol-v2/blob/13e8e9b8d614f3b62e3a65a8c372c819e6529aeb/programs/token_faucet/src/lib.rs)
+
+Hopper and Anchor 0.29.0 decoded the same admin, mint, mint authority and
+bump from the deployed faucet's 105-byte config. Hopper borrowed the original
+bytes and refused the same config with its last byte missing. The 2,496-byte
+scaffold ran all three calls built with Drift's pinned Anchor client in the
+local VM. Each reached an unfinished handler. A truncated mint amount returned
+102 and an unknown selector returned 101. [Public bytes, client inputs and reproduction steps](../bench/anchor-idl/README.md#replay-a-scaffold-from-an-independent-legacy-idl)
+
+For this application, the next acceptance test is to run the original
+TypeScript client through those three operations on both executables.
+Compare mint authority, token balances, config bytes and the result of a
+second initialization or an unauthorized transfer. Count developer time
+separately from instruction cost. The weighbridge and the faucet exercise
+different account and client contracts. Neither alone establishes a
+replacement percentage for all programs.
+[Drift client](https://github.com/drift-labs/protocol-v2/blob/13e8e9b8d614f3b62e3a65a8c372c819e6529aeb/sdk/src/tokenFaucet.ts)

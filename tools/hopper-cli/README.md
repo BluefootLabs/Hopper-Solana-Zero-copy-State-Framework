@@ -43,12 +43,22 @@ The source-workspace SDK also exposes `describeInstructionCalls(ix, programId).o
 `hopper port --idl <anchor.json> --crate <anchor-crate> --out <new-directory> --local-hopper <hopper-checkout>`
 creates a standalone crate with the original selectors, account roles and
 custom error numbers. Each stub takes the original arguments, decoded and
-checked, and has the original return type. Ports with arguments use
+checked. Integer, boolean, public key and fixed byte-array returns have typed
+signatures. Byte arrays can contain 1 to 1,024 signed or unsigned bytes.
+Other return shapes are identified on the handler for the author to implement.
+Ports with arguments use
 `decode_checked { * }`. If an IDL type has no checked decoder, the build
 names the instruction and field that need a custom parser. Docs in the IDL become doc
 comments. An address the IDL fixes for an account becomes an `address`
-constraint. Seeds and relations are notes on the field. The optional
-`--crate` checks handler names in the original inline program module.
+constraint. An invalid fixed address stops generation and names the field.
+Seeds and relations are notes on the field. With `--crate`, the CLI checks
+handler names in the original inline program module. It points out source
+handlers that take a context and are absent from the IDL. For a matching
+crate-root context in `src/lib.rs`, the generated fields show the original
+field types and account attributes as review comments. This can recover
+details that a legacy IDL omitted, including a PDA's seeds or a `has_one`
+relationship. Follow imports, nested groups and configuration in the original
+crate when reviewing those comments.
 Implement the handler bodies and account checks, and verify original
 client requests before upgrading.
 

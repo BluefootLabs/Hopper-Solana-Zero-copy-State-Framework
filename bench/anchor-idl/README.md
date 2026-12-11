@@ -209,8 +209,9 @@ hopper port --idl bench/anchor-idl/caller/idl/weighbridge.json --crate bench/anc
 
 The generated crate imports the original IDL, keeps the account order and
 signer/writable flags, and names the original custom error numbers. Each
-handler takes the original arguments, decoded and checked, and has the
-original return type. Docs in the IDL become doc comments. An address the
+handler takes the original arguments, decoded and checked. Integers, booleans,
+public keys and fixed byte arrays get typed returns. Other return shapes
+are named in a handler comment. Docs in the IDL become doc comments. An address the
 IDL fixes for an account becomes an `address` constraint, so the stub
 refuses any other account there. Seeds and relations are notes on the
 field.
@@ -404,3 +405,52 @@ HOPPER_PORT_PDA_SBF="$out/bin/hopper_replacement.so" \
 The verifier derives the canonical PDA independently. That address reaches
 the unfinished handler, which returns `InvalidInstructionData`. Changing
 the address or the seed argument returns Anchor's constraint error 2006.
+
+## Replay a scaffold from an independent legacy IDL
+
+The Drift token faucet's IDL omits PDA seeds and the source-level
+`has_one = admin` on the authority transfer. Supply both the crate and the
+IDL to `hopper port`. Review the source constraints in the generated account
+structs. Drift's pinned Anchor 0.29.0 client builds the three instructions
+with distinct synthetic account keys. The VM runs those instruction bytes
+with the same signer and writable flags. It also checks a truncated mint
+amount, an unknown selector and unchanged accounts on every refusal. Implementing the token CPIs
+and replaying the original client across a loader upgrade are separate steps.
+[Original Rust program](https://github.com/drift-labs/protocol-v2/blob/13e8e9b8d614f3b62e3a65a8c372c819e6529aeb/programs/token_faucet/src/lib.rs)
+
+To regenerate the client inputs, install `@coral-xyz/anchor@0.29.0` and
+`@solana/web3.js@1.98.0` in a temporary directory. Set `NODE_PATH` to its
+`node_modules` and run the command below from Hopper. It also checks the four
+config fields using Anchor's account decoder. [Recorded inputs](../../audit/drift-faucet-client-2026-12-11.json)
+
+```sh
+node bench/anchor-idl/drift-client.cjs "$drift/sdk/src/idl/token_faucet.json" \
+  audit/drift-faucet-config-2026-12-11.json
+```
+
+```sh
+# Run from Hopper with the Drift checkout at the revision linked above.
+port="$PWD/target/drift-faucet-port"
+cargo run --locked -p hopper-cli --bin hopper -- port \
+  --idl "$drift/sdk/src/idl/token_faucet.json" --crate "$drift/programs/token_faucet" \
+  --local-hopper "$PWD" --out "$port"
+cargo build-sbf --manifest-path "$port/Cargo.toml" --tools-version v1.57 \
+  --arch v3 --lto --sbf-out-dir "$port/bin"
+HOPPER_DRIFT_PORT_SBF="$port/bin/hopper_replacement.so" \
+  cargo test --locked -p hopper-framework-verifier --test port_faucet_sbf -- --ignored
+```
+
+There is also a real account to read. Drift's devnet USDC faucet config
+occupied 105 bytes at finalized slot 531836673. The RPC owner matched the
+faucet program. The config and mint authority matched the two PDAs derived
+from the mint in Drift's SDK. The test below reads the original bytes through
+Hopper's generated `FaucetConfig` and checks its admin, mint, authority and
+bump. [Public account snapshot](../../audit/drift-faucet-config-2026-12-11.json) · [SDK address derivation](https://github.com/drift-labs/protocol-v2/blob/13e8e9b8d614f3b62e3a65a8c372c819e6529aeb/sdk/src/tokenFaucet.ts)
+
+```sh
+# Continue with the generated port above.
+python -c 'import base64,json,sys; from pathlib import Path; r=json.loads(Path("audit/drift-faucet-config-2026-12-11.json").read_bytes()); Path(sys.argv[1]).write_bytes(base64.b64decode(r["accountBase64"]))' "$port/faucet-config.bin"
+cp bench/anchor-idl/drift_config.rs "$port/src/drift_config.rs"
+printf '\n#[cfg(test)] mod drift_config;\n' >> "$port/src/lib.rs"
+cargo test --manifest-path "$port/Cargo.toml" --lib reads_the_existing_drift_devnet_config_in_place
+```
