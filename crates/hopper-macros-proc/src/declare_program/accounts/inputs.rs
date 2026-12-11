@@ -183,6 +183,40 @@ pub(in crate::declare_program) fn generate(
             }
         });
     }
+    // A stored account may never appear as an instruction argument. Build
+    // its view from its own declared wire format and reuse the same reader.
+    if all {
+        for account in idl["accounts"].as_array().into_iter().flatten() {
+            let Some(name) = account["name"].as_str() else {
+                continue;
+            };
+            let Some(def) = reader.def(name) else {
+                continue;
+            };
+            if account.get("type").is_some()
+                || Reader::own_context(def) != Some(Context::Borsh)
+                || def["type"]["kind"] != "struct"
+            {
+                continue;
+            }
+            let Some((ty, true)) = reader.view_of(name, 0, &mut views) else {
+                continue;
+            };
+            let account = ident(name).unwrap();
+            items.push(quote! {
+                impl<'a> #ty {
+                    /// Read the complete Borsh body. Fields borrow from the
+                    /// account, and spare capacity after the body is accepted.
+                    #[inline]
+                    pub fn from_account(account: &'a super::accounts::#account)
+                        -> ::core::result::Result<Self, ::hopper::__runtime::ProgramError> {
+                        let body = &account.as_bytes()[super::accounts::#account::DISCRIMINATOR.len()..];
+                        ::hopper::__runtime::BorshReader::new(body).view::<Self>()
+                    }
+                }
+            });
+        }
+    }
     let view_items: Vec<&TokenStream> = views.done.iter().map(|(_, _, item)| item).collect();
     let pod_items: Vec<&TokenStream> = views.pods.values().collect();
     let views_module = (!view_items.is_empty() || !pod_items.is_empty()).then(|| {
