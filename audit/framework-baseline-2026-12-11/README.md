@@ -90,7 +90,7 @@ instruction contract and took 1,351 CU to initialize.
 
 A clean rebuild of commit `ce2625549176dd037077ba6095b346e19f2d5a21` reproduced the four optimized ELF hashes. Fresh deployments of macro hello and the default counter matched their local binaries before and after six finalized transactions. Hello used 112 CU. Counter creation used 1,463 CU and both increments used 335 CU. A different signer received `InvalidSeeds`. Repeating initialization returned `AccountAlreadyInitialized`. Both refusals preserved the counter. The earlier treasury receipt covers its 21,200-byte build. [Signatures and state checks](devnet.json) · [Clean hello and counter comparison](../../bench/framework-comparison/results/results.json) · [Earlier treasury run](../treasury-cu-2026-12-09/devnet-2026-12-11.json)
 
-The remaining five hello and counter variants finalized 26 transactions with 42 checks. Together with the initial two, all seven builds completed on devnet. Creating the canonical stored-seed counter took 1,487 CU at bump 255 on devnet and 3,055 at bump 250 in the pinned benchmark. Its updates took 170 CU on both. The packed vault also matched all four instruction CU readings, preserved its full state on a funded-close refusal, and closed once empty. [Five-variant receipt](devnet-remaining.json) ? [Vault transactions](../sbpf-pack-2026-12-11/vault-devnet.json)
+The remaining five hello and counter variants finalized 26 transactions with 42 checks. Together with the initial two, all seven builds completed on devnet. Creating the canonical stored-seed counter took 1,487 CU at bump 255 on devnet and 3,055 at bump 250 in the pinned benchmark. Its updates took 170 CU on both. The packed vault also matched all four instruction CU readings, preserved its full state on a funded-close refusal, and closed once empty. [Five-variant receipt](devnet-remaining.json) · [Vault transactions](../sbpf-pack-2026-12-11/vault-devnet.json)
 
 ## Dispatch experiments
 
@@ -107,6 +107,17 @@ Joining the stored bump, program ID and marker in one hash input raised the defa
 The workspace passed 3,535 tests, with 139 ignored in the standard command. The separate compiled refusal suites passed 14 tests. The Tree Borrows Miri suite passed 70 and all five CI fuzz targets completed. Kani verified the eight runtime and 74 SPL harnesses. Of 27 native Kani harnesses, 11 completed, eight exhausted memory and seven reached their time limit. The oracle stopped after 1,989,511 symbolic steps without a verdict. Six of 13 trap harnesses exhausted a 6.2 GiB virtual-memory budget, and one also exhausted 12 GiB. The alternate solvers and equivalent proof input encodings did not complete the suite. [Commands, scopes and outcomes](verification.json)
 
 An independent Pinocchio program and two live subscriptions survived the Drift upgrade. The three-framework developer trial still needs participants and has no measured completion rate or time to first deployment. [Upgrade receipt](../drift-cpi-upgrade-2026-12-11/README.md) · [Trial protocol](../../bench/anchor-idl/developer-trial.md)
+
+## What still blocks 0.6.0
+
+| Gate | Evidence today | Next check |
+| --- | --- | --- |
+| Compute | Hopper leads 13 of 17 across releases and development branches. | Close macro hello, counter increment, guardian pause and deposit with the full grid as the regression test. |
+| Size and rent | Hopper has the smallest four default builds. Two optional Pina builds are smaller. Five default account layouts require 15 more bytes than their smallest peers. | Compare any new representation on actual account bytes, rent, CU and refusal behavior. Keep existing accounts readable. |
+| Safety | Workspace tests, compiled refusal tests, the scoped Miri suite and the five fuzz targets passed. Eleven of 27 native Kani proofs completed. | Complete the other 16 native proofs over the full input ranges. [Proof outcomes](verification.json) |
+| Upgrade compatibility | A separate Pinocchio CPI caller and live account and log subscribers survived an in-place Drift upgrade. | Keep that fixture running. Historical state with an application-specific event remains a further migration case. [Upgrade receipt](../drift-cpi-upgrade-2026-12-11/README.md) |
+| Developer experience | The independent trial has no participant observations yet. | Collect completion and time to first deploy for the same task in Anchor, Pinocchio and Hopper, then fix the three most frequent friction points. [Trial protocol](../../bench/anchor-idl/developer-trial.md) |
+| Distribution | The 0.6.0 changes are on main. | Finish the gates and obtain release approval before publishing. |
 
 ## Reproduce
 
