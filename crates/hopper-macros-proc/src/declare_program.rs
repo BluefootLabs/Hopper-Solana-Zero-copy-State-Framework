@@ -57,7 +57,10 @@
 //! Select each instruction whose arguments the port consumes. For example,
 //! `decode { inspect }` generates `inputs::Inspect::parse` for use with
 //! `#[instruction(parse_tail = amm::inputs::Inspect::parse)]`. `decode { * }`
-//! selects every instruction.
+//! selects every instruction and exposes raw bytes for arguments it cannot
+//! decode. Use `decode_checked { * }` when every instruction must have a
+//! checked decoder. An unsupported field then produces a compile error
+//! naming its instruction, field and IDL type.
 //!
 //! An argument that varies in length is borrowed too. A struct that holds a
 //! string, or an enum whose variants carry values, gets a view in `views`
@@ -154,7 +157,7 @@ impl syn::parse::Parse for Input {
                 }
                 input.parse::<Token![=]>()?;
                 id = Some(input.parse()?);
-            } else if keyword == "decode" {
+            } else if keyword == "decode" || keyword == "decode_checked" {
                 if !decode.is_empty() {
                     return Err(syn::Error::new(keyword.span(), "`decode` is given twice"));
                 }
@@ -165,7 +168,11 @@ impl syn::parse::Parse for Input {
                     if !content.is_empty() {
                         return Err(content.error("`*` selects every instruction and stands alone"));
                     }
-                    accounts::inputs::Selection::All(keyword.span())
+                    if keyword == "decode_checked" {
+                        accounts::inputs::Selection::AllChecked(keyword.span())
+                    } else {
+                        accounts::inputs::Selection::All(keyword.span())
+                    }
                 } else {
                     accounts::inputs::Selection::Named(
                         content
@@ -199,7 +206,7 @@ impl syn::parse::Parse for Input {
             } else {
                 return Err(syn::Error::new(
                     keyword.span(),
-                    "expected `id = \"<address>\"`, `decode { instruction, ... }`, `decode { * }` or `facts { NAME: [Body, ...] }`",
+                    "expected `id = \"<address>\"`, `decode { instruction, ... }`, `decode { * }`, `decode_checked { * }` or `facts { NAME: [Body, ...] }`",
                 ));
             }
         }

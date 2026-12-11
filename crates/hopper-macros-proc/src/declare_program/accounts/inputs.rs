@@ -20,6 +20,8 @@ pub(in crate::declare_program) enum Selection {
     /// `decode { * }`: every instruction of the IDL. One that cannot be
     /// decoded hands over its argument bytes as they were sent.
     All(proc_macro2::Span),
+    /// Require a checked decoder for every instruction, including future additions.
+    AllChecked(proc_macro2::Span),
 }
 
 impl Selection {
@@ -83,7 +85,7 @@ pub(in crate::declare_program) fn generate(
             }
             found
         }
-        Selection::All(span) => {
+        Selection::All(span) | Selection::AllChecked(span) => {
             let mut found = Vec::new();
             for ix in &instructions {
                 let name = named(ix).and_then(|name| ident(&name)).ok_or_else(|| {
@@ -94,7 +96,7 @@ pub(in crate::declare_program) fn generate(
             found
         }
     };
-    let all = matches!(selection, Selection::All(_));
+    let all = matches!(selection, Selection::All(_) | Selection::AllChecked(_));
     let mut views = Views::default();
     let mut seen = BTreeSet::new();
     let mut items = Vec::new();
@@ -127,7 +129,7 @@ pub(in crate::declare_program) fn generate(
                 ));
             }
             let Some((ty, value, borrowed)) = reader.input_of(&arg["type"], 0, &mut views) else {
-                if all {
+                if matches!(selection, Selection::All(_)) {
                     undecoded = Some((field, spelled(&arg["type"])));
                     break;
                 }
@@ -334,6 +336,9 @@ impl Reader<'_> {
                     let ty = Self::overlay_type(&fixed);
                     let size = fixed.size;
                     views.pods.entry(name.clone()).or_insert_with(|| {
+                        let plain = check.is_none().then(|| quote! {
+                            const IS_PLAIN: bool = true;
+                        });
                         let refuse = check.map(|check| {
                             quote! {
                                 if #check {
@@ -346,6 +351,7 @@ impl Reader<'_> {
                         quote! {
                             impl<'a> ::hopper::__runtime::BorshView<'a> for &'a #ty {
                                 const MIN_LEN: usize = #size;
+                                #plain
 
                                 #[inline(always)]
                                 fn read(
@@ -953,6 +959,8 @@ mod tests {
         ] });
         let span = proc_macro2::Span::call_site();
         let code = packed(generate(&idl, &Selection::All(span)).unwrap());
+        let error = generate(&idl, &Selection::AllChecked(span)).unwrap_err();
+        assert!(error.to_string().contains("problem.data"));
         for wanted in [
             "pubstructSetFlag{pubflag:bool,}",
             "pubstructPing{}",

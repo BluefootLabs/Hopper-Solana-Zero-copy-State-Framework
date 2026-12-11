@@ -1,0 +1,29 @@
+{
+  "address": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+  "metadata": { "name": "survey", "version": "0.1.0", "spec": "0.1.0" },
+  "instructions": [{
+    "name": "survey",
+    "discriminator": [0],
+    "accounts": [{ "name": "authority", "signer": true }],
+    "args": [
+      { "name": "rows", "type": { "vec": { "vec": "u64" } } },
+      { "name": "approved", "type": "bool" },
+      { "name": "index", "type": "u16" }
+    ]
+  }, {
+    "name": "choose",
+    "discriminator": [1],
+    "accounts": [{ "name": "authority", "signer": true }],
+    "args": [
+      { "name": "votes", "type": { "vec": { "defined": { "name": "Vote" } } } },
+      { "name": "index", "type": "u16" },
+      { "name": "consumeFirst", "type": "bool" }
+    ]
+  }],
+  "types": [{
+    "name": "Vote",
+    "type": { "kind": "enum", "variants": [
+      { "name": "No" }, { "name": "Yes" }, { "name": "Weighted", "fields": ["u64"] }
+    ] }
+  }]
+}

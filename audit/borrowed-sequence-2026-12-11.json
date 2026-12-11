@@ -1,0 +1,378 @@
+{
+  "programSourceSha256": "b65d6bc461f940e77191623341833cce82989200c5398e317173be7971cdfaa3",
+  "idlSha256": "f9b70ad798243c9c7dc9bec14f48157084998a331a0ed5ca8cc472f2d7e644a6",
+  "verifierSha256": "57334eea1a90ea8ba3f7d84c930c1b97d08bef848c3a640ab373c4eb5b0ff5d8",
+  "before": {
+    "elfBytes": 2528,
+    "elfSha256": "89a9558c47cc4cc05de7c2ac5a7410112ed123270bbc389e0eb3afbefd983b6e",
+    "lockSha256": "373fe83be452c855f1a2fbb8a0faa8081cf384c2df218814ed7d6deebf1f58a1",
+    "rows": [
+      {
+        "count": 0,
+        "path": "extent",
+        "cu": 163
+      },
+      {
+        "count": 1,
+        "path": "extent",
+        "cu": 174
+      },
+      {
+        "count": 1,
+        "path": "last",
+        "cu": 193
+      },
+      {
+        "count": 8,
+        "path": "extent",
+        "cu": 173
+      },
+      {
+        "count": 8,
+        "path": "last",
+        "cu": 204
+      },
+      {
+        "count": 8,
+        "path": "wide",
+        "cu": 297
+      },
+      {
+        "count": 8,
+        "path": "unit",
+        "cu": 269
+      },
+      {
+        "count": 8,
+        "path": "mixed",
+        "cu": 273
+      },
+      {
+        "count": 8,
+        "path": "unitSuffix",
+        "cu": 276
+      },
+      {
+        "count": 64,
+        "path": "extent",
+        "cu": 173
+      },
+      {
+        "count": 64,
+        "path": "last",
+        "cu": 204
+      },
+      {
+        "count": 64,
+        "path": "wide",
+        "cu": 1417
+      },
+      {
+        "count": 64,
+        "path": "unit",
+        "cu": 1165
+      },
+      {
+        "count": 64,
+        "path": "mixed",
+        "cu": 1169
+      },
+      {
+        "count": 64,
+        "path": "unitSuffix",
+        "cu": 1172
+      },
+      {
+        "count": 128,
+        "path": "extent",
+        "cu": 173
+      },
+      {
+        "count": 128,
+        "path": "last",
+        "cu": 204
+      },
+      {
+        "count": 128,
+        "path": "wide",
+        "cu": 2697
+      },
+      {
+        "count": 128,
+        "path": "unit",
+        "cu": 2189
+      },
+      {
+        "count": 128,
+        "path": "mixed",
+        "cu": 2193
+      },
+      {
+        "count": 128,
+        "path": "unitSuffix",
+        "cu": 2196
+      }
+    ]
+  },
+  "after": {
+    "elfBytes": 2184,
+    "elfSha256": "1adefebf62fbca0489d909323f0ea9f4d1932a333486059f06401612c77697a8",
+    "lockSha256": "373fe83be452c855f1a2fbb8a0faa8081cf384c2df218814ed7d6deebf1f58a1",
+    "rows": [
+      {
+        "count": 0,
+        "path": "extent",
+        "cu": 160
+      },
+      {
+        "count": 1,
+        "path": "extent",
+        "cu": 160
+      },
+      {
+        "count": 1,
+        "path": "last",
+        "cu": 172
+      },
+      {
+        "count": 8,
+        "path": "extent",
+        "cu": 160
+      },
+      {
+        "count": 8,
+        "path": "last",
+        "cu": 172
+      },
+      {
+        "count": 8,
+        "path": "wide",
+        "cu": 292
+      },
+      {
+        "count": 8,
+        "path": "unit",
+        "cu": 207
+      },
+      {
+        "count": 8,
+        "path": "mixed",
+        "cu": 268
+      },
+      {
+        "count": 8,
+        "path": "unitSuffix",
+        "cu": 223
+      },
+      {
+        "count": 64,
+        "path": "extent",
+        "cu": 160
+      },
+      {
+        "count": 64,
+        "path": "last",
+        "cu": 172
+      },
+      {
+        "count": 64,
+        "path": "wide",
+        "cu": 1356
+      },
+      {
+        "count": 64,
+        "path": "unit",
+        "cu": 599
+      },
+      {
+        "count": 64,
+        "path": "mixed",
+        "cu": 1108
+      },
+      {
+        "count": 64,
+        "path": "unitSuffix",
+        "cu": 615
+      },
+      {
+        "count": 128,
+        "path": "extent",
+        "cu": 160
+      },
+      {
+        "count": 128,
+        "path": "last",
+        "cu": 172
+      },
+      {
+        "count": 128,
+        "path": "wide",
+        "cu": 2572
+      },
+      {
+        "count": 128,
+        "path": "unit",
+        "cu": 1047
+      },
+      {
+        "count": 128,
+        "path": "mixed",
+        "cu": 2068
+      },
+      {
+        "count": 128,
+        "path": "unitSuffix",
+        "cu": 1063
+      }
+    ]
+  },
+  "baselineCommit": "8f30e69d1687ede757b186d1c54cba65e844c9ea",
+  "environment": "Local sBPF v3, platform-tools v1.57, LTO, Mollusk",
+  "regression": {
+    "hello": {
+      "elfBytes": 816,
+      "elfSha256": "067b1ff138e9de772eaf29ecdc15a2d0a80032380230bca917a44de5810e1d26",
+      "verifierArgs": [
+        "--program-id",
+        "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "--case",
+        "hello",
+        "--hello-data",
+        "00",
+        "--expect-log",
+        "Hello, Solana!"
+      ],
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 112,
+          "ok": true
+        }
+      ]
+    },
+    "vault": {
+      "elfBytes": 7240,
+      "elfSha256": "99a05a5a9cb4821b3d291874bd4fadb921d319caea5c7f44f441c34d32e234d1",
+      "verifierArgs": [
+        "--program-id",
+        "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "--case",
+        "vault",
+        "--initialize-takes-bump",
+        "--ix",
+        "initialize=00",
+        "--ix",
+        "deposit=01",
+        "--ix",
+        "withdraw=02",
+        "--ix",
+        "close=03"
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1369,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1245,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 91,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 126,
+          "ok": true
+        }
+      ]
+    },
+    "treasury": {
+      "elfBytes": 21208,
+      "elfSha256": "0842b60b5ea92d345f1afc79f1944274a98c12e6e7156e11966a41148b538a4b",
+      "verifierArgs": [
+        "--program-id",
+        "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "--case",
+        "treasury",
+        "--initialize-takes-bump",
+        "--ix",
+        "init_treasury=00",
+        "--ix",
+        "set_guardian=01",
+        "--ix",
+        "set_paused=02",
+        "--ix",
+        "deposit=03",
+        "--ix",
+        "add_member=04",
+        "--ix",
+        "update_member=05",
+        "--ix",
+        "remove_member=06",
+        "--ix",
+        "create_proposal=07",
+        "--ix",
+        "approve_proposal=08",
+        "--ix",
+        "execute_proposal=09"
+      ],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1401,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 76,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 66,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1227,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 1470,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 132,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 1566,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 186,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 224,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 198,
+          "ok": true
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "address": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+  "metadata": {
+    "name": "survey",
+    "version": "0.1.0",
+    "spec": "0.1.0"
+  },
+  "instructions": [
+    {
+      "name": "choose",
+      "discriminator": [
+        1
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u16"
+        },
+        {
+          "name": "consumeFirst",
+          "type": "bool"
+        },
+        {
+          "name": "votes",
+          "type": {
+            "vec": {
+              "defined": {
+                "name": "Vote"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "types": [
+    {
+      "name": "Vote",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "No"
+          },
+          {
+            "name": "Yes"
+          },
+          {
+            "name": "Weighted",
+            "fields": [
+              "u64"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

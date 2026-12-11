@@ -7,7 +7,7 @@
 use borsh::{BorshDeserialize, BorshSerialize};
 use hopper::prelude::ProgramError;
 
-hopper::declare_program!(survey, "tests/fixtures/anchor_idl_survey.json", decode { * });
+hopper::declare_program!(survey, "tests/fixtures/anchor_idl_survey.json", decode_checked { * });
 
 // The arguments of `chart` as a program written with Anchor declares
 // them. Borsh's own derive reads and writes these.
