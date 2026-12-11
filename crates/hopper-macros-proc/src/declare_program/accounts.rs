@@ -57,6 +57,11 @@
 //! A type whose end the macro cannot find stops the list: a generic type,
 //! a map. The fields before it are generated, and the ones after it are
 //! not. `as_bytes` is always there.
+//!
+//! A complete fixed layout also gets named values in `writes`. Encoding checks
+//! the destination length and field values before the first store. Padding
+//! and spare capacity belong to the destination. Fixed-layout events use
+//! the same encoder and log their discriminator and fields in one segment.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -69,6 +74,7 @@ use syn::{Ident, LitStr};
 use super::anchor::{field_name, spelled};
 use super::camel_to_snake;
 pub(super) mod inputs;
+mod writes;
 
 /// How deep a chain of type definitions is followed before it is taken for
 /// a cycle.
@@ -111,6 +117,7 @@ pub(super) fn generate(
     };
 
     let mut accounts = Vec::new();
+    let mut writers = Vec::new();
     let mut seen = BTreeSet::new();
     for account in idl
         .get("accounts")
@@ -127,7 +134,9 @@ pub(super) fn generate(
                 format!("Anchor IDL: two accounts are named `{name}`"),
             ));
         }
-        if let Some(item) = reader.account_item(name, account, span, has_program_id)? {
+        if let Some(item) =
+            reader.account_item(name, account, span, has_program_id, &mut writers)?
+        {
             accounts.push(item);
         }
     }
@@ -167,9 +176,18 @@ pub(super) fn generate(
         }
     };
 
+    let writes_module = (!writers.is_empty()).then(|| {
+        quote! {
+            /// Named field values for writing accounts with a known fixed layout.
+            pub mod writes { #( #writers )* }
+        }
+    });
+    let events_module = reader.events(idl, span)?;
     Ok(quote! {
         #types_module
         #accounts_module
+        #writes_module
+        #events_module
     })
 }
 
@@ -194,6 +212,8 @@ enum Overlay {
     },
     Bool,
     Key,
+    Float(&'static str),
+    WideInt,
     /// Bytes the macro has no narrower type for.
     Raw,
     /// An enum whose variants carry nothing: the variant's index.
@@ -613,11 +633,11 @@ impl<'a> Reader<'a> {
                 "i64" => int(8, 8, "WireI64", "i64"),
                 "u128" => int(16, ALIGN_128, "WireU128", "u128"),
                 "i128" => int(16, ALIGN_128, "WireI128", "i128"),
-                "f32" => fixed(4, 4, Overlay::Raw),
-                "f64" => fixed(8, 8, Overlay::Raw),
+                "f32" => fixed(4, 4, Overlay::Float("f32")),
+                "f64" => fixed(8, 8, Overlay::Float("f64")),
                 // Not a type the compiler lays out, so only Borsh says
                 // where its bytes are.
-                "u256" | "i256" if context == Context::Borsh => fixed(32, 1, Overlay::Raw),
+                "u256" | "i256" if context == Context::Borsh => fixed(32, 1, Overlay::WideInt),
                 "pubkey" | "publicKey" => fixed(32, 1, Overlay::Key),
                 _ => None,
             };
@@ -800,7 +820,7 @@ impl<'a> Reader<'a> {
             }
             Overlay::Bool => quote!(::hopper::hopper_core::abi::WireBool),
             Overlay::Key => quote!(::hopper::__runtime::Address),
-            Overlay::Raw => {
+            Overlay::Raw | Overlay::Float(_) | Overlay::WideInt => {
                 let size = fixed.size;
                 quote!([u8; #size])
             }
@@ -1126,6 +1146,7 @@ impl<'a> Reader<'a> {
         account: &Value,
         span: &LitStr,
         has_program_id: bool,
+        writers: &mut Vec<TokenStream>,
     ) -> syn::Result<Option<TokenStream>> {
         let refuse = |message: String| syn::Error::new_spanned(span, message);
         // Since Anchor 0.30 the account names a type in `types`. Before
@@ -1263,6 +1284,20 @@ impl<'a> Reader<'a> {
         }
 
         let head_len = tag_len + head.size;
+        let generic = def["generics"]
+            .as_array()
+            .is_some_and(|args| !args.is_empty());
+        if whole && is_struct && !generic && head.slots.len() == fields.len() {
+            if let Some(context) = context {
+                writers.extend(self.fixed_writer(
+                    &type_name,
+                    &head,
+                    context,
+                    &discriminator,
+                    writes::Target::Account,
+                ));
+            }
+        }
         let mut head_fields = Vec::new();
         if tag_len != 0 {
             head_fields.push(quote! { _discriminator: [u8; #tag_len] });
@@ -1566,6 +1601,29 @@ mod tests {
 
     fn refused(accounts: Value, types: Value) -> String {
         generated(accounts, types).unwrap_err().to_string()
+    }
+
+    #[test]
+    fn writers_require_the_entire_layout_and_unambiguous_initialization() {
+        let account = |fields: Value, tag: Value| {
+            json!([{
+                "name": "Example", "discriminator": tag,
+                "type": {"kind": "struct", "fields": fields}
+            }])
+        };
+        for tail in [json!("string"), json!({"defined": "Unknown"})] {
+            let code = generated(account(json!(["u32", tail]), json!([1])), json!([])).unwrap();
+            assert!(!code.contains("mod writes"));
+        }
+        for tag in [json!([]), json!([0]), json!([0, 0])] {
+            let code = generated(account(json!(["u64"]), tag.clone()), json!([])).unwrap();
+            assert!(code.contains("mod writes"));
+            assert!(!code.contains("fn initialize"));
+            assert_eq!(
+                code.contains("fn update"),
+                !tag.as_array().unwrap().is_empty()
+            );
+        }
     }
 
     #[test]

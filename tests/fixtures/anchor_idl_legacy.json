@@ -15,6 +15,9 @@
       ]
     }
   ],
+  "events": [
+    { "name": "DeskRate", "fields": [{ "name": "prices", "type": { "array": ["f64", 2] }, "index": false }] }
+  ],
   "accounts": [
     {
       "name": "Desk",

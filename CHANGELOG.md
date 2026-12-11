@@ -7,6 +7,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## 0.6.0 (unreleased): checked wire contracts
 
+- `declare_program!` generates named writers for supported fixed-layout Anchor
+  accounts and events, including imports that declare no instructions. The
+  Drift faucet now writes its four config fields by name and builds to the
+  same executable. A live Anchor subscriber received a Hopper-emitted Orca
+  trade byte for byte on devnet. [Schemas, snapshots and transaction](audit/whirlpool-wire-2026-12-11/README.md)
 - Reduce the one-account macro hello to 112 CU and 816 bytes while keeping empty data and unknown selectors on the original refusal path.
 - Port all thirteen weighbridge instructions and add `hopper port` to scaffold an Anchor replacement from its IDL and check handler names against its source.
 - The original Anchor clients now cover all thirteen weighbridge

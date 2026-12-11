@@ -728,6 +728,99 @@ fn an_account_is_refused_by_its_discriminator_and_its_length() {
 }
 
 #[test]
+fn a_legacy_event_uses_anchors_name_hash_and_checks_nested_floats() {
+    let mut wire = [0x99; old_desk::events::DeskRate::WIRE_LEN + 1];
+    let prices = [(-0.0f64).to_le_bytes(), f64::INFINITY.to_le_bytes()];
+    old_desk::events::DeskRate { prices: &prices }
+        .encode_into(&mut wire)
+        .unwrap();
+    let mut expected = vec![14, 184, 122, 66, 37, 197, 169, 44];
+    expected.extend(borsh::to_vec(&[-0.0f64, f64::INFINITY]).unwrap());
+    expected.push(0x99);
+    assert_eq!(&wire[..], expected);
+    let invalid = [prices[0], f64::NAN.to_le_bytes()];
+    assert_eq!(
+        old_desk::events::DeskRate { prices: &invalid }.emit(&mut wire),
+        Err(ProgramError::InvalidAccountData)
+    );
+    assert_eq!(&wire[..], expected);
+}
+
+#[test]
+fn named_writes_match_borsh_and_leave_the_destination_intact_on_error() {
+    use hopper::prelude::{WireBool, WireU64};
+    use lanes::accounts::RateSample;
+    use lanes::types::{Limit, QuoteParams};
+
+    let mut quotes = [QuoteParams {
+        side: 1,
+        limit: Limit(WireU64::new(u64::MAX), WireBool::TRUE),
+    }; 2];
+    let price = -0.0_f32;
+    let writer = lanes::writes::RateSample {
+        price,
+        quotes: &quotes,
+    };
+    let mut expected = vec![173];
+    expected.extend(borsh::to_vec(&(price, [(1_u8, u64::MAX, true); 2])).unwrap());
+    let mut data = vec![0x99; expected.len() + 3];
+    data[0] = 0;
+    writer.initialize(&mut data).unwrap();
+    expected.extend([0x99; 3]);
+    assert_eq!(data, expected);
+    assert_eq!(RateSample::from_bytes(&data).unwrap().quotes[1].side, 1);
+    assert_eq!(
+        writer.initialize(&mut data),
+        Err(ProgramError::AccountAlreadyInitialized)
+    );
+    assert_eq!(data, expected);
+    for end in 0..RateSample::FIXED_LEN {
+        assert_eq!(
+            writer.encode_into(&mut data[..end]),
+            Err(ProgramError::AccountDataTooSmall)
+        );
+        assert_eq!(data, expected);
+    }
+    let other = lanes::writes::RateSample {
+        price: f32::INFINITY,
+        quotes: &quotes,
+    };
+    other.update(&mut data).unwrap();
+    expected[1..5].copy_from_slice(&f32::INFINITY.to_le_bytes());
+    assert_eq!(data, expected);
+    assert_eq!(
+        lanes::writes::RateSample {
+            price: f32::NAN,
+            quotes: &quotes
+        }
+        .update(&mut data),
+        Err(ProgramError::InvalidAccountData)
+    );
+    assert_eq!(data, expected);
+    quotes[1].side = 2;
+    let invalid = lanes::writes::RateSample {
+        price: 1.0,
+        quotes: &quotes,
+    };
+    assert_eq!(
+        invalid.encode_into(&mut data),
+        Err(ProgramError::InvalidAccountData)
+    );
+    assert_eq!(data, expected);
+    data[0] = 9;
+    expected[0] = 9;
+    let valid = lanes::writes::RateSample {
+        price,
+        quotes: &[quotes[0]; 2],
+    };
+    assert_eq!(
+        valid.update(&mut data),
+        Err(ProgramError::InvalidAccountData)
+    );
+    assert_eq!(data, expected);
+}
+
+#[test]
 fn a_zero_copy_account_is_laid_out_as_the_program_keeps_it() {
     use lanes::accounts::{Gauge, Stamp, Tally};
 
@@ -780,6 +873,35 @@ fn a_zero_copy_account_is_laid_out_as_the_program_keeps_it() {
         (2000, true)
     );
     assert_eq!(gauge.ticks.get(), 515);
+    let writer = lanes::writes::Gauge {
+        kind: gauge.kind,
+        level: gauge.level.get(),
+        armed: gauge.armed.get(),
+        peak: gauge.peak.get(),
+        marks: &gauge.marks,
+        ticks: gauge.ticks.get(),
+    };
+    let mut copy = [0x77; 73];
+    copy[..8].fill(0);
+    writer.initialize(&mut copy).unwrap();
+    for range in [0..9, 16..25, 32..53, 56..61, 64..66] {
+        assert_eq!(copy[range.clone()], data[range]);
+    }
+    for range in [9..16, 25..32, 53..56, 61..64, 66..73] {
+        assert!(copy[range].iter().all(|byte| *byte == 0x77));
+    }
+    let mut invalid = data.clone();
+    invalid[60] = 2;
+    let before = copy;
+    let invalid = lanes::writes::Gauge {
+        marks: &Gauge::from_bytes(&invalid).unwrap().marks,
+        ..writer
+    };
+    assert_eq!(
+        invalid.update(&mut copy),
+        Err(ProgramError::InvalidAccountData)
+    );
+    assert_eq!(copy, before);
 
     // `Stamp` is packed: one field after the other, as in Borsh.
     assert_eq!(Stamp::FIXED_LEN, 8 + 1 + 8 + 2);

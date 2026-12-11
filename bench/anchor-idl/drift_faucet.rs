@@ -118,14 +118,13 @@ mod faucet {
         }
         .invoke()?;
         let mut data = a.config.as_account().try_borrow_mut()?;
-        let body = data
-            .first_chunk_mut::<105>()
-            .ok_or(ProgramError::AccountDataTooSmall)?;
-        body[..8].copy_from_slice(&FaucetConfig::DISCRIMINATOR);
-        body[8..40].copy_from_slice(a.admin.key().as_ref());
-        body[40..72].copy_from_slice(a.mint.key().as_ref());
-        body[72..104].copy_from_slice(authority.as_ref());
-        body[104] = nonce;
+        original::writes::FaucetConfig {
+            admin: a.admin.key(),
+            mint: a.mint.key(),
+            mint_authority: &authority,
+            mint_authority_nonce: nonce,
+        }
+        .encode_into(&mut data)?;
         Ok(())
     }
 

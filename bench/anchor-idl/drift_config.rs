@@ -19,5 +19,15 @@ fn reads_the_existing_drift_devnet_config_in_place() {
         hopper::address!("7GWXZ5esgVjUek9zDapKN5QAXPFLT2E7MafLb1p7zF6U")
     );
     assert_eq!(faucet.mint_authority_nonce, 255);
+    let mut encoded = [0; FaucetConfig::FIXED_LEN];
+    super::original::writes::FaucetConfig {
+        admin: &faucet.admin,
+        mint: &faucet.mint,
+        mint_authority: &faucet.mint_authority,
+        mint_authority_nonce: faucet.mint_authority_nonce,
+    }
+    .initialize(&mut encoded)
+    .unwrap();
+    assert_eq!(&encoded, bytes);
     assert!(FaucetConfig::from_bytes(&bytes[..bytes.len() - 1]).is_err());
 }

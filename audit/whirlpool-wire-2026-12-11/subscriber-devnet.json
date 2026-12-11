@@ -1,0 +1,29 @@
+{
+  "cluster": "devnet",
+  "commitment": "finalized",
+  "anchor": "0.32.1",
+  "program": "3yXgvRVj74fArAEZsSdjmtZF7g5V64L4Q5ZNQp4aPjPZ",
+  "deployment": "5eubocWdZgoXY6r9JstZuPr3qcuB91NKBn4cR6a7uNKhr6EdpjSPWPqT412PubUN9eXysnNYKGmoCLsrxNrzo23",
+  "elfSha256": "ec06e09958709d3cf00342b1bc533c4b2761f4207acd5d9cc86e8ea3bab5a10f",
+  "elfBytes": 2440,
+  "signature": "5QSHdoZaqZjJeHmfbyBP355Bed1kpvwjBaBpFDr6qq2Jk1GywMhuQnmYUxnVWGz3SECZxWz4EPYA6CxQekhdSdCP",
+  "slot": 531872000,
+  "cu": 447,
+  "eventBytes": 121,
+  "eventSha256": "8a8b9c45e963e0026ecd0b1367134f3ca54a02d26a73cdaafcb038aa7189d24f",
+  "callback": {
+    "slot": 531872000,
+    "fields": {
+      "whirlpool": "7vWRTPPBq3aNaJZsrfterTz1BSjht4YSHBXJwnbuV6SC",
+      "aToB": true,
+      "preSqrtPrice": "1180822891908065647011",
+      "postSqrtPrice": "1179684540370329916552",
+      "inputAmount": "221378",
+      "outputAmount": "897181738",
+      "inputTransferFee": "0",
+      "outputTransferFee": "0",
+      "lpFee": "1927",
+      "protocolFee": "287"
+    }
+  }
+}

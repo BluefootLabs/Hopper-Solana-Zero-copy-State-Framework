@@ -64,8 +64,24 @@ pub(super) fn is_anchor_idl(document: &Value) -> bool {
     let Some(instructions) = document.get("instructions").and_then(Value::as_array) else {
         return false;
     };
-    if instructions.is_empty() || instructions.iter().any(|ix| ix.get("tag").is_some()) {
+    if instructions.iter().any(|ix| ix.get("tag").is_some()) {
         return false;
+    }
+    if instructions.is_empty() {
+        // Subscribers and account indexers can import just the data declarations.
+        // Legacy IDLs carry each account type inline and give events a field list.
+        let declares = |section: &str, field: &str| {
+            document[section].as_array().is_some_and(|rows| {
+                rows.iter()
+                    .any(|row| row["name"].is_string() && row.get(field).is_some())
+            })
+        };
+        return document
+            .pointer("/metadata/spec")
+            .is_some_and(Value::is_string)
+            || (document["version"].is_string()
+                && document["name"].is_string()
+                && (declares("accounts", "type") || declares("events", "fields")));
     }
     document.pointer("/metadata/spec").is_some()
         || instructions.iter().any(|ix| {

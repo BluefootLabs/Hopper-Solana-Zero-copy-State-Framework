@@ -461,3 +461,34 @@ a loader upgrade on Agave 4.4.2 and exercises a separate Hopper deployment
 on public devnet. The reproduction includes the exact SDK version, both
 executables’ hashes, all three account comparisons and both refusal cases.
 [Reproduce the port and compare both programs](../../audit/port-verification-2026-12-11/README.md)
+
+### Write an imported account by name
+
+After the System Program creates the faucet config, its initializer borrows
+the account for writing. The IDL supplies the discriminator, offsets and size.
+
+```rust
+let mut data = a.config.as_account().try_borrow_mut()?;
+original::writes::FaucetConfig {
+    admin: a.admin.key(),
+    mint: a.mint.key(),
+    mint_authority: &authority,
+    mint_authority_nonce: nonce,
+}
+.encode_into(&mut data)?;
+```
+
+Use `initialize` when the destination must have a zero discriminator. Use
+`update` to require the declared discriminator. `encode_into` formats a new
+allocation or an off-chain buffer. Authorize the caller and check the account's
+owner before granting access to existing state. Each operation checks capacity
+and field values before writing. C-layout padding and bytes after the last
+declared field retain their values.
+
+Writers cover complete fixed Borsh and supported C or packed layouts. A
+variable-length or opaque field prevents generation of the whole writer.
+A zero-length discriminator has no `update` method. A discriminator made
+entirely of zero bytes has no `initialize` method, since an initialized
+account could look unused. For fixed events, `events::<Name>::emit` takes
+caller-owned scratch and emits one Anchor-compatible log segment.
+[Historical Whirlpool accounts and an Anchor subscriber](../../audit/whirlpool-wire-2026-12-11/README.md)
