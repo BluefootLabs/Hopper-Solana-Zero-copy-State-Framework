@@ -1,0 +1,429 @@
+{
+  "fixtureCheckout": "e54da905c161e366f4c0a4d164457aff6a6a4320",
+  "platformTools": "v1.57",
+  "arch": "v3",
+  "profile": "fat LTO, opt-level 3, one codegen unit, overflow checks disabled",
+  "reference": "treasury-cu-2026-12-09/flows.json",
+  "rows": [
+    {
+      "case": "hello",
+      "peer": "anchor_v2",
+      "bytes": 2416,
+      "sha256": "5f8922bc8eb57fb19329c0474a23e322c292c6837034d75d18fc7c654565a358",
+      "priorSha256": "5f8922bc8eb57fb19329c0474a23e322c292c6837034d75d18fc7c654565a358",
+      "sameInstructions": true,
+      "results": [
+        {
+          "name": "hello",
+          "compute_units": 158,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "case": "hello",
+      "peer": "pina",
+      "bytes": 912,
+      "sha256": "77cfc81d7865cfb756455b8f059e00fc93687c491095545aebd9beb98a36466d",
+      "priorSha256": "77cfc81d7865cfb756455b8f059e00fc93687c491095545aebd9beb98a36466d",
+      "sameInstructions": true,
+      "results": [
+        {
+          "name": "hello",
+          "compute_units": 130,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "case": "hello",
+      "peer": "pinocchio",
+      "bytes": 2520,
+      "sha256": "996050b6590521b13acb4c7281365a9a8cea0f7578edfa1600cb6270c68e154c",
+      "priorSha256": "996050b6590521b13acb4c7281365a9a8cea0f7578edfa1600cb6270c68e154c",
+      "sameInstructions": true,
+      "results": [
+        {
+          "name": "hello",
+          "compute_units": 111,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "case": "hello",
+      "peer": "quasar",
+      "bytes": 1248,
+      "sha256": "6ff2e7ab1ed470ae97ddedd2b98097efc175aa99394f373b93ca62409961ae4a",
+      "priorSha256": "6ff2e7ab1ed470ae97ddedd2b98097efc175aa99394f373b93ca62409961ae4a",
+      "sameInstructions": true,
+      "results": [
+        {
+          "name": "hello",
+          "compute_units": 119,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "case": "treasury",
+      "peer": "anchor_v2",
+      "bytes": 65704,
+      "sha256": "9b8cdf40cf8d3501218d5d785f6d7d1ee4db2d48256cb91f7de1e2d4de2c595b",
+      "priorSha256": "9b8cdf40cf8d3501218d5d785f6d7d1ee4db2d48256cb91f7de1e2d4de2c595b",
+      "sameInstructions": true,
+      "results": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1935,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 612,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 147,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1912,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 3201,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 1188,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 3004,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 1306,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 1374,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 1224,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "case": "treasury",
+      "peer": "pina",
+      "bytes": 22424,
+      "sha256": "53b878288d015e2685cff2f84efc45626d47335c81b62c0b44382cbc089b30c0",
+      "priorSha256": "53b878288d015e2685cff2f84efc45626d47335c81b62c0b44382cbc089b30c0",
+      "sameInstructions": true,
+      "results": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1419,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 269,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 82,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1273,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 1665,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 526,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 1760,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 595,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 653,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 606,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "case": "treasury",
+      "peer": "pinocchio",
+      "bytes": 21632,
+      "sha256": "ed6b3f9426b9edb66fe6cc3ccdd582e8d63487816200b9a7424d7a20057df692",
+      "priorSha256": "ed6b3f9426b9edb66fe6cc3ccdd582e8d63487816200b9a7424d7a20057df692",
+      "sameInstructions": true,
+      "results": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1437,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 1677,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 87,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1259,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 3090,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 3349,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 3150,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 3378,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 3440,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 3353,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "case": "treasury",
+      "peer": "quasar",
+      "bytes": 33536,
+      "sha256": "1553d3825984ade12936f9f7543d22cfbbcbda6745a7c1cdbf164595f6ee8eb1",
+      "priorSha256": "1553d3825984ade12936f9f7543d22cfbbcbda6745a7c1cdbf164595f6ee8eb1",
+      "sameInstructions": true,
+      "results": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1835,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 263,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 65,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1217,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 2826,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 537,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 2579,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 621,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 683,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 584,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "case": "vault",
+      "peer": "anchor_v2",
+      "bytes": 36744,
+      "sha256": "626eafc49d9169e8610171c348a3bf3ae0f49e56a47c7b258810773ca060c185",
+      "priorSha256": "626eafc49d9169e8610171c348a3bf3ae0f49e56a47c7b258810773ca060c185",
+      "sameInstructions": true,
+      "results": [
+        {
+          "name": "initialize",
+          "compute_units": 2179,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 2342,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 588,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 577,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "case": "vault",
+      "peer": "pina",
+      "bytes": 7736,
+      "sha256": "de8a6e7058abd2dfbc0d134b3497aad29c437449e3b6ebd8af93e10a643726eb",
+      "priorSha256": "de8a6e7058abd2dfbc0d134b3497aad29c437449e3b6ebd8af93e10a643726eb",
+      "sameInstructions": true,
+      "results": [
+        {
+          "name": "initialize",
+          "compute_units": 1399,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1474,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 298,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 324,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "case": "vault",
+      "peer": "pinocchio",
+      "bytes": 8096,
+      "sha256": "6fcd95775a84f995d958a0e054c888dd5d918e028728e26b9619a0c35809c106",
+      "priorSha256": "6fcd95775a84f995d958a0e054c888dd5d918e028728e26b9619a0c35809c106",
+      "sameInstructions": true,
+      "results": [
+        {
+          "name": "initialize",
+          "compute_units": 1393,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 2837,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 1656,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 1675,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "case": "vault",
+      "peer": "quasar",
+      "bytes": 14240,
+      "sha256": "2e52c353359c3c88b99508877579de151699602029ef32766f7a794caa9503b2",
+      "priorSha256": "2e52c353359c3c88b99508877579de151699602029ef32766f7a794caa9503b2",
+      "sameInstructions": true,
+      "results": [
+        {
+          "name": "initialize",
+          "compute_units": 2104,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1443,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 285,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 254,
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "program": "GTAkyxNNduPL2c9u79gZTkjVBa8vVUUF657Z3vXC2cLJ",
+  "deploymentSignature": "3p8d7NwxWSaCf6kyqXj6Hd3MucCEdCVGVyqFMGi9GNTcBDnDzBf6QZ1EV3c1AE3W6gzS58Cah85dT2XQUg1TLJNJ",
+  "elfSha256": "7851daca686962d5e50ae9ba586376db5b3873e9c9337e2baa5d990f3c80f455",
+  "results": [
+    {
+      "name": "valid",
+      "signature": "iJqRmmqLPLbU9txFvxv7kk4M9ZM3ACP94wQwMiZzyXUHqV7z7BRWG2WFLkoiLTDbXUHzBQUZJXkA1htCm47o8Eo",
+      "slot": 531774189,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidInstructionData"
+        ]
+      },
+      "cu": 1090
+    },
+    {
+      "name": "wrongAccount",
+      "signature": "2Cjjx8GbBReaXRxWq5bjWxvNbEQ44wppD1QLWTGVNcqm3K73KZmgHhGkYRAKKL1YbwX5jzmDVr9U9hQXqUFZ5Dvu",
+      "slot": 531774196,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 2006
+          }
+        ]
+      },
+      "cu": 1076
+    },
+    {
+      "name": "changedArgument",
+      "signature": "41fNEgkTxMUua7S9qZFt6ujiLSAD1md1GMCgzuqkvnwbDE7BQZVCLfzC5Si45uyDM2g7gyVBUgthDp2uYesaH3hW",
+      "slot": 531774201,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 2006
+          }
+        ]
+      },
+      "cu": 434
+    }
+  ]
+}
