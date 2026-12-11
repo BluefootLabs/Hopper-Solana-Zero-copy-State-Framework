@@ -30,6 +30,12 @@ check Hopper independently of the peer comparison. The admin pause path also
 cost one extra CU in the local runner, 63 against 62. Raw hello measured
 105 CU and has its own entrypoint contract.
 
+A local inlining trial shrank the treasury executable from 21,208 to
+21,144 bytes. On the same verifier it raised guardian pause from 66 to
+67 CU and deposit from 1,227 to 1,228 CU. Extending inlining to handlers
+with scalar arguments grew the executable to 21,928 bytes and produced
+the same two regressions. We kept the existing code. [All ten measurements](../audit/treasury-cu-2026-12-09/inlining-2026-12-10.json)
+
 ## What we verified on December 10
 
 The comparison runner reproduced all twelve pinned peer binaries and their
