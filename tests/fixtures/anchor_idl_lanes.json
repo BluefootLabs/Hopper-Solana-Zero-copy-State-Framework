@@ -89,6 +89,7 @@
     { "name": "Tally", "discriminator": [57, 140, 6, 211, 98, 33, 180, 14] },
     { "name": "Gauge", "discriminator": [12, 250, 77, 41, 163, 5, 198, 120] },
     { "name": "Stamp", "discriminator": [90, 3, 222, 145, 18, 71, 236, 59] },
+    { "name": "RateSample", "discriminator": [173] },
     { "name": "Queue", "discriminator": [176, 29, 84, 7, 131, 245, 62, 110] },
     { "name": "Marker", "discriminator": [44, 201, 13, 90, 7, 166, 250, 31] }
   ],
@@ -198,6 +199,16 @@
       "type": {
         "kind": "struct",
         "fields": [{ "name": "value", "type": { "generic": "T" } }]
+      }
+    },
+    {
+      "name": "RateSample",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "price", "type": "f32" },
+          { "name": "quotes", "type": { "array": [{ "defined": { "name": "QuoteParams" } }, 2] } }
+        ]
       }
     },
     {

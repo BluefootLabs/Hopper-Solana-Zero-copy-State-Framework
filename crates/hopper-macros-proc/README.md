@@ -1,5 +1,10 @@
 # hopper-derive
 
+In the 0.6 workspace, `declare_program!` generates named writers for supported
+fixed-layout Anchor accounts and events. A port can write the original account
+layout and emit a log that its existing Anchor subscriber understands.
+[Fixed-layout writes and a working port](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/anchor-idl/README.md#write-an-imported-account-by-name)
+
 The 0.6 development workspace supports `declare_program!(issuer, "interfaces/issuer.json", facts { RULE });`. It generates a verifier, named roles and borrowed wire bodies from the vendored interface. [Using an imported contract](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#import-a-verified-result-from-another-program)
 
 [![Crates.io](https://img.shields.io/crates/v/hopper-derive.svg)](https://crates.io/crates/hopper-derive)

@@ -135,16 +135,20 @@ mint completed all three operations. Both refusals preserved state.
 
 ### What would change the readiness assessment
 
-1. Have developers unfamiliar with Hopper port an application from the public
-   guide. Record completion, active time and each place they need help.
-2. Replay a program with historical account versions, an event subscriber and
-   an external program calling it. Check client-visible errors and account
-   state across the upgrade.
+1. Run the [independent developer trial](../bench/anchor-idl/developer-trial.md).
+   Record completion, active time and each place the participant needs help.
+2. Replay a complete upgrade with a historical account, an existing event
+   subscriber and an external program calling it by CPI. We have now reproduced
+   both 653-byte Whirlpool snapshots and a real trade event through Anchor's
+   live subscriber. The devnet probe exercised event delivery. A Whirlpool
+   swap and its asset transfers remain outside that test.
+   [Schemas, snapshots and public receipt](../audit/whirlpool-wire-2026-12-11/README.md)
 3. Beat the three CU rows above with the same account, borrow and write checks.
    Rebuild the pinned peers and replay all the other measured instructions.
    Compare CPI return handling against the current `anchor-next` branch
    alongside its RC4 release. [Source refresh](../research/borrowed-sequences-2026-12-11.md#december-11-source-refresh)
-4. Try generating the write side of imported fixed account layouts. The faucet
-   reads named fields from its IDL, but its initializer still spells out four
-   byte offsets. A general solution should keep those offsets in one place,
-   preserve spare capacity and verify the original bytes on chain.
+
+The faucet now reads and writes its four config fields by name from one IDL.
+The port rebuilt to the same 15,408 bytes as its handwritten initializer. Its
+published SDK replayed all three operations and both refusals against that
+executable on public devnet. [Run with a fresh test mint](../audit/port-verification-2026-12-11/named-writes-devnet.json)

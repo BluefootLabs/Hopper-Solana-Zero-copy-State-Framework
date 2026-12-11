@@ -402,6 +402,13 @@ data on its own stack when the manifest bounds it at 1,024 bytes or fewer,
 and takes a buffer of yours through `invoke_in(&mut scratch)` when it does
 not.
 
+When porting an Anchor program, the imported IDL can supply both sides of
+its fixed account layouts. Read fields through `accounts::<Name>` and write
+them by name with `writes::<Name>`. The Drift faucet uses this for its config.
+Fixed events in `events::<Name>` emit the original discriminator and fields
+in one log segment, so an existing Anchor subscriber can keep listening.
+[Faucet example](bench/anchor-idl/README.md#write-an-imported-account-by-name) · [Live subscriber replay](audit/whirlpool-wire-2026-12-11/README.md)
+
 The file can also be an Anchor IDL. Then the same call reaches a program
 written with Anchor, with the IDL's `address` as the `id`:
 `hopper::declare_program!(gate, "idl/gate.json");` and

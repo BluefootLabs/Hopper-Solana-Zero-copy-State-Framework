@@ -2,6 +2,15 @@
 
 ## December 11 treasury replay
 
+We replayed hello, vault and treasury in all five frameworks after adding
+fixed-layout writers. All twelve pinned peer binaries matched their recorded
+hashes and CU. Hopper's macro hello measured 112 CU, its guardian/admin pause
+66/63 CU and its deposit 1,227 CU. The best peers used 111, 65/62 and 1,217.
+Six alternatives tried different deposit capacity checks, pause normalization
+and authority selection. The best alternative tied the control. The treasury
+remains 21,200 bytes and leads on eight of ten instructions.
+[All seven builds, both signers and fifteen fixture replays](fixed-write-replay-2026-12-11.json)
+
 The control rebuilt to 21,208 bytes. We tried four variations of the pause and deposit conditions. Combining the two deposit checks removed eight bytes and kept the control's CU on all ten instructions. The workspace executable measured 21,200 bytes. Six local treasury tests passed, including both pause authorities, maximum deposits, error ordering and balance rollback. [Expressions, executable hashes and all ten rows](deposit-conditions-2026-12-11.json)
 
 The same executable ran all ten instructions on public devnet. Dumps before and after the run matched the workspace build. All ten CU readings matched the local verifier. The second member approved the proposal, execution transferred 250,000 lamports and removal closed the voting member account. [Finalized transactions and account bytes](devnet-2026-12-11.json)

@@ -330,7 +330,7 @@ impl Reader<'_> {
                     Some(quote!(&'a [u8; #count]))
                 }
                 Overlay::Struct(name) => 'pod: {
-                    let Some(check) = self.invalid_overlay(&fixed, quote!(value)) else {
+                    let Some(check) = self.invalid_overlay(&fixed, quote!(value), None) else {
                         break 'pod None;
                     };
                     let ty = Self::overlay_type(&fixed);
@@ -370,7 +370,11 @@ impl Reader<'_> {
                 // than a byte have no type in place that holds their check.
                 // They are read by value below, and so is a struct that
                 // holds one.
-                Overlay::Enum(_) | Overlay::Raw | Overlay::Array(..) => None,
+                Overlay::Enum(_)
+                | Overlay::Float(_)
+                | Overlay::WideInt
+                | Overlay::Raw
+                | Overlay::Array(..) => None,
             };
             if in_place.is_some() {
                 return in_place;
@@ -691,10 +695,10 @@ impl Reader<'_> {
             Read::Fixed(fixed) => match fixed.overlay {
                 Overlay::U8 | Overlay::I8 | Overlay::Int { .. } | Overlay::Bool => (None, false),
                 Overlay::Enum(count) => (enum_invalid(quote!(value), count), false),
-                _ => (self.invalid_overlay(fixed, quote!(value))?, true),
+                _ => (self.invalid_overlay(fixed, quote!(value), None)?, true),
             },
             Read::List(fixed) => {
-                let check = self.invalid_overlay(fixed, element)?;
+                let check = self.invalid_overlay(fixed, element, None)?;
                 (
                     check.map(|check| quote!(value.iter().any(|element| #check))),
                     true,
@@ -716,23 +720,40 @@ impl Reader<'_> {
 
     /// Outer None means the overlay lacks a strict decoder. Inner None means
     /// that every representable bit pattern is legal and no check is needed.
-    fn invalid_overlay(&self, fixed: &Fixed, value: TokenStream) -> Option<Option<TokenStream>> {
+    pub(super) fn invalid_overlay(
+        &self,
+        fixed: &Fixed,
+        value: TokenStream,
+        write_layout: Option<Context>,
+    ) -> Option<Option<TokenStream>> {
         Some(match &fixed.overlay {
             Overlay::Raw => return None,
+            // Incoming float and wide-integer arguments keep their existing typed decoders.
+            Overlay::Float(_) | Overlay::WideInt if write_layout.is_none() => return None,
+            Overlay::Float(native) if write_layout == Some(Context::Borsh) => {
+                let native = ident(native)?;
+                Some(quote!(#native::from_le_bytes(*(#value)).is_nan()))
+            }
+            Overlay::Float(_) | Overlay::WideInt => None,
             Overlay::Bool => Some(quote!(::hopper::hopper_runtime::bytes_of(#value)[0] > 1)),
             Overlay::Enum(count) => enum_invalid(quote!(*(#value)), *count),
             Overlay::Array(element, _) => self
-                .invalid_overlay(element, quote!(element))?
+                .invalid_overlay(element, quote!(element), write_layout)?
                 .map(|check| quote!((#value).iter().any(|element| #check))),
             Overlay::Struct(name) => {
-                let layout = self.layout(self.def(name)?, Context::Borsh, 0)?;
+                let layout =
+                    self.layout(self.def(name)?, write_layout.unwrap_or(Context::Borsh), 0)?;
                 let mut checks = Vec::new();
                 for (index, slot) in layout.slots.iter().enumerate() {
                     let member = match &slot.name {
                         Some(name) => syn::Member::Named(ident(name)?),
                         None => syn::Member::Unnamed(index.into()),
                     };
-                    checks.extend(self.invalid_overlay(&slot.fixed, quote!(&((#value).#member)))?);
+                    checks.extend(self.invalid_overlay(
+                        &slot.fixed,
+                        quote!(&((#value).#member)),
+                        write_layout,
+                    )?);
                 }
                 (!checks.is_empty()).then(|| quote!((#(#checks)||*)))
             }

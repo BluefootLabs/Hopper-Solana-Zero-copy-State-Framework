@@ -36,6 +36,16 @@ on the account entry in its bundled IDL. It issued no instruction.
 
 ## Reproduce the independent port
 
+The initializer now writes the four config fields by name. An isolated
+rebuild reproduced the original Hopper port's complete 15,408-byte executable
+(SHA-256 `c30ee26fa23a9a5aa15ceaad03e464ed7c673bb75ce7150ff6dc9e29bc424f60`).
+The VM reproduced all five CU readings above. A second public devnet run
+used the same deployed bytes and a fresh mint. Both refusal cases preserved
+the accounts, and the published SDK checked supply, recipient balance and
+mint authority after each successful operation. The original client also ran
+across a fresh in-place upgrade on Agave 4.4.2.
+[Second public run](named-writes-devnet.json) · [Repeated loader upgrade](named-writes-upgrade.json)
+
 Generate Drift’s scaffold as described in the [migration fixture](../../bench/anchor-idl/README.md#replay-a-scaffold-from-an-independent-legacy-idl).
 In a new copy of the scaffold, replace `src/lib.rs` with
 `bench/anchor-idl/drift_faucet.rs`. The legacy token feature preserves the
@@ -105,3 +115,10 @@ tests across 303 suites, with 139 marked ignored.
 We ran the independent faucet comparison explicitly with both executables.
 The legacy-token feature also passed Clippy with warnings treated as errors.
 [Build and test record](workspace.json)
+
+After adding the IDL account and event writers, 3,535 tests passed across
+304 suites, with 139 ignored. All 87 workspace programs rebuilt to their
+previous hashes. We separately ran the compiled Drift comparison, both
+Whirlpool account versions and a live event subscriber. The final faucet
+and subscriber probe reproduced the binaries verified on devnet.
+[Whirlpool fixture and subscriber receipt](../whirlpool-wire-2026-12-11/README.md) · [Pinned benchmark replays](../treasury-cu-2026-12-09/fixed-write-replay-2026-12-11.json)
