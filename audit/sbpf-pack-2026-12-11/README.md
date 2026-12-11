@@ -13,7 +13,7 @@ We tried ordinary LLVM symbol stripping and section stripping on all 28 release 
 
 All 87 workspace programs produced the same packed bytes as LLVM. Twenty-nine carried Hopper release records and retained those records byte for byte. Packing an already compact image was idempotent. The command also preserved existing output files on a repeated invocation.
 
-All 29 bound programs also passed the release verifier against their generated source manifests before and after packing. The 16 additional Pinocchio, Quasar and Anchor development builds matched LLVM and retained their CU and account observations. [Paired release checks](release-checks.json) ? [Development branch sizes and hashes](branch-packing.json)
+All 29 bound programs also passed the release verifier against their generated source manifests before and after packing. The 16 additional Pinocchio, Quasar and Anchor development builds matched LLVM and retained their CU and account observations. [Paired release checks](release-checks.json) · [Development branch sizes and hashes](branch-packing.json)
 
 The workspace test command passed 3,537 tests with 139 ignored. Workspace Clippy passed with warnings denied.
 
