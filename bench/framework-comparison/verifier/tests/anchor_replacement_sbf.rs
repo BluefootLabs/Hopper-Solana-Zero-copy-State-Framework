@@ -480,3 +480,37 @@ fn original_ledger_and_dial_clients_get_the_same_accounts_and_answers() {
     }
     assert!(rows.next().is_none());
 }
+
+#[test]
+#[ignore = "requires the compiled hopper port scaffold from anchor_idl_port_pda.json"]
+fn scaffold_checks_the_canonical_address_before_the_stub() {
+    let program: Pubkey = "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD"
+        .parse()
+        .unwrap();
+    let owner = Pubkey::new_from_array([42; 32]);
+    let number = 513u64;
+    let (vault, _) =
+        Pubkey::find_program_address(&[&[1, 2], &number.to_le_bytes(), owner.as_ref()], &program);
+    let svm = vm("HOPPER_PORT_PDA_SBF", &program);
+    let blank = Account::new(1_000_000, 0, &Pubkey::default());
+    for (address, value, expected) in [
+        (vault, number, InstructionError::InvalidInstructionData),
+        (Pubkey::new_unique(), number, InstructionError::Custom(2006)),
+        (vault, number + 1, InstructionError::Custom(2006)),
+    ] {
+        let mut data = vec![9, 8, 7, 6, 5, 4, 3, 2];
+        data.extend_from_slice(&value.to_le_bytes());
+        let ix = Instruction::new_with_bytes(
+            program,
+            &data,
+            vec![
+                AccountMeta::new_readonly(address, false),
+                AccountMeta::new_readonly(owner, false),
+            ],
+        );
+        let accounts = [(address, blank.clone()), (owner, blank.clone())];
+        let result = svm.process_instruction(&ix, &accounts);
+        assert_eq!(result.raw_result, Err(expected));
+        assert_eq!(result.resulting_accounts, accounts);
+    }
+}

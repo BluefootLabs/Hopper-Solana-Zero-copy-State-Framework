@@ -49,6 +49,17 @@ constraint. Seeds and relations are notes on the field. The optional
 `--crate` checks handler names in the original inline program module.
 Implement the handler bodies and account checks, and verify original
 client requests before upgrading.
+
+If the original program uses canonical bumps throughout, add
+`--pda-bumps canonical`. The generated handlers derive each address before
+running your code and return Anchor error 2006 on a mismatch. This mode
+supports literal bytes, public-key arguments, required account keys, integer arguments in
+little-endian order, strings and bytes. The derivation program can be the
+current program, a constant address or a required account. Generation
+stops and names the recipe if it cannot translate one. Check bump policy
+and seed encoding against the original source. An IDL alone omits the
+program's bump expression.
+
 Use `--local-hopper` for the unreleased version.
 
 ## Install

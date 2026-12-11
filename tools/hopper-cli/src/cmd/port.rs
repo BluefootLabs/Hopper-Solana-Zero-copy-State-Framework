@@ -6,7 +6,7 @@ use std::fmt::Write;
 use std::fs;
 use std::path::Path;
 
-const USAGE: &str = "hopper port --idl <anchor.json> --out <new-directory> [--crate <anchor-directory>] [--local-hopper <directory>]";
+const USAGE: &str = "hopper port --idl <anchor.json> --out <new-directory> [--crate <anchor-directory>] [--local-hopper <directory>] [--pda-bumps canonical]";
 
 /// The return types a handler publishes as return data by declaring them.
 const RETURNED: [&str; 9] = [
@@ -207,6 +207,134 @@ fn account_fields(
     Ok(())
 }
 
+/// Anchor's IDL describes how its client finds a PDA. It omits the
+/// program's bump expression. Generate canonical checks only when the port
+/// author has confirmed that policy for the original program.
+fn pda_checks(ix: &Value) -> Result<String, String> {
+    fn collect<'a>(
+        entries: &'a [Value],
+        path: &str,
+        field: &str,
+        leaves: &mut Vec<(String, String, &'a Value)>,
+    ) -> Result<(), String> {
+        for entry in entries {
+            let key = format!("{field}{}", identifier(entry)?);
+            let path = format!("{path}{}", entry["name"].as_str().unwrap());
+            if let Some(children) = entry["accounts"].as_array() {
+                collect(children, &format!("{path}."), &format!("{key}_"), leaves)?;
+            } else {
+                leaves.push((path, key, entry));
+            }
+        }
+        Ok(())
+    }
+    let mut leaves = Vec::new();
+    collect(
+        ix["accounts"].as_array().ok_or("missing accounts")?,
+        "",
+        "",
+        &mut leaves,
+    )?;
+    let account_key = |seed: &Value| -> Option<String> {
+        // Anchor names the account type when the seed reads account data.
+        if !seed["account"].is_null() {
+            return None;
+        }
+        let path = seed["path"].as_str()?;
+        let (_, key, account) = leaves.iter().find(|(name, _, _)| name == path)?;
+        if account["optional"] == true || account["isOptional"] == true {
+            return None;
+        }
+        Some(format!("_ctx.accounts.{key}.key()"))
+    };
+    let bytes = |seed: &Value| -> Option<Vec<u8>> {
+        seed["value"]
+            .as_array()?
+            .iter()
+            .map(|v| u8::try_from(v.as_u64()?).ok())
+            .collect()
+    };
+    let mut checks = String::new();
+    // Keep the original order so two failed checks report the first account.
+    for (path, field, account) in &leaves {
+        let Some(pda) = account.get("pda").filter(|v| !v.is_null()) else {
+            continue;
+        };
+        let fail = || {
+            format!(
+                "cannot generate the canonical PDA check for {}.{path}: {pda}",
+                ix["name"]
+            )
+        };
+        let seeds = pda["seeds"]
+            .as_array()
+            .filter(|s| s.len() < 16)
+            .ok_or_else(fail)?;
+        let mut operands = Vec::new();
+        for seed in seeds {
+            let operand = match seed["kind"].as_str() {
+                Some("const") => bytes(seed)
+                    .filter(|v| v.len() <= 32)
+                    .map(|v| format!("&{v:?}")),
+                Some("account") => account_key(seed).map(|a| format!("{a}.as_array()")),
+                Some("arg") => {
+                    let arg = ix["args"]
+                        .as_array()
+                        .and_then(|args| args.iter().find(|a| a["name"] == seed["path"]))
+                        .ok_or_else(fail)?;
+                    let name = identifier(arg)?;
+                    match arg["type"].as_str() {
+                        Some(
+                            "u8" | "u16" | "u32" | "u64" | "u128" | "i8" | "i16" | "i32" | "i64"
+                            | "i128",
+                        ) => Some(format!("&_args.{name}.to_le_bytes()")),
+                        Some("string") => Some(format!("_args.{name}.as_bytes()")),
+                        Some("bytes") => Some(format!("_args.{name}")),
+                        Some("pubkey" | "publicKey") => Some(format!("_args.{name}.as_array()")),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            }
+            .ok_or_else(fail)?;
+            operands.push(operand);
+        }
+        let program = match pda.get("program") {
+            None | Some(Value::Null) => "_ctx.program_id()".into(),
+            Some(seed) if seed["kind"] == "account" => account_key(seed).ok_or_else(fail)?,
+            Some(seed) if seed["kind"] == "const" => {
+                let address = bytes(seed).filter(|v| v.len() == 32).ok_or_else(fail)?;
+                format!(
+                    "&::hopper::address!(\"{}\")",
+                    bs58::encode(address).into_string()
+                )
+            }
+            _ => return Err(fail()),
+        };
+        let optional = account["optional"] == true || account["isOptional"] == true;
+        let (indent, target) = if optional {
+            writeln!(
+                checks,
+                "        if let Some(account) = &_ctx.accounts.{field} {{"
+            )
+            .unwrap();
+            ("            ", "account.key()".into())
+        } else {
+            ("        ", format!("_ctx.accounts.{field}.key()"))
+        };
+        writeln!(checks, "{indent}let (expected, _) = ::hopper::hopper_runtime::pda::try_find_program_address(&[{}], {program}).map_err(|_| ProgramError::Custom(2006))?;", operands.join(", ")).unwrap();
+        writeln!(
+            checks,
+            "{indent}if &expected != {target} {{ return Err(ProgramError::Custom(2006)); }}"
+        )
+        .unwrap();
+        if optional {
+            checks.push_str("        }\n");
+        }
+    }
+    Ok(checks)
+}
+
 fn source_handlers(root: &Path) -> Result<BTreeSet<String>, String> {
     let source = root.join("src/lib.rs");
     let body = fs::read_to_string(&source).map_err(|e| format!("{}: {e}", source.display()))?;
@@ -243,13 +371,18 @@ fn generate(args: &[String]) -> Result<usize, String> {
         if pair.len() != 2
             || !matches!(
                 pair[0].as_str(),
-                "--idl" | "--out" | "--crate" | "--local-hopper"
+                "--idl" | "--out" | "--crate" | "--local-hopper" | "--pda-bumps"
             )
             || opts.insert(pair[0].as_str(), Path::new(&pair[1])).is_some()
         {
             return Err(USAGE.into());
         }
     }
+    let canonical = match opts.get("--pda-bumps").map(|p| p.to_str()) {
+        None => false,
+        Some(Some("canonical")) => true,
+        _ => return Err(USAGE.into()),
+    };
     let idl = *opts.get("--idl").ok_or(USAGE)?;
     let out = *opts.get("--out").ok_or(USAGE)?;
     let bytes = fs::read(idl).map_err(|e| format!("{}: {e}", idl.display()))?;
@@ -339,7 +472,12 @@ fn generate(args: &[String]) -> Result<usize, String> {
                 "ProgramResult".to_owned()
             }
         };
-        writeln!(handlers, "    pub fn {name}({parameters}) -> {output} {{\n        Err(ProgramError::InvalidInstructionData)\n    }}").unwrap();
+        let checks = if canonical {
+            pda_checks(ix)?
+        } else {
+            String::new()
+        };
+        writeln!(handlers, "    pub fn {name}({parameters}) -> {output} {{\n{checks}        Err(ProgramError::InvalidInstructionData)\n    }}").unwrap();
     }
     source.push_str(&handlers);
     source.push_str("}\n");
@@ -456,6 +594,24 @@ mod tests {
         assert!(!code.contains("invalid_arguments"));
         assert!(generate(&args).unwrap_err().contains("already exists"));
         assert_eq!(fs::read_to_string(output.join("src/lib.rs")).unwrap(), code);
+    }
+
+    #[test]
+    fn canonical_checks_resolve_forward_keys_and_refuse_partial_recipes() {
+        let mut ix = json!({"name":"route","args":[{"name":"routeId","type":"u64"}],
+            "accounts":[{"name":"vault","optional":true,"pda":{"seeds":[
+                {"kind":"const","value":[0,255]},{"kind":"arg","path":"routeId"},
+                {"kind":"account","path":"group.owner"}],"program":{"kind":"account","path":"group.router"}}},
+                {"name":"group","accounts":[{"name":"owner"},{"name":"router"}]}]});
+        let checks = pda_checks(&ix).unwrap();
+        assert!(checks.contains("if let Some(account) = &_ctx.accounts.vault"));
+        assert!(checks.contains("&[&[0, 255], &_args.route_id.to_le_bytes(), _ctx.accounts.group_owner.key().as_array()], _ctx.accounts.group_router.key()"));
+        assert!(checks.contains("Custom(2006)"));
+        ix["accounts"][0]["pda"]["seeds"][1]["path"] = json!("missing");
+        assert!(pda_checks(&ix).unwrap_err().contains("vault"));
+        ix["accounts"][0]["pda"]["seeds"] = json!([]);
+        ix["accounts"][0]["pda"]["program"] = json!({"kind":"const","value":[1,2]});
+        assert!(pda_checks(&ix).is_err());
     }
 
     #[test]
