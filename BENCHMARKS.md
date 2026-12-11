@@ -6,6 +6,8 @@ rent-exempt lamports for hello, counter, vault and treasury. It includes
 Pina 0.26.0, both measured Anchor releases, Quasar's release branch and
 handwritten Pinocchio. Across releases and development branches, Hopper leads 13 of 17 instructions. Quasar master updates the counter in 330 CU and pauses the treasury as guardian in 64 CU.
 
+An optional sBPF v3 deployment copy saves 288 bytes on each of the 28 peer-grid binaries. The packed Hopper hello and counter each required 741,600 fewer rent-exempt lamports on public devnet. The application counter still occupies 25 bytes. [Packaging comparison and devnet account costs](audit/sbpf-pack-2026-12-11/README.md)
+
 Measure the complete program you intend to deploy: compute units, executable
 size, account space, successful balance changes, refusals, and rollback.
 Numbers below are dated fixtures, not guarantees for other applications.

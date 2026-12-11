@@ -1,0 +1,50 @@
+{
+  "slot": 532057743,
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "accounts": [
+    {
+      "format": "original",
+      "fixture": "hello-framework",
+      "program": "48bkmqoHywd2PWkX6z4Tz9GvMd9o95nX46dwx4eNGcmi",
+      "programData": "D5ze76ETuLfpdoBxCJjZ19Mh9rhiRvXVQenHsobhdn33",
+      "elfSha256": "47f8521edccb12c652bc2622cd5df6a55ae3b3997e70bea1594cd1c451bfb0b8",
+      "elfBytes": 776,
+      "programDataBytes": 821,
+      "balanceLamports": 2443675,
+      "rentExemptMinimum": 2443675
+    },
+    {
+      "format": "original",
+      "fixture": "counter-hashed",
+      "program": "Fy5xDn7GvpQiYNGfgygN271unBTvRzRPAW4ACAFqVbLd",
+      "programData": "C4LVeNeg7xf9rKi15wbFPmCoYofChJs24RdiagjoAEtB",
+      "elfSha256": "67fcb1a5474d30de8b88c6aee30a1b4c1ec40ac992c5046ad9376c38cdc618fb",
+      "elfBytes": 4000,
+      "programDataBytes": 4045,
+      "balanceLamports": 10745475,
+      "rentExemptMinimum": 10745475
+    },
+    {
+      "format": "packed",
+      "fixture": "hello-framework",
+      "program": "HsCT2KJ69hdGeCgMdy1w1kaJDXyUdSg7cwZTfSq6oVA6",
+      "programData": "3euunSbe9EER6pFsMjjuKDD9YcpYHJYtR4ZAnB46wEqX",
+      "elfSha256": "cf37e6a8a5d3b38824343a604487f558d15650922c09316f31af0756c5f0bc20",
+      "elfBytes": 488,
+      "programDataBytes": 533,
+      "balanceLamports": 1702075,
+      "rentExemptMinimum": 1702075
+    },
+    {
+      "format": "packed",
+      "fixture": "counter-hashed",
+      "program": "AzzaxSG6UoZkbB6aBh686sJAzLFUEzrzeJBa7V3TpaM4",
+      "programData": "5SBML66agrMyuCnzc5HAwckMzYXTKfGCmoACtjRoTcru",
+      "elfSha256": "565b42d278ef7debf4bd078d11bdf413b85e5ba7d15c1a655626d3d307f43c79",
+      "elfBytes": 3712,
+      "programDataBytes": 3757,
+      "balanceLamports": 10003875,
+      "rentExemptMinimum": 10003875
+    }
+  ]
+}

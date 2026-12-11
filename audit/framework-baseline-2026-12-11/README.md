@@ -53,6 +53,8 @@ Each cell shows bytes / lamports. Hello creates no persistent account. The membe
 
 Hopper’s default counter, vault, treasury, member and proposal each cost 104,400 more lamports than the smallest peer layout. The default counter updates in 335 CU. The stored-seed form updates in 170 CU at 57 account bytes. The raw counter has a 10-byte layout. These are distinct program contracts.
 
+On public devnet the same 25-byte counter required 393,975 lamports. The 57-byte stored-seed form was quoted at 476,375. The live difference was 82,400 lamports. [Devnet account rent by size](../sbpf-pack-2026-12-11/account-rent.json)
+
 ## Framework revisions
 
 Pina’s default branch was nine commits past v0.26.0. All eight release-tag executables matched their default-branch counterparts byte for byte. Quasar’s fixtures pin its active 0.2.0 release branch at `5d6adbbe`. The shared driver also builds Pinocchio 0.12.0, Anchor 1.2.2 and Anchor 2.0.0-rc.4. [Pina release builds](pina-release.json) · [Pinned upstream fixture sources](https://github.com/pina-rs/pina/tree/7e49c7dde4b2b0d937c02507296e8bee00a1e954/benchmarks/framework-comparison) · [Upstream releases, default heads and recent issues](upstream.json)
@@ -94,6 +96,8 @@ We kept the account-count change. Fourteen of the 87 sBPF v3 programs each lost 
 
 Checking the first 64-bit word and combining differences across the final three words reduced treasury approval by 1 CU, but raised the default counter update from 335 to 342 CU and added 328 bytes to its executable. Comparing two unaligned 128-bit halves raised the counter to 343 CU and the treasury to 21,904 bytes. We discarded both. [Address-equality trials](address-trials.json)
 
+Joining the stored bump, program ID and marker in one hash input raised the default counter update from 335 to 339 CU and added 16 executable bytes. Joining a short prefix with its 32-byte account key instead took 337 CU and added 64 bytes. Both full 28-program replays retained the original account allocations and peer results. We discarded both changes. [PDA input trials](pda-input-trials.json)
+
 ## Safety and adoption
 
 The workspace passed 3,535 tests, with 139 ignored in the standard command. The separate compiled refusal suites passed 14 tests. The Tree Borrows Miri suite passed 70 and all five CI fuzz targets completed. Kani verified the eight runtime and 74 SPL harnesses. The full native Kani suite remains open. Six of 13 trap harnesses exhausted a 6.2 GiB virtual-memory budget, and one also exhausted 12 GiB. The alternate solvers and equivalent proof input encodings did not complete the suite. [Commands, scopes and outcomes](verification.json)
@@ -101,6 +105,8 @@ The workspace passed 3,535 tests, with 139 ignored in the standard command. The 
 An independent Pinocchio program and two live subscriptions survived the Drift upgrade. The three-framework developer trial still needs participants and has no measured completion rate or time to first deployment. [Upgrade receipt](../drift-cpi-upgrade-2026-12-11/README.md) · [Trial protocol](../../bench/anchor-idl/developer-trial.md)
 
 ## Reproduce
+
+The clean combined command reproduced all 28 release fixtures by ELF hash, instruction results and account costs. The additional hello and counter configurations matched their committed rows. [Clean-run record](integration.json)
 
 From Hopper’s checkout, set PINA to an independent checkout of Pina at `7e49c7dde4b2b0d937c02507296e8bee00a1e954` and OUT to a fresh output directory. Set CARGO_TARGET_DIR to an absolute cache path. On Windows use the verifier’s .exe filename.
 

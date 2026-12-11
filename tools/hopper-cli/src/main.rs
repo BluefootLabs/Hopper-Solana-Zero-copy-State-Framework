@@ -183,6 +183,7 @@ fn main() {
         "init" => cmd::lifecycle::cmd_init(&args[2..]),
         "add" => cmd::add::cmd_add(&args[2..]),
         "build" => cmd::lifecycle::cmd_build(&args[2..]),
+        "pack" => cmd::pack::cmd_pack(&args[2..]),
         "test" => cmd::lifecycle::cmd_test(&args[2..]),
         "deploy" => cmd::lifecycle::cmd_deploy(&args[2..]),
         "upgrade" => cmd::lifecycle::cmd_upgrade(&args[2..]),
@@ -2647,6 +2648,7 @@ fn print_usage() {
     println!("    hopper init [path]                 Create a Hopper project (wizard if no path)");
     println!("    hopper add [-i|-s|-e <name>]       Scaffold an instruction, state, or error into the current project");
     println!("    hopper build [--host|--sbf]        Build the current project (default: SBF)");
+    println!("    hopper pack <built.so> <deploy.so> Write a smaller sBPF v3 deployment copy");
     println!("    hopper test                        Run the current project's host-side tests");
     println!("    hopper deploy [--dry-run] [--cluster <c>] [--keypair <p>] [--no-build]  Quote or deploy the current SBF program");
     println!(

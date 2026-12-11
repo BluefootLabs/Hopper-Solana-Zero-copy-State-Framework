@@ -1,0 +1,102 @@
+{
+  "schema": "hopper.framework-fixtures-devnet.v2",
+  "rpc": "https://api.devnet.solana.com",
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "sourceCommit": "370004448e376f58eac7790dc67894c91c1d96c3",
+  "resultsSourceCommit": null,
+  "resultsGenerated": null,
+  "payer": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+  "programs": {
+    "hello-framework": {
+      "id": "HsCT2KJ69hdGeCgMdy1w1kaJDXyUdSg7cwZTfSq6oVA6",
+      "elf": "hello_hopper.so",
+      "bytes": 488,
+      "elfSha256": "cf37e6a8a5d3b38824343a604487f558d15650922c09316f31af0756c5f0bc20",
+      "resultsRow": "Hopper (macro, sBPFv3)",
+      "deploySignature": "7XitnWSpg5QmPfCBs3xzApU9fFsBnQs9oMTn3JvRzH73ijAkdY9zX59TVwwVyB3f4t9h6F9wtrjY5bUmFJUPVuQ"
+    },
+    "counter-hashed": {
+      "id": "AzzaxSG6UoZkbB6aBh686sJAzLFUEzrzeJBa7V3TpaM4",
+      "elf": "counter_hopper.so",
+      "bytes": 3712,
+      "elfSha256": "565b42d278ef7debf4bd078d11bdf413b85e5ba7d15c1a655626d3d307f43c79",
+      "resultsRow": "Hopper (macro, sBPFv3)",
+      "deploySignature": "4XPCBQ7ym6oohoqwKub7LCjZF5Y6w37JCJYEM2DzPDMV2Jo8HZkVpDprs9pLePwEN5Hd42NKUXZeXRw6LemMEy3q",
+      "counter": "EfxJyzyoW8R83u1ybsuFWkWWYRSg2xBJ5uNhq21eMDpG",
+      "bump": 255
+    }
+  },
+  "transactions": [
+    {
+      "name": "hello-framework",
+      "signature": "3oeseuEu4sHxcLGUoJr9PXXkDK3motdPS9XvPR9Tp6YW5ZLXhFzSW68cwkPN6WZHiXruWN6NCKsMKnimd8XMf2dJ",
+      "slot": 532057036,
+      "error": null,
+      "computeUnits": 112,
+      "molluskComputeUnits": 112
+    },
+    {
+      "name": "counter-hashed-create",
+      "signature": "3NMSDbRkZ4Srhb44nPbBP4ZDUmmq5MgQLAxoj6Hqu6iZCtTzC1o8Wtb7iZYKnvuKzZ5ueeB771KqpSfafXGJ7rhm",
+      "slot": 532057045,
+      "error": null,
+      "computeUnits": 1463,
+      "molluskComputeUnits": 1463
+    },
+    {
+      "name": "counter-hashed-increment-1",
+      "signature": "3M5Ab525mHNYbxFfZGa8uqQiUPvxihF1Eptbzd7dkgxNbojz2tYAL4G71r4Jv2oRbJaqKy15jCTffGzVrwrvzgfJ",
+      "slot": 532057058,
+      "error": null,
+      "computeUnits": 335,
+      "molluskComputeUnits": 335
+    },
+    {
+      "name": "counter-hashed-increment-2",
+      "signature": "VYZDhxaGPN6djrsjFR5L2nbShyEHnBwNB7kaZ5oFiqVCmNzfq9DdS3gR8VS75HHEsddva5KzuYJXyTyCjUDZ9FS",
+      "slot": 532057068,
+      "error": null,
+      "computeUnits": 335,
+      "molluskComputeUnits": 335
+    },
+    {
+      "name": "counter-hashed-increment-stranger",
+      "signature": "9W5Vufn4ux8M4BujViYNTTEfqEUbzAAuvLCYdRA3PaFVcU5NRHX6E88nQjN4AXC5oLuMwQ7CSKQ5wPvNeWCjNm2",
+      "slot": 532057084,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidSeeds"
+        ]
+      },
+      "computeUnits": 225
+    },
+    {
+      "name": "counter-hashed-create-again",
+      "signature": "3auW15tySmuDafwahcUkXKbXsnsgRRH19hvH6wo729bvASD4fjYPrvQZnWxyZ2yiCeaiX9sNy8dbdqdjdXkZKdbD",
+      "slot": 532057104,
+      "error": {
+        "InstructionError": [
+          0,
+          "AccountAlreadyInitialized"
+        ]
+      },
+      "computeUnits": 42
+    }
+  ],
+  "checks": [
+    "before the run: every deployed program equals the ELF results.json measured",
+    "hello-framework: logged `Hello, Solana!`",
+    "hello-framework hello: 112 CU, the Mollusk figure",
+    "counter-hashed create: 25 bytes, discriminator 0x01, bump 255, count 0, 393975 lamports",
+    "counter-hashed create: 1463 CU, the Mollusk figure",
+    "counter-hashed increment 1: 25 bytes, discriminator 0x01, bump 255, count 1, 393975 lamports",
+    "counter-hashed increment 1: 335 CU, the Mollusk figure",
+    "counter-hashed increment 2: 25 bytes, discriminator 0x01, bump 255, count 2, 393975 lamports",
+    "counter-hashed increment 2: 335 CU, the Mollusk figure",
+    "counter-hashed-increment-stranger: refused with {\"InstructionError\": [0, \"InvalidSeeds\"]}, account unchanged",
+    "counter-hashed-create-again: refused with {\"InstructionError\": [0, \"AccountAlreadyInitialized\"]}, account unchanged",
+    "after the run: every deployed program equals the ELF results.json measured"
+  ],
+  "computeUnitMismatches": []
+}
