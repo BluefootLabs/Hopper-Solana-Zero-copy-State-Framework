@@ -4,6 +4,8 @@ In the 0.6 workspace, a program with an account-key address argument exports its
 
 Create, build, test, and inspect Hopper programs from the command line.
 
+In the 0.6 workspace, `hopper pack target/deploy/my_program.so my_program.deploy.so` writes a smaller sBPF v3 file for deployment. Give it a new output path and keep the compiler output for symbols and profiling. Run release verification on the exact file you intend to deploy. [Measurements and devnet receipts](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/sbpf-pack-2026-12-11)
+
 The 0.6 workspace's `hopper init --template quasar-port` generates a multisig with a bounded member list. To rename it or add a member, pass the writable multisig, a signing authority and enough additional signing members to meet its threshold. The generated README gives a 2-of-3 example.
 
 Export a consumer's dependency declaration with `hopper compile --emit manifest` and generate its TypeScript SDK with `hopper compile --emit ts`. A wallet can then resolve an entire chain of signed parent indices in its final draft. [Build the release registry and generate its clients](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/release-registry-2026-11-29/README.md#reproduce)

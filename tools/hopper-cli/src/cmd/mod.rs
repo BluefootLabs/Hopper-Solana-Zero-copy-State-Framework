@@ -19,6 +19,7 @@ pub mod manager_accounts;
 pub mod manager_invoke;
 pub mod meta;
 pub mod mobile;
+pub mod pack;
 pub mod port;
 pub mod profile;
 pub mod profile_dwarf;

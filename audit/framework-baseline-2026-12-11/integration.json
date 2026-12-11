@@ -1,0 +1,16 @@
+{
+  "command": "python scripts/bench-framework-comparison.py --require-clean --peer-checkout <Pina checkout> --out <output>",
+  "source": "370004448e376f58eac7790dc67894c91c1d96c3",
+  "sourceTreeClean": true,
+  "toolchain": {
+    "cargo-build-sbf": "cargo-build-sbf 4.4.0 platform-tools v1.57",
+    "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+  },
+  "peerCommit": "7e49c7dde4b2b0d937c02507296e8bee00a1e954",
+  "matchingFixtureBuilds": 28,
+  "matchingHelloCounterRows": {
+    "hello": 5,
+    "counter": 9
+  },
+  "canonicalFlowSha256": "6584d3040a77ae586d3af28ce51a2c9544f717685fea66b3cf3236a53e7a97cb"
+}
