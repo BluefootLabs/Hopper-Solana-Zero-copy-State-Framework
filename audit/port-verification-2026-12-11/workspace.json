@@ -1,0 +1,39 @@
+{
+  "sbfSourceCommit": "39f26b22523cc3cc797124abe2921b8d77eae729",
+  "arch": "v3",
+  "platformTools": "v1.57",
+  "freshCargoTarget": true,
+  "sourceUnchangedDuringBuild": true,
+  "programsBuilt": 87,
+  "comparedTo": "audit/sequence-builds-2026-12-11.json",
+  "byteIdentical": 86,
+  "changed": [
+    {
+      "package": "treasury-hopper",
+      "beforeBytes": 21208,
+      "afterBytes": 21200,
+      "beforeSha256": "f1f9d1de10a8a188fb930543edede71e9884b2ed541ff62a9c9e155779402b89",
+      "afterSha256": "28b9b7d34fd7865b29cc10b41b16c097b95b5a93e5fdda22b615d8e3c76852d7"
+    }
+  ],
+  "workspaceLibraries": {
+    "suites": 116,
+    "passed": 1997,
+    "failed": 0,
+    "ignored": 1
+  },
+  "workspaceAllTargetsAtMatrixCommit": {
+    "suites": 302,
+    "passed": 3530,
+    "failed": 0,
+    "ignored": 138
+  },
+  "workspaceAllTargetsAfterFaucetFixture": {
+    "suites": 303,
+    "passed": 3530,
+    "failed": 0,
+    "ignored": 139
+  },
+  "finalProgramsMatchingFreshMatrix": 87,
+  "faucetPortDeployedElfSha256": "c30ee26fa23a9a5aa15ceaad03e464ed7c673bb75ce7150ff6dc9e29bc424f60"
+}

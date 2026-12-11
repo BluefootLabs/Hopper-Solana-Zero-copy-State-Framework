@@ -454,3 +454,10 @@ cp bench/anchor-idl/drift_config.rs "$port/src/drift_config.rs"
 printf '\n#[cfg(test)] mod drift_config;\n' >> "$port/src/lib.rs"
 cargo test --manifest-path "$port/Cargo.toml" --lib reads_the_existing_drift_devnet_config_in_place
 ```
+
+The [completed faucet port](drift_faucet.rs) uses the same legacy IDL and
+implements the original three operations. Drift’s published SDK runs across
+a loader upgrade on Agave 4.4.2 and exercises a separate Hopper deployment
+on public devnet. The reproduction includes the exact SDK version, both
+executables’ hashes, all three account comparisons and both refusal cases.
+[Reproduce the port and compare both programs](../../audit/port-verification-2026-12-11/README.md)

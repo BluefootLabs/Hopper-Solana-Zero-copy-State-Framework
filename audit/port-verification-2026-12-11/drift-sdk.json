@@ -1,0 +1,112 @@
+{
+  "sdkVersion": "2.163.0-beta.0",
+  "node": "v24.24.0",
+  "program": "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+  "accountSlot": 531836673,
+  "config": "A5TtJFy3PgCSg9MdBHLCHtewa7Sx613heaJ5atjNZCtJ",
+  "configBump": 253,
+  "mintAuthority": "7GWXZ5esgVjUek9zDapKN5QAXPFLT2E7MafLb1p7zF6U",
+  "calls": {
+    "initialize": {
+      "data": "afaf6d1f0d989bed",
+      "keys": [
+        "A5TtJFy3PgCSg9MdBHLCHtewa7Sx613heaJ5atjNZCtJ",
+        "E7iAhFMa9KvwhJtaPpoqJE4wPZb16zj2Az7PM9YdWK15",
+        "8zGuJQqwhZafTah7Uc7Z4tXRnguqkn5KLFAP8oV6PHe2",
+        "SysvarRent111111111111111111111111111111111",
+        "11111111111111111111111111111111",
+        "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+      ],
+      "roles": [
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ]
+    },
+    "mintToUser": {
+      "data": "4bc22c4d0a41e8550102000000000000",
+      "keys": [
+        "A5TtJFy3PgCSg9MdBHLCHtewa7Sx613heaJ5atjNZCtJ",
+        "8zGuJQqwhZafTah7Uc7Z4tXRnguqkn5KLFAP8oV6PHe2",
+        "2HTciirCEfeJeikeHgCTXdfVe1zpoD3ackfU7DrPCL8S",
+        "7GWXZ5esgVjUek9zDapKN5QAXPFLT2E7MafLb1p7zF6U",
+        "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+      ],
+      "roles": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          true
+        ],
+        [
+          false,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ]
+    },
+    "transferMintAuthority": {
+      "data": "57edbb54a8aff14b",
+      "keys": [
+        "A5TtJFy3PgCSg9MdBHLCHtewa7Sx613heaJ5atjNZCtJ",
+        "E7iAhFMa9KvwhJtaPpoqJE4wPZb16zj2Az7PM9YdWK15",
+        "8zGuJQqwhZafTah7Uc7Z4tXRnguqkn5KLFAP8oV6PHe2",
+        "7GWXZ5esgVjUek9zDapKN5QAXPFLT2E7MafLb1p7zF6U",
+        "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+      ],
+      "roles": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          true
+        ],
+        [
+          false,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ]
+    }
+  }
+}
