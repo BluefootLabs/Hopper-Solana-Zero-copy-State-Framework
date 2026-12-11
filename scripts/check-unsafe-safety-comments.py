@@ -14,6 +14,8 @@ import sys
 import tomllib
 
 
+CHARACTER_LITERAL = re.compile(r"'(?:\\(?:x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f_]+\}|.)|[^'\\\n])'")
+RAW_STRING_START = re.compile(r'(?:br|r)(?P<hashes>#{0,255})"')
 UNSAFE_BLOCK = re.compile(r"\bunsafe\s*\{")
 FUNCTION_ITEM = re.compile(
     r"\b(?P<visibility>pub(?:\s*\([^)]*\))?\s+)?"
@@ -179,15 +181,14 @@ def rust_files_for_package(package_root: Path) -> set[Path]:
 
 def mask_non_code(source: str) -> str:
     """Mask comments and string literals while preserving offsets and newlines."""
-    chars = list(source)
     masked = list(source)
     index = 0
     block_depth = 0
     state = "code"
     raw_hashes = 0
-    while index < len(chars):
-        current = chars[index]
-        following = chars[index + 1] if index + 1 < len(chars) else ""
+    while index < len(source):
+        current = source[index]
+        following = source[index + 1] if index + 1 < len(source) else ""
         if state == "line-comment":
             if current == "\n":
                 state = "code"
@@ -214,8 +215,8 @@ def mask_non_code(source: str) -> str:
         if state == "string":
             if current == "\\":
                 masked[index] = " "
-                if index + 1 < len(chars):
-                    if chars[index + 1] != "\n":
+                if index + 1 < len(source):
+                    if source[index + 1] != "\n":
                         masked[index + 1] = " "
                     index += 2
                 else:
@@ -250,10 +251,7 @@ def mask_non_code(source: str) -> str:
             block_depth = 1
             index += 2
         elif current == "'":
-            character = re.match(
-                r"'(?:\\(?:x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f_]+\}|.)|[^'\\\n])'",
-                source[index:],
-            )
+            character = CHARACTER_LITERAL.match(source, index)
             if character:
                 for offset in range(len(character.group(0))):
                     masked[index + offset] = " "
@@ -266,7 +264,7 @@ def mask_non_code(source: str) -> str:
             state = "string"
             index += 1
         else:
-            raw = re.match(r"(?:br|r)(?P<hashes>#{0,255})\"", source[index:])
+            raw = RAW_STRING_START.match(source, index)
             if raw:
                 raw_hashes = len(raw.group("hashes"))
                 for offset in range(len(raw.group(0))):
