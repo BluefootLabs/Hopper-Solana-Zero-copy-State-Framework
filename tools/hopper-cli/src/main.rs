@@ -2643,7 +2643,7 @@ fn print_usage() {
     );
     println!();
     println!("  Lifecycle:");
-    println!("    hopper port --idl <file> --out <dir> [--crate <dir>] [--local-hopper <dir>]");
+    println!("    hopper port --idl <file> --out <dir> [--crate <dir>] [--local-hopper <dir>] [--pda-bumps canonical]");
     println!("    hopper init [path]                 Create a Hopper project (wizard if no path)");
     println!("    hopper add [-i|-s|-e <name>]       Scaffold an instruction, state, or error into the current project");
     println!("    hopper build [--host|--sbf]        Build the current project (default: SBF)");

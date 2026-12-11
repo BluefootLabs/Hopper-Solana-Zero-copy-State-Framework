@@ -1,0 +1,56 @@
+{
+  "address": "BpUv7aGZcYze72nDMhSyPMsxHtjQaNCU1XLJ3pwPgdGD",
+  "metadata": {
+    "name": "probe",
+    "version": "0.1.0",
+    "spec": "0.1.0"
+  },
+  "instructions": [
+    {
+      "name": "probe",
+      "discriminator": [
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2
+      ],
+      "args": [
+        {
+          "name": "number",
+          "type": "u64"
+        }
+      ],
+      "accounts": [
+        {
+          "name": "vault",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  1,
+                  2
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "number"
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner"
+        }
+      ]
+    }
+  ]
+}
