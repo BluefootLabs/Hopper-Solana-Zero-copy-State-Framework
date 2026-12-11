@@ -1,0 +1,175 @@
+{
+  "program": "treasury_hopper",
+  "platformTools": "v1.57",
+  "arch": "v3",
+  "variants": {
+    "control": {
+      "bytes": 21208,
+      "sha256": "0842b60b5ea92d345f1afc79f1944274a98c12e6e7156e11966a41148b538a4b",
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1401,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 76,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 66,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1227,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 1470,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 132,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 1566,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 186,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 224,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 198,
+          "ok": true
+        }
+      ]
+    },
+    "inline-deposit": {
+      "bytes": 21144,
+      "sha256": "041cd177bee2316ce7f8ac01e1f3dd9dcd45186a4dc49672eb097cb535ffd182",
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1402,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 77,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 67,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1228,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 1469,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 131,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 1565,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 187,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 225,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 199,
+          "ok": true
+        }
+      ]
+    },
+    "inline-fixed": {
+      "bytes": 21928,
+      "sha256": "a46722b5d192081e3504b119feb8998d971fe761df580b49f3784ff2f7cab5fe",
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1405,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 80,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 67,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1228,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 1472,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 134,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 1642,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 187,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 241,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 210,
+          "ok": true
+        }
+      ]
+    }
+  }
+}
