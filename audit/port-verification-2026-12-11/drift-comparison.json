@@ -1,0 +1,65 @@
+{
+  "vm": "Mollusk 0.15.1",
+  "token": "mollusk-svm-programs-token 0.15.0",
+  "sdk": "@drift-labs/sdk@2.163.0-beta.0",
+  "referenceProgram": "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+  "referenceDumpSha256": "4119464c0862cf4c00add5b2a7ec0a6291fb0ca9ff7758001dd055e8247f0ee2",
+  "hopperElfSha256": "c30ee26fa23a9a5aa15ceaad03e464ed7c673bb75ce7150ff6dc9e29bc424f60",
+  "calls": [
+    {
+      "instruction": "initialize",
+      "referenceCU": 16348,
+      "hopperCU": 4190,
+      "balance": 0,
+      "supply": 0,
+      "mintAuthority": "7GWXZ5esgVjUek9zDapKN5QAXPFLT2E7MafLb1p7zF6U",
+      "accountDataSha256": {
+        "config": "835b41f92c6b43854cf5d1ac623b302cf431c83cbf3145ea3432ddc96bfb5586",
+        "mint": "e320c0b3ec5eb950259c91e14bb68a8df370ae3ffa0cec65ef3b6e813204e238",
+        "recipient": "8f106dc87a8780097dd973a554de4808391bb5a7997216e0e9468fbabeed8b22"
+      }
+    },
+    {
+      "instruction": "mintToUser",
+      "referenceCU": 6368,
+      "hopperCU": 1741,
+      "balance": 513,
+      "supply": 513,
+      "mintAuthority": "7GWXZ5esgVjUek9zDapKN5QAXPFLT2E7MafLb1p7zF6U",
+      "accountDataSha256": {
+        "config": "835b41f92c6b43854cf5d1ac623b302cf431c83cbf3145ea3432ddc96bfb5586",
+        "mint": "7c828df245b690613264c29ee9c6e33eb5ce64a795b6e6cb8883a3ecd10614cd",
+        "recipient": "21946277d23e07dec7e731653e655e3a9a6784425864fd9fdd5051a01a587e82"
+      }
+    },
+    {
+      "instruction": "transferMintAuthority",
+      "referenceCU": 10353,
+      "hopperCU": 2509,
+      "balance": 513,
+      "supply": 513,
+      "mintAuthority": "E7iAhFMa9KvwhJtaPpoqJE4wPZb16zj2Az7PM9YdWK15",
+      "accountDataSha256": {
+        "config": "835b41f92c6b43854cf5d1ac623b302cf431c83cbf3145ea3432ddc96bfb5586",
+        "mint": "a29ca2d1781e32e3d29c4a25c90ada9a5c992600576127feffc0478d693f3f1f",
+        "recipient": "21946277d23e07dec7e731653e655e3a9a6784425864fd9fdd5051a01a587e82"
+      }
+    }
+  ],
+  "refusals": [
+    {
+      "case": "repeatInitialize",
+      "referenceCU": 9463,
+      "hopperCU": 2615,
+      "error": "Custom(0)",
+      "accountsUnchanged": true
+    },
+    {
+      "case": "differentAdmin",
+      "referenceCU": 10143,
+      "hopperCU": 1312,
+      "error": "Custom(2001)",
+      "accountsUnchanged": true
+    }
+  ]
+}

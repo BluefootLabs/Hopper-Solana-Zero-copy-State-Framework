@@ -1,0 +1,174 @@
+{
+  "date": "2026-12-11",
+  "releaseCheckouts": {
+    "agave-v4.5.0": "v4.5.0",
+    "anchor-v2": "v2.0.0-rc.4"
+  },
+  "anchorV2Development": {
+    "branch": "anchor-next",
+    "head": "f27abd70ad664a4ec2ce555cad939c465cc165c9"
+  },
+  "checkouts": [
+    {
+      "checkout": "agave",
+      "sourceCommit": "905a5995e168526439e84de2a00ee3f3e404b3a1",
+      "defaultBranch": "refs/heads/master",
+      "remoteHead": "d28a8926051df8c764724a2455ec4feb97c678e2",
+      "matchesDefaultHead": false
+    },
+    {
+      "checkout": "agave-v4.5.0",
+      "sourceCommit": "889c59a6add6f8f9ee10aa604d8efd93cd788353",
+      "defaultBranch": "refs/heads/master",
+      "remoteHead": "d28a8926051df8c764724a2455ec4feb97c678e2",
+      "matchesDefaultHead": false
+    },
+    {
+      "checkout": "anchor",
+      "sourceCommit": "bcc23b3d53cddae86db1a5aebe1d4ff758199cfc",
+      "defaultBranch": "refs/heads/master",
+      "remoteHead": "bcc23b3d53cddae86db1a5aebe1d4ff758199cfc",
+      "matchesDefaultHead": true
+    },
+    {
+      "checkout": "anchor-v2",
+      "sourceCommit": "2cdb58ba8fd9139942ffe235ed5c5c01072138b8",
+      "defaultBranch": "refs/heads/master",
+      "remoteHead": "bcc23b3d53cddae86db1a5aebe1d4ff758199cfc",
+      "matchesDefaultHead": false
+    },
+    {
+      "checkout": "codama",
+      "sourceCommit": "52c7875eddf6363ee9218dcee897d033a59906c4",
+      "defaultBranch": "refs/heads/1.x",
+      "remoteHead": "52c7875eddf6363ee9218dcee897d033a59906c4",
+      "matchesDefaultHead": true
+    },
+    {
+      "checkout": "drift",
+      "sourceCommit": "13e8e9b8d614f3b62e3a65a8c372c819e6529aeb",
+      "defaultBranch": "refs/heads/master",
+      "remoteHead": "13e8e9b8d614f3b62e3a65a8c372c819e6529aeb",
+      "matchesDefaultHead": true
+    },
+    {
+      "checkout": "jiminy",
+      "sourceCommit": "fbf8567d457c09f73ea65427f34c4e776ada1cd7",
+      "defaultBranch": "refs/heads/main",
+      "remoteHead": "fbf8567d457c09f73ea65427f34c4e776ada1cd7",
+      "matchesDefaultHead": true
+    },
+    {
+      "checkout": "kit",
+      "sourceCommit": "1f03c3cbaeae0ae1a6cc0f3fc915e290a7eff6c7",
+      "defaultBranch": "refs/heads/main",
+      "remoteHead": "1f03c3cbaeae0ae1a6cc0f3fc915e290a7eff6c7",
+      "matchesDefaultHead": true
+    },
+    {
+      "checkout": "litesvm",
+      "sourceCommit": "a5b96c6d5ddee07e414b4588e5b91ed198e728a6",
+      "defaultBranch": "refs/heads/master",
+      "remoteHead": "bbbe8571e4d5694fb9597b13b8da1c2ec490a27d",
+      "matchesDefaultHead": false
+    },
+    {
+      "checkout": "mollusk",
+      "sourceCommit": "533358fa2564ceb9805ea42cbe4afee2d34d3a89",
+      "defaultBranch": "refs/heads/main",
+      "remoteHead": "533358fa2564ceb9805ea42cbe4afee2d34d3a89",
+      "matchesDefaultHead": true
+    },
+    {
+      "checkout": "pina",
+      "sourceCommit": "c88bc3801df2cdf87c449607855ca885502a4d55",
+      "defaultBranch": "refs/heads/main",
+      "remoteHead": "c88bc3801df2cdf87c449607855ca885502a4d55",
+      "matchesDefaultHead": true
+    },
+    {
+      "checkout": "pinapod",
+      "sourceCommit": "c358ee307021e48ba2f3b6a2c8a53bb9720be4b6",
+      "defaultBranch": "refs/heads/main",
+      "remoteHead": "c358ee307021e48ba2f3b6a2c8a53bb9720be4b6",
+      "matchesDefaultHead": true
+    },
+    {
+      "checkout": "pinocchio",
+      "sourceCommit": "6cc831022b2a491086544c4d4fc8c782327ad35a",
+      "defaultBranch": "refs/heads/main",
+      "remoteHead": "6cc831022b2a491086544c4d4fc8c782327ad35a",
+      "matchesDefaultHead": true
+    },
+    {
+      "checkout": "quasar",
+      "sourceCommit": "b0de7db4cd271654a2dcf78807dd865e98e0b339",
+      "defaultBranch": "refs/heads/master",
+      "remoteHead": "b0de7db4cd271654a2dcf78807dd865e98e0b339",
+      "matchesDefaultHead": true
+    },
+    {
+      "checkout": "quasar-docs",
+      "sourceCommit": "bfb84cfeacb2947353ce4cd9813270d1b260eb19",
+      "defaultBranch": "refs/heads/master",
+      "remoteHead": "bfb84cfeacb2947353ce4cd9813270d1b260eb19",
+      "matchesDefaultHead": true
+    },
+    {
+      "checkout": "quasar-svm",
+      "sourceCommit": "b5a9363de13e0f1e5e4559f4251c77563c3c9986",
+      "defaultBranch": "refs/heads/master",
+      "remoteHead": "b5a9363de13e0f1e5e4559f4251c77563c3c9986",
+      "matchesDefaultHead": true
+    },
+    {
+      "checkout": "simds",
+      "sourceCommit": "1974773ff2279699b534e41934248c40a1413bfa",
+      "defaultBranch": "refs/heads/main",
+      "remoteHead": "1974773ff2279699b534e41934248c40a1413bfa",
+      "matchesDefaultHead": true
+    },
+    {
+      "checkout": "solana-sdk",
+      "sourceCommit": "8f35636d7459dc5f221a03963c21fdbe33138c4e",
+      "defaultBranch": "refs/heads/master",
+      "remoteHead": "8f35636d7459dc5f221a03963c21fdbe33138c4e",
+      "matchesDefaultHead": true
+    },
+    {
+      "checkout": "spl-libraries",
+      "sourceCommit": "82879032311eb8d0876323d84af3b030269d3aae",
+      "defaultBranch": "refs/heads/main",
+      "remoteHead": "82879032311eb8d0876323d84af3b030269d3aae",
+      "matchesDefaultHead": true
+    },
+    {
+      "checkout": "star-frame",
+      "sourceCommit": "d13c1f13a76e7fb106ab62876989899b300e4727",
+      "defaultBranch": "refs/heads/main",
+      "remoteHead": "d13c1f13a76e7fb106ab62876989899b300e4727",
+      "matchesDefaultHead": true
+    },
+    {
+      "checkout": "steel",
+      "sourceCommit": "318c4f53e1215429c75f3330ec29c923f4534527",
+      "defaultBranch": "refs/heads/master",
+      "remoteHead": "318c4f53e1215429c75f3330ec29c923f4534527",
+      "matchesDefaultHead": true
+    },
+    {
+      "checkout": "typhoon",
+      "sourceCommit": "9491aa7ae1b0bc67806769649f190616c6b561ea",
+      "defaultBranch": "refs/heads/main",
+      "remoteHead": "9491aa7ae1b0bc67806769649f190616c6b561ea",
+      "matchesDefaultHead": true
+    },
+    {
+      "checkout": "zeropod",
+      "sourceCommit": "8a607caf7861c932786e3f7d8759a7c066671b25",
+      "defaultBranch": "refs/heads/main",
+      "remoteHead": "8a607caf7861c932786e3f7d8759a7c066671b25",
+      "matchesDefaultHead": true
+    }
+  ]
+}

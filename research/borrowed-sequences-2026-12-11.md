@@ -94,9 +94,33 @@ The runtime can make account bytes available more cheaply. It still takes progra
 
 ## What decides replacement readiness
 
-1. Replay an independent application's original clients, historical accounts, error branches, events and CPI callers across an upgrade. The weighbridge covers 13 instructions and 55 client calls. Drift's legacy faucet scaffold still needs its source-level account checks and a full replay.
+1. Cover more historical accounts, error branches, event subscribers and CPI callers across an upgrade. The weighbridge covers 13 instructions and 55 client calls. Drift's published faucet SDK now runs all three handlers across a local upgrade, with a separate public-devnet run. [Independent port and receipts](../audit/port-verification-2026-12-11/README.md)
 2. Close the three outstanding peer rows with identical signers, wire bytes and validation rules. Rebuild the other fixtures to catch a gain in one instruction that costs more elsewhere.
 3. Have developers unfamiliar with Hopper install it, port a handler, diagnose a failed call and deploy from the public guide. Record time, completion and help requested.
 4. Test indexed account reads and several real account histories before generalizing the sequence result to deployed workloads. More programs benefit only if their actual data and access patterns justify it.
 
 [Current comparison and migration evidence](../docs/REPLACEMENT_READINESS.md)
+
+## December 11 source refresh
+
+We checked the remote heads of the 23 external checkouts. Pinocchio, Pina,
+Quasar, Jiminy and the Anchor default branch still matched the revisions in
+the study. Two specialized checkouts deliberately track releases, Agave
+4.5.0 and Anchor v2 RC4. The v2 benchmark uses RC4. Its active development
+branch is `anchor-next`. [Checkout and remote revisions](../audit/port-verification-2026-12-11/source-revisions.json)
+
+On `anchor-next` at `f27abd70`, a CPI context accepts a vector of remaining
+account handles. The return-data reader allocates a vector for the syscall
+result. The serialized-account implementation also handles unchanged bytes
+after ownership changes. For a current comparison, measure the entire CPI,
+including the caller reading the result and checking which program returned
+it. Use short and full-length returns, and count heap use and binary size
+alongside CU. The existing RC4 treasury numbers do not measure that path.
+[CPI context](https://github.com/otter-sec/anchor/blob/f27abd70ad664a4ec2ce555cad939c465cc165c9/lang-v2/src/context_cpi.rs) · [Return data](https://github.com/otter-sec/anchor/blob/f27abd70ad664a4ec2ce555cad939c465cc165c9/lang-v2/src/program.rs) · [Account writeback](https://github.com/otter-sec/anchor/blob/f27abd70ad664a4ec2ce555cad939c465cc165c9/lang-v2/src/accounts/serialized_account.rs)
+
+The Agave changes since the study touched bank account hashing and consensus.
+The LiteSVM change preserves newer transactions when shrinking its history.
+Neither diff changed the program input layout used by Hopper’s borrowed
+views. The measured programs and cluster versions above remain the basis
+for the CU comparisons.
+[Agave diff](https://github.com/anza-xyz/agave/compare/905a5995e168526439e84de2a00ee3f3e404b3a1...d28a8926051df8c764724a2455ec4feb97c678e2) · [LiteSVM change](https://github.com/LiteSVM/litesvm/commit/bbbe8571e4d5694fb9597b13b8da1c2ec490a27d)

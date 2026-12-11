@@ -1,0 +1,131 @@
+{
+  "cluster": "devnet",
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "programs": {
+    "faucet": {
+      "programId": "DeJprDbRWpg7e4mvXfZT9R7jbEX9MPeheW6GQ9WmMwTP",
+      "signature": "24zj5ZtMUw7XsUnbUHCaFUc2px9zYota2t7FyAaM9Jjp8Pk2YbLDRJXx6RR7byu4oGbCKq9apDHFXhqQvXzjWa82",
+      "elfBytes": 2496,
+      "elfSha256": "241ff7ddef2b5db36bd7ca2735c84ed754458e4dcdd7d5948acfba7ebc875693",
+      "transactions": [
+        {
+          "name": "initialize",
+          "signature": "4Y94B7KP99u1BMKuJt9qyKHhrqxUdxVTNHvia15y273mJFv5qg37eE3cPA6Cm39GRb1UhhTmKhyYbC5Rj8a34tq6",
+          "slot": 531843550,
+          "cu": 120,
+          "error": {
+            "InstructionError": [
+              0,
+              "InvalidInstructionData"
+            ]
+          }
+        },
+        {
+          "name": "mintToUser",
+          "signature": "2kRsVQJ3RFjJSCpWejW3M1urYtuXgNFY7dQNm1G9RvL2JS2DS3oMGSJt7XW7asARFgD6DWLsoPpCy2gWT3VnBkW9",
+          "slot": 531843619,
+          "cu": 103,
+          "error": {
+            "InstructionError": [
+              0,
+              "InvalidInstructionData"
+            ]
+          }
+        },
+        {
+          "name": "transferMintAuthority",
+          "signature": "5Htte9Qgrwk34RfnfhCZRU111ZLCMHdYBY9tp3g4JTRgPazhuZzVPQEHbctbu15p5dxo8FtEZiaMnP6iuvt2ykA6",
+          "slot": 531843622,
+          "cu": 99,
+          "error": {
+            "InstructionError": [
+              0,
+              "InvalidInstructionData"
+            ]
+          }
+        },
+        {
+          "name": "truncatedMint",
+          "signature": "2NVZc76eCAjPXkNPyJ1Y9Mid1siAZmDBBfMPYE1T6UrKXCa7eCtqpJJFbFwk3Z7gur24C4ERirEaRLfTMmc1Bor7",
+          "slot": 531843631,
+          "cu": 95,
+          "error": {
+            "InstructionError": [
+              0,
+              {
+                "Custom": 102
+              }
+            ]
+          }
+        },
+        {
+          "name": "unknownSelector",
+          "signature": "4evCZUzYxbDU2SAJA48vGuxHqMbw2KfuXEbbQ36DZsUW23ku3LQdEafAABXFndzS6SA1x3E6KozUQoMquL4Mkbxz",
+          "slot": 531843640,
+          "cu": 86,
+          "error": {
+            "InstructionError": [
+              0,
+              {
+                "Custom": 101
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "returns": {
+      "programId": "CwCfNwgTtxTFwQeoAB2ZM97TuiWDHHXr8EdVq8aiuXVX",
+      "signature": "4w6Ez9nsZTwdxG6pRASwpHUtPJpBCsYoyVce92tDUdzyK64cKbPMNc4N6bfHAzhhXWM9MAJLNTDwEZBCMby9NRVD",
+      "elfBytes": 1992,
+      "elfSha256": "0c1ebee047f2a260635c8160b0b917ca162ed9865c7730adc06496e95efdfe47",
+      "transactions": [
+        {
+          "name": "u8",
+          "signature": "5uNC5pBnYQECrgM8h1MAuNDvWQvaTPn2ZevrdHamePW3pyaLwrj6pwrsjCnoyLPmJyqWY87MebbmTqKD4QDsKvXH",
+          "slot": 531843651,
+          "cu": 130,
+          "error": null,
+          "returnBytes": 1,
+          "returnSha256": "50868f20258bbc9cce0da2719e8654c108733dd2f663b8737c574ec0ead93eb3"
+        },
+        {
+          "name": "i8",
+          "signature": "2mG9A434QKLLV2mVdQLazWN3HgGm3gf5R8kz5dzEnArxDoeDvBFSUpngCV8osqLrLc7E8Lage27uAt2RAQxN7Q51",
+          "slot": 531843660,
+          "cu": 131,
+          "error": null,
+          "returnBytes": 1,
+          "returnSha256": "50868f20258bbc9cce0da2719e8654c108733dd2f663b8737c574ec0ead93eb3"
+        },
+        {
+          "name": "pubkey",
+          "signature": "J9CXNdLqni5aok2eJUTaykgXgmda4PpVb34wLmHouqrhs8RdVmaRpUCPEfagVdEsCNUdHSDBVmjJQW9nzDPEnPN",
+          "slot": 531843667,
+          "cu": 134,
+          "error": null,
+          "returnBytes": 32,
+          "returnSha256": "f0e38b830ebd8a506615ecd154330ec07ff6bf5030447b44e297db1d4b7514ac"
+        },
+        {
+          "name": "i8Array",
+          "signature": "5kXUaiy1JWQWDPGFvrMJA8JJ7NEivEw7Lh8rpcMFVDbDEN5U8EJujgrPzYG4zz7vVgC8TQVqEv7g2sGtkvghbQpo",
+          "slot": 531843675,
+          "cu": 131,
+          "error": null,
+          "returnBytes": 3,
+          "returnSha256": "36ef98b33b9466c6d1e56326f9df94a7e723676d2ad03e8ff2b632e58234f9ca"
+        },
+        {
+          "name": "u8Array1024",
+          "signature": "2ipXKdNHPuUpNGbTLq3NZms1eabeax71xq85twGAZ1BZjgDXhZBYMrLVxryvMBkPJjLwVN3JRGB2UNkgNR1pgYEj",
+          "slot": 531843682,
+          "cu": 155,
+          "error": null,
+          "returnBytes": 1024,
+          "returnSha256": "671d5459c6094abbf58b419bd79f3cb8598a1da697aa025ff82a98b4da8deb8b"
+        }
+      ]
+    }
+  }
+}

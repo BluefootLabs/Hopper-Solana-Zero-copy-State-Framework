@@ -1,0 +1,123 @@
+{
+  "cluster": "devnet",
+  "commitment": "finalized",
+  "sdkVersion": "2.163.0-beta.0",
+  "program": "DmT4osbC7W3SD5xxDVcBTKzqgSijqsz6hBVutskigc7q",
+  "deployment": "2yNTxLGLadmrPTh7SC7k5dA1xvZtjUtDVjKHXcVr6cexY1p4KBdqRUWNeKGXEJHZiFnHEBkLn7UVyToQhpDTs7eR",
+  "elfSha256": "c30ee26fa23a9a5aa15ceaad03e464ed7c673bb75ce7150ff6dc9e29bc424f60",
+  "elfBytes": 15408,
+  "admin": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+  "mint": "YYXA36xcBSZRuuCtHmv71cjFbUdtpq8V4bZqtZn8VtG",
+  "recipient": "g2GWr9DggkPVbcnQjcAARAvLfohS7nNYyJc8NwnPxNK",
+  "config": "5Z787Dr7YWGwz3URddWa3uPgVDrgzaTA5xab2aCmYawx",
+  "transactions": [
+    {
+      "label": "setup",
+      "signature": "3zMkc4GS2aLQ4t6mrT4GLUNdyxYDQujV8BPj4DRFPjimmMERtUG5GDkw3RYFt6i9KRbdDmEh6qqfwSTqskDUdsBm",
+      "slot": 531849536,
+      "cu": 885,
+      "error": null
+    },
+    {
+      "label": "initialize",
+      "signature": "4cYdbzEphisVGBDMwTXSRfsojZZQVW8TMLx9jyvcALEy3fXtSvmNszFkUZpGRNYobgFNHbNx52NLQsyFqABcBDAL",
+      "slot": 531849543,
+      "cu": 4190,
+      "error": null
+    },
+    {
+      "label": "duplicate",
+      "signature": "3BLymE8LL99jubUcoSr53QVSiZtgTFqZyyFEuQpc7VkzPArD6fXu6FQNeidE2MZBqRLtMWbTjDZi5eEt4LRYWKHd",
+      "slot": 531849552,
+      "cu": 2304,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 0
+          }
+        ]
+      }
+    },
+    {
+      "label": "otherAdmin",
+      "signature": "4L1r4utd8qqEpetBZxoeDgtqj3KoUnUjBHBfS9xGRjuNtfuiTfK26D4QKgSCGwrR2KR7DVNuSGwFHUfLadiwRaUB",
+      "slot": 531849560,
+      "cu": 1001,
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 2001
+          }
+        ]
+      }
+    },
+    {
+      "label": "mintToUser",
+      "signature": "3PLjjxtZkP1yZwq8ftJVgktsa7GKdrVJgTLhMbt1qsBC7UNUhRRCKhw6rS99abeMcq5tyagR8BgimRdHmfoq5A4u",
+      "slot": 531849568,
+      "cu": 1741,
+      "error": null
+    },
+    {
+      "label": "transferMintAuthority",
+      "signature": "2bKteHjz3bjMj7dPBAyoY9nw7CyQR9dPDpFqwa9UTjCiKw9kgs9naZW5jKR5LDvXELk35b8omWrN6yKXyubgWJLc",
+      "slot": 531849575,
+      "cu": 2198,
+      "error": null
+    }
+  ],
+  "snapshots": [
+    {
+      "step": "initialize",
+      "slot": 531849547,
+      "configSha256": "ec8241b50b1b9f1ba8bfeb5dc3e0d3b26b26f8bf4fd7835e9caa08da26496ade",
+      "mintSha256": "75dce04ac7c8369b0481b3bbb0e6e63bb593b24e3245ea5c9b77cac33abc43c5",
+      "recipientSha256": "10dcef708e72eb41248392f1cd6a8bb6e23f48238ffc395111291a2eac2dea4e",
+      "supply": "0",
+      "balance": "0",
+      "mintAuthority": "27csqPtaZ5vzoHDPcj3n3Pj2Y4pTRm7CMopK2RikBSCN"
+    },
+    {
+      "step": "duplicate",
+      "slot": 531849555,
+      "configSha256": "ec8241b50b1b9f1ba8bfeb5dc3e0d3b26b26f8bf4fd7835e9caa08da26496ade",
+      "mintSha256": "75dce04ac7c8369b0481b3bbb0e6e63bb593b24e3245ea5c9b77cac33abc43c5",
+      "recipientSha256": "10dcef708e72eb41248392f1cd6a8bb6e23f48238ffc395111291a2eac2dea4e",
+      "supply": "0",
+      "balance": "0",
+      "mintAuthority": "27csqPtaZ5vzoHDPcj3n3Pj2Y4pTRm7CMopK2RikBSCN"
+    },
+    {
+      "step": "otherAdmin",
+      "slot": 531849563,
+      "configSha256": "ec8241b50b1b9f1ba8bfeb5dc3e0d3b26b26f8bf4fd7835e9caa08da26496ade",
+      "mintSha256": "75dce04ac7c8369b0481b3bbb0e6e63bb593b24e3245ea5c9b77cac33abc43c5",
+      "recipientSha256": "10dcef708e72eb41248392f1cd6a8bb6e23f48238ffc395111291a2eac2dea4e",
+      "supply": "0",
+      "balance": "0",
+      "mintAuthority": "27csqPtaZ5vzoHDPcj3n3Pj2Y4pTRm7CMopK2RikBSCN"
+    },
+    {
+      "step": "mintToUser",
+      "slot": 531849571,
+      "configSha256": "ec8241b50b1b9f1ba8bfeb5dc3e0d3b26b26f8bf4fd7835e9caa08da26496ade",
+      "mintSha256": "dcf6ecf304f045f01a85c901106fbfd8bf7b00a986e9261760ecba856857dc71",
+      "recipientSha256": "fe8fb1464e60bbd41c53ef133e14a377be8b6911613bf77a3eb22e54800e1d4a",
+      "supply": "513",
+      "balance": "513",
+      "mintAuthority": "27csqPtaZ5vzoHDPcj3n3Pj2Y4pTRm7CMopK2RikBSCN"
+    },
+    {
+      "step": "transferMintAuthority",
+      "slot": 531849591,
+      "configSha256": "ec8241b50b1b9f1ba8bfeb5dc3e0d3b26b26f8bf4fd7835e9caa08da26496ade",
+      "mintSha256": "1e5e3e1ecb9e9e1fe6b3da20ccdbe825b1b4731255c3730a2cf77b3766275047",
+      "recipientSha256": "fe8fb1464e60bbd41c53ef133e14a377be8b6911613bf77a3eb22e54800e1d4a",
+      "supply": "513",
+      "balance": "513",
+      "mintAuthority": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn"
+    }
+  ]
+}

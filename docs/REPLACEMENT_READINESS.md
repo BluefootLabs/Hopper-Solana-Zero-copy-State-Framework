@@ -1,14 +1,17 @@
 # Can I replace my existing program with Hopper?
 
-The weighbridge fixture implements all 13 instructions in its Anchor 1.2.0
-IDL. It gives us a concrete migration target with two zero-copy layouts and
-a variable-length Borsh ledger. The same claim for an arbitrary Anchor,
-Quasar, Pina or Pinocchio application would require evidence from that
-application and its clients.
+Two clients have now run across a loader upgrade. The weighbridge covers all
+13 instructions in its Anchor 1.2.0 IDL, including a variable-length Borsh
+ledger. Drift’s independently maintained token faucet covers all three legacy
+instructions, PDA signing and SPL Token CPIs with its published TypeScript
+SDK. We can name the operations and versions that work. A percentage for
+every Anchor, Quasar, Pina or Pinocchio application would need a defined
+population and a much broader migration study.
+[Drift client and upgrade](../audit/port-verification-2026-12-11/README.md)
 
 | Question | What we can demonstrate | What still needs testing |
 | --- | --- | --- |
-| Will existing instructions work? | `require_all_instructions` checks selector coverage. Anchor's original Rust and TypeScript clients encode the same 55 calls across all thirteen handlers, byte for byte, and both compiled programs answer each one alike. | Repeat on an independently maintained program with multiple signers, CPI callers, events and a deployed client. |
+| Will existing instructions work? | The two weighbridge clients agree on 55 calls across all 13 handlers. Drift’s published SDK drives all three faucet operations. Both executables return the same errors for duplicate initialization and a different admin. | Exercise nested CPI callers, event subscribers and multiple historical account versions in a deployed application. |
 | Can I keep my accounts? | Both compiled programs write Ledger and Dial accounts, read each other's output and agree on the complete account bytes, including spare capacity. On public devnet the original client exercised all thirteen instructions before and after the loader upgrade. Five reads of the original accounts returned the same eight bytes. [Devnet receipts](../audit/weighbridge-devnet-2026-12-10/README.md) | Exercise several historical account versions from the same application and compare failures as well as successful reads. |
 | How much work is a port? | `hopper port` scaffolds the crate, imports the IDL and account roles, preserves custom error numbers, and can cross-check handler names against the Anchor source. Every stub takes its original arguments already decoded, strings, enums with payloads and nested vectors included, so a port writes no parser. The weighbridge's own parsers were replaced by the generated ones and every row got cheaper. [Numbers](../bench/anchor-idl/README.md#generated-views-against-parsers-written-by-hand) | Measure how long independent developers take to implement, debug and deploy a working port. An IDL cannot supply the original business logic. |
 | Will it cost less? | Compare each instruction, signer path and program size in the pinned fixtures. Raw hello and macro hello have separate entries. | Close every trailing row with the same checks and run the rest of the fixtures against the new build. |
@@ -101,16 +104,17 @@ includes the peer implementations, Solana feature activations, all 21 measured
 inputs and the independent migration and developer trials still needed.
 [Source study and measurements](../research/borrowed-sequences-2026-12-11.md)
 
-### What the Drift port still needs
+### From a Drift scaffold to a working port
 
 The token faucet exposes three instructions. Its authority-transfer handler
 derives the faucet config from the mint and checks that its stored admin
 signed. The legacy IDL omits both rules. With the original crate supplied,
 `hopper port` now shows the field type and source attributes beside the
 generated field. A developer can see exactly which rules to implement.
-The scaffold still refuses the operation. A complete port must initialize
-the original config layout, mint through the token program and transfer mint
-authority under the original signer seeds.
+The generated scaffold refuses the operation until the developer implements
+those rules. The completed fixture initializes the original config layout,
+mints through the token program and transfers mint authority with the
+original signer seeds.
 [Drift program](https://github.com/drift-labs/protocol-v2/blob/13e8e9b8d614f3b62e3a65a8c372c819e6529aeb/programs/token_faucet/src/lib.rs)
 
 Hopper and Anchor 0.29.0 decoded the same admin, mint, mint authority and
@@ -120,11 +124,27 @@ scaffold ran all three calls built with Drift's pinned Anchor client in the
 local VM. Each reached an unfinished handler. A truncated mint amount returned
 102 and an unknown selector returned 101. [Public bytes, client inputs and reproduction steps](../bench/anchor-idl/README.md#replay-a-scaffold-from-an-independent-legacy-idl)
 
-For this application, the next acceptance test is to run the original
-TypeScript client through those three operations on both executables.
-Compare mint authority, token balances, config bytes and the result of a
-second initialization or an unauthorized transfer. Count developer time
-separately from instruction cost. The weighbridge and the faucet exercise
-different account and client contracts. Neither alone establishes a
-replacement percentage for all programs.
-[Drift client](https://github.com/drift-labs/protocol-v2/blob/13e8e9b8d614f3b62e3a65a8c372c819e6529aeb/sdk/src/tokenFaucet.ts)
+The completed port used 4,190 CU for initialization, 1,741 CU to mint
+and 2,509 CU to transfer authority in the paired VM run. The downloaded
+Drift executable used 16,348, 6,368 and 10,353 CU on the same inputs.
+On a local validator, the original SDK minted 513 units before the upgrade
+and seven afterward. All three account data hashes, owners and lamport
+balances matched across the upgrade. On public devnet a separate fresh
+mint completed all three operations. Both refusals preserved state.
+[Measurements, fixture source and receipts](../audit/port-verification-2026-12-11/README.md)
+
+### What would change the readiness assessment
+
+1. Have developers unfamiliar with Hopper port an application from the public
+   guide. Record completion, active time and each place they need help.
+2. Replay a program with historical account versions, an event subscriber and
+   an external program calling it. Check client-visible errors and account
+   state across the upgrade.
+3. Beat the three CU rows above with the same account, borrow and write checks.
+   Rebuild the pinned peers and replay all the other measured instructions.
+   Compare CPI return handling against the current `anchor-next` branch
+   alongside its RC4 release. [Source refresh](../research/borrowed-sequences-2026-12-11.md#december-11-source-refresh)
+4. Try generating the write side of imported fixed account layouts. The faucet
+   reads named fields from its IDL, but its initializer still spells out four
+   byte offsets. A general solution should keep those offsets in one place,
+   preserve spare capacity and verify the original bytes on chain.

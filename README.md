@@ -420,15 +420,19 @@ An instruction can also translate argument-decoding and account-binding errors
 that its original clients handle. In the weighbridge port, Anchor's TypeScript
 client reads the same scale after the upgrade and still reports
 `ConstraintZero` (2013) on a second initialization. Its original Rust and
-TypeScript clients produce identical bytes for 39 calls across seven instructions.
-The current replacement implements all thirteen selectors. Its six ledger
-and dial handlers run against accounts written by both compiled programs.
+TypeScript clients produce identical bytes for 55 calls across all thirteen
+instructions. Its six ledger and dial handlers run against accounts written
+by both compiled programs. The port borrows strings, vectors of integers and
+vectors of structs directly from the instruction bytes.
+[Weighbridge migration and measurements](bench/anchor-idl/README.md#replaying-an-existing-anchor-client)
+
 See the [replacement readiness roadmap](docs/REPLACEMENT_READINESS.md) for the migration command, public receipts and open comparisons.
 
-The December 9 port imported checked incoming arguments for four handlers from the same IDL
-the clients use. It borrows strings, vectors of integers and vectors of structs
-directly from those instructions.
-[Weighbridge migration and measurements](bench/anchor-idl/README.md#replaying-an-existing-anchor-client)
+Drift’s published token-faucet SDK also ran across an in-place upgrade.
+Its original program minted 513 units on a local validator. With the same
+config, mint and recipient accounts, the same client minted seven more under
+Hopper and transferred authority back. A second run exercised all three
+Hopper handlers on public devnet. [Source, costs and transactions](audit/port-verification-2026-12-11/README.md)
 
 The IDL's accounts come with it.
 `ExternalAccount<'info, bridge::accounts::Ledger>` in a context checks the

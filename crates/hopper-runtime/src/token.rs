@@ -240,7 +240,8 @@ impl<'a> TokenSink<'a> for Invoke<'_, '_, '_, '_> {
 /// owns the builder's first account. With no PDA `signers`, the same direct
 /// signer checks as `invoke()` / `invoke_multisig()` run first.
 macro_rules! token_program_methods {
-    ($name:ident, owner = $owner:ident $(, authority = $auth:ident)?) => {
+    ($(#[$attribute:meta])* $name:ident, owner = $owner:ident $(, authority = $auth:ident)?) => {
+        $(#[$attribute])*
         impl $name<'_> {
             /// Send this instruction to an explicit token program.
             ///
@@ -973,9 +974,13 @@ impl<'a, 'x: 'a> TokenInstruction<'a> for Transfer<'x> {
     }
 }
 
-#[allow(deprecated)]
 #[cfg(feature = "legacy-token-instructions")]
-token_program_methods!(Transfer, owner = from, authority = authority);
+token_program_methods!(
+    #[allow(deprecated)]
+    Transfer,
+    owner = from,
+    authority = authority
+);
 
 // ---------------------------------------------------------------------
 
@@ -1035,9 +1040,13 @@ impl<'a, 'x: 'a> TokenInstruction<'a> for MintTo<'x> {
     }
 }
 
-#[allow(deprecated)]
 #[cfg(feature = "legacy-token-instructions")]
-token_program_methods!(MintTo, owner = mint, authority = mint_authority);
+token_program_methods!(
+    #[allow(deprecated)]
+    MintTo,
+    owner = mint,
+    authority = mint_authority
+);
 
 // ---------------------------------------------------------------------
 
@@ -1097,9 +1106,13 @@ impl<'a, 'x: 'a> TokenInstruction<'a> for Burn<'x> {
     }
 }
 
-#[allow(deprecated)]
 #[cfg(feature = "legacy-token-instructions")]
-token_program_methods!(Burn, owner = account, authority = authority);
+token_program_methods!(
+    #[allow(deprecated)]
+    Burn,
+    owner = account,
+    authority = authority
+);
 
 // ---------------------------------------------------------------------
 
@@ -1221,9 +1234,13 @@ impl<'a, 'x: 'a> TokenInstruction<'a> for Approve<'x> {
     }
 }
 
-#[allow(deprecated)]
 #[cfg(feature = "legacy-token-instructions")]
-token_program_methods!(Approve, owner = source, authority = authority);
+token_program_methods!(
+    #[allow(deprecated)]
+    Approve,
+    owner = source,
+    authority = authority
+);
 
 // ---------------------------------------------------------------------
 
