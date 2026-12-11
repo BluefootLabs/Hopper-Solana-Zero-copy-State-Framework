@@ -26,11 +26,12 @@ Start with the [working migration and reproduction commands](../bench/anchor-idl
 The [treasury audit](../audit/treasury-cu-2026-12-09/README.md) includes the
 ELF sizes, signers and peer verifier inputs. Hopper 0.6.0 remains unreleased.
 
-## The three remaining measurements
+## The four remaining instruction gaps
 
 | Instruction | Hopper | Best pinned peer | Difference |
 | --- | ---: | ---: | ---: |
-| Treasury pause as guardian | 66 CU | Quasar 65 | 1 CU |
+| Default counter increment | 335 CU | Quasar master 330 | 5 CU |
+| Treasury pause as guardian | 66 CU | Quasar master 64 | 2 CU |
 | Treasury deposit | 1,227 CU | Quasar 1,217 | 10 CU |
 | Macro hello | 112 CU | Pinocchio 111 | 1 CU |
 
@@ -41,7 +42,7 @@ cost one extra CU in the local runner, 63 against 62. Raw hello measured
 
 The [December 11 scorecard](../audit/framework-baseline-2026-12-11/README.md)
 adds stable Anchor and Pina 0.26.0 to every default row. Hopper leads 14 of
-17 instructions. Each of its five default account layouts needs 104,400
+17 instructions against the releases and 13 of 17 when the development branches enter the comparison. Each of its five default account layouts needs 104,400
 more rent-exempt lamports than the smallest peer layout. Pina's optional
 SIMD-0312 counter is 104 bytes smaller than Hopper's default executable.
 
@@ -103,7 +104,7 @@ needed help. Those are still open tests of compatibility and developer experienc
 
 The 21,200-byte treasury completed all ten instructions on public devnet
 at the same CU as the local verifier. It is 432 bytes smaller than
-handwritten Pinocchio in the pinned comparison. The three trailing CU
+handwritten Pinocchio in the pinned comparison. The four trailing CU
 rows above are still open. [Devnet receipts](../audit/treasury-cu-2026-12-09/devnet-2026-12-11.json)
 
 Ports generated with typed arguments now fail compilation if a new IDL argument cannot be decoded.
@@ -154,7 +155,7 @@ mint completed all three operations. Both refusals preserved state.
    live subscriber. The devnet probe exercised event delivery. A Whirlpool
    swap and its asset transfers remain outside that test.
    [Schemas, snapshots and public receipt](../audit/whirlpool-wire-2026-12-11/README.md)
-3. Beat the three CU rows above with the same account, borrow and write checks.
+3. Beat the four CU rows above with the same account, borrow and write checks.
    Rebuild the pinned peers and replay all the other measured instructions.
    Compare CPI return handling against the current `anchor-next` branch
    alongside its RC4 release. [Source refresh](../research/borrowed-sequences-2026-12-11.md#december-11-source-refresh)

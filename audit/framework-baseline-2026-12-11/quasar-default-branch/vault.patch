@@ -1,0 +1,105 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -8 +8 @@
+-#[account(discriminator = 1)]
++#[account(discriminator = 1, set_inner)]
+@@ -17,5 +16,0 @@
+-#[derive(InstructionData)]
+-pub struct Amount {
+-	pub amount: u64,
+-}
+-
+@@ -26,2 +21,2 @@
+-	#[account(init(payer = authority), seeds(authority))]
+-	pub vault: Pda<Account<VaultState>>,
++	#[account(init, payer = authority, address = VaultState::seeds(authority.address()))]
++	pub vault: Account<VaultState>,
+@@ -35,2 +30,2 @@
+-	#[account(mut, has_one(authority), seeds(authority, bump = vault.bump()))]
+-	pub vault: Pda<Account<VaultState>>,
++	#[account(mut, has_one(authority), address = VaultState::seeds(authority.address()))]
++	pub vault: Account<VaultState>,
+@@ -44,2 +39,2 @@
+-	#[account(mut, has_one(authority), seeds(authority, bump = vault.bump()))]
+-	pub vault: Pda<Account<VaultState>>,
++	#[account(mut, has_one(authority), address = VaultState::seeds(authority.address()))]
++	pub vault: Account<VaultState>,
+@@ -52,2 +47,2 @@
+-	#[account(mut, has_one(authority), close(to = authority), seeds(authority, bump = vault.bump()))]
+-	pub vault: Pda<Account<VaultState>>,
++	#[account(mut, has_one(authority), close(dest = authority), address = VaultState::seeds(authority.address()))]
++	pub vault: Account<VaultState>,
+@@ -60,2 +55,2 @@
+-	#[instruction(0)]
+-	pub fn initialize(mut ctx: Ctx<Initialize>) -> Result<()> {
++	#[instruction(discriminator = 0)]
++	pub fn initialize(ctx: Ctx<Initialize>) -> Result<(), ProgramError> {
+@@ -63,2 +58,2 @@
+-		let bump = ctx.accounts.vault.bump();
+-		ctx.accounts.vault.set_inner(&VaultState {
++		let bump = ctx.bumps.vault;
++		ctx.accounts.vault.set_inner(VaultStateInner {
+@@ -69 +64 @@
+-		})?;
++		});
+@@ -73,3 +68,3 @@
+-	#[instruction(1)]
+-	pub fn deposit(mut ctx: Ctx<Deposit, Amount>) -> Result<()> {
+-		let amount = ctx.data.amount;
++	#[instruction(discriminator = 1)]
++	pub fn deposit(ctx: Ctx<Deposit>, amount: u64) -> Result<(), ProgramError> {
++
+@@ -82 +77 @@
+-		let bump = vault.bump();
++		let bump = vault.bump;
+@@ -85 +80 @@
+-			.balance()
++			.balance.get()
+@@ -89 +84 @@
+-			.deposits()
++			.deposits.get()
+@@ -92 +87 @@
+-		vault.set_inner(&VaultState {
++		vault.set_inner(VaultStateInner {
+@@ -97 +92 @@
+-		})?;
++		});
+@@ -101,3 +96,3 @@
+-	#[instruction(2)]
+-	pub fn withdraw(mut ctx: Ctx<Withdraw, Amount>) -> Result<()> {
+-		let amount = ctx.data.amount;
++	#[instruction(discriminator = 2)]
++	pub fn withdraw(ctx: Ctx<Withdraw>, amount: u64) -> Result<(), ProgramError> {
++
+@@ -106 +101 @@
+-		let bump = vault.bump();
++		let bump = vault.bump;
+@@ -108 +103 @@
+-		let deposits = vault.deposits();
++		let deposits = vault.deposits.get();
+@@ -110 +105 @@
+-			.balance()
++			.balance.get()
+@@ -113 +108 @@
+-		vault.set_inner(&VaultState {
++		vault.set_inner(VaultStateInner {
+@@ -118,3 +113,8 @@
+-		})?;
+-		vault.sub_lamports(amount)?;
+-		authority.add_lamports(amount)
++		});
++		let source = vault.to_account_view();
++		let debit = source.lamports().checked_sub(amount).ok_or(ProgramError::InsufficientFunds)?;
++		set_lamports(source, debit);
++		let destination = authority.to_account_view();
++		let credit = destination.lamports().checked_add(amount).ok_or(ProgramError::ArithmeticOverflow)?;
++		set_lamports(destination, credit);
++		Ok(())
+@@ -123,2 +123,2 @@
+-	#[instruction(3)]
+-	pub fn close(ctx: Ctx<Close>) -> Result<()> {
++	#[instruction(discriminator = 3)]
++	pub fn close(ctx: Ctx<Close>) -> Result<(), ProgramError> {
+@@ -126 +126 @@
+-			ctx.accounts.vault.balance() == 0,
++			ctx.accounts.vault.balance.get() == 0,

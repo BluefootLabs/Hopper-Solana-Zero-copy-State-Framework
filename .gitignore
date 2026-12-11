@@ -107,3 +107,6 @@ Hopper-Solana-Zero-copy-State-Framework-main*.zip
 
 # Framework-comparison build outputs (ELFs and generated program keypairs)
 bench/framework-comparison/results/sbf/
+bench/framework-comparison/results/grid/
+bench/framework-comparison/results/builds.json
+bench/framework-comparison/results/flows.json

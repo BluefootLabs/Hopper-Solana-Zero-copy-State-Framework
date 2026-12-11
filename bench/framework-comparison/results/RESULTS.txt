@@ -1,6 +1,6 @@
 # Hello and counter: Hopper next to other frameworks
 
-Generated 2026-12-10 07:26 UTC by `scripts/bench-framework-comparison.py`.
+Generated 2026-12-11 22:21 UTC by `scripts/bench-framework-comparison.py`.
 
 The Hopper programs are Hopper's own, written once on the raw tier and
 once with the framework. They are built with the release recipe and
@@ -13,7 +13,7 @@ Rows marked `measured here` were built and run on this machine:
 - `cargo-build-sbf 4.4.0 platform-tools v1.57`
 - `rustc 1.96.0 (ac68faa20 2026-05-25)`
 - Mollusk 0.15.1
-- Source `561d26f2acbd3fad9df27baabe5618668f756dd3`; clean tree: `True`
+- Source `ce2625549176dd037077ba6095b346e19f2d5a21`; clean tree: `True`
 - Artifact build mode: `rebuilt`; ELF and lockfile SHA-256 hashes in `results.json`
 
 Rows marked `pina published` are copied from pina's
@@ -31,9 +31,9 @@ reading the Hopper rows.
 | Framework | Source | Size (bytes) | `hello` CU | vs Pinocchio size |
 | --- | --- | ---: | ---: | ---: |
 | Hopper (substrate) | measured here | 1,232 | 105 | -61% |
-| Hopper (macro) | measured here | 1,464 | 113 | -54% |
+| Hopper (macro) | measured here | 1,416 | 112 | -55% |
 | Hopper (substrate, sBPFv3) | measured here | 592 | 105 | -81% |
-| Hopper (macro, sBPFv3) | measured here | 824 | 113 | -74% |
+| Hopper (macro, sBPFv3) | measured here | 776 | 112 | -75% |
 | Pinocchio (pina reference, rebuilt here) | measured here (cross-check) | 3,160 | 111 | +0% |
 | Pina 0.25.1 | pina published | 1,560 | 130 | -51% |
 | Pina 0.25.1 (unchecked hello) | pina published | 1,352 | 112 | -57% |
@@ -44,23 +44,23 @@ reading the Hopper rows.
 
 ## Counter
 
-| Framework | Source | Size (bytes) | `initialize` CU | `increment` CU | Account bytes | vs Pinocchio size |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Hopper (substrate) | measured here | 5,808 | 1,477 | 336 | 10 | -11% |
-| Hopper (macro) | measured here | 5,112 | 1,463 | 335 | 25 | -21% |
-| Hopper (substrate, sBPFv3) | measured here | 4,752 | 1,477 | 336 | 10 | -27% |
-| Hopper (macro, sBPFv3) | measured here | 4,040 | 1,463 | 335 | 25 | -38% |
-| Hopper (macro, sBPFv3, account walk) | measured here | 4,776 | 1,484 | 341 | 25 | -27% |
-| Hopper (macro, stored seeds, sBPFv3) | measured here | 4,248 | 3,055 | 170 | 57 | -35% |
-| Hopper (macro, stored seeds, any bump, sBPFv3) | measured here | 3,840 | 1,472 | 170 | 57 | -41% |
-| Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3) | measured here | 3,664 | 1,351 | 170 | 57 | -44% |
-| Pinocchio (pina reference, rebuilt here) | measured here (cross-check) | 6,520 | 1,490 | 1,720 | 10 | +0% |
-| Pina 0.25.1 | pina published | 5,384 | 1,496 | 346 |  | -17% |
-| Pina 0.25.1 (SIMD-0312) | pina published | 5,056 | 1,505 | 346 |  | -22% |
-| Pinocchio 0.12.0 (hand-written) | pina published | 6,504 | 1,489 | 1,719 |  | +0% |
-| Quasar (rev 5d6adbb) | pina published | 12,040 | 3,471 | 338 |  | +85% |
-| Anchor v1 1.2.2 | pina published | 148,880 | 12,601 | 2,814 |  | +2189% |
-| Anchor v2 (lang-v2, 2.0.0-rc.4) | pina published | 9,408 | 3,557 | 640 |  | +45% |
+| Framework | Source | Size (bytes) | `initialize` CU | `increment` CU | Account bytes | Rent-exempt lamports | vs Pinocchio size |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Hopper (substrate) | measured here | 5,808 | 1,477 | 336 | 10 | 960480 | -11% |
+| Hopper (macro) | measured here | 5,072 | 1,463 | 335 | 25 | 1064880 | -22% |
+| Hopper (substrate, sBPFv3) | measured here | 4,752 | 1,477 | 336 | 10 | 960480 | -27% |
+| Hopper (macro, sBPFv3) | measured here | 4,000 | 1,463 | 335 | 25 | 1064880 | -38% |
+| Hopper (macro, sBPFv3, account walk) | measured here | 4,736 | 1,484 | 341 | 25 | 1064880 | -27% |
+| Hopper (macro, stored seeds, sBPFv3) | measured here | 4,208 | 3,055 | 170 | 57 | 1287600 | -35% |
+| Hopper (macro, stored seeds, any bump, sBPFv3) | measured here | 3,800 | 1,472 | 170 | 57 | 1287600 | -42% |
+| Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3) | measured here | 3,624 | 1,351 | 170 | 57 | 1287600 | -44% |
+| Pinocchio (pina reference, rebuilt here) | measured here (cross-check) | 6,520 | 1,490 | 1,720 | 10 | 960480 | +0% |
+| Pina 0.25.1 | pina published | 5,384 | 1,496 | 346 |  |  | -17% |
+| Pina 0.25.1 (SIMD-0312) | pina published | 5,056 | 1,505 | 346 |  |  | -22% |
+| Pinocchio 0.12.0 (hand-written) | pina published | 6,504 | 1,489 | 1,719 |  |  | +0% |
+| Quasar (rev 5d6adbb) | pina published | 12,040 | 3,471 | 338 |  |  | +85% |
+| Anchor v1 1.2.2 | pina published | 148,880 | 12,601 | 2,814 |  |  | +2189% |
+| Anchor v2 (lang-v2, 2.0.0-rc.4) | pina published | 9,408 | 3,557 | 640 |  |  | +45% |
 
 ## Reading the counter rows
 

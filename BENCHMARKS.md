@@ -4,7 +4,7 @@ The [December 11 same-toolchain scorecard](audit/framework-baseline-2026-12-11/R
 gives CU per instruction, executable bytes, persistent account bytes and
 rent-exempt lamports for hello, counter, vault and treasury. It includes
 Pina 0.26.0, both measured Anchor releases, Quasar's release branch and
-handwritten Pinocchio.
+handwritten Pinocchio. Across releases and development branches, Hopper leads 13 of 17 instructions. Quasar master updates the counter in 330 CU and pauses the treasury as guardian in 64 CU.
 
 Measure the complete program you intend to deploy: compute units, executable
 size, account space, successful balance changes, refusals, and rollback.
@@ -47,12 +47,12 @@ unmodified and rebuilt and measured by the same script,
 `scripts/bench-framework-comparison.py`. Every program logs one line per
 instruction.
 
-| Local Mollusk run, 2026-12-10 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
+| Local Mollusk run, 2026-12-11 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
 |---|---:|---:|---:|
-| Hello world | 111 CU, 3,160 B | 105 CU, 1,232 B | 113 CU, 1,464 B |
+| Hello world | 111 CU, 3,160 B | 105 CU, 1,232 B | 112 CU, 1,416 B |
 | PDA counter, create | 1,490 CU | 1,477 CU | 1,463 CU |
 | PDA counter, update | 1,720 CU | 336 CU | 335 CU |
-| PDA counter, program size | 6,520 B | 5,808 B | 5,112 B |
+| PDA counter, program size | 6,520 B | 5,808 B | 5,072 B |
 
 Five things changed since the November table, and the numbers are not
 comparable with it row for row.
@@ -105,10 +105,10 @@ rows next to pina's published table at pina commit `d09c6f379fbf`.
 
 | PDA counter, sBPF v3 | Program size | Create | Update |
 |---|---:|---:|---:|
-| Hopper, seeds on the account, any bump, balance quoted | 3,664 B | 1,351 CU | 170 CU |
-| Hopper, seeds on the account, any bump | 3,840 B | 1,472 CU | 170 CU |
-| Hopper, seeds on the account, canonical bump | 4,248 B | 3,055 CU | 170 CU |
-| Hopper, address hashed | 4,040 B | 1,463 CU | 335 CU |
+| Hopper, seeds on the account, any bump, balance quoted | 3,624 B | 1,351 CU | 170 CU |
+| Hopper, seeds on the account, any bump | 3,800 B | 1,472 CU | 170 CU |
+| Hopper, seeds on the account, canonical bump | 4,208 B | 3,055 CU | 170 CU |
+| Hopper, address hashed | 4,000 B | 1,463 CU | 335 CU |
 | Hopper raw | 4,752 B | 1,477 CU | 336 CU |
 | Pina 0.25.1, published | 5,384 B | 1,496 CU | 346 CU |
 | Pina 0.25.1 with SIMD-0312, published | 5,056 B | 1,505 CU | 346 CU |

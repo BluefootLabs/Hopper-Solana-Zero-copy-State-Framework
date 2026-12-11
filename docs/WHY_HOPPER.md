@@ -42,12 +42,12 @@ executables in the five-framework comparison. The default counter updated in
 335 CU and the canonical stored-seed counter in 170 CU. The tables below
 were measured again on December 10. [December 9 benchmarks](../audit/treasury-cu-2026-12-09/README.md)
 
-| Local Mollusk run, 2026-12-10 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
+| Local Mollusk run, 2026-12-11 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
 |---|---:|---:|---:|
-| Hello world | 111 CU, 3,160 B | 105 CU, 1,232 B | 113 CU, 1,464 B |
+| Hello world | 111 CU, 3,160 B | 105 CU, 1,232 B | 112 CU, 1,416 B |
 | PDA counter, create | 1,490 CU | 1,477 CU | 1,463 CU |
 | PDA counter, update | 1,720 CU | 336 CU | 335 CU |
-| PDA counter, program size | 6,520 B | 5,808 B | 5,112 B |
+| PDA counter, program size | 6,520 B | 5,808 B | 5,072 B |
 
 Both Hopper counters check the PDA with one hash from the bump stored in the
 account, which is why their update costs about a fifth of the hand-written
@@ -62,10 +62,10 @@ sBPF v3 rows and pina's published Pina, Quasar, and Anchor rows;
 
 | PDA counter, sBPF v3 | Program size | Create | Update |
 |---|---:|---:|---:|
-| Hopper, seeds on the account, any bump, balance quoted | 3,664 B | 1,351 CU | 170 CU |
-| Hopper, seeds on the account, any bump | 3,840 B | 1,472 CU | 170 CU |
-| Hopper, seeds on the account, canonical bump | 4,248 B | 3,055 CU | 170 CU |
-| Hopper, address hashed | 4,040 B | 1,463 CU | 335 CU |
+| Hopper, seeds on the account, any bump, balance quoted | 3,624 B | 1,351 CU | 170 CU |
+| Hopper, seeds on the account, any bump | 3,800 B | 1,472 CU | 170 CU |
+| Hopper, seeds on the account, canonical bump | 4,208 B | 3,055 CU | 170 CU |
+| Hopper, address hashed | 4,000 B | 1,463 CU | 335 CU |
 | Hopper raw | 4,752 B | 1,477 CU | 336 CU |
 | Pina 0.25.1, published | 5,384 B | 1,496 CU | 346 CU |
 | Pina 0.25.1 with SIMD-0312, published | 5,056 B | 1,505 CU | 346 CU |

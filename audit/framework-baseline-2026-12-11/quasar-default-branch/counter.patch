@@ -1,0 +1,37 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -10 +10 @@
+-#[account(discriminator = 1)]
++#[account(discriminator = 1, set_inner)]
+@@ -20,2 +20,2 @@
+-	#[account(init(payer = authority), seeds(authority))]
+-	pub counter: Pda<Account<CounterState>>,
++	#[account(init, payer = authority, address = CounterState::seeds(authority.address()))]
++	pub counter: Account<CounterState>,
+@@ -28,2 +28,2 @@
+-	#[account(mut, seeds(authority, bump = counter.bump()))]
+-	pub counter: Pda<Account<CounterState>>,
++	#[account(mut, address = CounterState::seeds(authority.address()))]
++	pub counter: Account<CounterState>,
+@@ -36,3 +36,3 @@
+-	#[instruction(0)]
+-	pub fn initialize(mut ctx: Ctx<Initialize>) -> Result<()> {
+-		let bump = ctx.accounts.counter.bump();
++	#[instruction(discriminator = 0)]
++	pub fn initialize(ctx: Ctx<Initialize>) -> Result<(), ProgramError> {
++		let bump = ctx.bumps.counter;
+@@ -41 +41 @@
+-			.set_inner(&CounterState { bump, count: 0 })?;
++			.set_inner(CounterStateInner { bump, count: 0 });
+@@ -46,4 +46,4 @@
+-	#[instruction(1)]
+-	pub fn increment(mut ctx: Ctx<Increment>) -> Result<()> {
+-		let bump = ctx.accounts.counter.bump();
+-		let count = ctx.accounts.counter.count();
++	#[instruction(discriminator = 1)]
++	pub fn increment(ctx: Ctx<Increment>) -> Result<(), ProgramError> {
++		let bump = ctx.accounts.counter.bump;
++		let count = ctx.accounts.counter.count.get();
+@@ -55 +55 @@
+-			.set_inner(&CounterState { bump, count })?;
++			.set_inner(CounterStateInner { bump, count });
