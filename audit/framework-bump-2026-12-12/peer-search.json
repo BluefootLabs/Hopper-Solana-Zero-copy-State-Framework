@@ -1,0 +1,230 @@
+{
+  "search": "aligned_account_table|SIMD.?0?449|account_ptrs|account_pointers|[aA]ccount[Tt]able|account_table|dispatch_frame|as_chunks(_mut)?::<8>|sol_sha256\\(",
+  "files": "*.rs",
+  "flags": "git grep -nEi",
+  "repos": [
+    {
+      "peer": "pinocchio",
+      "commit": "6cc831022b2a491086544c4d4fc8c782327ad35a",
+      "lines": {}
+    },
+    {
+      "peer": "quasar",
+      "commit": "b0de7db4cd271654a2dcf78807dd865e98e0b339",
+      "lines": {
+        "lang/src/pda.rs": [
+          73,
+          162,
+          253,
+          390
+        ]
+      }
+    },
+    {
+      "peer": "anchor",
+      "commit": "bcc23b3d53cddae86db1a5aebe1d4ff758199cfc",
+      "lines": {}
+    },
+    {
+      "peer": "anchor-v2",
+      "commit": "2cdb58ba8fd9139942ffe235ed5c5c01072138b8",
+      "lines": {
+        "lang-v2/src/cpi.rs": [
+          141,
+          343
+        ],
+        "lang-v2/src/hash.rs": [
+          14
+        ]
+      }
+    },
+    {
+      "peer": "pina",
+      "commit": "7e49c7dde4b2b0d937c02507296e8bee00a1e954",
+      "lines": {
+        "crates/pina/src/entry.rs": [
+          1167,
+          1173,
+          1176,
+          1184,
+          1188,
+          1220,
+          1242,
+          1302,
+          1761,
+          1762,
+          1926,
+          1952,
+          1954,
+          1963,
+          2001,
+          2083,
+          2105,
+          2115,
+          2129,
+          2138,
+          2155,
+          2166,
+          2180,
+          3434,
+          3522,
+          3552,
+          3567,
+          3575,
+          3597,
+          4424,
+          4431,
+          4453
+        ],
+        "crates/pina/src/lib.rs": [
+          282,
+          292,
+          302,
+          308,
+          328,
+          339,
+          345,
+          360,
+          364,
+          365,
+          393,
+          400,
+          416,
+          418,
+          429,
+          445,
+          449,
+          451,
+          475,
+          508,
+          545,
+          548
+        ],
+        "crates/pina/src/pda_sbf.rs": [
+          44,
+          79,
+          125,
+          187,
+          357,
+          434,
+          518
+        ],
+        "crates/pina/tests/adversarial_aliasing.rs": [
+          708
+        ],
+        "crates/pina/tests/benchmarks.rs": [
+          826,
+          831,
+          920,
+          929,
+          931,
+          954,
+          956,
+          981
+        ],
+        "crates/pina/tests/dispatch_entrypoint.rs": [
+          5
+        ],
+        "crates/pina/tests/dispatch_entrypoint_direct.rs": [
+          4,
+          268
+        ],
+        "crates/pina/tests/nostd_entrypoint_alloc_direct.rs": [
+          4
+        ],
+        "crates/pina/tests/nostd_entrypoint_direct.rs": [
+          3
+        ],
+        "crates/pina_cli/src/rehearse/surfnet.rs": [
+          253
+        ],
+        "crates/pina_cli/src/rehearse/surfnet_tests.rs": [
+          62,
+          99
+        ],
+        "crates/pina_cli/src/workflow.rs": [
+          391,
+          392,
+          411,
+          818,
+          831,
+          840
+        ],
+        "crates/pina_macros/src/entrypoint.rs": [
+          878,
+          937,
+          1489
+        ],
+        "crates/pina_macros/src/lib.rs": [
+          117,
+          120
+        ],
+        "crates/pina_profile/src/trace.rs": [
+          207
+        ],
+        "crates/pina_test/src/lib.rs": [
+          2,
+          2198,
+          2242
+        ],
+        "crates/pina_test/src/surfnet.rs": [
+          43,
+          48,
+          57,
+          756
+        ],
+        "examples/counter_program/tests/simd_0449.rs": [
+          1,
+          9,
+          53,
+          132,
+          251,
+          252,
+          269,
+          270,
+          271,
+          302
+        ],
+        "examples/privacy_pool_program/src/lib.rs": [
+          2743
+        ],
+        "tests/expand/discriminator_entrypoint.expanded.rs": [
+          551,
+          1384
+        ]
+      }
+    },
+    {
+      "peer": "star-frame",
+      "commit": "d13c1f13a76e7fb106ab62876989899b300e4727",
+      "lines": {}
+    },
+    {
+      "peer": "steel",
+      "commit": "318c4f53e1215429c75f3330ec29c923f4534527",
+      "lines": {}
+    },
+    {
+      "peer": "typhoon",
+      "commit": "9491aa7ae1b0bc67806769649f190616c6b561ea",
+      "lines": {}
+    },
+    {
+      "peer": "zeropod",
+      "commit": "8a607caf7861c932786e3f7d8759a7c066671b25",
+      "lines": {}
+    },
+    {
+      "peer": "quasar-release",
+      "commit": "5d6adbbe9866f31b031300065dc4551c6f3f251c",
+      "lines": {
+        "lang/src/pda.rs": [
+          408
+        ],
+        "lang/src/syscalls.rs": [
+          95
+        ]
+      }
+    }
+  ]
+}

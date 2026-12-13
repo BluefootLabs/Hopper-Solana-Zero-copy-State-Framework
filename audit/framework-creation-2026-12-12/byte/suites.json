@@ -1,0 +1,32 @@
+{
+  "executables": {
+    "HOPPER_HELLO_SBF": "898aca083d9b070d39c5f4b5857746eab2c5f470326b0d49f066ae50f4bacc9e",
+    "HOPPER_VAULT_FIXTURE_SBF": "f27b48967ddb891ff704063cafb3cd08707d65f65d77e21d82b22547c0a5f500",
+    "HOPPER_TREASURY_FIXTURE_SBF": "91e37fbc34b1fdd76a12e2b04dd3dcc205bb7856af7aa8522610591bf24c27e7",
+    "HOPPER_VAULT_FIXTURE_CANONICAL_SBF": "c5d35e823e93a9ac61be48fedee4316cd6faa3102ff60d58570381d3247f00e7",
+    "HOPPER_VAULT_BASELINE_SBF": "a4f13fafa560f06cc0627295069d6d749de6cf5c7f5c7a81f2d3c5473666bc44",
+    "HOPPER_TREASURY_BASELINE_SBF": "b220689865c1664be48f7e13419f7efb1c618b589a63030cce7acf5c07a44fba"
+  },
+  "passed": {
+    "single_selector_sbf": [
+      "the_single_selector_accepts_trailing_data_and_preserves_refusal_order"
+    ],
+    "vault_fixture_sbf": [
+      "lamports_sent_ahead_do_not_block_creation",
+      "held_transfer_reduces_vault_deposit_cost_without_changing_state",
+      "a_vault_with_changed_seeds_header_or_owner_is_refused",
+      "the_vault_runs_the_published_flow",
+      "the_canonical_vault_runs_the_same_flow_and_refuses_other_bumps",
+      "the_vault_refuses_what_it_should"
+    ],
+    "treasury_fixture_sbf": [
+      "empty_data_is_refused_even_when_the_program_id_starts_with_a_live_tag",
+      "deposit_accepts_the_maximum_total_and_preserves_error_order_and_balances",
+      "the_treasury_runs_the_published_flow",
+      "a_member_with_changed_seeds_header_or_owner_cannot_execute",
+      "held_transfer_reduces_treasury_deposit_cost_with_flow_parity",
+      "the_treasury_refuses_what_it_should",
+      "set_paused_covers_admin_guardian_and_refusal_paths"
+    ]
+  }
+}

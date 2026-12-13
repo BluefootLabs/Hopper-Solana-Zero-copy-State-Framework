@@ -1,0 +1,622 @@
+{
+  "tool": "Kani 0.67.0",
+  "solver": "Kissat",
+  "command": "cargo kani -Z unstable-options --harness differential_one_canonical_account --harness-timeout 90s --output-format terse --solver kissat",
+  "limits": {
+    "addressSpaceBytes": 2500000000,
+    "perHarnessTimeoutSeconds": 90,
+    "jobs": 1
+  },
+  "harnessUnwind": 10,
+  "accountMarkers": [
+    255
+  ],
+  "numAccounts": 1,
+  "materializationCapacity": 4,
+  "accountDataBytes": [
+    0,
+    8
+  ],
+  "instructionBytes": [
+    0,
+    8
+  ],
+  "fullCartesianProduct": true,
+  "scope": "Original one-canonical-account differential obligation. The checked encoder agrees byte for byte with the original writer on all 81 possible frames.",
+  "hostEncoderTest": "raw_input::proof_fixture::tests::one_slot_frames_equal_the_general_encoding",
+  "sourceRevision": "d1427ee7455790174ae8b06ed40d995e9fe59614",
+  "proofCrateSourceSha256": {
+    "raw_input.rs": "ea33e69919b13dc39734bd3753b7a5b2d38a224ddcb08879442acdf7461ea9a8",
+    "raw_input/proof_fixture.rs": "c1d7255624a220dc45341b30ad9d709254d185e95b2f5136126a6a2ec5f794a4"
+  },
+  "result": "Complete - 81 successfully verified harnesses, 0 failures, 81 total.",
+  "cases": [
+    {
+      "accountDataBytes": 0,
+      "instructionBytes": 0,
+      "checks": 717,
+      "unreachable": 19,
+      "verificationSeconds": 19.49142
+    },
+    {
+      "accountDataBytes": 0,
+      "instructionBytes": 1,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 19.746721
+    },
+    {
+      "accountDataBytes": 0,
+      "instructionBytes": 2,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 17.06247
+    },
+    {
+      "accountDataBytes": 0,
+      "instructionBytes": 3,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 22.268024
+    },
+    {
+      "accountDataBytes": 0,
+      "instructionBytes": 4,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 18.740808
+    },
+    {
+      "accountDataBytes": 0,
+      "instructionBytes": 5,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 19.370207
+    },
+    {
+      "accountDataBytes": 0,
+      "instructionBytes": 6,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 15.780296
+    },
+    {
+      "accountDataBytes": 0,
+      "instructionBytes": 7,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 17.827993
+    },
+    {
+      "accountDataBytes": 0,
+      "instructionBytes": 8,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 15.470823
+    },
+    {
+      "accountDataBytes": 1,
+      "instructionBytes": 0,
+      "checks": 717,
+      "unreachable": 19,
+      "verificationSeconds": 19.151396
+    },
+    {
+      "accountDataBytes": 1,
+      "instructionBytes": 1,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 18.691175
+    },
+    {
+      "accountDataBytes": 1,
+      "instructionBytes": 2,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 15.133238
+    },
+    {
+      "accountDataBytes": 1,
+      "instructionBytes": 3,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 18.93719
+    },
+    {
+      "accountDataBytes": 1,
+      "instructionBytes": 4,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 23.082912
+    },
+    {
+      "accountDataBytes": 1,
+      "instructionBytes": 5,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 22.544434
+    },
+    {
+      "accountDataBytes": 1,
+      "instructionBytes": 6,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 21.905272
+    },
+    {
+      "accountDataBytes": 1,
+      "instructionBytes": 7,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 18.436855
+    },
+    {
+      "accountDataBytes": 1,
+      "instructionBytes": 8,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 17.117735
+    },
+    {
+      "accountDataBytes": 2,
+      "instructionBytes": 0,
+      "checks": 717,
+      "unreachable": 19,
+      "verificationSeconds": 17.799072
+    },
+    {
+      "accountDataBytes": 2,
+      "instructionBytes": 1,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 22.963919
+    },
+    {
+      "accountDataBytes": 2,
+      "instructionBytes": 2,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 19.22402
+    },
+    {
+      "accountDataBytes": 2,
+      "instructionBytes": 3,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 15.561184
+    },
+    {
+      "accountDataBytes": 2,
+      "instructionBytes": 4,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 17.536983
+    },
+    {
+      "accountDataBytes": 2,
+      "instructionBytes": 5,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 19.403044
+    },
+    {
+      "accountDataBytes": 2,
+      "instructionBytes": 6,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 19.341703
+    },
+    {
+      "accountDataBytes": 2,
+      "instructionBytes": 7,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 19.211166
+    },
+    {
+      "accountDataBytes": 2,
+      "instructionBytes": 8,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 17.530767
+    },
+    {
+      "accountDataBytes": 3,
+      "instructionBytes": 0,
+      "checks": 717,
+      "unreachable": 19,
+      "verificationSeconds": 17.715647
+    },
+    {
+      "accountDataBytes": 3,
+      "instructionBytes": 1,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 19.930687
+    },
+    {
+      "accountDataBytes": 3,
+      "instructionBytes": 2,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 17.277088
+    },
+    {
+      "accountDataBytes": 3,
+      "instructionBytes": 3,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 19.115082
+    },
+    {
+      "accountDataBytes": 3,
+      "instructionBytes": 4,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 22.384686
+    },
+    {
+      "accountDataBytes": 3,
+      "instructionBytes": 5,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 16.56226
+    },
+    {
+      "accountDataBytes": 3,
+      "instructionBytes": 6,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 21.76443
+    },
+    {
+      "accountDataBytes": 3,
+      "instructionBytes": 7,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 17.165436
+    },
+    {
+      "accountDataBytes": 3,
+      "instructionBytes": 8,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 19.185043
+    },
+    {
+      "accountDataBytes": 4,
+      "instructionBytes": 0,
+      "checks": 717,
+      "unreachable": 19,
+      "verificationSeconds": 24.652142
+    },
+    {
+      "accountDataBytes": 4,
+      "instructionBytes": 1,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 19.614252
+    },
+    {
+      "accountDataBytes": 4,
+      "instructionBytes": 2,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 15.932132
+    },
+    {
+      "accountDataBytes": 4,
+      "instructionBytes": 3,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 15.631513
+    },
+    {
+      "accountDataBytes": 4,
+      "instructionBytes": 4,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 18.987347
+    },
+    {
+      "accountDataBytes": 4,
+      "instructionBytes": 5,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 22.30111
+    },
+    {
+      "accountDataBytes": 4,
+      "instructionBytes": 6,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 22.935251
+    },
+    {
+      "accountDataBytes": 4,
+      "instructionBytes": 7,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 18.877583
+    },
+    {
+      "accountDataBytes": 4,
+      "instructionBytes": 8,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 15.386158
+    },
+    {
+      "accountDataBytes": 5,
+      "instructionBytes": 0,
+      "checks": 717,
+      "unreachable": 19,
+      "verificationSeconds": 17.311552
+    },
+    {
+      "accountDataBytes": 5,
+      "instructionBytes": 1,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 19.292746
+    },
+    {
+      "accountDataBytes": 5,
+      "instructionBytes": 2,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 17.44386
+    },
+    {
+      "accountDataBytes": 5,
+      "instructionBytes": 3,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 19.272991
+    },
+    {
+      "accountDataBytes": 5,
+      "instructionBytes": 4,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 19.755997
+    },
+    {
+      "accountDataBytes": 5,
+      "instructionBytes": 5,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 18.20292
+    },
+    {
+      "accountDataBytes": 5,
+      "instructionBytes": 6,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 24.577835
+    },
+    {
+      "accountDataBytes": 5,
+      "instructionBytes": 7,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 18.784513
+    },
+    {
+      "accountDataBytes": 5,
+      "instructionBytes": 8,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 17.17634
+    },
+    {
+      "accountDataBytes": 6,
+      "instructionBytes": 0,
+      "checks": 717,
+      "unreachable": 19,
+      "verificationSeconds": 22.291044
+    },
+    {
+      "accountDataBytes": 6,
+      "instructionBytes": 1,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 16.71304
+    },
+    {
+      "accountDataBytes": 6,
+      "instructionBytes": 2,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 19.665085
+    },
+    {
+      "accountDataBytes": 6,
+      "instructionBytes": 3,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 20.11007
+    },
+    {
+      "accountDataBytes": 6,
+      "instructionBytes": 4,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 17.380835
+    },
+    {
+      "accountDataBytes": 6,
+      "instructionBytes": 5,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 17.020794
+    },
+    {
+      "accountDataBytes": 6,
+      "instructionBytes": 6,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 19.9945
+    },
+    {
+      "accountDataBytes": 6,
+      "instructionBytes": 7,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 17.172745
+    },
+    {
+      "accountDataBytes": 6,
+      "instructionBytes": 8,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 21.974773
+    },
+    {
+      "accountDataBytes": 7,
+      "instructionBytes": 0,
+      "checks": 717,
+      "unreachable": 19,
+      "verificationSeconds": 19.9849
+    },
+    {
+      "accountDataBytes": 7,
+      "instructionBytes": 1,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 20.476027
+    },
+    {
+      "accountDataBytes": 7,
+      "instructionBytes": 2,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 18.940075
+    },
+    {
+      "accountDataBytes": 7,
+      "instructionBytes": 3,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 20.008268
+    },
+    {
+      "accountDataBytes": 7,
+      "instructionBytes": 4,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 20.572493
+    },
+    {
+      "accountDataBytes": 7,
+      "instructionBytes": 5,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 19.439373
+    },
+    {
+      "accountDataBytes": 7,
+      "instructionBytes": 6,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 15.502644
+    },
+    {
+      "accountDataBytes": 7,
+      "instructionBytes": 7,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 17.180685
+    },
+    {
+      "accountDataBytes": 7,
+      "instructionBytes": 8,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 24.605467
+    },
+    {
+      "accountDataBytes": 8,
+      "instructionBytes": 0,
+      "checks": 717,
+      "unreachable": 19,
+      "verificationSeconds": 18.811003
+    },
+    {
+      "accountDataBytes": 8,
+      "instructionBytes": 1,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 19.324991
+    },
+    {
+      "accountDataBytes": 8,
+      "instructionBytes": 2,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 17.458754
+    },
+    {
+      "accountDataBytes": 8,
+      "instructionBytes": 3,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 21.848366
+    },
+    {
+      "accountDataBytes": 8,
+      "instructionBytes": 4,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 19.32264
+    },
+    {
+      "accountDataBytes": 8,
+      "instructionBytes": 5,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 23.716885
+    },
+    {
+      "accountDataBytes": 8,
+      "instructionBytes": 6,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 21.84288
+    },
+    {
+      "accountDataBytes": 8,
+      "instructionBytes": 7,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 18.659573
+    },
+    {
+      "accountDataBytes": 8,
+      "instructionBytes": 8,
+      "checks": 717,
+      "unreachable": 18,
+      "verificationSeconds": 17.093565
+    }
+  ],
+  "retainedSourceSha256": {
+    "raw_input.rs": "6188af7c1c0cfc22349357df86d0cc8c395686eb1a6cfb48034df071c6aa2433",
+    "raw_input/proof_fixture.rs": "c1d7255624a220dc45341b30ad9d709254d185e95b2f5136126a6a2ec5f794a4"
+  },
+  "endpointReplay": {
+    "cases": [
+      [
+        0,
+        0
+      ],
+      [
+        8,
+        8
+      ]
+    ],
+    "solver": "Kissat selected by harness attribute",
+    "passed": 2,
+    "failed": 0
+  },
+  "alternative": "A single symbolic harness with the count, header, data length and trailing bytes in separate struct fields exhausted its 2.5 GB process limit during solver conversion."
+}

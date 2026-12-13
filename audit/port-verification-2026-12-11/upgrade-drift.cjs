@@ -14,7 +14,10 @@ const token = dep("@solana/spl-token");
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const hash = data => createHash("sha256").update(data).digest("hex");
-const id = new w.PublicKey("V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB");
+const freshProgramKey = process.env.HOPPER_TRIAL_FRESH_PROGRAM;
+const id = freshProgramKey
+  ? w.Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(freshProgramKey, "utf8")))).publicKey
+  : new w.PublicKey("V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB");
 
 async function checkImage(rpc, elf, programId = id, immutable = false) {
   const account = await rpc.getAccountInfo(programId);
@@ -31,15 +34,28 @@ async function checkImage(rpc, elf, programId = id, immutable = false) {
 
 async function main() {
   assert.equal(dep("./package.json").version, "2.163.0-beta.0");
-  assert([5, 6].includes(process.argv.length), "supply reference.so hopper.so receipt.json [caller.so]");
-  const [original, hopper, output, callerFile] = process.argv.slice(2).map(file => path.resolve(file));
-  const caller = callerFile && w.Keypair.generate().publicKey;
+  assert([5, 6].includes(process.argv.length), "supply reference.so candidate.so receipt.json [caller.so]");
+  const [original, candidate, output, callerFile] = process.argv.slice(2).map(file => path.resolve(file));
+  const framework = process.env.HOPPER_TRIAL_FRAMEWORK || "hopper";
+  assert(["hopper", "anchor", "pinocchio"].includes(framework));
+  const candidateMint = framework + "Mint";
+  // A paired local replay can reuse the same identities on two fresh ledgers.
+  const seedFile = process.env.HOPPER_TEST_PAIR_SEED;
+  const seed = seedFile && fs.readFileSync(seedFile);
+  if (seed) assert.equal(seed.length, 32);
+  function fixtureKey(role) {
+    return seed
+      ? w.Keypair.fromSeed(createHash("sha256").update(seed).update(role).digest())
+      : w.Keypair.generate();
+  }
+  const caller = callerFile && fixtureKey("caller").publicKey;
+  assert(!(freshProgramKey && caller), "the external caller targets the historical faucet address");
   assert(!fs.existsSync(output), "choose a fresh receipt path");
   const port = Number(process.env.HOPPER_TEST_RPC_PORT || 19949);
   const url = `http://127.0.0.1:${port}`;
   const rpc = new w.Connection(url, "confirmed");
   const dir = fs.mkdtempSync(path.join(tmpdir(), "hopper-drift-upgrade-"));
-  const payer = w.Keypair.generate();
+  const payer = fixtureKey("payer");
   function saveKey(name, key) {
     const file = path.join(dir, name + ".json");
     fs.writeFileSync(file, JSON.stringify([...key.secretKey]), { mode: 0o600, flag: "wx" });
@@ -50,10 +66,10 @@ async function main() {
   const validatorVersion = execFileSync("solana-test-validator", ["--version"], { encoding: "utf8" }).trim();
   const log = fs.openSync(path.join(dir, "validator.log"), "w");
   const validator = spawn("solana-test-validator", [
-    "--quiet", "--ledger", path.join(dir, "ledger"), "--bind-address", "127.0.0.1",
+    "--log", "--ledger", path.join(dir, "ledger"), "--bind-address", "127.0.0.1",
     "--rpc-port", String(port), "--faucet-port", String(port + 2),
     "--dynamic-port-range", `${port + 10}-${port + 50}`, "--mint", payer.publicKey.toBase58(),
-    "--upgradeable-program", id.toBase58(), original, payer.publicKey.toBase58(),
+    ...(freshProgramKey ? [] : ["--upgradeable-program", id.toBase58(), original, payer.publicKey.toBase58()]),
     ...(caller ? ["--upgradeable-program", caller.toBase58(), callerFile, payer.publicKey.toBase58()] : []),
   ], { cwd: dir, stdio: ["ignore", log, log] });
   const stopped = new Promise(resolve => validator.once("exit", resolve));
@@ -66,9 +82,31 @@ async function main() {
     }
     assert(ready, "validator did not become ready");
     const referenceBytes = fs.readFileSync(original);
-    const hopperBytes = fs.readFileSync(hopper);
-    await checkImage(rpc, referenceBytes);
-    const mint = await token.createMint(rpc, payer, payer.publicKey, null, 6);
+    const candidateBytes = fs.readFileSync(candidate);
+    async function deploy(file, bytes, address, buffer) {
+      const started = performance.now();
+      const receipt = JSON.parse(execFileSync("solana", [
+        "--url", url, "--keypair", keyFile, "--commitment", "confirmed", "--output", "json",
+        "program", "deploy", file, "--program-id", address, "--buffer", buffer, "--use-rpc",
+      ], { encoding: "utf8", timeout: 240000 }));
+      const slot = await checkImage(rpc, bytes);
+      const tx = await rpc.getTransaction(receipt.signature, {
+        commitment: "confirmed", maxSupportedTransactionVersion: 0,
+      });
+      assert(tx?.meta && tx.meta.err === null && tx.slot === slot);
+      return { signature: receipt.signature, slot, elapsedMs: Math.round(performance.now() - started) };
+    }
+    let firstDeploy;
+    if (freshProgramKey) {
+      assert.equal(await rpc.getAccountInfo(id), null);
+      firstDeploy = await deploy(original, referenceBytes, freshProgramKey, saveKey("first-buffer", w.Keypair.generate()));
+      if (process.env.HOPPER_TRIAL_REPORT_FIRST_DEPLOY === "1") {
+        console.log(JSON.stringify({ milestone: "firstDeploy", ...firstDeploy }));
+      }
+    } else {
+      await checkImage(rpc, referenceBytes);
+    }
+    const mint = await token.createMint(rpc, payer, payer.publicKey, null, 6, fixtureKey("mint"));
     const recipient = await token.createAccount(rpc, payer, mint, payer.publicKey);
     const notifications = [];
     const logCallbacks = new Map();
@@ -98,7 +136,7 @@ async function main() {
       { commitment: "confirmed" }, {
         connection: { toConnection: () => rpc },
         async sendTransaction(tx) {
-          const throughCaller = caller && (step === "originalMint" || step === "hopperMint");
+          const throughCaller = caller && (step === "originalMint" || step === candidateMint);
           if (throughCaller) {
             assert.equal(tx.instructions.length, 1);
             const [mintIx] = tx.instructions;
@@ -148,7 +186,7 @@ async function main() {
       assert.equal(r.amount, amount);
       assert(m.mintAuthority.equals(mintAuthority));
       const accounts = current.map(a => ({ owner: a.owner.toBase58(), lamports: a.lamports, sha256: hash(a.data) }));
-      if (caller && ["originalMint", "hopperMint"].includes(label)) {
+      if (caller && ["originalMint", candidateMint].includes(label)) {
         const { slot } = transactions.find(tx => tx.step === label);
         for (let i = 0; i < 60 && !notifications.some(n => n.slot === slot); i++) await sleep(250);
         assert.deepEqual(notifications.filter(n => n.slot === slot),
@@ -163,21 +201,18 @@ async function main() {
     step = "originalMint";
     await faucet.mintToUser(recipient, new BN(513));
     const before = await state(step, 513n, authority);
-    const upgrade = JSON.parse(execFileSync("solana", [
-      "--url", url, "--keypair", keyFile, "--commitment", "confirmed", "--output", "json",
-      "program", "deploy", hopper, "--program-id", id.toBase58(), "--buffer", bufferFile, "--use-rpc",
-    ], { encoding: "utf8", timeout: 240000 }));
-    const upgradeSlot = await checkImage(rpc, hopperBytes);
+    const upgrade = await deploy(candidate, candidateBytes, id.toBase58(), bufferFile);
+    const upgradeSlot = upgrade.slot;
     // The upgraded executable becomes callable in the following slot.
     for (let i = 0; i < 60 && await rpc.getSlot("confirmed") <= upgradeSlot; i++) await sleep(250);
     assert(await rpc.getSlot("confirmed") > upgradeSlot);
     assert.deepEqual(await state("afterUpgrade", 513n, authority), before);
-    step = "hopperMint";
+    step = candidateMint;
     const secondMint = caller ? 513 : 7;
     const finalSupply = 513n + BigInt(secondMint);
     await faucet.mintToUser(recipient, new BN(secondMint));
     await state(step, finalSupply, authority);
-    step = "hopperTransfer";
+    step = framework + "Transfer";
     await faucet.transferMintAuthority();
     await state(step, finalSupply, payer.publicKey);
     if (caller) {
@@ -190,7 +225,9 @@ async function main() {
     }
     const result = {
       cluster: "local", validator: validatorVersion, sdk: dep("./package.json").version, program: id.toBase58(),
-      referenceSha256: hash(referenceBytes), hopperSha256: hash(hopperBytes), upgrade: upgrade.signature, upgradeSlot,
+      referenceSha256: hash(referenceBytes), [framework + "Sha256"]: hash(candidateBytes),
+      framework, verifiedUpgradeMs: upgrade.elapsedMs, upgrade: upgrade.signature, upgradeSlot,
+      ...(firstDeploy && { firstDeploy }),
       config: config.toBase58(), mint: mint.toBase58(), recipient: recipient.toBase58(), transactions, snapshots,
       ...(caller && { caller: caller.toBase58(), callerSha256: callerImage, callerFreeze: freeze,
         subscriptions: ["accountSubscribe/confirmed", "logsSubscribe/confirmed"], notifications }),

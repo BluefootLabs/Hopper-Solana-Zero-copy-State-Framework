@@ -1,0 +1,128 @@
+{
+  "kani": "0.67.0",
+  "proofs": {
+    "runtime": {
+      "command": "sh scripts/kani-runtime-tail.sh",
+      "passed": [
+        8
+      ],
+      "failed": 0,
+      "logSha256": "c4fcc957508dbfb1cf81441a15cd864c638fc90c017fc666a1c77c98ebf5c88b"
+    },
+    "spl": {
+      "command": "sh scripts/kani-spl-layouts.sh",
+      "passed": [
+        45,
+        15,
+        3,
+        11
+      ],
+      "failed": 0,
+      "logSha256": "0050989289e93dea2698171b52fff45dd1810723698f166464abe015b42c448c"
+    }
+  },
+  "nativeScanner": "../../framework-baseline-2026-12-12/scanner.json",
+  "originalNativeCumulative": "../../framework-cycle-2026-12-12/verification.json",
+  "nightly": "nightly-2026-08-01",
+  "miriFlags": "-Zmiri-tree-borrows",
+  "miri": {
+    "miri": {
+      "command": "cargo +nightly-2026-08-01 miri test --locked -p hopper-runtime --features touch-map --lib -- segment_borrow::tests segment_borrow::touch_map_tests write_policy::tests context::write_policy_tests native_boundary borrow_registry::tests",
+      "passed": 70,
+      "failed": 0,
+      "logSha256": "041b76464600ad04d57d5b9757d7c30e0ce62fc42b467412c5be2932af76d485"
+    },
+    "alias": {
+      "command": "cargo +nightly-2026-08-01 miri test --locked -p hopper-runtime --features thread-local-registry,check-logs --test packed_guard_alias",
+      "passed": 1,
+      "failed": 0,
+      "logSha256": "4e260c62b4d9a00310244dc4f281fb1b0808852e7bce8783692d11dee84997d1"
+    }
+  },
+  "fuzz": {
+    "flags": [
+      "-max_total_time=15",
+      "-timeout=5"
+    ],
+    "runs": {
+      "fuzz_account_view_load": {
+        "executions": 1443232,
+        "seconds": 16,
+        "logSha256": "ac7bd07d221dd2015f57d28aa05329f319b3f13c872024e92c40241ed1bd7d9c"
+      },
+      "fuzz_decode_header": {
+        "executions": 27631597,
+        "seconds": 16,
+        "logSha256": "cccf53c33e4406ae076c0215c2f8997b2c5f5b34dc6ea580753e2f2431cfa573"
+      },
+      "fuzz_decode_segments": {
+        "executions": 15834120,
+        "seconds": 16,
+        "logSha256": "9c7c64ff10bab24e4626e57f96e2994c6c5c674ccff72159a74c4b5ed30b10e1"
+      },
+      "fuzz_instruction_frame": {
+        "executions": 16624763,
+        "seconds": 16,
+        "logSha256": "6bbf11465bdfe93df8f43a25966f80452a8b6d5d5d2881481c52a19cd090c130"
+      },
+      "fuzz_pod_overlay": {
+        "executions": 27941722,
+        "seconds": 16,
+        "logSha256": "c69cf3bceb0ce5bdedc4b5f60d4311865e4c8c7ee19bf7dba4200a76bc2e3836"
+      }
+    },
+    "total": 89475434
+  },
+  "fuzzLockSha256": "9d3a4a941417029fb9e83e227457940c526bfc9d4aa75d251f4d715f4229894b",
+  "permissionComparisons": {
+    "byte": {
+      "harness": "writable-proof.rs",
+      "logSha256": "74cabe4e8c52530c07edc50dfa1282607dac0ed4425fe423ec039728d8a5f295",
+      "result": "successful",
+      "headerBits": 32,
+      "unreachable": 9,
+      "unitTest": "permissions.rs",
+      "permissionPairs": 65536,
+      "requirementPairs": 4,
+      "testsLogSha256": "583946989b6cd8dacd124035d678a012ab4e673e984142e911d5cf32a67b6427"
+    },
+    "init": {
+      "harness": "init-proof.rs",
+      "logSha256": "ac647d2848ce025e8a33f176fc173b75915dfa8a34016d8baae75732b72000db",
+      "result": "successful",
+      "headerBits": 32,
+      "unreachable": 8,
+      "unitTest": "permissions.rs",
+      "permissionPairs": 65536,
+      "requirementPairs": 4,
+      "testsLogSha256": "044cb8db5afffd8b3b5713c80165339713a170fa6e35062677b6a2f63622a499"
+    },
+    "unspecialized": {
+      "harness": "permission-proof.rs",
+      "logSha256": "40e17b6e22fd1a29b05b3e31c7e3771df6fbcb463d50ed30498e0fc2f17eb801",
+      "result": "inconclusive",
+      "reason": "Sub-array binding is not currently supported by Kani"
+    },
+    "aligned": {
+      "harness": "aligned-proof.rs",
+      "logSha256": "5f9fa2c1724f62da572ae7eb8383087165581fdfb22636c533e45a5033ccfbdc",
+      "result": "inconclusive",
+      "reason": "Sub-array binding is not currently supported by Kani"
+    },
+    "separate": {
+      "harness": "separate-proof.rs",
+      "logSha256": "42ae2f7d5e14cb79aa734709457fdabc7e130ea97a46f386f5c913a45d5d3ef2",
+      "result": "successful",
+      "headerBits": 32,
+      "requirements": "two symbolic booleans",
+      "unreachable": 6,
+      "pairedScope": "native comparison, runtime conversion covered by exhaustive permissions.rs test"
+    }
+  },
+  "checkLogs": {
+    "command": "cargo test --locked --offline -p hopper-runtime --lib --features check-logs -j 1",
+    "passed": 565,
+    "failed": 0,
+    "logSha256": "d7066a6cb778a6681cd5c764c6e2e9be1f305e35b787abeddfd746cc11551553"
+  }
+}

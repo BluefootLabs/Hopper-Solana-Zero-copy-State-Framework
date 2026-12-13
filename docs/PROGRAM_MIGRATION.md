@@ -255,6 +255,13 @@ the iterator can jump to the index. A sequence containing longer values
 can also qualify after you consume its longer prefix. This works for
 instruction data and stored Borsh accounts with their existing layouts.
 
+When replacing an Anchor account decoder with a fixed-prefix view, preserve
+the original decoder's validation before writing. For example, Marinade's
+pause instruction reads one boolean, but its original decoder requires both
+stored boolean bytes to be 0 or 1. The port checks both, then checks the
+trailing enum tag and its payload length. Extra account allocation after the
+serialized value stays valid. [Marinade port and replay](../audit/framework-cycle-2026-12-12/marinade/README.md)
+
 The decoders are held to the Borsh crate. A test encodes three calls with
 Borsh's own derive, cuts each at every length and sets every byte to every
 value. Of 107,776 inputs, Borsh and the generated decoder accept 70,305 to

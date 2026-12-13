@@ -1,0 +1,17 @@
+--- a/crates/hopper-native/src/pda.rs
++++ b/crates/hopper-native/src/pda.rs
+@@ -217,7 +217,13 @@
+         if let Some((&[bump], base)) = seeds.split_last() {
+             let mut suffix = [0u8; 33];
+             suffix[0] = *bump;
+-            suffix[1..].copy_from_slice(program_id.as_ref());
++            // Match the four word reads used by address_eq so an inlined
++            // owner guard can supply these values without another ID load.
++            let (words, _) = program_id.as_array().as_chunks::<8>();
++            let (slots, _) = suffix[1..].as_chunks_mut::<8>();
++            for (slot, word) in slots.iter_mut().zip(words) {
++                *slot = *word;
++            }
+             check_pda_digest(base, &suffix, expected)
+         } else {
+             check_pda_digest(seeds, program_id.as_ref(), expected)

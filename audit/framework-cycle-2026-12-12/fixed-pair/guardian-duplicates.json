@@ -1,0 +1,50 @@
+{
+  "command": "Append treasury-alias-probe.rs to bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs. With HOPPER_TREASURY_FIXTURE_SBF pointing at each treasury executable, run cargo test -p hopper-framework-verifier --test treasury_fixture_sbf fixed_width_duplicate_roles -- --nocapture.",
+  "probeSha256": "8e241e0961d1271f1a190ce22acc404281dc75f1dd00d1c94331c77f7ca32a05",
+  "input": "The admin assigns the treasury address as its guardian. Two instruction roles then refer to one VM account.",
+  "executableSha256": {
+    "control": "0ea4343d0c5e78b1e54299e2ff4348398e835e8acc2e13a6fc5a6122994b5950",
+    "trial": "4c644b7ab97e9faa8dd7a7a50a279c4bff7297e9e61457af756c79c54dfdf7c1"
+  },
+  "cases": [
+    {
+      "input": "authorized",
+      "result": "Ok(())",
+      "controlCu": 66,
+      "trialCu": 66,
+      "completeAccountAssertion": "Only pause byte set"
+    },
+    {
+      "input": "unsigned",
+      "result": "Err(MissingRequiredSignature)",
+      "controlCu": 23,
+      "trialCu": 24,
+      "completeAccountAssertion": "Exact rollback"
+    },
+    {
+      "input": "other_guardian",
+      "result": "Err(IncorrectAuthority)",
+      "controlCu": 61,
+      "trialCu": 61,
+      "completeAccountAssertion": "Exact rollback"
+    },
+    {
+      "input": "short_data",
+      "result": "Err(InvalidInstructionData)",
+      "controlCu": 19,
+      "trialCu": 21,
+      "completeAccountAssertion": "Exact rollback"
+    },
+    {
+      "input": "extra_data",
+      "result": "Err(InvalidInstructionData)",
+      "controlCu": 19,
+      "trialCu": 21,
+      "completeAccountAssertion": "Exact rollback"
+    }
+  ],
+  "independentBuild": {
+    "releaseVmResultsMatched": 28,
+    "separatelyBuiltHopperExecutablesMatched": 4
+  }
+}

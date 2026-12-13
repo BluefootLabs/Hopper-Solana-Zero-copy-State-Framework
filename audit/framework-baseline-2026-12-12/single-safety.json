@@ -1,0 +1,56 @@
+{
+  "candidate": "single-instruction-errors",
+  "patchSha256": "802076c01bf999878e596ec394ea5a07538b7fb1d334f4b06fe09e3f162ac412",
+  "sourcesUtf8LfSha256": {
+    "crates/hopper-runtime/src/lib.rs": "9290adfac9e9452a9461f80fc339ce853d5846894da451997f5d747e0838b588",
+    "crates/hopper-macros-proc/src/program.rs": "ff7f6dbe70a8a3d6043ce04d4b3af7023b81f9997f1bc2a8c6f6207dffb8cc7e",
+    "src/lib.rs": "d2ad1b9a90b8c64bc490809c2525a97594967e8be26881cdfac55461e16b3c1d",
+    "crates/hopper-native/src/raw_input.rs": "f526226a919c81605e6af4d5d29e119c5f5f8a243a431afe2a5d7a00eef5ea58",
+    "crates/hopper-native/src/sysvar.rs": "c156a66340ef7dcbb4aac9e43b5aa7f744fd90561a0449a26766d589d7845cbd",
+    "Cargo.lock": "cfa03a7027c402cb6575c3343b60e22af92c0f0c2c5059600648a9d187162140",
+    "fuzz/Cargo.lock": "9d3a4a941417029fb9e83e227457940c526bfc9d4aa75d251f4d715f4229894b"
+  },
+  "nightly": "nightly-2026-08-01",
+  "miri": {
+    "features": "touch-map",
+    "filters": "scripts/miri-core.sh",
+    "flags": "-Zmiri-tree-borrows",
+    "passed": 70,
+    "failed": 0,
+    "logSha256": "03c63b9b9ae46b92d86cae63a5ab752c20ddf93f8894c887d5732af90cc1c4d9"
+  },
+  "fuzz": {
+    "flags": [
+      "-max_total_time=15",
+      "-timeout=5"
+    ],
+    "runs": {
+      "fuzz_account_view_load": {
+        "executions": 1421514,
+        "seconds": 16,
+        "logSha256": "4f22cc3dbf76b2af833776a28dfd5fbbce14795ecf867bd53651432b796b40bc"
+      },
+      "fuzz_decode_header": {
+        "executions": 27691567,
+        "seconds": 16,
+        "logSha256": "abdb1ad8067af96ee40801bcf0c7aad3de95059e3dc05e869570d4dbafe11fad"
+      },
+      "fuzz_decode_segments": {
+        "executions": 17300119,
+        "seconds": 16,
+        "logSha256": "6e47d632fdd4f5409994f1297771f43cf58214fab00ade7ed5ab6291fa6bd14f"
+      },
+      "fuzz_instruction_frame": {
+        "executions": 17685031,
+        "seconds": 16,
+        "logSha256": "455b3fe91085a761ca3b0f5a6a1fb27a235b39a0ed498e54bd52e3a68eb30576"
+      },
+      "fuzz_pod_overlay": {
+        "executions": 28410347,
+        "seconds": 16,
+        "logSha256": "661d2e199a2f092afe8b7c95109bbea847511e89f0f745119cebbfb1e717cb50"
+      }
+    },
+    "total": 92508578
+  }
+}

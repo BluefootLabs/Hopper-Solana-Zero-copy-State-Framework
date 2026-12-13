@@ -1,0 +1,18 @@
+--- a/crates/hopper-runtime/src/lib.rs
++++ b/crates/hopper-runtime/src/lib.rs
+@@ -1373,12 +1373,11 @@
+     }
+ }
+ 
+-/// The entrypoint's return code for a refused instruction. Cold and out of
+-/// line, so the accepted path neither materializes an error code nor
+-/// carries the conversion.
++/// Encode an entrypoint error. Inlining lets known builtin errors become
++/// constant return values while the cold hint keeps their path out of line.
+ #[doc(hidden)]
+ #[cold]
+-#[inline(never)]
++#[inline(always)]
+ pub fn entry_refusal(error: crate::ProgramError) -> u64 {
+     error.into()
+ }

@@ -1,6 +1,6 @@
 # Can I replace my existing program with Hopper?
 
-Two clients have now run across a loader upgrade. The weighbridge covers all
+Published and fixture clients have run across loader upgrades. The weighbridge covers all
 13 instructions in its Anchor 1.2.0 IDL, including a variable-length Borsh
 ledger. Drift’s independently maintained token faucet covers all three legacy
 instructions, PDA signing and SPL Token CPIs with its published TypeScript
@@ -8,6 +8,10 @@ SDK. We can name the operations and versions that work. A percentage for
 every Anchor, Quasar, Pina or Pinocchio application would need a defined
 population and a much broader migration study.
 [Drift client and upgrade](../audit/port-verification-2026-12-11/README.md)
+
+Whirlpool’s historical pool now has a state-changing upgrade test. An immutable external program set the fee through the original executable, restored the historical bytes, then set the same fee through Hopper. One Anchor account subscriber observed all three writes. Both executables preserved the pool on an excessive fee and a wrong authority. Coverage here is the fee-setting instruction. [Whirlpool inputs and receipts](../audit/whirlpool-fee-upgrade-2026-12-11/README.md)
+
+Marinade's SDK 6.1.0 IDL and Anchor 0.28.0 event listeners also survived a private upgrade. An immutable Pinocchio caller paused and resumed the historical account on each side. All four events matched the expected bytes, signatures and slots. Both implementations changed only the pause byte and preserved all 2,616 account bytes on three refusals. [Fixture and ten transaction receipts](../audit/framework-cycle-2026-12-12/marinade/README.md)
 
 Drift's faucet now has a second upgrade test. An immutable Pinocchio caller
 sent the same mint instruction before and after the upgrade. Two subscriptions
@@ -17,7 +21,7 @@ log listener matched each confirmed transaction. The complete mint went from
 
 | Question | What we can demonstrate | What still needs testing |
 | --- | --- | --- |
-| Will existing instructions work? | The two weighbridge clients agree on 55 calls across 13 handlers. Drift’s SDK drives all three operations. An external Pinocchio program minted tokens through both faucet versions, with live account and log subscribers. | Run an application-specific event subscriber across an upgrade that changes a historical account. |
+| Will existing instructions work? | Two weighbridge clients agree on 55 calls across 13 handlers. Drift's SDK drives all three faucet operations. Marinade's client decodes both pause and resume events across a state-changing upgrade through an external caller. | Check each additional application instruction against its published client and original executable. |
 | Can I keep my accounts? | Both compiled programs write Ledger and Dial accounts, read each other's output and agree on the complete account bytes, including spare capacity. On public devnet the original client exercised all thirteen instructions before and after the loader upgrade. Five reads of the original accounts returned the same eight bytes. [Devnet receipts](../audit/weighbridge-devnet-2026-12-10/README.md) | Exercise several historical account versions from the same application and compare failures as well as successful reads. |
 | How much work is a port? | `hopper port` scaffolds the crate, imports the IDL and account roles, preserves custom error numbers, and can cross-check handler names against the Anchor source. Every stub takes its original arguments already decoded, strings, enums with payloads and nested vectors included, so a port writes no parser. The weighbridge's own parsers were replaced by the generated ones and every row got cheaper. [Numbers](../bench/anchor-idl/README.md#generated-views-against-parsers-written-by-hand) | Measure how long independent developers take to implement, debug and deploy a working port. An IDL cannot supply the original business logic. |
 | Will it cost less? | Compare each instruction, signer path and program size in the pinned fixtures. Raw hello and macro hello have separate entries. | Close every trailing row with the same checks and run the rest of the fixtures against the new build. |
@@ -26,14 +30,21 @@ Start with the [working migration and reproduction commands](../bench/anchor-idl
 The [treasury audit](../audit/treasury-cu-2026-12-09/README.md) includes the
 ELF sizes, signers and peer verifier inputs. Hopper 0.6.0 remains unreleased.
 
-## The four remaining instruction gaps
+## Remaining instruction gaps
+
+The [December 12-13 compiler comparison](../audit/framework-bump-2026-12-12/scorecard.md) includes Pinocchio's r2 entrypoint. Hopper leads or ties on 14 of 17 operations. Counter and vault creation lead at 1,455 and 1,363 CU. Default counter updates take 329 CU against Quasar master's 330 CU. With the same [deployment optimizations](../audit/framework-bump-2026-12-12/folded.md) for all peers, Hopper leads or ties on 15 of 17. Guardian pause ties at 64 CU.
 
 | Instruction | Hopper | Best pinned peer | Difference |
 | --- | ---: | ---: | ---: |
-| Default counter increment | 335 CU | Quasar master 330 | 5 CU |
-| Treasury pause as guardian | 66 CU | Quasar master 64 | 2 CU |
-| Treasury deposit | 1,227 CU | Quasar 1,217 | 10 CU |
-| Macro hello | 112 CU | Pinocchio 111 | 1 CU |
+| Macro hello vs log only | 112 CU | Pinocchio r2 105 | 7 CU |
+| Treasury pause as guardian | 65 CU | Quasar master 64 | 1 CU |
+| Treasury deposit | 1,224 CU | Quasar release 1,217 | 7 CU |
+
+The checked hello uses 112 CU and 736 bytes against 120 CU and 1,008 bytes for Pinocchio r2 with the same checks. Pinocchio r2's log-only hello and its counter, vault and treasury remain smaller than the four main Hopper programs. The [typed creation frame](../audit/framework-bump-2026-12-12/README.md) saved 40 bytes across the comparison programs without changing account layouts.
+
+Default counter state uses 25 bytes and 1,064,880 rent-exempt lamports in the VM. Storing seeds lowers increment to 168 CU and uses 57 bytes and 1,287,600 lamports. The five default layouts each require 104,400 more lamports than the smallest peer.
+
+## Earlier comparisons
 
 The [December 10 public runs](../audit/weighbridge-devnet-2026-12-10/README.md)
 check Hopper independently of the peer comparison. The admin pause path also
@@ -41,7 +52,7 @@ cost one extra CU in the local runner, 63 against 62. Raw hello measured
 105 CU and has its own entrypoint contract.
 
 The [December 11 scorecard](../audit/framework-baseline-2026-12-11/README.md)
-adds stable Anchor and Pina 0.26.0 to every default row. Hopper leads 14 of
+added stable Anchor and Pina 0.26.0 to every default row. Hopper led 14 of
 17 instructions against the releases and 13 of 17 when the development branches enter the comparison. Each of its five default account layouts needs 104,400
 more rent-exempt lamports than the smallest peer layout. Pina's optional
 SIMD-0312 counter is 104 bytes smaller than Hopper's default executable.
@@ -104,8 +115,7 @@ needed help. Those are still open tests of compatibility and developer experienc
 
 The 21,200-byte treasury completed all ten instructions on public devnet
 at the same CU as the local verifier. It is 432 bytes smaller than
-handwritten Pinocchio in the pinned comparison. The four trailing CU
-rows above are still open. [Devnet receipts](../audit/treasury-cu-2026-12-09/devnet-2026-12-11.json)
+handwritten Pinocchio in the pinned comparison. [Devnet receipts](../audit/treasury-cu-2026-12-09/devnet-2026-12-11.json)
 
 Ports generated with typed arguments now fail compilation if a new IDL argument cannot be decoded.
 For borrowed account and instruction sequences, indexed reads can use the
@@ -149,13 +159,9 @@ mint completed all three operations. Both refusals preserved state.
 ### What would change the readiness assessment
 
 1. Run the [independent developer trial](../bench/anchor-idl/developer-trial.md).
-   Record completion, active time and each place the participant needs help.
-2. Carry a historical account and an application-specific event subscriber through one upgrade. Drift already covers an external CPI caller and live SPL-account and log subscriptions across a loader upgrade. We have now reproduced
-   both 653-byte Whirlpool snapshots and a real trade event through Anchor's
-   live subscriber. The devnet probe exercised event delivery. A Whirlpool
-   swap and its asset transfers remain outside that test.
-   [Schemas, snapshots and public receipt](../audit/whirlpool-wire-2026-12-11/README.md)
-3. Beat the four CU rows above with the same account, borrow and write checks.
+   The [observer kit](../bench/anchor-idl/observer/README.md) is ready. Participants, completion rates, deployment times and the top three obstacles are still outstanding.
+2. Keep Marinade's two-instruction event test, Drift's nested mint and Whirlpool's historical fee update as compatibility regressions. The Whirlpool trade-event probe separately covers delivery of a historical payload. Executing the swap and its asset transfers would extend that coverage. [Marinade upgrade](../audit/framework-cycle-2026-12-12/marinade/README.md) · [Whirlpool schemas and public receipt](../audit/whirlpool-wire-2026-12-11/README.md)
+3. Close the three CU gaps above and reduce program and state sizes with the same account, borrow and write checks.
    Rebuild the pinned peers and replay all the other measured instructions.
    Compare CPI return handling against the current `anchor-next` branch
    alongside its RC4 release. [Source refresh](../research/borrowed-sequences-2026-12-11.md#december-11-source-refresh)

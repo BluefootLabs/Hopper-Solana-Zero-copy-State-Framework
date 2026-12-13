@@ -1165,6 +1165,27 @@ impl<'info> AccountView<'info> {
         (h & mask) == expected
     }
 
+    /// Require both adjacent loader permission bytes, preserving signer-first
+    /// refusal and the nonzero interpretation of noncanonical permission bytes.
+    #[inline(always)]
+    pub fn require_signer_and_writable(&self) -> ProgramResult {
+        // SAFETY: the runtime header begins with borrow, signer and writable
+        // bytes. Reading the latter two needs no alignment or header reference.
+        let pair = u16::from_le(unsafe {
+            core::ptr::read_unaligned(self.raw.cast::<u8>().add(1).cast::<u16>())
+        });
+        if pair == 0x0101 {
+            return Ok(());
+        }
+        if pair as u8 == 0 {
+            return Err(ProgramError::MissingRequiredSignature);
+        }
+        if pair < 0x0100 {
+            return Err(ProgramError::Immutable);
+        }
+        Ok(())
+    }
+
     /// Whether the account is writable and nothing borrows its data, as one
     /// masked compare of the packed header word.
     ///
@@ -1178,6 +1199,20 @@ impl<'info> AccountView<'info> {
     #[inline(always)]
     pub fn is_writable_unborrowed(&self) -> bool {
         (self.header_u32() & 0x00FF_00FF) == (0x0001_0000 | NOT_BORROWED as u32)
+    }
+
+    /// Check the exclusive-borrow prerequisites from the loader's packed word.
+    /// A zero write flag takes precedence over an outstanding borrow.
+    #[inline(always)]
+    pub fn require_writable_unborrowed(&self) -> ProgramResult {
+        let flags = u32::from_le(self.header_u32()) & 0x00FF_00FF;
+        if flags == (0x0001_0000 | NOT_BORROWED as u32) {
+            Ok(())
+        } else if flags < 0x0001_0000 {
+            Err(ProgramError::Immutable)
+        } else {
+            Err(ProgramError::AccountBorrowFailed)
+        }
     }
 }
 

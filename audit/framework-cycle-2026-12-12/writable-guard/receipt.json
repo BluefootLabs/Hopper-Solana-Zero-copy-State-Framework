@@ -1,0 +1,35 @@
+{
+  "source": "d1427ee7455790174ae8b06ed40d995e9fe59614",
+  "profile": {
+    "CARGO_PROFILE_RELEASE_LTO": "fat",
+    "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "1",
+    "CARGO_PROFILE_RELEASE_OPT_LEVEL": "3",
+    "CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS": "false"
+  },
+  "toolchain": {
+    "cargo-build-sbf": "cargo-build-sbf 4.4.0 platform-tools v1.57",
+    "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+  },
+  "comparison": "Four candidate sBPF v3 release builds and 24 hash-matched peer deployments replayed under one verifier.",
+  "sha256": "196c607c459450951564b62bf55a87b4efb7a256da2e30e42e8f2eaf05bc552b",
+  "compared": 28,
+  "fasterHopperInstructions": 12,
+  "regressions": [
+    [
+      "treasury",
+      "create_proposal",
+      1566,
+      1568
+    ]
+  ],
+  "kani": {
+    "version": "0.67.0",
+    "symbolicHeaderBits": 32,
+    "failed": 0,
+    "logSha256": "a936fbfb768ee6cbc333b4277046f2a7a4328ea872951f469c5a28a1ffc1de09",
+    "targetEndian": "little",
+    "source": "header-proof.rs",
+    "patch": "candidate.patch"
+  },
+  "compiledTests": 14
+}

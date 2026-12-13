@@ -1257,6 +1257,29 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     let accounts_bound_field = accounts_binding.bound_field;
     let clean_gate = accounts_binding.clean_gate;
     let leaf_bind = accounts_binding.leaf_bind;
+    // A simple auto-create has a bounded account list and a single
+    // system CPI. Keep richer lifecycles on the ordinary dispatch path.
+    let single_create = clean_gate
+        && !user_validate
+        && !context_options.event_cpi
+        && !context_options.emit_touch_map
+        && ctx_fields.len() <= 3
+        && ctx_fields.iter().filter(|f| f.attr.init).count() == 1
+        && ctx_fields.iter().all(|f| {
+            f.attr.close.is_none()
+                && f.attr.sweep.is_none()
+                && !f.attr.init_if_needed
+                && match classify_wrapper(&f.ty) {
+                    Some(WrapperKind::InitAccount { .. }) => init_at_bind(f, &context_options),
+                    Some(WrapperKind::Signer | WrapperKind::Program) => !f.attr.init,
+                    _ => false,
+                }
+        });
+    let plain_create = single_create
+        && ctx_fields
+            .iter()
+            .all(|f| f.attr.seeds.is_none() && f.attr.seeds_fn.is_none() && f.attr.bump.is_none());
+    let mut owner_hashes = Vec::new();
     let held_creates = ctx_fields.iter().filter(|field| held_init(field)).count();
     // A `Rest` binds its groups after the bound context is built, into the
     // field it is. Empty for every other context, which is then written as
@@ -1398,6 +1421,24 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         });
         quote! { #(#binds)* }
     };
+
+    // Init seeds bind their sibling accounts again before the signing CPI.
+    // Keep the original short-lived flag check for those fields.
+    let mut init_seed_accounts = Vec::new();
+    for field in ctx_fields
+        .iter()
+        .filter(|field| field.attr.init || field.attr.init_if_needed)
+    {
+        for seed in field
+            .attr
+            .seeds
+            .iter()
+            .flatten()
+            .chain(field.attr.seeds_fn.iter())
+        {
+            collect_field_refs(quote! { #seed }, &ctx_fields, &mut init_seed_accounts);
+        }
+    }
 
     // A struct whose only use of the rent is one `init` reads the sysvar
     // without filling the cache; any other reads through the cache, which
@@ -2017,14 +2058,10 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
 
         // -- Stage 2: signer / mut / address / owner / layout -------------
         //
-        // Signer and writable requirements lower to ONE fused packed-flags
-        // compare (`expect_signer_writable`) instead of separate
-        // `check_signer()` + `check_writable()` calls: the native backend
-        // reads the four header flag bytes as a single u32, and with the
-        // two literals below the whole check folds to `flags & MASK ==
-        // MASK`. Precise errors are preserved by the helper's
-        // failure-path fallback. (Fused validation, the fused-validation
-        // shape competitor derives use, plus exact error codes.)
+        // Keep permission checks in field order. The generic helper takes
+        // literal requirements so it can specialize a packed header check
+        // and preserve signer-first errors. A creation target that needs
+        // only write permission can use the direct byte check below.
 
         let needs_signer = cf.attr.is_signer || wrapper_is_signer;
         let needs_writable = cf.attr.is_mut
@@ -2045,8 +2082,13 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             && field_hold(&cf.ty) == Some(Hold::Exclusive);
         if held_for_writing {
             field_checks.push(mark("mut"));
+            let guard = if init_seed_accounts.iter().any(|(_, slot)| *slot == idx) {
+                quote! { check_writable_unborrowed }
+            } else {
+                quote! { check_writable_unborrowed_packed }
+            };
             field_checks.push(quote! {
-                ctx.account(#slot)?.check_writable_unborrowed()?;
+                ctx.account(#slot)?.#guard()?;
             });
             check_descriptions.push(format!(
                 "accounts[{}] ({}) must be writable",
@@ -2073,6 +2115,12 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         >(ctx.account(#slot)?)?;
                     }
                 }
+                // A plain creation target needs one write permission. Its
+                // signer bit is read separately if a PDA must be verified.
+                // Keep the named check here, before the empty-data test.
+                _ if cf.attr.init && needs_writable && !needs_signer => quote! {
+                    ctx.account(#slot)?.require_writable()?;
+                },
                 _ => quote! {
                     ctx.account(#slot)?.expect_signer_writable(#needs_signer, #needs_writable)?;
                 },
@@ -2860,6 +2908,30 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 //   establishes canonicality or proves how initialization
                 //   chose the byte.
                 BumpSpec::StoredField => {
+                    // Where the stored seeds are those of the address: an
+                    // account this program owns and created, checked as a
+                    // typed layout, with no other owner or program named.
+                    // An optional typed account establishes the same owner
+                    // and layout facts inside its presence gate. Absence skips
+                    // this entire comparison, including the bump read.
+                    let comparable = cheap_pda
+                        && cf.attr.seeds_program.is_none()
+                        && !cf.attr.zero
+                        && cf.attr.owner.is_none()
+                        && cf.attr.owner_any.is_empty();
+                    // An ordinary held layout has just compared its owner to
+                    // this program. Reuse those word loads in the hash input.
+                    // This only selects the copy strategy of the hash-only
+                    // verifier. Never replace curve-checked verification.
+                    let reuse_owner = comparable
+                        && field_is_held(&cf.ty)
+                        && !cf.attr.init
+                        && !cf.attr.init_if_needed;
+                    let verify_fn = if reuse_owner {
+                        quote! { ::hopper::pda::verify_pda_address_after_owner }
+                    } else {
+                        verify_fn
+                    };
                     let hashed = layout_ty.as_ref().map(|bump_ty| {
                         let offset = kept_bump_offset(&cf.name, bump_ty);
                         quote! {
@@ -2878,17 +2950,6 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                             }
                         }
                     });
-                    // Where the stored seeds are those of the address: an
-                    // account this program owns and created, checked as a
-                    // typed layout, with no other owner or program named.
-                    // An optional typed account establishes the same owner
-                    // and layout facts inside its presence gate. Absence skips
-                    // this entire comparison, including the bump read.
-                    let comparable = cheap_pda
-                        && cf.attr.seeds_program.is_none()
-                        && !cf.attr.zero
-                        && cf.attr.owner.is_none()
-                        && cf.attr.owner_any.is_empty();
                     match (&layout_ty, hashed) {
                         (Some(seeds_ty), Some(hashed)) if comparable => {
                             let (asserts, stored, constants) = stored_seed_positions(
@@ -2987,6 +3048,13 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                                     let __hopper_validated_bump: u8 = { #compared };
                                 }
                             } else {
+                                // Stored seeds select comparisons instead of the hash.
+                                // Keep the error conversion shared on that path.
+                                if reuse_owner {
+                                    owner_hashes.push(quote! {
+                                        <#seeds_ty as ::hopper::__runtime::LayoutContract>::SEED_PARTS.is_empty()
+                                    });
+                                }
                                 quote! {
                                     let __hopper_validated_bump: u8 = if <#seeds_ty as ::hopper::__runtime::LayoutContract>::SEED_PARTS.is_empty() {
                                         #hashed
@@ -8356,7 +8424,13 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             #[doc(hidden)]
             pub const __HOPPER_GROUPS_TAKE_THE_REST: bool = #groups_take_the_rest;
             #[doc(hidden)]
+            pub const __HOPPER_OWNER_WORDS: bool = false #(|| #owner_hashes)*;
+            #[doc(hidden)]
             pub const __HOPPER_LEAF_BIND: bool = #leaf_bind;
+            #[doc(hidden)]
+            pub const __HOPPER_SINGLE_CREATE: bool = #single_create;
+            #[doc(hidden)]
+            pub const __HOPPER_PLAIN_CREATE: bool = #plain_create;
             #[doc(hidden)]
             pub const __HOPPER_HELD_CREATES: usize = #held_creates;
             pub const RECEIPT_EXPECTED: bool = #receipt_expected;
@@ -13264,7 +13338,11 @@ mod instruction_arg_tests {
         // field held for reading, and an optional one, keep the plain pair.
         let counter = fn_window(&s, "validate_counter");
         assert!(
-            counter.contains("check_writable_unborrowed ()")
+            counter
+                .matches("check_writable_unborrowed_packed ()")
+                .count()
+                == 1
+                && !counter.contains("check_writable_unborrowed ()")
                 && counter.contains("check_loadable_unborrowed :: < AuditState > ()")
                 && !counter.contains("expect_signer_writable"),
             "{counter}"
@@ -14345,6 +14423,69 @@ mod instruction_arg_tests {
         );
     }
 
+    #[test]
+    fn owner_word_reuse_only_for_local_held_stored_bumps() {
+        fn uses_words(ty: TokenStream, attrs: TokenStream) -> bool {
+            let item = quote! {
+                pub struct Lookup<'info> {
+                    #[account(seeds = [b"entry"], #attrs)]
+                    pub record: #ty,
+                }
+            };
+            let text = expand_for_derive(item).unwrap().to_string();
+            let used = text.contains("verify_pda_address_after_owner");
+            let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+            assert_eq!(
+                used,
+                compact.contains("const__HOPPER_OWNER_WORDS:bool=false||<Entryas::hopper::__runtime::LayoutContract>::SEED_PARTS.is_empty();")
+            );
+            used
+        }
+        let stored = quote!(bump = stored);
+        assert!(uses_words(quote!(State<'info, Entry>), stored.clone()));
+        assert!(uses_words(quote!(StateMut<'info, Entry>), stored.clone()));
+        assert!(!uses_words(quote!(Account<'info, Entry>), stored));
+        assert!(!uses_words(
+            quote!(State<'info, Entry>),
+            quote!(bump = stored, seeds::program = OTHER)
+        ));
+        assert!(!uses_words(
+            quote!(StateMut<'info, Entry>),
+            quote!(seeds::stored)
+        ));
+        assert!(!uses_words(quote!(StateMut<'info, Entry>), quote!(bump)));
+    }
+
+    #[test]
+    fn creation_frames_distinguish_seeded_and_scoped_binds() {
+        fn eligible(options: TokenStream, attrs: TokenStream) -> (bool, bool) {
+            let item = quote! {
+                pub struct Register<'info> {
+                    #[account(mut)]
+                    pub funder: Signer<'info>,
+                    #[account(init, payer = funder, #attrs)]
+                    pub record: InitAccount<'info, Registration>,
+                    pub system_program: Program<'info, System>,
+                }
+            };
+            let s = expand(options, item).unwrap().to_string();
+            let s: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+            (
+                s.contains("const__HOPPER_SINGLE_CREATE:bool=true;"),
+                s.contains("const__HOPPER_PLAIN_CREATE:bool=true;"),
+            )
+        }
+        assert_eq!(eligible(quote!(), quote!(space = 72)), (true, true));
+        assert_eq!(
+            eligible(quote!(), quote!(seeds = [b"registration", funder], bump)),
+            (true, false)
+        );
+        assert_eq!(
+            eligible(quote!(strict_writes), quote!(space = 72)),
+            (false, false)
+        );
+    }
+
     /// A seeded `init` writes the canonical bump it signed the creation
     /// with into the layout's `#[bump]` byte, through the probe that is a
     /// no-op for layouts without the marker; an unseeded `init` never
@@ -14603,6 +14744,16 @@ mod instruction_arg_tests {
         let wrapper = compact(fn_window(&s, "validate_counter"));
         assert!(wrapper.contains("Self::__hopper_validate_counter_and_bump::<__HOPPER_BASE>("));
         let counter = compact(fn_window(&s, "__hopper_validate_counter_and_bump"));
+        let writable = counter
+            .find(".require_writable()?")
+            .expect("init write guard");
+        let empty = counter.find(".data_len()!=0").expect("init size guard");
+        let signer = counter
+            .find("__hopper_pda_view.is_signer()")
+            .expect("signer path");
+        assert!(writable < empty && empty < signer, "{counter}");
+        assert_eq!(counter.matches(".require_writable()?").count(), 1);
+        assert!(!counter.contains("expect_signer_writable"), "{counter}");
         // Plain `init` refuses an account that holds data where the field
         // is validated, so only a signer is left for the cold derivation,
         // which reads the bump from its own copy.

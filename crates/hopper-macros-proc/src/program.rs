@@ -676,6 +676,32 @@ pub(crate) fn expand_program(
                         ]);
                 })?);
             }
+            // The direct one-view entrypoint can fold its errors into the
+            // caller. Larger contexts still share the cold conversion.
+            let refusal = match &h.binding {
+                ContextBinding::Typed { spec }
+                    if handlers.len() == 1 && h.remaining_accounts_max.is_none() =>
+                {
+                    quote! {
+                        if <#spec>::ACCOUNT_ROOM == 1 {
+                            ::hopper::__runtime::entry_refusal_single(error)
+                        } else {
+                            ::hopper::__runtime::entry_refusal(error)
+                        }
+                    }
+                }
+                // Keeping owner words live for PDA verification also keeps
+                // a shared converter's error payload live through the layout
+                // guards. Let these arms fold known errors into local exits.
+                ContextBinding::Typed { spec } if handlers.len() > 1 => quote! {
+                    if <#spec>::__HOPPER_OWNER_WORDS {
+                        ::hopper::__runtime::entry_refusal_single(error)
+                    } else {
+                        ::hopper::__runtime::entry_refusal(error)
+                    }
+                },
+                _ => quote! { ::hopper::__runtime::entry_refusal(error) },
+            };
             let body = quote! {
                 // SAFETY: the caller's contract, restated for the
                 // optimizer so the binder's count test and the
@@ -689,7 +715,7 @@ pub(crate) fn expand_program(
                 };
                 match #helper(&mut ctx, data) {
                     ::core::result::Result::Ok(()) => ::hopper::__runtime::__hopper_native::SUCCESS,
-                    ::core::result::Result::Err(error) => ::hopper::__runtime::entry_refusal(error),
+                    ::core::result::Result::Err(error) => #refusal,
                 }
             };
             let leaf_candidate_spec = if handlers.len() > 1
@@ -715,6 +741,33 @@ pub(crate) fn expand_program(
             } else {
                 None
             };
+            let from_frame = format_ident!("__hopper_from_frame_{}", h.fn_name);
+            let frame_candidate = match &leaf_candidate_spec {
+                Some(spec)
+                    if !h.arg_types.is_empty()
+                        && !key_forms.contains_key(&h.fn_name)
+                        && h.instruction_policy.decode_error.is_none() =>
+                {
+                    let width = format_ident!("__hopper_payload_width_{}", h.fn_name);
+                    quote! {
+                        <#spec>::__HOPPER_SINGLE_CREATE
+                            && <#spec>::REQUIRED_ACCOUNT_COUNT == <#spec>::ACCOUNT_ROOM
+                            && #width.is_some()
+                            && ::hopper::__runtime::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED
+                    }
+                }
+                _ => quote! { false },
+            };
+            if !h.arg_types.is_empty()
+                && !key_forms.contains_key(&h.fn_name)
+                && h.instruction_policy.decode_error.is_none()
+            {
+                out.push(syn::parse2(quote! {
+                    #[doc(hidden)]
+                    #[allow(non_upper_case_globals)]
+                    pub(super) const #from_frame: bool = #frame_candidate;
+                })?);
+            }
             if handlers.len() == 1 {
                 out.push(syn::parse2(quote! {
                     #[inline(always)]
@@ -734,6 +787,9 @@ pub(crate) fn expand_program(
                     }
                 })?);
             } else if let Some(spec) = leaf_candidate_spec {
+                let bind_only = h.arg_types.is_empty() && items.iter().any(|item| {
+                    matches!(item, Item::Fn(f) if f.sig.ident == h.fn_name && returns_unit_success(f))
+                });
                 out.push(syn::parse2(quote! {
                     #[inline(always)]
                     /// # Safety
@@ -789,7 +845,10 @@ pub(crate) fn expand_program(
                                 #body
                             }
                         }
-                        const __HOPPER_IS_LEAF: bool = <#spec>::__HOPPER_LEAF_BIND;
+                        // The one-pointer adapter already owns a separate stack
+                        // frame, so the dispatcher can inline into that adapter.
+                        const __HOPPER_IS_LEAF: bool = <#spec>::__HOPPER_LEAF_BIND || (#frame_candidate)
+                            || (#bind_only && <#spec>::__HOPPER_PLAIN_CREATE);
                         // SAFETY: forwards this function's contract unchanged.
                         unsafe {
                             <(
@@ -1774,7 +1833,8 @@ pub(crate) fn expand_program(
                 {
                     let width = format_ident!("__hopper_payload_width_{}", h.fn_name);
                     let line = format!("{} failed: data length", h.fn_name);
-                    quote! { , #program_mod::#width, #line }
+                    let from_frame = format_ident!("__hopper_from_frame_{}", h.fn_name);
+                    quote! { , #program_mod::#width, #line, #program_mod::#from_frame }
                 } else {
                     TokenStream::new()
                 };
@@ -2024,6 +2084,18 @@ fn exact_account_floor(handler: &Handler) -> TokenStream {
         ContextBinding::Typed { spec } => quote! { <#spec>::REQUIRED_ACCOUNT_COUNT },
         ContextBinding::Raw => quote! { 0usize },
     }
+}
+
+/// Only a literal unit success has no work of its own after binding.
+/// This is an inlining hint only. The dispatcher still executes the entire
+/// bind and calls the original function, including its error mapping.
+fn returns_unit_success(f: &ItemFn) -> bool {
+    let [syn::Stmt::Expr(Expr::Call(call), None)] = f.block.stmts.as_slice() else {
+        return false;
+    };
+    matches!(&*call.func, Expr::Path(path) if path.path.is_ident("Ok"))
+        && call.args.len() == 1
+        && matches!(call.args.first(), Some(Expr::Tuple(t)) if t.elems.is_empty())
 }
 
 fn is_scalar_leaf_args(arg_types: &[Type]) -> bool {
@@ -4460,6 +4532,33 @@ mod dispatch_table_tests {
             error.contains("`shared_bind` is about the checks"),
             "{error}"
         );
+    }
+
+    #[test]
+    fn only_a_unit_success_can_share_a_creation_frame() {
+        let out = expand_normalized(
+            quote!(profile = "tiny"),
+            quote! {
+                mod registry {
+                    #[instruction(0)]
+                    fn register(ctx: Ctx<Register>) -> ProgramResult { Ok(()) }
+                    #[instruction(1)]
+                    fn adjust(ctx: Ctx<Adjust>) -> ProgramResult { update(ctx)?; Ok(()) }
+                    #[instruction(2)]
+                    fn deposit(ctx: Ctx<Deposit>, amount: u64) -> ProgramResult { Ok(()) }
+                    #[instruction(3)]
+                    #[inline(never)]
+                    fn create(ctx: Ctx<Create>) -> ProgramResult { Ok(()) }
+                }
+            },
+        );
+        let compact: String = out.chars().filter(|c| !c.is_whitespace()).collect();
+        assert!(compact.contains("true&&<Register>::__HOPPER_PLAIN_CREATE"));
+        assert!(compact.contains("false&&<Adjust>::__HOPPER_PLAIN_CREATE"));
+        assert!(!compact.contains("<Create>::__HOPPER_PLAIN_CREATE"));
+        assert!(compact.contains("__hopper_from_frame_deposit"));
+        assert!(compact.contains("<Deposit>::__HOPPER_SINGLE_CREATE"));
+        assert!(compact.contains("register(Register::__hopper_bind_sited"));
     }
 
     #[test]

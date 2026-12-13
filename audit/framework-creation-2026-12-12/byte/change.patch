@@ -1,0 +1,13 @@
+--- a/crates/hopper-runtime/src/account.rs
++++ b/crates/hopper-runtime/src/account.rs
+@@ -1945,6 +1945,10 @@
+         if need_signer && need_writable {
+             return Ok(self.backend().require_signer_and_writable()?);
+         }
++        #[cfg(target_endian = "little")]
++        if need_writable && !need_signer {
++            return self.require_writable();
++        }
+         // Fast path: one packed-header read + one masked compare on the native
+         // backend, never touching `data_len` (unlike `flags()`, which also
+         // computes the has-data bit). `need_signer`/`need_writable` are

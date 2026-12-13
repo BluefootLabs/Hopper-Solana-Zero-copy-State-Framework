@@ -1,0 +1,29 @@
+diff --git a/crates/hopper-native/src/pda.rs b/crates/hopper-native/src/pda.rs
+index 5753398..41cd6c6 100644
+--- a/crates/hopper-native/src/pda.rs
++++ b/crates/hopper-native/src/pda.rs
+@@ -214,6 +214,24 @@ pub fn verify_program_address(
+ 
+     #[cfg(target_os = "solana")]
+     {
++        // A short seed, an address and a bump fit in one fixed stack buffer.
++        // Right-align the variable prefix so the remaining writes have fixed offsets.
++        if let [prefix, key, &[bump]] = seeds {
++            if let Ok(key) = <&[u8; 32]>::try_from(*key) {
++                let mut bytes = [0u8; 32 + 32 + 1 + 32 + 21];
++                let start = 32 - prefix.len(); // validate_seeds bounded each seed above.
++                bytes[start..32].copy_from_slice(prefix);
++                bytes[32..64].copy_from_slice(key);
++                bytes[64] = bump;
++                bytes[65..97].copy_from_slice(program_id.as_ref());
++                bytes[97..].copy_from_slice(PDA_MARKER_BYTES);
++                return if crate::hash::sha256_single(&bytes[start..])? == *expected.as_array() {
++                    Ok(())
++                } else {
++                    Err(ProgramError::InvalidSeeds)
++                };
++            }
++        }
+         if let Some((&[bump], base)) = seeds.split_last() {
+             let mut suffix = [0u8; 33];
+             suffix[0] = *bump;

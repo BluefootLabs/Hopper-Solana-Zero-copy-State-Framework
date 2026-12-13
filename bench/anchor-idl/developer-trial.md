@@ -1,5 +1,9 @@
 # Independent porting trial
 
+Use the [observer packet](observer/README.md) for the order rotation, private
+record template, scoring checklist and consent-aware summary. Give participants
+only the [task handout](observer/task.md) and the inputs listed below.
+
 Start with a developer who knows Solana and has never used Hopper. Give them
 the original Drift faucet crate, its IDL, its SDK version, a local validator,
 the Hopper checkout and the public migration guide. Record the exact commits,
@@ -19,9 +23,9 @@ Score each of the three operations, both refusal codes and rollback, and the
 unchanged accounts across the loader upgrade. Record how much help the
 participant needed alongside the passing checks.
 
-For a comparison, use developers with similar Solana experience and a
-second task of comparable size. Counterbalance framework and task order
-so the second attempt does not always benefit the same framework. Publish
+For this comparison, use developers with similar Solana experience and
+rotate framework order on the same faucet task. Report first attempts
+separately so readers can see the effect of prior practice. Publish
 the observations with participant consent, including incomplete attempts.
 This protocol has no participant results yet.
 
@@ -48,3 +52,7 @@ with the number who deployed and completion as a fraction of everyone who
 started. Rank friction points by the number of participants who encountered
 each one. Keep raw observations private unless the participant consents to
 publication.
+
+## Observer rehearsal
+
+The observer ran the same Drift SDK task on Hopper, Anchor and Pinocchio. Nine runs timed a prebuilt upload and nine timed the interval from prepared source through the first verified deployment. Participant time, help, completion rates and friction rankings will come from the independent trial. Keep the reference implementations with the observer while participants work. [Machine rehearsal and receipts](../../audit/faucet-rehearsal-2026-12-11/README.md)

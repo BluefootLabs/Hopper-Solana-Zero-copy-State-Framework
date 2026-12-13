@@ -1,10 +1,22 @@
 # Hopper program measurements
 
+## December 12-13 refresh
+
+The [per-peer compiler scorecard](audit/framework-bump-2026-12-12/scorecard.md) covers CU, program bytes, state bytes and local rent minima. Including Pinocchio r2, Hopper led or tied on 14 of 17 instructions. The four checked programs used 736, 3,920, 6,976 and 20,832 bytes. Counter and vault creation led at 1,455 and 1,363 CU. The default counter update took 329 CU against Quasar master's 330 CU. With the same packing options applied to every image, Hopper led or tied on [15 of 17](audit/framework-bump-2026-12-12/folded.md), including a tie at 64 CU on guardian pause.
+
+The 329 CU default update used a 25-byte account with a 1,064,880 lamport minimum. Storing the seeds brought it to 168 CU and 57 bytes at 1,287,600 lamports. Those minima come from the test VM. Devnet quotes below belong to the runs that requested them. [Reproduction and acceptance checks](audit/framework-bump-2026-12-12/README.md) · [Peer refresh](audit/framework-baseline-2026-12-12/README.md)
+
+## Earlier measurements
+
+With `hopper pack --fold-returns`, 16 of Hopper's 17 shared instructions used 1 or 2 fewer CU at the same deployment size. All measured peers received the same optimization. The folded macro hello, default counter update, guardian pause and treasury deposit used 112, 334, 65 and 1,225 CU. The best peers used 111, 329, 64 and 1,216. The counter held 25 bytes at 1,064,880 rent-exempt lamports. The stored-seed variant updated in 169 CU with 57 bytes at 1,287,600 lamports. [December 12 deployment scorecard](audit/framework-cycle-2026-12-12/deployment-scorecard.md)
+
+Adding `--compact-headers` saved 56 bytes on each of the 42 deployments. Hopper's hello, counter, vault and treasury measured 432, 3,656, 6,856 and 20,816 bytes. All 172 CU measurements matched the corresponding deployment with the original header table. The four exact-size ProgramData rent minima on devnet each fell by 144,200 lamports. [Paired segment and VM results](audit/framework-cycle-2026-12-12/compact-headers.json) · [Rent quotes](audit/framework-cycle-2026-12-12/compact-header-rent.json)
+
 The [December 11 same-toolchain scorecard](audit/framework-baseline-2026-12-11/README.md)
 gives CU per instruction, executable bytes, persistent account bytes and
 rent-exempt lamports for hello, counter, vault and treasury. It includes
 Pina 0.26.0, both measured Anchor releases, Quasar's release branch and
-handwritten Pinocchio. Across releases and development branches, Hopper leads 13 of 17 instructions. Quasar master updates the counter in 330 CU and pauses the treasury as guardian in 64 CU.
+handwritten Pinocchio. Across releases and development branches, Hopper leads 13 of 17 instructions. Quasar master updates the counter in 330 CU and pauses the treasury as guardian in 64 CU. The refreshed scorecard includes each measured branch, the Pina options and the comparable Typhoon example. [Per-peer CU, executable size and rent](audit/framework-cycle-2026-12-11/scorecard.md)
 
 An optional sBPF v3 deployment copy saves 288 bytes on each of the 28 peer-grid binaries. The packed Hopper hello and counter each required 741,600 fewer rent-exempt lamports on public devnet. The application counter still occupies 25 bytes. [Packaging comparison and devnet account costs](audit/sbpf-pack-2026-12-11/README.md)
 

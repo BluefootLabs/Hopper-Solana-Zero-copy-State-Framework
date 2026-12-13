@@ -1,0 +1,171 @@
+{
+  "elf": "cc96a19d71a5b9850f43baec8a99ba466f1fd97f49b49c561406b7e2c1ba923f",
+  "observer": "f14397b0d884d0083dae95c366dacf47f1d11e5a9f57e2c48f6dcbe19af4412f",
+  "counterCases": [
+    {
+      "instructionBytes": 1,
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1461,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 335,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "instructionBytes": 2,
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1461,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 335,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "instructionBytes": 3,
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1461,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 335,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "instructionBytes": 4,
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1461,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 335,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "instructionBytes": 5,
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1461,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 335,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "instructionBytes": 6,
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1461,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 335,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "instructionBytes": 7,
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1461,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 335,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "instructionBytes": 8,
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1461,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 335,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "instructionBytes": 9,
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1461,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 335,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "instructionBytes": 16,
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1461,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 335,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "instructionBytes": 17,
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1461,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 335,
+          "ok": true
+        }
+      ]
+    }
+  ]
+}

@@ -1941,6 +1941,10 @@ impl<'info> AccountView<'info> {
     /// on the failure path, where compute cost is irrelevant.
     #[inline(always)]
     pub fn expect_signer_writable(&self, need_signer: bool, need_writable: bool) -> ProgramResult {
+        #[cfg(target_endian = "little")]
+        if need_signer && need_writable {
+            return Ok(self.backend().require_signer_and_writable()?);
+        }
         // Fast path: one packed-header read + one masked compare on the native
         // backend, never touching `data_len` (unlike `flags()`, which also
         // computes the has-data bit). `need_signer`/`need_writable` are
@@ -1987,6 +1991,22 @@ impl<'info> AccountView<'info> {
         // Which of the two it was, on the path that fails either way.
         self.require_writable()?;
         ProgramError::err_borrow_failed()
+    }
+
+    /// Check a held mutable field whose address need not survive a later PDA
+    /// initialization. Read the packed loader flags once on little-endian targets.
+    #[doc(hidden)]
+    #[inline(always)]
+    pub fn check_writable_unborrowed_packed(&self) -> ProgramResult {
+        #[cfg(target_endian = "little")]
+        {
+            self.backend().require_writable_unborrowed()?;
+            borrow_registry::check_mutable(self.address())
+        }
+        #[cfg(target_endian = "big")]
+        {
+            self.check_writable_unborrowed()
+        }
     }
 
     /// The layout tests of [`check_loadable`](Self::check_loadable), for a

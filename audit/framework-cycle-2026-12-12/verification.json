@@ -1,0 +1,169 @@
+{
+  "oneAccountReplay": {
+    "verified": 81,
+    "failed": 0,
+    "solver": "Kissat",
+    "unwind": 10,
+    "command": "cargo kani -Z unstable-options --harness differential_one_canonical_account --harness-timeout 90s --output-format terse"
+  },
+  "twoAccountFastWalk": {
+    "verified": 90,
+    "source": "fast-walk-proof.json"
+  },
+  "originalNativeProofs": {
+    "verified": 27,
+    "total": 27,
+    "pending": [],
+    "scope": "Cumulative across the bounded proof runs. See the individual source hashes."
+  },
+  "twoAccountScanner": {
+    "verified": 91,
+    "failed": 0,
+    "source": "../framework-baseline-2026-12-12/scanner.json"
+  },
+  "workspaceBeforeReturnFolding": {
+    "command": "cargo test --locked --offline --workspace --all-targets -j 3",
+    "suites": 304,
+    "passed": 3540,
+    "failed": 0,
+    "ignored": 139,
+    "includesTrybuild": true
+  },
+  "workspace": {
+    "command": "cargo test --locked --offline --workspace --all-targets -j 3",
+    "suites": 304,
+    "passed": 3544,
+    "failed": 0,
+    "ignored": 139,
+    "includesTrybuild": true,
+    "logSha256": "43bd5f3fdae0c37b0848216a7b3d9c27e59c06e318ad2cfc79fcd1476c20a349"
+  },
+  "targetedPackingTests": [
+    "folds_only_unconditional_paths_to_an_exit",
+    "refuses_older_programs_and_release_records_outside_the_image",
+    "strips_only_metadata_and_can_pack_its_own_output",
+    "deployment_copies_rewrite_code_only_when_requested",
+    "removes_only_trailing_zero_headers_and_preserves_the_loaded_image"
+  ],
+  "workspaceBeforeHeaderCompaction": {
+    "command": "cargo test --locked --offline --workspace --all-targets -j 3",
+    "suites": 304,
+    "passed": 3542,
+    "failed": 0,
+    "ignored": 139,
+    "includesTrybuild": true
+  },
+  "directPackingOptions": {
+    "inputs": 42,
+    "invocations": 84,
+    "matchingImages": 84,
+    "cliSha256": "2e0d78a7c0c13d5836cbb8d176352ff44a274b3d1259ead53c5ef065f2b634e4",
+    "flags": [
+      "--compact-headers",
+      "--fold-returns"
+    ],
+    "comparison": "Each flag order on the original ELF matched its recorded folded compactSha256 in compact-headers.json."
+  },
+  "oracleMarkers": {
+    "verified": 100,
+    "failed": 0,
+    "source": "marker-proof.json"
+  },
+  "nativeAfterMarkerProof": {
+    "passed": 141,
+    "failed": 0,
+    "ignored": 0,
+    "logSha256": "e6144f1bd5163c39869dcf70d3a617c747ce43b61f0fdcb907f6e612a09fef00"
+  },
+  "boundedParserHostTests": {
+    "passed": 142,
+    "failed": 0,
+    "ignored": 0,
+    "logSha256": "26cf7f482167626314ffef421aaf665c71c14120dc96a368362415566bf0c5c3",
+    "command": "cargo test --offline --locked -p hopper-native --lib",
+    "originalThreeAccountParameterTuples": 39366,
+    "distinctThreeAccountEncodings": 8910,
+    "materializationCapacities": [
+      1,
+      4
+    ],
+    "fusedReaderComparisons": 17820,
+    "originalTwoAccountParameterTuples": 1458,
+    "hostFixtureUtf8LfSha256": "10641e1f8c2c8aad86ca054aee04dd551f36f36a521895bfde7fcf46bcf75429"
+  },
+  "scannerMiri": {
+    "toolchain": "nightly-2026-08-01",
+    "flags": "-Zmiri-tree-borrows",
+    "scope": "scripts/miri-core.sh filters",
+    "passed": 70,
+    "failed": 0,
+    "ignored": 0,
+    "logSha256": "a3528d3f40b3f8236e7648021c91ff65d775749323f80c816b18ec4e943ab4d6"
+  },
+  "scannerFuzz": {
+    "toolchain": "nightly-2026-08-01",
+    "arguments": [
+      "-max_total_time=15",
+      "-timeout=5"
+    ],
+    "targets": {
+      "fuzz_instruction_frame": {
+        "runs": 3120460,
+        "seconds": 16,
+        "exitCode": 0,
+        "logSha256": "fe024320c3da6031408646bb9ee5144d495c81aba5c7aa7936db76ad03d3e8c8"
+      },
+      "fuzz_decode_header": {
+        "runs": 26745647,
+        "seconds": 16,
+        "exitCode": 0,
+        "logSha256": "9755c7239aad5bd2a9be5f6d43d3bd90085e4f1ccce2a1869c07c0205d1b0f4e"
+      },
+      "fuzz_decode_segments": {
+        "runs": 14742893,
+        "seconds": 16,
+        "exitCode": 0,
+        "logSha256": "9f8a2ea375251972c5ef3e288179558e54a5d3badb75fefb65a7f7621231b0cf"
+      },
+      "fuzz_pod_overlay": {
+        "runs": 27275932,
+        "seconds": 16,
+        "exitCode": 0,
+        "logSha256": "51a86a3ae95134cb076c5f94b3895df718a9d6c5e88f8c1ba7c7c46d64d602d8"
+      },
+      "fuzz_account_view_load": {
+        "runs": 1035373,
+        "seconds": 19,
+        "exitCode": 0,
+        "logSha256": "333f9918a36c2ff785620303f5739c23fbc3c3d72f0ff5da07a54cd37fd53126"
+      }
+    },
+    "totalExecutions": 72920305
+  },
+  "workspaceBeforeScanner": {
+    "command": "cargo test --locked --offline --workspace --all-targets -j 3",
+    "suites": 304,
+    "passed": 3543,
+    "failed": 0,
+    "ignored": 139,
+    "includesTrybuild": true,
+    "logSha256": "2db3dd043cdafb756991a033ac49028daae1014dd90f10b5fbfdd030073b779e"
+  },
+  "twoAccountFusedWalk": {
+    "verified": 810,
+    "failed": 0,
+    "source": "fused-two-account-proof.json"
+  },
+  "threeAccountSkipOnly": {
+    "verified": 48,
+    "failed": 0,
+    "source": "skip-only-proof.json"
+  },
+  "threeAccountReaders": {
+    "rawFull": 24,
+    "rawSkipOnly": 24,
+    "checked": 24,
+    "failed": 0,
+    "source": "three-account-proof.json"
+  }
+}

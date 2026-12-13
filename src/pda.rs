@@ -28,6 +28,9 @@ pub use hopper_runtime::pda::verify_pda;
 /// Verify a PDA with an explicit bump seed appended to the seed list.
 pub use hopper_runtime::pda::verify_pda_with_bump;
 
+#[doc(hidden)]
+pub use hopper_runtime::pda::verify_pda_address_after_owner;
+
 /// One-sha256 PDA verification for an address already bound to a
 /// program-owned or about-to-be-created account, and its curve-checked twin.
 /// `#[derive(Accounts)]` picks between them per field.

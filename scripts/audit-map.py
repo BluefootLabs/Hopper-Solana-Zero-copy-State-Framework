@@ -317,18 +317,44 @@ def on_chain_only(text: str, masked: str, at: int) -> bool:
     return False
 
 
+PROOF_DIR = "/kani_proofs/"
+PROOF_PARENT = re.compile(r"#\[cfg\(kani\)\]\s*(?:pub(?:\([a-z]+\))?\s+)?mod\s+kani_proofs\b")
+
+
+def proof_files(names: list[str]) -> list[str]:
+    """Files of a `kani_proofs` directory. Such a directory holds the
+    modules of a `mod kani_proofs` that its parent file declares under
+    `#[cfg(kani)]`, so they are proof code. The declaration is checked: a
+    directory of that name whose parent compiles it for every build would
+    hide host `unsafe` from the map."""
+    found = [name for name in names if PROOF_DIR in name]
+    for name in found:
+        parent = ROOT / (name.split(PROOF_DIR)[0] + ".rs")
+        if not parent.is_file() or not PROOF_PARENT.search(
+            mask(parent.read_text(encoding="utf-8", errors="replace"))
+        ):
+            raise SystemExit(
+                f"{name}: {parent.relative_to(ROOT).as_posix()} does not declare "
+                "`mod kani_proofs` under `#[cfg(kani)]`"
+            )
+    return found
+
+
 def build() -> dict:
+    proofs = set(proof_files(tracked("*.rs")))
     sources = [
         name for name in tracked("*.rs")
         if (name.startswith(("crates/", "src/", "tools/")))
         and "/tests/" not in name and "/benches/" not in name and "/examples/" not in name
         and "/fuzz/" not in name and not name.endswith("_tests.rs")
+        and name not in proofs
     ]
     test_files = [
         name for name in tracked("*.rs")
         if "/tests/" in name or name.startswith(("tests/", "fuzz/", "bench/"))
         # A `*_tests.rs` module is declared under `#[cfg(test)]` by its parent.
         or name.endswith("_tests.rs")
+        or name in proofs
     ]
 
     # Test regions: whole test files, and `#[cfg(test)]` / `#[cfg(kani)]`

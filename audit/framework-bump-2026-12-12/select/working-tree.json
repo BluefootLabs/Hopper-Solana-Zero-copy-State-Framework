@@ -1,0 +1,44 @@
+{
+  "patchSha256": "b603dae141c6281a5949c67407ef55c952cde30b51ee89fde238f414a15c411c",
+  "sourceUtf8LfSha256": {
+    "crates/hopper-native/src/pda.rs": "985cb98a652c132dbaa2a070f5ce3b494ff3806e805bc431afe9450587f36085",
+    "crates/hopper-runtime/src/pda.rs": "3c897f9e010b3f955da0b1957770d524d9145a16dedd31d9ebfef3885f2062ca",
+    "src/pda.rs": "5663d77b8b392af9af315ae078a5d96d9c2a7030bbfb695bc7ab11a2d0cf379c",
+    "crates/hopper-macros-proc/src/context.rs": "f46e3e1a398f502c934bfe5a87f93957d04cd57d661a590268d44b6db6f4d3f2",
+    "crates/hopper-macros-proc/src/program.rs": "d0dc48a41e0d3d301e896ee7959adadf0b4342a240238d814aa47aa9b34d83df"
+  },
+  "release": [
+    {
+      "package": "counter-hopper",
+      "manifest": "bench/framework-comparison/programs/counter/hopper/Cargo.toml",
+      "controlBytes": 3944,
+      "controlSha256": "e5fb5f6a32915b04abfad2dd52adcdf7fc759153ef4bd7c3eb9c70f6fb55942e",
+      "candidateBytes": 3920,
+      "candidateSha256": "833638c22223c521ba323ee02565340726fefd3b6391f29a27a82e8c50e61ff6"
+    },
+    {
+      "package": "vault-hopper",
+      "manifest": "bench/framework-comparison/programs/vault/hopper/Cargo.toml",
+      "controlBytes": 6992,
+      "controlSha256": "f27b48967ddb891ff704063cafb3cd08707d65f65d77e21d82b22547c0a5f500",
+      "candidateBytes": 6976,
+      "candidateSha256": "7f68249a33f6f85bb797c2d0da5c1465fd8d4ebb720efe8b13726364584523e9"
+    },
+    {
+      "package": "treasury-hopper",
+      "manifest": "bench/framework-comparison/programs/treasury/hopper/Cargo.toml",
+      "controlBytes": 20832,
+      "controlSha256": "be9bb50c173d697409b31524de8e594f9867f4b4cbefcd261026d8e150d68e81",
+      "candidateBytes": 20832,
+      "candidateSha256": "91e37fbc34b1fdd76a12e2b04dd3dcc205bb7856af7aa8522610591bf24c27e7"
+    },
+    {
+      "package": "hello-hopper",
+      "manifest": "bench/framework-comparison/programs/hello/hopper/Cargo.toml",
+      "controlBytes": 736,
+      "controlSha256": "898aca083d9b070d39c5f4b5857746eab2c5f470326b0d49f066ae50f4bacc9e",
+      "candidateBytes": 736,
+      "candidateSha256": "898aca083d9b070d39c5f4b5857746eab2c5f470326b0d49f066ae50f4bacc9e"
+    }
+  ]
+}

@@ -1,0 +1,743 @@
+{
+  "tool": "Kani 0.67.0",
+  "solver": "Kissat",
+  "sourceRevision": "d1427ee7455790174ae8b06ed40d995e9fe59614",
+  "command": "cargo kani -Z unstable-options --harness differential_fast_walk_two_accounts --harness-timeout 90s --output-format terse",
+  "processAddressSpaceBytes": 2500000000,
+  "jobs": 1,
+  "unwind": 10,
+  "instructionBytes": 0,
+  "suppliedProgramIdHex": "c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4",
+  "materializationCapacity": 4,
+  "hostEncoderComparisons": 162,
+  "distinctFrames": 90,
+  "verified": 90,
+  "checks": "Both accepted slots, resolved canonical offsets, empty instruction slice, and every byte of the supplied program ID",
+  "pilot": "One 32-byte memcmp exceeded the checked loop bound of ten. Four eight-byte comparisons cover the same 32 bytes within that bound.",
+  "sourceUtf8LfSha256": {
+    "raw_input.rs": "a44f508d5b1eb02763a93d18567eec47c7e75d800020d7d4296977268459b665",
+    "raw_input/proof_fixture.rs": "094da58c7d8b356fd461c76c55339fa531106bb678555133f2785da5a45291fc"
+  },
+  "cases": [
+    {
+      "firstDataBytes": 0,
+      "secondMarker": 0,
+      "secondDataBytes": null,
+      "checks": 520,
+      "unreachable": 8,
+      "verificationSeconds": 3.8059957
+    },
+    {
+      "firstDataBytes": 0,
+      "secondMarker": 255,
+      "secondDataBytes": 0,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8545427
+    },
+    {
+      "firstDataBytes": 0,
+      "secondMarker": 255,
+      "secondDataBytes": 1,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8387027
+    },
+    {
+      "firstDataBytes": 0,
+      "secondMarker": 255,
+      "secondDataBytes": 2,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.858554
+    },
+    {
+      "firstDataBytes": 0,
+      "secondMarker": 255,
+      "secondDataBytes": 3,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.9375973
+    },
+    {
+      "firstDataBytes": 0,
+      "secondMarker": 255,
+      "secondDataBytes": 4,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.717683
+    },
+    {
+      "firstDataBytes": 0,
+      "secondMarker": 255,
+      "secondDataBytes": 5,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8758361
+    },
+    {
+      "firstDataBytes": 0,
+      "secondMarker": 255,
+      "secondDataBytes": 6,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.813191
+    },
+    {
+      "firstDataBytes": 0,
+      "secondMarker": 255,
+      "secondDataBytes": 7,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.7922766
+    },
+    {
+      "firstDataBytes": 0,
+      "secondMarker": 255,
+      "secondDataBytes": 8,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8090117
+    },
+    {
+      "firstDataBytes": 1,
+      "secondMarker": 0,
+      "secondDataBytes": null,
+      "checks": 520,
+      "unreachable": 8,
+      "verificationSeconds": 3.9863381
+    },
+    {
+      "firstDataBytes": 1,
+      "secondMarker": 255,
+      "secondDataBytes": 0,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.889862
+    },
+    {
+      "firstDataBytes": 1,
+      "secondMarker": 255,
+      "secondDataBytes": 1,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.9111986
+    },
+    {
+      "firstDataBytes": 1,
+      "secondMarker": 255,
+      "secondDataBytes": 2,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.7711892
+    },
+    {
+      "firstDataBytes": 1,
+      "secondMarker": 255,
+      "secondDataBytes": 3,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 5.190338
+    },
+    {
+      "firstDataBytes": 1,
+      "secondMarker": 255,
+      "secondDataBytes": 4,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 4.0684977
+    },
+    {
+      "firstDataBytes": 1,
+      "secondMarker": 255,
+      "secondDataBytes": 5,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.9061728
+    },
+    {
+      "firstDataBytes": 1,
+      "secondMarker": 255,
+      "secondDataBytes": 6,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 4.1320043
+    },
+    {
+      "firstDataBytes": 1,
+      "secondMarker": 255,
+      "secondDataBytes": 7,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8126833
+    },
+    {
+      "firstDataBytes": 1,
+      "secondMarker": 255,
+      "secondDataBytes": 8,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.77127
+    },
+    {
+      "firstDataBytes": 2,
+      "secondMarker": 0,
+      "secondDataBytes": null,
+      "checks": 520,
+      "unreachable": 8,
+      "verificationSeconds": 3.8747447
+    },
+    {
+      "firstDataBytes": 2,
+      "secondMarker": 255,
+      "secondDataBytes": 0,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8671777
+    },
+    {
+      "firstDataBytes": 2,
+      "secondMarker": 255,
+      "secondDataBytes": 1,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8305175
+    },
+    {
+      "firstDataBytes": 2,
+      "secondMarker": 255,
+      "secondDataBytes": 2,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8779662
+    },
+    {
+      "firstDataBytes": 2,
+      "secondMarker": 255,
+      "secondDataBytes": 3,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.7752974
+    },
+    {
+      "firstDataBytes": 2,
+      "secondMarker": 255,
+      "secondDataBytes": 4,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.9527154
+    },
+    {
+      "firstDataBytes": 2,
+      "secondMarker": 255,
+      "secondDataBytes": 5,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.764868
+    },
+    {
+      "firstDataBytes": 2,
+      "secondMarker": 255,
+      "secondDataBytes": 6,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.905025
+    },
+    {
+      "firstDataBytes": 2,
+      "secondMarker": 255,
+      "secondDataBytes": 7,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8934643
+    },
+    {
+      "firstDataBytes": 2,
+      "secondMarker": 255,
+      "secondDataBytes": 8,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.80484
+    },
+    {
+      "firstDataBytes": 3,
+      "secondMarker": 0,
+      "secondDataBytes": null,
+      "checks": 520,
+      "unreachable": 8,
+      "verificationSeconds": 5.0363755
+    },
+    {
+      "firstDataBytes": 3,
+      "secondMarker": 255,
+      "secondDataBytes": 0,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 4.002374
+    },
+    {
+      "firstDataBytes": 3,
+      "secondMarker": 255,
+      "secondDataBytes": 1,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.811838
+    },
+    {
+      "firstDataBytes": 3,
+      "secondMarker": 255,
+      "secondDataBytes": 2,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.7937603
+    },
+    {
+      "firstDataBytes": 3,
+      "secondMarker": 255,
+      "secondDataBytes": 3,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.806819
+    },
+    {
+      "firstDataBytes": 3,
+      "secondMarker": 255,
+      "secondDataBytes": 4,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.9393423
+    },
+    {
+      "firstDataBytes": 3,
+      "secondMarker": 255,
+      "secondDataBytes": 5,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 4.5821624
+    },
+    {
+      "firstDataBytes": 3,
+      "secondMarker": 255,
+      "secondDataBytes": 6,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.7507837
+    },
+    {
+      "firstDataBytes": 3,
+      "secondMarker": 255,
+      "secondDataBytes": 7,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.9034953
+    },
+    {
+      "firstDataBytes": 3,
+      "secondMarker": 255,
+      "secondDataBytes": 8,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.802806
+    },
+    {
+      "firstDataBytes": 4,
+      "secondMarker": 0,
+      "secondDataBytes": null,
+      "checks": 520,
+      "unreachable": 8,
+      "verificationSeconds": 3.9237921
+    },
+    {
+      "firstDataBytes": 4,
+      "secondMarker": 255,
+      "secondDataBytes": 0,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.909458
+    },
+    {
+      "firstDataBytes": 4,
+      "secondMarker": 255,
+      "secondDataBytes": 1,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.7735724
+    },
+    {
+      "firstDataBytes": 4,
+      "secondMarker": 255,
+      "secondDataBytes": 2,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.7519548
+    },
+    {
+      "firstDataBytes": 4,
+      "secondMarker": 255,
+      "secondDataBytes": 3,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8023586
+    },
+    {
+      "firstDataBytes": 4,
+      "secondMarker": 255,
+      "secondDataBytes": 4,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8330832
+    },
+    {
+      "firstDataBytes": 4,
+      "secondMarker": 255,
+      "secondDataBytes": 5,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.7563348
+    },
+    {
+      "firstDataBytes": 4,
+      "secondMarker": 255,
+      "secondDataBytes": 6,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.9737093
+    },
+    {
+      "firstDataBytes": 4,
+      "secondMarker": 255,
+      "secondDataBytes": 7,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.773585
+    },
+    {
+      "firstDataBytes": 4,
+      "secondMarker": 255,
+      "secondDataBytes": 8,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8668017
+    },
+    {
+      "firstDataBytes": 5,
+      "secondMarker": 0,
+      "secondDataBytes": null,
+      "checks": 520,
+      "unreachable": 8,
+      "verificationSeconds": 3.8272424
+    },
+    {
+      "firstDataBytes": 5,
+      "secondMarker": 255,
+      "secondDataBytes": 0,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8868916
+    },
+    {
+      "firstDataBytes": 5,
+      "secondMarker": 255,
+      "secondDataBytes": 1,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.7808585
+    },
+    {
+      "firstDataBytes": 5,
+      "secondMarker": 255,
+      "secondDataBytes": 2,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8509347
+    },
+    {
+      "firstDataBytes": 5,
+      "secondMarker": 255,
+      "secondDataBytes": 3,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8895144
+    },
+    {
+      "firstDataBytes": 5,
+      "secondMarker": 255,
+      "secondDataBytes": 4,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8839889
+    },
+    {
+      "firstDataBytes": 5,
+      "secondMarker": 255,
+      "secondDataBytes": 5,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8149488
+    },
+    {
+      "firstDataBytes": 5,
+      "secondMarker": 255,
+      "secondDataBytes": 6,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8372898
+    },
+    {
+      "firstDataBytes": 5,
+      "secondMarker": 255,
+      "secondDataBytes": 7,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 4.184457
+    },
+    {
+      "firstDataBytes": 5,
+      "secondMarker": 255,
+      "secondDataBytes": 8,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8141654
+    },
+    {
+      "firstDataBytes": 6,
+      "secondMarker": 0,
+      "secondDataBytes": null,
+      "checks": 520,
+      "unreachable": 8,
+      "verificationSeconds": 3.8137732
+    },
+    {
+      "firstDataBytes": 6,
+      "secondMarker": 255,
+      "secondDataBytes": 0,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.7590535
+    },
+    {
+      "firstDataBytes": 6,
+      "secondMarker": 255,
+      "secondDataBytes": 1,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.947042
+    },
+    {
+      "firstDataBytes": 6,
+      "secondMarker": 255,
+      "secondDataBytes": 2,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8098383
+    },
+    {
+      "firstDataBytes": 6,
+      "secondMarker": 255,
+      "secondDataBytes": 3,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.9083662
+    },
+    {
+      "firstDataBytes": 6,
+      "secondMarker": 255,
+      "secondDataBytes": 4,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8573468
+    },
+    {
+      "firstDataBytes": 6,
+      "secondMarker": 255,
+      "secondDataBytes": 5,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8189902
+    },
+    {
+      "firstDataBytes": 6,
+      "secondMarker": 255,
+      "secondDataBytes": 6,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 4.189408
+    },
+    {
+      "firstDataBytes": 6,
+      "secondMarker": 255,
+      "secondDataBytes": 7,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8487365
+    },
+    {
+      "firstDataBytes": 6,
+      "secondMarker": 255,
+      "secondDataBytes": 8,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 4.301019
+    },
+    {
+      "firstDataBytes": 7,
+      "secondMarker": 0,
+      "secondDataBytes": null,
+      "checks": 520,
+      "unreachable": 8,
+      "verificationSeconds": 3.8298995
+    },
+    {
+      "firstDataBytes": 7,
+      "secondMarker": 255,
+      "secondDataBytes": 0,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.779288
+    },
+    {
+      "firstDataBytes": 7,
+      "secondMarker": 255,
+      "secondDataBytes": 1,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 4.3752966
+    },
+    {
+      "firstDataBytes": 7,
+      "secondMarker": 255,
+      "secondDataBytes": 2,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.827053
+    },
+    {
+      "firstDataBytes": 7,
+      "secondMarker": 255,
+      "secondDataBytes": 3,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.851594
+    },
+    {
+      "firstDataBytes": 7,
+      "secondMarker": 255,
+      "secondDataBytes": 4,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.7751832
+    },
+    {
+      "firstDataBytes": 7,
+      "secondMarker": 255,
+      "secondDataBytes": 5,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8061354
+    },
+    {
+      "firstDataBytes": 7,
+      "secondMarker": 255,
+      "secondDataBytes": 6,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8043165
+    },
+    {
+      "firstDataBytes": 7,
+      "secondMarker": 255,
+      "secondDataBytes": 7,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8011699
+    },
+    {
+      "firstDataBytes": 7,
+      "secondMarker": 255,
+      "secondDataBytes": 8,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 4.0991697
+    },
+    {
+      "firstDataBytes": 8,
+      "secondMarker": 0,
+      "secondDataBytes": null,
+      "checks": 520,
+      "unreachable": 8,
+      "verificationSeconds": 3.739729
+    },
+    {
+      "firstDataBytes": 8,
+      "secondMarker": 255,
+      "secondDataBytes": 0,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 4.312592
+    },
+    {
+      "firstDataBytes": 8,
+      "secondMarker": 255,
+      "secondDataBytes": 1,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8527145
+    },
+    {
+      "firstDataBytes": 8,
+      "secondMarker": 255,
+      "secondDataBytes": 2,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.9264598
+    },
+    {
+      "firstDataBytes": 8,
+      "secondMarker": 255,
+      "secondDataBytes": 3,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8339074
+    },
+    {
+      "firstDataBytes": 8,
+      "secondMarker": 255,
+      "secondDataBytes": 4,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.7895644
+    },
+    {
+      "firstDataBytes": 8,
+      "secondMarker": 255,
+      "secondDataBytes": 5,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8122268
+    },
+    {
+      "firstDataBytes": 8,
+      "secondMarker": 255,
+      "secondDataBytes": 6,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8452463
+    },
+    {
+      "firstDataBytes": 8,
+      "secondMarker": 255,
+      "secondDataBytes": 7,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8779995
+    },
+    {
+      "firstDataBytes": 8,
+      "secondMarker": 255,
+      "secondDataBytes": 8,
+      "checks": 520,
+      "unreachable": 13,
+      "verificationSeconds": 3.8131454
+    }
+  ]
+}

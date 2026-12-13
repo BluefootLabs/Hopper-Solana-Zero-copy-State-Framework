@@ -1,0 +1,82 @@
+{
+  "observedUTC": "2026-12-12 03:56:54 UTC",
+  "peers": [
+    {
+      "repo": "pina-rs/pina",
+      "defaultBranch": "main",
+      "refs": {
+        "refs/heads/main": "7e49c7dde4b2b0d937c02507296e8bee00a1e954",
+        "refs/tags/v0.26.0": "3283c66c8f2cb80974fe6847861cf995dd6046c3"
+      },
+      "newestGitHubRelease": "v0.26.0"
+    },
+    {
+      "repo": "otter-sec/anchor",
+      "defaultBranch": "master",
+      "refs": {
+        "refs/heads/master": "bcc23b3d53cddae86db1a5aebe1d4ff758199cfc",
+        "refs/heads/anchor-next": "f27abd70ad664a4ec2ce555cad939c465cc165c9",
+        "refs/tags/v1.2.2": "8d9d1488d9b8af41b266d7513eea2e668adf15a2",
+        "refs/tags/v2.0.0-rc.4": "2cdb58ba8fd9139942ffe235ed5c5c01072138b8"
+      },
+      "newestGitHubRelease": "v0.32.3"
+    },
+    {
+      "repo": "anza-xyz/pinocchio",
+      "defaultBranch": "main",
+      "refs": {
+        "refs/heads/main": "d14e7f6c4983550c00c8e89845a79de63b585cc4",
+        "refs/tags/pinocchio@v0.12.0": "85c9d4b141322f2a1eea78c5690372f448991445",
+        "refs/tags/pinocchio-token@v0.8.0": "1c045ff3b9668a735b03f37de488b9d8f8e63d3b",
+        "refs/tags/pinocchio-system@v0.7.1": "174f96237c13106629b185579fd3e5027ff176a1"
+      },
+      "newestGitHubRelease": "pinocchio-associated-token-account@v0.6.0"
+    },
+    {
+      "repo": "blueshift-gg/quasar",
+      "defaultBranch": "master",
+      "refs": {
+        "refs/heads/master": "b0de7db4cd271654a2dcf78807dd865e98e0b339",
+        "refs/heads/0.2.0-release": "5d6adbbe9866f31b031300065dc4551c6f3f251c",
+        "refs/heads/0.1.0-release": "03617018c2665340abc63dc9f7becda55a25ce48"
+      },
+      "newestGitHubRelease": null
+    },
+    {
+      "repo": "staratlasmeta/star_frame",
+      "defaultBranch": "main",
+      "refs": {
+        "refs/heads/main": "d13c1f13a76e7fb106ab62876989899b300e4727",
+        "refs/tags/v0.30.0": "7cf2826bbef0f8d39881c21fbf007df43f96e57f"
+      },
+      "newestGitHubRelease": "v0.30.0"
+    },
+    {
+      "repo": "regolith-labs/steel",
+      "defaultBranch": "master",
+      "refs": {
+        "refs/heads/master": "318c4f53e1215429c75f3330ec29c923f4534527",
+        "refs/tags/2.1.0": "d70e5c4b5539a935b7b318e8c2fbe7e7ccad80ba"
+      },
+      "newestGitHubRelease": "2.1.0"
+    },
+    {
+      "repo": "aursen-labs/typhoon",
+      "defaultBranch": "main",
+      "refs": {
+        "refs/heads/main": "9491aa7ae1b0bc67806769649f190616c6b561ea",
+        "refs/tags/v0.3.0": "f9bb2524a59717871ec3025afd9ebfc23a73b396"
+      },
+      "newestGitHubRelease": "v0.3.0"
+    },
+    {
+      "repo": "blueshift-gg/zeropod",
+      "defaultBranch": "main",
+      "refs": {
+        "refs/heads/main": "8a607caf7861c932786e3f7d8759a7c066671b25",
+        "refs/tags/v0.4.0": "8a607caf7861c932786e3f7d8759a7c066671b25"
+      },
+      "newestGitHubRelease": "v0.4.0"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+[workspace]
+[package]
+name = "hopper-flag-probe"
+version = "0.0.0"
+edition = "2021"
+[lib]
+path = "proof.rs"
+[dependencies]
+hopper-native = { path = "../checkout/crates/hopper-native" }
+hopper-runtime = { path = "../checkout/crates/hopper-runtime" }

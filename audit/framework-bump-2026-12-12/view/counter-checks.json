@@ -1,0 +1,554 @@
+{
+  "test": "bench/framework-comparison/verifier/tests/counter_frame.rs",
+  "testUtf8LfSha256": "4757666fb51f4bb8b896424265f3fee267ce6d9e14f63bad5e7df6315125afb1",
+  "verifierSha256": "5fdbb7fed95ebabb48949d271f1e002b1b40fca04251bb20cce2a7a2fa680819",
+  "mollusk": "0.15.1",
+  "modes": {
+    "compiler": {
+      "binaries": {
+        "CONTROL": "e5fb5f6a32915b04abfad2dd52adcdf7fc759153ef4bd7c3eb9c70f6fb55942e",
+        "FIXTURE": "295ca949a49bfbd6dac06c23e3b43c261637be8623d6004a9a6035f03344013b"
+      },
+      "cases": [
+        {
+          "candidateCu": 16,
+          "case": "empty",
+          "controlCu": 17,
+          "result": "Err(InvalidInstructionData)"
+        },
+        {
+          "candidateCu": 17,
+          "case": "short",
+          "controlCu": 18,
+          "result": "Err(InvalidInstructionData)"
+        },
+        {
+          "candidateCu": 17,
+          "case": "long",
+          "controlCu": 18,
+          "result": "Err(InvalidInstructionData)"
+        },
+        {
+          "candidateCu": 32,
+          "case": "unsigned create",
+          "controlCu": 37,
+          "result": "Err(MissingRequiredSignature)"
+        },
+        {
+          "candidateCu": 1456,
+          "case": "create",
+          "controlCu": 1459,
+          "result": "Ok(())"
+        },
+        {
+          "candidateCu": 33,
+          "case": "occupied",
+          "controlCu": 38,
+          "result": "Err(AccountAlreadyInitialized)"
+        },
+        {
+          "candidateCu": 333,
+          "case": "update",
+          "controlCu": 334,
+          "result": "Ok(())"
+        },
+        {
+          "candidateCu": 47,
+          "case": "byte 0",
+          "controlCu": 48,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 47,
+          "case": "byte 1",
+          "controlCu": 48,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 333,
+          "case": "byte 2",
+          "controlCu": 334,
+          "result": "Ok(())"
+        },
+        {
+          "candidateCu": 333,
+          "case": "byte 3",
+          "controlCu": 334,
+          "result": "Ok(())"
+        },
+        {
+          "candidateCu": 50,
+          "case": "byte 4",
+          "controlCu": 51,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 50,
+          "case": "byte 5",
+          "controlCu": 51,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 50,
+          "case": "byte 6",
+          "controlCu": 51,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 50,
+          "case": "byte 7",
+          "controlCu": 51,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 50,
+          "case": "byte 8",
+          "controlCu": 51,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 50,
+          "case": "byte 9",
+          "controlCu": 51,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 50,
+          "case": "byte 10",
+          "controlCu": 51,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 50,
+          "case": "byte 11",
+          "controlCu": 51,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 52,
+          "case": "byte 12",
+          "controlCu": 53,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 52,
+          "case": "byte 13",
+          "controlCu": 53,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 52,
+          "case": "byte 14",
+          "controlCu": 53,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 52,
+          "case": "byte 15",
+          "controlCu": 53,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 223,
+          "case": "byte 16",
+          "controlCu": 224,
+          "result": "Err(InvalidSeeds)"
+        },
+        {
+          "candidateCu": 333,
+          "case": "legacy epoch",
+          "controlCu": 334,
+          "result": "Ok(())"
+        },
+        {
+          "candidateCu": 33,
+          "case": "owner",
+          "controlCu": 34,
+          "result": "Err(IncorrectProgramId)"
+        },
+        {
+          "candidateCu": 27,
+          "case": "unsigned update",
+          "controlCu": 28,
+          "result": "Err(MissingRequiredSignature)"
+        },
+        {
+          "candidateCu": 31,
+          "case": "readonly",
+          "controlCu": 32,
+          "result": "Err(Immutable)"
+        },
+        {
+          "candidateCu": 237,
+          "case": "overflow",
+          "controlCu": 238,
+          "result": "Err(ArithmeticOverflow)"
+        }
+      ]
+    },
+    "packed": {
+      "binaries": {
+        "CONTROL": "3a3cd08bdbc5f9435042b6874db8757200f5204bcdcf0fad1e73f7ef59a1b2f5",
+        "FIXTURE": "48dfd94203fc46e94ab8296a0af2413a07a615f9caf2d9d4482ea61b68ee8a29"
+      },
+      "cases": [
+        {
+          "candidateCu": 16,
+          "case": "empty",
+          "controlCu": 17,
+          "result": "Err(InvalidInstructionData)"
+        },
+        {
+          "candidateCu": 17,
+          "case": "short",
+          "controlCu": 18,
+          "result": "Err(InvalidInstructionData)"
+        },
+        {
+          "candidateCu": 17,
+          "case": "long",
+          "controlCu": 18,
+          "result": "Err(InvalidInstructionData)"
+        },
+        {
+          "candidateCu": 32,
+          "case": "unsigned create",
+          "controlCu": 37,
+          "result": "Err(MissingRequiredSignature)"
+        },
+        {
+          "candidateCu": 1456,
+          "case": "create",
+          "controlCu": 1459,
+          "result": "Ok(())"
+        },
+        {
+          "candidateCu": 33,
+          "case": "occupied",
+          "controlCu": 38,
+          "result": "Err(AccountAlreadyInitialized)"
+        },
+        {
+          "candidateCu": 333,
+          "case": "update",
+          "controlCu": 334,
+          "result": "Ok(())"
+        },
+        {
+          "candidateCu": 47,
+          "case": "byte 0",
+          "controlCu": 48,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 47,
+          "case": "byte 1",
+          "controlCu": 48,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 333,
+          "case": "byte 2",
+          "controlCu": 334,
+          "result": "Ok(())"
+        },
+        {
+          "candidateCu": 333,
+          "case": "byte 3",
+          "controlCu": 334,
+          "result": "Ok(())"
+        },
+        {
+          "candidateCu": 50,
+          "case": "byte 4",
+          "controlCu": 51,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 50,
+          "case": "byte 5",
+          "controlCu": 51,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 50,
+          "case": "byte 6",
+          "controlCu": 51,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 50,
+          "case": "byte 7",
+          "controlCu": 51,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 50,
+          "case": "byte 8",
+          "controlCu": 51,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 50,
+          "case": "byte 9",
+          "controlCu": 51,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 50,
+          "case": "byte 10",
+          "controlCu": 51,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 50,
+          "case": "byte 11",
+          "controlCu": 51,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 52,
+          "case": "byte 12",
+          "controlCu": 53,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 52,
+          "case": "byte 13",
+          "controlCu": 53,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 52,
+          "case": "byte 14",
+          "controlCu": 53,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 52,
+          "case": "byte 15",
+          "controlCu": 53,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 223,
+          "case": "byte 16",
+          "controlCu": 224,
+          "result": "Err(InvalidSeeds)"
+        },
+        {
+          "candidateCu": 333,
+          "case": "legacy epoch",
+          "controlCu": 334,
+          "result": "Ok(())"
+        },
+        {
+          "candidateCu": 33,
+          "case": "owner",
+          "controlCu": 34,
+          "result": "Err(IncorrectProgramId)"
+        },
+        {
+          "candidateCu": 27,
+          "case": "unsigned update",
+          "controlCu": 28,
+          "result": "Err(MissingRequiredSignature)"
+        },
+        {
+          "candidateCu": 31,
+          "case": "readonly",
+          "controlCu": 32,
+          "result": "Err(Immutable)"
+        },
+        {
+          "candidateCu": 237,
+          "case": "overflow",
+          "controlCu": 238,
+          "result": "Err(ArithmeticOverflow)"
+        }
+      ]
+    },
+    "folded": {
+      "binaries": {
+        "CONTROL": "50e41dc54e4cfb8450435604729c9eb10cff8038e0267e18fa1735e76bcb006b",
+        "FIXTURE": "83c6c816558176b23d0d4652fcd9b672d017da59a0aa0981595fcb95d2e7410f"
+      },
+      "cases": [
+        {
+          "candidateCu": 15,
+          "case": "empty",
+          "controlCu": 16,
+          "result": "Err(InvalidInstructionData)"
+        },
+        {
+          "candidateCu": 16,
+          "case": "short",
+          "controlCu": 17,
+          "result": "Err(InvalidInstructionData)"
+        },
+        {
+          "candidateCu": 16,
+          "case": "long",
+          "controlCu": 17,
+          "result": "Err(InvalidInstructionData)"
+        },
+        {
+          "candidateCu": 30,
+          "case": "unsigned create",
+          "controlCu": 35,
+          "result": "Err(MissingRequiredSignature)"
+        },
+        {
+          "candidateCu": 1454,
+          "case": "create",
+          "controlCu": 1457,
+          "result": "Ok(())"
+        },
+        {
+          "candidateCu": 31,
+          "case": "occupied",
+          "controlCu": 36,
+          "result": "Err(AccountAlreadyInitialized)"
+        },
+        {
+          "candidateCu": 332,
+          "case": "update",
+          "controlCu": 333,
+          "result": "Ok(())"
+        },
+        {
+          "candidateCu": 46,
+          "case": "byte 0",
+          "controlCu": 47,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 46,
+          "case": "byte 1",
+          "controlCu": 47,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 332,
+          "case": "byte 2",
+          "controlCu": 333,
+          "result": "Ok(())"
+        },
+        {
+          "candidateCu": 332,
+          "case": "byte 3",
+          "controlCu": 333,
+          "result": "Ok(())"
+        },
+        {
+          "candidateCu": 49,
+          "case": "byte 4",
+          "controlCu": 50,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 49,
+          "case": "byte 5",
+          "controlCu": 50,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 49,
+          "case": "byte 6",
+          "controlCu": 50,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 49,
+          "case": "byte 7",
+          "controlCu": 50,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 49,
+          "case": "byte 8",
+          "controlCu": 50,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 49,
+          "case": "byte 9",
+          "controlCu": 50,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 49,
+          "case": "byte 10",
+          "controlCu": 50,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 49,
+          "case": "byte 11",
+          "controlCu": 50,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 51,
+          "case": "byte 12",
+          "controlCu": 52,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 51,
+          "case": "byte 13",
+          "controlCu": 52,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 51,
+          "case": "byte 14",
+          "controlCu": 52,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 51,
+          "case": "byte 15",
+          "controlCu": 52,
+          "result": "Err(InvalidAccountData)"
+        },
+        {
+          "candidateCu": 222,
+          "case": "byte 16",
+          "controlCu": 223,
+          "result": "Err(InvalidSeeds)"
+        },
+        {
+          "candidateCu": 332,
+          "case": "legacy epoch",
+          "controlCu": 333,
+          "result": "Ok(())"
+        },
+        {
+          "candidateCu": 32,
+          "case": "owner",
+          "controlCu": 33,
+          "result": "Err(IncorrectProgramId)"
+        },
+        {
+          "candidateCu": 26,
+          "case": "unsigned update",
+          "controlCu": 27,
+          "result": "Err(MissingRequiredSignature)"
+        },
+        {
+          "candidateCu": 30,
+          "case": "readonly",
+          "controlCu": 31,
+          "result": "Err(Immutable)"
+        },
+        {
+          "candidateCu": 236,
+          "case": "overflow",
+          "controlCu": 237,
+          "result": "Err(ArithmeticOverflow)"
+        }
+      ]
+    }
+  }
+}

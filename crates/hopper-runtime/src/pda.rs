@@ -163,6 +163,23 @@ pub fn verify_pda_address(
     .map_err(ProgramError::from)
 }
 
+/// Hash-only verification for an owned, held account. All validation
+/// requirements of `verify_pda_address` also apply here.
+#[doc(hidden)]
+#[inline(always)]
+pub fn verify_pda_address_after_owner(
+    seeds: &[&[u8]],
+    program_id: &Address,
+    expected: &Address,
+) -> Result<(), ProgramError> {
+    hopper_native::pda::verify_program_address_after_owner(
+        seeds,
+        crate::native_boundary::as_backend_address(program_id),
+        crate::native_boundary::as_backend_address(expected),
+    )
+    .map_err(ProgramError::from)
+}
+
 /// Refuse `bump` unless it is the canonical bump of `seeds` (given without
 /// the bump): no higher bump derives an address.
 ///

@@ -1368,7 +1368,7 @@ pub mod __runtime {
     // The count-exact entrypoint's per-instruction helpers return the
     // entry code, mapping a refusal through the runtime's cold converter,
     // and restate the account count the entrypoint already tested.
-    pub use hopper_runtime::{assume_entry_checked, entry_refusal};
+    pub use hopper_runtime::{assume_entry_checked, entry_refusal, entry_refusal_single};
 
     // `#[hopper::state]` and `#[hopper::pod]` emit Hopper-owned
     // zero-copy proofs through this path so user code never needs a

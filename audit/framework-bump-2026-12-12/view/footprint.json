@@ -1,0 +1,481 @@
+[
+  {
+    "case": "counter",
+    "peer": "hopper",
+    "sha256": "295ca949a49bfbd6dac06c23e3b43c261637be8623d6004a9a6035f03344013b",
+    "bytes": 3920,
+    "container": 520,
+    "readOnly": 160,
+    "code": 3240,
+    "observed": 2008,
+    "observedInMultipleCalls": 40,
+    "outsideFlow": 1232,
+    "outsideBytesByOpcode": {
+      "0x05": 152,
+      "0x07": 40,
+      "0x0f": 8,
+      "0x15": 64,
+      "0x18": 80,
+      "0x1f": 8,
+      "0x25": 40,
+      "0x2d": 16,
+      "0x55": 8,
+      "0x57": 8,
+      "0x5d": 32,
+      "0x61": 16,
+      "0x63": 16,
+      "0x67": 24,
+      "0x71": 8,
+      "0x72": 8,
+      "0x73": 16,
+      "0x77": 8,
+      "0x79": 120,
+      "0x7a": 24,
+      "0x7b": 48,
+      "0x85": 48,
+      "0x95": 32,
+      "0xa5": 16,
+      "0xb7": 240,
+      "0xbf": 144,
+      "0xc5": 8
+    },
+    "calls": [
+      {
+        "sequence": "00",
+        "wire": "00fa",
+        "cu": 1456,
+        "distinctBytes": 1248,
+        "traceSha256": "061b0928443ffce6d0e93ffbade020509254d2512406f789cd227047819d6365"
+      },
+      {
+        "sequence": "01",
+        "wire": "01",
+        "cu": 333,
+        "distinctBytes": 800,
+        "traceSha256": "7dd99399a0af6121ade3459e092e228e988b6e70b922e4ce803e423f5a5b5345"
+      }
+    ]
+  },
+  {
+    "case": "vault",
+    "peer": "hopper",
+    "sha256": "7f68249a33f6f85bb797c2d0da5c1465fd8d4ebb720efe8b13726364584523e9",
+    "bytes": 6976,
+    "container": 520,
+    "readOnly": 88,
+    "code": 6368,
+    "observed": 3968,
+    "observedInMultipleCalls": 56,
+    "outsideFlow": 2400,
+    "outsideBytesByOpcode": {
+      "0x05": 352,
+      "0x07": 80,
+      "0x0f": 8,
+      "0x15": 112,
+      "0x18": 160,
+      "0x1f": 8,
+      "0x25": 40,
+      "0x2d": 16,
+      "0x55": 56,
+      "0x57": 32,
+      "0x5d": 32,
+      "0x61": 16,
+      "0x63": 16,
+      "0x67": 32,
+      "0x71": 24,
+      "0x72": 24,
+      "0x73": 16,
+      "0x77": 8,
+      "0x79": 152,
+      "0x7a": 24,
+      "0x7b": 48,
+      "0x85": 96,
+      "0x8d": 24,
+      "0x95": 40,
+      "0xa5": 56,
+      "0xb7": 560,
+      "0xbf": 360,
+      "0xc5": 8
+    },
+    "calls": [
+      {
+        "sequence": "00",
+        "wire": "00fe",
+        "cu": 1363,
+        "distinctBytes": 1296,
+        "traceSha256": "fbe16eae28adc34b1ece8dad410c5afcf51b8b843020a6e7f77cc0ca0eef43e7"
+      },
+      {
+        "sequence": "01",
+        "wire": "0120a1070000000000",
+        "cu": 1242,
+        "distinctBytes": 1192,
+        "traceSha256": "6d062242b0d59128fce2966dc5e5f4d2a3805da3bd4866ae17bc2a2dd489ddf9"
+      },
+      {
+        "sequence": "02",
+        "wire": "0220a1070000000000",
+        "cu": 88,
+        "distinctBytes": 720,
+        "traceSha256": "e0a6ae089af70e38cf9f340e75af74c0b4fc6c49c1a8e0ac15f464bb0df17076"
+      },
+      {
+        "sequence": "03",
+        "wire": "03",
+        "cu": 120,
+        "distinctBytes": 896,
+        "traceSha256": "16eaede3a4a627fface4402b552093b03ff278bd69929746e060f3d2113b7733"
+      }
+    ]
+  },
+  {
+    "case": "treasury",
+    "peer": "hopper",
+    "sha256": "91e37fbc34b1fdd76a12e2b04dd3dcc205bb7856af7aa8522610591bf24c27e7",
+    "bytes": 20832,
+    "container": 520,
+    "readOnly": 120,
+    "code": 20192,
+    "observed": 13152,
+    "observedInMultipleCalls": 2664,
+    "outsideFlow": 7040,
+    "outsideBytesByOpcode": {
+      "0x05": 1088,
+      "0x07": 376,
+      "0x0f": 8,
+      "0x15": 432,
+      "0x18": 288,
+      "0x1d": 16,
+      "0x1f": 8,
+      "0x25": 40,
+      "0x2d": 16,
+      "0x35": 8,
+      "0x55": 112,
+      "0x57": 136,
+      "0x5d": 64,
+      "0x61": 16,
+      "0x63": 16,
+      "0x67": 56,
+      "0x71": 104,
+      "0x72": 176,
+      "0x73": 136,
+      "0x77": 8,
+      "0x79": 448,
+      "0x7a": 88,
+      "0x7b": 208,
+      "0x85": 208,
+      "0x8d": 56,
+      "0x95": 56,
+      "0xa5": 104,
+      "0xb5": 8,
+      "0xb7": 1720,
+      "0xbf": 1032,
+      "0xc5": 8
+    },
+    "calls": [
+      {
+        "sequence": "00",
+        "wire": "00010202020202020202020202020202020202020202020202020202020202020202ff",
+        "cu": 1397,
+        "distinctBytes": 1568,
+        "traceSha256": "8e92eef81eae37931ebdfbf5141223f422d5f91cc37fcf88e83fc4688e968eb7"
+      },
+      {
+        "sequence": "01",
+        "wire": "010303030303030303030303030303030303030303030303030303030303030303",
+        "cu": 75,
+        "distinctBytes": 608,
+        "traceSha256": "9ea36df37ddaa0ea1dd02f66dbc53b1a421c9e1e5f828aed90d18e94ca900252"
+      },
+      {
+        "sequence": "02",
+        "wire": "0201",
+        "cu": 65,
+        "distinctBytes": 528,
+        "traceSha256": "6bb5b451288b2007ddde2e106d77282041fd51caed5346123c9137904ac17e5e"
+      },
+      {
+        "sequence": "03",
+        "wire": "0200",
+        "cu": 65,
+        "distinctBytes": 528,
+        "traceSha256": "6bb5b451288b2007ddde2e106d77282041fd51caed5346123c9137904ac17e5e"
+      },
+      {
+        "sequence": "04",
+        "wire": "0340420f0000000000",
+        "cu": 1224,
+        "distinctBytes": 1048,
+        "traceSha256": "bb49d318b67a098396c11b697ac19fbb4d6140923be1bfc042a10d60d1e15ba8"
+      },
+      {
+        "sequence": "05",
+        "wire": "040340420f0000000000fd",
+        "cu": 1467,
+        "distinctBytes": 2136,
+        "traceSha256": "4df141429818a1187e200981b44e1ebefbf3ffc97719d54718bdaa870c67dbb9"
+      },
+      {
+        "sequence": "06",
+        "wire": "040120a1070000000000fe",
+        "cu": 1467,
+        "distinctBytes": 2136,
+        "traceSha256": "4df141429818a1187e200981b44e1ebefbf3ffc97719d54718bdaa870c67dbb9"
+      },
+      {
+        "sequence": "07",
+        "wire": "050380841e000000000001",
+        "cu": 131,
+        "distinctBytes": 1064,
+        "traceSha256": "0324d96efcf76e1e6bab34e75bf4c4b860c225f3d4d02e23d775373065a5a26d"
+      },
+      {
+        "sequence": "08",
+        "wire": "0790d0030000000000fe",
+        "cu": 1562,
+        "distinctBytes": 2944,
+        "traceSha256": "826ec62843c918406f54e98c7a58ccc973a801a12fa4c5d8e3fbcfde7e595e74"
+      },
+      {
+        "sequence": "09",
+        "wire": "08",
+        "cu": 184,
+        "distinctBytes": 1496,
+        "traceSha256": "13582cae264a9275ea56be19b2cd7498d61b0fb7b296509c8eab71b6872bb2c4"
+      },
+      {
+        "sequence": "10",
+        "wire": "09",
+        "cu": 221,
+        "distinctBytes": 1800,
+        "traceSha256": "af0f9b07109653c0c48092d213f76e410e7ab4aaf50d25cd69fd3493c0281653"
+      },
+      {
+        "sequence": "11",
+        "wire": "06",
+        "cu": 190,
+        "distinctBytes": 1472,
+        "traceSha256": "c2b1080a9a03665ab5ed67dc731d0036c76257a923e71617f86567b9ebf2a287"
+      }
+    ]
+  },
+  {
+    "case": "counter",
+    "peer": "pinocchio-r2",
+    "sha256": "8e79f19dcca3603bf235974c70d04e0412a11550b0f2b1c099d5b275fda93e5c",
+    "bytes": 3200,
+    "container": 520,
+    "readOnly": 280,
+    "code": 2400,
+    "observed": 1960,
+    "observedInMultipleCalls": 144,
+    "outsideFlow": 440,
+    "outsideBytesByOpcode": {
+      "0x05": 40,
+      "0x0f": 8,
+      "0x15": 32,
+      "0x18": 96,
+      "0x35": 8,
+      "0x55": 8,
+      "0x61": 16,
+      "0x67": 8,
+      "0x79": 16,
+      "0x85": 72,
+      "0xb7": 112,
+      "0xbf": 24
+    },
+    "calls": [
+      {
+        "sequence": "00",
+        "wire": "00fa",
+        "cu": 1459,
+        "distinctBytes": 1264,
+        "traceSha256": "6e1a61f6ad42592d76bb1ece2d0c2f1a84cbdcbee48cce3d5f6f3646aa31f718"
+      },
+      {
+        "sequence": "01",
+        "wire": "01",
+        "cu": 1703,
+        "distinctBytes": 840,
+        "traceSha256": "3348459eddaadb12f639c81101a2327c73dd680eecda78fe8279da7b6ba0458f"
+      }
+    ]
+  },
+  {
+    "case": "vault",
+    "peer": "pinocchio-r2",
+    "sha256": "4790b31758107419894b8250a700ff18220037ee2fbf7e90adf8777dedc64d35",
+    "bytes": 5992,
+    "container": 520,
+    "readOnly": 328,
+    "code": 5144,
+    "observed": 3600,
+    "observedInMultipleCalls": 840,
+    "outsideFlow": 1544,
+    "outsideBytesByOpcode": {
+      "0x05": 256,
+      "0x15": 56,
+      "0x18": 640,
+      "0x55": 88,
+      "0x61": 32,
+      "0x62": 16,
+      "0x63": 8,
+      "0x65": 40,
+      "0x67": 16,
+      "0x73": 8,
+      "0x77": 16,
+      "0x79": 16,
+      "0x7b": 24,
+      "0x85": 104,
+      "0xa5": 8,
+      "0xb7": 168,
+      "0xbf": 16,
+      "0xd5": 32
+    },
+    "calls": [
+      {
+        "sequence": "00",
+        "wire": "00fe",
+        "cu": 1364,
+        "distinctBytes": 1304,
+        "traceSha256": "f19548482a61a204dd273daeb3ceae9dedd46c1decb71f70b22f18ae6b19808c"
+      },
+      {
+        "sequence": "01",
+        "wire": "0120a1070000000000",
+        "cu": 2808,
+        "distinctBytes": 1720,
+        "traceSha256": "f5e7ec3300599ce3722e2ed04bf5dd9bb2a4e26c83550de5938d2876d1bb2778"
+      },
+      {
+        "sequence": "02",
+        "wire": "0220a1070000000000",
+        "cu": 1641,
+        "distinctBytes": 1136,
+        "traceSha256": "6e4f68e3518efed5cccaf329dd5b25d45db65ad55e09f569a163fae8fb5ba26d"
+      },
+      {
+        "sequence": "03",
+        "wire": "03",
+        "cu": 1660,
+        "distinctBytes": 1208,
+        "traceSha256": "e3224c1c1043f241e6faece4589e36584037db2c22d66afdab92baf0fad4f08b"
+      }
+    ]
+  },
+  {
+    "case": "treasury",
+    "peer": "pinocchio-r2",
+    "sha256": "2887e21fe63260d4f5d87af29d97adfddb06e54ffb379418f2156c0edec32984",
+    "bytes": 20008,
+    "container": 520,
+    "readOnly": 968,
+    "code": 18520,
+    "observed": 16272,
+    "observedInMultipleCalls": 3240,
+    "outsideFlow": 2248,
+    "outsideBytesByOpcode": {
+      "0x05": 208,
+      "0x0f": 8,
+      "0x18": 704,
+      "0x1d": 16,
+      "0x35": 8,
+      "0x55": 16,
+      "0x5d": 32,
+      "0x61": 16,
+      "0x67": 8,
+      "0x72": 24,
+      "0x73": 72,
+      "0x79": 152,
+      "0x85": 312,
+      "0xb7": 632,
+      "0xbf": 40
+    },
+    "calls": [
+      {
+        "sequence": "00",
+        "wire": "00010202020202020202020202020202020202020202020202020202020202020202ff",
+        "cu": 1405,
+        "distinctBytes": 1664,
+        "traceSha256": "37be7bf51a0a1e605d64bee37593d5d7f2d6958d877e8651091dea201c357d61"
+      },
+      {
+        "sequence": "01",
+        "wire": "010303030303030303030303030303030303030303030303030303030303030303",
+        "cu": 1661,
+        "distinctBytes": 1256,
+        "traceSha256": "0210c1a12485e854e8f51085851b0cb2da1b5012a35f96c44d30582801745a73"
+      },
+      {
+        "sequence": "02",
+        "wire": "0201",
+        "cu": 71,
+        "distinctBytes": 608,
+        "traceSha256": "d52d0bbc13635652d5ea133249d8f360be2c6b1d3f5258c4a1ed0eced3da52e7"
+      },
+      {
+        "sequence": "03",
+        "wire": "0200",
+        "cu": 72,
+        "distinctBytes": 616,
+        "traceSha256": "e1d2d1dc094b7f50e10afeb26021c14c6f8cf5912f816f3220269ab865cd967b"
+      },
+      {
+        "sequence": "04",
+        "wire": "0340420f0000000000",
+        "cu": 1229,
+        "distinctBytes": 1120,
+        "traceSha256": "66e7a1ed0d2916995674e06c3a572b879b0345520f9ce826044497c054f0e67f"
+      },
+      {
+        "sequence": "05",
+        "wire": "040340420f0000000000fd",
+        "cu": 3045,
+        "distinctBytes": 2720,
+        "traceSha256": "aad78764cacc677b5552c6082f55a507dc070cec322f9f265e6f4c68039a0da0"
+      },
+      {
+        "sequence": "06",
+        "wire": "040120a1070000000000fe",
+        "cu": 3045,
+        "distinctBytes": 2720,
+        "traceSha256": "aad78764cacc677b5552c6082f55a507dc070cec322f9f265e6f4c68039a0da0"
+      },
+      {
+        "sequence": "07",
+        "wire": "050380841e000000000001",
+        "cu": 3310,
+        "distinctBytes": 1984,
+        "traceSha256": "c82a42e02d83936eb3fbe7d97f998a619c1da25c83e9146f7f40a6fe2ed3f09e"
+      },
+      {
+        "sequence": "08",
+        "wire": "0790d0030000000000fe",
+        "cu": 3108,
+        "distinctBytes": 3184,
+        "traceSha256": "c5f0676d751fa4187061aa8f4dd0a0cb244b2742eaaff182852d4ea99a9c23b6"
+      },
+      {
+        "sequence": "09",
+        "wire": "08",
+        "cu": 3359,
+        "distinctBytes": 2336,
+        "traceSha256": "6330cc3a24adaf38c9527db7bc976d3a540ada8d34cce64144eb20b54c43a96b"
+      },
+      {
+        "sequence": "10",
+        "wire": "09",
+        "cu": 3408,
+        "distinctBytes": 2728,
+        "traceSha256": "5ae9f5d93f5e7b40ce51e3a783b00bfa7c32b704715fe0979d32991fb61516a6"
+      },
+      {
+        "sequence": "11",
+        "wire": "06",
+        "cu": 3333,
+        "distinctBytes": 2080,
+        "traceSha256": "d40a133c750877a9e399d343bb6cdb7416989d0ea93cc3bd837979d112288d72"
+      }
+    ]
+  }
+]

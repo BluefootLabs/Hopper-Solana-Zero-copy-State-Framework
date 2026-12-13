@@ -1,0 +1,106 @@
+{
+  "kani": "0.67.0",
+  "proofs": {
+    "runtime": {
+      "command": "sh scripts/kani-runtime-tail.sh",
+      "passed": [
+        8
+      ],
+      "failed": 0,
+      "logSha256": "59deb204dff251888f21309a5be1931ecc0c953a362171cee0be7e9c5d0324df"
+    },
+    "spl": {
+      "command": "sh scripts/kani-spl-layouts.sh",
+      "passed": [
+        45,
+        15,
+        3,
+        11
+      ],
+      "failed": 0,
+      "logSha256": "42558e4845e119bddba4403214284463a18c07f0a9e59ac4629925e5c65a8864"
+    },
+    "packedWord": {
+      "harness": "../framework-cycle-2026-12-12/writable-guard/header-proof.rs",
+      "command": "cargo kani --harness all_header_words_keep_error_precedence --output-format terse",
+      "setup": "Copy hopper-native/src and Cargo.toml, omit the workspace lint setting from the isolated manifest, append the harness to src/account_view.rs on x86_64 Linux.",
+      "symbolicBits": 32,
+      "passed": 1,
+      "failed": 0,
+      "logSha256": "68d008abeaa65d1e7137c0d9c8bc76a07feb5108544b4c81a59e6edc07cf13cb"
+    }
+  },
+  "nativeScanner": "scanner.json",
+  "originalNativeCumulative": "../framework-cycle-2026-12-12/verification.json",
+  "nightly": "nightly-2026-08-01",
+  "miriFlags": "-Zmiri-tree-borrows",
+  "miri": {
+    "miri": {
+      "command": "cargo +nightly-2026-08-01 miri test --locked -p hopper-runtime --features touch-map --lib -- segment_borrow::tests segment_borrow::touch_map_tests write_policy::tests context::write_policy_tests native_boundary borrow_registry::tests",
+      "passed": 70,
+      "failed": 0,
+      "logSha256": "6126c81332e825944460c866544f68427e507943bff6d721b2a0df83c81418dc"
+    },
+    "alias": {
+      "command": "cargo +nightly-2026-08-01 miri test --locked -p hopper-runtime --features thread-local-registry,check-logs --test packed_guard_alias",
+      "passed": 1,
+      "failed": 0,
+      "logSha256": "7fe26df310cb6812fa7118767cb1690989bf7d77a07c1c7d33e06ec3adcc0c98"
+    }
+  },
+  "fuzz": {
+    "flags": [
+      "-max_total_time=15",
+      "-timeout=5"
+    ],
+    "runs": {
+      "fuzz_account_view_load": {
+        "executions": 1448487,
+        "seconds": 16,
+        "logSha256": "e96191ccefa92ab29c8e67d6b6d4f9174370edd1abbb0838d4e69402aebe3e5e"
+      },
+      "fuzz_decode_header": {
+        "executions": 29107427,
+        "seconds": 16,
+        "logSha256": "156d6183815a95ad2c749298a5955f3e9a8bb9c86b43eac78f53c3c25f2d4e56"
+      },
+      "fuzz_decode_segments": {
+        "executions": 16274811,
+        "seconds": 16,
+        "logSha256": "17ecce6f50eed1430c3fbdca1d87291d7d7ac64a8441fe94cb0bc35a62ae5fa9"
+      },
+      "fuzz_instruction_frame": {
+        "executions": 17342671,
+        "seconds": 16,
+        "logSha256": "e91bc0a1bc02ffbef593ce97c398cdb0bc1ca493e2cd6ec61295384f9f6f08c2"
+      },
+      "fuzz_pod_overlay": {
+        "executions": 27325347,
+        "seconds": 16,
+        "logSha256": "6567f657413dc7bfbebb538247d133c5b10015de578ff2205b3d5095d396072f"
+      }
+    },
+    "total": 91498743
+  },
+  "fuzzLockSha256": "9d3a4a941417029fb9e83e227457940c526bfc9d4aa75d251f4d715f4229894b",
+  "runtimeCheckLogs": {
+    "command": "cargo test --locked --offline -p hopper-runtime --lib --features check-logs -j 1",
+    "passed": 565,
+    "failed": 0,
+    "logSha256": "bfb42182799cdf98398d64c1ea86c232a6414dcb45dd9f90d2de2fe5f602f5b6"
+  },
+  "selectorSuite": {
+    "path": "bench/framework-comparison/verifier/tests/single_selector_sbf.rs",
+    "testSha256": "62f84f5fd02d5db2a0792875635b7795f6c2f9a27c511bd47d4a7f953c59663c",
+    "passedOnImages": {
+      "pinocchio-r2": "7fee5176544c927eb87775f013132839e7395b60f1be8efdcf6a29c2a08b0c46",
+      "control": "47f8521edccb12c652bc2622cd5df6a55ae3b3997e70bea1594cd1c451bfb0b8",
+      "retained": "898aca083d9b070d39c5f4b5857746eab2c5f470326b0d49f066ae50f4bacc9e"
+    }
+  },
+  "observerKit": {
+    "command": "python -B -m unittest discover -s bench/anchor-idl/observer",
+    "syntheticTestsPassed": 5,
+    "independentParticipants": 0
+  }
+}

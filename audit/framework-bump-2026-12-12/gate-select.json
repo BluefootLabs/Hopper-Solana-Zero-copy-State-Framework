@@ -1,0 +1,30 @@
+{
+  "verifier": "9c68d54c6a222ebbec40a56f83c70c150cefea34355f63183b8a1966c22c99ac",
+  "test": "bench/framework-comparison/verifier/tests/ambient_gate_sbf.rs",
+  "cases": [
+    {
+      "name": "creation-init",
+      "sha256": "8c8b06171a55977c193c6194da7deae5bfde81c56507af9d7e933447ac93ce17",
+      "bytes": 12608,
+      "cu": {
+        "open under a sealed gate": 529,
+        "open": 1372,
+        "post": 49,
+        "post under a sealed gate": 318,
+        "post under a granting gate": 339
+      }
+    },
+    {
+      "name": "wire-select",
+      "sha256": "56e0171fbc05c754554a064f5e59e6c875265aee3f43815de4056153669350ee",
+      "bytes": 12544,
+      "cu": {
+        "open under a sealed gate": 529,
+        "open": 1366,
+        "post": 49,
+        "post under a sealed gate": 318,
+        "post under a granting gate": 339
+      }
+    }
+  ]
+}

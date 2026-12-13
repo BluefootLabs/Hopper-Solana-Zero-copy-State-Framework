@@ -1,0 +1,267 @@
+diff --git a/crates/hopper-macros-proc/src/context.rs b/crates/hopper-macros-proc/src/context.rs
+index 8490bac..aca9a03 100644
+--- a/crates/hopper-macros-proc/src/context.rs
++++ b/crates/hopper-macros-proc/src/context.rs
+@@ -1399,6 +1399,24 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
+         quote! { #(#binds)* }
+     };
+ 
++    // Init seeds bind their sibling accounts again before the signing CPI.
++    // Keep the original short-lived flag check for those fields.
++    let mut init_seed_accounts = Vec::new();
++    for field in ctx_fields
++        .iter()
++        .filter(|field| field.attr.init || field.attr.init_if_needed)
++    {
++        for seed in field
++            .attr
++            .seeds
++            .iter()
++            .flatten()
++            .chain(field.attr.seeds_fn.iter())
++        {
++            collect_field_refs(quote! { #seed }, &ctx_fields, &mut init_seed_accounts);
++        }
++    }
++
+     // A struct whose only use of the rent is one `init` reads the sysvar
+     // without filling the cache; any other reads through the cache, which
+     // makes the second read free. A nested context may read it too, so a
+@@ -2045,8 +2063,13 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
+             && field_hold(&cf.ty) == Some(Hold::Exclusive);
+         if held_for_writing {
+             field_checks.push(mark("mut"));
++            let guard = if init_seed_accounts.iter().any(|(_, slot)| *slot == idx) {
++                quote! { check_writable_unborrowed }
++            } else {
++                quote! { check_writable_unborrowed_packed }
++            };
+             field_checks.push(quote! {
+-                ctx.account(#slot)?.check_writable_unborrowed()?;
++                ctx.account(#slot)?.#guard()?;
+             });
+             check_descriptions.push(format!(
+                 "accounts[{}] ({}) must be writable",
+@@ -13264,7 +13287,11 @@ mod instruction_arg_tests {
+         // field held for reading, and an optional one, keep the plain pair.
+         let counter = fn_window(&s, "validate_counter");
+         assert!(
+-            counter.contains("check_writable_unborrowed ()")
++            counter
++                .matches("check_writable_unborrowed_packed ()")
++                .count()
++                == 1
++                && !counter.contains("check_writable_unborrowed ()")
+                 && counter.contains("check_loadable_unborrowed :: < AuditState > ()")
+                 && !counter.contains("expect_signer_writable"),
+             "{counter}"
+diff --git a/crates/hopper-macros-proc/src/program.rs b/crates/hopper-macros-proc/src/program.rs
+index b0094f9..98c658d 100644
+--- a/crates/hopper-macros-proc/src/program.rs
++++ b/crates/hopper-macros-proc/src/program.rs
+@@ -676,6 +676,22 @@ pub(crate) fn expand_program(
+                         ]);
+                 })?);
+             }
++            // The direct one-view entrypoint can fold its errors into the
++            // caller. Larger contexts still share the cold conversion.
++            let refusal = match &h.binding {
++                ContextBinding::Typed { spec }
++                    if handlers.len() == 1 && h.remaining_accounts_max.is_none() =>
++                {
++                    quote! {
++                        if <#spec>::ACCOUNT_ROOM == 1 {
++                            ::hopper::__runtime::entry_refusal_single(error)
++                        } else {
++                            ::hopper::__runtime::entry_refusal(error)
++                        }
++                    }
++                }
++                _ => quote! { ::hopper::__runtime::entry_refusal(error) },
++            };
+             let body = quote! {
+                 // SAFETY: the caller's contract, restated for the
+                 // optimizer so the binder's count test and the
+@@ -689,7 +705,7 @@ pub(crate) fn expand_program(
+                 };
+                 match #helper(&mut ctx, data) {
+                     ::core::result::Result::Ok(()) => ::hopper::__runtime::__hopper_native::SUCCESS,
+-                    ::core::result::Result::Err(error) => ::hopper::__runtime::entry_refusal(error),
++                    ::core::result::Result::Err(error) => #refusal,
+                 }
+             };
+             let leaf_candidate_spec = if handlers.len() > 1
+diff --git a/crates/hopper-native/src/account_view.rs b/crates/hopper-native/src/account_view.rs
+index 88e5deb..2159546 100644
+--- a/crates/hopper-native/src/account_view.rs
++++ b/crates/hopper-native/src/account_view.rs
+@@ -1179,6 +1179,20 @@ impl<'info> AccountView<'info> {
+     pub fn is_writable_unborrowed(&self) -> bool {
+         (self.header_u32() & 0x00FF_00FF) == (0x0001_0000 | NOT_BORROWED as u32)
+     }
++
++    /// Check the exclusive-borrow prerequisites from the loader's packed word.
++    /// A zero write flag takes precedence over an outstanding borrow.
++    #[inline(always)]
++    pub fn require_writable_unborrowed(&self) -> ProgramResult {
++        let flags = u32::from_le(self.header_u32()) & 0x00FF_00FF;
++        if flags == (0x0001_0000 | NOT_BORROWED as u32) {
++            Ok(())
++        } else if flags < 0x0001_0000 {
++            Err(ProgramError::Immutable)
++        } else {
++            Err(ProgramError::AccountBorrowFailed)
++        }
++    }
+ }
+ 
+ impl<'info> core::fmt::Debug for AccountView<'info> {
+diff --git a/crates/hopper-runtime/src/account.rs b/crates/hopper-runtime/src/account.rs
+index 9d1ca4c..874cfdd 100644
+--- a/crates/hopper-runtime/src/account.rs
++++ b/crates/hopper-runtime/src/account.rs
+@@ -1989,6 +1989,22 @@ impl<'info> AccountView<'info> {
+         ProgramError::err_borrow_failed()
+     }
+ 
++    /// Check a held mutable field whose address need not survive a later PDA
++    /// initialization. Read the packed loader flags once on little-endian targets.
++    #[doc(hidden)]
++    #[inline(always)]
++    pub fn check_writable_unborrowed_packed(&self) -> ProgramResult {
++        #[cfg(target_endian = "little")]
++        {
++            self.backend().require_writable_unborrowed()?;
++            borrow_registry::check_mutable(self.address())
++        }
++        #[cfg(target_endian = "big")]
++        {
++            self.check_writable_unborrowed()
++        }
++    }
++
+     /// The layout tests of [`check_loadable`](Self::check_loadable), for a
+     /// caller that found the account unborrowed a moment ago.
+     ///
+diff --git a/crates/hopper-runtime/src/lib.rs b/crates/hopper-runtime/src/lib.rs
+index a2bfa99..33e14c3 100644
+--- a/crates/hopper-runtime/src/lib.rs
++++ b/crates/hopper-runtime/src/lib.rs
+@@ -1144,6 +1144,10 @@ macro_rules! hopper_exact_entrypoint {
+             const FIXED_PAYLOAD: bool = false $( $( || $width.is_some() )? )*;
+             const DEFER_EMPTY: bool = FIXED_PAYLOAD && WIDEST > 1
+                 && $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED;
++            // Keep error conversion local only on the single-arm, one-view
++            // path. Wider programs benefit from the shared cold converter.
++            const INLINE_REFUSAL: bool = WIDEST == 1
++                && 0usize $(+ { let _ = $disc; if true $(&& $guard)? { 1 } else { 0 } })* == 1;
+             const ONLY_ZERO: bool = true $(&& ($disc == 0 $(|| !$guard)?))*;
+             let disc = if ONLY_ZERO && WIDEST == 1 {
+                 // On the wire, the seven high bytes of the little-endian length
+@@ -1156,7 +1160,7 @@ macro_rules! hopper_exact_entrypoint {
+                 // where the first byte belongs to the trailing program ID.
+                 let word = unsafe { core::ptr::read_unaligned(ix_data.sub(7).cast::<u64>()) };
+                 if ix_len as u64 <= u64::from_le(word) {
+-                    return $crate::__hopper_entry_unknown!();
++                    return $crate::__hopper_entry_unknown!(INLINE_REFUSAL);
+                 }
+                 0
+             } else if DEFER_EMPTY {
+@@ -1165,7 +1169,7 @@ macro_rules! hopper_exact_entrypoint {
+             } else {
+                 match instruction_data.first() {
+                     Some(&disc) => disc,
+-                    None => return $crate::__hopper_entry_unknown!(),
++                    None => return $crate::__hopper_entry_unknown!(INLINE_REFUSAL),
+                 }
+             };
+             // SAFETY: `input` is the loader input, which starts with the
+@@ -1202,7 +1206,7 @@ macro_rules! hopper_exact_entrypoint {
+                     // the floor cannot be bound at all.
+                     if total < $floor || total > BOUND {
+                         if DEFER_EMPTY && ix_len == 0 {
+-                            return $crate::__hopper_entry_unknown!();
++                            return $crate::__hopper_entry_unknown!(INLINE_REFUSAL);
+                         }
+                         return $crate::entry_count_refusal(total > BOUND);
+                     }
+@@ -1211,7 +1215,7 @@ macro_rules! hopper_exact_entrypoint {
+                             let len = payload + 1;
+                             if ix_len != len {
+                                 if DEFER_EMPTY && ix_len == 0 {
+-                                    return $crate::__hopper_entry_unknown!();
++                                    return $crate::__hopper_entry_unknown!(INLINE_REFUSAL);
+                                 }
+                                 return $crate::entry_length_refusal($line);
+                             }
+@@ -1233,7 +1237,7 @@ macro_rules! hopper_exact_entrypoint {
+                         }
+                     )?
+                     if DEFER_EMPTY && ix_len == 0 {
+-                        return $crate::__hopper_entry_unknown!();
++                        return $crate::__hopper_entry_unknown!(INLINE_REFUSAL);
+                     }
+                     let mut views;
+                     let accounts: &[$crate::AccountView<'_>] = if
+@@ -1299,7 +1303,7 @@ macro_rules! hopper_exact_entrypoint {
+                     // `instruction_data`, so it is not empty.
+                     unsafe { $helper(program_id, accounts, instruction_data) }
+                 } )*
+-                _ => $crate::__hopper_entry_unknown!(),
++                _ => $crate::__hopper_entry_unknown!(INLINE_REFUSAL),
+             }
+         }
+     };
+@@ -1312,6 +1316,13 @@ macro_rules! hopper_exact_entrypoint {
+ #[cfg(not(feature = "check-logs"))]
+ #[macro_export]
+ macro_rules! __hopper_entry_unknown {
++    ($single:expr) => {
++        if $single {
++            $crate::entry_refusal_single($crate::ProgramError::InvalidInstructionData)
++        } else {
++            $crate::__hopper_entry_unknown!()
++        }
++    };
+     () => {
+         $crate::entry_refusal($crate::ProgramError::InvalidInstructionData)
+     };
+@@ -1321,6 +1332,10 @@ macro_rules! __hopper_entry_unknown {
+ #[cfg(feature = "check-logs")]
+ #[macro_export]
+ macro_rules! __hopper_entry_unknown {
++    ($single:expr) => {{
++        let _ = $single;
++        $crate::__hopper_entry_unknown!()
++    }};
+     () => {
+         $crate::check_log::entry_unknown()
+     };
+@@ -1383,6 +1398,14 @@ pub fn entry_refusal(error: crate::ProgramError) -> u64 {
+     error.into()
+ }
+ 
++/// The cold error conversion for a single-instruction, one-account dispatch.
++#[doc(hidden)]
++#[cold]
++#[inline(always)]
++pub fn entry_refusal_single(error: crate::ProgramError) -> u64 {
++    error.into()
++}
++
+ /// Custom-error page for refusals at the program entry, below the
+ /// `0xC000` context-acquisition page.
+ pub const ENTRY_REFUSAL_PAGE: u32 = 0xB000;
+diff --git a/src/lib.rs b/src/lib.rs
+index ac80400..b06d68c 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1368,7 +1368,7 @@ pub mod __runtime {
+     // The count-exact entrypoint's per-instruction helpers return the
+     // entry code, mapping a refusal through the runtime's cold converter,
+     // and restate the account count the entrypoint already tested.
+-    pub use hopper_runtime::{assume_entry_checked, entry_refusal};
++    pub use hopper_runtime::{assume_entry_checked, entry_refusal, entry_refusal_single};
+ 
+     // `#[hopper::state]` and `#[hopper::pod]` emit Hopper-owned
+     // zero-copy proofs through this path so user code never needs a

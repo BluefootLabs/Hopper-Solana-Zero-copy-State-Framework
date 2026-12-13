@@ -1,0 +1,18 @@
+{
+  "command": "cargo test --locked --offline --workspace --all-targets -j 3",
+  "suites": 306,
+  "passed": 3545,
+  "failed": 0,
+  "ignored": 140,
+  "trybuildSuccessfulLines": 152,
+  "logSha256": "2f8d57f6b2234d0a82111f0fe88de9f4aac3cdf88a6c39b980d2b4bd14fb302e",
+  "priorToVaultTarget": {
+    "command": "cargo test --locked --offline --workspace --all-targets -j 3",
+    "suites": 305,
+    "passed": 3545,
+    "failed": 0,
+    "ignored": 139,
+    "trybuildSuccessfulLines": 152,
+    "logSha256": "de36cce4bf822f7a5e66846fa915cf76b6bd04a4ebe48956bffd3d6a59554c1e"
+  }
+}

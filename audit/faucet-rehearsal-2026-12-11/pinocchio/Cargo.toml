@@ -1,0 +1,21 @@
+[package]
+name = "pinocchio-faucet-rehearsal"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+pinocchio = { version = "=0.12.0", default-features = false, features = ["cpi"] }
+pinocchio-system = "=0.7.1"
+pinocchio-token = "=0.8.0"
+solana-address = { version = "=2.9.1", features = ["decode", "curve25519"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+overflow-checks = true

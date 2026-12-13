@@ -1,0 +1,28 @@
+{
+  "sourceCommit": "d1427ee7455790174ae8b06ed40d995e9fe59614",
+  "toolchain": {
+    "cargo-build-sbf": "cargo-build-sbf 4.4.0 platform-tools v1.57",
+    "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+  },
+  "profile": {
+    "CARGO_PROFILE_RELEASE_LTO": "fat",
+    "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "1",
+    "CARGO_PROFILE_RELEASE_OPT_LEVEL": "3",
+    "CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS": "false"
+  },
+  "patchSha256": "cf605b7c3f81acce11a644fc468df4e5d191bfaeef5de3a2c9e7802bfec67f9b",
+  "faster": 10,
+  "tied": 7,
+  "identicalPeers": 24,
+  "proof": {
+    "kani": "0.67.0",
+    "command": "cargo kani --harness paired_permissions_proof:: --output-format terse",
+    "symbolicInput": "all 32 header bits",
+    "checks": 195,
+    "failed": 0,
+    "unreachable": 4,
+    "harness": "header-proof.rs",
+    "sourceUtf8LfSha256": "07d65ec928e77507bcf6783b1fbbfcd5791e6dcd023bc1812180b21c2e745b43",
+    "logSha256": "2b94a2a48888bfae019a57720926fa9825b00e8f35af20b9aa9259ad6c2b6cda"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "sourceCommit": "d1427ee7455790174ae8b06ed40d995e9fe59614",
+  "toolchain": {
+    "cargo-build-sbf": "cargo-build-sbf 4.4.0 platform-tools v1.57",
+    "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+  },
+  "profile": {
+    "CARGO_PROFILE_RELEASE_LTO": "fat",
+    "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "1",
+    "CARGO_PROFILE_RELEASE_OPT_LEVEL": "3",
+    "CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS": "false"
+  },
+  "candidatePatchSha256": "9aa9ede24d7b60ef61db8aa6a0db1c0efb2302ea07eaeaa7cefa870684a2d8c3",
+  "changedNativeSourceUtf8LfSha256": "1663b9dd1da45ffcb1f740587f47e584ae5b3b7a7b6b021b9e824f667a45df7f",
+  "headerEquivalence": "../writable-guard/receipt.json",
+  "faster": 11,
+  "tied": 6,
+  "identicalPeers": 24,
+  "compiledTests": 14,
+  "paddedCounterLengths": 11,
+  "counterRefusals": 3,
+  "runtimeCheckLogs": {
+    "command": "cargo test --offline --locked -p hopper-runtime --lib --features check-logs",
+    "passed": 565,
+    "failed": 0,
+    "ignored": 0,
+    "logSha256": "6aebbd8e7e373bee117bbe2b36302433c4225877f018a6f80601c2f344523fba"
+  },
+  "hostAliasTest": {
+    "command": "cargo test --offline --locked -p hopper-runtime --features check-logs,thread-local-registry --test packed_guard_alias",
+    "source": "host-borrows.rs",
+    "sourceSha256": "bf55c43c0448a96dfbb46c612d62631bfa1862dd41b5a6939efa19a211ad5289",
+    "logSha256": "c956fe04bb1bf7b99968f496d6e1f8740618425b0b815b5fac9adca90237f11f",
+    "combinations": 16,
+    "states": [
+      "unborrowed alias",
+      "shared alias",
+      "exclusive alias",
+      "after release"
+    ],
+    "implementations": [
+      "check_writable_unborrowed",
+      "check_writable_unborrowed_packed"
+    ],
+    "passed": 1
+  },
+  "compilerVariants": {
+    "checked": 14,
+    "regressions": 0,
+    "source": "compiler-variants.json"
+  }
+}

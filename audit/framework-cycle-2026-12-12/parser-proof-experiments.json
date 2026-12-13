@@ -1,0 +1,653 @@
+{
+  "kani": "0.67.0",
+  "sourceCommit": "d1427ee7455790174ae8b06ed40d995e9fe59614",
+  "trials": [
+    {
+      "approach": "Bounded symbolic instruction tail in a constant two-slot frame",
+      "harnesses": [
+        "raw_input::kani_proofs::two_slot_symbolic_tail::largest_canonical"
+      ],
+      "successful": 0,
+      "failed": 1,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ],
+      "logSha256": "49677411839ad7b463f6cf579413a21023ad2edf4f1b354ce92b23b7253e4188"
+    },
+    {
+      "approach": "Both readers on one largest fully concrete frame",
+      "harnesses": [
+        "raw_input::kani_proofs::two_slot_constant_tail::largest_canonical"
+      ],
+      "successful": 0,
+      "failed": 1,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ],
+      "logSha256": "bf8aa4ed375c3f6a7693d346ee635b5b69941e89feb8fd056453e3807491f462"
+    },
+    {
+      "approach": "Separate the scanner and fused reader into different harnesses",
+      "harnesses": [
+        "raw_input::kani_proofs::two_slot_constant_tail::fused_largest_canonical",
+        "raw_input::kani_proofs::two_slot_constant_tail::scanner_largest_canonical"
+      ],
+      "successful": 0,
+      "failed": 2,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ],
+      "logSha256": "687cc929ccedf28d0906437f95694f8d304ef76867a44d05e7fd22ca528eca49"
+    },
+    {
+      "approach": "Trace the concrete scanner through CBMC formula construction",
+      "harnesses": [
+        "raw_input::kani_proofs::two_slot_constant_tail::scanner_largest_canonical"
+      ],
+      "successful": 0,
+      "failed": 1,
+      "diagnostics": [
+        "Out of memory"
+      ],
+      "logSha256": "0d6f7c7f6d397289f002b531473b9316b938446ed403b020048ce60a422138aa"
+    },
+    {
+      "approach": "Repeat the concrete scanner with a 4.8 GB process address-space limit",
+      "harnesses": [
+        "raw_input::kani_proofs::two_slot_constant_tail::scanner_largest_canonical"
+      ],
+      "successful": 0,
+      "failed": 1,
+      "diagnostics": [
+        "Out of memory"
+      ],
+      "logSha256": "e3c8f33eeee3c8575e0eb2c949b40c9f057f9aa2004ca9b56ce313fcf1a9a2ee"
+    },
+    {
+      "approach": "Select the CBMC array-theory encoding for the scanner",
+      "harnesses": [
+        "raw_input::kani_proofs::two_slot_constant_tail::scanner_largest_canonical"
+      ],
+      "successful": 0,
+      "failed": 1,
+      "diagnostics": [
+        "Out of memory"
+      ],
+      "logSha256": "9027742aa050b592b82e892f9d39ff43921d10fdbd3420a8a59991ef3bf10377"
+    },
+    {
+      "approach": "Use the native Z3 backend for the scanner",
+      "harnesses": [
+        "raw_input::kani_proofs::two_slot_constant_tail::scanner_largest_canonical"
+      ],
+      "successful": 0,
+      "failed": 1,
+      "diagnostics": [
+        "map::at"
+      ],
+      "logSha256": "5c097d0b22ee97a159d9758245d6edea3625309bc9b3a3e95c3f7c026ff1b509"
+    },
+    {
+      "approach": "Check whether each reader returns a borrowed program ID",
+      "harnesses": [
+        "raw_input::kani_proofs::two_slot_pointer_tail::fused_largest_canonical",
+        "raw_input::kani_proofs::two_slot_pointer_tail::scanner_largest_canonical"
+      ],
+      "successful": 1,
+      "failed": 1,
+      "diagnostics": [
+        "Failed Checks: assertion failed: core::ptr::eq(frame.program_id.as_array(), expected_id)"
+      ],
+      "logSha256": "a58d987702798d4e5faf6418cf132ebbfe215b2fbc5c33ac0bc56cfd9e5e005a"
+    },
+    {
+      "approach": "Use a symbolic byte index to compare the fused ID",
+      "harnesses": [
+        "raw_input::kani_proofs::fused_symbolic_id::largest_canonical"
+      ],
+      "successful": 0,
+      "failed": 1,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ],
+      "logSha256": "2375bdbe2a47718545c150e958eb173863ddc9ac5c7b1c6e72da330d8a5a0480"
+    },
+    {
+      "approach": "Partition symbolic account lengths by aligned record stride",
+      "harnesses": [
+        "raw_input::kani_proofs::two_account_stride_cases::scanner_aligned_class",
+        "raw_input::kani_proofs::two_account_stride_cases::fused_aligned_class"
+      ],
+      "successful": 0,
+      "failed": 2,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ],
+      "logSha256": "8d0fcc6940028c1ef2820bc4448019e6f1d212138a1e0c49809814383344f539"
+    },
+    {
+      "approach": "Constrain the structural bytes of otherwise arbitrary two-slot buffers",
+      "harnesses": [
+        "raw_input::kani_proofs::oracle_prefix_experiment::second_marker_canonical",
+        "raw_input::kani_proofs::oracle_prefix_experiment::second_marker_invalid",
+        "raw_input::kani_proofs::oracle_prefix_experiment::first_marker_invalid",
+        "raw_input::kani_proofs::oracle_prefix_experiment::second_marker_duplicate"
+      ],
+      "successful": 0,
+      "failed": 4,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ],
+      "logSha256": "4ff90deaca629e05a51afd1b1e890c5a7da3bc81d4784d07324bee8f187a852f"
+    },
+    {
+      "approach": "Group all nine instruction lengths of one concrete two-account layout",
+      "harnesses": [
+        "raw_input::kani_proofs::fused_ix_choices::canonical_8_8"
+      ],
+      "successful": 0,
+      "failed": 1,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ],
+      "logSha256": "fa021f60d1ec29cd622af7c71cdb9b0dfc9e8a0d020d29980f92cc151c31f049"
+    },
+    {
+      "approach": "Compare the owned scanner ID to a concrete supplied ID",
+      "harnesses": [
+        "raw_input::kani_proofs::scanner_value::scanner_largest_canonical"
+      ],
+      "successful": 0,
+      "failed": 1,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ],
+      "logSha256": "8dee43d3280c743aeb1549585c39b7813ebf3bb52ebb3837a81122a81673b93f"
+    },
+    {
+      "approach": "Verify the largest scan and the copy of an arbitrary program ID separately",
+      "harnesses": [
+        "raw_input::kani_proofs::scanner_composition::materialization_copies_any_id",
+        "raw_input::kani_proofs::scanner_composition::largest_locates_the_full_trailer"
+      ],
+      "successful": 2,
+      "failed": 0,
+      "diagnostics": [],
+      "logSha256": "0ae449ae00455602cb0daba9cd6e954875bb999dfb563c58ccf139a46cdb9c65"
+    },
+    {
+      "approach": "Group canonical account widths by padded stride while checking the scanner",
+      "harnesses": [
+        "raw_input::kani_proofs::scanner_composition::aligned_widths_locate_the_full_trailer"
+      ],
+      "successful": 0,
+      "failed": 1,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ],
+      "logSha256": "ef52c5bffb75aae5353ae85ff1df94bdea68a65c7ac1cb3dc7300b2881fd28a6"
+    },
+    {
+      "approach": "Represent the scanner's symbolic instruction length and trailer as separate fields",
+      "harnesses": [
+        "raw_input::kani_proofs::structured_scanner_tail::all_instruction_lengths"
+      ],
+      "successful": 1,
+      "failed": 0,
+      "diagnostics": [],
+      "logSha256": "faa1486716f615e02f5874e87246dcac6067549ee72d070a05f28dd58776f55e"
+    },
+    {
+      "approach": "Give each of three canonical records a bounded symbolic data length",
+      "harnesses": [
+        "raw_input::kani_proofs::three_segments::three_nonzero_skip",
+        "raw_input::kani_proofs::three_segments::three_nonzero_canonical"
+      ],
+      "successful": 0,
+      "failed": 2,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ],
+      "logSha256": "6af827ff95393f93b31d0aea8ab1f01204c6875f1e73219209c2203219d6edfb"
+    },
+    {
+      "approach": "Check full and skip-only three-record readers together with a symbolic instruction field",
+      "harnesses": [
+        "raw_input::kani_proofs::three_fixed_records::three_largest",
+        "raw_input::kani_proofs::three_fixed_records::two_duplicates"
+      ],
+      "successful": 0,
+      "failed": 2,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ],
+      "logSha256": "0200df83aaa905f6123cf833dc7ea5017b075f3591c24bcdeff7cf0eea3ebd8d"
+    },
+    {
+      "approach": "Check a symbolic byte of the unmodified scanner's owned ID on the largest layout",
+      "harnesses": [
+        "raw_input::kani_proofs::direct_scanner::first_8::canonical_8"
+      ],
+      "successful": 0,
+      "failed": 1,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ],
+      "logSha256": "3fbcd5e1ebbc7f7807528eaf648838807cf016827d31004542cf4889a3b411c3"
+    },
+    {
+      "approach": "Reject an invalid marker with an arbitrary whole suffix",
+      "harnesses": [
+        "raw_input::kani_proofs::malformed_marker_partitions::after_0",
+        "raw_input::kani_proofs::malformed_marker_partitions::after_5",
+        "raw_input::kani_proofs::malformed_marker_partitions::after_6",
+        "raw_input::kani_proofs::malformed_marker_partitions::after_1",
+        "raw_input::kani_proofs::malformed_marker_partitions::after_3",
+        "raw_input::kani_proofs::malformed_marker_partitions::after_4",
+        "raw_input::kani_proofs::malformed_marker_partitions::after_7",
+        "raw_input::kani_proofs::malformed_marker_partitions::after_8",
+        "raw_input::kani_proofs::malformed_marker_partitions::after_2",
+        "raw_input::kani_proofs::malformed_marker_partitions::first_marker"
+      ],
+      "successful": 9,
+      "failed": 1,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ],
+      "logSha256": "8796c62c3aa8e0cfe49573e03c309dce961c7f5530a87dec9d6e209dab4e711d"
+    },
+    {
+      "approach": "Partition the invalid first-marker cases by the following record shape",
+      "harnesses": [
+        "raw_input::kani_proofs::first_marker_layouts::canonical_7",
+        "raw_input::kani_proofs::first_marker_layouts::canonical_4",
+        "raw_input::kani_proofs::first_marker_layouts::canonical_3",
+        "raw_input::kani_proofs::first_marker_layouts::canonical_0",
+        "raw_input::kani_proofs::first_marker_layouts::canonical_1",
+        "raw_input::kani_proofs::first_marker_layouts::canonical_6",
+        "raw_input::kani_proofs::first_marker_layouts::canonical_8",
+        "raw_input::kani_proofs::first_marker_layouts::canonical_2",
+        "raw_input::kani_proofs::first_marker_layouts::canonical_5",
+        "raw_input::kani_proofs::first_marker_layouts::duplicate_second"
+      ],
+      "successful": 10,
+      "failed": 0,
+      "diagnostics": [],
+      "logSha256": "6d1cef205b77aa50b8e9daae4a074e5a4bc09c638799a4f4c6269822a6f8d51b"
+    },
+    {
+      "approach": "Verify all valid two-account layouts and bounded instruction lengths in the safe parser",
+      "harnesses": [
+        "raw_input::kani_proofs::marker_acceptance::first_6::canonical_5",
+        "raw_input::kani_proofs::marker_acceptance::first_1::canonical_7",
+        "raw_input::kani_proofs::marker_acceptance::first_8::canonical_5",
+        "raw_input::kani_proofs::marker_acceptance::first_8::canonical_4",
+        "raw_input::kani_proofs::marker_acceptance::first_2::canonical_8",
+        "raw_input::kani_proofs::marker_acceptance::first_4::canonical_7",
+        "raw_input::kani_proofs::marker_acceptance::first_2::canonical_6",
+        "raw_input::kani_proofs::marker_acceptance::first_2::canonical_3",
+        "raw_input::kani_proofs::marker_acceptance::first_3::canonical_7",
+        "raw_input::kani_proofs::marker_acceptance::first_4::canonical_0",
+        "raw_input::kani_proofs::marker_acceptance::first_3::canonical_0",
+        "raw_input::kani_proofs::marker_acceptance::first_2::canonical_4",
+        "raw_input::kani_proofs::marker_acceptance::first_6::canonical_8",
+        "raw_input::kani_proofs::marker_acceptance::first_3::canonical_3",
+        "raw_input::kani_proofs::marker_acceptance::first_8::canonical_8",
+        "raw_input::kani_proofs::marker_acceptance::first_1::canonical_1",
+        "raw_input::kani_proofs::marker_acceptance::first_4::canonical_2",
+        "raw_input::kani_proofs::marker_acceptance::first_3::canonical_6",
+        "raw_input::kani_proofs::marker_acceptance::first_3::canonical_8",
+        "raw_input::kani_proofs::marker_acceptance::first_5::canonical_8",
+        "raw_input::kani_proofs::marker_acceptance::first_1::canonical_2",
+        "raw_input::kani_proofs::marker_acceptance::first_5::canonical_1",
+        "raw_input::kani_proofs::marker_acceptance::first_0::canonical_2",
+        "raw_input::kani_proofs::marker_acceptance::first_1::canonical_5",
+        "raw_input::kani_proofs::marker_acceptance::first_5::canonical_6",
+        "raw_input::kani_proofs::marker_acceptance::first_3::canonical_5",
+        "raw_input::kani_proofs::marker_acceptance::first_5::canonical_5",
+        "raw_input::kani_proofs::marker_acceptance::first_6::canonical_2",
+        "raw_input::kani_proofs::marker_acceptance::first_6::canonical_6",
+        "raw_input::kani_proofs::marker_acceptance::first_0::canonical_0",
+        "raw_input::kani_proofs::marker_acceptance::first_7::canonical_0",
+        "raw_input::kani_proofs::marker_acceptance::first_7::canonical_6",
+        "raw_input::kani_proofs::marker_acceptance::first_8::canonical_0",
+        "raw_input::kani_proofs::marker_acceptance::first_7::canonical_8",
+        "raw_input::kani_proofs::marker_acceptance::first_5::canonical_7",
+        "raw_input::kani_proofs::marker_acceptance::first_8::canonical_1",
+        "raw_input::kani_proofs::marker_acceptance::first_6::duplicate",
+        "raw_input::kani_proofs::marker_acceptance::first_3::canonical_2",
+        "raw_input::kani_proofs::marker_acceptance::first_0::canonical_8",
+        "raw_input::kani_proofs::marker_acceptance::first_6::canonical_3",
+        "raw_input::kani_proofs::marker_acceptance::first_8::duplicate",
+        "raw_input::kani_proofs::marker_acceptance::first_1::canonical_4",
+        "raw_input::kani_proofs::marker_acceptance::first_1::canonical_8",
+        "raw_input::kani_proofs::marker_acceptance::first_6::canonical_0",
+        "raw_input::kani_proofs::marker_acceptance::first_4::canonical_6",
+        "raw_input::kani_proofs::marker_acceptance::first_7::canonical_7",
+        "raw_input::kani_proofs::marker_acceptance::first_0::canonical_1",
+        "raw_input::kani_proofs::marker_acceptance::first_5::canonical_2",
+        "raw_input::kani_proofs::marker_acceptance::first_1::canonical_3",
+        "raw_input::kani_proofs::marker_acceptance::first_3::canonical_1",
+        "raw_input::kani_proofs::marker_acceptance::first_4::canonical_3",
+        "raw_input::kani_proofs::marker_acceptance::first_7::duplicate",
+        "raw_input::kani_proofs::marker_acceptance::first_5::canonical_3",
+        "raw_input::kani_proofs::marker_acceptance::first_7::canonical_2",
+        "raw_input::kani_proofs::marker_acceptance::first_2::canonical_2",
+        "raw_input::kani_proofs::marker_acceptance::first_7::canonical_4",
+        "raw_input::kani_proofs::marker_acceptance::first_0::duplicate",
+        "raw_input::kani_proofs::marker_acceptance::first_4::canonical_1",
+        "raw_input::kani_proofs::marker_acceptance::first_0::canonical_5",
+        "raw_input::kani_proofs::marker_acceptance::first_2::duplicate",
+        "raw_input::kani_proofs::marker_acceptance::first_8::canonical_7",
+        "raw_input::kani_proofs::marker_acceptance::first_4::canonical_5",
+        "raw_input::kani_proofs::marker_acceptance::first_4::canonical_4",
+        "raw_input::kani_proofs::marker_acceptance::first_4::duplicate",
+        "raw_input::kani_proofs::marker_acceptance::first_0::canonical_6",
+        "raw_input::kani_proofs::marker_acceptance::first_0::canonical_4",
+        "raw_input::kani_proofs::marker_acceptance::first_6::canonical_1",
+        "raw_input::kani_proofs::marker_acceptance::first_1::canonical_0",
+        "raw_input::kani_proofs::marker_acceptance::first_7::canonical_5",
+        "raw_input::kani_proofs::marker_acceptance::first_2::canonical_5",
+        "raw_input::kani_proofs::marker_acceptance::first_8::canonical_3",
+        "raw_input::kani_proofs::marker_acceptance::first_2::canonical_0",
+        "raw_input::kani_proofs::marker_acceptance::first_3::duplicate",
+        "raw_input::kani_proofs::marker_acceptance::first_6::canonical_7",
+        "raw_input::kani_proofs::marker_acceptance::first_5::duplicate",
+        "raw_input::kani_proofs::marker_acceptance::first_7::canonical_1",
+        "raw_input::kani_proofs::marker_acceptance::first_6::canonical_4",
+        "raw_input::kani_proofs::marker_acceptance::first_8::canonical_2",
+        "raw_input::kani_proofs::marker_acceptance::first_8::canonical_6",
+        "raw_input::kani_proofs::marker_acceptance::first_2::canonical_1",
+        "raw_input::kani_proofs::marker_acceptance::first_4::canonical_8",
+        "raw_input::kani_proofs::marker_acceptance::first_2::canonical_7",
+        "raw_input::kani_proofs::marker_acceptance::first_1::canonical_6",
+        "raw_input::kani_proofs::marker_acceptance::first_3::canonical_4",
+        "raw_input::kani_proofs::marker_acceptance::first_1::duplicate",
+        "raw_input::kani_proofs::marker_acceptance::first_7::canonical_3",
+        "raw_input::kani_proofs::marker_acceptance::first_5::canonical_0",
+        "raw_input::kani_proofs::marker_acceptance::first_0::canonical_3",
+        "raw_input::kani_proofs::marker_acceptance::first_5::canonical_4",
+        "raw_input::kani_proofs::marker_acceptance::first_0::canonical_7"
+      ],
+      "successful": 90,
+      "failed": 0,
+      "diagnostics": [],
+      "logSha256": "6df25d6244b306bdaee98a6a004bca56060ce3ab1c1cb22a2c0763d28230f639"
+    }
+  ],
+  "initialBatch": {
+    "firstAccountDataBytes": 0,
+    "distinctFrames": 90,
+    "passed": 90,
+    "failed": 0,
+    "totalDomainDistinctFrames": 810,
+    "hostInputEncodingsCompared": 1458,
+    "solver": "Kissat",
+    "unwind": 10
+  },
+  "interpretation": "The fused reader borrows its ID from the oracle's offset. The scanner returns a copied ID, so its proof must compare values. Simulator or solver failures recorded here do not establish a failure of the production readers.",
+  "threeAccountTrials": [
+    {
+      "approach": "Use immutable constant frames and compare both reader capacities with the checked parser.",
+      "logSha256": "995f4813b4eccb475f83af8dad1aedcc07966e621bf1dd3ab271f33079a07424",
+      "sourceUtf8LfSha256": "ce9eb747792aedd0db82c4f59be433a19fa5dcdbcd3a25621bf0437ea970c0de",
+      "harnesses": [
+        "raw_input::kani_proofs::three_static::largest_skip",
+        "raw_input::kani_proofs::three_static::largest_full",
+        "raw_input::kani_proofs::three_static::duplicates_full",
+        "raw_input::kani_proofs::three_static::duplicates_skip"
+      ],
+      "verified": 2,
+      "unsuccessful": 2,
+      "total": 4,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ]
+    },
+    {
+      "approach": "Separate each reader and the checked parser on three symbolic nonempty records.",
+      "logSha256": "72a1c8d0de6151436f94d64b9428b9d215ba8bcd379eb8a517fa6936503cd139",
+      "sourceUtf8LfSha256": "f41efcf5fc3f0832914a359abf312b97f0315a43ee07f37511de74b236d47deb",
+      "harnesses": [
+        "raw_input::kani_proofs::three_separated::skip_nonzero",
+        "raw_input::kani_proofs::three_separated::oracle_nonzero",
+        "raw_input::kani_proofs::three_separated::full_nonzero"
+      ],
+      "verified": 1,
+      "unsuccessful": 2,
+      "total": 3,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ]
+    },
+    {
+      "approach": "Partition the skip-only reader by physical record shape.",
+      "logSha256": "c1bc83322e2dd19c78e821677903c58813eb2005ac0ad3c8ec22dc54579e7589",
+      "sourceUtf8LfSha256": "edff686b8e85288281824c49009a4e4283044b4a2033a1e0651367de94ade7a5",
+      "harnesses": [
+        "raw_input::kani_proofs::three_layouts::skip_zero_positive_dup0",
+        "raw_input::kani_proofs::three_layouts::skip_zero_zero_zero",
+        "raw_input::kani_proofs::three_layouts::skip_zero_dup0_positive",
+        "raw_input::kani_proofs::three_layouts::skip_positive_dup0_dup0",
+        "raw_input::kani_proofs::three_layouts::skip_zero_dup0_dup1",
+        "raw_input::kani_proofs::three_layouts::skip_zero_zero_dup0",
+        "raw_input::kani_proofs::three_layouts::skip_positive_zero_dup1",
+        "raw_input::kani_proofs::three_layouts::fixed_full_all_long",
+        "raw_input::kani_proofs::three_layouts::skip_positive_dup0_zero",
+        "raw_input::kani_proofs::three_layouts::skip_zero_zero_dup1",
+        "raw_input::kani_proofs::three_layouts::skip_positive_positive_zero",
+        "raw_input::kani_proofs::three_layouts::skip_positive_positive_dup1",
+        "raw_input::kani_proofs::three_layouts::skip_zero_positive_dup1",
+        "raw_input::kani_proofs::three_layouts::skip_positive_dup0_positive",
+        "raw_input::kani_proofs::three_layouts::skip_positive_zero_zero",
+        "raw_input::kani_proofs::three_layouts::skip_positive_zero_positive",
+        "raw_input::kani_proofs::three_layouts::fixed_oracle_duplicates",
+        "raw_input::kani_proofs::three_layouts::skip_positive_zero_dup0",
+        "raw_input::kani_proofs::three_layouts::skip_positive_positive_positive",
+        "raw_input::kani_proofs::three_layouts::skip_zero_dup0_dup0",
+        "raw_input::kani_proofs::three_layouts::fixed_oracle_all_long",
+        "raw_input::kani_proofs::three_layouts::skip_zero_dup0_zero",
+        "raw_input::kani_proofs::three_layouts::skip_zero_positive_positive",
+        "raw_input::kani_proofs::three_layouts::skip_zero_zero_positive",
+        "raw_input::kani_proofs::three_layouts::skip_zero_positive_zero",
+        "raw_input::kani_proofs::three_layouts::skip_positive_dup0_dup1",
+        "raw_input::kani_proofs::three_layouts::skip_positive_positive_dup0"
+      ],
+      "verified": 26,
+      "unsuccessful": 1,
+      "total": 27,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ]
+    },
+    {
+      "approach": "Check each pointer against a physical record boundary determined by its incoming address.",
+      "logSha256": "4bdf1e188be0093fad10bf6b1efd6d6965cd4cb108ab310df5620379c832db7a",
+      "sourceUtf8LfSha256": "33d3c7aa85242b8a6d13aabc4c2d412abc2570726f683d859d980caee0c67f51",
+      "harnesses": [
+        "raw_input::kani_proofs::three_layouts::cut_dup_full",
+        "raw_input::kani_proofs::three_layouts::cut_oracle",
+        "raw_input::kani_proofs::three_layouts::cut_full"
+      ],
+      "verified": 1,
+      "unsuccessful": 2,
+      "total": 3,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ]
+    },
+    {
+      "approach": "Prove each checked parser offset before using the physical boundary for its next read.",
+      "logSha256": "13e625aa9ef93d2667c3e8175077a1a58a569bcd68c7babee8eeddc7fc3aed55",
+      "sourceUtf8LfSha256": "0560421ce9a08070178ed89feace480fc43308c0b25f74d86fa8ea31fb7025f8",
+      "harnesses": [
+        "raw_input::kani_proofs::three_layouts::oracle_class_positive_zero_positive",
+        "raw_input::kani_proofs::three_layouts::oracle_class_zero_zero_positive",
+        "raw_input::kani_proofs::three_layouts::oracle_class_positive_positive_dup1",
+        "raw_input::kani_proofs::three_layouts::oracle_class_positive_positive_positive",
+        "raw_input::kani_proofs::three_layouts::oracle_class_zero_positive_zero",
+        "raw_input::kani_proofs::three_layouts::oracle_class_zero_positive_dup0",
+        "raw_input::kani_proofs::three_layouts::oracle_class_positive_dup0_positive",
+        "raw_input::kani_proofs::three_layouts::oracle_class_positive_dup0_zero",
+        "raw_input::kani_proofs::three_layouts::oracle_class_zero_positive_positive",
+        "raw_input::kani_proofs::three_layouts::oracle_class_positive_zero_zero",
+        "raw_input::kani_proofs::three_layouts::oracle_class_zero_positive_dup1",
+        "raw_input::kani_proofs::three_layouts::oracle_class_positive_positive_zero",
+        "raw_input::kani_proofs::three_layouts::oracle_class_zero_dup0_positive",
+        "raw_input::kani_proofs::three_layouts::oracle_class_zero_dup0_dup1",
+        "raw_input::kani_proofs::three_layouts::oracle_class_zero_zero_zero",
+        "raw_input::kani_proofs::three_layouts::oracle_class_positive_dup0_dup0",
+        "raw_input::kani_proofs::three_layouts::oracle_class_zero_dup0_zero",
+        "raw_input::kani_proofs::three_layouts::oracle_class_positive_zero_dup0",
+        "raw_input::kani_proofs::three_layouts::oracle_class_positive_dup0_dup1",
+        "raw_input::kani_proofs::three_layouts::oracle_class_zero_zero_dup1",
+        "raw_input::kani_proofs::three_layouts::oracle_class_positive_zero_dup1",
+        "raw_input::kani_proofs::three_layouts::oracle_class_zero_dup0_dup0",
+        "raw_input::kani_proofs::three_layouts::oracle_class_zero_zero_dup0",
+        "raw_input::kani_proofs::three_layouts::oracle_class_positive_positive_dup0"
+      ],
+      "verified": 24,
+      "unsuccessful": 0,
+      "total": 24,
+      "diagnostics": []
+    },
+    {
+      "approach": "Split the full reader into separate returned-view and tail properties.",
+      "logSha256": "2c2766223cf91f9a06ac1f4d73f21a1473479755926e2ed3f6c6870d48fb6b3a",
+      "sourceUtf8LfSha256": "433144f5bfcba335517068fa176bd95fd0c66ca965397e7e3232765fb2d3c29f",
+      "harnesses": [
+        "raw_input::kani_proofs::three_layouts::view_part_8",
+        "raw_input::kani_proofs::three_layouts::view_part_4",
+        "raw_input::kani_proofs::three_layouts::view_part_6",
+        "raw_input::kani_proofs::three_layouts::view_part_5"
+      ],
+      "verified": 0,
+      "unsuccessful": 4,
+      "total": 4,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ]
+    },
+    {
+      "approach": "Try a verified function contract whose write set is an account view.",
+      "logSha256": "53b6b6dd23d1d826b2408b7bfb829f7f1851f9e382a01d353a448a4f4ebd95c8",
+      "sourceUtf8LfSha256": "ea89b2660b6195d061719178f422bcca83dccc14b273bd52c3995a44c6aaeb00",
+      "harnesses": [],
+      "diagnostics": [
+        "internal compiler error: Kani unexpectedly panicked at panicked at kani-compiler/src/kani_middle/reachability.rs:419:69:",
+        "internal compiler error.: error: internal compiler error: Kani unexpectedly panicked at panicked at kani-compiler/src/kani_middle/reachability.rs:419:69:"
+      ],
+      "completedHarnessSummary": false
+    },
+    {
+      "approach": "Represent the contract write set as an unsized byte slice.",
+      "logSha256": "d6510622947377abf81c84a20851d1e382f6d2e89b3e0555c363d311a7447ae8",
+      "sourceUtf8LfSha256": "b1ea3d139c3f9ff4340d4ef49dec7ec2ce39f0c7d64abe72cc08d01093f6f3be",
+      "harnesses": [],
+      "diagnostics": [
+        "internal compiler error: Kani unexpectedly panicked at panicked at kani-compiler/src/kani_middle/reachability.rs:419:69:",
+        "internal compiler error.: error: internal compiler error: Kani unexpectedly panicked at panicked at kani-compiler/src/kani_middle/reachability.rs:419:69:"
+      ],
+      "completedHarnessSummary": false
+    },
+    {
+      "approach": "Represent the contract write set as a fixed byte array.",
+      "logSha256": "46a48df2216da87937b7b476becb52f097d2f5399aae73dcc814be1ebdcb6c73",
+      "sourceUtf8LfSha256": "c4b517c37088e6cc5f032f145ff5ad822874c9b2e40a604b8ff2f289962782e7",
+      "harnesses": [],
+      "diagnostics": [],
+      "completedHarnessSummary": false
+    },
+    {
+      "approach": "Return a verified byte distance and write an account view through the contract.",
+      "logSha256": "ec0872124d79761985bdb3dc811768edadd5d4ba567cc6254810453d1469fab7",
+      "sourceUtf8LfSha256": "1d14bb342411522e1c5a3ebe642b473c9d76388c2b2a9c90ae0bf142fa7cb5ee",
+      "harnesses": [
+        "raw_input::kani_proofs::three_layouts::contract_full",
+        "raw_input::kani_proofs::three_layouts::contract_step"
+      ],
+      "verified": 0,
+      "unsuccessful": 2,
+      "total": 2,
+      "diagnostics": [
+        "CBMC failed with status 6",
+        "Failed Checks: assertion failed: core::ptr::eq(actual, expected)",
+        "Failed Checks: This is a placeholder message; Kani doesn't support message formatted at runtime"
+      ],
+      "failedAssertionScope": "Experimental pointer witness inside the contract-checking harness."
+    },
+    {
+      "approach": "Remove the pointer-check instrumentation from the contract proof.",
+      "logSha256": "32f79a1ca8f8c57b1973712be5a44c89385490e69557687a17dab9bb64bd3604",
+      "sourceUtf8LfSha256": "6bca93610ff621cc56e522ad9cdaec7c2329860d820eb5f7393eb62f2720bf60",
+      "harnesses": [
+        "raw_input::kani_proofs::three_layouts::contract_full",
+        "raw_input::kani_proofs::three_layouts::contract_step"
+      ],
+      "diagnostics": [
+        "CBMC failed with status 6",
+        "out-of-memory allocating 51205696 bytes"
+      ],
+      "completedHarnessSummary": false
+    },
+    {
+      "approach": "Repeat the full nonempty reader with a single 7.5 GB solver address space.",
+      "logSha256": "383bc1d68a46c47f7ed95861ee85ccf8dd716ae6b5588f8409e8b13bb95d7aea",
+      "sourceUtf8LfSha256": "f41efcf5fc3f0832914a359abf312b97f0315a43ee07f37511de74b236d47deb",
+      "harnesses": [
+        "raw_input::kani_proofs::three_separated::full_nonzero"
+      ],
+      "verified": 0,
+      "unsuccessful": 1,
+      "total": 1,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ]
+    },
+    {
+      "approach": "Capture formula conversion diagnostics on the 7.5 GB run.",
+      "logSha256": "a0811d359abcade8a9ee9a022c762256ed1ec448a67bddcd765cfc3b8f24d192",
+      "sourceUtf8LfSha256": "f41efcf5fc3f0832914a359abf312b97f0315a43ee07f37511de74b236d47deb",
+      "harnesses": [
+        "raw_input::kani_proofs::three_separated::full_nonzero"
+      ],
+      "verified": 0,
+      "unsuccessful": 1,
+      "total": 1,
+      "diagnostics": [
+        "Out of memory"
+      ],
+      "solverAddressSpaceBytes": 7500000000,
+      "failureStage": "CBMC propositional reduction"
+    },
+    {
+      "approach": "Initialize the structural fields in place in a fully initialized static buffer.",
+      "logSha256": "b912470c4893141efd4b785f1c7e78a0f4c3cbab1f84e32967c306927e52462c",
+      "sourceUtf8LfSha256": "17f41c030e0089a6064d4a38606dedfd689e0a1a3effbb72f61dba1a5e4d0637",
+      "harnesses": [
+        "raw_input::kani_proofs::three_in_place::duplicate_chain",
+        "raw_input::kani_proofs::three_in_place::three_large"
+      ],
+      "verified": 0,
+      "unsuccessful": 2,
+      "total": 2,
+      "diagnostics": [
+        "CBMC failed with status 6"
+      ],
+      "moduleSha256": "93291adb820180365b0da456f928429c1a0c28579400c3c688e0aa8a5fbeba9e"
+    },
+    {
+      "approach": "Prove the account count, marker and next cursor at the slot that consumes each value.",
+      "logSha256": "c7b5e50d4ad5c0fb9034208ec0fc6b06629803540f756900278af5bb32ea221c",
+      "sourceUtf8LfSha256": "ebac1a2da1992ec3846225709f47658f82e567ee59e8184e9e772f4a409c62fa",
+      "harnesses": [
+        "raw_input::kani_proofs::three_layouts::slot_full_symbolic",
+        "raw_input::kani_proofs::three_layouts::slot_full_duplicates"
+      ],
+      "verified": 2,
+      "unsuccessful": 0,
+      "total": 2,
+      "diagnostics": []
+    }
+  ]
+}

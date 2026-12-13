@@ -1,0 +1,27 @@
+# Starting a Solana program, December 12
+
+This survey covers the [pinned branches and tags](refs.json). It builds on the
+[CLI and client review](../framework-baseline-2026-12-11/developer-experience.md)
+and the projects' own changes below. **Independent time to first deployment
+is unmeasured for every framework.** The command paths describe the documented
+workflow. Issue and pull request examples are anecdotal. They cannot establish
+how often a developer encounters a problem.
+
+| Framework | Getting started and clients | Errors, guides and recent changes |
+| --- | --- | --- |
+| Hopper | The [quickstart](../../docs/FIRST_FIVE_MINUTES.md) uses `hopper init`, test and build. The development CLI requires a source build. [Migration](../../docs/PROGRAM_MIGRATION.md) imports Anchor IDLs and generates handlers, clients and CPI bindings. | Generated handlers decode arguments, while the developer implements policy and maps application failures. The [Pinocchio guide](../../docs/FROM_PINOCCHIO.md) maps the lower-level APIs. |
+| Anchor 1.2.2 and 2.0.0-rc.4 | The [CLI](https://github.com/otter-sec/anchor/tree/bcc23b3d53cddae86db1a5aebe1d4ff758199cfc/cli) initializes, builds, deploys and tests a project with IDL-based clients. The [v2 release](https://github.com/otter-sec/anchor/tree/2cdb58ba8fd9139942ffe235ed5c5c01072138b8) and [next](https://github.com/otter-sec/anchor/tree/f27abd70ad664a4ec2ce555cad939c465cc165c9) have separate fixture locks. | The [changelog](https://github.com/otter-sec/anchor/blob/bcc23b3d53cddae86db1a5aebe1d4ff758199cfc/CHANGELOG.md) covers CLI warnings, examples and IDL types. [TS error parsing](https://github.com/otter-sec/anchor/pull/5354) shows a transaction where custom error details were available through logs. |
+| Pinocchio | Start with the [SDK entrypoint](https://github.com/anza-xyz/pinocchio/tree/d14e7f6c4983550c00c8e89845a79de63b585cc4/sdk) in a Rust crate. The hand-written fixtures supply the instruction format, errors and clients separately. | The [0.12.0 release notes](https://github.com/anza-xyz/pinocchio/releases/tag/pinocchio%40v0.12.0) explain the owner API change and the alternative entrypoint. We rebuilt every fixture with both entrypoints and a checked hello to isolate the cost of validation. [Results](r2.json) |
+| Quasar | The [master guide](https://github.com/blueshift-gg/quasar/tree/b0de7db4cd271654a2dcf78807dd865e98e0b339) starts with `quasar init` and documents IDL and client generation. | Release and master use different account constraint syntax. Master required [fixture adaptations](../framework-baseline-2026-12-11/quasar-default-branch/README.md). [Rust PDA helpers](https://github.com/blueshift-gg/quasar/pull/521) illustrate the importance of matching client generation to the branch. |
+| Pina | The [CLI](https://github.com/pina-rs/pina/tree/7e49c7dde4b2b0d937c02507296e8bee00a1e954/crates/pina_cli) and [Codama clients](https://github.com/pina-rs/pina/tree/7e49c7dde4b2b0d937c02507296e8bee00a1e954/codama) accompany runnable benchmarks. | The [0.26 changelog](https://github.com/pina-rs/pina/blob/7e49c7dde4b2b0d937c02507296e8bee00a1e954/changelog.md) documents separate Surfpool setup and `pina tools status`. The verifier reports missing logs and incorrect post-state. |
+| Star Frame | [Install the CLI and use sf new](https://github.com/staratlasmeta/star_frame/tree/d13c1f13a76e7fb106ab62876989899b300e4727). The account and instruction derives feed an IDL crate. | The [changelog](https://github.com/staratlasmeta/star_frame/blob/d13c1f13a76e7fb106ab62876989899b300e4727/CHANGELOG.md) covers destination and project-name validation, the next commands after scaffolding, and opt-in IDL verification. The example counter stores an authority and accepts an initial value. |
+| Steel | The [guide](https://github.com/regolith-labs/steel/tree/318c4f53e1215429c75f3330ec29c923f4534527) starts with `steel new` and separates the API from the program. Its checklist leaves IDL generation open. | The guide describes custom account validation errors. [CLI error handling](https://github.com/regolith-labs/steel/pull/86) gives specific examples. The survey found no equivalent workload. |
+| Typhoon | [Typhoon new](https://github.com/aursen-labs/typhoon/tree/9491aa7ae1b0bc67806769649f190616c6b561ea) takes a project and program name. The examples use instruction builders. | The [changelog](https://github.com/aursen-labs/typhoon/blob/9491aa7ae1b0bc67806769649f190616c6b561ea/CHANGELOG.md) covers Anchor IDL generation and errors in context and IDL parsing. Its upstream hello checks a program address. Its counter creates a signing account. |
+| Zeropod | [The README](https://github.com/blueshift-gg/zeropod/tree/8a607caf7861c932786e3f7d8759a7c066671b25) shows how to derive in-place Borsh views. The host program determines deployment and client tooling. | Its optional Solana error conversion maps layout errors into program errors. A standalone program timing would depend on the host framework. |
+
+The [source-to-deploy rehearsal](../faucet-rehearsal-2026-12-11/README.md)
+used prepared source and warm dependencies. Median times for three scripts
+per framework were 23.381 s for Hopper, 20.573 s for Anchor 0.29 and 19.315 s
+for Pinocchio. That Anchor version belongs to the legacy Drift task.
+The [independent trial](../../bench/anchor-idl/developer-trial.md) remains
+open. No participant completion rates or ranked friction points are available.

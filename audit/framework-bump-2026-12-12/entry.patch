@@ -1,0 +1,78 @@
+--- a/crates/hopper-macros-proc/src/context.rs
++++ b/crates/hopper-macros-proc/src/context.rs
+@@ -1257,6 +1257,25 @@
+     let accounts_bound_field = accounts_binding.bound_field;
+     let clean_gate = accounts_binding.clean_gate;
+     let leaf_bind = accounts_binding.leaf_bind;
++    // A simple auto-create can share the exact entry frame when the
++    // handler itself only returns success. Keep held state, lifecycle
++    // callbacks, extra accounts and policy scopes in their own frame.
++    let single_create = clean_gate
++        && !user_validate
++        && !context_options.event_cpi
++        && !context_options.emit_touch_map
++        && ctx_fields.len() <= 3
++        && ctx_fields.iter().filter(|f| f.attr.init).count() == 1
++        && ctx_fields.iter().all(|f| {
++            f.attr.close.is_none()
++                && f.attr.sweep.is_none()
++                && !f.attr.init_if_needed
++                && match classify_wrapper(&f.ty) {
++                    Some(WrapperKind::InitAccount { .. }) => init_at_bind(f, &context_options),
++                    Some(WrapperKind::Signer | WrapperKind::Program) => !f.attr.init,
++                    _ => false,
++                }
++        });
+     let held_creates = ctx_fields.iter().filter(|field| held_init(field)).count();
+     // A `Rest` binds its groups after the bound context is built, into the
+     // field it is. Empty for every other context, which is then written as
+@@ -8382,6 +8401,8 @@
+             pub const __HOPPER_GROUPS_TAKE_THE_REST: bool = #groups_take_the_rest;
+             #[doc(hidden)]
+             pub const __HOPPER_LEAF_BIND: bool = #leaf_bind;
++            #[doc(hidden)]
++            pub const __HOPPER_SINGLE_CREATE: bool = #single_create;
+             #[doc(hidden)]
+             pub const __HOPPER_HELD_CREATES: usize = #held_creates;
+             pub const RECEIPT_EXPECTED: bool = #receipt_expected;
+--- a/crates/hopper-macros-proc/src/program.rs
++++ b/crates/hopper-macros-proc/src/program.rs
+@@ -750,6 +750,9 @@
+                     }
+                 })?);
+             } else if let Some(spec) = leaf_candidate_spec {
++                let bind_only = items.iter().any(|item| {
++                    matches!(item, Item::Fn(f) if f.sig.ident == h.fn_name && returns_unit_success(f))
++                });
+                 out.push(syn::parse2(quote! {
+                     #[inline(always)]
+                     /// # Safety
+@@ -805,7 +808,8 @@
+                                 #body
+                             }
+                         }
+-                        const __HOPPER_IS_LEAF: bool = <#spec>::__HOPPER_LEAF_BIND;
++                        const __HOPPER_IS_LEAF: bool = <#spec>::__HOPPER_LEAF_BIND
++                            || (#bind_only && <#spec>::__HOPPER_SINGLE_CREATE);
+                         // SAFETY: forwards this function's contract unchanged.
+                         unsafe {
+                             <(
+@@ -2040,6 +2044,18 @@
+         ContextBinding::Typed { spec } => quote! { <#spec>::REQUIRED_ACCOUNT_COUNT },
+         ContextBinding::Raw => quote! { 0usize },
+     }
++}
++
++/// Only a literal unit success has no work of its own after binding.
++/// This is an inlining hint only. The dispatcher still executes the entire
++/// bind and calls the original function, including its error mapping.
++fn returns_unit_success(f: &ItemFn) -> bool {
++    let [syn::Stmt::Expr(Expr::Call(call), None)] = f.block.stmts.as_slice() else {
++        return false;
++    };
++    matches!(&*call.func, Expr::Path(path) if path.path.is_ident("Ok"))
++        && call.args.len() == 1
++        && matches!(call.args.first(), Some(Expr::Tuple(t)) if t.elems.is_empty())
+ }
+ 
+ fn is_scalar_leaf_args(arg_types: &[Type]) -> bool {

@@ -1,0 +1,544 @@
+{
+  "address": "MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD",
+  "metadata": {
+    "name": "marinade_finance",
+    "version": "0.1.0",
+    "spec": "0.1.0"
+  },
+  "instructions": [
+    {
+      "name": "pause",
+      "discriminator": [
+        211,
+        22,
+        221,
+        251,
+        74,
+        121,
+        193,
+        47
+      ],
+      "args": [],
+      "accounts": [
+        {
+          "name": "state",
+          "writable": true,
+          "signer": false
+        },
+        {
+          "name": "pause_authority",
+          "writable": false,
+          "signer": true
+        }
+      ]
+    },
+    {
+      "name": "resume",
+      "discriminator": [
+        1,
+        166,
+        51,
+        170,
+        127,
+        32,
+        141,
+        206
+      ],
+      "args": [],
+      "accounts": [
+        {
+          "name": "state",
+          "writable": true,
+          "signer": false
+        },
+        {
+          "name": "pause_authority",
+          "writable": false,
+          "signer": true
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "State",
+      "discriminator": [
+        216,
+        146,
+        107,
+        94,
+        104,
+        75,
+        182,
+        177
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "EmergencyPauseEvent",
+      "discriminator": [
+        159,
+        241,
+        192,
+        232,
+        29,
+        208,
+        51,
+        21
+      ]
+    },
+    {
+      "name": "ResumeEvent",
+      "discriminator": [
+        97,
+        117,
+        183,
+        115,
+        117,
+        224,
+        8,
+        229
+      ]
+    }
+  ],
+  "types": [
+    {
+      "name": "Fee",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "basis_points",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "List",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "account",
+            "type": "pubkey"
+          },
+          {
+            "name": "item_size",
+            "type": "u32"
+          },
+          {
+            "name": "count",
+            "type": "u32"
+          },
+          {
+            "name": "reserved1",
+            "type": "pubkey"
+          },
+          {
+            "name": "reserved2",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "StakeSystem",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "stake_list",
+            "type": {
+              "defined": {
+                "name": "List"
+              }
+            }
+          },
+          {
+            "name": "delayed_unstake_cooling_down",
+            "type": "u64"
+          },
+          {
+            "name": "stake_deposit_bump_seed",
+            "type": "u8"
+          },
+          {
+            "name": "stake_withdraw_bump_seed",
+            "type": "u8"
+          },
+          {
+            "name": "slots_for_stake_delta",
+            "type": "u64"
+          },
+          {
+            "name": "last_stake_delta_epoch",
+            "type": "u64"
+          },
+          {
+            "name": "min_stake",
+            "type": "u64"
+          },
+          {
+            "name": "extra_stake_delta_runs",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ValidatorSystem",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "validator_list",
+            "type": {
+              "defined": {
+                "name": "List"
+              }
+            }
+          },
+          {
+            "name": "manager_authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "total_validator_score",
+            "type": "u32"
+          },
+          {
+            "name": "total_active_balance",
+            "type": "u64"
+          },
+          {
+            "name": "auto_add_validator_enabled",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LiqPool",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "lp_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "lp_mint_authority_bump_seed",
+            "type": "u8"
+          },
+          {
+            "name": "sol_leg_bump_seed",
+            "type": "u8"
+          },
+          {
+            "name": "msol_leg_authority_bump_seed",
+            "type": "u8"
+          },
+          {
+            "name": "msol_leg",
+            "type": "pubkey"
+          },
+          {
+            "name": "lp_liquidity_target",
+            "type": "u64"
+          },
+          {
+            "name": "lp_max_fee",
+            "type": {
+              "defined": {
+                "name": "Fee"
+              }
+            }
+          },
+          {
+            "name": "lp_min_fee",
+            "type": {
+              "defined": {
+                "name": "Fee"
+              }
+            }
+          },
+          {
+            "name": "treasury_cut",
+            "type": {
+              "defined": {
+                "name": "Fee"
+              }
+            }
+          },
+          {
+            "name": "lp_supply",
+            "type": "u64"
+          },
+          {
+            "name": "lent_from_sol_leg",
+            "type": "u64"
+          },
+          {
+            "name": "liquidity_sol_cap",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FeeCents",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bp_cents",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DelinquentUpgraderState",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "IteratingStakes",
+            "fields": [
+              {
+                "name": "visited_count",
+                "type": "u32"
+              },
+              {
+                "name": "total_active_balance",
+                "type": "u64"
+              },
+              {
+                "name": "total_delinquent_balance",
+                "type": "u64"
+              }
+            ]
+          },
+          {
+            "name": "IteratingValidators",
+            "fields": [
+              {
+                "name": "visited_count",
+                "type": "u32"
+              },
+              {
+                "name": "delinquent_balance_left",
+                "type": "u64"
+              }
+            ]
+          },
+          {
+            "name": "Done"
+          }
+        ]
+      }
+    },
+    {
+      "name": "State",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "msol_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "admin_authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "operational_sol_account",
+            "type": "pubkey"
+          },
+          {
+            "name": "treasury_msol_account",
+            "type": "pubkey"
+          },
+          {
+            "name": "reserve_bump_seed",
+            "type": "u8"
+          },
+          {
+            "name": "msol_mint_authority_bump_seed",
+            "type": "u8"
+          },
+          {
+            "name": "rent_exempt_for_token_acc",
+            "type": "u64"
+          },
+          {
+            "name": "reward_fee",
+            "type": {
+              "defined": {
+                "name": "Fee"
+              }
+            }
+          },
+          {
+            "name": "stake_system",
+            "type": {
+              "defined": {
+                "name": "StakeSystem"
+              }
+            }
+          },
+          {
+            "name": "validator_system",
+            "type": {
+              "defined": {
+                "name": "ValidatorSystem"
+              }
+            }
+          },
+          {
+            "name": "liq_pool",
+            "type": {
+              "defined": {
+                "name": "LiqPool"
+              }
+            }
+          },
+          {
+            "name": "available_reserve_balance",
+            "type": "u64"
+          },
+          {
+            "name": "msol_supply",
+            "type": "u64"
+          },
+          {
+            "name": "msol_price",
+            "type": "u64"
+          },
+          {
+            "name": "circulating_ticket_count",
+            "type": "u64"
+          },
+          {
+            "name": "circulating_ticket_balance",
+            "type": "u64"
+          },
+          {
+            "name": "lent_from_reserve",
+            "type": "u64"
+          },
+          {
+            "name": "min_deposit",
+            "type": "u64"
+          },
+          {
+            "name": "min_withdraw",
+            "type": "u64"
+          },
+          {
+            "name": "staking_sol_cap",
+            "type": "u64"
+          },
+          {
+            "name": "emergency_cooling_down",
+            "type": "u64"
+          },
+          {
+            "name": "pause_authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          },
+          {
+            "name": "delayed_unstake_fee",
+            "type": {
+              "defined": {
+                "name": "FeeCents"
+              }
+            }
+          },
+          {
+            "name": "withdraw_stake_account_fee",
+            "type": {
+              "defined": {
+                "name": "FeeCents"
+              }
+            }
+          },
+          {
+            "name": "withdraw_stake_account_enabled",
+            "type": "bool"
+          },
+          {
+            "name": "last_stake_move_epoch",
+            "type": "u64"
+          },
+          {
+            "name": "stake_moved",
+            "type": "u64"
+          },
+          {
+            "name": "max_stake_moved_per_epoch",
+            "type": {
+              "defined": {
+                "name": "Fee"
+              }
+            }
+          },
+          {
+            "name": "delinquent_upgrader",
+            "type": {
+              "defined": {
+                "name": "DelinquentUpgraderState"
+              }
+            }
+          },
+          {
+            "name": "deposit_sol_fee",
+            "type": {
+              "defined": {
+                "name": "FeeCents"
+              }
+            }
+          },
+          {
+            "name": "deposit_stake_account_fee",
+            "type": {
+              "defined": {
+                "name": "FeeCents"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "EmergencyPauseEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "state",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ResumeEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "state",
+            "type": "pubkey"
+          }
+        ]
+      }
+    }
+  ]
+}

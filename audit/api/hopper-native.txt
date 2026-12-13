@@ -1350,7 +1350,9 @@ pub fn hopper_native::AccountView::require_disc(&self, expected: u8) -> hopper_n
 pub fn hopper_native::AccountView::require_owned_by(&self, program: &hopper_native::Address) -> hopper_native::ProgramResult
 pub fn hopper_native::AccountView::require_payer(&self) -> hopper_native::ProgramResult
 pub fn hopper_native::AccountView::require_signer(&self) -> hopper_native::ProgramResult
+pub fn hopper_native::AccountView::require_signer_and_writable(&self) -> hopper_native::ProgramResult
 pub fn hopper_native::AccountView::require_writable(&self) -> hopper_native::ProgramResult
+pub fn hopper_native::AccountView::require_writable_unborrowed(&self) -> hopper_native::ProgramResult
 pub fn hopper_native::AccountView::resize(&self, new_len: usize) -> core::result::Result<(), hopper_native::ProgramError>
 pub fn hopper_native::AccountView::resize_delta(&self) -> i32
 pub fn hopper_native::AccountView::resize_raw(&self, new_len: usize) -> core::result::Result<(), hopper_native::ProgramError>

@@ -1,0 +1,302 @@
+{
+  "comparisonVerifierSha256": "196c607c459450951564b62bf55a87b4efb7a256da2e30e42e8f2eaf05bc552b",
+  "contractVerifierSha256": "254e1f31d1056b8072184c0088a52722da5c21cabbf8df09d478aa4b60c77d5f",
+  "selectorTestSha256": "321fdb58661e1aef832d2df8a5633b8d70349765ff8956be182a08631f2cdd2d",
+  "comparisonsPerCheckedImage": 16,
+  "programs": {
+    "hopper": {
+      "bytes": 776,
+      "sha256": "47f8521edccb12c652bc2622cd5df6a55ae3b3997e70bea1594cd1c451bfb0b8",
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 112,
+          "ok": true
+        }
+      ],
+      "cases": [
+        {
+          "accounts": 1,
+          "instructionHex": "",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 1,
+          "instructionHex": "01",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 1,
+          "instructionHex": "00",
+          "result": "success"
+        },
+        {
+          "accounts": 1,
+          "instructionHex": "00ff",
+          "result": "success"
+        },
+        {
+          "accounts": 2,
+          "instructionHex": "",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 2,
+          "instructionHex": "01",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 2,
+          "instructionHex": "00",
+          "result": "Custom(45057)"
+        },
+        {
+          "accounts": 2,
+          "instructionHex": "00ff",
+          "result": "Custom(45057)"
+        },
+        {
+          "accounts": 3,
+          "instructionHex": "",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 3,
+          "instructionHex": "01",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 3,
+          "instructionHex": "00",
+          "result": "Custom(45057)"
+        },
+        {
+          "accounts": 3,
+          "instructionHex": "00ff",
+          "result": "Custom(45057)"
+        },
+        {
+          "accounts": 8,
+          "instructionHex": "",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 8,
+          "instructionHex": "01",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 8,
+          "instructionHex": "00",
+          "result": "Custom(45057)"
+        },
+        {
+          "accounts": 8,
+          "instructionHex": "00ff",
+          "result": "Custom(45057)"
+        }
+      ],
+      "selectorSuitePassed": true
+    },
+    "pinocchio-upstream": {
+      "bytes": 2520,
+      "sha256": "996050b6590521b13acb4c7281365a9a8cea0f7578edfa1600cb6270c68e154c",
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 111,
+          "ok": true
+        }
+      ],
+      "cases": []
+    },
+    "pinocchio-checked-default": {
+      "bytes": 3024,
+      "sha256": "654a46f02ebd64cbb5fafedf6b4c02eed023daefecaf8fd72063def4abb5e012",
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 127,
+          "ok": true
+        }
+      ],
+      "cases": [
+        {
+          "accounts": 1,
+          "instructionHex": "",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 1,
+          "instructionHex": "01",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 1,
+          "instructionHex": "00",
+          "result": "success"
+        },
+        {
+          "accounts": 1,
+          "instructionHex": "00ff",
+          "result": "success"
+        },
+        {
+          "accounts": 2,
+          "instructionHex": "",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 2,
+          "instructionHex": "01",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 2,
+          "instructionHex": "00",
+          "result": "Custom(45057)"
+        },
+        {
+          "accounts": 2,
+          "instructionHex": "00ff",
+          "result": "Custom(45057)"
+        },
+        {
+          "accounts": 3,
+          "instructionHex": "",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 3,
+          "instructionHex": "01",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 3,
+          "instructionHex": "00",
+          "result": "Custom(45057)"
+        },
+        {
+          "accounts": 3,
+          "instructionHex": "00ff",
+          "result": "Custom(45057)"
+        },
+        {
+          "accounts": 8,
+          "instructionHex": "",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 8,
+          "instructionHex": "01",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 8,
+          "instructionHex": "00",
+          "result": "Custom(45057)"
+        },
+        {
+          "accounts": 8,
+          "instructionHex": "00ff",
+          "result": "Custom(45057)"
+        }
+      ],
+      "selectorSuitePassed": true
+    },
+    "pinocchio-checked-bounded": {
+      "bytes": 1312,
+      "sha256": "d55c6337e25baa72c9450f8b428f1b79adf33b7ad026a3ff8400419c31c7d2b9",
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 128,
+          "ok": true
+        }
+      ],
+      "cases": [
+        {
+          "accounts": 1,
+          "instructionHex": "",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 1,
+          "instructionHex": "01",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 1,
+          "instructionHex": "00",
+          "result": "success"
+        },
+        {
+          "accounts": 1,
+          "instructionHex": "00ff",
+          "result": "success"
+        },
+        {
+          "accounts": 2,
+          "instructionHex": "",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 2,
+          "instructionHex": "01",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 2,
+          "instructionHex": "00",
+          "result": "Custom(45057)"
+        },
+        {
+          "accounts": 2,
+          "instructionHex": "00ff",
+          "result": "Custom(45057)"
+        },
+        {
+          "accounts": 3,
+          "instructionHex": "",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 3,
+          "instructionHex": "01",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 3,
+          "instructionHex": "00",
+          "result": "Custom(45057)"
+        },
+        {
+          "accounts": 3,
+          "instructionHex": "00ff",
+          "result": "Custom(45057)"
+        },
+        {
+          "accounts": 8,
+          "instructionHex": "",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 8,
+          "instructionHex": "01",
+          "result": "InvalidInstructionData"
+        },
+        {
+          "accounts": 8,
+          "instructionHex": "00",
+          "result": "Custom(45057)"
+        },
+        {
+          "accounts": 8,
+          "instructionHex": "00ff",
+          "result": "Custom(45057)"
+        }
+      ],
+      "selectorSuitePassed": true
+    }
+  }
+}

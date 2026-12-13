@@ -1,0 +1,23 @@
+[
+  {
+    "instructionHex": "",
+    "outcomes": {
+      "control-grid": "Failure(InvalidInstructionData)",
+      "dec12-pair-guard": "Failure(InvalidInstructionData)"
+    }
+  },
+  {
+    "instructionHex": "02",
+    "outcomes": {
+      "control-grid": "Failure(InvalidInstructionData)",
+      "dec12-pair-guard": "Failure(InvalidInstructionData)"
+    }
+  },
+  {
+    "instructionHex": "02a5a5a5a5a5a5a5a5",
+    "outcomes": {
+      "control-grid": "Failure(InvalidInstructionData)",
+      "dec12-pair-guard": "Failure(InvalidInstructionData)"
+    }
+  }
+]

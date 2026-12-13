@@ -1,9 +1,11 @@
 # What a developer gets from each checkout
 
 These observations come from the projects' code, guides and issue trackers.
-No independent participant has attempted the common task yet. We have no
-measured first-deploy times, completion rates or ranking of friction points
-for any framework. A CLI command in a guide establishes that an entry point
+The independent trial still needs participants. The observer has measured
+scripted first deployments on Hopper, Anchor and Pinocchio. Participant
+times, completion rates and friction rankings remain open. [Faucet timing receipts](../faucet-rehearsal-2026-12-11/README.md)
+
+A CLI command in a guide establishes that an entry point
 exists. A reported issue describes one experience with a particular revision.
 [Trial protocol](../../bench/anchor-idl/developer-trial.md) · [Release, branch and issue inventory](upstream.json)
 

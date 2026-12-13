@@ -1,0 +1,89 @@
+{
+  "kani": "0.67.0",
+  "proofs": {
+    "runtime": {
+      "command": "sh scripts/kani-runtime-tail.sh",
+      "passed": [
+        8
+      ],
+      "failed": 0,
+      "logSha256": "a1d56cd0041b03419357dbb45510e0e68a3363bbd42526869d10275ad07acc9a"
+    },
+    "spl": {
+      "command": "sh scripts/kani-spl-layouts.sh",
+      "passed": [
+        45,
+        15,
+        3,
+        11
+      ],
+      "failed": 0,
+      "logSha256": "6d782b69fa6853cafe7943e359430d28898384dbcc221f316f84a754191c1e5d"
+    }
+  },
+  "nativeScanner": "../../framework-baseline-2026-12-12/scanner.json",
+  "originalNativeCumulative": "../../framework-cycle-2026-12-12/verification.json",
+  "nightly": "nightly-2026-08-01",
+  "miriFlags": "-Zmiri-tree-borrows",
+  "miri": {
+    "miri": {
+      "command": "cargo +nightly-2026-08-01 miri test --locked -p hopper-runtime --features touch-map --lib -- segment_borrow::tests segment_borrow::touch_map_tests write_policy::tests context::write_policy_tests native_boundary borrow_registry::tests",
+      "passed": 70,
+      "failed": 0,
+      "logSha256": "80033b933e25ad69e35b94f6055243a02a86859614f853d3a00b01e406086f05"
+    },
+    "alias": {
+      "command": "cargo +nightly-2026-08-01 miri test --locked -p hopper-runtime --features thread-local-registry,check-logs --test packed_guard_alias",
+      "passed": 1,
+      "failed": 0,
+      "logSha256": "aec16e1d7900776e90b93ab78ced65b014f2692be8695913bf2ec3e60b6708b1"
+    },
+    "creation-frame-simd-0449": {
+      "command": "cargo +nightly-2026-08-01 miri test --locked -p hopper-runtime --features simd-0449 --test creation_frame",
+      "passed": 2,
+      "failed": 0,
+      "logSha256": "249c778107255d0e0d44938153a951ebdc6106cf408516f80464c7d0d76fa3d5"
+    },
+    "creation-frame-account-walk": {
+      "command": "cargo +nightly-2026-08-01 miri test --locked -p hopper-runtime --features account-walk --test creation_frame",
+      "passed": 2,
+      "failed": 0,
+      "logSha256": "f33d13d987398f5703ace925f51f9666dc9161ae61c14e6dd1f3a194505b1d20"
+    }
+  },
+  "fuzz": {
+    "flags": [
+      "-max_total_time=15",
+      "-timeout=5"
+    ],
+    "runs": {
+      "fuzz_account_view_load": {
+        "executions": 1445082,
+        "seconds": 16,
+        "logSha256": "fa60e5dee8a0aa079ac687a819765794a109397527ac645f4494de14081994c8"
+      },
+      "fuzz_decode_header": {
+        "executions": 28738837,
+        "seconds": 16,
+        "logSha256": "7e5b777e9c6ca717ee608e20521f4a6adce7405ccf5329aa473a28d69f1b5c16"
+      },
+      "fuzz_decode_segments": {
+        "executions": 16107704,
+        "seconds": 16,
+        "logSha256": "3c855079f95dd3bb873090020f5d2d4e8be08305411208dbffc2777781e4ccac"
+      },
+      "fuzz_instruction_frame": {
+        "executions": 16743176,
+        "seconds": 16,
+        "logSha256": "8ed8c0a338a5416d2d95165824b86cd4386faae2cea3f685669273da34555acc"
+      },
+      "fuzz_pod_overlay": {
+        "executions": 28657572,
+        "seconds": 16,
+        "logSha256": "344f29070444d8c3d7e54a1d68f5592b4df26878daa456021195f578781ed35c"
+      }
+    },
+    "total": 91692371
+  },
+  "fuzzLockSha256": "9d3a4a941417029fb9e83e227457940c526bfc9d4aa75d251f4d715f4229894b"
+}

@@ -1,0 +1,32 @@
+--- a/crates/hopper-macros-proc/src/context.rs
++++ b/crates/hopper-macros-proc/src/context.rs
+@@ -2096,6 +2096,12 @@
+                         >(ctx.account(#slot)?)?;
+                     }
+                 }
++                // A plain creation target needs one write permission. Its
++                // signer bit is read separately if a PDA must be verified.
++                // Keep the named check here, before the empty-data test.
++                _ if cf.attr.init && needs_writable && !needs_signer => quote! {
++                    ctx.account(#slot)?.require_writable()?;
++                },
+                 _ => quote! {
+                     ctx.account(#slot)?.expect_signer_writable(#needs_signer, #needs_writable)?;
+                 },
+@@ -14630,6 +14636,16 @@
+         let wrapper = compact(fn_window(&s, "validate_counter"));
+         assert!(wrapper.contains("Self::__hopper_validate_counter_and_bump::<__HOPPER_BASE>("));
+         let counter = compact(fn_window(&s, "__hopper_validate_counter_and_bump"));
++        let writable = counter
++            .find(".require_writable()?")
++            .expect("init write guard");
++        let empty = counter.find(".data_len()!=0").expect("init size guard");
++        let signer = counter
++            .find("__hopper_pda_view.is_signer()")
++            .expect("signer path");
++        assert!(writable < empty && empty < signer, "{counter}");
++        assert_eq!(counter.matches(".require_writable()?").count(), 1);
++        assert!(!counter.contains("expect_signer_writable"), "{counter}");
+         // Plain `init` refuses an account that holds data where the field
+         // is validated, so only a signer is left for the cold derivation,
+         // which reads the bump from its own copy.

@@ -1,0 +1,64 @@
+{
+  "mollusk": "0.15.1",
+  "args": [
+    "--program-id",
+    "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+    "--case",
+    "counter",
+    "--initialize-takes-bump",
+    "--initialize-data",
+    "00",
+    "--increment-data",
+    "01",
+    "--account-size",
+    "25",
+    "--account-discriminator",
+    "01",
+    "--bump-offset",
+    "16",
+    "--count-offset",
+    "17"
+  ],
+  "executions": {
+    "control-grid": {
+      "elfSha256": "67fcb1a5474d30de8b88c6aee30a1b4c1ec40ac992c5046ad9376c38cdc618fb",
+      "trials": {
+        "wallet": {
+          "error": "IncorrectProgramId",
+          "computeUnits": 35,
+          "unchangedAccount": true
+        },
+        "counter": {
+          "error": "InvalidSeeds",
+          "computeUnits": 225,
+          "unchangedAccount": true
+        },
+        "unsigned": {
+          "error": "MissingRequiredSignature",
+          "computeUnits": 28,
+          "unchangedAccount": true
+        }
+      }
+    },
+    "two-views": {
+      "elfSha256": "9b6f82266c721860cdedf66a77b44c134b19a2acd2b76f8f43ad97dd2d9cfbc2",
+      "trials": {
+        "wallet": {
+          "error": "IncorrectProgramId",
+          "computeUnits": 35,
+          "unchangedAccount": true
+        },
+        "counter": {
+          "error": "InvalidSeeds",
+          "computeUnits": 225,
+          "unchangedAccount": true
+        },
+        "unsigned": {
+          "error": "MissingRequiredSignature",
+          "computeUnits": 24,
+          "unchangedAccount": true
+        }
+      }
+    }
+  }
+}

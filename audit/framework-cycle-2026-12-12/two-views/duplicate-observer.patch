@@ -1,0 +1,23 @@
+--- a/bench/framework-comparison/verifier/src/main.rs
++++ b/bench/framework-comparison/verifier/src/main.rs
+@@ -176,6 +176,20 @@
+             // `increment` re-derives the PDA from the stored bump, so it runs
+             // against a fresh VM holding the post-initialize accounts.
+             let increment_mollusk = load(&elf, &program_id);
++            for (label, key, account, signer) in [
++                ("wallet", authority, &authority_account, true),
++                ("counter", counter, &counter_account, true),
++                ("unsigned", counter, &counter_account, false),
++            ] {
++                let ix = Instruction::new_with_bytes(
++                    program_id, &arguments.increment_data,
++                    vec![AccountMeta::new_readonly(key, signer), AccountMeta::new(key, false)],
++                );
++                let result = process(&increment_mollusk, &ix, &[(key, account.clone())]);
++                let error = result.raw_result.as_ref().expect_err("incompatible counter roles");
++                assert_eq!(&result.resulting_accounts[..], &[(key, account.clone())]);
++                eprintln!("DUPLICATE {label} {error:?} {}", result.compute_units_consumed);
++            }
+             let increment_result = process(
+                 &increment_mollusk,
+                 &Instruction::new_with_bytes(

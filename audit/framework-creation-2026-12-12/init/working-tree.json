@@ -1,0 +1,42 @@
+{
+  "benchmarkSource": "source.json",
+  "commentPatchSha256": "0deb1579a4e7378e5c28bb17b89f1a98175038e19048655505c59592bfc1aa75",
+  "sourceUtf8LfSha256": {
+    "crates/hopper-macros-proc/src/context.rs": "0c22657196534650119e412be43afd8fc73c0ae693691992a6a1c0263c5a5043"
+  },
+  "rebuild": "python audit/framework-creation-2026-12-12/inventory.py . --release \"$OUT\"",
+  "release": [
+    {
+      "package": "counter-hopper",
+      "manifest": "bench/framework-comparison/programs/counter/hopper/Cargo.toml",
+      "controlBytes": 3960,
+      "controlSha256": "3d142ad5c81411cc536c8c5a45298c1ad16cff0742a3369d9df3f40f155e0cad",
+      "candidateBytes": 3944,
+      "candidateSha256": "e5fb5f6a32915b04abfad2dd52adcdf7fc759153ef4bd7c3eb9c70f6fb55942e"
+    },
+    {
+      "package": "vault-hopper",
+      "manifest": "bench/framework-comparison/programs/vault/hopper/Cargo.toml",
+      "controlBytes": 7008,
+      "controlSha256": "3a51d3579aa7f23e77a5d23b231d1b9248b179a4f845d57f9868aac056cf7c88",
+      "candidateBytes": 6992,
+      "candidateSha256": "f27b48967ddb891ff704063cafb3cd08707d65f65d77e21d82b22547c0a5f500"
+    },
+    {
+      "package": "treasury-hopper",
+      "manifest": "bench/framework-comparison/programs/treasury/hopper/Cargo.toml",
+      "controlBytes": 20880,
+      "controlSha256": "27be4a083fcfd2c6900c5737ff8494d392cea511f8fb0474a0674e45086efafd",
+      "candidateBytes": 20832,
+      "candidateSha256": "91e37fbc34b1fdd76a12e2b04dd3dcc205bb7856af7aa8522610591bf24c27e7"
+    },
+    {
+      "package": "hello-hopper",
+      "manifest": "bench/framework-comparison/programs/hello/hopper/Cargo.toml",
+      "controlBytes": 736,
+      "controlSha256": "898aca083d9b070d39c5f4b5857746eab2c5f470326b0d49f066ae50f4bacc9e",
+      "candidateBytes": 736,
+      "candidateSha256": "898aca083d9b070d39c5f4b5857746eab2c5f470326b0d49f066ae50f4bacc9e"
+    }
+  ]
+}

@@ -1,0 +1,228 @@
+--- a/crates/hopper-native/src/pda.rs
++++ b/crates/hopper-native/src/pda.rs
+@@ -210,6 +210,27 @@
+     program_id: &Address,
+     expected: &Address,
+ ) -> Result<(), ProgramError> {
++    verify_program_address_impl::<false>(seeds, program_id, expected)
++}
++
++/// Same hash and seed validation as `verify_program_address`. A caller
++/// that just compared the program ID word by word can reuse the loads.
++#[doc(hidden)]
++#[inline(always)]
++pub fn verify_program_address_after_owner(
++    seeds: &[&[u8]],
++    program_id: &Address,
++    expected: &Address,
++) -> Result<(), ProgramError> {
++    verify_program_address_impl::<true>(seeds, program_id, expected)
++}
++
++#[inline(always)]
++fn verify_program_address_impl<const AFTER_OWNER: bool>(
++    seeds: &[&[u8]],
++    program_id: &Address,
++    expected: &Address,
++) -> Result<(), ProgramError> {
+     validate_seeds(seeds, MAX_SEEDS)?;
+ 
+     #[cfg(target_os = "solana")]
+@@ -217,7 +238,17 @@
+         if let Some((&[bump], base)) = seeds.split_last() {
+             let mut suffix = [0u8; 33];
+             suffix[0] = *bump;
+-            suffix[1..].copy_from_slice(program_id.as_ref());
++            if AFTER_OWNER {
++                // Match the four word reads used by address_eq so an inlined
++                // owner guard can supply these values without another ID load.
++                let (words, _) = program_id.as_array().as_chunks::<8>();
++                let (slots, _) = suffix[1..].as_chunks_mut::<8>();
++                for (slot, word) in slots.iter_mut().zip(words) {
++                    *slot = *word;
++                }
++            } else {
++                suffix[1..].copy_from_slice(program_id.as_ref());
++            }
+             check_pda_digest(base, &suffix, expected)
+         } else {
+             check_pda_digest(seeds, program_id.as_ref(), expected)
+--- a/crates/hopper-runtime/src/pda.rs
++++ b/crates/hopper-runtime/src/pda.rs
+@@ -156,6 +156,23 @@
+     expected: &Address,
+ ) -> Result<(), ProgramError> {
+     hopper_native::pda::verify_program_address(
++        seeds,
++        crate::native_boundary::as_backend_address(program_id),
++        crate::native_boundary::as_backend_address(expected),
++    )
++    .map_err(ProgramError::from)
++}
++
++/// Hash-only verification for an owned, held account. All validation
++/// requirements of `verify_pda_address` also apply here.
++#[doc(hidden)]
++#[inline(always)]
++pub fn verify_pda_address_after_owner(
++    seeds: &[&[u8]],
++    program_id: &Address,
++    expected: &Address,
++) -> Result<(), ProgramError> {
++    hopper_native::pda::verify_program_address_after_owner(
+         seeds,
+         crate::native_boundary::as_backend_address(program_id),
+         crate::native_boundary::as_backend_address(expected),
+--- a/src/pda.rs
++++ b/src/pda.rs
+@@ -28,6 +28,9 @@
+ /// Verify a PDA with an explicit bump seed appended to the seed list.
+ pub use hopper_runtime::pda::verify_pda_with_bump;
+ 
++#[doc(hidden)]
++pub use hopper_runtime::pda::verify_pda_address_after_owner;
++
+ /// One-sha256 PDA verification for an address already bound to a
+ /// program-owned or about-to-be-created account, and its curve-checked twin.
+ /// `#[derive(Accounts)]` picks between them per field.
+--- a/crates/hopper-macros-proc/src/context.rs
++++ b/crates/hopper-macros-proc/src/context.rs
+@@ -1279,6 +1279,7 @@
+         && ctx_fields
+             .iter()
+             .all(|f| f.attr.seeds.is_none() && f.attr.seeds_fn.is_none() && f.attr.bump.is_none());
++    let mut owner_hashes = Vec::new();
+     let held_creates = ctx_fields.iter().filter(|field| held_init(field)).count();
+     // A `Rest` binds its groups after the bound context is built, into the
+     // field it is. Empty for every other context, which is then written as
+@@ -2907,6 +2908,30 @@
+                 //   establishes canonicality or proves how initialization
+                 //   chose the byte.
+                 BumpSpec::StoredField => {
++                    // Where the stored seeds are those of the address: an
++                    // account this program owns and created, checked as a
++                    // typed layout, with no other owner or program named.
++                    // An optional typed account establishes the same owner
++                    // and layout facts inside its presence gate. Absence skips
++                    // this entire comparison, including the bump read.
++                    let comparable = cheap_pda
++                        && cf.attr.seeds_program.is_none()
++                        && !cf.attr.zero
++                        && cf.attr.owner.is_none()
++                        && cf.attr.owner_any.is_empty();
++                    // An ordinary held layout has just compared its owner to
++                    // this program. Reuse those word loads in the hash input.
++                    // This only selects the copy strategy of the hash-only
++                    // verifier. Never replace curve-checked verification.
++                    let reuse_owner = comparable
++                        && field_is_held(&cf.ty)
++                        && !cf.attr.init
++                        && !cf.attr.init_if_needed;
++                    let verify_fn = if reuse_owner {
++                        quote! { ::hopper::pda::verify_pda_address_after_owner }
++                    } else {
++                        verify_fn
++                    };
+                     let hashed = layout_ty.as_ref().map(|bump_ty| {
+                         let offset = kept_bump_offset(&cf.name, bump_ty);
+                         quote! {
+@@ -2925,17 +2950,6 @@
+                             }
+                         }
+                     });
+-                    // Where the stored seeds are those of the address: an
+-                    // account this program owns and created, checked as a
+-                    // typed layout, with no other owner or program named.
+-                    // An optional typed account establishes the same owner
+-                    // and layout facts inside its presence gate. Absence skips
+-                    // this entire comparison, including the bump read.
+-                    let comparable = cheap_pda
+-                        && cf.attr.seeds_program.is_none()
+-                        && !cf.attr.zero
+-                        && cf.attr.owner.is_none()
+-                        && cf.attr.owner_any.is_empty();
+                     match (&layout_ty, hashed) {
+                         (Some(seeds_ty), Some(hashed)) if comparable => {
+                             let (asserts, stored, constants) = stored_seed_positions(
+@@ -3034,6 +3048,13 @@
+                                     let __hopper_validated_bump: u8 = { #compared };
+                                 }
+                             } else {
++                                // Stored seeds select comparisons instead of the hash.
++                                // Keep the error conversion shared on that path.
++                                if reuse_owner {
++                                    owner_hashes.push(quote! {
++                                        <#seeds_ty as ::hopper::__runtime::LayoutContract>::SEED_PARTS.is_empty()
++                                    });
++                                }
+                                 quote! {
+                                     let __hopper_validated_bump: u8 = if <#seeds_ty as ::hopper::__runtime::LayoutContract>::SEED_PARTS.is_empty() {
+                                         #hashed
+@@ -8402,6 +8423,8 @@
+             /// remaining accounts.
+             #[doc(hidden)]
+             pub const __HOPPER_GROUPS_TAKE_THE_REST: bool = #groups_take_the_rest;
++            #[doc(hidden)]
++            pub const __HOPPER_OWNER_WORDS: bool = false #(|| #owner_hashes)*;
+             #[doc(hidden)]
+             pub const __HOPPER_LEAF_BIND: bool = #leaf_bind;
+             #[doc(hidden)]
+@@ -14401,6 +14424,39 @@
+     }
+ 
+     #[test]
++    fn owner_word_reuse_only_for_local_held_stored_bumps() {
++        fn uses_words(ty: TokenStream, attrs: TokenStream) -> bool {
++            let item = quote! {
++                pub struct Lookup<'info> {
++                    #[account(seeds = [b"entry"], #attrs)]
++                    pub record: #ty,
++                }
++            };
++            let text = expand_for_derive(item).unwrap().to_string();
++            let used = text.contains("verify_pda_address_after_owner");
++            let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
++            assert_eq!(
++                used,
++                compact.contains("const__HOPPER_OWNER_WORDS:bool=false||<Entryas::hopper::__runtime::LayoutContract>::SEED_PARTS.is_empty();")
++            );
++            used
++        }
++        let stored = quote!(bump = stored);
++        assert!(uses_words(quote!(State<'info, Entry>), stored.clone()));
++        assert!(uses_words(quote!(StateMut<'info, Entry>), stored.clone()));
++        assert!(!uses_words(quote!(Account<'info, Entry>), stored));
++        assert!(!uses_words(
++            quote!(State<'info, Entry>),
++            quote!(bump = stored, seeds::program = OTHER)
++        ));
++        assert!(!uses_words(
++            quote!(StateMut<'info, Entry>),
++            quote!(seeds::stored)
++        ));
++        assert!(!uses_words(quote!(StateMut<'info, Entry>), quote!(bump)));
++    }
++
++    #[test]
+     fn creation_frames_distinguish_seeded_and_scoped_binds() {
+         fn eligible(options: TokenStream, attrs: TokenStream) -> (bool, bool) {
+             let item = quote! {
+--- a/crates/hopper-macros-proc/src/program.rs
++++ b/crates/hopper-macros-proc/src/program.rs
+@@ -690,6 +690,16 @@
+                         }
+                     }
+                 }
++                // Keeping owner words live for PDA verification also keeps
++                // a shared converter's error payload live through the layout
++                // guards. Let these arms fold known errors into local exits.
++                ContextBinding::Typed { spec } if handlers.len() > 1 => quote! {
++                    if <#spec>::__HOPPER_OWNER_WORDS {
++                        ::hopper::__runtime::entry_refusal_single(error)
++                    } else {
++                        ::hopper::__runtime::entry_refusal(error)
++                    }
++                },
+                 _ => quote! { ::hopper::__runtime::entry_refusal(error) },
+             };
+             let body = quote! {

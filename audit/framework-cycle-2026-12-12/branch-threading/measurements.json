@@ -1,0 +1,4269 @@
+{
+  "observerSha256": "f14397b0d884d0083dae95c366dacf47f1d11e5a9f57e2c48f6dcbe19af4412f",
+  "rows": [
+    {
+      "case": "hello",
+      "peer": "hopper",
+      "mode": "packed",
+      "bytes": 432,
+      "original": "9ef71f28ae38933701f15fa52e8e508670408115b48926327efe599ce1836ed6",
+      "candidate": "9ef71f28ae38933701f15fa52e8e508670408115b48926327efe599ce1836ed6",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 112,
+          "after": 112
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "hopper",
+      "mode": "folded",
+      "bytes": 432,
+      "original": "4749b4cf93a5bd8565ceb7ad50430a082e5d9482d008f71cba3acbe87b438ce9",
+      "candidate": "4749b4cf93a5bd8565ceb7ad50430a082e5d9482d008f71cba3acbe87b438ce9",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 112,
+          "after": 112
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "pinocchio",
+      "mode": "packed",
+      "bytes": 2176,
+      "original": "ebcfce3c2ccc6339826d4ab7db17db6024a2589e273e28855e933b6e134ded0e",
+      "candidate": "ebcfce3c2ccc6339826d4ab7db17db6024a2589e273e28855e933b6e134ded0e",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 111,
+          "after": 111
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "pinocchio",
+      "mode": "folded",
+      "bytes": 2176,
+      "original": "ebcfce3c2ccc6339826d4ab7db17db6024a2589e273e28855e933b6e134ded0e",
+      "candidate": "ebcfce3c2ccc6339826d4ab7db17db6024a2589e273e28855e933b6e134ded0e",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 111,
+          "after": 111
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "pina",
+      "mode": "packed",
+      "bytes": 568,
+      "original": "242160ec8993ae7f95fa545cb01d47abc9d4e319d7378be4da6cf2f6670de180",
+      "candidate": "242160ec8993ae7f95fa545cb01d47abc9d4e319d7378be4da6cf2f6670de180",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 130,
+          "after": 130
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "pina",
+      "mode": "folded",
+      "bytes": 568,
+      "original": "c20227bcb9e53a0a276059c791eeed25c7acbcf431b759103bc1881c2bcacc0b",
+      "candidate": "c20227bcb9e53a0a276059c791eeed25c7acbcf431b759103bc1881c2bcacc0b",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 130,
+          "after": 130
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "pina-alt",
+      "mode": "packed",
+      "bytes": 360,
+      "original": "7d6e2b723d46b5228884d6d2751cd854afe65c7b7d56c86d9f1015fbe198e54e",
+      "candidate": "7d6e2b723d46b5228884d6d2751cd854afe65c7b7d56c86d9f1015fbe198e54e",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 112,
+          "after": 112
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "pina-alt",
+      "mode": "folded",
+      "bytes": 360,
+      "original": "cb5c10f6068886831c4927469b0311ed9321d69ff785a1745aa2d0ede30fc99f",
+      "candidate": "cb5c10f6068886831c4927469b0311ed9321d69ff785a1745aa2d0ede30fc99f",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 112,
+          "after": 112
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "quasar",
+      "mode": "packed",
+      "bytes": 904,
+      "original": "53a53adde03689979969a8de6b86c97d3c6b3f3092dec7da04216ce7c07eb547",
+      "candidate": "53a53adde03689979969a8de6b86c97d3c6b3f3092dec7da04216ce7c07eb547",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 119,
+          "after": 119
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "quasar",
+      "mode": "folded",
+      "bytes": 904,
+      "original": "594bcff55797376f5b328449d009085fbade5573ef1387f058226e56da555e88",
+      "candidate": "594bcff55797376f5b328449d009085fbade5573ef1387f058226e56da555e88",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 119,
+          "after": 119
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "anchor_v1",
+      "mode": "packed",
+      "bytes": 63192,
+      "original": "27785aa4a33c72c7acfac66ddf64263263120f636e8c2cdc6cb7581810e68c4b",
+      "candidate": "27785aa4a33c72c7acfac66ddf64263263120f636e8c2cdc6cb7581810e68c4b",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 362,
+          "after": 362
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "anchor_v1",
+      "mode": "folded",
+      "bytes": 63192,
+      "original": "b81d8fc6d7688a19f1650ac69baff12192835402e1c695177247d937615121dd",
+      "candidate": "b81d8fc6d7688a19f1650ac69baff12192835402e1c695177247d937615121dd",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 360,
+          "after": 360
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "anchor_v2",
+      "mode": "packed",
+      "bytes": 2072,
+      "original": "2a20f3585989c66fc3047c99bfd6c1828b426a9bc6eab1102d634d63a5279213",
+      "candidate": "2a20f3585989c66fc3047c99bfd6c1828b426a9bc6eab1102d634d63a5279213",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 158,
+          "after": 158
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "anchor_v2",
+      "mode": "folded",
+      "bytes": 2072,
+      "original": "ad62a3618a1c991a23fe8371989514096904d9a84e3779279763ac3aebe2428d",
+      "candidate": "ad62a3618a1c991a23fe8371989514096904d9a84e3779279763ac3aebe2428d",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 157,
+          "after": 157
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "counter",
+      "peer": "hopper",
+      "mode": "packed",
+      "bytes": 3656,
+      "original": "dbfc45337a389ddabe1fa03a5221c798d1686f0f5adee932dfba5068f34222d6",
+      "candidate": "dbfc45337a389ddabe1fa03a5221c798d1686f0f5adee932dfba5068f34222d6",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 1463,
+          "after": 1463
+        },
+        {
+          "name": "increment",
+          "before": 335,
+          "after": 335
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 25,
+          "minimumLamports": 1064880
+        }
+      }
+    },
+    {
+      "case": "counter",
+      "peer": "hopper",
+      "mode": "folded",
+      "bytes": 3656,
+      "original": "cfa523584ed368e68c8608bb282b11fa8e900cdbe6225f8155bd6a43452a01c5",
+      "candidate": "cfa523584ed368e68c8608bb282b11fa8e900cdbe6225f8155bd6a43452a01c5",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 1461,
+          "after": 1461
+        },
+        {
+          "name": "increment",
+          "before": 334,
+          "after": 334
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 25,
+          "minimumLamports": 1064880
+        }
+      }
+    },
+    {
+      "case": "counter",
+      "peer": "pinocchio",
+      "mode": "packed",
+      "bytes": 4992,
+      "original": "6a925c9901c14919b6529b1ee8d7d47563b5f10b1a93c9b03a4b66bdc08d8f5e",
+      "candidate": "6a925c9901c14919b6529b1ee8d7d47563b5f10b1a93c9b03a4b66bdc08d8f5e",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 1489,
+          "after": 1489
+        },
+        {
+          "name": "increment",
+          "before": 1719,
+          "after": 1719
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 960480
+        }
+      }
+    },
+    {
+      "case": "counter",
+      "peer": "pinocchio",
+      "mode": "folded",
+      "bytes": 4992,
+      "original": "6a925c9901c14919b6529b1ee8d7d47563b5f10b1a93c9b03a4b66bdc08d8f5e",
+      "candidate": "6a925c9901c14919b6529b1ee8d7d47563b5f10b1a93c9b03a4b66bdc08d8f5e",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 1489,
+          "after": 1489
+        },
+        {
+          "name": "increment",
+          "before": 1719,
+          "after": 1719
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 960480
+        }
+      }
+    },
+    {
+      "case": "counter",
+      "peer": "pina",
+      "mode": "packed",
+      "bytes": 3912,
+      "original": "5b3c8205e6e80b5f448d0c647dcc66585c31401b19a4a9fd33560fa3a01f0aee",
+      "candidate": "5b3c8205e6e80b5f448d0c647dcc66585c31401b19a4a9fd33560fa3a01f0aee",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 1484,
+          "after": 1484
+        },
+        {
+          "name": "increment",
+          "before": 342,
+          "after": 342
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 960480
+        }
+      }
+    },
+    {
+      "case": "counter",
+      "peer": "pina",
+      "mode": "folded",
+      "bytes": 3912,
+      "original": "851d331990280c0be0a01dab3dfc82cb36b42be0919457a9d40b464e01c0c60a",
+      "candidate": "851d331990280c0be0a01dab3dfc82cb36b42be0919457a9d40b464e01c0c60a",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 1483,
+          "after": 1483
+        },
+        {
+          "name": "increment",
+          "before": 341,
+          "after": 341
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 960480
+        }
+      }
+    },
+    {
+      "case": "counter",
+      "peer": "pina-alt",
+      "mode": "packed",
+      "bytes": 3552,
+      "original": "80f5f0c291d7164243987724002447b850143af919206a5922a8623b5709f1ae",
+      "candidate": "80f5f0c291d7164243987724002447b850143af919206a5922a8623b5709f1ae",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 1494,
+          "after": 1494
+        },
+        {
+          "name": "increment",
+          "before": 342,
+          "after": 342
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 960480
+        }
+      }
+    },
+    {
+      "case": "counter",
+      "peer": "pina-alt",
+      "mode": "folded",
+      "bytes": 3552,
+      "original": "13bde9715906adf2d3da7568ee9c987acee57dfe199a16cc8e2013bc06d694cd",
+      "candidate": "13bde9715906adf2d3da7568ee9c987acee57dfe199a16cc8e2013bc06d694cd",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 1493,
+          "after": 1493
+        },
+        {
+          "name": "increment",
+          "before": 341,
+          "after": 341
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 960480
+        }
+      }
+    },
+    {
+      "case": "counter",
+      "peer": "quasar",
+      "mode": "packed",
+      "bytes": 10224,
+      "original": "ee776a345999e787ba39fe6306bca87529ef6192db955700e46f93b827b6d062",
+      "candidate": "73d807f402630c07396d3966a5a30f3bc4a7d7ffdd548f55680b926af1f52613",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 33,
+          "oldTarget": 256,
+          "target": 267,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 34,
+          "oldTarget": 256,
+          "target": 267,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 161,
+          "oldTarget": 256,
+          "target": 267,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 3447,
+          "after": 3447
+        },
+        {
+          "name": "increment",
+          "before": 338,
+          "after": 338
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 960480
+        }
+      }
+    },
+    {
+      "case": "counter",
+      "peer": "quasar",
+      "mode": "folded",
+      "bytes": 10224,
+      "original": "30f38c98b7fd4123b9495d08becd9965a57532fdd272f6e75bc104791f75b6b6",
+      "candidate": "c0be3813a8a99f296c27cb1893520ac67d74337b5b19e372640d7499322f5a45",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 33,
+          "oldTarget": 256,
+          "target": 267,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 34,
+          "oldTarget": 256,
+          "target": 267,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 161,
+          "oldTarget": 256,
+          "target": 267,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 3446,
+          "after": 3446
+        },
+        {
+          "name": "increment",
+          "before": 337,
+          "after": 337
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 960480
+        }
+      }
+    },
+    {
+      "case": "counter",
+      "peer": "anchor_v1",
+      "mode": "packed",
+      "bytes": 138848,
+      "original": "2b5d8a15488aecf0a13ee754b3804613ec44fb4f3767b936ff5a12895edea923",
+      "candidate": "c62cf25b94f789123fe0eaa3a5498f10610171f504eccdd4be57279485e685fb",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 1876,
+          "oldTarget": 1909,
+          "target": 2019,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1880,
+          "oldTarget": 1909,
+          "target": 2019,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1884,
+          "oldTarget": 1909,
+          "target": 2019,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1888,
+          "oldTarget": 1909,
+          "target": 2019,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3699,
+          "oldTarget": 3713,
+          "target": 3504,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 12609,
+          "after": 12609
+        },
+        {
+          "name": "increment",
+          "before": 2814,
+          "after": 2814
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 17,
+          "minimumLamports": 1009200
+        }
+      }
+    },
+    {
+      "case": "counter",
+      "peer": "anchor_v1",
+      "mode": "folded",
+      "bytes": 138848,
+      "original": "0d5e798349f2af1385b3404c34f0066a2bf0902df6be5d6a620280d67b501116",
+      "candidate": "54d44e7f4c8a1ce02e34ac6b15fd06b22a5729f777c447079e373c993d069fad",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 1876,
+          "oldTarget": 1909,
+          "target": 2019,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1880,
+          "oldTarget": 1909,
+          "target": 2019,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1884,
+          "oldTarget": 1909,
+          "target": 2019,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1888,
+          "oldTarget": 1909,
+          "target": 2019,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3699,
+          "oldTarget": 3713,
+          "target": 3504,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 12600,
+          "after": 12600
+        },
+        {
+          "name": "increment",
+          "before": 2809,
+          "after": 2809
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 17,
+          "minimumLamports": 1009200
+        }
+      }
+    },
+    {
+      "case": "counter",
+      "peer": "anchor_v2",
+      "mode": "packed",
+      "bytes": 7872,
+      "original": "9f36d7b2c39bc29681e64fb4f99c38c21f360bee89a1275af4241307c56d3846",
+      "candidate": "9f36d7b2c39bc29681e64fb4f99c38c21f360bee89a1275af4241307c56d3846",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 3556,
+          "after": 3556
+        },
+        {
+          "name": "increment",
+          "before": 640,
+          "after": 640
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 24,
+          "minimumLamports": 1057920
+        }
+      }
+    },
+    {
+      "case": "counter",
+      "peer": "anchor_v2",
+      "mode": "folded",
+      "bytes": 7872,
+      "original": "cf40d94f79a5c66ad54a943fd644a7b7e5f722e1ec00c602e5c688eda21f4cb8",
+      "candidate": "cf40d94f79a5c66ad54a943fd644a7b7e5f722e1ec00c602e5c688eda21f4cb8",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 3553,
+          "after": 3553
+        },
+        {
+          "name": "increment",
+          "before": 637,
+          "after": 637
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 24,
+          "minimumLamports": 1057920
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "hopper",
+      "mode": "packed",
+      "bytes": 6856,
+      "original": "f8119450f55f6b371aa0ec31c4a7fe31535c16ab12e7554c97ab2d6492208a64",
+      "candidate": "0783d041a33b3af8400165e90a8e5db1580b2066a8a9e1bf173837a9a053ae6a",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 362,
+          "oldTarget": 424,
+          "target": 431,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 364,
+          "oldTarget": 424,
+          "target": 431,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 748,
+          "oldTarget": 766,
+          "target": 768,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 1369,
+          "after": 1369
+        },
+        {
+          "name": "deposit",
+          "before": 1245,
+          "after": 1245
+        },
+        {
+          "name": "withdraw",
+          "before": 91,
+          "after": 91
+        },
+        {
+          "name": "close",
+          "before": 126,
+          "after": 126
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 65,
+          "minimumLamports": 1343280
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "hopper",
+      "mode": "folded",
+      "bytes": 6856,
+      "original": "1dd7c55a696bff33c3c4ef399b9913f08aacaabaf1ca1eea42c7424fc452d9fd",
+      "candidate": "2a09dccd7b519f1bb2bee7ae0482cb9fa7d73d1f857c82b9daf71da76b7c1759",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 362,
+          "oldTarget": 424,
+          "target": 431,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 364,
+          "oldTarget": 424,
+          "target": 431,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 1367,
+          "after": 1367
+        },
+        {
+          "name": "deposit",
+          "before": 1243,
+          "after": 1243
+        },
+        {
+          "name": "withdraw",
+          "before": 90,
+          "after": 90
+        },
+        {
+          "name": "close",
+          "before": 124,
+          "after": 124
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 65,
+          "minimumLamports": 1343280
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "pinocchio",
+      "mode": "packed",
+      "bytes": 7752,
+      "original": "56265853fe9fd8156dba0c9bd65c4efe04d906897be8d81bce14dbd3a5e89fc3",
+      "candidate": "56265853fe9fd8156dba0c9bd65c4efe04d906897be8d81bce14dbd3a5e89fc3",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 1393,
+          "after": 1393
+        },
+        {
+          "name": "deposit",
+          "before": 2837,
+          "after": 2837
+        },
+        {
+          "name": "withdraw",
+          "before": 1656,
+          "after": 1656
+        },
+        {
+          "name": "close",
+          "before": 1675,
+          "after": 1675
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 1238880
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "pinocchio",
+      "mode": "folded",
+      "bytes": 7752,
+      "original": "f128bc42e5cfdb0b57b0ec10e0ecf1522cd379567cb5a0801c6d41f9d2b6f834",
+      "candidate": "f128bc42e5cfdb0b57b0ec10e0ecf1522cd379567cb5a0801c6d41f9d2b6f834",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 1392,
+          "after": 1392
+        },
+        {
+          "name": "deposit",
+          "before": 2835,
+          "after": 2835
+        },
+        {
+          "name": "withdraw",
+          "before": 1654,
+          "after": 1654
+        },
+        {
+          "name": "close",
+          "before": 1673,
+          "after": 1673
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 1238880
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "pina",
+      "mode": "packed",
+      "bytes": 7392,
+      "original": "28bf5c900c3851bb703b4fc33a6ae19b8e5bf0ebc0d8955ce7bd18800e46637e",
+      "candidate": "ff414dbc401ebc464b498e60fac6b81ef1d0a21b8880f487d74acc6778b9de95",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 633,
+          "oldTarget": 130,
+          "target": 440,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 1399,
+          "after": 1399
+        },
+        {
+          "name": "deposit",
+          "before": 1474,
+          "after": 1474
+        },
+        {
+          "name": "withdraw",
+          "before": 298,
+          "after": 298
+        },
+        {
+          "name": "close",
+          "before": 324,
+          "after": 324
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 1238880
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "pina",
+      "mode": "folded",
+      "bytes": 7392,
+      "original": "e0692feea47646746e7cdf5d2f3fe09af0d28944214b0419f469e1f4f4164d10",
+      "candidate": "afabc303fe7a4594f3ba97c044115696370c173c0dc5527f98aaaf3743bf6ab0",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 633,
+          "oldTarget": 130,
+          "target": 440,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 1398,
+          "after": 1398
+        },
+        {
+          "name": "deposit",
+          "before": 1474,
+          "after": 1474
+        },
+        {
+          "name": "withdraw",
+          "before": 297,
+          "after": 297
+        },
+        {
+          "name": "close",
+          "before": 323,
+          "after": 323
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 1238880
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "pina-alt",
+      "mode": "packed",
+      "bytes": 7472,
+      "original": "522f08da2602cc90fd4e43dea1deee0aadf86e0e60d65c837c93a4c355b84be3",
+      "candidate": "1af27c5fb63711df6b02dcbe125083461f3a9dd8118c25fc4eee0b0376a02bcf",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 612,
+          "oldTarget": 128,
+          "target": 433,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 1408,
+          "after": 1408
+        },
+        {
+          "name": "deposit",
+          "before": 1467,
+          "after": 1467
+        },
+        {
+          "name": "withdraw",
+          "before": 298,
+          "after": 298
+        },
+        {
+          "name": "close",
+          "before": 324,
+          "after": 324
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 1238880
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "pina-alt",
+      "mode": "folded",
+      "bytes": 7472,
+      "original": "109e4ed7d90351b92434d3bde45e784460abe371269d2cbd5315a1223e171b74",
+      "candidate": "ca3df92d26e645a6393f1efdb295e87807fab8c8b5680398da583564c9031abe",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 612,
+          "oldTarget": 128,
+          "target": 433,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 1407,
+          "after": 1407
+        },
+        {
+          "name": "deposit",
+          "before": 1467,
+          "after": 1467
+        },
+        {
+          "name": "withdraw",
+          "before": 297,
+          "after": 297
+        },
+        {
+          "name": "close",
+          "before": 323,
+          "after": 323
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 1238880
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "quasar",
+      "mode": "packed",
+      "bytes": 13896,
+      "original": "ec6146cedb03fdd44fc715320136555482aef206588e43e60f0336aa003b0580",
+      "candidate": "249ef9d4fdd133048accabc52232cc2016ec2f16ac71a818437673fc518c9a3e",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 34,
+          "oldTarget": 611,
+          "target": 615,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 35,
+          "oldTarget": 611,
+          "target": 615,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 233,
+          "oldTarget": 611,
+          "target": 615,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 234,
+          "oldTarget": 611,
+          "target": 615,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 337,
+          "oldTarget": 611,
+          "target": 615,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 458,
+          "oldTarget": 611,
+          "target": 615,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 2104,
+          "after": 2104
+        },
+        {
+          "name": "deposit",
+          "before": 1443,
+          "after": 1443
+        },
+        {
+          "name": "withdraw",
+          "before": 285,
+          "after": 285
+        },
+        {
+          "name": "close",
+          "before": 254,
+          "after": 254
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 1238880
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "quasar",
+      "mode": "folded",
+      "bytes": 13896,
+      "original": "1eca60709a2410585a406e7491b27d45c680ca50f92d2b7f680c4941fcff2c74",
+      "candidate": "44523e4d7add464f3496a40804a38a711175456a16151fe09712c2e833151c0a",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 34,
+          "oldTarget": 611,
+          "target": 615,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 35,
+          "oldTarget": 611,
+          "target": 615,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 233,
+          "oldTarget": 611,
+          "target": 615,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 234,
+          "oldTarget": 611,
+          "target": 615,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 337,
+          "oldTarget": 611,
+          "target": 615,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 458,
+          "oldTarget": 611,
+          "target": 615,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 2103,
+          "after": 2103
+        },
+        {
+          "name": "deposit",
+          "before": 1442,
+          "after": 1442
+        },
+        {
+          "name": "withdraw",
+          "before": 284,
+          "after": 284
+        },
+        {
+          "name": "close",
+          "before": 253,
+          "after": 253
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 1238880
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "anchor_v1",
+      "mode": "packed",
+      "bytes": 155640,
+      "original": "6b97d6cf4fc69718bbe174cb990acc2b05ffe6f0cef10330685e877abe9b3d25",
+      "candidate": "389acfe3f12291baca9e84b61ac0aa247b358dfc19db3877a7be125b073adc51",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 1908,
+          "oldTarget": 1941,
+          "target": 2059,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1912,
+          "oldTarget": 1941,
+          "target": 2059,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1916,
+          "oldTarget": 1941,
+          "target": 2059,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1920,
+          "oldTarget": 1941,
+          "target": 2059,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3071,
+          "oldTarget": 3066,
+          "target": 3109,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 6690,
+          "after": 6690
+        },
+        {
+          "name": "deposit",
+          "before": 4569,
+          "after": 4569
+        },
+        {
+          "name": "withdraw",
+          "before": 2989,
+          "after": 2989
+        },
+        {
+          "name": "close",
+          "before": 2797,
+          "after": 2797
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 57,
+          "minimumLamports": 1287600
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "anchor_v1",
+      "mode": "folded",
+      "bytes": 155640,
+      "original": "5eaf1fe4bee00efbeb6a75c5dcbc400ad778231adb9cee1ffae0ea6e58519245",
+      "candidate": "4855f7c58df16ab3b0e39793f22066e4c098280f1f7f762e7d24b6c27a0abca6",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 1908,
+          "oldTarget": 1941,
+          "target": 2059,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1912,
+          "oldTarget": 1941,
+          "target": 2059,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1916,
+          "oldTarget": 1941,
+          "target": 2059,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1920,
+          "oldTarget": 1941,
+          "target": 2059,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3071,
+          "oldTarget": 3066,
+          "target": 3109,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 6681,
+          "after": 6681
+        },
+        {
+          "name": "deposit",
+          "before": 4563,
+          "after": 4563
+        },
+        {
+          "name": "withdraw",
+          "before": 2984,
+          "after": 2984
+        },
+        {
+          "name": "close",
+          "before": 2793,
+          "after": 2793
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 57,
+          "minimumLamports": 1287600
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "anchor_v2",
+      "mode": "packed",
+      "bytes": 36400,
+      "original": "395ef8df87bf935909624021db3c45703a6088f89a20dec8deb867672fc92b64",
+      "candidate": "395ef8df87bf935909624021db3c45703a6088f89a20dec8deb867672fc92b64",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 2179,
+          "after": 2179
+        },
+        {
+          "name": "deposit",
+          "before": 2342,
+          "after": 2342
+        },
+        {
+          "name": "withdraw",
+          "before": 588,
+          "after": 588
+        },
+        {
+          "name": "close",
+          "before": 577,
+          "after": 577
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 64,
+          "minimumLamports": 1336320
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "anchor_v2",
+      "mode": "folded",
+      "bytes": 36400,
+      "original": "6af2c69bba074d6fc8b35e4780259e93d0061840bdfa7831eed3e82af24c94dd",
+      "candidate": "6af2c69bba074d6fc8b35e4780259e93d0061840bdfa7831eed3e82af24c94dd",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 2176,
+          "after": 2176
+        },
+        {
+          "name": "deposit",
+          "before": 2338,
+          "after": 2338
+        },
+        {
+          "name": "withdraw",
+          "before": 584,
+          "after": 584
+        },
+        {
+          "name": "close",
+          "before": 574,
+          "after": 574
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 64,
+          "minimumLamports": 1336320
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "hopper",
+      "mode": "packed",
+      "bytes": 20816,
+      "original": "ca20110c2b698eadd35219c89ed7c3c9e1af44f5105642a02d424765d7fee4a1",
+      "candidate": "64e4724eead4dd5cf752c81f3702f5ac6084b1e2ea26932922bdaacdd7f5d821",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 2421,
+          "oldTarget": 2407,
+          "target": 2422,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2489,
+          "oldTarget": 2507,
+          "target": 2509,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 1401,
+          "after": 1401
+        },
+        {
+          "name": "set_guardian",
+          "before": 76,
+          "after": 76
+        },
+        {
+          "name": "set_paused",
+          "before": 66,
+          "after": 66
+        },
+        {
+          "name": "deposit",
+          "before": 1227,
+          "after": 1227
+        },
+        {
+          "name": "add_member",
+          "before": 1470,
+          "after": 1470
+        },
+        {
+          "name": "update_member",
+          "before": 132,
+          "after": 132
+        },
+        {
+          "name": "create_proposal",
+          "before": 1566,
+          "after": 1566
+        },
+        {
+          "name": "approve_proposal",
+          "before": 186,
+          "after": 186
+        },
+        {
+          "name": "execute_proposal",
+          "before": 224,
+          "after": 224
+        },
+        {
+          "name": "remove_member",
+          "before": 198,
+          "after": 198
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 100,
+          "minimumLamports": 1586880
+        },
+        "member": {
+          "bytes": 99,
+          "minimumLamports": 1579920
+        },
+        "proposal": {
+          "bytes": 163,
+          "minimumLamports": 2025360
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "hopper",
+      "mode": "folded",
+      "bytes": 20816,
+      "original": "713cee4faa6f1e2a1cbcb34c9e6a4252aa719cb89087c8913584cfc3e3946eac",
+      "candidate": "713cee4faa6f1e2a1cbcb34c9e6a4252aa719cb89087c8913584cfc3e3946eac",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 1399,
+          "after": 1399
+        },
+        {
+          "name": "set_guardian",
+          "before": 74,
+          "after": 74
+        },
+        {
+          "name": "set_paused",
+          "before": 65,
+          "after": 65
+        },
+        {
+          "name": "deposit",
+          "before": 1225,
+          "after": 1225
+        },
+        {
+          "name": "add_member",
+          "before": 1468,
+          "after": 1468
+        },
+        {
+          "name": "update_member",
+          "before": 130,
+          "after": 130
+        },
+        {
+          "name": "create_proposal",
+          "before": 1564,
+          "after": 1564
+        },
+        {
+          "name": "approve_proposal",
+          "before": 184,
+          "after": 184
+        },
+        {
+          "name": "execute_proposal",
+          "before": 223,
+          "after": 223
+        },
+        {
+          "name": "remove_member",
+          "before": 196,
+          "after": 196
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 100,
+          "minimumLamports": 1586880
+        },
+        "member": {
+          "bytes": 99,
+          "minimumLamports": 1579920
+        },
+        "proposal": {
+          "bytes": 163,
+          "minimumLamports": 2025360
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "pinocchio",
+      "mode": "packed",
+      "bytes": 21288,
+      "original": "654fdc6cddb98bd942f7de04b574277580e81e8f1c6f8fee889d55a7824b928a",
+      "candidate": "654fdc6cddb98bd942f7de04b574277580e81e8f1c6f8fee889d55a7824b928a",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 1437,
+          "after": 1437
+        },
+        {
+          "name": "set_guardian",
+          "before": 1677,
+          "after": 1677
+        },
+        {
+          "name": "set_paused",
+          "before": 87,
+          "after": 87
+        },
+        {
+          "name": "deposit",
+          "before": 1259,
+          "after": 1259
+        },
+        {
+          "name": "add_member",
+          "before": 3090,
+          "after": 3090
+        },
+        {
+          "name": "update_member",
+          "before": 3349,
+          "after": 3349
+        },
+        {
+          "name": "create_proposal",
+          "before": 3150,
+          "after": 3150
+        },
+        {
+          "name": "approve_proposal",
+          "before": 3378,
+          "after": 3378
+        },
+        {
+          "name": "execute_proposal",
+          "before": 3440,
+          "after": 3440
+        },
+        {
+          "name": "remove_member",
+          "before": 3353,
+          "after": 3353
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 1482480
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 1475520
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 1920960
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "pinocchio",
+      "mode": "folded",
+      "bytes": 21288,
+      "original": "a7de21bc821fc44553390ebd454c63beb9d1e67acdcc75a55d5505b19b810ddb",
+      "candidate": "a7de21bc821fc44553390ebd454c63beb9d1e67acdcc75a55d5505b19b810ddb",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 1437,
+          "after": 1437
+        },
+        {
+          "name": "set_guardian",
+          "before": 1676,
+          "after": 1676
+        },
+        {
+          "name": "set_paused",
+          "before": 87,
+          "after": 87
+        },
+        {
+          "name": "deposit",
+          "before": 1259,
+          "after": 1259
+        },
+        {
+          "name": "add_member",
+          "before": 3089,
+          "after": 3089
+        },
+        {
+          "name": "update_member",
+          "before": 3347,
+          "after": 3347
+        },
+        {
+          "name": "create_proposal",
+          "before": 3149,
+          "after": 3149
+        },
+        {
+          "name": "approve_proposal",
+          "before": 3376,
+          "after": 3376
+        },
+        {
+          "name": "execute_proposal",
+          "before": 3438,
+          "after": 3438
+        },
+        {
+          "name": "remove_member",
+          "before": 3351,
+          "after": 3351
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 1482480
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 1475520
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 1920960
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "pina",
+      "mode": "packed",
+      "bytes": 22080,
+      "original": "088fed34cc6c95185cf30210fd8368125254036098af7daaabd9397726151ad9",
+      "candidate": "088fed34cc6c95185cf30210fd8368125254036098af7daaabd9397726151ad9",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 1419,
+          "after": 1419
+        },
+        {
+          "name": "set_guardian",
+          "before": 269,
+          "after": 269
+        },
+        {
+          "name": "set_paused",
+          "before": 82,
+          "after": 82
+        },
+        {
+          "name": "deposit",
+          "before": 1273,
+          "after": 1273
+        },
+        {
+          "name": "add_member",
+          "before": 1665,
+          "after": 1665
+        },
+        {
+          "name": "update_member",
+          "before": 526,
+          "after": 526
+        },
+        {
+          "name": "create_proposal",
+          "before": 1760,
+          "after": 1760
+        },
+        {
+          "name": "approve_proposal",
+          "before": 595,
+          "after": 595
+        },
+        {
+          "name": "execute_proposal",
+          "before": 653,
+          "after": 653
+        },
+        {
+          "name": "remove_member",
+          "before": 606,
+          "after": 606
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 1482480
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 1475520
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 1920960
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "pina",
+      "mode": "folded",
+      "bytes": 22080,
+      "original": "13a638ec16681592c064c586fc2c76d4dd6f5ed3aace21d71a9e0387f6d9fb9c",
+      "candidate": "13a638ec16681592c064c586fc2c76d4dd6f5ed3aace21d71a9e0387f6d9fb9c",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 1418,
+          "after": 1418
+        },
+        {
+          "name": "set_guardian",
+          "before": 268,
+          "after": 268
+        },
+        {
+          "name": "set_paused",
+          "before": 81,
+          "after": 81
+        },
+        {
+          "name": "deposit",
+          "before": 1273,
+          "after": 1273
+        },
+        {
+          "name": "add_member",
+          "before": 1664,
+          "after": 1664
+        },
+        {
+          "name": "update_member",
+          "before": 525,
+          "after": 525
+        },
+        {
+          "name": "create_proposal",
+          "before": 1760,
+          "after": 1760
+        },
+        {
+          "name": "approve_proposal",
+          "before": 594,
+          "after": 594
+        },
+        {
+          "name": "execute_proposal",
+          "before": 652,
+          "after": 652
+        },
+        {
+          "name": "remove_member",
+          "before": 605,
+          "after": 605
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 1482480
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 1475520
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 1920960
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "pina-alt",
+      "mode": "packed",
+      "bytes": 21448,
+      "original": "59e3e0e0272a2528529fe49a5487e454f577b61c996c7a4d928282578ce5264f",
+      "candidate": "2ec9a37b826ff1528e39b16e4677bc7731415c8e7d21612286a339d87277551d",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 551,
+          "oldTarget": 2235,
+          "target": 1817,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 555,
+          "oldTarget": 2235,
+          "target": 1817,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 559,
+          "oldTarget": 2235,
+          "target": 1817,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 563,
+          "oldTarget": 2235,
+          "target": 1817,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 817,
+          "oldTarget": 2235,
+          "target": 1817,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 821,
+          "oldTarget": 2235,
+          "target": 1817,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 825,
+          "oldTarget": 2235,
+          "target": 1817,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 829,
+          "oldTarget": 2235,
+          "target": 1817,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 1428,
+          "after": 1428
+        },
+        {
+          "name": "set_guardian",
+          "before": 270,
+          "after": 270
+        },
+        {
+          "name": "set_paused",
+          "before": 83,
+          "after": 83
+        },
+        {
+          "name": "deposit",
+          "before": 1267,
+          "after": 1267
+        },
+        {
+          "name": "add_member",
+          "before": 1674,
+          "after": 1674
+        },
+        {
+          "name": "update_member",
+          "before": 527,
+          "after": 527
+        },
+        {
+          "name": "create_proposal",
+          "before": 1772,
+          "after": 1772
+        },
+        {
+          "name": "approve_proposal",
+          "before": 596,
+          "after": 596
+        },
+        {
+          "name": "execute_proposal",
+          "before": 654,
+          "after": 654
+        },
+        {
+          "name": "remove_member",
+          "before": 606,
+          "after": 606
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 1482480
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 1475520
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 1920960
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "pina-alt",
+      "mode": "folded",
+      "bytes": 21448,
+      "original": "4dffacdfc4a7cac2e2845b6238895ba36eefe4c1e528cabb37d57349089cc3e2",
+      "candidate": "3bdb49c2da4f12799a0193c2b8a38b0f9905b8654da6e1fa5bf36b5176195110",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 551,
+          "oldTarget": 2235,
+          "target": 1817,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 555,
+          "oldTarget": 2235,
+          "target": 1817,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 559,
+          "oldTarget": 2235,
+          "target": 1817,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 563,
+          "oldTarget": 2235,
+          "target": 1817,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 817,
+          "oldTarget": 2235,
+          "target": 1817,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 821,
+          "oldTarget": 2235,
+          "target": 1817,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 825,
+          "oldTarget": 2235,
+          "target": 1817,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 829,
+          "oldTarget": 2235,
+          "target": 1817,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 1428,
+          "after": 1428
+        },
+        {
+          "name": "set_guardian",
+          "before": 270,
+          "after": 270
+        },
+        {
+          "name": "set_paused",
+          "before": 83,
+          "after": 83
+        },
+        {
+          "name": "deposit",
+          "before": 1267,
+          "after": 1267
+        },
+        {
+          "name": "add_member",
+          "before": 1674,
+          "after": 1674
+        },
+        {
+          "name": "update_member",
+          "before": 527,
+          "after": 527
+        },
+        {
+          "name": "create_proposal",
+          "before": 1772,
+          "after": 1772
+        },
+        {
+          "name": "approve_proposal",
+          "before": 596,
+          "after": 596
+        },
+        {
+          "name": "execute_proposal",
+          "before": 654,
+          "after": 654
+        },
+        {
+          "name": "remove_member",
+          "before": 606,
+          "after": 606
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 1482480
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 1475520
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 1920960
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "quasar",
+      "mode": "packed",
+      "bytes": 33192,
+      "original": "4f3e257dec0bc7986db89be995f130bcb9ee5b53acc254ef166c207b1f2d8c4c",
+      "candidate": "4f3e257dec0bc7986db89be995f130bcb9ee5b53acc254ef166c207b1f2d8c4c",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 1835,
+          "after": 1835
+        },
+        {
+          "name": "set_guardian",
+          "before": 263,
+          "after": 263
+        },
+        {
+          "name": "set_paused",
+          "before": 65,
+          "after": 65
+        },
+        {
+          "name": "deposit",
+          "before": 1217,
+          "after": 1217
+        },
+        {
+          "name": "add_member",
+          "before": 2826,
+          "after": 2826
+        },
+        {
+          "name": "update_member",
+          "before": 537,
+          "after": 537
+        },
+        {
+          "name": "create_proposal",
+          "before": 2579,
+          "after": 2579
+        },
+        {
+          "name": "approve_proposal",
+          "before": 621,
+          "after": 621
+        },
+        {
+          "name": "execute_proposal",
+          "before": 683,
+          "after": 683
+        },
+        {
+          "name": "remove_member",
+          "before": 584,
+          "after": 584
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 1482480
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 1475520
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 1920960
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "quasar",
+      "mode": "folded",
+      "bytes": 33192,
+      "original": "c65cb77aa237fce70e83abb0bccb65e19072bf97ce21367cf0a092931e747f8b",
+      "candidate": "c65cb77aa237fce70e83abb0bccb65e19072bf97ce21367cf0a092931e747f8b",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 1835,
+          "after": 1835
+        },
+        {
+          "name": "set_guardian",
+          "before": 262,
+          "after": 262
+        },
+        {
+          "name": "set_paused",
+          "before": 64,
+          "after": 64
+        },
+        {
+          "name": "deposit",
+          "before": 1216,
+          "after": 1216
+        },
+        {
+          "name": "add_member",
+          "before": 2825,
+          "after": 2825
+        },
+        {
+          "name": "update_member",
+          "before": 536,
+          "after": 536
+        },
+        {
+          "name": "create_proposal",
+          "before": 2578,
+          "after": 2578
+        },
+        {
+          "name": "approve_proposal",
+          "before": 620,
+          "after": 620
+        },
+        {
+          "name": "execute_proposal",
+          "before": 683,
+          "after": 683
+        },
+        {
+          "name": "remove_member",
+          "before": 584,
+          "after": 584
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 1482480
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 1475520
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 1920960
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "anchor_v1",
+      "mode": "packed",
+      "bytes": 229104,
+      "original": "363b7c4fb7b1e0243bbc3ec584ee412ce499b5d772559ccb951005ef96151b5a",
+      "candidate": "f52c1c40786f6b34a374e314700f3ba1ca00216f403a6f629c716df0a4e646b5",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 3179,
+          "oldTarget": 3212,
+          "target": 3344,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3183,
+          "oldTarget": 3212,
+          "target": 3344,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3187,
+          "oldTarget": 3212,
+          "target": 3344,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3191,
+          "oldTarget": 3212,
+          "target": 3344,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3396,
+          "oldTarget": 3429,
+          "target": 3589,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3400,
+          "oldTarget": 3429,
+          "target": 3589,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3404,
+          "oldTarget": 3429,
+          "target": 3589,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3408,
+          "oldTarget": 3429,
+          "target": 3589,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3641,
+          "oldTarget": 3674,
+          "target": 3833,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3645,
+          "oldTarget": 3674,
+          "target": 3833,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3649,
+          "oldTarget": 3674,
+          "target": 3833,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3653,
+          "oldTarget": 3674,
+          "target": 3833,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 5525,
+          "after": 5525
+        },
+        {
+          "name": "set_guardian",
+          "before": 3169,
+          "after": 3169
+        },
+        {
+          "name": "set_paused",
+          "before": 1567,
+          "after": 1567
+        },
+        {
+          "name": "deposit",
+          "before": 3177,
+          "after": 3177
+        },
+        {
+          "name": "add_member",
+          "before": 11556,
+          "after": 11556
+        },
+        {
+          "name": "update_member",
+          "before": 5095,
+          "after": 5095
+        },
+        {
+          "name": "create_proposal",
+          "before": 10597,
+          "after": 10597
+        },
+        {
+          "name": "approve_proposal",
+          "before": 5586,
+          "after": 5586
+        },
+        {
+          "name": "execute_proposal",
+          "before": 7414,
+          "after": 7414
+        },
+        {
+          "name": "remove_member",
+          "before": 5808,
+          "after": 5808
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 92,
+          "minimumLamports": 1531200
+        },
+        "member": {
+          "bytes": 91,
+          "minimumLamports": 1524240
+        },
+        "proposal": {
+          "bytes": 155,
+          "minimumLamports": 1969680
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "anchor_v1",
+      "mode": "folded",
+      "bytes": 229104,
+      "original": "ff0ebab314630a6afd26a3275353976f050d12129ac333471acf7131369cd4c6",
+      "candidate": "56de1bed88da7aced36158b6ffb1a16fa23f0baf1652d1a28ef1979418db4cba",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 3179,
+          "oldTarget": 3212,
+          "target": 3344,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3183,
+          "oldTarget": 3212,
+          "target": 3344,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3187,
+          "oldTarget": 3212,
+          "target": 3344,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3191,
+          "oldTarget": 3212,
+          "target": 3344,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3396,
+          "oldTarget": 3429,
+          "target": 3589,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3400,
+          "oldTarget": 3429,
+          "target": 3589,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3404,
+          "oldTarget": 3429,
+          "target": 3589,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3408,
+          "oldTarget": 3429,
+          "target": 3589,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3641,
+          "oldTarget": 3674,
+          "target": 3833,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3645,
+          "oldTarget": 3674,
+          "target": 3833,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3649,
+          "oldTarget": 3674,
+          "target": 3833,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3653,
+          "oldTarget": 3674,
+          "target": 3833,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 5516,
+          "after": 5516
+        },
+        {
+          "name": "set_guardian",
+          "before": 3164,
+          "after": 3164
+        },
+        {
+          "name": "set_paused",
+          "before": 1562,
+          "after": 1562
+        },
+        {
+          "name": "deposit",
+          "before": 3171,
+          "after": 3171
+        },
+        {
+          "name": "add_member",
+          "before": 11543,
+          "after": 11543
+        },
+        {
+          "name": "update_member",
+          "before": 5088,
+          "after": 5088
+        },
+        {
+          "name": "create_proposal",
+          "before": 10582,
+          "after": 10582
+        },
+        {
+          "name": "approve_proposal",
+          "before": 5577,
+          "after": 5577
+        },
+        {
+          "name": "execute_proposal",
+          "before": 7402,
+          "after": 7402
+        },
+        {
+          "name": "remove_member",
+          "before": 5801,
+          "after": 5801
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 92,
+          "minimumLamports": 1531200
+        },
+        "member": {
+          "bytes": 91,
+          "minimumLamports": 1524240
+        },
+        "proposal": {
+          "bytes": 155,
+          "minimumLamports": 1969680
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "anchor_v2",
+      "mode": "packed",
+      "bytes": 65360,
+      "original": "b7760c8fb06cbc8e824f2d8fa2d00f7933c6e7ef9da23aeb324c235c768aadcf",
+      "candidate": "b7760c8fb06cbc8e824f2d8fa2d00f7933c6e7ef9da23aeb324c235c768aadcf",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 1935,
+          "after": 1935
+        },
+        {
+          "name": "set_guardian",
+          "before": 612,
+          "after": 612
+        },
+        {
+          "name": "set_paused",
+          "before": 147,
+          "after": 147
+        },
+        {
+          "name": "deposit",
+          "before": 1912,
+          "after": 1912
+        },
+        {
+          "name": "add_member",
+          "before": 3201,
+          "after": 3201
+        },
+        {
+          "name": "update_member",
+          "before": 1188,
+          "after": 1188
+        },
+        {
+          "name": "create_proposal",
+          "before": 3004,
+          "after": 3004
+        },
+        {
+          "name": "approve_proposal",
+          "before": 1306,
+          "after": 1306
+        },
+        {
+          "name": "execute_proposal",
+          "before": 1374,
+          "after": 1374
+        },
+        {
+          "name": "remove_member",
+          "before": 1224,
+          "after": 1224
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 96,
+          "minimumLamports": 1559040
+        },
+        "member": {
+          "bytes": 96,
+          "minimumLamports": 1559040
+        },
+        "proposal": {
+          "bytes": 160,
+          "minimumLamports": 2004480
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "anchor_v2",
+      "mode": "folded",
+      "bytes": 65360,
+      "original": "03baede2a7da76a0215fde26a79f21852a91d615eb21ef477154aa6bd09585b2",
+      "candidate": "03baede2a7da76a0215fde26a79f21852a91d615eb21ef477154aa6bd09585b2",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 1931,
+          "after": 1931
+        },
+        {
+          "name": "set_guardian",
+          "before": 609,
+          "after": 609
+        },
+        {
+          "name": "set_paused",
+          "before": 145,
+          "after": 145
+        },
+        {
+          "name": "deposit",
+          "before": 1909,
+          "after": 1909
+        },
+        {
+          "name": "add_member",
+          "before": 3197,
+          "after": 3197
+        },
+        {
+          "name": "update_member",
+          "before": 1185,
+          "after": 1185
+        },
+        {
+          "name": "create_proposal",
+          "before": 3000,
+          "after": 3000
+        },
+        {
+          "name": "approve_proposal",
+          "before": 1303,
+          "after": 1303
+        },
+        {
+          "name": "execute_proposal",
+          "before": 1371,
+          "after": 1371
+        },
+        {
+          "name": "remove_member",
+          "before": 1222,
+          "after": 1222
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 96,
+          "minimumLamports": 1559040
+        },
+        "member": {
+          "bytes": 96,
+          "minimumLamports": 1559040
+        },
+        "proposal": {
+          "bytes": 160,
+          "minimumLamports": 2004480
+        }
+      }
+    },
+    {
+      "case": "hello",
+      "peer": "Anchor 1 master",
+      "mode": "packed",
+      "bytes": 63384,
+      "original": "8030535e0ead0af488a4ad8e18ada6bc6e3f2b7b80a21355277f7bc5d7daf038",
+      "candidate": "8030535e0ead0af488a4ad8e18ada6bc6e3f2b7b80a21355277f7bc5d7daf038",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 362,
+          "after": 362
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "Anchor 1 master",
+      "mode": "folded",
+      "bytes": 63384,
+      "original": "6d08ae46ed9de69463c9c5642883facf0aeba917833e0198f80a25f8c8fe8e56",
+      "candidate": "6d08ae46ed9de69463c9c5642883facf0aeba917833e0198f80a25f8c8fe8e56",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 360,
+          "after": 360
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "counter",
+      "peer": "Anchor 1 master",
+      "mode": "packed",
+      "bytes": 130904,
+      "original": "63221479d0b9825334b1eda04eb1504ff1172846432c31cb1721f4d9cdb40ca7",
+      "candidate": "5c04aee4edae9d04af8e0515848c3d86d8c90f454270033ff9f2b6c51acaad5c",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 1042,
+          "oldTarget": 1075,
+          "target": 1185,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1046,
+          "oldTarget": 1075,
+          "target": 1185,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1050,
+          "oldTarget": 1075,
+          "target": 1185,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1054,
+          "oldTarget": 1075,
+          "target": 1185,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 12609,
+          "after": 12609
+        },
+        {
+          "name": "increment",
+          "before": 2278,
+          "after": 2278
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 17,
+          "minimumLamports": 1009200
+        }
+      }
+    },
+    {
+      "case": "counter",
+      "peer": "Anchor 1 master",
+      "mode": "folded",
+      "bytes": 130904,
+      "original": "042f39b6854a916cedb1f9ba5bac701298bb269f059f31ba03587094e69f4f47",
+      "candidate": "6eff45f6755ddf8280c50bd5d34c9f4dac4712fb7212ae181b67884cf8ce82cc",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 1042,
+          "oldTarget": 1075,
+          "target": 1185,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1046,
+          "oldTarget": 1075,
+          "target": 1185,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1050,
+          "oldTarget": 1075,
+          "target": 1185,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1054,
+          "oldTarget": 1075,
+          "target": 1185,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 12600,
+          "after": 12600
+        },
+        {
+          "name": "increment",
+          "before": 2273,
+          "after": 2273
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 17,
+          "minimumLamports": 1009200
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "Anchor 1 master",
+      "mode": "packed",
+      "bytes": 147048,
+      "original": "40ebba2b423a39a998fa5b74bd84218926c67fccc4f5ae3de8bcaee8119d3bad",
+      "candidate": "10dfaac57220c712ed50449e007125db007878ebd2bd584b4cf1f0c9c481217e",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 1074,
+          "oldTarget": 1107,
+          "target": 1225,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1078,
+          "oldTarget": 1107,
+          "target": 1225,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1082,
+          "oldTarget": 1107,
+          "target": 1225,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1086,
+          "oldTarget": 1107,
+          "target": 1225,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2049,
+          "oldTarget": 2044,
+          "target": 2087,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 6690,
+          "after": 6690
+        },
+        {
+          "name": "deposit",
+          "before": 4000,
+          "after": 4000
+        },
+        {
+          "name": "withdraw",
+          "before": 2420,
+          "after": 2420
+        },
+        {
+          "name": "close",
+          "before": 2229,
+          "after": 2229
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 57,
+          "minimumLamports": 1287600
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "Anchor 1 master",
+      "mode": "folded",
+      "bytes": 147048,
+      "original": "83f315a8004c425c8305b2528254a4183ac620fe43ce977e19ceb9d4fcd06229",
+      "candidate": "47f66ac11277ed2c47d541d27811c2aa22213ac7730e17df697e534bcf7ac799",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 1074,
+          "oldTarget": 1107,
+          "target": 1225,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1078,
+          "oldTarget": 1107,
+          "target": 1225,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1082,
+          "oldTarget": 1107,
+          "target": 1225,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 1086,
+          "oldTarget": 1107,
+          "target": 1225,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2049,
+          "oldTarget": 2044,
+          "target": 2087,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 6681,
+          "after": 6681
+        },
+        {
+          "name": "deposit",
+          "before": 3994,
+          "after": 3994
+        },
+        {
+          "name": "withdraw",
+          "before": 2415,
+          "after": 2415
+        },
+        {
+          "name": "close",
+          "before": 2225,
+          "after": 2225
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 57,
+          "minimumLamports": 1287600
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "Anchor 1 master",
+      "mode": "packed",
+      "bytes": 219272,
+      "original": "a8c5f1743dd6a5b9f6efc150ffca7f10cff5b0287ad8384b13de691298daa485",
+      "candidate": "eb7e39862a7f40240d080c4b34e9df756598bcd8134da11314f5d8b045e53727",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 2345,
+          "oldTarget": 2378,
+          "target": 2510,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2349,
+          "oldTarget": 2378,
+          "target": 2510,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2353,
+          "oldTarget": 2378,
+          "target": 2510,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2357,
+          "oldTarget": 2378,
+          "target": 2510,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2562,
+          "oldTarget": 2595,
+          "target": 2755,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2566,
+          "oldTarget": 2595,
+          "target": 2755,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2570,
+          "oldTarget": 2595,
+          "target": 2755,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2574,
+          "oldTarget": 2595,
+          "target": 2755,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2807,
+          "oldTarget": 2840,
+          "target": 2999,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2811,
+          "oldTarget": 2840,
+          "target": 2999,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2815,
+          "oldTarget": 2840,
+          "target": 2999,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2819,
+          "oldTarget": 2840,
+          "target": 2999,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 5525,
+          "after": 5525
+        },
+        {
+          "name": "set_guardian",
+          "before": 2601,
+          "after": 2601
+        },
+        {
+          "name": "set_paused",
+          "before": 994,
+          "after": 994
+        },
+        {
+          "name": "deposit",
+          "before": 2604,
+          "after": 2604
+        },
+        {
+          "name": "add_member",
+          "before": 10960,
+          "after": 10960
+        },
+        {
+          "name": "update_member",
+          "before": 4533,
+          "after": 4533
+        },
+        {
+          "name": "create_proposal",
+          "before": 10001,
+          "after": 10001
+        },
+        {
+          "name": "approve_proposal",
+          "before": 5018,
+          "after": 5018
+        },
+        {
+          "name": "execute_proposal",
+          "before": 5952,
+          "after": 5952
+        },
+        {
+          "name": "remove_member",
+          "before": 4790,
+          "after": 4790
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 92,
+          "minimumLamports": 1531200
+        },
+        "member": {
+          "bytes": 91,
+          "minimumLamports": 1524240
+        },
+        "proposal": {
+          "bytes": 155,
+          "minimumLamports": 1969680
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "Anchor 1 master",
+      "mode": "folded",
+      "bytes": 219272,
+      "original": "b965ded5be86be553065e340723146c4472c1832886dfb296e908f8c95bc601c",
+      "candidate": "327bb10063993631050e61a49c9a87ef14f11fd37e8b06e79b77b99b83e4ac57",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 2345,
+          "oldTarget": 2378,
+          "target": 2510,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2349,
+          "oldTarget": 2378,
+          "target": 2510,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2353,
+          "oldTarget": 2378,
+          "target": 2510,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2357,
+          "oldTarget": 2378,
+          "target": 2510,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2562,
+          "oldTarget": 2595,
+          "target": 2755,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2566,
+          "oldTarget": 2595,
+          "target": 2755,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2570,
+          "oldTarget": 2595,
+          "target": 2755,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2574,
+          "oldTarget": 2595,
+          "target": 2755,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2807,
+          "oldTarget": 2840,
+          "target": 2999,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2811,
+          "oldTarget": 2840,
+          "target": 2999,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2815,
+          "oldTarget": 2840,
+          "target": 2999,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2819,
+          "oldTarget": 2840,
+          "target": 2999,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 5516,
+          "after": 5516
+        },
+        {
+          "name": "set_guardian",
+          "before": 2596,
+          "after": 2596
+        },
+        {
+          "name": "set_paused",
+          "before": 989,
+          "after": 989
+        },
+        {
+          "name": "deposit",
+          "before": 2598,
+          "after": 2598
+        },
+        {
+          "name": "add_member",
+          "before": 10947,
+          "after": 10947
+        },
+        {
+          "name": "update_member",
+          "before": 4526,
+          "after": 4526
+        },
+        {
+          "name": "create_proposal",
+          "before": 9986,
+          "after": 9986
+        },
+        {
+          "name": "approve_proposal",
+          "before": 5009,
+          "after": 5009
+        },
+        {
+          "name": "execute_proposal",
+          "before": 5940,
+          "after": 5940
+        },
+        {
+          "name": "remove_member",
+          "before": 4783,
+          "after": 4783
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 92,
+          "minimumLamports": 1531200
+        },
+        "member": {
+          "bytes": 91,
+          "minimumLamports": 1524240
+        },
+        "proposal": {
+          "bytes": 155,
+          "minimumLamports": 1969680
+        }
+      }
+    },
+    {
+      "case": "hello",
+      "peer": "Quasar master",
+      "mode": "packed",
+      "bytes": 1520,
+      "original": "989c11dad1db9e2fe6284b3c5059b7419c9190274d541a9dfb3b69eb93cb7fb0",
+      "candidate": "989c11dad1db9e2fe6284b3c5059b7419c9190274d541a9dfb3b69eb93cb7fb0",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 115,
+          "after": 115
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "Quasar master",
+      "mode": "folded",
+      "bytes": 1520,
+      "original": "34942b9e45786397eb125267f4225d015c0b246a3771408584839e6bc69df3c3",
+      "candidate": "34942b9e45786397eb125267f4225d015c0b246a3771408584839e6bc69df3c3",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 114,
+          "after": 114
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "counter",
+      "peer": "Quasar master",
+      "mode": "packed",
+      "bytes": 6872,
+      "original": "a1fdfe7ea0fec4d70e19bc4ebcec7c4ee553cdba0344550ae2d1fe6f3bfbbb1a",
+      "candidate": "3504308508459eca19f0a15b2edbd4f6859ac7e7dee13f766cc9e99f1939babd",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 384,
+          "oldTarget": 544,
+          "target": 616,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 3515,
+          "after": 3515
+        },
+        {
+          "name": "increment",
+          "before": 330,
+          "after": 330
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 960480
+        }
+      }
+    },
+    {
+      "case": "counter",
+      "peer": "Quasar master",
+      "mode": "folded",
+      "bytes": 6872,
+      "original": "43c5b514c4399ae0bb4fe209b4253d0cab1c4f28d47802361b8b7f5706818e09",
+      "candidate": "778d857d2d258f8ea8152defd1e9a917a75cf21d06b15b3711bc046694ac58b2",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 384,
+          "oldTarget": 544,
+          "target": 616,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 3514,
+          "after": 3514
+        },
+        {
+          "name": "increment",
+          "before": 329,
+          "after": 329
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 960480
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "Quasar master",
+      "mode": "packed",
+      "bytes": 10424,
+      "original": "3299d7922d69232e6d710c3475895b12edab01a87868d6772455e4f266d6d29c",
+      "candidate": "3299d7922d69232e6d710c3475895b12edab01a87868d6772455e4f266d6d29c",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 2110,
+          "after": 2110
+        },
+        {
+          "name": "deposit",
+          "before": 1450,
+          "after": 1450
+        },
+        {
+          "name": "withdraw",
+          "before": 272,
+          "after": 272
+        },
+        {
+          "name": "close",
+          "before": 273,
+          "after": 273
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 1238880
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "Quasar master",
+      "mode": "folded",
+      "bytes": 10424,
+      "original": "d8d5790824eb123618f1c94c2ea9697840159a50a19aa44ece656f8161cf4bf0",
+      "candidate": "d8d5790824eb123618f1c94c2ea9697840159a50a19aa44ece656f8161cf4bf0",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 2109,
+          "after": 2109
+        },
+        {
+          "name": "deposit",
+          "before": 1449,
+          "after": 1449
+        },
+        {
+          "name": "withdraw",
+          "before": 271,
+          "after": 271
+        },
+        {
+          "name": "close",
+          "before": 272,
+          "after": 272
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 1238880
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "Quasar master",
+      "mode": "packed",
+      "bytes": 32056,
+      "original": "08eb16943a7447e77dfb29e3c7316a6b2faefa6bf7f01ee1a823cd3899173a8b",
+      "candidate": "c721f9c39e39114255736f48e0607b83f67d8589466478183e722b451cf3f419",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 2391,
+          "oldTarget": 1896,
+          "target": 2395,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2737,
+          "oldTarget": 1896,
+          "target": 2395,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3787,
+          "oldTarget": 1896,
+          "target": 2395,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3921,
+          "oldTarget": 1896,
+          "target": 2395,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 1818,
+          "after": 1818
+        },
+        {
+          "name": "set_guardian",
+          "before": 255,
+          "after": 255
+        },
+        {
+          "name": "set_paused",
+          "before": 64,
+          "after": 64
+        },
+        {
+          "name": "deposit",
+          "before": 1238,
+          "after": 1238
+        },
+        {
+          "name": "add_member",
+          "before": 2849,
+          "after": 2849
+        },
+        {
+          "name": "update_member",
+          "before": 505,
+          "after": 505
+        },
+        {
+          "name": "create_proposal",
+          "before": 2647,
+          "after": 2647
+        },
+        {
+          "name": "approve_proposal",
+          "before": 569,
+          "after": 569
+        },
+        {
+          "name": "execute_proposal",
+          "before": 687,
+          "after": 687
+        },
+        {
+          "name": "remove_member",
+          "before": 552,
+          "after": 552
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 1482480
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 1475520
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 1920960
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "Quasar master",
+      "mode": "folded",
+      "bytes": 32056,
+      "original": "9f9a7fc140c4a502b04a7103e20b4c9da74c1847fb1063ab2e660f14b0524a0c",
+      "candidate": "0a91850ce989b929a39473d536ba5345f95bdf03cdaa8833411aeb81f9f9dda4",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 2391,
+          "oldTarget": 1896,
+          "target": 2395,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 2737,
+          "oldTarget": 1896,
+          "target": 2395,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3787,
+          "oldTarget": 1896,
+          "target": 2395,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3921,
+          "oldTarget": 1896,
+          "target": 2395,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 1818,
+          "after": 1818
+        },
+        {
+          "name": "set_guardian",
+          "before": 255,
+          "after": 255
+        },
+        {
+          "name": "set_paused",
+          "before": 64,
+          "after": 64
+        },
+        {
+          "name": "deposit",
+          "before": 1238,
+          "after": 1238
+        },
+        {
+          "name": "add_member",
+          "before": 2849,
+          "after": 2849
+        },
+        {
+          "name": "update_member",
+          "before": 505,
+          "after": 505
+        },
+        {
+          "name": "create_proposal",
+          "before": 2646,
+          "after": 2646
+        },
+        {
+          "name": "approve_proposal",
+          "before": 569,
+          "after": 569
+        },
+        {
+          "name": "execute_proposal",
+          "before": 687,
+          "after": 687
+        },
+        {
+          "name": "remove_member",
+          "before": 552,
+          "after": 552
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 1482480
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 1475520
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 1920960
+        }
+      }
+    },
+    {
+      "case": "hello",
+      "peer": "Anchor v2 anchor-next",
+      "mode": "packed",
+      "bytes": 2592,
+      "original": "25197884ec1ac9e18d36fe5094c1a73c128761abad9ff49a4cb7275958226669",
+      "candidate": "25197884ec1ac9e18d36fe5094c1a73c128761abad9ff49a4cb7275958226669",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 158,
+          "after": 158
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "Anchor v2 anchor-next",
+      "mode": "folded",
+      "bytes": 2592,
+      "original": "9912cb55a2b5998a45a17b45904181fee3384ae64188cf53e80e8505e53f8d25",
+      "candidate": "9912cb55a2b5998a45a17b45904181fee3384ae64188cf53e80e8505e53f8d25",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 157,
+          "after": 157
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "counter",
+      "peer": "Anchor v2 anchor-next",
+      "mode": "packed",
+      "bytes": 8376,
+      "original": "6ceed0f69ba7e29684a719b1c8b321b53118b8b98aada0b07ff883e6c18ca7dc",
+      "candidate": "6ceed0f69ba7e29684a719b1c8b321b53118b8b98aada0b07ff883e6c18ca7dc",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 3554,
+          "after": 3554
+        },
+        {
+          "name": "increment",
+          "before": 640,
+          "after": 640
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 24,
+          "minimumLamports": 1057920
+        }
+      }
+    },
+    {
+      "case": "counter",
+      "peer": "Anchor v2 anchor-next",
+      "mode": "folded",
+      "bytes": 8376,
+      "original": "89eba7955d7841b06863d2ddf06893b174561c67c054b7dc6bee4ab5b14bd1c4",
+      "candidate": "89eba7955d7841b06863d2ddf06893b174561c67c054b7dc6bee4ab5b14bd1c4",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 3551,
+          "after": 3551
+        },
+        {
+          "name": "increment",
+          "before": 637,
+          "after": 637
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 24,
+          "minimumLamports": 1057920
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "Anchor v2 anchor-next",
+      "mode": "packed",
+      "bytes": 49736,
+      "original": "07c3bf4f1a1f4fc5c37fe04ee4941b5b913e1e52449a622231e1c84d20790dad",
+      "candidate": "d063169e301588caec98b6cbe5620e1a4dc2473f8f65dce6f45c14ed58474a8b",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 3518,
+          "oldTarget": 3680,
+          "target": 3702,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3534,
+          "oldTarget": 3680,
+          "target": 3702,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 2177,
+          "after": 2177
+        },
+        {
+          "name": "deposit",
+          "before": 3085,
+          "after": 3085
+        },
+        {
+          "name": "withdraw",
+          "before": 588,
+          "after": 588
+        },
+        {
+          "name": "close",
+          "before": 577,
+          "after": 577
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 64,
+          "minimumLamports": 1336320
+        }
+      }
+    },
+    {
+      "case": "vault",
+      "peer": "Anchor v2 anchor-next",
+      "mode": "folded",
+      "bytes": 49736,
+      "original": "41fd031f4dfa93657bf53b4e63fb86a12c37ccadad454b3efac1c3d25f207121",
+      "candidate": "bc5d021e94bfab1421fbf1c434729c9f3f2b2ca4d58cc6b1f5fd4bc525345f84",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 3518,
+          "oldTarget": 3680,
+          "target": 3702,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 3534,
+          "oldTarget": 3680,
+          "target": 3702,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "before": 2174,
+          "after": 2174
+        },
+        {
+          "name": "deposit",
+          "before": 3081,
+          "after": 3081
+        },
+        {
+          "name": "withdraw",
+          "before": 584,
+          "after": 584
+        },
+        {
+          "name": "close",
+          "before": 574,
+          "after": 574
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 64,
+          "minimumLamports": 1336320
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "Anchor v2 anchor-next",
+      "mode": "packed",
+      "bytes": 78672,
+      "original": "a3712dbc2682e9ee9c77187272a77e561c4ec887027a59690f95cb0d5fbc460a",
+      "candidate": "2946d39fa99991b88f62215537e3863754116f2ca40c8f9c74f561a26f113ca4",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 7104,
+          "oldTarget": 7266,
+          "target": 7288,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 7120,
+          "oldTarget": 7266,
+          "target": 7288,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 1933,
+          "after": 1933
+        },
+        {
+          "name": "set_guardian",
+          "before": 612,
+          "after": 612
+        },
+        {
+          "name": "set_paused",
+          "before": 147,
+          "after": 147
+        },
+        {
+          "name": "deposit",
+          "before": 2655,
+          "after": 2655
+        },
+        {
+          "name": "add_member",
+          "before": 3201,
+          "after": 3201
+        },
+        {
+          "name": "update_member",
+          "before": 1188,
+          "after": 1188
+        },
+        {
+          "name": "create_proposal",
+          "before": 3002,
+          "after": 3002
+        },
+        {
+          "name": "approve_proposal",
+          "before": 1306,
+          "after": 1306
+        },
+        {
+          "name": "execute_proposal",
+          "before": 1374,
+          "after": 1374
+        },
+        {
+          "name": "remove_member",
+          "before": 1224,
+          "after": 1224
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 96,
+          "minimumLamports": 1559040
+        },
+        "member": {
+          "bytes": 96,
+          "minimumLamports": 1559040
+        },
+        "proposal": {
+          "bytes": 160,
+          "minimumLamports": 2004480
+        }
+      }
+    },
+    {
+      "case": "treasury",
+      "peer": "Anchor v2 anchor-next",
+      "mode": "folded",
+      "bytes": 78672,
+      "original": "863de824c490d4e56b857e9d2ac3ff4114732d3c97bd73f9753528b2d926db60",
+      "candidate": "285716855b1f767fd012d2c2fff51c86ee1e1f1a39e85d79ef4104c08b5c836b",
+      "changes": [
+        {
+          "segment": 1,
+          "pc": 7104,
+          "oldTarget": 7266,
+          "target": 7288,
+          "hops": 1
+        },
+        {
+          "segment": 1,
+          "pc": 7120,
+          "oldTarget": 7266,
+          "target": 7288,
+          "hops": 1
+        }
+      ],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "before": 1929,
+          "after": 1929
+        },
+        {
+          "name": "set_guardian",
+          "before": 609,
+          "after": 609
+        },
+        {
+          "name": "set_paused",
+          "before": 145,
+          "after": 145
+        },
+        {
+          "name": "deposit",
+          "before": 2652,
+          "after": 2652
+        },
+        {
+          "name": "add_member",
+          "before": 3197,
+          "after": 3197
+        },
+        {
+          "name": "update_member",
+          "before": 1185,
+          "after": 1185
+        },
+        {
+          "name": "create_proposal",
+          "before": 2998,
+          "after": 2998
+        },
+        {
+          "name": "approve_proposal",
+          "before": 1303,
+          "after": 1303
+        },
+        {
+          "name": "execute_proposal",
+          "before": 1371,
+          "after": 1371
+        },
+        {
+          "name": "remove_member",
+          "before": 1222,
+          "after": 1222
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 96,
+          "minimumLamports": 1559040
+        },
+        "member": {
+          "bytes": 96,
+          "minimumLamports": 1559040
+        },
+        "proposal": {
+          "bytes": 160,
+          "minimumLamports": 2004480
+        }
+      }
+    },
+    {
+      "case": "hello",
+      "peer": "Typhoon main",
+      "mode": "packed",
+      "bytes": 2520,
+      "original": "557ae980ddde122c2e33951ca75a3d553221dd790213c850db6b1617f7c9a777",
+      "candidate": "557ae980ddde122c2e33951ca75a3d553221dd790213c850db6b1617f7c9a777",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 131,
+          "after": 131
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "Typhoon main",
+      "mode": "folded",
+      "bytes": 2520,
+      "original": "557ae980ddde122c2e33951ca75a3d553221dd790213c850db6b1617f7c9a777",
+      "candidate": "557ae980ddde122c2e33951ca75a3d553221dd790213c850db6b1617f7c9a777",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 131,
+          "after": 131
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "Typhoon v0.3.0",
+      "mode": "packed",
+      "bytes": 2720,
+      "original": "bc0ee86cb2f165fd64f4ed7cb4cbfe1a66f9b2865c80ec5a9f4478f5565a4967",
+      "candidate": "bc0ee86cb2f165fd64f4ed7cb4cbfe1a66f9b2865c80ec5a9f4478f5565a4967",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 138,
+          "after": 138
+        }
+      ],
+      "layouts": {}
+    },
+    {
+      "case": "hello",
+      "peer": "Typhoon v0.3.0",
+      "mode": "folded",
+      "bytes": 2720,
+      "original": "fcbfc2fefda68ece26056de4a8edcf36648eb13383c19ae6f9358773b2a94b83",
+      "candidate": "fcbfc2fefda68ece26056de4a8edcf36648eb13383c19ae6f9358773b2a94b83",
+      "changes": [],
+      "instructions": [
+        {
+          "name": "hello",
+          "before": 137,
+          "after": 137
+        }
+      ],
+      "layouts": {}
+    }
+  ]
+}

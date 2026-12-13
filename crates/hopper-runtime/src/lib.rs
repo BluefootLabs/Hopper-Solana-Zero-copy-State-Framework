@@ -1101,7 +1101,7 @@ macro_rules! __hopper_split_entrypoint {
 /// equals its bound, the usual case, pays one compare for both limits.
 #[macro_export]
 macro_rules! hopper_exact_entrypoint {
-    ( $( ( $disc:literal $( if $guard:expr )?, $floor:expr, $bound:expr, $helper:path $(, $width:expr, $line:literal)? ) ),* $(,)? ) => {
+    ( $( ( $disc:literal $( if $guard:expr )?, $floor:expr, $bound:expr, $helper:path $(, $width:expr, $line:literal $(, $from_frame:expr)? )? ) ),* $(,)? ) => {
         $(
             // The walk materializes at most `MAX_TX_ACCOUNTS` views, so a
             // floor past that could never be met.
@@ -1144,6 +1144,10 @@ macro_rules! hopper_exact_entrypoint {
             const FIXED_PAYLOAD: bool = false $( $( || $width.is_some() )? )*;
             const DEFER_EMPTY: bool = FIXED_PAYLOAD && WIDEST > 1
                 && $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED;
+            // Keep error conversion local only on the single-arm, one-view
+            // path. Wider programs benefit from the shared cold converter.
+            const INLINE_REFUSAL: bool = WIDEST == 1
+                && 0usize $(+ { let _ = $disc; if true $(&& $guard)? { 1 } else { 0 } })* == 1;
             const ONLY_ZERO: bool = true $(&& ($disc == 0 $(|| !$guard)?))*;
             let disc = if ONLY_ZERO && WIDEST == 1 {
                 // On the wire, the seven high bytes of the little-endian length
@@ -1156,7 +1160,7 @@ macro_rules! hopper_exact_entrypoint {
                 // where the first byte belongs to the trailing program ID.
                 let word = unsafe { core::ptr::read_unaligned(ix_data.sub(7).cast::<u64>()) };
                 if ix_len as u64 <= u64::from_le(word) {
-                    return $crate::__hopper_entry_unknown!();
+                    return $crate::__hopper_entry_unknown!(INLINE_REFUSAL);
                 }
                 0
             } else if DEFER_EMPTY {
@@ -1165,7 +1169,7 @@ macro_rules! hopper_exact_entrypoint {
             } else {
                 match instruction_data.first() {
                     Some(&disc) => disc,
-                    None => return $crate::__hopper_entry_unknown!(),
+                    None => return $crate::__hopper_entry_unknown!(INLINE_REFUSAL),
                 }
             };
             // SAFETY: `input` is the loader input, which starts with the
@@ -1202,7 +1206,7 @@ macro_rules! hopper_exact_entrypoint {
                     // the floor cannot be bound at all.
                     if total < $floor || total > BOUND {
                         if DEFER_EMPTY && ix_len == 0 {
-                            return $crate::__hopper_entry_unknown!();
+                            return $crate::__hopper_entry_unknown!(INLINE_REFUSAL);
                         }
                         return $crate::entry_count_refusal(total > BOUND);
                     }
@@ -1211,13 +1215,45 @@ macro_rules! hopper_exact_entrypoint {
                             let len = payload + 1;
                             if ix_len != len {
                                 if DEFER_EMPTY && ix_len == 0 {
-                                    return $crate::__hopper_entry_unknown!();
+                                    return $crate::__hopper_entry_unknown!(INLINE_REFUSAL);
                                 }
                                 return $crate::entry_length_refusal($line);
                             }
                             if $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED
                                 && WIDEST > 1 && BOUND == $floor
                             {
+                                $(
+                                    if $from_frame {
+                                        // A shared reference keeps the checked loader fields
+                                        // together across the out-of-line creation call.
+                                        const LEN: usize = match $width {
+                                            ::core::option::Option::Some(n) => n + 1,
+                                            ::core::option::Option::None => 0,
+                                        };
+                                        #[repr(C)]
+                                        struct Frame<'a> {
+                                            data: [u8; LEN],
+                                            id: $crate::Address,
+                                            accounts: [$crate::AccountView<'a>; BOUND],
+                                        }
+                                        const _: () = {
+                                            assert!(core::mem::align_of::<Frame<'static>>() == 8);
+                                            assert!(core::mem::offset_of!(Frame<'static>, id) == LEN);
+                                            assert!(core::mem::offset_of!(Frame<'static>, accounts) == (LEN + 39) & !7);
+                                        };
+                                        #[inline(never)]
+                                        unsafe fn dispatch_frame<'a>(frame: &'a Frame<'a>) -> u64 {
+                                            // SAFETY: the sole caller passed an exact account
+                                            // count and checked the complete payload length.
+                                            unsafe { $helper(&frame.id, &frame.accounts, &frame.data) }
+                                        }
+                                        // SAFETY: the loader aligns the data to eight bytes.
+                                        // The checked instruction, trailing ID, padding and
+                                        // canonical pointer table have the offsets above.
+                                        // No reference includes the writable account records.
+                                        return unsafe { dispatch_frame(&*ix_data.cast::<Frame<'_>>()) };
+                                    }
+                                )?
                                 // SAFETY: both dimensions of this frame just
                                 // matched. The loader places the program ID
                                 // after the instruction and supplies exactly
@@ -1233,7 +1269,7 @@ macro_rules! hopper_exact_entrypoint {
                         }
                     )?
                     if DEFER_EMPTY && ix_len == 0 {
-                        return $crate::__hopper_entry_unknown!();
+                        return $crate::__hopper_entry_unknown!(INLINE_REFUSAL);
                     }
                     let mut views;
                     let accounts: &[$crate::AccountView<'_>] = if
@@ -1299,7 +1335,7 @@ macro_rules! hopper_exact_entrypoint {
                     // `instruction_data`, so it is not empty.
                     unsafe { $helper(program_id, accounts, instruction_data) }
                 } )*
-                _ => $crate::__hopper_entry_unknown!(),
+                _ => $crate::__hopper_entry_unknown!(INLINE_REFUSAL),
             }
         }
     };
@@ -1312,6 +1348,13 @@ macro_rules! hopper_exact_entrypoint {
 #[cfg(not(feature = "check-logs"))]
 #[macro_export]
 macro_rules! __hopper_entry_unknown {
+    ($single:expr) => {
+        if $single {
+            $crate::entry_refusal_single($crate::ProgramError::InvalidInstructionData)
+        } else {
+            $crate::__hopper_entry_unknown!()
+        }
+    };
     () => {
         $crate::entry_refusal($crate::ProgramError::InvalidInstructionData)
     };
@@ -1321,6 +1364,10 @@ macro_rules! __hopper_entry_unknown {
 #[cfg(feature = "check-logs")]
 #[macro_export]
 macro_rules! __hopper_entry_unknown {
+    ($single:expr) => {{
+        let _ = $single;
+        $crate::__hopper_entry_unknown!()
+    }};
     () => {
         $crate::check_log::entry_unknown()
     };
@@ -1380,6 +1427,14 @@ pub unsafe fn assume_entry_checked(accounts: &[AccountView<'_>], floor: usize, d
 #[cold]
 #[inline(never)]
 pub fn entry_refusal(error: crate::ProgramError) -> u64 {
+    error.into()
+}
+
+/// The cold error conversion for a single-instruction, one-account dispatch.
+#[doc(hidden)]
+#[cold]
+#[inline(always)]
+pub fn entry_refusal_single(error: crate::ProgramError) -> u64 {
     error.into()
 }
 

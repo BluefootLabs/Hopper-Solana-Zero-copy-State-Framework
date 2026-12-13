@@ -1,0 +1,169 @@
+{
+  "observerSha256": "254e1f31d1056b8072184c0088a52722da5c21cabbf8df09d478aa4b60c77d5f",
+  "rows": [
+    {
+      "case": "hello",
+      "label": "Hopper (substrate)",
+      "bytes": 1232,
+      "sha256": "e174ef36436d0bca9ed4c714cff7eb60ddb954462015fc4a0c32adcabdda8f6c",
+      "controlSha256": "e174ef36436d0bca9ed4c714cff7eb60ddb954462015fc4a0c32adcabdda8f6c",
+      "deltas": {
+        "bytes": 0,
+        "hello": 0
+      }
+    },
+    {
+      "case": "hello",
+      "label": "Hopper (macro)",
+      "bytes": 1416,
+      "sha256": "1c87f48cfb7fdf50076ab7a7263b9c8bb08f74c1a1f82d1e01f757b5d4bfcca3",
+      "controlSha256": "1c87f48cfb7fdf50076ab7a7263b9c8bb08f74c1a1f82d1e01f757b5d4bfcca3",
+      "deltas": {
+        "bytes": 0,
+        "hello": 0
+      }
+    },
+    {
+      "case": "hello",
+      "label": "Hopper (substrate, sBPFv3)",
+      "bytes": 592,
+      "sha256": "ca5eb7d1dfc81b79cbdb107e384a5219e25b79b9a13efa26bbefccdff950181a",
+      "controlSha256": "ca5eb7d1dfc81b79cbdb107e384a5219e25b79b9a13efa26bbefccdff950181a",
+      "deltas": {
+        "bytes": 0,
+        "hello": 0
+      }
+    },
+    {
+      "case": "hello",
+      "label": "Hopper (macro, sBPFv3)",
+      "bytes": 776,
+      "sha256": "47f8521edccb12c652bc2622cd5df6a55ae3b3997e70bea1594cd1c451bfb0b8",
+      "controlSha256": "47f8521edccb12c652bc2622cd5df6a55ae3b3997e70bea1594cd1c451bfb0b8",
+      "deltas": {
+        "bytes": 0,
+        "hello": 0
+      }
+    },
+    {
+      "case": "counter",
+      "label": "Hopper (substrate)",
+      "bytes": 5808,
+      "sha256": "f07f76cb5df3c6e407c7552e94750cc7b5c1af98d38f6ccacc1fe239e8646862",
+      "controlSha256": "f07f76cb5df3c6e407c7552e94750cc7b5c1af98d38f6ccacc1fe239e8646862",
+      "deltas": {
+        "bytes": 0,
+        "initialize": 0,
+        "increment": 0
+      }
+    },
+    {
+      "case": "counter",
+      "label": "Hopper (macro)",
+      "bytes": 5056,
+      "sha256": "8712d1c76ea3cf682346562427899f8f9fc014fd036ae120af686388510268fc",
+      "controlSha256": "f3157d484f7a235c3027d86fe1e94b0586a9e59159ebd2c73676321b37cf73b6",
+      "deltas": {
+        "bytes": -16,
+        "initialize": 0,
+        "increment": -1
+      }
+    },
+    {
+      "case": "counter",
+      "label": "Hopper (substrate, sBPFv3)",
+      "bytes": 4752,
+      "sha256": "71136d66654f2685677c043b3b5f5ce4a6c946b649ef9ce62eb870fc0e6465b0",
+      "controlSha256": "71136d66654f2685677c043b3b5f5ce4a6c946b649ef9ce62eb870fc0e6465b0",
+      "deltas": {
+        "bytes": 0,
+        "initialize": 0,
+        "increment": 0
+      }
+    },
+    {
+      "case": "counter",
+      "label": "Hopper (macro, sBPFv3)",
+      "bytes": 3984,
+      "sha256": "fa3292ef2df409651453ee4b82fa35fd62e00239cfc4276b597560c7087e537a",
+      "controlSha256": "67fcb1a5474d30de8b88c6aee30a1b4c1ec40ac992c5046ad9376c38cdc618fb",
+      "deltas": {
+        "bytes": -16,
+        "initialize": 0,
+        "increment": -1
+      }
+    },
+    {
+      "case": "counter",
+      "label": "Hopper (macro, sBPFv3, account walk)",
+      "bytes": 4720,
+      "sha256": "889aecb89f91d8aacf1e9a213defa7bfe572361afa99c7c8db51d076cee35365",
+      "controlSha256": "b90134e61cdc1ff51526b3a8f077c6ce0f4bc65298ef4b6cd64782c1156447f4",
+      "deltas": {
+        "bytes": -16,
+        "initialize": 0,
+        "increment": -1
+      }
+    },
+    {
+      "case": "counter",
+      "label": "Hopper (macro, stored seeds, sBPFv3)",
+      "bytes": 4192,
+      "sha256": "0246e0ca351675f38c2ce1dd09462d3565c1de6779787ac4b7feb8323b8003aa",
+      "controlSha256": "2b1b005c2742444579ddc0408f8173343768fb0fed0bcc4004dc9c4496dc6ca4",
+      "deltas": {
+        "bytes": -16,
+        "initialize": 0,
+        "increment": -1
+      }
+    },
+    {
+      "case": "counter",
+      "label": "Hopper (macro, stored seeds, any bump, sBPFv3)",
+      "bytes": 3784,
+      "sha256": "db6ed07d0b242051ad80862dcdc7c255e3fc583556b5ed040d461274326569f1",
+      "controlSha256": "6e7f67f9694c674f8514a2211fcaa1b8abf801c45cc5dddb012d460f0a9c6d25",
+      "deltas": {
+        "bytes": -16,
+        "initialize": 0,
+        "increment": -1
+      }
+    },
+    {
+      "case": "counter",
+      "label": "Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3)",
+      "bytes": 3608,
+      "sha256": "1214cdffb53fcfb8552dad0524823e5487c3a84daaf5c439a5f536fe59c88b0a",
+      "controlSha256": "525968d6541122f8ed71f4ad1b63ce0399e15149aac5cb3e6baa49f0cc1b6764",
+      "deltas": {
+        "bytes": -16,
+        "initialize": 0,
+        "increment": -1
+      }
+    },
+    {
+      "case": "hello",
+      "label": "Pinocchio (pina reference, rebuilt here)",
+      "bytes": 3160,
+      "sha256": "5d05e239a62e579ea8aa72f2f9658c7d3ac7e60e9321998ca4418f26fd790ed6",
+      "controlSha256": "5d05e239a62e579ea8aa72f2f9658c7d3ac7e60e9321998ca4418f26fd790ed6",
+      "deltas": {
+        "bytes": 0,
+        "hello": 0
+      }
+    },
+    {
+      "case": "counter",
+      "label": "Pinocchio (pina reference, rebuilt here)",
+      "bytes": 6520,
+      "sha256": "7f12f3d2f71a1b20f5caa32aa7acee79f99ca41d32ecc8bd817c14a68b17c8b6",
+      "controlSha256": "7f12f3d2f71a1b20f5caa32aa7acee79f99ca41d32ecc8bd817c14a68b17c8b6",
+      "deltas": {
+        "bytes": 0,
+        "initialize": 0,
+        "increment": 0
+      }
+    }
+  ],
+  "regressions": []
+}

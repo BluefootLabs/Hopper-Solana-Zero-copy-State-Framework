@@ -1,0 +1,277 @@
+{
+  "toolchain": {
+    "cargo-build-sbf": "cargo-build-sbf 4.4.0 platform-tools v1.57",
+    "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+  },
+  "profile": {
+    "CARGO_PROFILE_RELEASE_LTO": "fat",
+    "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "1",
+    "CARGO_PROFILE_RELEASE_OPT_LEVEL": "3",
+    "CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS": "false"
+  },
+  "fixtureCommit": "7e49c7dde4b2b0d937c02507296e8bee00a1e954",
+  "pinocchio": "0.12.0",
+  "verifierSha256": "f14397b0d884d0083dae95c366dacf47f1d11e5a9f57e2c48f6dcbe19af4412f",
+  "selectorTestSha256": "321fdb58661e1aef832d2df8a5633b8d70349765ff8956be182a08631f2cdd2d",
+  "rows": [
+    {
+      "case": "hello",
+      "framework": "pinocchio-r2",
+      "args": [
+        "--program-id",
+        "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "--case",
+        "hello",
+        "--hello-data",
+        "",
+        "--expect-log",
+        "Hello, Solana!"
+      ],
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 105,
+          "ok": true
+        }
+      ],
+      "bytes": 592,
+      "sha256": "ca5eb7d1dfc81b79cbdb107e384a5219e25b79b9a13efa26bbefccdff950181a",
+      "originalSourceSha256": "1cbf54ec9a85c190aa57d08590643a26c49bb0459bdbc38f595dd3212f69eb28",
+      "sourceSha256": "69ffbbfe15a1d79e3972d87b966e60626704460cb1b41f83da7e1ac8d77ba2f0",
+      "lockSha256": "c3bc73c211daac7a280873ee840a833166b787b7fdf03433b77fe71f34554b89",
+      "selectorSuitePassed": null
+    },
+    {
+      "case": "checked-hello",
+      "framework": "pinocchio-r2",
+      "args": [
+        "--program-id",
+        "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "--case",
+        "hello",
+        "--hello-data",
+        "00",
+        "--expect-log",
+        "Hello, Solana!"
+      ],
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 120,
+          "ok": true
+        }
+      ],
+      "bytes": 1008,
+      "sha256": "7fee5176544c927eb87775f013132839e7395b60f1be8efdcf6a29c2a08b0c46",
+      "originalSourceSha256": "d5f9a92e2096f81b8b2299c56b48aa3fa0efbb67fee37a8bb73a8a8c4fdd4ce3",
+      "sourceSha256": "6d50925e0f99c279d5dfdbf7046deca63b61d2caba8cb4cada4112300787e701",
+      "lockSha256": "c3bc73c211daac7a280873ee840a833166b787b7fdf03433b77fe71f34554b89",
+      "selectorSuitePassed": true
+    },
+    {
+      "case": "counter",
+      "framework": "pinocchio-r2",
+      "args": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-takes-bump",
+        "--initialize-data",
+        "00",
+        "--increment-data",
+        "01",
+        "--account-size",
+        "10",
+        "--account-discriminator",
+        "01",
+        "--bump-offset",
+        "1",
+        "--count-offset",
+        "2"
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 960480
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1459,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 1703,
+          "ok": true
+        }
+      ],
+      "bytes": 3200,
+      "sha256": "8e79f19dcca3603bf235974c70d04e0412a11550b0f2b1c099d5b275fda93e5c",
+      "originalSourceSha256": "6cc3a7142161fa90768f6af424e597320e760ca31dd62ae2f30978955718ddc2",
+      "sourceSha256": "02bf3326fa7a10c338a7bf9592640dd0b1feb3e54795a88d675924c4b647bf44",
+      "lockSha256": "9dffb0bfddefdd1056eb26c7d1a38ae0615de52823a55fd21a501074fc429095",
+      "selectorSuitePassed": null
+    },
+    {
+      "case": "vault",
+      "framework": "pinocchio-r2",
+      "args": [
+        "--program-id",
+        "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "--case",
+        "vault",
+        "--initialize-takes-bump",
+        "--ix",
+        "initialize=00",
+        "--ix",
+        "deposit=01",
+        "--ix",
+        "withdraw=02",
+        "--ix",
+        "close=03"
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 1238880
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1364,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 2808,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 1641,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 1660,
+          "ok": true
+        }
+      ],
+      "bytes": 5992,
+      "sha256": "4790b31758107419894b8250a700ff18220037ee2fbf7e90adf8777dedc64d35",
+      "originalSourceSha256": "bf975f41bfdd54bfa9d8da42c1122d898cac3d9d252d51bc47dcf8dc2db7a5de",
+      "sourceSha256": "68850ea9a5157a778e8d4e914c172a8af47b4fc0a6cd1d73286fbb1555b0de29",
+      "lockSha256": "34f7c33ab1813214bdc52f4cc8d79afd1d17538b9bc11490a325f53289c49e50",
+      "selectorSuitePassed": null
+    },
+    {
+      "case": "treasury",
+      "framework": "pinocchio-r2",
+      "args": [
+        "--program-id",
+        "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "--case",
+        "treasury",
+        "--initialize-takes-bump",
+        "--ix",
+        "init_treasury=00",
+        "--ix",
+        "set_guardian=01",
+        "--ix",
+        "set_paused=02",
+        "--ix",
+        "deposit=03",
+        "--ix",
+        "add_member=04",
+        "--ix",
+        "update_member=05",
+        "--ix",
+        "remove_member=06",
+        "--ix",
+        "create_proposal=07",
+        "--ix",
+        "approve_proposal=08",
+        "--ix",
+        "execute_proposal=09"
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 1482480
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 1475520
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 1920960
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1405,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 1661,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 71,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1229,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 3045,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 3310,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 3108,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 3359,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 3408,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 3333,
+          "ok": true
+        }
+      ],
+      "bytes": 20008,
+      "sha256": "2887e21fe63260d4f5d87af29d97adfddb06e54ffb379418f2156c0edec32984",
+      "originalSourceSha256": "c97782f8c660d9de5a6ef0fad128e6f88c3d31af953087013c41ef6ffa49e334",
+      "sourceSha256": "4016ff8c1dbf91c0c695f37424acfd50c39f3cd29cc9435408166157bdc7f8e1",
+      "lockSha256": "7b30f06f935735dcb91f0f3db4fcf7a1e1eff18445954ac15b40682d7980fce4",
+      "selectorSuitePassed": null
+    }
+  ]
+}

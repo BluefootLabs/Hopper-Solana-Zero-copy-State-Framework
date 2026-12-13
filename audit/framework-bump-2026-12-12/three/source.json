@@ -1,0 +1,25 @@
+{
+  "base": "d1427ee7455790174ae8b06ed40d995e9fe59614",
+  "sourceTreeClean": false,
+  "patchSha256": "7842046111da3e5bd3cb8f65ce9f9d9611fcbb8b63ea6ac5f845e0ad9c35c0fe",
+  "sourceUtf8LfSha256": {
+    "crates/hopper-runtime/src/lib.rs": "e2d07cdc9c2d7fc2679801af24aea334aa1893926b5588e88113bd8896098d0c",
+    "crates/hopper-runtime/src/account.rs": "1d18fdbca21baf56f93d41860d8388d7788cc112851ce75ccf94cfb7f2316f17",
+    "crates/hopper-native/src/account_view.rs": "ecf35389d5d7387cfb30e23eb94710805385c220666789a9ee3f188ec1be1c36",
+    "crates/hopper-macros-proc/src/program.rs": "ba0b4c3adc1a5a9b790551aa286486c6f8d3528cdd50e4ed60c5567e5087491f",
+    "crates/hopper-macros-proc/src/context.rs": "764df892a3fb8e4919d4c19104711811a351453e71bbb309ba3c262f0e6cd369",
+    "src/lib.rs": "d2ad1b9a90b8c64bc490809c2525a97594967e8be26881cdfac55461e16b3c1d",
+    "crates/hopper-native/src/raw_input.rs": "f526226a919c81605e6af4d5d29e119c5f5f8a243a431afe2a5d7a00eef5ea58",
+    "crates/hopper-native/src/sysvar.rs": "c156a66340ef7dcbb4aac9e43b5aa7f744fd90561a0449a26766d589d7845cbd",
+    "crates/hopper-runtime/tests/packed_guard_alias.rs": "c7d4295891c8cd3a06d6f5f82fc0e73cf35ec728377833af3b9c03329a17e5bb",
+    "bench/framework-comparison/verifier/tests/single_selector_sbf.rs": "73dbfd23be5ef22bad2499161539332756352e1970686733630384ed9915099a",
+    "scripts/bench-framework-comparison.py": "b034bba11755e19a7e415708002a1c95576a45690d7e23dc3aae3f38c857b0bf",
+    "tools/hopper-cli/src/cmd/pack.rs": "7a237a2e39d0fc86db3f16fe52ca64246c97bd7b0f949b7d70587872b0047bb9",
+    "Cargo.lock": "cfa03a7027c402cb6575c3343b60e22af92c0f0c2c5059600648a9d187162140",
+    "fuzz/Cargo.lock": "9d3a4a941417029fb9e83e227457940c526bfc9d4aa75d251f4d715f4229894b",
+    "crates/hopper-runtime/tests/creation_frame.rs": "55efb7c98f5029de26526ae30a549884591141ba852673b9e9a3f08a2b839113",
+    "crates/hopper-native/src/pda.rs": "fbb9e720405187ac6e15e867907aaf3afd629106b7897313b0698bd1827f8f4b",
+    "crates/hopper-runtime/src/pda.rs": "3c897f9e010b3f955da0b1957770d524d9145a16dedd31d9ebfef3885f2062ca",
+    "src/pda.rs": "5663d77b8b392af9af315ae078a5d96d9c2a7030bbfb695bc7ab11a2d0cf379c"
+  }
+}

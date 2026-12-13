@@ -1,0 +1,45 @@
+{
+  "rebuiltHopper": [
+    {
+      "case": "hello",
+      "framework": "hopper",
+      "ok": true,
+      "features": [],
+      "lockSha256": "cfa03a7027c402cb6575c3343b60e22af92c0f0c2c5059600648a9d187162140",
+      "bytes": 776,
+      "sha256": "47f8521edccb12c652bc2622cd5df6a55ae3b3997e70bea1594cd1c451bfb0b8"
+    },
+    {
+      "case": "counter",
+      "framework": "hopper",
+      "ok": true,
+      "features": [],
+      "lockSha256": "cfa03a7027c402cb6575c3343b60e22af92c0f0c2c5059600648a9d187162140",
+      "bytes": 4000,
+      "sha256": "67fcb1a5474d30de8b88c6aee30a1b4c1ec40ac992c5046ad9376c38cdc618fb"
+    },
+    {
+      "case": "vault",
+      "framework": "hopper",
+      "ok": true,
+      "features": [],
+      "lockSha256": "cfa03a7027c402cb6575c3343b60e22af92c0f0c2c5059600648a9d187162140",
+      "bytes": 7200,
+      "sha256": "3e9febb9bdc87e8c9652fded0d488641584a1159ebddf1906f82bf12764b40d5"
+    },
+    {
+      "case": "treasury",
+      "framework": "hopper",
+      "ok": true,
+      "features": [],
+      "lockSha256": "cfa03a7027c402cb6575c3343b60e22af92c0f0c2c5059600648a9d187162140",
+      "bytes": 21160,
+      "sha256": "0ea4343d0c5e78b1e54299e2ff4348398e835e8acc2e13a6fc5a6122994b5950"
+    }
+  ],
+  "peerImagesReplayed": 24,
+  "exactFlowMatches": 28,
+  "comparison": "All hashes, instruction outcomes and CU, account layouts and rent reproduce flows.json after restoring dispatch and applying only the proof change.",
+  "reference": "flows.json",
+  "verifiedFlowsSha256": "064f0d8432adbae7ef337cb05f2647f86101b1ef45f9c8df783d647bcb71efce"
+}

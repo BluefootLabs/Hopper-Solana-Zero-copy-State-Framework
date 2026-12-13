@@ -1,0 +1,182 @@
+[
+  {
+    "label": "Hopper (substrate, sBPFv3)",
+    "sourceSha256": "ca5eb7d1dfc81b79cbdb107e384a5219e25b79b9a13efa26bbefccdff950181a",
+    "packed": {
+      "label": "Hopper (substrate, sBPFv3)",
+      "bytes": 304,
+      "so": "hello_hopper_substrate.so",
+      "elf_sha256": "63ef18700961ef81f2c7a33d70b2bdb0e82b6d7a2b74a9c99bf77abd1abf1105",
+      "hello": 105
+    },
+    "folded": {
+      "label": "Hopper (substrate, sBPFv3)",
+      "bytes": 304,
+      "so": "hello_hopper_substrate.so",
+      "elf_sha256": "63ef18700961ef81f2c7a33d70b2bdb0e82b6d7a2b74a9c99bf77abd1abf1105",
+      "hello": 105
+    }
+  },
+  {
+    "label": "Hopper (macro, sBPFv3)",
+    "sourceSha256": "47f8521edccb12c652bc2622cd5df6a55ae3b3997e70bea1594cd1c451bfb0b8",
+    "packed": {
+      "label": "Hopper (macro, sBPFv3)",
+      "bytes": 488,
+      "so": "hello_hopper.so",
+      "elf_sha256": "cf37e6a8a5d3b38824343a604487f558d15650922c09316f31af0756c5f0bc20",
+      "hello": 112
+    },
+    "folded": {
+      "label": "Hopper (macro, sBPFv3)",
+      "bytes": 488,
+      "so": "hello_hopper.so",
+      "elf_sha256": "a8d48b1d5d17be31395996b30eaa471325115040a37a979a5ff2c15e3a105b77",
+      "hello": 112
+    }
+  },
+  {
+    "label": "Hopper (substrate, sBPFv3)",
+    "sourceSha256": "71136d66654f2685677c043b3b5f5ce4a6c946b649ef9ce62eb870fc0e6465b0",
+    "packed": {
+      "label": "Hopper (substrate, sBPFv3)",
+      "bytes": 4464,
+      "so": "counter_hopper_substrate.so",
+      "elf_sha256": "e62d8b93c5737699b701909ad359cf3b2156e211420f49b165af1cb3933e5ddb",
+      "initialize": 1477,
+      "increment": 336,
+      "account_size": 10,
+      "minimum_lamports": 960480
+    },
+    "folded": {
+      "label": "Hopper (substrate, sBPFv3)",
+      "bytes": 4464,
+      "so": "counter_hopper_substrate.so",
+      "elf_sha256": "1f483c7786a5bec152aca9f52e208c2e8de1fe1a8d10b571036709c252500f49",
+      "initialize": 1477,
+      "increment": 336,
+      "account_size": 10,
+      "minimum_lamports": 960480
+    }
+  },
+  {
+    "label": "Hopper (macro, sBPFv3)",
+    "sourceSha256": "67fcb1a5474d30de8b88c6aee30a1b4c1ec40ac992c5046ad9376c38cdc618fb",
+    "packed": {
+      "label": "Hopper (macro, sBPFv3)",
+      "bytes": 3712,
+      "so": "counter_hopper.so",
+      "elf_sha256": "565b42d278ef7debf4bd078d11bdf413b85e5ba7d15c1a655626d3d307f43c79",
+      "initialize": 1463,
+      "increment": 335,
+      "account_size": 25,
+      "minimum_lamports": 1064880
+    },
+    "folded": {
+      "label": "Hopper (macro, sBPFv3)",
+      "bytes": 3712,
+      "so": "counter_hopper.so",
+      "elf_sha256": "672fe6e2cde57f88ef9e5fbbe0da6d7e0e8b74fef3569cfb3512dd6397892bfe",
+      "initialize": 1461,
+      "increment": 334,
+      "account_size": 25,
+      "minimum_lamports": 1064880
+    }
+  },
+  {
+    "label": "Hopper (macro, sBPFv3, account walk)",
+    "sourceSha256": "b90134e61cdc1ff51526b3a8f077c6ce0f4bc65298ef4b6cd64782c1156447f4",
+    "packed": {
+      "label": "Hopper (macro, sBPFv3, account walk)",
+      "bytes": 4448,
+      "so": "counter_hopper.so",
+      "elf_sha256": "15b01867ff0773876c7b5c449decf4af5e371f6003a5a373400e87497c449e87",
+      "initialize": 1484,
+      "increment": 341,
+      "account_size": 25,
+      "minimum_lamports": 1064880
+    },
+    "folded": {
+      "label": "Hopper (macro, sBPFv3, account walk)",
+      "bytes": 4448,
+      "so": "counter_hopper.so",
+      "elf_sha256": "095b43f7720cdd10f3da6489f688f3814cf3ff7521db0cd7cc029daea0e0d2ab",
+      "initialize": 1482,
+      "increment": 340,
+      "account_size": 25,
+      "minimum_lamports": 1064880
+    }
+  },
+  {
+    "label": "Hopper (macro, stored seeds, sBPFv3)",
+    "sourceSha256": "2b1b005c2742444579ddc0408f8173343768fb0fed0bcc4004dc9c4496dc6ca4",
+    "packed": {
+      "label": "Hopper (macro, stored seeds, sBPFv3)",
+      "bytes": 3920,
+      "so": "counter_hopper_seeded.so",
+      "elf_sha256": "591828419b655c0292bf3045ea41592b2efea0096343bb78de13e44ac70ea965",
+      "initialize": 3055,
+      "increment": 170,
+      "account_size": 57,
+      "minimum_lamports": 1287600
+    },
+    "folded": {
+      "label": "Hopper (macro, stored seeds, sBPFv3)",
+      "bytes": 3920,
+      "so": "counter_hopper_seeded.so",
+      "elf_sha256": "9aea6acc82c73d8fca4cf58d8abd29123e9bc2c34b7373b85c7a222fb5ebd14c",
+      "initialize": 3053,
+      "increment": 169,
+      "account_size": 57,
+      "minimum_lamports": 1287600
+    }
+  },
+  {
+    "label": "Hopper (macro, stored seeds, any bump, sBPFv3)",
+    "sourceSha256": "6e7f67f9694c674f8514a2211fcaa1b8abf801c45cc5dddb012d460f0a9c6d25",
+    "packed": {
+      "label": "Hopper (macro, stored seeds, any bump, sBPFv3)",
+      "bytes": 3512,
+      "so": "counter_hopper_seeded_any.so",
+      "elf_sha256": "11d18f99e3ce344c541868faa02d39c72a10c26311eb629b3e0140ac5afa4892",
+      "initialize": 1472,
+      "increment": 170,
+      "account_size": 57,
+      "minimum_lamports": 1287600
+    },
+    "folded": {
+      "label": "Hopper (macro, stored seeds, any bump, sBPFv3)",
+      "bytes": 3512,
+      "so": "counter_hopper_seeded_any.so",
+      "elf_sha256": "2def2b0a39c470f0c52e079c8c14f3bb8fcd571d6038ae66b57d1f6fca42bd59",
+      "initialize": 1470,
+      "increment": 169,
+      "account_size": 57,
+      "minimum_lamports": 1287600
+    }
+  },
+  {
+    "label": "Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3)",
+    "sourceSha256": "525968d6541122f8ed71f4ad1b63ce0399e15149aac5cb3e6baa49f0cc1b6764",
+    "packed": {
+      "label": "Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3)",
+      "bytes": 3336,
+      "so": "counter_hopper_quoted.so",
+      "elf_sha256": "5ea67aa6dee4fa327abef2949bf4f43a8f6628e286ab625a241da2132c1fca7e",
+      "initialize": 1351,
+      "increment": 170,
+      "account_size": 57,
+      "minimum_lamports": 1287600
+    },
+    "folded": {
+      "label": "Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3)",
+      "bytes": 3336,
+      "so": "counter_hopper_quoted.so",
+      "elf_sha256": "b70cb4691d53646abfabc2051aa2373376277a0a89a190f51400c0c987478dea",
+      "initialize": 1349,
+      "increment": 169,
+      "account_size": 57,
+      "minimum_lamports": 1287600
+    }
+  }
+]

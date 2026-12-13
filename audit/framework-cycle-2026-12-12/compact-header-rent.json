@@ -1,0 +1,56 @@
+{
+  "rpc": "https://api.devnet.solana.com",
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "commitment": "finalized",
+  "firstSlot": 532201017,
+  "lastSlot": 532201029,
+  "programDataMetadataBytes": 45,
+  "programs": {
+    "hello": {
+      "beforeProgramDataBytes": 533,
+      "afterProgramDataBytes": 477,
+      "beforeMinimumLamports": 1702075,
+      "afterMinimumLamports": 1557875
+    },
+    "counter": {
+      "beforeProgramDataBytes": 3757,
+      "afterProgramDataBytes": 3701,
+      "beforeMinimumLamports": 10003875,
+      "afterMinimumLamports": 9859675
+    },
+    "vault": {
+      "beforeProgramDataBytes": 6957,
+      "afterProgramDataBytes": 6901,
+      "beforeMinimumLamports": 18243875,
+      "afterMinimumLamports": 18099675
+    },
+    "treasury": {
+      "beforeProgramDataBytes": 20917,
+      "afterProgramDataBytes": 20861,
+      "beforeMinimumLamports": 54190875,
+      "afterMinimumLamports": 54046675
+    }
+  },
+  "accountSizes": {
+    "counter": 25,
+    "vault": 65,
+    "treasury": 100,
+    "member": 99,
+    "proposal": 163
+  },
+  "minimumLamportsBySize": {
+    "25": 393975,
+    "65": 496975,
+    "99": 584525,
+    "100": 587100,
+    "163": 749325,
+    "477": 1557875,
+    "533": 1702075,
+    "3701": 9859675,
+    "3757": 10003875,
+    "6901": 18099675,
+    "6957": 18243875,
+    "20861": 54046675,
+    "20917": 54190875
+  }
+}

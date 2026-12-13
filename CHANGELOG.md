@@ -7,6 +7,53 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## 0.6.0 (unreleased): checked wire contracts
 
+- Reuse program ID loads when a held account needs a stored-bump hash. Select local error conversion only for layouts that take the hash path. Default counter updates fell from 333 to 329 CU and creation from 1,456 to 1,455 CU with the same 3,920-byte program and 25-byte account. [Owner checks and counter trials](audit/framework-bump-2026-12-12/README.md#owner-loads)
+
+- Pass fixed-width account creation calls through a typed view of the checked loader input. Counter creation fell from 1,459 to 1,456 CU and updates from 334 to 333 CU. Vault creation fell from 1,365 to 1,363 CU. The counter and vault binaries shrank by 24 and 16 bytes. [Measurements and safety checks](audit/framework-bump-2026-12-12/README.md)
+
+- Generate a direct writable check for plain initialization targets that require no signer. Counter and vault creation, treasury creation, adding a member and creating a proposal each saved 2 CU. Seven of 87 programs shrank by 144 bytes combined. The other 80 matched their previous hashes. [Measurements, refusal tests and rejected runtime change](audit/framework-creation-2026-12-12/README.md)
+
+- Combine the signer and writable checks for fields requiring both. Counter and vault creation each use 2 fewer CU. Across both changes, 16 of 17 operations got cheaper and the four programs shrank by 552 bytes. [Combined measurements and proofs](audit/framework-baseline-2026-12-12/paired-guard/README.md)
+
+- Reduce the checked hello program by 40 bytes. The first optimization lowered the default counter update, guardian pause and treasury deposit by 1 CU each. The generated code keeps the original borrow check for state used as an initialization seed. Wider dispatch still shares error conversion after a separate example caught a 3 CU regression. [December 12 measurements and rejected variants](audit/framework-baseline-2026-12-12/README.md)
+
+- Include Pinocchio's r2 entrypoint in the [per-peer comparison](audit/framework-baseline-2026-12-12/scorecard.md). It matches raw hello and raises the bar for counter and vault initialization. The matched checked hello takes 112 CU on Hopper and 120 CU on Pinocchio r2.
+
+- Wait for a confirmed log subscription before exercising Marinade's original program and the upgrade. Prepare a [Drift observer kit](bench/anchor-idl/observer/README.md) for independent developer sessions. The trial is open.
+
+- Measure a shared signer/writable flag check on all 28 release fixtures. Ten Hopper operations used less compute, including treasury deposit at 1,225 CU and vault close at 121 CU. These figures are from an isolated candidate. [Measurements and generated programs](audit/framework-cycle-2026-12-12/README.md#adjacent-signer-and-writable-flags)
+
+- Benchmark the same hello instruction contract on Hopper and Pinocchio. Hopper used 112 CU, Pinocchio's checked implementations used 127 and 128, and the original upstream log-only fixture kept its 111 CU result. [Sources, sizes and refusal replay](audit/framework-cycle-2026-12-12/README.md#hello-with-the-same-signer-and-selector-checks)
+
+- Verify the two-account materializing reader on 810 distinct bounded inputs. The three-account full reader, skip-only reader and checked parser passed all 72 Kani cases across 24 physical layouts. The proofs cover account pointers, the instruction range and the trailing program ID. [Two-account verdicts](audit/framework-cycle-2026-12-12/fused-two-account-proof.json) · [Three-account verdicts](audit/framework-cycle-2026-12-12/three-account-proof.json)
+
+- Reject the first packed writable/borrow guard. It saved CU on 12 operations and shrank three programs, but proposal creation rose from 1,566 to 1,568 CU. [Measurements and instruction traces](audit/framework-cycle-2026-12-12/README.md#packed-writable-and-borrow-check)
+
+- Check both three-account reader capacities against the checked parser on all 8,910 distinct bounded frames. The native suite passed all 17,820 comparisons. [Test receipt](audit/framework-cycle-2026-12-12/README.md#three-account-reader-tests)
+
+- Test inlining typed entrypoint errors. Hello shrank 40 bytes at the same CU, but the three other binaries grew and guardian pause cost 2 CU more. Retain the shared conversion. [Release comparison](audit/framework-cycle-2026-12-12/README.md#inlining-entrypoint-errors)
+
+- Test branch redirection on all 42 framework and workload combinations. Every CU reading tied across both deployment modes. [Per-peer measurements](audit/framework-cycle-2026-12-12/branch-threading/measurements.json)
+- Test a second branch optimization using the known result of an unsigned comparison. Two Anchor v2 deposits saved 2 CU each. Hopper's CU tied on all instructions. [Full comparison](audit/framework-cycle-2026-12-12/known-branch/measurements.json)
+- Verify the checked parser's exact acceptance and refusal behavior for both account markers. Kani passed 100 partitions covering the original 47,775,744 bounded input combinations and the offending slot and marker on every refusal. [Proof results](audit/framework-cycle-2026-12-12/marker-proof.json)
+
+- Replay Marinade's pause and resume through an immutable caller across a private loader upgrade. The original SDK's Anchor listeners received both event types before and after replacement. The three refusals preserved the original errors and historical account bytes. [Transactions, events and CU](audit/framework-cycle-2026-12-12/marinade/README.md)
+
+- Add `hopper pack --compact-headers` for sBPF v3. All 42 comparison deployments shrank by 56 bytes with the same instruction CU and account rent. Finalized devnet quotes lowered the exact-size ProgramData minimum by 144,200 lamports per fixture. [Measurements and loader replay](audit/framework-cycle-2026-12-12/README.md#smaller-deployment-headers)
+
+- Revert the fixed-width two-account entrypoint trial. Guardian pause stayed at 66 CU, treasury deposit rose by 3 CU and vault grew 16 bytes. The independent rebuild reproduced all 28 results. [Comparison and guardian duplicate checks](audit/framework-cycle-2026-12-12/README.md#fixed-width-entrypoint-trial)
+
+- Add `hopper pack --fold-returns` for sBPF v3 deployment copies. An independent check covered 2,549 branch replacements across 87 programs. The option lowered CU on 16 of 17 Hopper instructions at the same deployment size. [Per-peer deployment scorecard](audit/framework-cycle-2026-12-12/deployment-scorecard.md)
+- Verify a folded Drift faucet across a private loader upgrade with the published SDK, an immutable caller and two live subscriptions. Mint and transfer each saved 3 CU at the same deployment size. [Paired receipts](audit/framework-cycle-2026-12-12/deployment-faucet.json)
+- Revert a two-account entrypoint change. Counter increment saved 1 CU and its executable shrank 8 bytes, but counter initialization and all four vault instructions cost more. [Full comparison and duplicate-account checks](audit/framework-cycle-2026-12-12/README.md)
+- Verify all 81 bounded one-account frames and all 90 two-account fast-walk frames with Kani. The encoders match the original byte for byte. [One-account results](audit/framework-cycle-2026-12-11/one-account-proof.json) · [Two-account results](audit/framework-cycle-2026-12-12/fast-walk-proof.json)
+- Revert a selector-only entrypoint that saved 1 CU on counter increment but grew three executables and added 5 CU on accepted padded instructions. Typhoon's release hello measured 138 CU and 3,064 bytes. [Full comparison](audit/framework-cycle-2026-12-11/README.md) · [Peer scorecard](audit/framework-cycle-2026-12-11/scorecard.md)
+
+- Verify a fee change on historical Whirlpool state through an immutable CPI caller and live Anchor account subscription across a local loader upgrade. Both programs return the same two tested errors and preserve the pool on refusal. [Whirlpool upgrade](audit/whirlpool-fee-upgrade-2026-12-11/README.md)
+- Measure 18 first deployments of the Drift faucet across Hopper, Anchor and Pinocchio. Nine timed the prebuilt upload and nine timed the interval from a program rebuild through verified deployment. Each program also completed a separate upgrade at the historical address. [Machine rehearsal](audit/faucet-rehearsal-2026-12-11/README.md)
+- Refresh the four-workload scorecard and Pinocchio main. Revert two PDA lowerings that increased default counter cost. A single buffer added 5 CU and 72 bytes. An aligned suffix added 2 CU and 16 bytes. Kissat verified the unchanged integer rent proof across its full input bounds. [Benchmark and proof record](audit/framework-cycle-2026-12-11/README.md)
+
+- Eight more native loader proofs pass. Their two-account inputs match the previous encoder byte for byte for all 2,286 combinations. [Proof results](audit/framework-baseline-2026-12-11/verification.json)
 - Replay Pinocchio and Anchor 1.x default branches under the pinned release profile. All seven hello and counter variants, the packed vault and all ten packed treasury instructions have devnet receipts. [Comparison audit](audit/framework-baseline-2026-12-11/README.md)
 - Add `hopper pack <built.so> <deployment.so>` for sBPF v3. Two public devnet deployments each required 741,600 fewer rent-exempt lamports at the same CU. [Program sizes, account rent and receipts](audit/sbpf-pack-2026-12-11/README.md)
 - Add `--peer-checkout` to the comparison driver. It runs all 28 pinned release fixtures and fails on a missing instruction or higher CU, ELF size, account bytes or rent.

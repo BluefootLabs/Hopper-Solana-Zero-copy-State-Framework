@@ -1,0 +1,38 @@
+--- a/crates/hopper-macros-proc/src/context.rs
++++ b/crates/hopper-macros-proc/src/context.rs
+@@ -5250,6 +5250,26 @@
+                         }
+                     }
+                 };
++                // A trailing u8 can supply the signer's byte in place. Keep the
++                // validated bump authoritative for direct binds, padding and
++                // other decoders whose input does not end in that value.
++                let bump_ref = match (&cf.attr.bump, instruction_args.last()) {
++                    (Some(BumpSpec::Stored(Expr::Path(path))), Some(last))
++                        if cf.attr.init
++                            && init_at_bind(cf, &context_options)
++                            && path.qself.is_none()
++                            && path.path.is_ident(&last.name)
++                            && matches!(&last.ty, syn::Type::Path(ty) if ty.path.is_ident("u8")) =>
++                    {
++                        quote! {
++                            match self.ctx.instruction_data().last() {
++                                ::core::option::Option::Some(byte) if *byte == __hopper_bump => byte,
++                                _ => &__hopper_bump,
++                            }
++                        }
++                    }
++                    _ => quote! { &__hopper_bump },
++                };
+                 quote! {
+                     {
+                         #stored_seed_asserts
+@@ -5261,7 +5281,7 @@
+                                 ::core::convert::AsRef::<[u8]>::as_ref(#seed_locals)
+                             ), )*
+                             ::hopper::__runtime::Seed::from(
+-                                ::core::slice::from_ref(&__hopper_bump)
++                                ::core::slice::from_ref(#bump_ref)
+                             ),
+                         ];
+                         #creation

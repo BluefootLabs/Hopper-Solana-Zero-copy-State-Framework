@@ -1,0 +1,106 @@
+{
+  "kani": "0.67.0",
+  "proofs": {
+    "runtime": {
+      "command": "sh scripts/kani-runtime-tail.sh",
+      "passed": [
+        8
+      ],
+      "failed": 0,
+      "logSha256": "dd5253121e40bc915b7c5b0f427f41ef0f74a19d704ee695c04c707afca104bc"
+    },
+    "spl": {
+      "command": "sh scripts/kani-spl-layouts.sh",
+      "passed": [
+        45,
+        15,
+        3,
+        11
+      ],
+      "failed": 0,
+      "logSha256": "318f6a5289bc804c13dd35b0421ed4c820123780e8a304bd86e37fc544fd51b2"
+    },
+    "packedWords": {
+      "harnesses": [
+        "../../framework-cycle-2026-12-12/writable-guard/header-proof.rs",
+        "../../framework-cycle-2026-12-12/paired-permissions/header-proof.rs"
+      ],
+      "command": "cargo kani --harness all_header_words_keep_error_precedence --output-format terse",
+      "setup": "Copy hopper-native/src and Cargo.toml, omit the workspace lint setting from the isolated manifest, append both harnesses to src/account_view.rs on x86_64 Linux.",
+      "symbolicBits": 32,
+      "passed": 2,
+      "failed": 0,
+      "logSha256": "59e9ac038efdc38680faf5a7343e583e21fa3931833ab32fcca840a3259d0186"
+    }
+  },
+  "nightly": "nightly-2026-08-01",
+  "miriFlags": "-Zmiri-tree-borrows",
+  "miri": {
+    "miri": {
+      "command": "cargo +nightly-2026-08-01 miri test --locked -p hopper-runtime --features touch-map --lib -- segment_borrow::tests segment_borrow::touch_map_tests write_policy::tests context::write_policy_tests native_boundary borrow_registry::tests",
+      "passed": 70,
+      "failed": 0,
+      "logSha256": "3fd322921cea40548646935b728491fe22276f908a874b4a8b4a652619ca1d57"
+    },
+    "alias": {
+      "command": "cargo +nightly-2026-08-01 miri test --locked -p hopper-runtime --features thread-local-registry,check-logs --test packed_guard_alias",
+      "passed": 1,
+      "failed": 0,
+      "logSha256": "8826bbcbff29cbfd13399e008d59c209a47100a847ebfbdea255589aab2eccdd"
+    }
+  },
+  "fuzz": {
+    "flags": [
+      "-max_total_time=15",
+      "-timeout=5"
+    ],
+    "runs": {
+      "fuzz_account_view_load": {
+        "executions": 1446310,
+        "seconds": 16,
+        "logSha256": "be32e6d3f1dba1acbe2f0c2a32c31db8ac2f6f9da94322aef80f1baf1febf529"
+      },
+      "fuzz_decode_header": {
+        "executions": 28163022,
+        "seconds": 16,
+        "logSha256": "b59fbdd538bc044f58a49504a2807fb85cd079db5310d7a77c2172a900478dce"
+      },
+      "fuzz_decode_segments": {
+        "executions": 16553575,
+        "seconds": 16,
+        "logSha256": "8310a454ca4a722e019f5b99137edec4ab53bb04953514408a054fb2bfd06b17"
+      },
+      "fuzz_instruction_frame": {
+        "executions": 17185657,
+        "seconds": 16,
+        "logSha256": "3a2d225d43fa37b6d5b4267a1f053900aa8f68a097f548189e08d8974b474ba0"
+      },
+      "fuzz_pod_overlay": {
+        "executions": 28939642,
+        "seconds": 16,
+        "logSha256": "c1731b45eded4a282b12c5ea4d78b86947fffe3906367742e259a176dfc4864b"
+      }
+    },
+    "total": 92288206
+  },
+  "fuzzLockSha256": "9d3a4a941417029fb9e83e227457940c526bfc9d4aa75d251f4d715f4229894b",
+  "sourcePatch": "../../framework-cycle-2026-12-12/paired-permissions/candidate.patch",
+  "patchSha256": "cf605b7c3f81acce11a644fc468df4e5d191bfaeef5de3a2c9e7802bfec67f9b",
+  "sourceUtf8LfSha256": {
+    "crates/hopper-runtime/src/lib.rs": "066b65e75368551982db0b68598250a3b3d6c32976017a39d5857f2d2e4c2086",
+    "crates/hopper-runtime/src/account.rs": "1d18fdbca21baf56f93d41860d8388d7788cc112851ce75ccf94cfb7f2316f17",
+    "crates/hopper-native/src/account_view.rs": "ecf35389d5d7387cfb30e23eb94710805385c220666789a9ee3f188ec1be1c36",
+    "crates/hopper-macros-proc/src/program.rs": "3ec3da71e2551604122f8b73070821039fc402a0fdaaf93d864ff585916c5c5d",
+    "crates/hopper-macros-proc/src/context.rs": "b977a7262f0e39e69e30cfe1d5c0b39738fe0c6426f856a5290bb04b64b5f208",
+    "src/lib.rs": "d2ad1b9a90b8c64bc490809c2525a97594967e8be26881cdfac55461e16b3c1d",
+    "crates/hopper-native/src/raw_input.rs": "f526226a919c81605e6af4d5d29e119c5f5f8a243a431afe2a5d7a00eef5ea58",
+    "crates/hopper-native/src/sysvar.rs": "c156a66340ef7dcbb4aac9e43b5aa7f744fd90561a0449a26766d589d7845cbd",
+    "crates/hopper-runtime/tests/packed_guard_alias.rs": "c7d4295891c8cd3a06d6f5f82fc0e73cf35ec728377833af3b9c03329a17e5bb"
+  },
+  "runtimeCheckLogs": {
+    "command": "cargo test --locked --offline -p hopper-runtime --lib --features check-logs -j 1",
+    "passed": 565,
+    "failed": 0,
+    "logSha256": "a53c2f228cacebe63e1590766d26839d9ed0a1c454e784aba4fb4a35a2ee9578"
+  }
+}

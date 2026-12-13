@@ -1,0 +1,76 @@
+diff --git a/crates/hopper-macros-proc/src/program.rs b/crates/hopper-macros-proc/src/program.rs
+index b0094f9..cb02cb1 100644
+--- a/crates/hopper-macros-proc/src/program.rs
++++ b/crates/hopper-macros-proc/src/program.rs
+@@ -1775,6 +1775,8 @@ pub(crate) fn expand_program(
+                     let width = format_ident!("__hopper_payload_width_{}", h.fn_name);
+                     let line = format!("{} failed: data length", h.fn_name);
+                     quote! { , #program_mod::#width, #line }
++                } else if h.arg_types.is_empty() {
++                    quote! { ; true }
+                 } else {
+                     TokenStream::new()
+                 };
+diff --git a/crates/hopper-runtime/src/lib.rs b/crates/hopper-runtime/src/lib.rs
+index a2bfa99..06aeac6 100644
+--- a/crates/hopper-runtime/src/lib.rs
++++ b/crates/hopper-runtime/src/lib.rs
+@@ -1101,7 +1101,7 @@ macro_rules! __hopper_split_entrypoint {
+ /// equals its bound, the usual case, pays one compare for both limits.
+ #[macro_export]
+ macro_rules! hopper_exact_entrypoint {
+-    ( $( ( $disc:literal $( if $guard:expr )?, $floor:expr, $bound:expr, $helper:path $(, $width:expr, $line:literal)? ) ),* $(,)? ) => {
++    ( $( ( $disc:literal $( if $guard:expr )?, $floor:expr, $bound:expr, $helper:path $(, $width:expr, $line:literal)? $(; $no_args:expr)? ) ),* $(,)? ) => {
+         $(
+             // The walk materializes at most `MAX_TX_ACCOUNTS` views, so a
+             // floor past that could never be met.
+@@ -1235,6 +1235,8 @@ macro_rules! hopper_exact_entrypoint {
+                     if DEFER_EMPTY && ix_len == 0 {
+                         return $crate::__hopper_entry_unknown!();
+                     }
++                    const NO_ARGS: bool = false $(|| $no_args)?;
++                    let mut arm_program_id = program_id;
+                     let mut views;
+                     let accounts: &[$crate::AccountView<'_>] = if
+                         $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED && WIDEST > 1
+@@ -1256,14 +1258,23 @@ macro_rules! hopper_exact_entrypoint {
+                         // id that trails it. Runtime `AccountView` is
+                         // repr(transparent) over the native view.
+                         unsafe {
+-                            let table = $crate::__hopper_native::raw_input::deserialize_accounts_0449(
+-                                input,
+-                                instruction_data,
+-                            );
+-                            core::slice::from_raw_parts(
+-                                table.as_ptr() as *const $crate::AccountView<'_>,
+-                                table.len(),
+-                            )
++                            if NO_ARGS && ix_len == 1 {
++                                // The length and loader count have been checked. The program ID
++                                // and table follow the one-byte selector at fixed offsets.
++                                arm_program_id = &*ix_data.add(1).cast::<$crate::Address>();
++                                let data = core::slice::from_raw_parts(ix_data, 1);
++                                let table = $crate::__hopper_native::raw_input::aligned_account_table(data);
++                                core::slice::from_raw_parts(table.cast(), total)
++                            } else {
++                                let table = $crate::__hopper_native::raw_input::deserialize_accounts_0449(
++                                    input,
++                                    instruction_data,
++                                );
++                                core::slice::from_raw_parts(
++                                    table.as_ptr() as *const $crate::AccountView<'_>,
++                                    table.len(),
++                                )
++                            }
+                         }
+                     } else {
+                         views = [UNINIT; WIDEST];
+@@ -1297,7 +1308,7 @@ macro_rules! hopper_exact_entrypoint {
+                     // which the assertion above keeps at or over that
+                     // floor. The discriminator was read from
+                     // `instruction_data`, so it is not empty.
+-                    unsafe { $helper(program_id, accounts, instruction_data) }
++                    unsafe { $helper(arm_program_id, accounts, instruction_data) }
+                 } )*
+                 _ => $crate::__hopper_entry_unknown!(),
+             }

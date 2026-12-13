@@ -1,0 +1,36 @@
+--- a/crates/hopper-runtime/src/lib.rs
++++ b/crates/hopper-runtime/src/lib.rs
+@@ -1236,6 +1236,7 @@
+                         return $crate::__hopper_entry_unknown!();
+                     }
+                     let mut views;
++                    let pair;
+                     let accounts: &[$crate::AccountView<'_>] = if
+                         $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED && WIDEST > 1
+                     {
+@@ -1260,10 +1261,21 @@
+                                 input,
+                                 instruction_data,
+                             );
+-                            core::slice::from_raw_parts(
+-                                table.as_ptr() as *const $crate::AccountView<'_>,
+-                                table.len(),
+-                            )
++                            if BOUND == 2 && $floor == 2 {
++                                // A duplicate refers to an earlier slot, so the loader
++                                // serializes slot zero immediately after the count.
++                                // The second table entry also resolves a duplicate of zero.
++                                let first = $crate::__hopper_native::AccountView::new_unchecked(
++                                    input.add(8).cast(),
++                                );
++                                pair = [first, table[1].clone()];
++                                core::slice::from_raw_parts(pair.as_ptr().cast(), 2)
++                            } else {
++                                core::slice::from_raw_parts(
++                                    table.as_ptr() as *const $crate::AccountView<'_>,
++                                    table.len(),
++                                )
++                            }
+                         }
+                     } else {
+                         views = [UNINIT; WIDEST];

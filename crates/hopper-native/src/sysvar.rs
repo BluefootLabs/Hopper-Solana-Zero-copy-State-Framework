@@ -1222,6 +1222,7 @@ mod kani_rent_proofs {
     /// and its saturating ops equal the checked ops (never saturate) in that
     /// range.
     #[kani::proof]
+    #[kani::solver(kissat)]
     fn sysvar_minimum_balance_integer_part_never_overflows() {
         let data_len: usize = kani::any();
         let lpby: u64 = kani::any();

@@ -1,0 +1,33 @@
+{
+  "participant": "",
+  "order": 1,
+  "framework": "Hopper",
+  "revision": "",
+  "sourceCommit": "13e8e9b8d614f3b62e3a65a8c372c819e6529aeb",
+  "sdk": "2.163.0-beta.0",
+  "machine": "",
+  "toolchain": "",
+  "snapshotHash": "",
+  "experience": {"solana": "", "anchor": "", "pinocchio": "", "hopper": ""},
+  "warmCache": null,
+  "aggregateConsent": false,
+  "elapsedSeconds": {
+    "build": null, "deploy": null, "mint": null, "diagnosis": null, "upgrade": null, "end": null
+  },
+  "activeSeconds": {
+    "build": null, "deploy": null, "mint": null, "diagnosis": null, "upgrade": null, "end": null
+  },
+  "buildWaitSeconds": null,
+  "downloadWaitSeconds": null,
+  "deploymentSignature": "",
+  "verifiedElfHash": "",
+  "receipt": "",
+  "checks": {
+    "initialize": false, "mint": false, "transferAuthority": false,
+    "repeatInitError0": false, "wrongAdminError2001": false,
+    "rollback": false, "diagnosis": false, "upgrade": false,
+    "existingAccounts": false, "originalClient": false
+  },
+  "stoppedAt": "",
+  "friction": []
+}

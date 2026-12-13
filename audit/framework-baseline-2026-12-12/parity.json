@@ -1,0 +1,391 @@
+{
+  "controlSha256": "0e68e8119b53a43cba548ef45a6aa94c50cc468495622d5d97d413a70d7c1fba",
+  "controlBytes": 1488,
+  "observerSha256": "de2f5ee92d9203d201ffdd17dbac346dafd561263238af000cb2b007b1f7147d",
+  "runs": {
+    "solo": {
+      "sha256": "dd82e5895fe92eaded2e2739ce49c216d4371aa34addd0f868c3547d353d5182",
+      "bytes": 1488,
+      "cases": [
+        {
+          "case": "increment",
+          "status": "Ok(())",
+          "controlCu": 73,
+          "candidateCu": 76
+        },
+        {
+          "case": "trailing",
+          "status": "Ok(())",
+          "controlCu": 73,
+          "candidateCu": 76
+        },
+        {
+          "case": "overflow",
+          "status": "Err(ArithmeticOverflow)",
+          "controlCu": 76,
+          "candidateCu": 74
+        },
+        {
+          "case": "missing_signer",
+          "status": "Err(MissingRequiredSignature)",
+          "controlCu": 73,
+          "candidateCu": 70
+        },
+        {
+          "case": "wrong_authority",
+          "status": "Err(InvalidAccountData)",
+          "controlCu": 60,
+          "candidateCu": 57
+        },
+        {
+          "case": "readonly",
+          "status": "Err(Immutable)",
+          "controlCu": 25,
+          "candidateCu": 20
+        },
+        {
+          "case": "wrong_owner",
+          "status": "Err(IncorrectProgramId)",
+          "controlCu": 26,
+          "candidateCu": 21
+        },
+        {
+          "case": "bad_discriminator",
+          "status": "Err(InvalidAccountData)",
+          "controlCu": 40,
+          "candidateCu": 36
+        },
+        {
+          "case": "bad_version",
+          "status": "Err(InvalidAccountData)",
+          "controlCu": 40,
+          "candidateCu": 36
+        },
+        {
+          "case": "bad_fingerprint",
+          "status": "Err(InvalidAccountData)",
+          "controlCu": 43,
+          "candidateCu": 39
+        },
+        {
+          "case": "short_state",
+          "status": "Err(AccountDataTooSmall)",
+          "controlCu": 39,
+          "candidateCu": 33
+        },
+        {
+          "case": "missing_account",
+          "status": "Err(NotEnoughAccountKeys)",
+          "controlCu": 11,
+          "candidateCu": 12
+        },
+        {
+          "case": "extra_account",
+          "status": "Err(Custom(45057))",
+          "controlCu": 9,
+          "candidateCu": 10
+        },
+        {
+          "case": "empty_instruction",
+          "status": "Err(InvalidInstructionData)",
+          "controlCu": 11,
+          "candidateCu": 4
+        },
+        {
+          "case": "unknown_selector",
+          "status": "Err(InvalidInstructionData)",
+          "controlCu": 13,
+          "candidateCu": 6
+        }
+      ]
+    },
+    "seeds": {
+      "sha256": "43e0848e37b6bf00222fa99cedffbc363184a1b4e50b43315f902a2c639f6fb6",
+      "bytes": 1480,
+      "cases": [
+        {
+          "case": "increment",
+          "status": "Ok(())",
+          "controlCu": 73,
+          "candidateCu": 73
+        },
+        {
+          "case": "trailing",
+          "status": "Ok(())",
+          "controlCu": 73,
+          "candidateCu": 73
+        },
+        {
+          "case": "overflow",
+          "status": "Err(ArithmeticOverflow)",
+          "controlCu": 76,
+          "candidateCu": 76
+        },
+        {
+          "case": "missing_signer",
+          "status": "Err(MissingRequiredSignature)",
+          "controlCu": 73,
+          "candidateCu": 73
+        },
+        {
+          "case": "wrong_authority",
+          "status": "Err(InvalidAccountData)",
+          "controlCu": 60,
+          "candidateCu": 60
+        },
+        {
+          "case": "readonly",
+          "status": "Err(Immutable)",
+          "controlCu": 25,
+          "candidateCu": 24
+        },
+        {
+          "case": "wrong_owner",
+          "status": "Err(IncorrectProgramId)",
+          "controlCu": 26,
+          "candidateCu": 26
+        },
+        {
+          "case": "bad_discriminator",
+          "status": "Err(InvalidAccountData)",
+          "controlCu": 40,
+          "candidateCu": 40
+        },
+        {
+          "case": "bad_version",
+          "status": "Err(InvalidAccountData)",
+          "controlCu": 40,
+          "candidateCu": 40
+        },
+        {
+          "case": "bad_fingerprint",
+          "status": "Err(InvalidAccountData)",
+          "controlCu": 43,
+          "candidateCu": 43
+        },
+        {
+          "case": "short_state",
+          "status": "Err(AccountDataTooSmall)",
+          "controlCu": 39,
+          "candidateCu": 39
+        },
+        {
+          "case": "missing_account",
+          "status": "Err(NotEnoughAccountKeys)",
+          "controlCu": 11,
+          "candidateCu": 11
+        },
+        {
+          "case": "extra_account",
+          "status": "Err(Custom(45057))",
+          "controlCu": 9,
+          "candidateCu": 9
+        },
+        {
+          "case": "empty_instruction",
+          "status": "Err(InvalidInstructionData)",
+          "controlCu": 11,
+          "candidateCu": 11
+        },
+        {
+          "case": "unknown_selector",
+          "status": "Err(InvalidInstructionData)",
+          "controlCu": 13,
+          "candidateCu": 13
+        }
+      ]
+    },
+    "combined": {
+      "sha256": "8a9b02f69bc98b48c7d0e5ccc1718bbf816dadbd2b8ba9cd91752d017e92ac44",
+      "bytes": 1472,
+      "cases": [
+        {
+          "case": "increment",
+          "status": "Ok(())",
+          "controlCu": 73,
+          "candidateCu": 76
+        },
+        {
+          "case": "trailing",
+          "status": "Ok(())",
+          "controlCu": 73,
+          "candidateCu": 76
+        },
+        {
+          "case": "overflow",
+          "status": "Err(ArithmeticOverflow)",
+          "controlCu": 76,
+          "candidateCu": 74
+        },
+        {
+          "case": "missing_signer",
+          "status": "Err(MissingRequiredSignature)",
+          "controlCu": 73,
+          "candidateCu": 70
+        },
+        {
+          "case": "wrong_authority",
+          "status": "Err(InvalidAccountData)",
+          "controlCu": 60,
+          "candidateCu": 57
+        },
+        {
+          "case": "readonly",
+          "status": "Err(Immutable)",
+          "controlCu": 25,
+          "candidateCu": 19
+        },
+        {
+          "case": "wrong_owner",
+          "status": "Err(IncorrectProgramId)",
+          "controlCu": 26,
+          "candidateCu": 21
+        },
+        {
+          "case": "bad_discriminator",
+          "status": "Err(InvalidAccountData)",
+          "controlCu": 40,
+          "candidateCu": 36
+        },
+        {
+          "case": "bad_version",
+          "status": "Err(InvalidAccountData)",
+          "controlCu": 40,
+          "candidateCu": 36
+        },
+        {
+          "case": "bad_fingerprint",
+          "status": "Err(InvalidAccountData)",
+          "controlCu": 43,
+          "candidateCu": 39
+        },
+        {
+          "case": "short_state",
+          "status": "Err(AccountDataTooSmall)",
+          "controlCu": 39,
+          "candidateCu": 33
+        },
+        {
+          "case": "missing_account",
+          "status": "Err(NotEnoughAccountKeys)",
+          "controlCu": 11,
+          "candidateCu": 12
+        },
+        {
+          "case": "extra_account",
+          "status": "Err(Custom(45057))",
+          "controlCu": 9,
+          "candidateCu": 10
+        },
+        {
+          "case": "empty_instruction",
+          "status": "Err(InvalidInstructionData)",
+          "controlCu": 11,
+          "candidateCu": 4
+        },
+        {
+          "case": "unknown_selector",
+          "status": "Err(InvalidInstructionData)",
+          "controlCu": 13,
+          "candidateCu": 6
+        }
+      ]
+    },
+    "narrow": {
+      "sha256": "43e0848e37b6bf00222fa99cedffbc363184a1b4e50b43315f902a2c639f6fb6",
+      "bytes": 1480,
+      "cases": [
+        {
+          "case": "increment",
+          "status": "Ok(())",
+          "controlCu": 73,
+          "candidateCu": 73
+        },
+        {
+          "case": "trailing",
+          "status": "Ok(())",
+          "controlCu": 73,
+          "candidateCu": 73
+        },
+        {
+          "case": "overflow",
+          "status": "Err(ArithmeticOverflow)",
+          "controlCu": 76,
+          "candidateCu": 76
+        },
+        {
+          "case": "missing_signer",
+          "status": "Err(MissingRequiredSignature)",
+          "controlCu": 73,
+          "candidateCu": 73
+        },
+        {
+          "case": "wrong_authority",
+          "status": "Err(InvalidAccountData)",
+          "controlCu": 60,
+          "candidateCu": 60
+        },
+        {
+          "case": "readonly",
+          "status": "Err(Immutable)",
+          "controlCu": 25,
+          "candidateCu": 24
+        },
+        {
+          "case": "wrong_owner",
+          "status": "Err(IncorrectProgramId)",
+          "controlCu": 26,
+          "candidateCu": 26
+        },
+        {
+          "case": "bad_discriminator",
+          "status": "Err(InvalidAccountData)",
+          "controlCu": 40,
+          "candidateCu": 40
+        },
+        {
+          "case": "bad_version",
+          "status": "Err(InvalidAccountData)",
+          "controlCu": 40,
+          "candidateCu": 40
+        },
+        {
+          "case": "bad_fingerprint",
+          "status": "Err(InvalidAccountData)",
+          "controlCu": 43,
+          "candidateCu": 43
+        },
+        {
+          "case": "short_state",
+          "status": "Err(AccountDataTooSmall)",
+          "controlCu": 39,
+          "candidateCu": 39
+        },
+        {
+          "case": "missing_account",
+          "status": "Err(NotEnoughAccountKeys)",
+          "controlCu": 11,
+          "candidateCu": 11
+        },
+        {
+          "case": "extra_account",
+          "status": "Err(Custom(45057))",
+          "controlCu": 9,
+          "candidateCu": 9
+        },
+        {
+          "case": "empty_instruction",
+          "status": "Err(InvalidInstructionData)",
+          "controlCu": 11,
+          "candidateCu": 11
+        },
+        {
+          "case": "unknown_selector",
+          "status": "Err(InvalidInstructionData)",
+          "controlCu": 13,
+          "candidateCu": 13
+        }
+      ]
+    }
+  }
+}

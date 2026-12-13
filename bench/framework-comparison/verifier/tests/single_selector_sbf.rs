@@ -45,9 +45,24 @@ fn the_single_selector_accepts_trailing_data_and_preserves_refusal_order() {
                 );
             }
         }
-        assert!(run(&[0], vec![]).is_err());
+        // The entrypoint returns Solana's original ABI code for a short list.
+        #[allow(deprecated)]
+        let missing_keys = InstructionError::NotEnoughAccountKeys;
+        assert_eq!(run(&[0], vec![]), Err(missing_keys));
+        // A duplicate still counts toward the instruction's account bound.
+        let unsigned = AccountMeta::new_readonly(key, false);
+        for invalid in [&[][..], &[1][..]] {
+            assert_eq!(
+                run(invalid, vec![unsigned.clone(), unsigned.clone()]),
+                Err(InstructionError::InvalidInstructionData)
+            );
+        }
         assert_eq!(
-            run(&[0], vec![AccountMeta::new_readonly(key, false)]),
+            run(&[0], vec![unsigned.clone(), unsigned.clone()]),
+            Err(InstructionError::Custom(0xB001))
+        );
+        assert_eq!(
+            run(&[0], vec![unsigned]),
             Err(InstructionError::MissingRequiredSignature)
         );
     }

@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "dependencies": {
+    "@coral-xyz/anchor": "0.28.0",
+    "@marinade.finance/marinade-ts-sdk": "6.1.0"
+  }
+}

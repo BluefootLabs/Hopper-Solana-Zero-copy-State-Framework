@@ -1,0 +1,138 @@
+{
+  "cluster": "local",
+  "validatorVersion": "solana-test-validator 4.4.2 (src:1def29ed; feat:9fd5a0b5, client:Agave)",
+  "anchorVersion": "0.32.1",
+  "program": "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc",
+  "pool": "7vWRTPPBq3aNaJZsrfterTz1BSjht4YSHBXJwnbuV6SC",
+  "config": "2LecshUwdy9xi7meFgHtFJQNSKk4KdTrcpvaB56dP2NQ",
+  "historicalHash": "b8717a43b6266ecf1f788c4606795d43751340a67aeaa9e7acc2bc9458af6f74",
+  "configSha256": "9920684220b08ee8f2a3a8d9bb5060f4d83900d8c1c8b79e1f5fd9d4dff4f63e",
+  "caller": "E9jt6Nbptpe4DnYDJUY6Rs7KbVjDPGGJSo38KxkTU6AG",
+  "frozen": {
+    "sha256": "d328ae93ca0baeb3f308feb9bfe8d25206bbd5df4b83b7f701b1312cbe5ba221",
+    "bytes": 3984,
+    "slot": 0
+  },
+  "freeze": {
+    "authority": "none",
+    "accountType": "program"
+  },
+  "before": {
+    "sha256": "c422b22f3eefe86dd55878a4f505b9c68c26e241dc96af1573ca032b24b8ee3f",
+    "bytes": 10485715,
+    "slot": 0
+  },
+  "after": {
+    "sha256": "28896b4f5feb4879456fb18f9cad52f2e5525e924b475aa93d30909ce98c2803",
+    "bytes": 3552,
+    "slot": 14
+  },
+  "upgrade": "4CfTgddMxtsHzubR8xUozjsJevAKZm5hWC53qYNZr9t2tgKb2vFiNdjYJ5eahGyd9R3kUd26PGjXQcMLkPWvHRS8",
+  "transactions": [
+    {
+      "label": "original set",
+      "signature": "5DxKf6XfGA67BpKdx4Ji1VCDgGaoHCwVPs4nGAsd4Yxdauy6VqhynTx1YEiQPqinD99o7eD5XhVZpYv4rmJyc1gR",
+      "slot": 6,
+      "cu": 5433,
+      "wire": "35f38941088c9e067b00",
+      "error": null,
+      "poolSha256": "125ca231f10af8bde20a46b68900455757b63fd3d4aae9d6d8ea460e21a08aa2"
+    },
+    {
+      "label": "original over limit",
+      "signature": "3gsqa6r1kS4TkwxeBGEorMTf1kLu1mB3T5tFowoErLmApiTcdrMJDaLz1DEK1QZ546DAVzNWe1psHHoiwUKxuzo7",
+      "slot": 7,
+      "cu": 4841,
+      "wire": "35f38941088c9e06ffff",
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 6028
+          }
+        ]
+      },
+      "poolSha256": "125ca231f10af8bde20a46b68900455757b63fd3d4aae9d6d8ea460e21a08aa2"
+    },
+    {
+      "label": "original wrong authority",
+      "signature": "2RHe4PU8TW2u5oXoUfE5Eohm23Kc9mwj19m2e9Aixq5UiKnbKLhvxtdrch3SH2tQaCYUqvQixikdaWAwXxGSm7Ru",
+      "slot": 8,
+      "cu": 5604,
+      "wire": "35f38941088c9e067b00",
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 2012
+          }
+        ]
+      },
+      "poolSha256": "125ca231f10af8bde20a46b68900455757b63fd3d4aae9d6d8ea460e21a08aa2"
+    },
+    {
+      "label": "original restore",
+      "signature": "5EdVWjVkvPwxdVLMvXcAYtFAtHq33nr8vP2Ekufq4hsgVM4quWTg4nLJGotoYASWBXDp5jGm4wPiaB1PMoxuZxmv",
+      "slot": 9,
+      "cu": 5433,
+      "wire": "35f38941088c9e061027",
+      "error": null,
+      "poolSha256": "b8717a43b6266ecf1f788c4606795d43751340a67aeaa9e7acc2bc9458af6f74"
+    },
+    {
+      "label": "Hopper set",
+      "signature": "5E2EBsSfybQ1wGaJiMpoRi9LrSeXaS9ihyjKdTLuiSc1fMEKyPsbuomnXgUoRByXnKPuHtPMz4KLTeyE3Mzay1f3",
+      "slot": 16,
+      "cu": 1440,
+      "wire": "35f38941088c9e067b00",
+      "error": null,
+      "poolSha256": "125ca231f10af8bde20a46b68900455757b63fd3d4aae9d6d8ea460e21a08aa2"
+    },
+    {
+      "label": "Hopper over limit",
+      "signature": "krcrNMhvaG2VsiEQeLTbz4T6iRNTxFgZHtbCZffyFPJKDFLjGGAqQFS5H7UQHHtSK4md8hrg9CEsAwbgyj4V5Pe",
+      "slot": 17,
+      "cu": 1428,
+      "wire": "35f38941088c9e06ffff",
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 6028
+          }
+        ]
+      },
+      "poolSha256": "125ca231f10af8bde20a46b68900455757b63fd3d4aae9d6d8ea460e21a08aa2"
+    },
+    {
+      "label": "Hopper wrong authority",
+      "signature": "wL5ZCAbMwFmfkuGiPJcjJBXn5HEjjK7AGnkikhVX8EgpFZQa5NbZVd3DgQUmjA4RbsuXaNFwp6bFSbx1Q7piAT5",
+      "slot": 18,
+      "cu": 1413,
+      "wire": "35f38941088c9e067b00",
+      "error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 2012
+          }
+        ]
+      },
+      "poolSha256": "125ca231f10af8bde20a46b68900455757b63fd3d4aae9d6d8ea460e21a08aa2"
+    }
+  ],
+  "received": [
+    {
+      "feeRate": 123,
+      "whirlpoolsConfig": "2LecshUwdy9xi7meFgHtFJQNSKk4KdTrcpvaB56dP2NQ"
+    },
+    {
+      "feeRate": 10000,
+      "whirlpoolsConfig": "2LecshUwdy9xi7meFgHtFJQNSKk4KdTrcpvaB56dP2NQ"
+    },
+    {
+      "feeRate": 123,
+      "whirlpoolsConfig": "2LecshUwdy9xi7meFgHtFJQNSKk4KdTrcpvaB56dP2NQ"
+    }
+  ]
+}

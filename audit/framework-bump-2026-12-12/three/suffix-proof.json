@@ -1,0 +1,16 @@
+{
+  "harness": "b836a85c8f1df0e2ab169ced711a2683bf2bcfaa798a702a7f6d7aed0fb248ef",
+  "kani": "0.67.0",
+  "command": "cargo kani --harness suffix_has_the_same_bytes --output-format terse",
+  "symbolicBytes": 33,
+  "unwind": 35,
+  "success": true,
+  "logSha256": "448769caad074f2762e548d64bf4598c5a736db418150d35a1c13f14c2be5930",
+  "miri": {
+    "toolchain": "nightly-2026-08-01",
+    "flags": "-Zmiri-tree-borrows",
+    "command": "cargo miri test --locked --lib",
+    "passed": 1,
+    "logSha256": "0e63ef464dad96cf4a2c35362a6e02c9c8c946f532a9ff20a27ebca6ba25e8a2"
+  }
+}

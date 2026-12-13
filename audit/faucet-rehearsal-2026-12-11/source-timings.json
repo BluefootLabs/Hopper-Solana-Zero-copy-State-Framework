@@ -1,0 +1,168 @@
+{
+  "hostCPU": "Intel Core i9-13900K",
+  "hostOS": "Windows NT 10.0.26300.0",
+  "validatorHost": "Ubuntu WSL",
+  "clock": "Windows Python perf_counter_ns",
+  "cargoBuildSbf": "4.4.0",
+  "platformTools": "v1.57",
+  "architecture": "sBPF v3",
+  "cargoBuildJobs": 1,
+  "cargoNetOffline": true,
+  "fixtureEdition": "prepared working source, program crate rebuilt each run, dependencies warm",
+  "order": [
+    {
+      "attempt": 1,
+      "framework": "hopper",
+      "programBuildMs": 1335,
+      "throughConfirmedDeployMs": 28144,
+      "deployCommandMs": 2076,
+      "signature": "5FUK6efom1D98XwX7hDCKPJ1CYUd28DcBiAPj1dXU31xJHwRAJa9ErL9wkAjK9qzQ6aE6bDHcNW6KScScGjqxnWC",
+      "earlierBuildOnlyControlMs": 1387
+    },
+    {
+      "attempt": 2,
+      "framework": "anchor",
+      "programBuildMs": 2179,
+      "throughConfirmedDeployMs": 20424,
+      "deployCommandMs": 3058,
+      "signature": "64UQfvqnVT3nTLpj5G2UWU6vnP7VnkFrLD6StcFZSEnXSQyXttkSpU42TKNTB24LGK68fvSNCg5Pt1Y4JrCEgauR",
+      "earlierBuildOnlyControlMs": 2506
+    },
+    {
+      "attempt": 3,
+      "framework": "pinocchio",
+      "programBuildMs": 1186,
+      "throughConfirmedDeployMs": 18781,
+      "deployCommandMs": 2050,
+      "signature": "3GfiAH9rozFs9JyBGV4Nyo3PJ3nYxQoV74v1twQqtQyAMqFwQLANptiHkdhTygyXf5mVotAjYaB4EVFWmifwUCJ6",
+      "earlierBuildOnlyControlMs": 981
+    },
+    {
+      "attempt": 4,
+      "framework": "anchor",
+      "programBuildMs": 2309,
+      "throughConfirmedDeployMs": 20573,
+      "deployCommandMs": 3057,
+      "signature": "4iByFBEGnaNWtunNpv8WwrbKHjBPB8VAK54Y5U9AuK3uh2vNDuTFVmnyKuRBJKcv8e4Cseiar1NgknLAJ2btVxWn",
+      "earlierBuildOnlyControlMs": 2321
+    },
+    {
+      "attempt": 5,
+      "framework": "pinocchio",
+      "programBuildMs": 945,
+      "throughConfirmedDeployMs": 20786,
+      "deployCommandMs": 2063,
+      "signature": "2hRNfEHsvxYSbFvE2Up8YwVRVgrzkVizJzyXGaZ1jtX4gR62yaSiKYtCnYhc7ziB89pbt7Nhap28KZuvMuRoxeni",
+      "earlierBuildOnlyControlMs": 904
+    },
+    {
+      "attempt": 6,
+      "framework": "hopper",
+      "programBuildMs": 1644,
+      "throughConfirmedDeployMs": 23381,
+      "deployCommandMs": 2056,
+      "signature": "3k1DuuPQNSyby5cb4SSC9A4xgRpTQTG2tgteHejNUuQyi81vYBDCBkjXB8oMAQ4CkZ5U8dBbWh7dmyAsU4QRrkvn",
+      "earlierBuildOnlyControlMs": 1711
+    },
+    {
+      "attempt": 7,
+      "framework": "pinocchio",
+      "programBuildMs": 1246,
+      "throughConfirmedDeployMs": 19315,
+      "deployCommandMs": 2046,
+      "signature": "5wKunB8khMAkcye9j9tayQ1HmKkK1Na6K2zTrBBQpaqPr5qa6i3u9Wm6WEKTNevpDUbM3ruSi3XJVotXwsmpY7Fx",
+      "earlierBuildOnlyControlMs": 1126
+    },
+    {
+      "attempt": 8,
+      "framework": "hopper",
+      "programBuildMs": 3004,
+      "throughConfirmedDeployMs": 19954,
+      "deployCommandMs": 2051,
+      "signature": "4wQRiwSohS8jekiwYLBd7gp7KLh5fbvbZNNqRhk9LLcVC2irHaVYz3ovcFjc2GTEWSjRQvEW64ULkbbif7UYKwB9",
+      "earlierBuildOnlyControlMs": 1531
+    },
+    {
+      "attempt": 9,
+      "framework": "anchor",
+      "programBuildMs": 4790,
+      "throughConfirmedDeployMs": 25843,
+      "deployCommandMs": 3058,
+      "signature": "YPtDSdRbEZvhHAnnjks8EWet38TeLdqMFrbVoYiapgkdiukNp76ia3TFaDxfXed9pVic9iSHVCpfUa1r3NopH7N",
+      "earlierBuildOnlyControlMs": 2553
+    }
+  ],
+  "summaries": {
+    "hopper": {
+      "programBuildMs": {
+        "median": 1644,
+        "min": 1335,
+        "max": 3004
+      },
+      "throughConfirmedDeployMs": {
+        "median": 23381,
+        "min": 19954,
+        "max": 28144
+      },
+      "deployCommandMs": {
+        "median": 2056,
+        "min": 2051,
+        "max": 2076
+      },
+      "earlierBuildOnlyControlMs": {
+        "median": 1531,
+        "min": 1387,
+        "max": 1711
+      }
+    },
+    "anchor": {
+      "programBuildMs": {
+        "median": 2309,
+        "min": 2179,
+        "max": 4790
+      },
+      "throughConfirmedDeployMs": {
+        "median": 20573,
+        "min": 20424,
+        "max": 25843
+      },
+      "deployCommandMs": {
+        "median": 3058,
+        "min": 3057,
+        "max": 3058
+      },
+      "earlierBuildOnlyControlMs": {
+        "median": 2506,
+        "min": 2321,
+        "max": 2553
+      }
+    },
+    "pinocchio": {
+      "programBuildMs": {
+        "median": 1186,
+        "min": 945,
+        "max": 1246
+      },
+      "throughConfirmedDeployMs": {
+        "median": 19315,
+        "min": 18781,
+        "max": 20786
+      },
+      "deployCommandMs": {
+        "median": 2050,
+        "min": 2046,
+        "max": 2063
+      },
+      "earlierBuildOnlyControlMs": {
+        "median": 981,
+        "min": 904,
+        "max": 1126
+      }
+    }
+  },
+  "imageHashes": {
+    "hopper": "c30ee26fa23a9a5aa15ceaad03e464ed7c673bb75ce7150ff6dc9e29bc424f60",
+    "anchor": "ae3a780e03d134c4671fcf3487d8e3f81ddf38b8060b40815d972eba5e0e8fc2",
+    "pinocchio": "fd352f5709fee03628a5440ad6e997a153062473901184dc312c03be191362bf"
+  }
+}

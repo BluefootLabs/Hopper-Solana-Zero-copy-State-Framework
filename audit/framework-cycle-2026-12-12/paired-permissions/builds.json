@@ -1,0 +1,38 @@
+[
+  {
+    "case": "hello",
+    "framework": "hopper",
+    "ok": true,
+    "features": [],
+    "lockSha256": "cfa03a7027c402cb6575c3343b60e22af92c0f0c2c5059600648a9d187162140",
+    "bytes": 776,
+    "sha256": "47f8521edccb12c652bc2622cd5df6a55ae3b3997e70bea1594cd1c451bfb0b8"
+  },
+  {
+    "case": "counter",
+    "framework": "hopper",
+    "ok": true,
+    "features": [],
+    "lockSha256": "cfa03a7027c402cb6575c3343b60e22af92c0f0c2c5059600648a9d187162140",
+    "bytes": 3976,
+    "sha256": "cc96a19d71a5b9850f43baec8a99ba466f1fd97f49b49c561406b7e2c1ba923f"
+  },
+  {
+    "case": "vault",
+    "framework": "hopper",
+    "ok": true,
+    "features": [],
+    "lockSha256": "cfa03a7027c402cb6575c3343b60e22af92c0f0c2c5059600648a9d187162140",
+    "bytes": 7072,
+    "sha256": "44929b92db3cf3ae92bbe081c6b0e393675a1cd905eeab21c8edb52b3b8a5108"
+  },
+  {
+    "case": "treasury",
+    "framework": "hopper",
+    "ok": true,
+    "features": [],
+    "lockSha256": "cfa03a7027c402cb6575c3343b60e22af92c0f0c2c5059600648a9d187162140",
+    "bytes": 21016,
+    "sha256": "7d0487829e7f45bce5d361f4b34c19450af66a6ad1fd60bbd9be4f2d8dd574a9"
+  }
+]

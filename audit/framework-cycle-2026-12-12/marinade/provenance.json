@@ -1,0 +1,35 @@
+{
+  "sourceFiles": [
+    "https://github.com/marinade-finance/liquid-staking-program/blob/5948b2f5f479671070f327d36917ea780c89012f/programs/marinade-finance/src/instructions/admin/emergency_pause.rs",
+    "https://github.com/marinade-finance/liquid-staking-program/blob/5948b2f5f479671070f327d36917ea780c89012f/programs/marinade-finance/src/events/admin.rs",
+    "https://github.com/marinade-finance/liquid-staking-program/blob/5948b2f5f479671070f327d36917ea780c89012f/programs/marinade-finance/src/state/mod.rs",
+    "https://github.com/marinade-finance/liquid-staking-program/blob/5948b2f5f479671070f327d36917ea780c89012f/programs/marinade-finance/src/lib.rs"
+  ],
+  "sdkVersion": "6.1.0",
+  "sdkTarball": "https://registry.npmjs.org/@marinade.finance/marinade-ts-sdk/-/marinade-ts-sdk-6.1.0.tgz",
+  "sdkIntegrity": "sha512-A87KNY8oLjEav1P7BPgFppNup0RkVN5ciPGQsDhurM04UdLfN9DrBN26IRHVpaQBneAbdA9c+mdfEsap6E3MZw==",
+  "sdkProgramIdlModule": "dist/src/programs/idl/types/marinade_finance.js",
+  "sdkIdlJsonSha256": "e06352d320c7151dcd46b23fbd7825ea38113c5290fe207fd3c643c06f7c3b85",
+  "compactIdlSha256": "e1710980337320180b6c0bfd03c953d5f0149ddc190f640dc84647f47a0dadf6",
+  "snapshot": "Public finalized getAccountInfo at slot 480542395",
+  "programDownload": "solana program dump --url https://api.mainnet-beta.solana.com MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD original.so",
+  "originalProgramSha256": "296fd550ce78a556ba05dbaff8f8fd6c04fa538bc99f9a0a836e5e430645a3ac",
+  "hopperSource": "d1427ee7455790174ae8b06ed40d995e9fe59614",
+  "build": {
+    "cargoBuildSbf": "4.4.0",
+    "platformTools": "v1.57",
+    "arch": "v3",
+    "lto": "fat",
+    "codegenUnits": 1,
+    "hopperLockSha256": "8beeb416481f0417b9e289fb77a2251755da50586c81e69c800711c4257127de",
+    "callerLockSha256": "79a11d931ad35c297dc9d24f1ffaf868f8fb29bf77957c98342b01eb5e5c37be"
+  },
+  "localGenesis": "Copied the public state data and lamports at its original address. Replaced pauseAuthority with the local payer and set paused to false using the published account encoder. Preserved all trailing allocation bytes.",
+  "matched": {
+    "operationsPerSide": 5,
+    "successfulEventsPerSide": 2,
+    "signedRefusalsPerSide": 3,
+    "completeStateBytesCheckedPerOperation": 2616,
+    "callbacks": 4
+  }
+}

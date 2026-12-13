@@ -1,0 +1,173 @@
+{
+  "cluster": "loopback",
+  "validatorVersion": "solana-test-validator 4.4.2 (src:1def29ed; feat:9fd5a0b5, client:Agave)",
+  "sdk": "6.1.0",
+  "anchor": "0.28.0",
+  "program": "MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD",
+  "state": "8szGkuLTAux9XMgZ2vtY39jVSowEcpBfFfD8hXSEqdGC",
+  "originalSlot": 480542395,
+  "snapshotSha256": "a54353e08fc7eb9e1985c44f2fda6d1738839e0b115301798fe98a984ab4f254",
+  "originalLamports": 23280517,
+  "stateBytes": 2616,
+  "localPauseAuthority": "DazvwVQPNNGzop7dG42Sy41dg67sMCnnqcsprqwaHZHC",
+  "initialStateSha256": "3256e5634a389ac40f6097e18261b382f6874c5a4ebfbc8fb7a852de259b6901",
+  "caller": "8SZvEcm3RJFKYmxenJBkjEUkS7CeanaWfBjwC6JMVygK",
+  "freeze": {
+    "authority": "none",
+    "accountType": "program"
+  },
+  "immutableCaller": {
+    "sha256": "d64541f0fa3f0e91169d7eeb65b28f65ff15d98c8520a8507a537c9a9620b440",
+    "bytes": 3952,
+    "slot": 0
+  },
+  "before": {
+    "sha256": "296fd550ce78a556ba05dbaff8f8fd6c04fa538bc99f9a0a836e5e430645a3ac",
+    "bytes": 2009338,
+    "slot": 0
+  },
+  "after": {
+    "sha256": "7be8b8211cd88b10bd422e4117c70838def800a91af4e3105fe288489a5eb448",
+    "bytes": 3872,
+    "slot": 13
+  },
+  "upgrade": "5i3QVgDyJ77VCuf6Ms4Mu9Lajxcbjds4B1JYXWCkFggogh6KMsomptrGHgGJMJ51xsDkMY67EmDi3rka4pL61KYB",
+  "transactions": [
+    {
+      "label": "original pause",
+      "method": "pause",
+      "signature": "39dqyG18DUwdqvDDhwjUpvJtyAKEigaRfHwQn2PPyGiViHxoKpqDiPLhb9swRrw5TrZN6CYDFBw13ogK3mvd7CUK",
+      "slot": 5,
+      "cu": 10501,
+      "wire": "d316ddfb4a79c12f",
+      "eventWire": "9ff1c0e81dd0331575119b3175807586e3f4a7e5cd0f890e96a753b10fccc7681e9473a0083270f1",
+      "error": null,
+      "stateSha256": "f205ce0078ee36635fed3caa2f3abca9e3bf0787bb259df829d5f1cdc99bc75c"
+    },
+    {
+      "label": "original repeated pause",
+      "method": "pause",
+      "signature": "5dTvk23Ba376dgGuDF63xS1rgib6xKTPrgXWfW3jbGgQTqRBg5hQK5QHH4DPsTy6fihbZ6uTXC7AzDjx83c48imi",
+      "slot": 6,
+      "cu": 8871,
+      "wire": "d316ddfb4a79c12f",
+      "eventWire": null,
+      "error": 6075,
+      "stateSha256": "f205ce0078ee36635fed3caa2f3abca9e3bf0787bb259df829d5f1cdc99bc75c"
+    },
+    {
+      "label": "original other authority",
+      "method": "resume",
+      "signature": "2H4g3PA4R1AS7Dkgv2YbWgYr1fSzowkFcaXLUuGHBeAQjMa6KKfHeZwiys6iedhCtS3cmhAZwrEbVneNBPqJKq9M",
+      "slot": 7,
+      "cu": 9196,
+      "wire": "01a633aa7f208dce",
+      "eventWire": null,
+      "error": 6078,
+      "stateSha256": "f205ce0078ee36635fed3caa2f3abca9e3bf0787bb259df829d5f1cdc99bc75c"
+    },
+    {
+      "label": "original resume",
+      "method": "resume",
+      "signature": "qyLCuif2fWDAjddGkv7XPBMgMj7XbvfDNutCkJ5Vadvh1yQm15od1N1ZDP9MpyXbioFabHRq9dFNQ6JD53bMAAu",
+      "slot": 8,
+      "cu": 10499,
+      "wire": "01a633aa7f208dce",
+      "eventWire": "6175b77375e008e575119b3175807586e3f4a7e5cd0f890e96a753b10fccc7681e9473a0083270f1",
+      "error": null,
+      "stateSha256": "3256e5634a389ac40f6097e18261b382f6874c5a4ebfbc8fb7a852de259b6901"
+    },
+    {
+      "label": "original repeated resume",
+      "method": "resume",
+      "signature": "3qQTjVjW7ARntRkph8hpGpE4DbKSSUdfvZfeuE978cD9stVG38ZvJ1Ptn9Bmiq4oYRec1cjrv1tA3VNmNLAvrwW4",
+      "slot": 9,
+      "cu": 8768,
+      "wire": "01a633aa7f208dce",
+      "eventWire": null,
+      "error": 6076,
+      "stateSha256": "3256e5634a389ac40f6097e18261b382f6874c5a4ebfbc8fb7a852de259b6901"
+    },
+    {
+      "label": "Hopper pause",
+      "method": "pause",
+      "signature": "4G5ywWiqeEVCECLrX5yYZNecNRb8xMaFbw5MhWZYnmQ62Zp2cJmrgxuUVNvr6xBq6S77DCUymLdJa9VYZF2hwirY",
+      "slot": 15,
+      "cu": 1623,
+      "wire": "d316ddfb4a79c12f",
+      "eventWire": "9ff1c0e81dd0331575119b3175807586e3f4a7e5cd0f890e96a753b10fccc7681e9473a0083270f1",
+      "error": null,
+      "stateSha256": "f205ce0078ee36635fed3caa2f3abca9e3bf0787bb259df829d5f1cdc99bc75c"
+    },
+    {
+      "label": "Hopper repeated pause",
+      "method": "pause",
+      "signature": "4uYFuZbSQ5sY8SDHg7Eca5TDXDMF4kdSneqMrMpaBC53hQpHF3L1LpEK33cFhY3wgnHnmoNzcJv9h9JYKVFpyTbz",
+      "slot": 16,
+      "cu": 1357,
+      "wire": "d316ddfb4a79c12f",
+      "eventWire": null,
+      "error": 6075,
+      "stateSha256": "f205ce0078ee36635fed3caa2f3abca9e3bf0787bb259df829d5f1cdc99bc75c"
+    },
+    {
+      "label": "Hopper other authority",
+      "method": "resume",
+      "signature": "3mebVpEFBWiu2u9owZwhLMZDovLhYAyBFw5hRtDJBdEp3RRtqs8njh56i34czyEXPKNWytph7c4aND5DiBfRqNLB",
+      "slot": 17,
+      "cu": 1336,
+      "wire": "01a633aa7f208dce",
+      "eventWire": null,
+      "error": 6078,
+      "stateSha256": "f205ce0078ee36635fed3caa2f3abca9e3bf0787bb259df829d5f1cdc99bc75c"
+    },
+    {
+      "label": "Hopper resume",
+      "method": "resume",
+      "signature": "5yWVmWR9xQtC9Yd9UMxbFzLXEBbzYh19Y4vNED9E8UbFvGBQ53F1eXCBtBVf8rUiiqV2xqgW85DDdHLUAWVKC4RR",
+      "slot": 18,
+      "cu": 1623,
+      "wire": "01a633aa7f208dce",
+      "eventWire": "6175b77375e008e575119b3175807586e3f4a7e5cd0f890e96a753b10fccc7681e9473a0083270f1",
+      "error": null,
+      "stateSha256": "3256e5634a389ac40f6097e18261b382f6874c5a4ebfbc8fb7a852de259b6901"
+    },
+    {
+      "label": "Hopper repeated resume",
+      "method": "resume",
+      "signature": "2UXSa4BERBjjVz5ELkr9WZCoBYR6qx6VXKadDRk5F6rBEQkMzf717fUQNUyEjrh1XNWSNnp1VM3Y3FVRXvjp4oas",
+      "slot": 19,
+      "cu": 1360,
+      "wire": "01a633aa7f208dce",
+      "eventWire": null,
+      "error": 6076,
+      "stateSha256": "3256e5634a389ac40f6097e18261b382f6874c5a4ebfbc8fb7a852de259b6901"
+    }
+  ],
+  "events": [
+    {
+      "name": "EmergencyPauseEvent",
+      "slot": 5,
+      "signature": "39dqyG18DUwdqvDDhwjUpvJtyAKEigaRfHwQn2PPyGiViHxoKpqDiPLhb9swRrw5TrZN6CYDFBw13ogK3mvd7CUK",
+      "state": "8szGkuLTAux9XMgZ2vtY39jVSowEcpBfFfD8hXSEqdGC"
+    },
+    {
+      "name": "ResumeEvent",
+      "slot": 8,
+      "signature": "qyLCuif2fWDAjddGkv7XPBMgMj7XbvfDNutCkJ5Vadvh1yQm15od1N1ZDP9MpyXbioFabHRq9dFNQ6JD53bMAAu",
+      "state": "8szGkuLTAux9XMgZ2vtY39jVSowEcpBfFfD8hXSEqdGC"
+    },
+    {
+      "name": "EmergencyPauseEvent",
+      "slot": 15,
+      "signature": "4G5ywWiqeEVCECLrX5yYZNecNRb8xMaFbw5MhWZYnmQ62Zp2cJmrgxuUVNvr6xBq6S77DCUymLdJa9VYZF2hwirY",
+      "state": "8szGkuLTAux9XMgZ2vtY39jVSowEcpBfFfD8hXSEqdGC"
+    },
+    {
+      "name": "ResumeEvent",
+      "slot": 18,
+      "signature": "5yWVmWR9xQtC9Yd9UMxbFzLXEBbzYh19Y4vNED9E8UbFvGBQ53F1eXCBtBVf8rUiiqV2xqgW85DDdHLUAWVKC4RR",
+      "state": "8szGkuLTAux9XMgZ2vtY39jVSowEcpBfFfD8hXSEqdGC"
+    }
+  ]
+}

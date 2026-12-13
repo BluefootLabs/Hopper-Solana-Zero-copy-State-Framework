@@ -1,0 +1,412 @@
+{
+  "driverSha256": "433d367af40599dd59be758dec8b16c103479805884802bc9284734778220fe8",
+  "deploymentBytes": 15120,
+  "comparison": [
+    {
+      "step": "originalInitialize",
+      "packedCu": 13348,
+      "foldedCu": 13348
+    },
+    {
+      "step": "originalMint",
+      "packedCu": 7710,
+      "foldedCu": 7710
+    },
+    {
+      "step": "hopperMint",
+      "packedCu": 3083,
+      "foldedCu": 3080
+    },
+    {
+      "step": "hopperTransfer",
+      "packedCu": 1887,
+      "foldedCu": 1884
+    }
+  ],
+  "receipts": {
+    "packed": {
+      "cluster": "local",
+      "validator": "solana-test-validator 4.4.2 (src:1def29ed; feat:9fd5a0b5, client:Agave)",
+      "sdk": "2.163.0-beta.0",
+      "program": "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+      "referenceSha256": "4119464c0862cf4c00add5b2a7ec0a6291fb0ca9ff7758001dd055e8247f0ee2",
+      "hopperSha256": "60a78c47414cfe7c2c88e4ef89361ef9c27b71f967f404ceb73361f70575bdd3",
+      "framework": "hopper",
+      "verifiedUpgradeMs": 2047,
+      "upgrade": "3fnDqSjWVtuXmYYzeNQXRc9ntJr8bgndn7D2mp1FsbgJJ6R159UeH4C5ZXfZZbZwdFR2vpyrpTfyzruqn6GfMgks",
+      "upgradeSlot": 37,
+      "config": "5Pq8nGENo8CoiMF5oQFu4wuEwRWU2PkzRL2PF8uHzZzJ",
+      "mint": "8gitSAvjN8FVLxuwagv4FNGigQtykxDdSevyXLDUoiUa",
+      "recipient": "HHDd3hJbkKFDL1sZUMqRAua1S5Pj4gw8J3G1sjMen2yJ",
+      "transactions": [
+        {
+          "step": "originalInitialize",
+          "signature": "2WkpcEmEi4qHN9bsgWCPFb89hvbMYFmbNsDhfqtsxtc78ytouYxhCFbpBrPhR9inhuQQP1482nYaXPLgTuG2XtfV",
+          "slot": 32,
+          "cu": 13348
+        },
+        {
+          "step": "originalMint",
+          "signature": "3FuTd4BX9VZKKK7PEAibHRZgoho9rZAMypejdUPSPXokpvyhea11AFeG85UnHqZXLchaFSTdL5TgPnUdKmNgp8hS",
+          "slot": 33,
+          "cu": 7710,
+          "cpi": [
+            "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+            "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+          ],
+          "liveLogsSha256": "95ba80750a1603ab465eccc480c1f4dbf32c5c8a11cba0bdd07e979f2cd4653e",
+          "wire": "4bc22c4d0a41e8550102000000000000"
+        },
+        {
+          "step": "hopperMint",
+          "signature": "eDM2JghDNG57euimZKDEdWVqd4qHNzA6U7HumuC4Vzq5U7KEjYmvo2xjtcpxNgdU8awTTV62W6S8bgjYahPfpQb",
+          "slot": 39,
+          "cu": 3083,
+          "cpi": [
+            "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+            "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+          ],
+          "liveLogsSha256": "125e53a9bca3ea947e3141cd67ed09f743ec9e08aa09bdd6e801d165a64f4913",
+          "wire": "4bc22c4d0a41e8550102000000000000"
+        },
+        {
+          "step": "hopperTransfer",
+          "signature": "jyzT41E5ZHuJ7YgdcEnPTgeSMbvV73W66geio6Fbsoi6ii7j9b6AZY1b1mG5iRneUFBqFFzLFoprZMx9Z7NwTgA",
+          "slot": 40,
+          "cu": 1887
+        }
+      ],
+      "snapshots": [
+        {
+          "label": "originalInitialize",
+          "accounts": [
+            {
+              "owner": "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+              "lamports": 1621680,
+              "sha256": "4855eb52d33357685aa7e4d3c3a09ce0e6c2ec3503000bb78bbd633c06699691"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 1461600,
+              "sha256": "c092cead3407e4b875b6ee5624a3e219b809b11cf1d3a56496efcaea6e474a65"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 2039280,
+              "sha256": "5354bba2b86aefeda1bd9d550a69a0a533893ebaf559ccd42ba5d3ea2cf2a7f2"
+            }
+          ],
+          "supply": "0",
+          "balance": "0",
+          "mintAuthority": "BUZxz3TQbhPfgrjh7SfTcTJCCpFzrLvYwdBe4RiFweMc"
+        },
+        {
+          "label": "originalMint",
+          "accounts": [
+            {
+              "owner": "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+              "lamports": 1621680,
+              "sha256": "4855eb52d33357685aa7e4d3c3a09ce0e6c2ec3503000bb78bbd633c06699691"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 1461600,
+              "sha256": "6252f440b79541cc184a8f4ab8248482dddc61a1a86d1e117b73abe476520632"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 2039280,
+              "sha256": "4c8ef23095c917ad9630f2802f237dff409b20070dde39e14b65a1ba692a1ca2"
+            }
+          ],
+          "supply": "513",
+          "balance": "513",
+          "mintAuthority": "BUZxz3TQbhPfgrjh7SfTcTJCCpFzrLvYwdBe4RiFweMc"
+        },
+        {
+          "label": "afterUpgrade",
+          "accounts": [
+            {
+              "owner": "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+              "lamports": 1621680,
+              "sha256": "4855eb52d33357685aa7e4d3c3a09ce0e6c2ec3503000bb78bbd633c06699691"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 1461600,
+              "sha256": "6252f440b79541cc184a8f4ab8248482dddc61a1a86d1e117b73abe476520632"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 2039280,
+              "sha256": "4c8ef23095c917ad9630f2802f237dff409b20070dde39e14b65a1ba692a1ca2"
+            }
+          ],
+          "supply": "513",
+          "balance": "513",
+          "mintAuthority": "BUZxz3TQbhPfgrjh7SfTcTJCCpFzrLvYwdBe4RiFweMc"
+        },
+        {
+          "label": "hopperMint",
+          "accounts": [
+            {
+              "owner": "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+              "lamports": 1621680,
+              "sha256": "4855eb52d33357685aa7e4d3c3a09ce0e6c2ec3503000bb78bbd633c06699691"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 1461600,
+              "sha256": "d80ad898e41af9d5c6f95ab0ffc1c7b15b830ae0665b505888d1e883cfa4e02e"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 2039280,
+              "sha256": "fbab3cfff75c156ae1ec76134a79a99b11d8f78d45dac0c44dd4dfab22f8a346"
+            }
+          ],
+          "supply": "1026",
+          "balance": "1026",
+          "mintAuthority": "BUZxz3TQbhPfgrjh7SfTcTJCCpFzrLvYwdBe4RiFweMc"
+        },
+        {
+          "label": "hopperTransfer",
+          "accounts": [
+            {
+              "owner": "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+              "lamports": 1621680,
+              "sha256": "4855eb52d33357685aa7e4d3c3a09ce0e6c2ec3503000bb78bbd633c06699691"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 1461600,
+              "sha256": "19c9b2fa1db46b3fd08781c93853991297f4956dbc24b03af76dc8b1bbcf1c9d"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 2039280,
+              "sha256": "fbab3cfff75c156ae1ec76134a79a99b11d8f78d45dac0c44dd4dfab22f8a346"
+            }
+          ],
+          "supply": "1026",
+          "balance": "1026",
+          "mintAuthority": "9DMcnNbPkkVxktd788bfsy372krZesusvT6B88ko5RPf"
+        }
+      ],
+      "caller": "395dBaK4agz2Ypbh2F3wy2bMpJs4Rs1U7wNNkK3T4qWF",
+      "callerSha256": "d0aa5973b3614b00b150114bbee9a554b364a86c561dab204e23a8af8e9aa618",
+      "callerFreeze": {
+        "authority": "none",
+        "accountType": "program"
+      },
+      "subscriptions": [
+        "accountSubscribe/confirmed",
+        "logsSubscribe/confirmed"
+      ],
+      "notifications": [
+        {
+          "slot": 33,
+          "balance": "513",
+          "sha256": "4c8ef23095c917ad9630f2802f237dff409b20070dde39e14b65a1ba692a1ca2"
+        },
+        {
+          "slot": 39,
+          "balance": "1026",
+          "sha256": "fbab3cfff75c156ae1ec76134a79a99b11d8f78d45dac0c44dd4dfab22f8a346"
+        }
+      ]
+    },
+    "folded": {
+      "cluster": "local",
+      "validator": "solana-test-validator 4.4.2 (src:1def29ed; feat:9fd5a0b5, client:Agave)",
+      "sdk": "2.163.0-beta.0",
+      "program": "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+      "referenceSha256": "4119464c0862cf4c00add5b2a7ec0a6291fb0ca9ff7758001dd055e8247f0ee2",
+      "hopperSha256": "93535648925496e267b27065666d9399517e626842538ee96dc5ee861a8644f2",
+      "framework": "hopper",
+      "verifiedUpgradeMs": 2055,
+      "upgrade": "3nEhC3oKe9QG5DgAjUhbkbZs8KNRPFaXUPn1Vm4Ucyu3bWa5uGDNKpcpwk6p3p6ZY9bUB1nva2qQBg9fqmqiyMz5",
+      "upgradeSlot": 12,
+      "config": "5Pq8nGENo8CoiMF5oQFu4wuEwRWU2PkzRL2PF8uHzZzJ",
+      "mint": "8gitSAvjN8FVLxuwagv4FNGigQtykxDdSevyXLDUoiUa",
+      "recipient": "HHDd3hJbkKFDL1sZUMqRAua1S5Pj4gw8J3G1sjMen2yJ",
+      "transactions": [
+        {
+          "step": "originalInitialize",
+          "signature": "6ykf21dPcy13stvBw6EKZJAL39XmoiUC2HiPRcBSFjiSRLMK5aX49FvtkGGXCEdLtkKZ2wphUMYG3UjPRhqvX3U",
+          "slot": 7,
+          "cu": 13348
+        },
+        {
+          "step": "originalMint",
+          "signature": "58RDcnJCBU5bsxVJZHJ9SAFRdbxV3ogKLaLDcERQtzX4VUCVQg3ffszMKh6sLHVtmFRopWYrBah7Lf42NZNQ4by8",
+          "slot": 8,
+          "cu": 7710,
+          "cpi": [
+            "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+            "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+          ],
+          "liveLogsSha256": "95ba80750a1603ab465eccc480c1f4dbf32c5c8a11cba0bdd07e979f2cd4653e",
+          "wire": "4bc22c4d0a41e8550102000000000000"
+        },
+        {
+          "step": "hopperMint",
+          "signature": "3jVVqg4RuhWRhiPfo4bHEU9PYwzanKhXyBpq7iVbhLsYre9F8VpPgzjuspVZ9tQy7CEUiPYCz8LY9iWcFpxkr8aN",
+          "slot": 33,
+          "cu": 3080,
+          "cpi": [
+            "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+            "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+          ],
+          "liveLogsSha256": "a849d352960b09ac47a5c451b443d4e4deb3cbcc2efb363aeedcd63fed940a15",
+          "wire": "4bc22c4d0a41e8550102000000000000"
+        },
+        {
+          "step": "hopperTransfer",
+          "signature": "3RoQyimEEh5aUHM9FQXN98tAvdxor1Ldufeg1n3BFepJRbunYfvTTJm3fgeWpEmvKNXeTJ38YSku6tTZym3kdpyk",
+          "slot": 34,
+          "cu": 1884
+        }
+      ],
+      "snapshots": [
+        {
+          "label": "originalInitialize",
+          "accounts": [
+            {
+              "owner": "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+              "lamports": 1621680,
+              "sha256": "4855eb52d33357685aa7e4d3c3a09ce0e6c2ec3503000bb78bbd633c06699691"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 1461600,
+              "sha256": "c092cead3407e4b875b6ee5624a3e219b809b11cf1d3a56496efcaea6e474a65"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 2039280,
+              "sha256": "5354bba2b86aefeda1bd9d550a69a0a533893ebaf559ccd42ba5d3ea2cf2a7f2"
+            }
+          ],
+          "supply": "0",
+          "balance": "0",
+          "mintAuthority": "BUZxz3TQbhPfgrjh7SfTcTJCCpFzrLvYwdBe4RiFweMc"
+        },
+        {
+          "label": "originalMint",
+          "accounts": [
+            {
+              "owner": "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+              "lamports": 1621680,
+              "sha256": "4855eb52d33357685aa7e4d3c3a09ce0e6c2ec3503000bb78bbd633c06699691"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 1461600,
+              "sha256": "6252f440b79541cc184a8f4ab8248482dddc61a1a86d1e117b73abe476520632"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 2039280,
+              "sha256": "4c8ef23095c917ad9630f2802f237dff409b20070dde39e14b65a1ba692a1ca2"
+            }
+          ],
+          "supply": "513",
+          "balance": "513",
+          "mintAuthority": "BUZxz3TQbhPfgrjh7SfTcTJCCpFzrLvYwdBe4RiFweMc"
+        },
+        {
+          "label": "afterUpgrade",
+          "accounts": [
+            {
+              "owner": "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+              "lamports": 1621680,
+              "sha256": "4855eb52d33357685aa7e4d3c3a09ce0e6c2ec3503000bb78bbd633c06699691"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 1461600,
+              "sha256": "6252f440b79541cc184a8f4ab8248482dddc61a1a86d1e117b73abe476520632"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 2039280,
+              "sha256": "4c8ef23095c917ad9630f2802f237dff409b20070dde39e14b65a1ba692a1ca2"
+            }
+          ],
+          "supply": "513",
+          "balance": "513",
+          "mintAuthority": "BUZxz3TQbhPfgrjh7SfTcTJCCpFzrLvYwdBe4RiFweMc"
+        },
+        {
+          "label": "hopperMint",
+          "accounts": [
+            {
+              "owner": "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+              "lamports": 1621680,
+              "sha256": "4855eb52d33357685aa7e4d3c3a09ce0e6c2ec3503000bb78bbd633c06699691"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 1461600,
+              "sha256": "d80ad898e41af9d5c6f95ab0ffc1c7b15b830ae0665b505888d1e883cfa4e02e"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 2039280,
+              "sha256": "fbab3cfff75c156ae1ec76134a79a99b11d8f78d45dac0c44dd4dfab22f8a346"
+            }
+          ],
+          "supply": "1026",
+          "balance": "1026",
+          "mintAuthority": "BUZxz3TQbhPfgrjh7SfTcTJCCpFzrLvYwdBe4RiFweMc"
+        },
+        {
+          "label": "hopperTransfer",
+          "accounts": [
+            {
+              "owner": "V4v1mQiAdLz4qwckEb45WqHYceYizoib39cDBHSWfaB",
+              "lamports": 1621680,
+              "sha256": "4855eb52d33357685aa7e4d3c3a09ce0e6c2ec3503000bb78bbd633c06699691"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 1461600,
+              "sha256": "19c9b2fa1db46b3fd08781c93853991297f4956dbc24b03af76dc8b1bbcf1c9d"
+            },
+            {
+              "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "lamports": 2039280,
+              "sha256": "fbab3cfff75c156ae1ec76134a79a99b11d8f78d45dac0c44dd4dfab22f8a346"
+            }
+          ],
+          "supply": "1026",
+          "balance": "1026",
+          "mintAuthority": "9DMcnNbPkkVxktd788bfsy372krZesusvT6B88ko5RPf"
+        }
+      ],
+      "caller": "395dBaK4agz2Ypbh2F3wy2bMpJs4Rs1U7wNNkK3T4qWF",
+      "callerSha256": "d0aa5973b3614b00b150114bbee9a554b364a86c561dab204e23a8af8e9aa618",
+      "callerFreeze": {
+        "authority": "none",
+        "accountType": "program"
+      },
+      "subscriptions": [
+        "accountSubscribe/confirmed",
+        "logsSubscribe/confirmed"
+      ],
+      "notifications": [
+        {
+          "slot": 8,
+          "balance": "513",
+          "sha256": "4c8ef23095c917ad9630f2802f237dff409b20070dde39e14b65a1ba692a1ca2"
+        },
+        {
+          "slot": 33,
+          "balance": "1026",
+          "sha256": "fbab3cfff75c156ae1ec76134a79a99b11d8f78d45dac0c44dd4dfab22f8a346"
+        }
+      ]
+    }
+  }
+}

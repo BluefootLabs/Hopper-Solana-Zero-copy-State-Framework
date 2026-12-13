@@ -1,0 +1,36 @@
+{
+  "peer": "Typhoon v0.3.0",
+  "case": "hello",
+  "commit": "f9bb2524a59717871ec3025afd9ebfc23a73b396",
+  "example": "examples/hello-world",
+  "sourceSha256": "edd0fb7995ff5ed151d2df64cb185a3ca903cac4800d753bded50a0f2d1cd2b3",
+  "lockSha256": "af831921e67d71a95ae5112f65788e94936beaf85fe557256cab6a3104f7fab7",
+  "elfSha256": "1eba8b97f25ea061c06bba20f70577a3f1f4786b955004d4e399db6fdcbf523c",
+  "verifierSha256": "f14397b0d884d0083dae95c366dacf47f1d11e5a9f57e2c48f6dcbe19af4412f",
+  "toolchain": "cargo-build-sbf 4.4.0, platform-tools v1.57, sBPF v3",
+  "profile": {
+    "lto": "fat",
+    "optLevel": 3,
+    "codegenUnits": 1,
+    "overflowChecks": false
+  },
+  "args": [
+    "--program-id",
+    "Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS",
+    "--case",
+    "hello",
+    "--hello-data",
+    "00",
+    "--expect-log",
+    "Hello World"
+  ],
+  "bytes": 3064,
+  "instructions": [
+    {
+      "name": "hello",
+      "compute_units": 138,
+      "ok": true
+    }
+  ],
+  "layouts": {}
+}

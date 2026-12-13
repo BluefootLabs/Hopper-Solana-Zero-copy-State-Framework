@@ -1,0 +1,9 @@
+{
+  "harness": "441f707975ec9db412efa92a0847a2a313e597dfea4e28d708952c01c2db8245",
+  "kani": "0.67.0",
+  "command": "cargo kani --harness suffix_has_the_same_bytes --output-format terse",
+  "symbolicBytes": 33,
+  "unwind": 35,
+  "success": true,
+  "logSha256": "52a3cf35adc6892c83986056e2190829054a17d60b3715ead6e51e0b685ed4fa"
+}

@@ -1,0 +1,101 @@
+{
+  "versus": "../view",
+  "release": {
+    "hello": {
+      "bytes": 0,
+      "hello": 0
+    },
+    "counter": {
+      "bytes": 0,
+      "initialize": -1,
+      "increment": -4
+    },
+    "vault": {
+      "bytes": 176,
+      "initialize": 0,
+      "deposit": 1,
+      "withdraw": 4,
+      "close": 5
+    },
+    "treasury": {
+      "bytes": 1080,
+      "init_treasury": 0,
+      "set_guardian": 0,
+      "set_paused": 0,
+      "deposit": 0,
+      "add_member": 32,
+      "update_member": 1,
+      "create_proposal": 53,
+      "approve_proposal": 54,
+      "execute_proposal": 9,
+      "remove_member": 1
+    }
+  },
+  "variants": {
+    "hello Hopper (substrate)": {
+      "bytes": 0,
+      "hello": 0
+    },
+    "hello Hopper (macro)": {
+      "bytes": 0,
+      "hello": 0
+    },
+    "hello Hopper (substrate, sBPFv3)": {
+      "bytes": 0,
+      "hello": 0
+    },
+    "hello Hopper (macro, sBPFv3)": {
+      "bytes": 0,
+      "hello": 0
+    },
+    "hello Pinocchio (pina reference, rebuilt here)": {
+      "bytes": 0,
+      "hello": 0
+    },
+    "counter Hopper (substrate)": {
+      "bytes": 0,
+      "initialize": 0,
+      "increment": 0
+    },
+    "counter Hopper (macro)": {
+      "bytes": 0,
+      "initialize": -1,
+      "increment": -4
+    },
+    "counter Hopper (substrate, sBPFv3)": {
+      "bytes": 0,
+      "initialize": 0,
+      "increment": 0
+    },
+    "counter Hopper (macro, sBPFv3)": {
+      "bytes": 0,
+      "initialize": -1,
+      "increment": -4
+    },
+    "counter Hopper (macro, sBPFv3, account walk)": {
+      "bytes": -48,
+      "initialize": -1,
+      "increment": -4
+    },
+    "counter Hopper (macro, stored seeds, sBPFv3)": {
+      "bytes": 48,
+      "initialize": -1,
+      "increment": 1
+    },
+    "counter Hopper (macro, stored seeds, any bump, sBPFv3)": {
+      "bytes": 48,
+      "initialize": -1,
+      "increment": 1
+    },
+    "counter Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3)": {
+      "bytes": 48,
+      "initialize": -1,
+      "increment": 1
+    },
+    "counter Pinocchio (pina reference, rebuilt here)": {
+      "bytes": 0,
+      "initialize": 0,
+      "increment": 0
+    }
+  }
+}

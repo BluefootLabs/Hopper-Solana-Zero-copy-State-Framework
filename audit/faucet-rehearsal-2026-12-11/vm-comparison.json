@@ -1,0 +1,75 @@
+{
+  "test": "bench/framework-comparison/verifier/tests/drift_flow_sbf.rs",
+  "testSourceSha256": "8845e46e9c0b11adf31437dfca6aecbed5e136ef0a8a83751f8acc75e2bbd3fc",
+  "sdkInputs": "audit/port-verification-2026-12-11/drift-sdk.json",
+  "sdkInputSha256": "0f972e33f0844549fa3417cfed8b63f5a8ea49d888ca5816d8046ec885f7b091",
+  "refusals": {
+    "repeatInitialize": 0,
+    "differentAdmin": 2001
+  },
+  "pairs": [
+    {
+      "framework": "hopper",
+      "referenceSha256": "4119464c0862cf4c00add5b2a7ec0a6291fb0ca9ff7758001dd055e8247f0ee2",
+      "candidateSha256": "c30ee26fa23a9a5aa15ceaad03e464ed7c673bb75ce7150ff6dc9e29bc424f60",
+      "originalCU": {
+        "initialize": 16348,
+        "repeatInitialize": 9463,
+        "differentAdmin": 10143,
+        "mintToUser": 6368,
+        "transferMintAuthority": 10353
+      },
+      "candidateCU": {
+        "initialize": 4190,
+        "repeatInitialize": 2615,
+        "differentAdmin": 1312,
+        "mintToUser": 1741,
+        "transferMintAuthority": 2509
+      },
+      "matchedAllSnapshots": true,
+      "refusalsPreservedAllSuppliedAccounts": true
+    },
+    {
+      "framework": "anchor",
+      "referenceSha256": "4119464c0862cf4c00add5b2a7ec0a6291fb0ca9ff7758001dd055e8247f0ee2",
+      "candidateSha256": "067d1f736ea218031e6c3ed11639d481c4f93542dcf412c7f54675f5543a0d78",
+      "originalCU": {
+        "initialize": 16348,
+        "repeatInitialize": 9463,
+        "differentAdmin": 10143,
+        "mintToUser": 6368,
+        "transferMintAuthority": 10353
+      },
+      "candidateCU": {
+        "initialize": 13523,
+        "repeatInitialize": 8086,
+        "differentAdmin": 8436,
+        "mintToUser": 4320,
+        "transferMintAuthority": 8427
+      },
+      "matchedAllSnapshots": true,
+      "refusalsPreservedAllSuppliedAccounts": true
+    },
+    {
+      "framework": "pinocchio",
+      "referenceSha256": "4119464c0862cf4c00add5b2a7ec0a6291fb0ca9ff7758001dd055e8247f0ee2",
+      "candidateSha256": "fd352f5709fee03628a5440ad6e997a153062473901184dc312c03be191362bf",
+      "originalCU": {
+        "initialize": 16348,
+        "repeatInitialize": 9463,
+        "differentAdmin": 10143,
+        "mintToUser": 6368,
+        "transferMintAuthority": 10353
+      },
+      "candidateCU": {
+        "initialize": 8661,
+        "repeatInitialize": 5920,
+        "differentAdmin": 4770,
+        "mintToUser": 1393,
+        "transferMintAuthority": 5927
+      },
+      "matchedAllSnapshots": true,
+      "refusalsPreservedAllSuppliedAccounts": true
+    }
+  ]
+}

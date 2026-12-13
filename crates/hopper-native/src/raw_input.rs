@@ -218,6 +218,8 @@ unsafe fn take_record<'info>(
 ) -> *mut u8 {
     // SAFETY: `cursor` is a record boundary, so its first byte is in bounds.
     let marker = unsafe { *cursor };
+    #[cfg(kani)]
+    let marker = kani_proofs::three_account_frames::materialized_marker(slot, marker);
     if marker == NON_DUP_MARKER {
         // SAFETY: a 0xFF marker opens a canonical record, and slot `slot`
         // is inside the scratch array.
@@ -262,6 +264,8 @@ unsafe fn materialize<'info, const MAX: usize>(
     } else {
         MATERIALIZE_CLAMP
     };
+    #[cfg(kani)]
+    let stop = kani_proofs::three_account_frames::materialized_count(cursor, stop);
     let slots = accounts.as_mut_ptr() as *mut AccountView<'info>;
     let mut slot = 'canonical: {
         macro_rules! unrolled_slot {
@@ -273,12 +277,29 @@ unsafe fn materialize<'info, const MAX: usize>(
                 }
                 // SAFETY: `$slot < stop <= num_accounts` puts `cursor` on
                 // this slot's record boundary.
+                #[cfg(not(kani))]
                 if !$marker_is_known && unsafe { *cursor } != NON_DUP_MARKER {
+                    break 'canonical $slot;
+                }
+                #[cfg(kani)]
+                if !$marker_is_known && {
+                    // SAFETY: the same read as above. `cursor` is on this
+                    // slot's record boundary.
+                    let byte = unsafe { *cursor };
+                    #[cfg(kani)]
+                    let byte = kani_proofs::three_account_frames::materialized_marker($slot, byte);
+                    byte != NON_DUP_MARKER
+                } {
                     break 'canonical $slot;
                 }
                 // SAFETY: a 0xFF marker opens a canonical record, and
                 // `$slot < limit <= MAX` indexes the scratch array.
                 cursor = unsafe { take_canonical(cursor, slots.add($slot)) };
+                #[cfg(kani)]
+                {
+                    cursor =
+                        kani_proofs::three_account_frames::materialized_cursor($slot + 1, cursor);
+                }
             };
         }
         unrolled_slot!(0, FIRST_RECORD_IS_CANONICAL);
@@ -294,6 +315,10 @@ unsafe fn materialize<'info, const MAX: usize>(
         // SAFETY: as in the unrolled slots: `slot < stop` puts `cursor` on
         // a record boundary, `slot < limit <= MAX`, earlier slots are set.
         cursor = unsafe { take_record(cursor, slot, slots) };
+        #[cfg(kani)]
+        {
+            cursor = kani_proofs::three_account_frames::materialized_cursor(slot + 1, cursor);
+        }
         slot += 1;
     }
     (slot, cursor)
@@ -876,6 +901,17 @@ pub unsafe fn deserialize_accounts_0449_into<'info, const MAX: usize>(
 /// `input` must point to a valid Solana BPF input buffer.
 #[inline(always)]
 pub unsafe fn scan_instruction_frame(input: *mut u8) -> RawInstructionFrame {
+    // SAFETY: the input contract covers both the walk and its program-id trailer.
+    unsafe { materialize_scanned_frame(scan_frame_parts(input)) }
+}
+
+/// Account span, instruction range and complete program-ID trailer in the loader input.
+type ScannedParts = (*mut u8, usize, &'static [u8], *const [u8; 32]);
+
+/// # Safety
+/// The input must satisfy the loader-buffer contract of `scan_instruction_frame`.
+#[inline(always)]
+unsafe fn scan_frame_parts(input: *mut u8) -> ScannedParts {
     let mut scan = input;
 
     // SAFETY: `scan` starts at the head of the Solana BPF input buffer, whose
@@ -934,16 +970,24 @@ pub unsafe fn scan_instruction_frame(input: *mut u8) -> RawInstructionFrame {
     // follow the last record in that buffer.
     scan = unsafe { scan.add(data_len) };
 
-    let program_id_ptr = scan as *const [u8; 32];
-    // SAFETY: `scan` walks the loader's input buffer record by record, using
-    // the loader's own stride, for the `num_accounts` records the loader
-    // serialized; the instruction data, its length word, and the program id
-    // follow the last record in that buffer.
-    let program_id = Address::new_from_array(unsafe { *program_id_ptr });
+    (
+        accounts_start,
+        num_accounts.min(254),
+        instruction_data,
+        scan.cast(),
+    )
+}
 
+/// # Safety
+/// The final pointer must reference all 32 initialized bytes of a program ID.
+#[inline(always)]
+unsafe fn materialize_scanned_frame(parts: ScannedParts) -> RawInstructionFrame {
+    let (accounts_start, account_count, instruction_data, program_id_ptr) = parts;
+    // SAFETY: the final pointer refers to the loader's complete 32-byte ID.
+    let program_id = Address::new_from_array(unsafe { *program_id_ptr });
     RawInstructionFrame {
         accounts_start,
-        account_count: num_accounts.min(254),
+        account_count,
         instruction_data,
         program_id,
     }
@@ -1106,6 +1150,12 @@ pub fn parse_instruction_frame_checked(buf: &[u8]) -> Result<FrameInfo, FrameErr
     // an iterator over values would lose the information the loop exists for.
     #[allow(clippy::needless_range_loop)]
     for slot in 0..account_count {
+        // A focused Kani harness can prove this cursor against a known
+        // physical boundary before indexing the next symbolic record.
+        #[cfg(kani)]
+        {
+            pos = kani_proofs::three_account_frames::checked_position(buf, slot, pos);
+        }
         let slot_start = pos;
         slot_offsets[slot] = slot_start;
 
@@ -1162,6 +1212,10 @@ pub fn parse_instruction_frame_checked(buf: &[u8]) -> Result<FrameInfo, FrameErr
         }
     }
 
+    #[cfg(kani)]
+    {
+        pos = kani_proofs::three_account_frames::checked_position(buf, account_count, pos);
+    }
     // Instruction data: u64 LE length prefix + bytes.
     let ix_data_len = read_u64_le(buf, &mut pos)? as usize;
     let ix_start = pos;
@@ -1852,6 +1906,9 @@ mod fused_walk_tests {
     }
 }
 
+#[cfg(any(kani, test))]
+mod proof_fixture;
+
 // =====================================================================
 // Kani proof harnesses for the fused entrypoint walk.
 // =====================================================================
@@ -1900,6 +1957,7 @@ mod fused_walk_tests {
 //     for the exact semantics and the residual gap.
 #[cfg(kani)]
 mod kani_proofs {
+    use super::proof_fixture::{write_frame, write_two_slot_frame, MAX_DL, MAX_IX, PID_SENTINEL};
     use super::*;
 
     // ── Model constants ─────────────────────────────────────────────
@@ -1917,14 +1975,6 @@ mod kani_proofs {
     /// input region can exceed `u32::MAX`.
     const MAX_REGION_OFFSET: usize = u32::MAX as usize;
 
-    /// Bound on the symbolic per-account `data_len` in the differential
-    /// harnesses. 8 covers every alignment residue 0..=7 plus one exact
-    /// stride boundary; family (a) covers the full 10 MiB range.
-    const MAX_DL: usize = 8;
-
-    /// Bound on the symbolic instruction-data length.
-    const MAX_IX: usize = 8;
-
     /// Worst-case bytes one canonical record consumes when
     /// `data_len <= MAX_DL` (a duplicate slot consumes 8 < this).
     const RECORD_MAX: usize = next_record_offset(0, MAX_DL);
@@ -1934,18 +1984,6 @@ mod kani_proofs {
     const fn frame_len(n: usize) -> usize {
         8 + n * RECORD_MAX + 8 + MAX_IX + 32
     }
-
-    /// Recognizable instruction-data filler.
-    const IX_SENTINEL: [u8; MAX_IX] = [0xA5; MAX_IX];
-    /// Recognizable program-id trailer.
-    const PID_SENTINEL: [u8; 32] = [0xC4; 32];
-    /// One 8-byte word of [`PID_SENTINEL`]. The program id is written and
-    /// compared a word at a time (see `write_frame` /
-    /// `check_fused_walk_against_oracle`) so the harness never contains a
-    /// 32-byte `memcpy`/`memcmp` loop, such a loop would force the whole
-    /// harness unwind past 32 and blow up the SAT formula. Every real loop
-    /// then fits in `unwind(10)`, matching the trap/stride harnesses.
-    const PID_WORD: [u8; 8] = [0xC4; 8];
 
     /// 8-aligned fixed-size backing buffer, mirroring the loader
     /// guarantee that the input region starts at the 8-aligned
@@ -1975,58 +2013,6 @@ mod kani_proofs {
         let n: usize = kani::any();
         kani::assume(n <= MAX_IX);
         n
-    }
-
-    // ── Kani-friendly frame builder ─────────────────────────────────
-
-    /// Serialize a loader input frame into `buf` (which must be zeroed):
-    /// concrete account count `N`, symbolic marker bytes, bounded
-    /// symbolic `data_len` fields, concrete-zero record bodies, and
-    /// sentinel instruction-data / program-id bytes. Returns the
-    /// exclusive end offset of the encoded frame (one past the program
-    /// id), which the `trap_frame_layout_is_exact_*` harnesses use to
-    /// prove the trap-family buffers are sized exactly.
-    ///
-    /// Record placement reuses `next_record_offset`, but this is not
-    /// circular: the accept-side harnesses *assert* (never assume) that
-    /// the independent bounds-checked oracle accepts the frame and lands
-    /// on the same offsets, so a stride bug becomes an assertion failure
-    /// rather than a vacuously-pruned path.
-    fn write_frame<const N: usize>(
-        buf: &mut [u8],
-        markers: &[u8; N],
-        data_lens: &[usize; N],
-        ix_len: usize,
-    ) -> usize {
-        buf[0..8].copy_from_slice(&(N as u64).to_le_bytes());
-        let mut pos = 8usize;
-        let mut i = 0;
-        while i < N {
-            buf[pos] = markers[i];
-            if markers[i] == u8::MAX {
-                // Canonical record: `data_len` lives at header offset 80.
-                // Body bytes (data, realloc reserve, padding, rent epoch)
-                // stay concrete zero to keep CBMC tractable.
-                buf[pos + 80..pos + 88].copy_from_slice(&(data_lens[i] as u64).to_le_bytes());
-                pos = next_record_offset(pos, data_lens[i]);
-            } else {
-                // Duplicate slot: marker byte + 7 zero padding bytes.
-                pos += 8;
-            }
-            i += 1;
-        }
-        buf[pos..pos + 8].copy_from_slice(&(ix_len as u64).to_le_bytes());
-        pos += 8;
-        buf[pos..pos + ix_len].copy_from_slice(&IX_SENTINEL[..ix_len]);
-        pos += ix_len;
-        // Program id written as 4x 8-byte words (never one 32-byte copy):
-        // keeps the harness free of any 32-iteration memcpy loop.
-        let mut w = 0;
-        while w < 4 {
-            buf[pos + w * 8..pos + w * 8 + 8].copy_from_slice(&PID_WORD);
-            w += 1;
-        }
-        pos + 32
     }
 
     /// Resolve a slot to its canonical record slot by chasing duplicate
@@ -2103,6 +2089,14 @@ mod kani_proofs {
         let mut backing = AlignedBuf::<LEN>([0u8; LEN]);
         write_frame::<N>(&mut backing.0, &markers, &data_lens, ix_len);
 
+        assert_frame_agreement::<N, MAX, LEN>(&mut backing, markers, ix_len);
+    }
+
+    fn assert_frame_agreement<const N: usize, const MAX: usize, const LEN: usize>(
+        backing: &mut AlignedBuf<LEN>,
+        markers: [u8; N],
+        ix_len: usize,
+    ) {
         // Asserted, not assumed: see `write_frame` docs.
         let oracle = parse_instruction_frame_checked(&backing.0)
             .expect("oracle must accept a well-formed loader frame");
@@ -2146,6 +2140,16 @@ mod kani_proofs {
             oracle.instruction_data_range.start
         );
         assert_eq!(oracle.program_id_offset, oracle.instruction_data_range.end);
+        if N == 2 {
+            // deserialize_accounts borrows the ID from the input. Identical
+            // references to this byte array establish equality of all 32 bytes.
+            let expected: &[u8; 32] = backing.0
+                [oracle.program_id_offset..oracle.program_id_offset + 32]
+                .try_into()
+                .unwrap();
+            assert!(core::ptr::eq(pid.as_array(), expected));
+            return;
+        }
         // Word-wise program-id equality: four u64 comparisons rather than a
         // 32-byte slice `==` (which lowers to a `memcmp` loop that would
         // force the harness unwind past 32). Reads are scalar; no loop
@@ -2191,119 +2195,166 @@ mod kani_proofs {
         check_fused_walk_against_oracle::<0, 4, { frame_len(0) }>();
     }
 
-    #[kani::proof]
-    #[kani::unwind(10)]
-    fn differential_one_canonical_account() {
-        check_fused_walk_against_oracle::<1, 4, { frame_len(1) }>();
+    // Separate bounded cases let the model checker constant-fold each frame.
+    mod differential_one_canonical_account {
+        use super::super::proof_fixture::{one_frame, ONE_FRAME_LEN};
+        use super::*;
+
+        fn check<const DATA: usize, const IX: usize>() {
+            let mut backing = AlignedBuf(const { one_frame(DATA, IX) });
+            assert_frame_agreement::<1, 4, ONE_FRAME_LEN>(&mut backing, [u8::MAX], IX);
+        }
+
+        // A larger bound requires adding the corresponding proof cases.
+        const _: () = assert!(MAX_DL == 8 && MAX_IX == 8);
+
+        macro_rules! case {
+            ($name:ident, $ix:literal) => {
+                #[kani::proof]
+                #[kani::unwind(10)]
+                #[kani::solver(kissat)]
+                fn $name() {
+                    check::<DATA, $ix>();
+                }
+            };
+        }
+
+        macro_rules! lengths {
+            ($name:ident, $length:literal) => {
+                mod $name {
+                    use super::*;
+                    const DATA: usize = $length;
+                    case!(ix_0, 0);
+                    case!(ix_1, 1);
+                    case!(ix_2, 2);
+                    case!(ix_3, 3);
+                    case!(ix_4, 4);
+                    case!(ix_5, 5);
+                    case!(ix_6, 6);
+                    case!(ix_7, 7);
+                    case!(ix_8, 8);
+                }
+            };
+        }
+        lengths!(data_0, 0);
+        lengths!(data_1, 1);
+        lengths!(data_2, 2);
+        lengths!(data_3, 3);
+        lengths!(data_4, 4);
+        lengths!(data_5, 5);
+        lengths!(data_6, 6);
+        lengths!(data_7, 7);
+        lengths!(data_8, 8);
     }
 
-    #[kani::proof]
-    #[kani::unwind(10)]
-    fn differential_two_accounts_symbolic_markers() {
-        check_fused_walk_against_oracle::<2, 4, { frame_len(2) }>();
-    }
+    mod differential_two_accounts_symbolic_markers;
 
-    #[kani::proof]
-    #[kani::unwind(10)]
-    fn differential_three_accounts_symbolic_markers() {
-        check_fused_walk_against_oracle::<3, 4, { frame_len(3) }>();
-    }
+    mod differential_three_accounts_symbolic_markers;
 
-    /// Accounts beyond `MAX` take the skip-only tail: the cursor must
-    /// still advance record-exactly so the instruction tail is found.
-    #[kani::proof]
-    #[kani::unwind(10)]
-    fn differential_skip_only_tail_beyond_max() {
-        check_fused_walk_against_oracle::<3, 1, { frame_len(3) }>();
-    }
+    mod differential_skip_only_tail_beyond_max;
+    pub(super) mod three_account_frames;
 
     /// `deserialize_accounts_fast` shares the stride but never scans the
     /// tail; its materialized slots must still match the oracle's.
-    #[kani::proof]
-    #[kani::unwind(10)]
-    fn differential_fast_walk_two_accounts() {
+    mod differential_fast_walk_two_accounts {
+        use super::super::proof_fixture::bounded_frame;
+        use super::*;
+
         const N: usize = 2;
         const LEN: usize = frame_len(N);
-        let markers = [u8::MAX, any_valid_marker(1)];
-        let data_lens = [any_bounded_data_len(), any_bounded_data_len()];
+        const _: () = assert!(MAX_DL == 8);
 
-        let mut backing = AlignedBuf::<LEN>([0u8; LEN]);
-        write_frame::<N>(&mut backing.0, &markers, &data_lens, 0);
+        fn check<const FIRST: usize, const SECOND: usize, const MARKER: u8>() {
+            let markers = [u8::MAX, MARKER];
+            let mut backing =
+                AlignedBuf::<LEN>(const { bounded_frame([u8::MAX, MARKER], [FIRST, SECOND], 0) });
+            let oracle = parse_instruction_frame_checked(&backing.0)
+                .expect("oracle must accept a well-formed loader frame");
 
-        let oracle = parse_instruction_frame_checked(&backing.0)
-            .expect("oracle must accept a well-formed loader frame");
+            let base = backing.0.as_ptr() as usize;
+            // SAFETY: an array of `MaybeUninit` is valid in the uninitialized
+            // state by definition.
+            let mut views: [MaybeUninit<AccountView<'_>>; 4] =
+                unsafe { MaybeUninit::uninit().assume_init() };
+            static EMPTY_IX: [u8; 0] = [];
+            let program_id = Address::new_from_array(PID_SENTINEL);
+            // SAFETY: same oracle-validated 8-aligned loader-layout buffer
+            // contract as `check_fused_walk_against_oracle`; instruction data
+            // and program id are supplied out of band per the fast-path
+            // contract and are opaque pass-throughs to this walk.
+            let (pid, count, ix) = unsafe {
+                deserialize_accounts_fast::<4>(
+                    backing.0.as_mut_ptr(),
+                    &mut views,
+                    &EMPTY_IX,
+                    &program_id,
+                )
+            };
+            assert_eq!(count, N);
+            assert_eq!(ix.len(), 0);
+            // Check every byte in chunks that fit the harness's unwind bound.
+            for (actual, expected) in pid
+                .as_array()
+                .chunks_exact(8)
+                .zip(PID_SENTINEL.chunks_exact(8))
+            {
+                assert_eq!(actual, expected);
+            }
 
-        let base = backing.0.as_ptr() as usize;
-        // SAFETY: an array of `MaybeUninit` is valid in the uninitialized
-        // state by definition.
-        let mut views: [MaybeUninit<AccountView<'_>>; 4] =
-            unsafe { MaybeUninit::uninit().assume_init() };
-        static EMPTY_IX: [u8; 0] = [];
-        let program_id = Address::new_from_array(PID_SENTINEL);
-        // SAFETY: same oracle-validated 8-aligned loader-layout buffer
-        // contract as `check_fused_walk_against_oracle`; instruction data
-        // and program id are supplied out of band per the fast-path
-        // contract and are opaque pass-throughs to this walk.
-        let (pid, count, ix) = unsafe {
-            deserialize_accounts_fast::<4>(
-                backing.0.as_mut_ptr(),
-                &mut views,
-                &EMPTY_IX,
-                &program_id,
-            )
-        };
-        assert_eq!(count, N);
-        assert_eq!(ix.len(), 0);
-        assert_eq!(pid.as_array(), &PID_SENTINEL);
-
-        let mut s = 0;
-        while s < count {
-            let canon = resolve_canonical::<N>(&markers, s);
-            // SAFETY: slots `0..count` were initialized by the fast walk.
-            let got = unsafe { views[s].assume_init_ref() }.raw_ptr() as usize;
-            assert_eq!(got - base, oracle.slot_offsets[canon]);
-            s += 1;
+            let mut s = 0;
+            while s < count {
+                let canon = resolve_canonical::<N>(&markers, s);
+                // SAFETY: slots `0..count` were initialized by the fast walk.
+                let got = unsafe { views[s].assume_init_ref() }.raw_ptr() as usize;
+                assert_eq!(got - base, oracle.slot_offsets[canon]);
+                s += 1;
+            }
         }
+
+        macro_rules! second {
+            ($name:ident, $length:literal, $marker:expr) => {
+                #[kani::proof]
+                #[kani::solver(kissat)]
+                #[kani::unwind(10)]
+                fn $name() {
+                    check::<FIRST, $length, { $marker }>();
+                }
+            };
+        }
+        macro_rules! first {
+            ($name:ident, $length:literal) => {
+                mod $name {
+                    use super::*;
+                    const FIRST: usize = $length;
+                    // A duplicate stores no length or payload.
+                    second!(duplicate, 0, 0);
+                    second!(canonical_0, 0, u8::MAX);
+                    second!(canonical_1, 1, u8::MAX);
+                    second!(canonical_2, 2, u8::MAX);
+                    second!(canonical_3, 3, u8::MAX);
+                    second!(canonical_4, 4, u8::MAX);
+                    second!(canonical_5, 5, u8::MAX);
+                    second!(canonical_6, 6, u8::MAX);
+                    second!(canonical_7, 7, u8::MAX);
+                    second!(canonical_8, 8, u8::MAX);
+                }
+            };
+        }
+        first!(first_0, 0);
+        first!(first_1, 1);
+        first!(first_2, 2);
+        first!(first_3, 3);
+        first!(first_4, 4);
+        first!(first_5, 5);
+        first!(first_6, 6);
+        first!(first_7, 7);
+        first!(first_8, 8);
     }
 
     /// `scan_instruction_frame` (the lazy-path scanner, which still uses
     /// pointer `align_offset` internally) must locate the same account
     /// span and instruction tail as the oracle.
-    #[kani::proof]
-    #[kani::unwind(10)]
-    fn differential_scan_frame_two_accounts() {
-        const N: usize = 2;
-        const LEN: usize = frame_len(N);
-        let markers = [u8::MAX, any_valid_marker(1)];
-        let data_lens = [any_bounded_data_len(), any_bounded_data_len()];
-        let ix_len = any_bounded_ix_len();
-
-        let mut backing = AlignedBuf::<LEN>([0u8; LEN]);
-        write_frame::<N>(&mut backing.0, &markers, &data_lens, ix_len);
-
-        let oracle = parse_instruction_frame_checked(&backing.0)
-            .expect("oracle must accept a well-formed loader frame");
-
-        let base = backing.0.as_ptr() as usize;
-        // SAFETY: same oracle-validated 8-aligned loader-layout buffer
-        // contract as `check_fused_walk_against_oracle`.
-        let frame = unsafe { scan_instruction_frame(backing.0.as_mut_ptr()) };
-
-        assert_eq!(frame.account_count, N);
-        assert_eq!(frame.accounts_start as usize - base, 8);
-        assert_eq!(
-            frame.instruction_data.len(),
-            oracle.instruction_data_range.len()
-        );
-        assert_eq!(
-            frame.instruction_data.as_ptr() as usize - base,
-            oracle.instruction_data_range.start
-        );
-        assert_eq!(
-            frame.program_id.as_array().as_slice(),
-            &backing.0[oracle.program_id_offset..oracle.program_id_offset + 32]
-        );
-    }
+    mod differential_scan_frame_two_accounts;
 
     // ── Family (c): trap-before-OOB on malformed markers ───────────
     //
@@ -2410,7 +2461,7 @@ mod kani_proofs {
         kani::assume(dl >= dl_min && dl <= dl_max);
 
         let mut backing = AlignedBuf::<LEN>([0u8; LEN]);
-        let end = write_frame::<2>(&mut backing.0, &[u8::MAX, bad], &[dl, 0], 0);
+        let end = write_two_slot_frame(&mut backing.0, dl_min, dl, bad);
         (backing, end)
     }
 
@@ -2470,14 +2521,14 @@ mod kani_proofs {
     }
 
     #[kani::proof]
-    #[kani::unwind(10)]
+    #[kani::unwind(4)]
     #[kani::should_panic]
     fn trap_fires_on_malformed_marker_in_materialize_range_dl0() {
         trap_deserialize_two_slot::<4, TRAP_LEN_DL0>(0, 0);
     }
 
     #[kani::proof]
-    #[kani::unwind(10)]
+    #[kani::unwind(4)]
     #[kani::should_panic]
     fn trap_fires_on_malformed_marker_in_materialize_range_dl_nonzero() {
         trap_deserialize_two_slot::<4, TRAP_LEN_DL_NONZERO>(1, MAX_DL);
@@ -2508,13 +2559,13 @@ mod kani_proofs {
     }
 
     #[kani::proof]
-    #[kani::unwind(10)]
+    #[kani::unwind(4)]
     fn skip_only_tail_crosses_malformed_marker_dl0() {
         skip_tail_crosses_two_slot::<TRAP_LEN_DL0>(0, 0);
     }
 
     #[kani::proof]
-    #[kani::unwind(10)]
+    #[kani::unwind(4)]
     fn skip_only_tail_crosses_malformed_marker_dl_nonzero() {
         skip_tail_crosses_two_slot::<TRAP_LEN_DL_NONZERO>(1, MAX_DL);
     }
@@ -2546,14 +2597,14 @@ mod kani_proofs {
     }
 
     #[kani::proof]
-    #[kani::unwind(10)]
+    #[kani::unwind(4)]
     #[kani::should_panic]
     fn trap_fires_in_fast_walk_dl0() {
         trap_fast_walk_two_slot::<TRAP_LEN_DL0>(0, 0);
     }
 
     #[kani::proof]
-    #[kani::unwind(10)]
+    #[kani::unwind(4)]
     #[kani::should_panic]
     fn trap_fires_in_fast_walk_dl_nonzero() {
         trap_fast_walk_two_slot::<TRAP_LEN_DL_NONZERO>(1, MAX_DL);
@@ -2572,14 +2623,14 @@ mod kani_proofs {
     }
 
     #[kani::proof]
-    #[kani::unwind(10)]
+    #[kani::unwind(4)]
     #[kani::should_panic]
     fn trap_fires_in_scan_frame_dl0() {
         trap_scan_frame_two_slot::<TRAP_LEN_DL0>(0, 0);
     }
 
     #[kani::proof]
-    #[kani::unwind(10)]
+    #[kani::unwind(4)]
     #[kani::should_panic]
     fn trap_fires_in_scan_frame_dl_nonzero() {
         trap_scan_frame_two_slot::<TRAP_LEN_DL_NONZERO>(1, MAX_DL);
@@ -2651,25 +2702,7 @@ mod kani_proofs {
     /// against exact-size buffers), this supports; but note, per the
     /// family (c) comment, does not single-handedly machine-check,
     /// "both reject exactly the same inputs" for the marker dimension.
-    #[kani::proof]
-    #[kani::unwind(10)]
-    fn oracle_rejects_exactly_the_malformed_markers() {
-        const LEN: usize = frame_len(2);
-        let m0: u8 = kani::any();
-        let m1: u8 = kani::any();
-        let data_lens = [any_bounded_data_len(), any_bounded_data_len()];
-        let ix_len = any_bounded_ix_len();
-
-        let mut backing = AlignedBuf::<LEN>([0u8; LEN]);
-        write_frame::<2>(&mut backing.0, &[m0, m1], &data_lens, ix_len);
-
-        let result = parse_instruction_frame_checked(&backing.0);
-        let well_formed = m0 == u8::MAX && (m1 == u8::MAX || m1 == 0);
-        assert_eq!(result.is_ok(), well_formed);
-        if let Err(err) = result {
-            assert!(matches!(err, FrameError::MalformedDuplicateMarker { .. }));
-        }
-    }
+    mod oracle_rejects_exactly_the_malformed_markers;
 }
 
 #[cfg(test)]

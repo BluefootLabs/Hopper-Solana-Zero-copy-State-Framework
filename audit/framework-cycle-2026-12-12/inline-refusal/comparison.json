@@ -1,0 +1,259 @@
+{
+  "identicalReleaseRows": 24,
+  "releaseChanges": [
+    {
+      "workload": "hello",
+      "framework": "hopper",
+      "beforeBytes": 776,
+      "afterBytes": 736,
+      "instructions": {
+        "hello": [
+          112,
+          112
+        ]
+      },
+      "layoutsMatch": true
+    },
+    {
+      "workload": "counter",
+      "framework": "hopper",
+      "beforeBytes": 4000,
+      "afterBytes": 4008,
+      "instructions": {
+        "initialize": [
+          1463,
+          1466
+        ],
+        "increment": [
+          335,
+          335
+        ]
+      },
+      "layoutsMatch": true
+    },
+    {
+      "workload": "vault",
+      "framework": "hopper",
+      "beforeBytes": 7200,
+      "afterBytes": 7360,
+      "instructions": {
+        "initialize": [
+          1369,
+          1371
+        ],
+        "deposit": [
+          1245,
+          1247
+        ],
+        "withdraw": [
+          91,
+          96
+        ],
+        "close": [
+          126,
+          133
+        ]
+      },
+      "layoutsMatch": true
+    },
+    {
+      "workload": "treasury",
+      "framework": "hopper",
+      "beforeBytes": 21160,
+      "afterBytes": 22272,
+      "instructions": {
+        "init_treasury": [
+          1401,
+          1399
+        ],
+        "set_guardian": [
+          76,
+          77
+        ],
+        "set_paused": [
+          66,
+          68
+        ],
+        "deposit": [
+          1227,
+          1228
+        ],
+        "add_member": [
+          1470,
+          1504
+        ],
+        "update_member": [
+          132,
+          134
+        ],
+        "create_proposal": [
+          1566,
+          1620
+        ],
+        "approve_proposal": [
+          186,
+          240
+        ],
+        "execute_proposal": [
+          224,
+          234
+        ],
+        "remove_member": [
+          198,
+          208
+        ]
+      },
+      "layoutsMatch": true
+    }
+  ],
+  "additionalChanges": [
+    {
+      "case": "hello",
+      "label": "Hopper (macro)",
+      "changes": {
+        "bytes": [
+          1416,
+          1376
+        ],
+        "elf_sha256": [
+          "1c87f48cfb7fdf50076ab7a7263b9c8bb08f74c1a1f82d1e01f757b5d4bfcca3",
+          "5c97495a596ae78b0b2544ed154bd75c9121eaaab61d50ce78aa7f36516e8b08"
+        ]
+      }
+    },
+    {
+      "case": "hello",
+      "label": "Hopper (macro, sBPFv3)",
+      "changes": {
+        "bytes": [
+          776,
+          736
+        ],
+        "elf_sha256": [
+          "47f8521edccb12c652bc2622cd5df6a55ae3b3997e70bea1594cd1c451bfb0b8",
+          "898aca083d9b070d39c5f4b5857746eab2c5f470326b0d49f066ae50f4bacc9e"
+        ]
+      }
+    },
+    {
+      "case": "counter",
+      "label": "Hopper (macro)",
+      "changes": {
+        "bytes": [
+          5072,
+          5080
+        ],
+        "initialize": [
+          1463,
+          1466
+        ],
+        "elf_sha256": [
+          "f3157d484f7a235c3027d86fe1e94b0586a9e59159ebd2c73676321b37cf73b6",
+          "590487755d3188d51db2397371d7bf7dab75c8da5febb17a01fcc760c5c45f4e"
+        ]
+      }
+    },
+    {
+      "case": "counter",
+      "label": "Hopper (macro, sBPFv3)",
+      "changes": {
+        "bytes": [
+          4000,
+          4008
+        ],
+        "initialize": [
+          1463,
+          1466
+        ],
+        "elf_sha256": [
+          "67fcb1a5474d30de8b88c6aee30a1b4c1ec40ac992c5046ad9376c38cdc618fb",
+          "49b186fb8a5b27c7a0cf79855dc7a189baf1a63b2e84962ba3a6b2aa58aba6f5"
+        ]
+      }
+    },
+    {
+      "case": "counter",
+      "label": "Hopper (macro, sBPFv3, account walk)",
+      "changes": {
+        "bytes": [
+          4736,
+          4720
+        ],
+        "initialize": [
+          1484,
+          1486
+        ],
+        "elf_sha256": [
+          "b90134e61cdc1ff51526b3a8f077c6ce0f4bc65298ef4b6cd64782c1156447f4",
+          "94ddda19135b818bc5cc15bb12a43e6caa7ed76f021c0d6ec26dc9faeda6950d"
+        ]
+      }
+    },
+    {
+      "case": "counter",
+      "label": "Hopper (macro, stored seeds, sBPFv3)",
+      "changes": {
+        "bytes": [
+          4208,
+          4200
+        ],
+        "initialize": [
+          3055,
+          3061
+        ],
+        "increment": [
+          170,
+          171
+        ],
+        "elf_sha256": [
+          "2b1b005c2742444579ddc0408f8173343768fb0fed0bcc4004dc9c4496dc6ca4",
+          "c3a4b6a863549ebfcb64d389d758f02b2e94fd1a9ce53941294a306e4b980da9"
+        ]
+      }
+    },
+    {
+      "case": "counter",
+      "label": "Hopper (macro, stored seeds, any bump, sBPFv3)",
+      "changes": {
+        "bytes": [
+          3800,
+          3824
+        ],
+        "initialize": [
+          1472,
+          1475
+        ],
+        "increment": [
+          170,
+          171
+        ],
+        "elf_sha256": [
+          "6e7f67f9694c674f8514a2211fcaa1b8abf801c45cc5dddb012d460f0a9c6d25",
+          "aecb0ad31ee159bad2dd65198366260beeed0dcee01b7d1f4d2a5bfdf37194ff"
+        ]
+      }
+    },
+    {
+      "case": "counter",
+      "label": "Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3)",
+      "changes": {
+        "bytes": [
+          3624,
+          3584
+        ],
+        "initialize": [
+          1351,
+          1353
+        ],
+        "increment": [
+          170,
+          171
+        ],
+        "elf_sha256": [
+          "525968d6541122f8ed71f4ad1b63ce0399e15149aac5cb3e6baa49f0cc1b6764",
+          "7ac33398bbfe7ac27d6fa52a424e466a2e777214f8bb5f7e653b5592f2bf8b83"
+        ]
+      }
+    }
+  ]
+}

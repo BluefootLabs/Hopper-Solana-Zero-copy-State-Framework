@@ -1,0 +1,9 @@
+{
+  "command": "cargo test --locked --offline --workspace --all-targets -j 3",
+  "suites": 308,
+  "passed": 3550,
+  "failed": 0,
+  "ignored": 141,
+  "trybuildSuccessfulLines": 153,
+  "logSha256": "65726ad8ff523a7735b365bb46aa4a9f188cac4522671f3115879181f7faa0eb"
+}

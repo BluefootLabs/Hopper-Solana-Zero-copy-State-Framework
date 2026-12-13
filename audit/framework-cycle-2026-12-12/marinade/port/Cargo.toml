@@ -1,0 +1,14 @@
+[package]
+name = "marinade-pause-port"
+version = "0.0.0"
+edition = "2021"
+publish = false
+[workspace]
+[lib]
+crate-type = ["cdylib"]
+[dependencies]
+hopper = { package = "hopper-lang", path = "../../../..", default-features = false, features = ["proc-macros"] }
+[profile.release]
+lto = "fat"
+codegen-units = 1
+overflow-checks = true

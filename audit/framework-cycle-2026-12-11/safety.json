@@ -1,0 +1,131 @@
+{
+  "kani": {
+    "version": "0.67.0",
+    "nativeObligationsVerified": 21,
+    "originalNativeObligations": 27,
+    "oneCanonicalAccount": {
+      "report": "one-account-proof.json",
+      "distinctFrames": 81,
+      "verified": 81,
+      "checkedAgainstOriginalEncoder": 81
+    },
+    "outstanding": [
+      "differential_two_accounts_symbolic_markers",
+      "differential_three_accounts_symbolic_markers",
+      "differential_skip_only_tail_beyond_max",
+      "differential_fast_walk_two_accounts",
+      "differential_scan_frame_two_accounts",
+      "oracle_rejects_exactly_the_malformed_markers"
+    ],
+    "twoAccountFastWalkPathTrial": {
+      "strategy": "CBMC --paths lifo, checked three-iteration bound for the oracle account loop",
+      "solver": "Kissat",
+      "addressSpaceBytes": 2500000000,
+      "timeoutSeconds": 100,
+      "outcome": "Individual paths were discharged, but the full harness timed out without a verdict."
+    },
+    "rentHarness": "sysvar_minimum_balance_integer_part_never_overflows",
+    "solver": "kissat",
+    "checks": 35,
+    "failed": 0,
+    "verificationSeconds": 1.073984,
+    "sourceRevision": "d1427ee7455790174ae8b06ed40d995e9fe59614",
+    "command": "cargo kani -p hopper-native --harness sysvar_minimum_balance_integer_part_never_overflows --solver kissat",
+    "dataLengthMaximum": 10485760,
+    "lamportsPerByteYearMaximum": 1099511627776,
+    "commandWithHarnessAttribute": "cargo kani -p hopper-native --harness sysvar_minimum_balance_integer_part_never_overflows",
+    "verificationSecondsWithHarnessAttribute": 1.1212434,
+    "freshVerdicts": {
+      "differential_one_canonical_account": "timed out after 100 seconds",
+      "differential_fast_walk_two_accounts": "timed out after 100 seconds",
+      "differential_scan_frame_two_accounts": "timed out after 100 seconds",
+      "differential_two_accounts_symbolic_markers": "timed out after 100 seconds",
+      "differential_skip_only_tail_beyond_max": "timed out after 100 seconds",
+      "oracle_rejects_exactly_the_malformed_markers": "timed out after 100 seconds",
+      "differential_three_accounts_symbolic_markers": "timed out after 100 seconds"
+    },
+    "oneAccountExperiments": [
+      {
+        "change": "Enumerate the 81 bounded data-length and instruction-length pairs with the original frame writer and parser assertions.",
+        "outcome": "No verdict within 220 seconds."
+      },
+      {
+        "change": "Use a checked two-iteration limit for the oracle's one-account loop while retaining the symbolic input ranges.",
+        "outcome": "Symbolic execution completed in 6.41769 seconds. No solver verdict was recorded."
+      },
+      {
+        "change": "Require the borrowed program ID to alias the oracle's exact trailer offset using that same checked loop limit.",
+        "outcome": "CBMC ran out of memory under a 2.5 GB process limit. No proof retained."
+      }
+    ]
+  },
+  "miri": {
+    "flags": "-Zmiri-tree-borrows",
+    "toolchain": "nightly-2026-08-01",
+    "passed": 70,
+    "failed": 0,
+    "ignored": 0,
+    "scope": "scripts/miri-core.sh"
+  },
+  "fuzz": {
+    "toolchain": "nightly-2026-08-01",
+    "arguments": [
+      "-max_total_time=15",
+      "-timeout=5"
+    ],
+    "targets": {
+      "fuzz_instruction_frame": {
+        "iterations": 16777216,
+        "seconds": 16
+      },
+      "fuzz_decode_header": {
+        "iterations": 28562682,
+        "seconds": 16
+      },
+      "fuzz_decode_segments": {
+        "iterations": 16536117,
+        "seconds": 17
+      },
+      "fuzz_pod_overlay": {
+        "iterations": 28729552,
+        "seconds": 16
+      },
+      "fuzz_account_view_load": {
+        "iterations": 1395168,
+        "seconds": 16
+      }
+    }
+  },
+  "workspace": {
+    "command": "cargo test --locked --offline --workspace --all-targets -j 3",
+    "suites": 304,
+    "passed": 3538,
+    "failed": 0,
+    "ignored": 139,
+    "includesTrybuild": true
+  },
+  "compiledReplays": {
+    "executables": {
+      "HOPPER_HELLO_SBF": "47f8521edccb12c652bc2622cd5df6a55ae3b3997e70bea1594cd1c451bfb0b8",
+      "HOPPER_VAULT_FIXTURE_SBF": "3e9febb9bdc87e8c9652fded0d488641584a1159ebddf1906f82bf12764b40d5",
+      "HOPPER_TREASURY_FIXTURE_SBF": "0ea4343d0c5e78b1e54299e2ff4348398e835e8acc2e13a6fc5a6122994b5950",
+      "HOPPER_VAULT_FIXTURE_CANONICAL_SBF": "c5d35e823e93a9ac61be48fedee4316cd6faa3102ff60d58570381d3247f00e7",
+      "HOPPER_VAULT_BASELINE_SBF": "a4f13fafa560f06cc0627295069d6d749de6cf5c7f5c7a81f2d3c5473666bc44",
+      "HOPPER_TREASURY_BASELINE_SBF": "b220689865c1664be48f7e13419f7efb1c618b589a63030cce7acf5c07a44fba"
+    },
+    "suites": {
+      "single_selector_sbf": 1,
+      "vault_fixture_sbf": 6,
+      "treasury_fixture_sbf": 7
+    }
+  },
+  "workspaceAfterPartition": {
+    "command": "cargo test --locked --offline --workspace --all-targets -j 3",
+    "suites": 304,
+    "passed": 3539,
+    "failed": 0,
+    "ignored": 139,
+    "includesTrybuild": true,
+    "includesAll81EncoderComparisons": true
+  }
+}

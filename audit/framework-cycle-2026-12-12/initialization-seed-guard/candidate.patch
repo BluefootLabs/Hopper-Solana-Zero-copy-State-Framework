@@ -1,0 +1,81 @@
+--- a/crates/hopper-native/src/account_view.rs
++++ b/crates/hopper-native/src/account_view.rs
+@@ -1179,6 +1179,20 @@
+     pub fn is_writable_unborrowed(&self) -> bool {
+         (self.header_u32() & 0x00FF_00FF) == (0x0001_0000 | NOT_BORROWED as u32)
+     }
++
++    /// Check the exclusive-borrow prerequisites from the loader's packed word.
++    /// A zero write flag takes precedence over an outstanding borrow.
++    #[inline(always)]
++    pub fn require_writable_unborrowed(&self) -> ProgramResult {
++        let flags = u32::from_le(self.header_u32()) & 0x00FF_00FF;
++        if flags == (0x0001_0000 | NOT_BORROWED as u32) {
++            Ok(())
++        } else if flags < 0x0001_0000 {
++            Err(ProgramError::Immutable)
++        } else {
++            Err(ProgramError::AccountBorrowFailed)
++        }
++    }
+ }
+ 
+ impl<'info> core::fmt::Debug for AccountView<'info> {
+--- a/crates/hopper-runtime/src/account.rs
++++ b/crates/hopper-runtime/src/account.rs
+@@ -1989,6 +1989,22 @@
+         ProgramError::err_borrow_failed()
+     }
+ 
++    /// Check a held mutable field whose address need not survive a later PDA
++    /// initialization. Read the packed loader flags once on little-endian targets.
++    #[doc(hidden)]
++    #[inline(always)]
++    pub fn check_writable_unborrowed_packed(&self) -> ProgramResult {
++        #[cfg(target_endian = "little")]
++        {
++            self.backend().require_writable_unborrowed()?;
++            borrow_registry::check_mutable(self.address())
++        }
++        #[cfg(target_endian = "big")]
++        {
++            self.check_writable_unborrowed()
++        }
++    }
++
+     /// The layout tests of [`check_loadable`](Self::check_loadable), for a
+     /// caller that found the account unborrowed a moment ago.
+     ///
+--- a/crates/hopper-macros-proc/src/context.rs
++++ b/crates/hopper-macros-proc/src/context.rs
+@@ -1399,6 +1399,15 @@
+         quote! { #(#binds)* }
+     };
+ 
++    // Init seeds bind their sibling accounts again before the signing CPI.
++    // Keep the original short-lived flag check for those fields.
++    let mut init_seed_accounts = Vec::new();
++    for field in ctx_fields.iter().filter(|field| field.attr.init || field.attr.init_if_needed) {
++        for seed in field.attr.seeds.iter().flatten().chain(field.attr.seeds_fn.iter()) {
++            collect_field_refs(quote! { #seed }, &ctx_fields, &mut init_seed_accounts);
++        }
++    }
++
+     // A struct whose only use of the rent is one `init` reads the sysvar
+     // without filling the cache; any other reads through the cache, which
+     // makes the second read free. A nested context may read it too, so a
+@@ -2045,8 +2054,13 @@
+             && field_hold(&cf.ty) == Some(Hold::Exclusive);
+         if held_for_writing {
+             field_checks.push(mark("mut"));
++            let guard = if init_seed_accounts.iter().any(|(_, slot)| *slot == idx) {
++                quote! { check_writable_unborrowed }
++            } else {
++                quote! { check_writable_unborrowed_packed }
++            };
+             field_checks.push(quote! {
+-                ctx.account(#slot)?.check_writable_unborrowed()?;
++                ctx.account(#slot)?.#guard()?;
+             });
+             check_descriptions.push(format!(
+                 "accounts[{}] ({}) must be writable",

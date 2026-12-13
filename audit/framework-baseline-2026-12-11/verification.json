@@ -8,6 +8,14 @@
     "failed": 0,
     "ignored": 139
   },
+  "workspaceAfterPack": {
+    "source": "43fe74f09223dc98f52461a59a5c8325af54dcba",
+    "command": "cargo test --locked --offline --workspace --all-targets -j 3",
+    "trybuild": true,
+    "passed": 3537,
+    "failed": 0,
+    "ignored": 139
+  },
   "compiledRefusals": {
     "suites": [
       "single_selector_sbf",
@@ -66,11 +74,6 @@
     },
     "native": {
       "complete": false,
-      "trapSubset": {
-        "passed": 7,
-        "outOfMemory": 6,
-        "virtualMemoryLimitKiB": 6500000
-      },
       "retries": [
         "12 GiB virtual memory on trap_fires_in_scan_frame_dl0: CBMC out of memory",
         "CBMC array refinement: out of memory. Forcing uninterpreted arrays: CBMC invariant violation.",
@@ -89,17 +92,17 @@
         "differential_two_accounts_symbolic_markers": "timed out at 75 seconds",
         "differential_zero_accounts": "verified",
         "oracle_rejects_exactly_the_malformed_markers": "interrupted after symbolic execution, 1989511 steps; no verdict in log",
-        "skip_only_tail_crosses_malformed_marker_dl0": "out of memory",
-        "skip_only_tail_crosses_malformed_marker_dl_nonzero": "out of memory",
+        "skip_only_tail_crosses_malformed_marker_dl0": "verified",
+        "skip_only_tail_crosses_malformed_marker_dl_nonzero": "verified",
         "stride_lemma_matches_checked_align_offset_formula": "verified",
         "sysvar_minimum_balance_integer_part_never_overflows": "timed out at 180 seconds",
-        "trap_fires_in_fast_walk_dl0": "out of memory",
-        "trap_fires_in_fast_walk_dl_nonzero": "out of memory",
-        "trap_fires_in_scan_frame_dl0": "out of memory",
-        "trap_fires_in_scan_frame_dl_nonzero": "out of memory",
+        "trap_fires_in_fast_walk_dl0": "verified",
+        "trap_fires_in_fast_walk_dl_nonzero": "verified",
+        "trap_fires_in_scan_frame_dl0": "verified",
+        "trap_fires_in_scan_frame_dl_nonzero": "verified",
         "trap_fires_on_any_duplicate_marker_at_slot_zero": "verified",
-        "trap_fires_on_malformed_marker_in_materialize_range_dl0": "out of memory",
-        "trap_fires_on_malformed_marker_in_materialize_range_dl_nonzero": "out of memory",
+        "trap_fires_on_malformed_marker_in_materialize_range_dl0": "verified",
+        "trap_fires_on_malformed_marker_in_materialize_range_dl_nonzero": "verified",
         "trap_frame_layout_is_exact_dl0": "verified",
         "trap_frame_layout_is_exact_dl_nonzero": "verified",
         "trap_frame_layout_is_exact_slot_zero": "verified",
@@ -113,8 +116,112 @@
         "operations": "The original checked and saturating addition and multiplication.",
         "atRateLimit": "verified",
         "belowRateLimit": "timed out at 100 seconds",
-        "retained": false
+        "retained": false,
+        "originalArithmeticRefinement": "CBMC arithmetic refinement reached the decision procedure without returning a verification verdict."
+      },
+      "scannerLoopTrial": {
+        "kani": "0.67.0",
+        "cbmc": "6.8.0",
+        "change": "Override only scan_instruction_frame's loop unwind limit to 3 for its two-account fixtures. Leave unwinding assertions and the original input construction in place.",
+        "virtualMemoryLimitKiB": 6500000,
+        "trap_fires_in_scan_frame_dl0": {
+          "symbolicSteps": 25836,
+          "remainingConditions": 283,
+          "outcome": "CBMC out of memory"
+        },
+        "trap_fires_in_scan_frame_dl_nonzero": {
+          "symbolicSteps": 25840,
+          "remainingConditions": 283,
+          "outcome": "CBMC out of memory"
+        },
+        "depthFirst": "Original two-slot encoder, dl0, depth-first LIFO with the same checked bound: timed out after 75 seconds."
+      },
+      "initialTrapSubset": {
+        "passed": 7,
+        "outOfMemory": 6,
+        "virtualMemoryLimitKiB": 6500000
+      },
+      "fixedFrameResult": {
+        "baseline": "d1427ee7455790174ae8b06ed40d995e9fe59614",
+        "sourceGitBlobs": {
+          "crates/hopper-native/src/raw_input.rs": "5fc3e56ea2d61035a18b997a80bf8059d6997451",
+          "crates/hopper-native/src/raw_input/proof_fixture.rs": "8d828bd38d17f4d3d2b2203ee568d3a49f5ee4d0"
+        },
+        "kani": "0.67.0",
+        "cbmc": "6.8.0",
+        "virtualMemoryLimitKiB": 6500000,
+        "commandPerHarness": "cargo kani -p hopper-native --harness <name>",
+        "equivalenceTest": "cargo test --locked -p hopper-native two_slot_frames_equal_the_general_encoding",
+        "dataLengthRangeInclusive": [
+          0,
+          8
+        ],
+        "markerRangeInclusive": [
+          1,
+          254
+        ],
+        "comparedFullFrames": 2286,
+        "bound": "The eight parser harnesses use unwind(4) with loop unwinding assertions enabled. The two exact-length harnesses retain unwind(10).",
+        "harnesses": {
+          "trap_frame_layout_is_exact_dl0": {
+            "seconds": 0.7368929,
+            "verdict": "verified",
+            "expectedPanic": false
+          },
+          "trap_frame_layout_is_exact_dl_nonzero": {
+            "seconds": 0.1642078,
+            "verdict": "verified",
+            "expectedPanic": false
+          },
+          "trap_fires_in_scan_frame_dl0": {
+            "seconds": 6.6307583,
+            "verdict": "verified",
+            "expectedPanic": true
+          },
+          "trap_fires_in_scan_frame_dl_nonzero": {
+            "seconds": 6.9229836,
+            "verdict": "verified",
+            "expectedPanic": true
+          },
+          "trap_fires_in_fast_walk_dl0": {
+            "seconds": 8.490647,
+            "verdict": "verified",
+            "expectedPanic": true
+          },
+          "trap_fires_in_fast_walk_dl_nonzero": {
+            "seconds": 7.7393575,
+            "verdict": "verified",
+            "expectedPanic": true
+          },
+          "trap_fires_on_malformed_marker_in_materialize_range_dl0": {
+            "seconds": 11.569384,
+            "verdict": "verified",
+            "expectedPanic": true
+          },
+          "trap_fires_on_malformed_marker_in_materialize_range_dl_nonzero": {
+            "seconds": 12.667049,
+            "verdict": "verified",
+            "expectedPanic": true
+          },
+          "skip_only_tail_crosses_malformed_marker_dl0": {
+            "seconds": 10.664543,
+            "verdict": "verified",
+            "expectedPanic": false
+          },
+          "skip_only_tail_crosses_malformed_marker_dl_nonzero": {
+            "seconds": 10.750236,
+            "verdict": "verified",
+            "expectedPanic": false
+          }
+        }
       }
     }
+  },
+  "workspaceAfterProofChange": {
+    "command": "cargo test --workspace --all-targets --locked --offline -j 3",
+    "passed": 3538,
+    "failed": 0,
+    "ignored": 139,
+    "includesTrybuild": true
   }
 }

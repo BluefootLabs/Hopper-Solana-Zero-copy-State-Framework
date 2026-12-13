@@ -1,0 +1,42 @@
+{
+  "testsPatchSha256": "ad5c4eeed00fde0de33327a9e476a3d7a53a301185cd1812957a05b4fd89f532",
+  "sourceUtf8LfSha256": {
+    "crates/hopper-macros-proc/src/context.rs": "4e605122634f06cab3a65eb6fb65d1a165b3250423969484e4b0d9034ace5a00",
+    "crates/hopper-macros-proc/src/program.rs": "ba0b4c3adc1a5a9b790551aa286486c6f8d3528cdd50e4ed60c5567e5087491f",
+    "crates/hopper-runtime/tests/creation_frame.rs": "55efb7c98f5029de26526ae30a549884591141ba852673b9e9a3f08a2b839113"
+  },
+  "release": [
+    {
+      "package": "counter-hopper",
+      "manifest": "bench/framework-comparison/programs/counter/hopper/Cargo.toml",
+      "controlBytes": 3944,
+      "controlSha256": "e5fb5f6a32915b04abfad2dd52adcdf7fc759153ef4bd7c3eb9c70f6fb55942e",
+      "candidateBytes": 3920,
+      "candidateSha256": "295ca949a49bfbd6dac06c23e3b43c261637be8623d6004a9a6035f03344013b"
+    },
+    {
+      "package": "vault-hopper",
+      "manifest": "bench/framework-comparison/programs/vault/hopper/Cargo.toml",
+      "controlBytes": 6992,
+      "controlSha256": "f27b48967ddb891ff704063cafb3cd08707d65f65d77e21d82b22547c0a5f500",
+      "candidateBytes": 6976,
+      "candidateSha256": "7f68249a33f6f85bb797c2d0da5c1465fd8d4ebb720efe8b13726364584523e9"
+    },
+    {
+      "package": "treasury-hopper",
+      "manifest": "bench/framework-comparison/programs/treasury/hopper/Cargo.toml",
+      "controlBytes": 20832,
+      "controlSha256": "be9bb50c173d697409b31524de8e594f9867f4b4cbefcd261026d8e150d68e81",
+      "candidateBytes": 20832,
+      "candidateSha256": "91e37fbc34b1fdd76a12e2b04dd3dcc205bb7856af7aa8522610591bf24c27e7"
+    },
+    {
+      "package": "hello-hopper",
+      "manifest": "bench/framework-comparison/programs/hello/hopper/Cargo.toml",
+      "controlBytes": 736,
+      "controlSha256": "898aca083d9b070d39c5f4b5857746eab2c5f470326b0d49f066ae50f4bacc9e",
+      "candidateBytes": 736,
+      "candidateSha256": "898aca083d9b070d39c5f4b5857746eab2c5f470326b0d49f066ae50f4bacc9e"
+    }
+  ]
+}

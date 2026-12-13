@@ -1,0 +1,100 @@
+{
+  "sourceCommit": "d1427ee7455790174ae8b06ed40d995e9fe59614",
+  "peerCommit": "7e49c7dde4b2b0d937c02507296e8bee00a1e954",
+  "toolchain": {
+    "cargo-build-sbf": "cargo-build-sbf 4.4.0 platform-tools v1.57",
+    "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+  },
+  "profile": {
+    "CARGO_PROFILE_RELEASE_LTO": "fat",
+    "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "1",
+    "CARGO_PROFILE_RELEASE_OPT_LEVEL": "3",
+    "CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS": "false"
+  },
+  "lockSha256": "c3bc73c211daac7a280873ee840a833166b787b7fdf03433b77fe71f34554b89",
+  "fixturePath": "benchmarks/framework-comparison/programs/hello/pinocchio",
+  "upstreamSourceSha256": "1cbf54ec9a85c190aa57d08590643a26c49bb0459bdbc38f595dd3212f69eb28",
+  "checkedSourceUtf8LfSha256": "d5f9a92e2096f81b8b2299c56b48aa3fa0efbb67fee37a8bb73a8a8c4fdd4ce3",
+  "vmSha256": "196c607c459450951564b62bf55a87b4efb7a256da2e30e42e8f2eaf05bc552b",
+  "hostSuiteSha256": "321fdb58661e1aef832d2df8a5633b8d70349765ff8956be182a08631f2cdd2d",
+  "vmArguments": [
+    "--program-id",
+    "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+    "--case",
+    "hello",
+    "--hello-data",
+    "00",
+    "--expect-log",
+    "Hello, Solana!"
+  ],
+  "cases": {
+    "hopper": {
+      "sha256": "47f8521edccb12c652bc2622cd5df6a55ae3b3997e70bea1594cd1c451bfb0b8",
+      "bytes": 776,
+      "result": {
+        "case": "hello",
+        "program_id": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "bytes": 776,
+        "instructions": [
+          {
+            "name": "hello",
+            "compute_units": 112,
+            "ok": true
+          }
+        ]
+      },
+      "selectorSuite": true
+    },
+    "pinocchio-upstream": {
+      "sha256": "996050b6590521b13acb4c7281365a9a8cea0f7578edfa1600cb6270c68e154c",
+      "bytes": 2520,
+      "result": {
+        "case": "hello",
+        "program_id": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "bytes": 2520,
+        "instructions": [
+          {
+            "name": "hello",
+            "compute_units": 111,
+            "ok": true
+          }
+        ]
+      },
+      "selectorSuite": false
+    },
+    "pinocchio-checked-default": {
+      "sha256": "654a46f02ebd64cbb5fafedf6b4c02eed023daefecaf8fd72063def4abb5e012",
+      "bytes": 3024,
+      "result": {
+        "case": "hello",
+        "program_id": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "bytes": 3024,
+        "instructions": [
+          {
+            "name": "hello",
+            "compute_units": 127,
+            "ok": true
+          }
+        ]
+      },
+      "selectorSuite": true
+    },
+    "pinocchio-checked-bounded": {
+      "sha256": "d55c6337e25baa72c9450f8b428f1b79adf33b7ad026a3ff8400419c31c7d2b9",
+      "bytes": 1312,
+      "result": {
+        "case": "hello",
+        "program_id": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "bytes": 1312,
+        "instructions": [
+          {
+            "name": "hello",
+            "compute_units": 128,
+            "ok": true
+          }
+        ]
+      },
+      "selectorSuite": true
+    }
+  }
+}

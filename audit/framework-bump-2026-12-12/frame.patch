@@ -1,0 +1,135 @@
+--- a/crates/hopper-macros-proc/src/context.rs
++++ b/crates/hopper-macros-proc/src/context.rs
+@@ -1257,6 +1257,24 @@
+     let accounts_bound_field = accounts_binding.bound_field;
+     let clean_gate = accounts_binding.clean_gate;
+     let leaf_bind = accounts_binding.leaf_bind;
++    // A simple auto-create has a bounded account list and a single
++    // system CPI. Keep richer lifecycles on the ordinary dispatch path.
++    let single_create = clean_gate
++        && !user_validate
++        && !context_options.event_cpi
++        && !context_options.emit_touch_map
++        && ctx_fields.len() <= 3
++        && ctx_fields.iter().filter(|f| f.attr.init).count() == 1
++        && ctx_fields.iter().all(|f| {
++            f.attr.close.is_none()
++                && f.attr.sweep.is_none()
++                && !f.attr.init_if_needed
++                && match classify_wrapper(&f.ty) {
++                    Some(WrapperKind::InitAccount { .. }) => init_at_bind(f, &context_options),
++                    Some(WrapperKind::Signer | WrapperKind::Program) => !f.attr.init,
++                    _ => false,
++                }
++        });
+     let held_creates = ctx_fields.iter().filter(|field| held_init(field)).count();
+     // A `Rest` binds its groups after the bound context is built, into the
+     // field it is. Empty for every other context, which is then written as
+@@ -8382,6 +8400,8 @@
+             pub const __HOPPER_GROUPS_TAKE_THE_REST: bool = #groups_take_the_rest;
+             #[doc(hidden)]
+             pub const __HOPPER_LEAF_BIND: bool = #leaf_bind;
++            #[doc(hidden)]
++            pub const __HOPPER_SINGLE_CREATE: bool = #single_create;
+             #[doc(hidden)]
+             pub const __HOPPER_HELD_CREATES: usize = #held_creates;
+             pub const RECEIPT_EXPECTED: bool = #receipt_expected;
+--- a/crates/hopper-macros-proc/src/program.rs
++++ b/crates/hopper-macros-proc/src/program.rs
+@@ -731,6 +731,33 @@
+             } else {
+                 None
+             };
++            let from_frame = format_ident!("__hopper_from_frame_{}", h.fn_name);
++            let frame_candidate = match &leaf_candidate_spec {
++                Some(spec)
++                    if !h.arg_types.is_empty()
++                        && !key_forms.contains_key(&h.fn_name)
++                        && h.instruction_policy.decode_error.is_none() =>
++                {
++                    let width = format_ident!("__hopper_payload_width_{}", h.fn_name);
++                    quote! {
++                        <#spec>::__HOPPER_SINGLE_CREATE
++                            && <#spec>::REQUIRED_ACCOUNT_COUNT == <#spec>::ACCOUNT_ROOM
++                            && #width.is_some()
++                            && ::hopper::__runtime::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED
++                    }
++                }
++                _ => quote! { false },
++            };
++            if !h.arg_types.is_empty()
++                && !key_forms.contains_key(&h.fn_name)
++                && h.instruction_policy.decode_error.is_none()
++            {
++                out.push(syn::parse2(quote! {
++                    #[doc(hidden)]
++                    #[allow(non_upper_case_globals)]
++                    pub(super) const #from_frame: bool = #frame_candidate;
++                })?);
++            }
+             if handlers.len() == 1 {
+                 out.push(syn::parse2(quote! {
+                     #[inline(always)]
+@@ -805,7 +832,9 @@
+                                 #body
+                             }
+                         }
+-                        const __HOPPER_IS_LEAF: bool = <#spec>::__HOPPER_LEAF_BIND;
++                        // The one-pointer adapter already owns a separate stack
++                        // frame, so the dispatcher can inline into that adapter.
++                        const __HOPPER_IS_LEAF: bool = <#spec>::__HOPPER_LEAF_BIND || (#frame_candidate);
+                         // SAFETY: forwards this function's contract unchanged.
+                         unsafe {
+                             <(
+@@ -1790,7 +1819,8 @@
+                 {
+                     let width = format_ident!("__hopper_payload_width_{}", h.fn_name);
+                     let line = format!("{} failed: data length", h.fn_name);
+-                    quote! { , #program_mod::#width, #line }
++                    let from_frame = format_ident!("__hopper_from_frame_{}", h.fn_name);
++                    quote! { , #program_mod::#width, #line, #program_mod::#from_frame }
+                 } else {
+                     TokenStream::new()
+                 };
+--- a/crates/hopper-runtime/src/lib.rs
++++ b/crates/hopper-runtime/src/lib.rs
+@@ -1101,7 +1101,7 @@
+ /// equals its bound, the usual case, pays one compare for both limits.
+ #[macro_export]
+ macro_rules! hopper_exact_entrypoint {
+-    ( $( ( $disc:literal $( if $guard:expr )?, $floor:expr, $bound:expr, $helper:path $(, $width:expr, $line:literal)? ) ),* $(,)? ) => {
++    ( $( ( $disc:literal $( if $guard:expr )?, $floor:expr, $bound:expr, $helper:path $(, $width:expr, $line:literal $(, $from_frame:expr)? )? ) ),* $(,)? ) => {
+         $(
+             // The walk materializes at most `MAX_TX_ACCOUNTS` views, so a
+             // floor past that could never be met.
+@@ -1222,6 +1222,30 @@
+                             if $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED
+                                 && WIDEST > 1 && BOUND == $floor
+                             {
++                                $(
++                                    if $from_frame {
++                                        // Carry only the checked instruction start across
++                                        // the call. Both offsets and the count are constants.
++                                        #[inline(never)]
++                                        unsafe fn dispatch_frame(ix_data: *const u8) -> u64 {
++                                            const LEN: usize = match $width {
++                                                Some(n) => n + 1,
++                                                None => 0,
++                                            };
++                                            // SAFETY: only called from the checked arm below.
++                                            unsafe {
++                                                let data = core::slice::from_raw_parts(ix_data, LEN);
++                                                let id = &*ix_data.add(LEN).cast::<$crate::Address>();
++                                                let table = $crate::__hopper_native::raw_input::aligned_account_table(data);
++                                                let accounts = core::slice::from_raw_parts(table.cast(), BOUND);
++                                                $helper(id, accounts, data)
++                                            }
++                                        }
++                                        // SAFETY: payload and count match, the table is
++                                        // enabled, and the input lives for this invocation.
++                                        return unsafe { dispatch_frame(ix_data) };
++                                    }
++                                )?
+                                 // SAFETY: both dimensions of this frame just
+                                 // matched. The loader places the program ID
+                                 // after the instruction and supplies exactly

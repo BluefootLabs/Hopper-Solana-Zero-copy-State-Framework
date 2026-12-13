@@ -1,0 +1,80 @@
+{
+  "identicalReleaseRows": 26,
+  "releaseChanges": [
+    {
+      "workload": "vault",
+      "framework": "hopper",
+      "beforeBytes": 7200,
+      "afterBytes": 7216,
+      "instructions": {
+        "initialize": [
+          1369,
+          1372
+        ],
+        "deposit": [
+          1245,
+          1248
+        ],
+        "withdraw": [
+          91,
+          92
+        ],
+        "close": [
+          126,
+          127
+        ]
+      },
+      "layoutsMatch": true
+    },
+    {
+      "workload": "treasury",
+      "framework": "hopper",
+      "beforeBytes": 21160,
+      "afterBytes": 21136,
+      "instructions": {
+        "init_treasury": [
+          1401,
+          1404
+        ],
+        "set_guardian": [
+          76,
+          76
+        ],
+        "set_paused": [
+          66,
+          66
+        ],
+        "deposit": [
+          1227,
+          1230
+        ],
+        "add_member": [
+          1470,
+          1471
+        ],
+        "update_member": [
+          132,
+          133
+        ],
+        "create_proposal": [
+          1566,
+          1567
+        ],
+        "approve_proposal": [
+          186,
+          188
+        ],
+        "execute_proposal": [
+          224,
+          226
+        ],
+        "remove_member": [
+          198,
+          200
+        ]
+      },
+      "layoutsMatch": true
+    }
+  ],
+  "additionalChanges": []
+}

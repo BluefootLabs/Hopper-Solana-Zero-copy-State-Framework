@@ -1,0 +1,21 @@
+diff --git a/crates/hopper-native/src/pda.rs b/crates/hopper-native/src/pda.rs
+index 5753398..c259b06 100644
+--- a/crates/hopper-native/src/pda.rs
++++ b/crates/hopper-native/src/pda.rs
+@@ -215,10 +215,12 @@ pub fn verify_program_address(
+     #[cfg(target_os = "solana")]
+     {
+         if let Some((&[bump], base)) = seeds.split_last() {
+-            let mut suffix = [0u8; 33];
+-            suffix[0] = *bump;
+-            suffix[1..].copy_from_slice(program_id.as_ref());
+-            check_pda_digest(base, &suffix, expected)
++            #[repr(align(8))]
++            struct AlignedSuffix([u8; 40]);
++            let mut suffix = AlignedSuffix([0; 40]);
++            suffix.0[7] = *bump;
++            suffix.0[8..].copy_from_slice(program_id.as_ref());
++            check_pda_digest(base, &suffix.0[7..], expected)
+         } else {
+             check_pda_digest(seeds, program_id.as_ref(), expected)
+         }

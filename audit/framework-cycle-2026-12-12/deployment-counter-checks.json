@@ -1,0 +1,168 @@
+{
+  "packed": {
+    "sha256": "565b42d278ef7debf4bd078d11bdf413b85e5ba7d15c1a655626d3d307f43c79",
+    "padding": [
+      {
+        "bytes": 1,
+        "cu": 335
+      },
+      {
+        "bytes": 2,
+        "cu": 335
+      },
+      {
+        "bytes": 3,
+        "cu": 335
+      },
+      {
+        "bytes": 4,
+        "cu": 335
+      },
+      {
+        "bytes": 5,
+        "cu": 335
+      },
+      {
+        "bytes": 6,
+        "cu": 335
+      },
+      {
+        "bytes": 7,
+        "cu": 335
+      },
+      {
+        "bytes": 8,
+        "cu": 335
+      },
+      {
+        "bytes": 9,
+        "cu": 335
+      },
+      {
+        "bytes": 16,
+        "cu": 335
+      },
+      {
+        "bytes": 17,
+        "cu": 335
+      }
+    ],
+    "refusals": [
+      {
+        "wire": "",
+        "error": "InvalidInstructionData"
+      },
+      {
+        "wire": "02",
+        "error": "InvalidInstructionData"
+      },
+      {
+        "wire": "02a5a5a5a5a5a5a5a5",
+        "error": "InvalidInstructionData"
+      }
+    ],
+    "aliases": [
+      {
+        "role": "wallet",
+        "error": "IncorrectProgramId",
+        "cu": 35,
+        "unchangedAccount": true
+      },
+      {
+        "role": "counter",
+        "error": "InvalidSeeds",
+        "cu": 225,
+        "unchangedAccount": true
+      },
+      {
+        "role": "unsigned",
+        "error": "MissingRequiredSignature",
+        "cu": 28,
+        "unchangedAccount": true
+      }
+    ]
+  },
+  "folded": {
+    "sha256": "672fe6e2cde57f88ef9e5fbbe0da6d7e0e8b74fef3569cfb3512dd6397892bfe",
+    "padding": [
+      {
+        "bytes": 1,
+        "cu": 334
+      },
+      {
+        "bytes": 2,
+        "cu": 334
+      },
+      {
+        "bytes": 3,
+        "cu": 334
+      },
+      {
+        "bytes": 4,
+        "cu": 334
+      },
+      {
+        "bytes": 5,
+        "cu": 334
+      },
+      {
+        "bytes": 6,
+        "cu": 334
+      },
+      {
+        "bytes": 7,
+        "cu": 334
+      },
+      {
+        "bytes": 8,
+        "cu": 334
+      },
+      {
+        "bytes": 9,
+        "cu": 334
+      },
+      {
+        "bytes": 16,
+        "cu": 334
+      },
+      {
+        "bytes": 17,
+        "cu": 334
+      }
+    ],
+    "refusals": [
+      {
+        "wire": "",
+        "error": "InvalidInstructionData"
+      },
+      {
+        "wire": "02",
+        "error": "InvalidInstructionData"
+      },
+      {
+        "wire": "02a5a5a5a5a5a5a5a5",
+        "error": "InvalidInstructionData"
+      }
+    ],
+    "aliases": [
+      {
+        "role": "wallet",
+        "error": "IncorrectProgramId",
+        "cu": 34,
+        "unchangedAccount": true
+      },
+      {
+        "role": "counter",
+        "error": "InvalidSeeds",
+        "cu": 224,
+        "unchangedAccount": true
+      },
+      {
+        "role": "unsigned",
+        "error": "MissingRequiredSignature",
+        "cu": 27,
+        "unchangedAccount": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+--- a/crates/hopper-runtime/src/lib.rs
++++ b/crates/hopper-runtime/src/lib.rs
+@@ -1226,6 +1226,17 @@
+                                     let data = core::slice::from_raw_parts(ix_data, len);
+                                     let id = &*ix_data.add(len).cast::<$crate::Address>();
+                                     let table = $crate::__hopper_native::raw_input::aligned_account_table(data);
++                                    if BOUND == 2 {
++                                        // The checked count is two. Slot zero has no earlier
++                                        // duplicate and starts immediately after the count.
++                                        // The loader resolves either form of slot one.
++                                        let first = $crate::__hopper_native::AccountView::new_unchecked(
++                                            input.add(8).cast(),
++                                        );
++                                        let pair = [first, (*table.add(1)).clone()];
++                                        let accounts = core::slice::from_raw_parts(pair.as_ptr().cast(), 2);
++                                        return $helper(id, accounts, data);
++                                    }
+                                     let accounts = core::slice::from_raw_parts(table.cast(), BOUND);
+                                     return $helper(id, accounts, data);
+                                 }

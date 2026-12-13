@@ -1,0 +1,2320 @@
+{
+  "cliSha256": "64ff24af82b6058bb6586fd51d10deb2db3021199c5845c32196155e3fde8604",
+  "observerSha256": "f14397b0d884d0083dae95c366dacf47f1d11e5a9f57e2c48f6dcbe19af4412f",
+  "rows": [
+    {
+      "case": "hello",
+      "peer": "hopper",
+      "inputSha256": "47f8521edccb12c652bc2622cd5df6a55ae3b3997e70bea1594cd1c451bfb0b8",
+      "inputBytes": 776,
+      "deployedBytes": 488,
+      "args": [
+        "--program-id",
+        "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "--case",
+        "hello",
+        "--hello-data",
+        "00",
+        "--expect-log",
+        "Hello, Solana!"
+      ],
+      "layouts": {},
+      "packedSha256": "cf37e6a8a5d3b38824343a604487f558d15650922c09316f31af0756c5f0bc20",
+      "foldedSha256": "a8d48b1d5d17be31395996b30eaa471325115040a37a979a5ff2c15e3a105b77",
+      "instructions": [
+        {
+          "name": "hello",
+          "packedCu": 112,
+          "foldedCu": 112
+        }
+      ]
+    },
+    {
+      "case": "hello",
+      "peer": "pinocchio",
+      "inputSha256": "996050b6590521b13acb4c7281365a9a8cea0f7578edfa1600cb6270c68e154c",
+      "inputBytes": 2520,
+      "deployedBytes": 2232,
+      "args": [
+        "--program-id",
+        "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "--case",
+        "hello",
+        "--hello-data",
+        "",
+        "--expect-log",
+        "Hello, Solana!"
+      ],
+      "layouts": {},
+      "packedSha256": "55c26793da311efa671c1b67c6e08dae4b5979019e6ad6952bb6cf149b7616d4",
+      "foldedSha256": "55c26793da311efa671c1b67c6e08dae4b5979019e6ad6952bb6cf149b7616d4",
+      "instructions": [
+        {
+          "name": "hello",
+          "packedCu": 111,
+          "foldedCu": 111
+        }
+      ]
+    },
+    {
+      "case": "hello",
+      "peer": "pina",
+      "inputSha256": "77cfc81d7865cfb756455b8f059e00fc93687c491095545aebd9beb98a36466d",
+      "inputBytes": 912,
+      "deployedBytes": 624,
+      "args": [
+        "--program-id",
+        "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "--case",
+        "hello",
+        "--hello-data",
+        "00",
+        "--expect-log",
+        "Hello, Solana!"
+      ],
+      "layouts": {},
+      "packedSha256": "491a3ba2f9e9af2cfc2dcc2028c7120585597b23105e3cfa51c1fbe23ea991ca",
+      "foldedSha256": "82e5e5a8bdc552c5432dfa5f00388e28a36dc42650328f2f04f6636a7563f4a3",
+      "instructions": [
+        {
+          "name": "hello",
+          "packedCu": 130,
+          "foldedCu": 130
+        }
+      ]
+    },
+    {
+      "case": "hello",
+      "peer": "pina-alt",
+      "inputSha256": "b119596c324cb511b7e4bf287742bd3f22bab113a4fc45056d643f728644fe95",
+      "inputBytes": 704,
+      "deployedBytes": 416,
+      "args": [
+        "--program-id",
+        "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "--case",
+        "hello",
+        "--hello-data",
+        "00",
+        "--expect-log",
+        "Hello, Solana!"
+      ],
+      "layouts": {},
+      "packedSha256": "21242a91dfb156d70fe797a0b108e77912ef4ff0b3b55808e9af92a0e814303f",
+      "foldedSha256": "8a366c472eeffeeb4a7d4b98cd8c934b10b3939c8ad5f724a071e12737eb4964",
+      "instructions": [
+        {
+          "name": "hello",
+          "packedCu": 112,
+          "foldedCu": 112
+        }
+      ]
+    },
+    {
+      "case": "hello",
+      "peer": "quasar",
+      "inputSha256": "6ff2e7ab1ed470ae97ddedd2b98097efc175aa99394f373b93ca62409961ae4a",
+      "inputBytes": 1248,
+      "deployedBytes": 960,
+      "args": [
+        "--program-id",
+        "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "--case",
+        "hello",
+        "--hello-data",
+        "00",
+        "--expect-log",
+        "Hello, Solana!"
+      ],
+      "layouts": {},
+      "packedSha256": "cd4e00f46c91b669ff9723fd76fe10d5b0680913b1d8467ddb683e0ba6afd100",
+      "foldedSha256": "58191f668ebff2078c67783f154b21af0298a75fa6ac3b3ab48a57a82daaf139",
+      "instructions": [
+        {
+          "name": "hello",
+          "packedCu": 119,
+          "foldedCu": 119
+        }
+      ]
+    },
+    {
+      "case": "hello",
+      "peer": "anchor_v1",
+      "inputSha256": "ad4125c6365b0387f102aaacaf9e593a02a00940811dbed8858a089109d8eaa9",
+      "inputBytes": 63536,
+      "deployedBytes": 63248,
+      "args": [
+        "--program-id",
+        "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "--case",
+        "hello",
+        "--hello-data",
+        "95763bdcc47fa1b3",
+        "--expect-log",
+        "Hello, Solana!"
+      ],
+      "layouts": {},
+      "packedSha256": "a7f83d6735b7e8c78574fd1646a7bd13dd0cf21153600a4166ee0215cebfa33a",
+      "foldedSha256": "c4e3c5f8c7e26d5e4381eb254ad9330921b95e31d17cca17b3c342dad17b4684",
+      "instructions": [
+        {
+          "name": "hello",
+          "packedCu": 362,
+          "foldedCu": 360
+        }
+      ]
+    },
+    {
+      "case": "hello",
+      "peer": "anchor_v2",
+      "inputSha256": "5f8922bc8eb57fb19329c0474a23e322c292c6837034d75d18fc7c654565a358",
+      "inputBytes": 2416,
+      "deployedBytes": 2128,
+      "args": [
+        "--program-id",
+        "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "--case",
+        "hello",
+        "--hello-data",
+        "95763bdcc47fa1b3",
+        "--expect-log",
+        "Hello, Solana!"
+      ],
+      "layouts": {},
+      "packedSha256": "a9f0eebbc6bc7d856bc62399bc823fecb2aa339cc6e7057cba1b5b552ba2a684",
+      "foldedSha256": "8cafd56e8693f924ba8ff58df8f2c5df5f015826a393a302bc32e95235e8a9fe",
+      "instructions": [
+        {
+          "name": "hello",
+          "packedCu": 158,
+          "foldedCu": 157
+        }
+      ]
+    },
+    {
+      "case": "counter",
+      "peer": "hopper",
+      "inputSha256": "67fcb1a5474d30de8b88c6aee30a1b4c1ec40ac992c5046ad9376c38cdc618fb",
+      "inputBytes": 4000,
+      "deployedBytes": 3712,
+      "args": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-takes-bump",
+        "--initialize-data",
+        "00",
+        "--increment-data",
+        "01",
+        "--account-size",
+        "25",
+        "--account-discriminator",
+        "01",
+        "--bump-offset",
+        "16",
+        "--count-offset",
+        "17"
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 25,
+          "minimumLamports": 1064880
+        }
+      },
+      "packedSha256": "565b42d278ef7debf4bd078d11bdf413b85e5ba7d15c1a655626d3d307f43c79",
+      "foldedSha256": "672fe6e2cde57f88ef9e5fbbe0da6d7e0e8b74fef3569cfb3512dd6397892bfe",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 1463,
+          "foldedCu": 1461
+        },
+        {
+          "name": "increment",
+          "packedCu": 335,
+          "foldedCu": 334
+        }
+      ]
+    },
+    {
+      "case": "counter",
+      "peer": "pinocchio",
+      "inputSha256": "df64173bca301141018e6eea3e95f091c704c719f7203f4b96d1e662e81ca30e",
+      "inputBytes": 5336,
+      "deployedBytes": 5048,
+      "args": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-takes-bump",
+        "--initialize-data",
+        "00",
+        "--increment-data",
+        "01",
+        "--account-size",
+        "10",
+        "--account-discriminator",
+        "01",
+        "--bump-offset",
+        "1",
+        "--count-offset",
+        "2"
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 960480
+        }
+      },
+      "packedSha256": "9402607faa19b43be7e2b7dfce5f8dda01594acd9f07b9527ff98083bf20a757",
+      "foldedSha256": "9402607faa19b43be7e2b7dfce5f8dda01594acd9f07b9527ff98083bf20a757",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 1489,
+          "foldedCu": 1489
+        },
+        {
+          "name": "increment",
+          "packedCu": 1719,
+          "foldedCu": 1719
+        }
+      ]
+    },
+    {
+      "case": "counter",
+      "peer": "pina",
+      "inputSha256": "61c10f14edc02981b489f4aafbbc001262b730d1f9dd6a07b4ae2cf2b41a9a74",
+      "inputBytes": 4256,
+      "deployedBytes": 3968,
+      "args": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-takes-bump",
+        "--initialize-data",
+        "00",
+        "--increment-data",
+        "01",
+        "--account-size",
+        "10",
+        "--account-discriminator",
+        "01",
+        "--bump-offset",
+        "1",
+        "--count-offset",
+        "2",
+        "--verify-prefund"
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 960480
+        }
+      },
+      "packedSha256": "d7dd41f0f428dbb6f6b9c1e90bb30e1c96cb7a969636b0f0ea2c0024d6ee3928",
+      "foldedSha256": "838feaf9eca10753307cf4de29bc0012a01fb9f0a5fce7b3504881d2fa44a8b4",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 1484,
+          "foldedCu": 1483
+        },
+        {
+          "name": "increment",
+          "packedCu": 342,
+          "foldedCu": 341
+        }
+      ]
+    },
+    {
+      "case": "counter",
+      "peer": "pina-alt",
+      "inputSha256": "9169359e8d030a92324b5bb3c1dd18a94a5dad05d1ac8f759c1aa910b74f27d0",
+      "inputBytes": 3896,
+      "deployedBytes": 3608,
+      "args": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-takes-bump",
+        "--initialize-data",
+        "00",
+        "--increment-data",
+        "01",
+        "--account-size",
+        "10",
+        "--account-discriminator",
+        "01",
+        "--bump-offset",
+        "1",
+        "--count-offset",
+        "2",
+        "--verify-prefund"
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 960480
+        }
+      },
+      "packedSha256": "7647c9c7109ac333d9c0e088608ee95671323f87f94883b92e0008e92610caab",
+      "foldedSha256": "8340ebb2c504e88e52700371a0d6c2d19235c304f08b9150449d7a915ccb40e8",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 1494,
+          "foldedCu": 1493
+        },
+        {
+          "name": "increment",
+          "packedCu": 342,
+          "foldedCu": 341
+        }
+      ]
+    },
+    {
+      "case": "counter",
+      "peer": "quasar",
+      "inputSha256": "16b85e6e0800b5e3409346bf3147a8dfea298542f06124978bb12c0d41ba2658",
+      "inputBytes": 10568,
+      "deployedBytes": 10280,
+      "args": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-data",
+        "00",
+        "--increment-data",
+        "01",
+        "--account-size",
+        "10",
+        "--account-discriminator",
+        "01",
+        "--bump-offset",
+        "1",
+        "--count-offset",
+        "2"
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 960480
+        }
+      },
+      "packedSha256": "73a34798e6aee461fae5c73315e7e49fd5eefaf53fafc3e2568462eb9485d770",
+      "foldedSha256": "64214e7bfaf0a672aaa3adabe14a0e853db00a8921824ffea297659070e11481",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 3447,
+          "foldedCu": 3446
+        },
+        {
+          "name": "increment",
+          "packedCu": 338,
+          "foldedCu": 337
+        }
+      ]
+    },
+    {
+      "case": "counter",
+      "peer": "anchor_v1",
+      "inputSha256": "cc38934631875906bf3a74c1ff2d9a4d0f077ab84ca0bd3730688d96b7cb7937",
+      "inputBytes": 139192,
+      "deployedBytes": 138904,
+      "args": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-data",
+        "afaf6d1f0d989bed",
+        "--increment-data",
+        "0b12680968ae3b21",
+        "--account-size",
+        "17",
+        "--account-discriminator",
+        "6217cd9f0eca4f8b",
+        "--bump-offset",
+        "16",
+        "--count-offset",
+        "8"
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 17,
+          "minimumLamports": 1009200
+        }
+      },
+      "packedSha256": "3f8cdfecfeffdc271d983561023b80d6e762c01e4c80d75b659ba5574f5d502e",
+      "foldedSha256": "c4b3a4b4ba5710e8bd41529716b3447f8d972b0e7369192dbe83e80b05d92afb",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 12609,
+          "foldedCu": 12600
+        },
+        {
+          "name": "increment",
+          "packedCu": 2814,
+          "foldedCu": 2809
+        }
+      ]
+    },
+    {
+      "case": "counter",
+      "peer": "anchor_v2",
+      "inputSha256": "7a9a08c3db03399ea7db373e1582cc166b858316ff326bbb8d691636214ef39a",
+      "inputBytes": 8216,
+      "deployedBytes": 7928,
+      "args": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-data",
+        "afaf6d1f0d989bed",
+        "--increment-data",
+        "0b12680968ae3b21",
+        "--account-size",
+        "24",
+        "--account-discriminator",
+        "6217cd9f0eca4f8b",
+        "--bump-offset",
+        "16",
+        "--count-offset",
+        "8"
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 24,
+          "minimumLamports": 1057920
+        }
+      },
+      "packedSha256": "3ac433f7e654d81e373a7aa5a2bf982380b1e98b62c53fe86d3b61b23e0a417a",
+      "foldedSha256": "e1e45f87fa0c010b1116d748af32b0aeae626b2047837fb5b0713b5a5652c049",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 3556,
+          "foldedCu": 3553
+        },
+        {
+          "name": "increment",
+          "packedCu": 640,
+          "foldedCu": 637
+        }
+      ]
+    },
+    {
+      "case": "vault",
+      "peer": "hopper",
+      "inputSha256": "3e9febb9bdc87e8c9652fded0d488641584a1159ebddf1906f82bf12764b40d5",
+      "inputBytes": 7200,
+      "deployedBytes": 6912,
+      "args": [
+        "--program-id",
+        "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "--case",
+        "vault",
+        "--initialize-takes-bump",
+        "--ix",
+        "initialize=00",
+        "--ix",
+        "deposit=01",
+        "--ix",
+        "withdraw=02",
+        "--ix",
+        "close=03"
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 65,
+          "minimumLamports": 1343280
+        }
+      },
+      "packedSha256": "72d65890b63d02521c922f722aad7b38275f4e486dea15059e8e8d4ccf782b03",
+      "foldedSha256": "8545bbea2bcd7ffad91116febee350e9d2cb7b8f597a5ec4869e4655d031611c",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 1369,
+          "foldedCu": 1367
+        },
+        {
+          "name": "deposit",
+          "packedCu": 1245,
+          "foldedCu": 1243
+        },
+        {
+          "name": "withdraw",
+          "packedCu": 91,
+          "foldedCu": 90
+        },
+        {
+          "name": "close",
+          "packedCu": 126,
+          "foldedCu": 124
+        }
+      ]
+    },
+    {
+      "case": "vault",
+      "peer": "pinocchio",
+      "inputSha256": "6fcd95775a84f995d958a0e054c888dd5d918e028728e26b9619a0c35809c106",
+      "inputBytes": 8096,
+      "deployedBytes": 7808,
+      "args": [
+        "--program-id",
+        "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "--case",
+        "vault",
+        "--initialize-takes-bump",
+        "--ix",
+        "initialize=00",
+        "--ix",
+        "deposit=01",
+        "--ix",
+        "withdraw=02",
+        "--ix",
+        "close=03"
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 1238880
+        }
+      },
+      "packedSha256": "983af2f2c32b006b51a788262e58c882267136b8c595a823a27fa70d2744c99c",
+      "foldedSha256": "fdba549a61ed06c8f68b0fa68df45c53112353c4a478997bc3acdce0013baed6",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 1393,
+          "foldedCu": 1392
+        },
+        {
+          "name": "deposit",
+          "packedCu": 2837,
+          "foldedCu": 2835
+        },
+        {
+          "name": "withdraw",
+          "packedCu": 1656,
+          "foldedCu": 1654
+        },
+        {
+          "name": "close",
+          "packedCu": 1675,
+          "foldedCu": 1673
+        }
+      ]
+    },
+    {
+      "case": "vault",
+      "peer": "pina",
+      "inputSha256": "de8a6e7058abd2dfbc0d134b3497aad29c437449e3b6ebd8af93e10a643726eb",
+      "inputBytes": 7736,
+      "deployedBytes": 7448,
+      "args": [
+        "--program-id",
+        "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "--case",
+        "vault",
+        "--initialize-takes-bump",
+        "--ix",
+        "initialize=00",
+        "--ix",
+        "deposit=01",
+        "--ix",
+        "withdraw=02",
+        "--ix",
+        "close=03",
+        "--verify-prefund",
+        "--account-size",
+        "50"
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 1238880
+        }
+      },
+      "packedSha256": "ebff0382dca83e84c67e30d4a0172f021b327cdfe383a6d8e2b1b74c923d0e8d",
+      "foldedSha256": "9361df2f1390f9e7819109d769e52c836722cba460b84f9123731f55112bbcdd",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 1399,
+          "foldedCu": 1398
+        },
+        {
+          "name": "deposit",
+          "packedCu": 1474,
+          "foldedCu": 1474
+        },
+        {
+          "name": "withdraw",
+          "packedCu": 298,
+          "foldedCu": 297
+        },
+        {
+          "name": "close",
+          "packedCu": 324,
+          "foldedCu": 323
+        }
+      ]
+    },
+    {
+      "case": "vault",
+      "peer": "pina-alt",
+      "inputSha256": "8bc09d0fd5b8bfdc59b4ecb122940fc60aa6a9bc7c800c098dcea45272916c4b",
+      "inputBytes": 7816,
+      "deployedBytes": 7528,
+      "args": [
+        "--program-id",
+        "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "--case",
+        "vault",
+        "--initialize-takes-bump",
+        "--ix",
+        "initialize=00",
+        "--ix",
+        "deposit=01",
+        "--ix",
+        "withdraw=02",
+        "--ix",
+        "close=03",
+        "--verify-prefund",
+        "--account-size",
+        "50"
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 1238880
+        }
+      },
+      "packedSha256": "a81c7f4557ce9481def09605f9a02f2bbaf1d9ae05dd851d155b53cce70f63b5",
+      "foldedSha256": "26c89241ce283aaa365e4373d5f4a62010f3f92c2e763f8b573784d74e8af419",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 1408,
+          "foldedCu": 1407
+        },
+        {
+          "name": "deposit",
+          "packedCu": 1467,
+          "foldedCu": 1467
+        },
+        {
+          "name": "withdraw",
+          "packedCu": 298,
+          "foldedCu": 297
+        },
+        {
+          "name": "close",
+          "packedCu": 324,
+          "foldedCu": 323
+        }
+      ]
+    },
+    {
+      "case": "vault",
+      "peer": "quasar",
+      "inputSha256": "2e52c353359c3c88b99508877579de151699602029ef32766f7a794caa9503b2",
+      "inputBytes": 14240,
+      "deployedBytes": 13952,
+      "args": [
+        "--program-id",
+        "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "--case",
+        "vault",
+        "--ix",
+        "initialize=00",
+        "--ix",
+        "deposit=01",
+        "--ix",
+        "withdraw=02",
+        "--ix",
+        "close=03"
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 1238880
+        }
+      },
+      "packedSha256": "b50866e068c0ce26895ae4cb5115943f84a4ac1526d03074528b11ceb77b1c81",
+      "foldedSha256": "4cc55cab5d3e6f90445e2756d2925d1313c1d7d81bb62b57db88465a81036737",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 2104,
+          "foldedCu": 2103
+        },
+        {
+          "name": "deposit",
+          "packedCu": 1443,
+          "foldedCu": 1442
+        },
+        {
+          "name": "withdraw",
+          "packedCu": 285,
+          "foldedCu": 284
+        },
+        {
+          "name": "close",
+          "packedCu": 254,
+          "foldedCu": 253
+        }
+      ]
+    },
+    {
+      "case": "vault",
+      "peer": "anchor_v1",
+      "inputSha256": "68f074bf0d89de6a63d1480d964c5cc4163f785454730df39e803506fa4d2138",
+      "inputBytes": 155984,
+      "deployedBytes": 155696,
+      "args": [
+        "--program-id",
+        "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "--case",
+        "vault",
+        "--ix",
+        "initialize=afaf6d1f0d989bed",
+        "--ix",
+        "deposit=f223c68952e1f2b6",
+        "--ix",
+        "withdraw=b712469c946da122",
+        "--ix",
+        "close=62a5c9b16c41ce60"
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 57,
+          "minimumLamports": 1287600
+        }
+      },
+      "packedSha256": "d3209d2592d91d2724cf5c4960597122628f58df0643516ad0960fd2f388e04a",
+      "foldedSha256": "0e34a029091f64943b68ef1ede3365ad231d8d1c2e52802be2aff34b2d01b14a",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 6690,
+          "foldedCu": 6681
+        },
+        {
+          "name": "deposit",
+          "packedCu": 4569,
+          "foldedCu": 4563
+        },
+        {
+          "name": "withdraw",
+          "packedCu": 2989,
+          "foldedCu": 2984
+        },
+        {
+          "name": "close",
+          "packedCu": 2797,
+          "foldedCu": 2793
+        }
+      ]
+    },
+    {
+      "case": "vault",
+      "peer": "anchor_v2",
+      "inputSha256": "626eafc49d9169e8610171c348a3bf3ae0f49e56a47c7b258810773ca060c185",
+      "inputBytes": 36744,
+      "deployedBytes": 36456,
+      "args": [
+        "--program-id",
+        "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "--case",
+        "vault",
+        "--ix",
+        "initialize=afaf6d1f0d989bed",
+        "--ix",
+        "deposit=f223c68952e1f2b6",
+        "--ix",
+        "withdraw=b712469c946da122",
+        "--ix",
+        "close=62a5c9b16c41ce60"
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 64,
+          "minimumLamports": 1336320
+        }
+      },
+      "packedSha256": "081da68b8fb3937836914838e7fba1b531df0a22eedcdd0b9ffd3aba12256460",
+      "foldedSha256": "1e51a08ce6b4a1f70223fc23fade6a2e926cc9d98e3f54b8df448584c85c24ca",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 2179,
+          "foldedCu": 2176
+        },
+        {
+          "name": "deposit",
+          "packedCu": 2342,
+          "foldedCu": 2338
+        },
+        {
+          "name": "withdraw",
+          "packedCu": 588,
+          "foldedCu": 584
+        },
+        {
+          "name": "close",
+          "packedCu": 577,
+          "foldedCu": 574
+        }
+      ]
+    },
+    {
+      "case": "treasury",
+      "peer": "hopper",
+      "inputSha256": "0ea4343d0c5e78b1e54299e2ff4348398e835e8acc2e13a6fc5a6122994b5950",
+      "inputBytes": 21160,
+      "deployedBytes": 20872,
+      "args": [
+        "--program-id",
+        "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "--case",
+        "treasury",
+        "--initialize-takes-bump",
+        "--ix",
+        "init_treasury=00",
+        "--ix",
+        "set_guardian=01",
+        "--ix",
+        "set_paused=02",
+        "--ix",
+        "deposit=03",
+        "--ix",
+        "add_member=04",
+        "--ix",
+        "update_member=05",
+        "--ix",
+        "remove_member=06",
+        "--ix",
+        "create_proposal=07",
+        "--ix",
+        "approve_proposal=08",
+        "--ix",
+        "execute_proposal=09"
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 100,
+          "minimumLamports": 1586880
+        },
+        "member": {
+          "bytes": 99,
+          "minimumLamports": 1579920
+        },
+        "proposal": {
+          "bytes": 163,
+          "minimumLamports": 2025360
+        }
+      },
+      "packedSha256": "14f82effbaa1e0bb8e067b97477998513a2127cca268671c894384b50ebe8198",
+      "foldedSha256": "16c9163ec8daee862d7ab4a5b920023eb04a38cd2ea6c493afcbb95248c47403",
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "packedCu": 1401,
+          "foldedCu": 1399
+        },
+        {
+          "name": "set_guardian",
+          "packedCu": 76,
+          "foldedCu": 74
+        },
+        {
+          "name": "set_paused",
+          "packedCu": 66,
+          "foldedCu": 65
+        },
+        {
+          "name": "deposit",
+          "packedCu": 1227,
+          "foldedCu": 1225
+        },
+        {
+          "name": "add_member",
+          "packedCu": 1470,
+          "foldedCu": 1468
+        },
+        {
+          "name": "update_member",
+          "packedCu": 132,
+          "foldedCu": 130
+        },
+        {
+          "name": "create_proposal",
+          "packedCu": 1566,
+          "foldedCu": 1564
+        },
+        {
+          "name": "approve_proposal",
+          "packedCu": 186,
+          "foldedCu": 184
+        },
+        {
+          "name": "execute_proposal",
+          "packedCu": 224,
+          "foldedCu": 223
+        },
+        {
+          "name": "remove_member",
+          "packedCu": 198,
+          "foldedCu": 196
+        }
+      ]
+    },
+    {
+      "case": "treasury",
+      "peer": "pinocchio",
+      "inputSha256": "ed6b3f9426b9edb66fe6cc3ccdd582e8d63487816200b9a7424d7a20057df692",
+      "inputBytes": 21632,
+      "deployedBytes": 21344,
+      "args": [
+        "--program-id",
+        "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "--case",
+        "treasury",
+        "--initialize-takes-bump",
+        "--ix",
+        "init_treasury=00",
+        "--ix",
+        "set_guardian=01",
+        "--ix",
+        "set_paused=02",
+        "--ix",
+        "deposit=03",
+        "--ix",
+        "add_member=04",
+        "--ix",
+        "update_member=05",
+        "--ix",
+        "remove_member=06",
+        "--ix",
+        "create_proposal=07",
+        "--ix",
+        "approve_proposal=08",
+        "--ix",
+        "execute_proposal=09"
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 1482480
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 1475520
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 1920960
+        }
+      },
+      "packedSha256": "5dd6e603f64fbe36408fc4127924ce52092eb69d81aa4502f03f69df28e863c1",
+      "foldedSha256": "c376df7477c600000839cd0559b88ff045019443ad0d5cd1d8ccf74c6a2dc057",
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "packedCu": 1437,
+          "foldedCu": 1437
+        },
+        {
+          "name": "set_guardian",
+          "packedCu": 1677,
+          "foldedCu": 1676
+        },
+        {
+          "name": "set_paused",
+          "packedCu": 87,
+          "foldedCu": 87
+        },
+        {
+          "name": "deposit",
+          "packedCu": 1259,
+          "foldedCu": 1259
+        },
+        {
+          "name": "add_member",
+          "packedCu": 3090,
+          "foldedCu": 3089
+        },
+        {
+          "name": "update_member",
+          "packedCu": 3349,
+          "foldedCu": 3347
+        },
+        {
+          "name": "create_proposal",
+          "packedCu": 3150,
+          "foldedCu": 3149
+        },
+        {
+          "name": "approve_proposal",
+          "packedCu": 3378,
+          "foldedCu": 3376
+        },
+        {
+          "name": "execute_proposal",
+          "packedCu": 3440,
+          "foldedCu": 3438
+        },
+        {
+          "name": "remove_member",
+          "packedCu": 3353,
+          "foldedCu": 3351
+        }
+      ]
+    },
+    {
+      "case": "treasury",
+      "peer": "pina",
+      "inputSha256": "53b878288d015e2685cff2f84efc45626d47335c81b62c0b44382cbc089b30c0",
+      "inputBytes": 22424,
+      "deployedBytes": 22136,
+      "args": [
+        "--program-id",
+        "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "--case",
+        "treasury",
+        "--initialize-takes-bump",
+        "--ix",
+        "init_treasury=00",
+        "--ix",
+        "set_guardian=01",
+        "--ix",
+        "set_paused=02",
+        "--ix",
+        "deposit=03",
+        "--ix",
+        "add_member=04",
+        "--ix",
+        "update_member=05",
+        "--ix",
+        "remove_member=06",
+        "--ix",
+        "create_proposal=07",
+        "--ix",
+        "approve_proposal=08",
+        "--ix",
+        "execute_proposal=09"
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 1482480
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 1475520
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 1920960
+        }
+      },
+      "packedSha256": "9ba4a12680c7811dfad6035ac6593cfb295d2300151ce0b06289d147366afbee",
+      "foldedSha256": "900d58b285f74a41cf38d100b9a04ef7f74e4c38ef120aad1607a689ed7a7bd4",
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "packedCu": 1419,
+          "foldedCu": 1418
+        },
+        {
+          "name": "set_guardian",
+          "packedCu": 269,
+          "foldedCu": 268
+        },
+        {
+          "name": "set_paused",
+          "packedCu": 82,
+          "foldedCu": 81
+        },
+        {
+          "name": "deposit",
+          "packedCu": 1273,
+          "foldedCu": 1273
+        },
+        {
+          "name": "add_member",
+          "packedCu": 1665,
+          "foldedCu": 1664
+        },
+        {
+          "name": "update_member",
+          "packedCu": 526,
+          "foldedCu": 525
+        },
+        {
+          "name": "create_proposal",
+          "packedCu": 1760,
+          "foldedCu": 1760
+        },
+        {
+          "name": "approve_proposal",
+          "packedCu": 595,
+          "foldedCu": 594
+        },
+        {
+          "name": "execute_proposal",
+          "packedCu": 653,
+          "foldedCu": 652
+        },
+        {
+          "name": "remove_member",
+          "packedCu": 606,
+          "foldedCu": 605
+        }
+      ]
+    },
+    {
+      "case": "treasury",
+      "peer": "pina-alt",
+      "inputSha256": "18b3c02b23c5db1084bf4d7040b3063e883605b07d0a6f988987f3e677be5833",
+      "inputBytes": 21792,
+      "deployedBytes": 21504,
+      "args": [
+        "--program-id",
+        "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "--case",
+        "treasury",
+        "--initialize-takes-bump",
+        "--ix",
+        "init_treasury=00",
+        "--ix",
+        "set_guardian=01",
+        "--ix",
+        "set_paused=02",
+        "--ix",
+        "deposit=03",
+        "--ix",
+        "add_member=04",
+        "--ix",
+        "update_member=05",
+        "--ix",
+        "remove_member=06",
+        "--ix",
+        "create_proposal=07",
+        "--ix",
+        "approve_proposal=08",
+        "--ix",
+        "execute_proposal=09"
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 1482480
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 1475520
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 1920960
+        }
+      },
+      "packedSha256": "216152de79e665ba1288172662e9cdb8bfe93a59539462291fcdc05872e13a85",
+      "foldedSha256": "fd9a45950dc8156594c1fc517276f93fd905846061308ca9212a577096098e5b",
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "packedCu": 1428,
+          "foldedCu": 1428
+        },
+        {
+          "name": "set_guardian",
+          "packedCu": 270,
+          "foldedCu": 270
+        },
+        {
+          "name": "set_paused",
+          "packedCu": 83,
+          "foldedCu": 83
+        },
+        {
+          "name": "deposit",
+          "packedCu": 1267,
+          "foldedCu": 1267
+        },
+        {
+          "name": "add_member",
+          "packedCu": 1674,
+          "foldedCu": 1674
+        },
+        {
+          "name": "update_member",
+          "packedCu": 527,
+          "foldedCu": 527
+        },
+        {
+          "name": "create_proposal",
+          "packedCu": 1772,
+          "foldedCu": 1772
+        },
+        {
+          "name": "approve_proposal",
+          "packedCu": 596,
+          "foldedCu": 596
+        },
+        {
+          "name": "execute_proposal",
+          "packedCu": 654,
+          "foldedCu": 654
+        },
+        {
+          "name": "remove_member",
+          "packedCu": 606,
+          "foldedCu": 606
+        }
+      ]
+    },
+    {
+      "case": "treasury",
+      "peer": "quasar",
+      "inputSha256": "1553d3825984ade12936f9f7543d22cfbbcbda6745a7c1cdbf164595f6ee8eb1",
+      "inputBytes": 33536,
+      "deployedBytes": 33248,
+      "args": [
+        "--program-id",
+        "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "--case",
+        "treasury",
+        "--ix",
+        "init_treasury=00",
+        "--ix",
+        "set_guardian=01",
+        "--ix",
+        "set_paused=02",
+        "--ix",
+        "deposit=03",
+        "--ix",
+        "add_member=04",
+        "--ix",
+        "update_member=05",
+        "--ix",
+        "remove_member=06",
+        "--ix",
+        "create_proposal=07",
+        "--ix",
+        "approve_proposal=08",
+        "--ix",
+        "execute_proposal=09"
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 1482480
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 1475520
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 1920960
+        }
+      },
+      "packedSha256": "24e93077d8f3df6517d868f4020fab5215d20a7d19c817bc1030bbdbd7e69e56",
+      "foldedSha256": "92357263d351d9047da71753cab910685f5b267c7d1ec076620aaa2cf66472ea",
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "packedCu": 1835,
+          "foldedCu": 1835
+        },
+        {
+          "name": "set_guardian",
+          "packedCu": 263,
+          "foldedCu": 262
+        },
+        {
+          "name": "set_paused",
+          "packedCu": 65,
+          "foldedCu": 64
+        },
+        {
+          "name": "deposit",
+          "packedCu": 1217,
+          "foldedCu": 1216
+        },
+        {
+          "name": "add_member",
+          "packedCu": 2826,
+          "foldedCu": 2825
+        },
+        {
+          "name": "update_member",
+          "packedCu": 537,
+          "foldedCu": 536
+        },
+        {
+          "name": "create_proposal",
+          "packedCu": 2579,
+          "foldedCu": 2578
+        },
+        {
+          "name": "approve_proposal",
+          "packedCu": 621,
+          "foldedCu": 620
+        },
+        {
+          "name": "execute_proposal",
+          "packedCu": 683,
+          "foldedCu": 683
+        },
+        {
+          "name": "remove_member",
+          "packedCu": 584,
+          "foldedCu": 584
+        }
+      ]
+    },
+    {
+      "case": "treasury",
+      "peer": "anchor_v1",
+      "inputSha256": "2d12a72f26bf13cb912257c81c166095c08d9f118313e9927d0d7b9c447e47bb",
+      "inputBytes": 229448,
+      "deployedBytes": 229160,
+      "args": [
+        "--program-id",
+        "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "--case",
+        "treasury",
+        "--ix",
+        "init_treasury=6998ad339e97310e",
+        "--ix",
+        "set_guardian=93f332799aa4321e",
+        "--ix",
+        "set_paused=5b3c7dc0b0e1a6da",
+        "--ix",
+        "deposit=f223c68952e1f2b6",
+        "--ix",
+        "add_member=0d747b827ec63922",
+        "--ix",
+        "update_member=2ee503c22f69d31c",
+        "--ix",
+        "remove_member=ab39e796a7801237",
+        "--ix",
+        "create_proposal=847444aed8a0c616",
+        "--ix",
+        "approve_proposal=886c665562720793",
+        "--ix",
+        "execute_proposal=ba3c74856c806f1c"
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 92,
+          "minimumLamports": 1531200
+        },
+        "member": {
+          "bytes": 91,
+          "minimumLamports": 1524240
+        },
+        "proposal": {
+          "bytes": 155,
+          "minimumLamports": 1969680
+        }
+      },
+      "packedSha256": "4fe7488cbc6d6bfa439a2d65b2d642480775b9a0164764f3f0378d9279a3e39d",
+      "foldedSha256": "095c96ee7afa2b50be5ab3085b5c2180f15943809c0def7628aa7b6c91336f08",
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "packedCu": 5525,
+          "foldedCu": 5516
+        },
+        {
+          "name": "set_guardian",
+          "packedCu": 3169,
+          "foldedCu": 3164
+        },
+        {
+          "name": "set_paused",
+          "packedCu": 1567,
+          "foldedCu": 1562
+        },
+        {
+          "name": "deposit",
+          "packedCu": 3177,
+          "foldedCu": 3171
+        },
+        {
+          "name": "add_member",
+          "packedCu": 11556,
+          "foldedCu": 11543
+        },
+        {
+          "name": "update_member",
+          "packedCu": 5095,
+          "foldedCu": 5088
+        },
+        {
+          "name": "create_proposal",
+          "packedCu": 10597,
+          "foldedCu": 10582
+        },
+        {
+          "name": "approve_proposal",
+          "packedCu": 5586,
+          "foldedCu": 5577
+        },
+        {
+          "name": "execute_proposal",
+          "packedCu": 7414,
+          "foldedCu": 7402
+        },
+        {
+          "name": "remove_member",
+          "packedCu": 5808,
+          "foldedCu": 5801
+        }
+      ]
+    },
+    {
+      "case": "treasury",
+      "peer": "anchor_v2",
+      "inputSha256": "9b8cdf40cf8d3501218d5d785f6d7d1ee4db2d48256cb91f7de1e2d4de2c595b",
+      "inputBytes": 65704,
+      "deployedBytes": 65416,
+      "args": [
+        "--program-id",
+        "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "--case",
+        "treasury",
+        "--ix",
+        "init_treasury=6998ad339e97310e",
+        "--ix",
+        "set_guardian=93f332799aa4321e",
+        "--ix",
+        "set_paused=5b3c7dc0b0e1a6da",
+        "--ix",
+        "deposit=f223c68952e1f2b6",
+        "--ix",
+        "add_member=0d747b827ec63922",
+        "--ix",
+        "update_member=2ee503c22f69d31c",
+        "--ix",
+        "remove_member=ab39e796a7801237",
+        "--ix",
+        "create_proposal=847444aed8a0c616",
+        "--ix",
+        "approve_proposal=886c665562720793",
+        "--ix",
+        "execute_proposal=ba3c74856c806f1c"
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 96,
+          "minimumLamports": 1559040
+        },
+        "member": {
+          "bytes": 96,
+          "minimumLamports": 1559040
+        },
+        "proposal": {
+          "bytes": 160,
+          "minimumLamports": 2004480
+        }
+      },
+      "packedSha256": "9ead19a4e17f9aa70e1ac04b89db9e8d5f2334bde2faa42d6dffe46573c69b99",
+      "foldedSha256": "ad25293738e1b1f1325f2b2a2600bf2fbdfaf3c23ffac0f2879b020c4cc5699b",
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "packedCu": 1935,
+          "foldedCu": 1931
+        },
+        {
+          "name": "set_guardian",
+          "packedCu": 612,
+          "foldedCu": 609
+        },
+        {
+          "name": "set_paused",
+          "packedCu": 147,
+          "foldedCu": 145
+        },
+        {
+          "name": "deposit",
+          "packedCu": 1912,
+          "foldedCu": 1909
+        },
+        {
+          "name": "add_member",
+          "packedCu": 3201,
+          "foldedCu": 3197
+        },
+        {
+          "name": "update_member",
+          "packedCu": 1188,
+          "foldedCu": 1185
+        },
+        {
+          "name": "create_proposal",
+          "packedCu": 3004,
+          "foldedCu": 3000
+        },
+        {
+          "name": "approve_proposal",
+          "packedCu": 1306,
+          "foldedCu": 1303
+        },
+        {
+          "name": "execute_proposal",
+          "packedCu": 1374,
+          "foldedCu": 1371
+        },
+        {
+          "name": "remove_member",
+          "packedCu": 1224,
+          "foldedCu": 1222
+        }
+      ]
+    },
+    {
+      "case": "hello",
+      "peer": "Anchor 1 master",
+      "inputSha256": "69d5f576b35fe69671fd96dacb4042f384831a2d80c61a0a11d033dc44a48b1e",
+      "inputBytes": 63728,
+      "deployedBytes": 63440,
+      "args": [
+        "--program-id",
+        "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "--case",
+        "hello",
+        "--hello-data",
+        "95763bdcc47fa1b3",
+        "--expect-log",
+        "Hello, Solana!"
+      ],
+      "layouts": {},
+      "packedSha256": "c56afe0e9ec5bb9b4b5d3fedd49e4a9614f0dcfb9f2c7f30004e4398515f5091",
+      "foldedSha256": "82b1852e4e270036544090b21e9ce710340dfd9af425bf0fff3167488d2f2187",
+      "instructions": [
+        {
+          "name": "hello",
+          "packedCu": 362,
+          "foldedCu": 360
+        }
+      ]
+    },
+    {
+      "case": "counter",
+      "peer": "Anchor 1 master",
+      "inputSha256": "19a658d193238aaa592fcd636f02073387b142a60761cb01388c0c1c8426a468",
+      "inputBytes": 131248,
+      "deployedBytes": 130960,
+      "args": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-data",
+        "afaf6d1f0d989bed",
+        "--increment-data",
+        "0b12680968ae3b21",
+        "--account-size",
+        "17",
+        "--account-discriminator",
+        "6217cd9f0eca4f8b",
+        "--bump-offset",
+        "16",
+        "--count-offset",
+        "8"
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 17,
+          "minimumLamports": 1009200
+        }
+      },
+      "packedSha256": "bda559eb466c81ef05e4b6244452498adf43e05b2abe7121b669cfd2d385ff03",
+      "foldedSha256": "d1902a35448d74b1c0e8d3248470088ca6c27d16cb91e1f03c3f2efa19054b7d",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 12609,
+          "foldedCu": 12600
+        },
+        {
+          "name": "increment",
+          "packedCu": 2278,
+          "foldedCu": 2273
+        }
+      ]
+    },
+    {
+      "case": "vault",
+      "peer": "Anchor 1 master",
+      "inputSha256": "3d396962801e1ee3d48a98e3e80ac5742fbc81145841e970be7c00aee1c6eb4f",
+      "inputBytes": 147392,
+      "deployedBytes": 147104,
+      "args": [
+        "--program-id",
+        "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "--case",
+        "vault",
+        "--ix",
+        "initialize=afaf6d1f0d989bed",
+        "--ix",
+        "deposit=f223c68952e1f2b6",
+        "--ix",
+        "withdraw=b712469c946da122",
+        "--ix",
+        "close=62a5c9b16c41ce60"
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 57,
+          "minimumLamports": 1287600
+        }
+      },
+      "packedSha256": "e656e5f0786887ed96d36e8f3c2c1852479fa58afb5b019367b1abc14668a1ba",
+      "foldedSha256": "1bad1ba36ee9b1cf7750b3dd91da147c0ee27ec5b48ff6cc005bdf12232ecc34",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 6690,
+          "foldedCu": 6681
+        },
+        {
+          "name": "deposit",
+          "packedCu": 4000,
+          "foldedCu": 3994
+        },
+        {
+          "name": "withdraw",
+          "packedCu": 2420,
+          "foldedCu": 2415
+        },
+        {
+          "name": "close",
+          "packedCu": 2229,
+          "foldedCu": 2225
+        }
+      ]
+    },
+    {
+      "case": "treasury",
+      "peer": "Anchor 1 master",
+      "inputSha256": "8475a8bd268f06f49fe1d1388ec21d1e79f2318f10c1b6304a80da9140a1fb6d",
+      "inputBytes": 219616,
+      "deployedBytes": 219328,
+      "args": [
+        "--program-id",
+        "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "--case",
+        "treasury",
+        "--ix",
+        "init_treasury=6998ad339e97310e",
+        "--ix",
+        "set_guardian=93f332799aa4321e",
+        "--ix",
+        "set_paused=5b3c7dc0b0e1a6da",
+        "--ix",
+        "deposit=f223c68952e1f2b6",
+        "--ix",
+        "add_member=0d747b827ec63922",
+        "--ix",
+        "update_member=2ee503c22f69d31c",
+        "--ix",
+        "remove_member=ab39e796a7801237",
+        "--ix",
+        "create_proposal=847444aed8a0c616",
+        "--ix",
+        "approve_proposal=886c665562720793",
+        "--ix",
+        "execute_proposal=ba3c74856c806f1c"
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 92,
+          "minimumLamports": 1531200
+        },
+        "member": {
+          "bytes": 91,
+          "minimumLamports": 1524240
+        },
+        "proposal": {
+          "bytes": 155,
+          "minimumLamports": 1969680
+        }
+      },
+      "packedSha256": "b7b5a843d638e98adfc38f8c32b142d28845c9d785776d2ba1bb229ab1145f30",
+      "foldedSha256": "2764f39a2fd5a846c75589f83e8bcbd5e815c1205c229ba4db076fefa1a193c5",
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "packedCu": 5525,
+          "foldedCu": 5516
+        },
+        {
+          "name": "set_guardian",
+          "packedCu": 2601,
+          "foldedCu": 2596
+        },
+        {
+          "name": "set_paused",
+          "packedCu": 994,
+          "foldedCu": 989
+        },
+        {
+          "name": "deposit",
+          "packedCu": 2604,
+          "foldedCu": 2598
+        },
+        {
+          "name": "add_member",
+          "packedCu": 10960,
+          "foldedCu": 10947
+        },
+        {
+          "name": "update_member",
+          "packedCu": 4533,
+          "foldedCu": 4526
+        },
+        {
+          "name": "create_proposal",
+          "packedCu": 10001,
+          "foldedCu": 9986
+        },
+        {
+          "name": "approve_proposal",
+          "packedCu": 5018,
+          "foldedCu": 5009
+        },
+        {
+          "name": "execute_proposal",
+          "packedCu": 5952,
+          "foldedCu": 5940
+        },
+        {
+          "name": "remove_member",
+          "packedCu": 4790,
+          "foldedCu": 4783
+        }
+      ]
+    },
+    {
+      "case": "hello",
+      "peer": "Quasar master",
+      "inputSha256": "ceef4a3e50107789c2cb933263e54b8781527e99d1892eb200cb4faa8d31a398",
+      "inputBytes": 1864,
+      "deployedBytes": 1576,
+      "args": [
+        "--program-id",
+        "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "--case",
+        "hello",
+        "--hello-data",
+        "00",
+        "--expect-log",
+        "Hello, Solana!"
+      ],
+      "layouts": {},
+      "packedSha256": "801fc6c2afd1c3d03557814715bff6d25bde73118c24f82680d004687f0607e6",
+      "foldedSha256": "c4d2ccf13ece25744c5cc59ab7025bd7c2faa8178cb06d9d89a517f16eb25f46",
+      "instructions": [
+        {
+          "name": "hello",
+          "packedCu": 115,
+          "foldedCu": 114
+        }
+      ]
+    },
+    {
+      "case": "counter",
+      "peer": "Quasar master",
+      "inputSha256": "e4e34c5f2b59042e557811152c8b82ab824a92978274a56e46da84ead7e87e5e",
+      "inputBytes": 7216,
+      "deployedBytes": 6928,
+      "args": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-data",
+        "00",
+        "--increment-data",
+        "01",
+        "--account-size",
+        "10",
+        "--account-discriminator",
+        "01",
+        "--bump-offset",
+        "1",
+        "--count-offset",
+        "2"
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 960480
+        }
+      },
+      "packedSha256": "10eb4ef44107b8270bd14a17fa17abb58e14c0e3360383a600f736ffc39e47e0",
+      "foldedSha256": "0e595ec865bf07e8754ca05ebcfa07abca8aa8c957b860107780cd53fa4d00af",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 3515,
+          "foldedCu": 3514
+        },
+        {
+          "name": "increment",
+          "packedCu": 330,
+          "foldedCu": 329
+        }
+      ]
+    },
+    {
+      "case": "vault",
+      "peer": "Quasar master",
+      "inputSha256": "c58009754b9d082c9b666682ba5ed5ec113c29d8decc4fc910b4c5d501abe25a",
+      "inputBytes": 10768,
+      "deployedBytes": 10480,
+      "args": [
+        "--program-id",
+        "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "--case",
+        "vault",
+        "--ix",
+        "initialize=00",
+        "--ix",
+        "deposit=01",
+        "--ix",
+        "withdraw=02",
+        "--ix",
+        "close=03"
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 1238880
+        }
+      },
+      "packedSha256": "601f032c2e153c94edef139d48fffe6124e25669c88d075783fc6d75ecfbd79d",
+      "foldedSha256": "99a16dbc1c92ffb1abeb4e1bf209c59653b8fd5ff43d4c8af7fda3f2cbd961dd",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 2110,
+          "foldedCu": 2109
+        },
+        {
+          "name": "deposit",
+          "packedCu": 1450,
+          "foldedCu": 1449
+        },
+        {
+          "name": "withdraw",
+          "packedCu": 272,
+          "foldedCu": 271
+        },
+        {
+          "name": "close",
+          "packedCu": 273,
+          "foldedCu": 272
+        }
+      ]
+    },
+    {
+      "case": "treasury",
+      "peer": "Quasar master",
+      "inputSha256": "a4a2d2d108e43d04c3a89c18e0a77d060e6e6733c40689adaacf0bbab31c11b9",
+      "inputBytes": 32400,
+      "deployedBytes": 32112,
+      "args": [
+        "--program-id",
+        "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "--case",
+        "treasury",
+        "--ix",
+        "init_treasury=00",
+        "--ix",
+        "set_guardian=01",
+        "--ix",
+        "set_paused=02",
+        "--ix",
+        "deposit=03",
+        "--ix",
+        "add_member=04",
+        "--ix",
+        "update_member=05",
+        "--ix",
+        "remove_member=06",
+        "--ix",
+        "create_proposal=07",
+        "--ix",
+        "approve_proposal=08",
+        "--ix",
+        "execute_proposal=09"
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 1482480
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 1475520
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 1920960
+        }
+      },
+      "packedSha256": "02423436ab77b619ea6b7db75d1477471495497a5b377f6e96140675276d3e32",
+      "foldedSha256": "02b0f8060c29e0d054e8adfff64a170adbeb417fd9c6aa72eef4e5e55d02536d",
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "packedCu": 1818,
+          "foldedCu": 1818
+        },
+        {
+          "name": "set_guardian",
+          "packedCu": 255,
+          "foldedCu": 255
+        },
+        {
+          "name": "set_paused",
+          "packedCu": 64,
+          "foldedCu": 64
+        },
+        {
+          "name": "deposit",
+          "packedCu": 1238,
+          "foldedCu": 1238
+        },
+        {
+          "name": "add_member",
+          "packedCu": 2849,
+          "foldedCu": 2849
+        },
+        {
+          "name": "update_member",
+          "packedCu": 505,
+          "foldedCu": 505
+        },
+        {
+          "name": "create_proposal",
+          "packedCu": 2647,
+          "foldedCu": 2646
+        },
+        {
+          "name": "approve_proposal",
+          "packedCu": 569,
+          "foldedCu": 569
+        },
+        {
+          "name": "execute_proposal",
+          "packedCu": 687,
+          "foldedCu": 687
+        },
+        {
+          "name": "remove_member",
+          "packedCu": 552,
+          "foldedCu": 552
+        }
+      ]
+    },
+    {
+      "case": "hello",
+      "peer": "Anchor v2 anchor-next",
+      "inputSha256": "c3f26afc8922a5f699c5a9af7c58b9dc32870bf56b099f9f38ba90776b23069e",
+      "inputBytes": 2936,
+      "deployedBytes": 2648,
+      "args": [
+        "--program-id",
+        "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "--case",
+        "hello",
+        "--hello-data",
+        "95763bdcc47fa1b3",
+        "--expect-log",
+        "Hello, Solana!"
+      ],
+      "layouts": {},
+      "packedSha256": "ba8e90bd69d095c999b8f23d613adc327b737308dfb50fec9720352a25347fdc",
+      "foldedSha256": "9fc9533053a40fc4262773d294a74eb8c27787a7758d83054fb4edb432cc647c",
+      "instructions": [
+        {
+          "name": "hello",
+          "packedCu": 158,
+          "foldedCu": 157
+        }
+      ]
+    },
+    {
+      "case": "counter",
+      "peer": "Anchor v2 anchor-next",
+      "inputSha256": "3eb6751586efe3fa1e92ac92d25ac5ad11cdbf4103a15ce74eee1b7883875555",
+      "inputBytes": 8720,
+      "deployedBytes": 8432,
+      "args": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-data",
+        "afaf6d1f0d989bed",
+        "--increment-data",
+        "0b12680968ae3b21",
+        "--account-size",
+        "24",
+        "--account-discriminator",
+        "6217cd9f0eca4f8b",
+        "--bump-offset",
+        "16",
+        "--count-offset",
+        "8"
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 24,
+          "minimumLamports": 1057920
+        }
+      },
+      "packedSha256": "51dc22e4de91ab4fa99a316bac8e707b7927f6fe6e2d5d7a8a1b129da59e593d",
+      "foldedSha256": "b8960986b96603c0bbe356296098124096a6b578dc18340ba3670502f1604ea6",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 3554,
+          "foldedCu": 3551
+        },
+        {
+          "name": "increment",
+          "packedCu": 640,
+          "foldedCu": 637
+        }
+      ]
+    },
+    {
+      "case": "vault",
+      "peer": "Anchor v2 anchor-next",
+      "inputSha256": "9233dfe0523dcbb4e9ce3c4bb9cf936419d0e62a1298077feca86bedc7cdf6e8",
+      "inputBytes": 50080,
+      "deployedBytes": 49792,
+      "args": [
+        "--program-id",
+        "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "--case",
+        "vault",
+        "--ix",
+        "initialize=afaf6d1f0d989bed",
+        "--ix",
+        "deposit=f223c68952e1f2b6",
+        "--ix",
+        "withdraw=b712469c946da122",
+        "--ix",
+        "close=62a5c9b16c41ce60"
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 64,
+          "minimumLamports": 1336320
+        }
+      },
+      "packedSha256": "a98176fe861c7c05909f6d49290e5328716999e014b9c8d72403039d0b83014e",
+      "foldedSha256": "01198cfe15c5f1c99e3db68ba8dbfa5c957c7610bbb47d3f698a865eb12fbf4e",
+      "instructions": [
+        {
+          "name": "initialize",
+          "packedCu": 2177,
+          "foldedCu": 2174
+        },
+        {
+          "name": "deposit",
+          "packedCu": 3085,
+          "foldedCu": 3081
+        },
+        {
+          "name": "withdraw",
+          "packedCu": 588,
+          "foldedCu": 584
+        },
+        {
+          "name": "close",
+          "packedCu": 577,
+          "foldedCu": 574
+        }
+      ]
+    },
+    {
+      "case": "treasury",
+      "peer": "Anchor v2 anchor-next",
+      "inputSha256": "d0b93b821d001f4940d996fc28d818205c5cf568771bd2223ab5318525879c2e",
+      "inputBytes": 79016,
+      "deployedBytes": 78728,
+      "args": [
+        "--program-id",
+        "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "--case",
+        "treasury",
+        "--ix",
+        "init_treasury=6998ad339e97310e",
+        "--ix",
+        "set_guardian=93f332799aa4321e",
+        "--ix",
+        "set_paused=5b3c7dc0b0e1a6da",
+        "--ix",
+        "deposit=f223c68952e1f2b6",
+        "--ix",
+        "add_member=0d747b827ec63922",
+        "--ix",
+        "update_member=2ee503c22f69d31c",
+        "--ix",
+        "remove_member=ab39e796a7801237",
+        "--ix",
+        "create_proposal=847444aed8a0c616",
+        "--ix",
+        "approve_proposal=886c665562720793",
+        "--ix",
+        "execute_proposal=ba3c74856c806f1c"
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 96,
+          "minimumLamports": 1559040
+        },
+        "member": {
+          "bytes": 96,
+          "minimumLamports": 1559040
+        },
+        "proposal": {
+          "bytes": 160,
+          "minimumLamports": 2004480
+        }
+      },
+      "packedSha256": "a8357a676dfe080831972763ead443a3533c087e8422760c9d4c959ddd431acd",
+      "foldedSha256": "7a250444524da7d85e789fd1b77f612697f9d11843392afc49cd73487c6e7538",
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "packedCu": 1933,
+          "foldedCu": 1929
+        },
+        {
+          "name": "set_guardian",
+          "packedCu": 612,
+          "foldedCu": 609
+        },
+        {
+          "name": "set_paused",
+          "packedCu": 147,
+          "foldedCu": 145
+        },
+        {
+          "name": "deposit",
+          "packedCu": 2655,
+          "foldedCu": 2652
+        },
+        {
+          "name": "add_member",
+          "packedCu": 3201,
+          "foldedCu": 3197
+        },
+        {
+          "name": "update_member",
+          "packedCu": 1188,
+          "foldedCu": 1185
+        },
+        {
+          "name": "create_proposal",
+          "packedCu": 3002,
+          "foldedCu": 2998
+        },
+        {
+          "name": "approve_proposal",
+          "packedCu": 1306,
+          "foldedCu": 1303
+        },
+        {
+          "name": "execute_proposal",
+          "packedCu": 1374,
+          "foldedCu": 1371
+        },
+        {
+          "name": "remove_member",
+          "packedCu": 1224,
+          "foldedCu": 1222
+        }
+      ]
+    },
+    {
+      "case": "hello",
+      "peer": "Typhoon main",
+      "inputSha256": "c851b4460d762a310c83fba7473dfd68ed3b4bf3d75d170433d3be5b33039984",
+      "inputBytes": 2864,
+      "deployedBytes": 2576,
+      "args": [
+        "--program-id",
+        "Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS",
+        "--case",
+        "hello",
+        "--hello-data",
+        "00",
+        "--expect-log",
+        "Hello World"
+      ],
+      "layouts": {},
+      "packedSha256": "4d21930d02ddd18cc7c2cbea299895e3fc57f140021c6306a9fd0ce42b32acb5",
+      "foldedSha256": "4d21930d02ddd18cc7c2cbea299895e3fc57f140021c6306a9fd0ce42b32acb5",
+      "instructions": [
+        {
+          "name": "hello",
+          "packedCu": 131,
+          "foldedCu": 131
+        }
+      ]
+    },
+    {
+      "case": "hello",
+      "peer": "Typhoon v0.3.0",
+      "inputSha256": "1eba8b97f25ea061c06bba20f70577a3f1f4786b955004d4e399db6fdcbf523c",
+      "inputBytes": 3064,
+      "deployedBytes": 2776,
+      "args": [
+        "--program-id",
+        "Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS",
+        "--case",
+        "hello",
+        "--hello-data",
+        "00",
+        "--expect-log",
+        "Hello World"
+      ],
+      "layouts": {},
+      "packedSha256": "36386689044a2f5e19403ee610877b56fc75d843bd9356c691817cddaecdccf3",
+      "foldedSha256": "5ec808b0a16ce70cdcc2b1fe2e01dffd134db8ce8770a082294c538d2df60cc9",
+      "instructions": [
+        {
+          "name": "hello",
+          "packedCu": 138,
+          "foldedCu": 137
+        }
+      ]
+    }
+  ]
+}
