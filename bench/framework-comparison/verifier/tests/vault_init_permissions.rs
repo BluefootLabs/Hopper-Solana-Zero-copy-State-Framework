@@ -53,12 +53,22 @@ fn vault_creation_keeps_permission_precedence_and_state() {
         let ix = Instruction::new_with_bytes(PROGRAM, &[0, bump], metas);
         let before = control.process_instruction(&ix, &accounts);
         let after = candidate.process_instruction(&ix, &accounts);
-        assert_eq!(before.raw_result, after.raw_result, "flags {bits:05b}");
-        assert_eq!(
-            before.resulting_accounts, after.resulting_accounts,
-            "flags {bits:05b}"
-        );
-        if before.raw_result.is_err() {
+        // A vault that already signs is refused. A build from before
+        // December 13 derived its address and went on to create it.
+        let presigned = flag(0) && flag(1) && flag(2) && flag(3) && !flag(4);
+        if presigned {
+            assert!(
+                before.raw_result == Ok(()) || before.raw_result == after.raw_result,
+                "flags {bits:05b}"
+            );
+        } else {
+            assert_eq!(before.raw_result, after.raw_result, "flags {bits:05b}");
+            assert_eq!(
+                before.resulting_accounts, after.resulting_accounts,
+                "flags {bits:05b}"
+            );
+        }
+        if after.raw_result.is_err() {
             assert_eq!(after.resulting_accounts, accounts, "flags {bits:05b}");
         }
         let expected = if !flag(0) {
@@ -67,6 +77,8 @@ fn vault_creation_keeps_permission_precedence_and_state() {
             Err(InstructionError::Immutable)
         } else if flag(4) {
             Err(InstructionError::AccountAlreadyInitialized)
+        } else if flag(2) {
+            Err(InstructionError::InvalidSeeds)
         } else {
             Ok(())
         };

@@ -74,7 +74,7 @@ compiled for the chain target only. A program that allocates writes
 
 Prefer wrapper-backed `ctx.accounts.*` access. A field declared
 `State<'info, T>` or `StateMut<'info, T>` is validated once and held until the
-handler returns, so its fields are read and written in place:
+instruction ends, so its fields are read and written in place:
 
 ```rust
 ctx.accounts.counter.value.checked_add_assign(1)?;
@@ -83,6 +83,16 @@ ctx.accounts.counter.value.checked_add_assign(1)?;
 While an account is held nothing else can borrow, close, or resize it. The
 hold itself can do all three: name the account in a CPI, change its length
 and close it.
+
+In a `profile = "tiny"` program, do not count on dropping the field to give
+the account back. On chain nothing reads an account's borrow state after the
+program returns, so a hold the entrypoint took is left in place, and the
+program spends nothing on it at the end of a handler or on the way to a
+refusal. To use the account another way before then, call `release()`.
+A handler that calls `release`, `resize` or `resize_paid_by`, or never
+names its context, keeps holds that a drop gives back, and so does a field
+with `realloc` or `close`: there the compiler already removed the cost.
+[What that saves](../audit/scoped-holds-2026-12-13/README.md)
 
 The usual CPI names it read-only: a PDA that signs. Write the seeds once,
 on the field, and `sign_as_<field>` builds the signer from them:

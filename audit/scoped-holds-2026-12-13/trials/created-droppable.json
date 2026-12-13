@@ -1,0 +1,119 @@
+[
+  {
+    "case": "hello",
+    "framework": "hopper",
+    "bytes": 736,
+    "sha256": "898aca083d9b070d39c5f4b5857746eab2c5f470326b0d49f066ae50f4bacc9e",
+    "instructions": [
+      {
+        "name": "hello",
+        "compute_units": 112,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "case": "counter",
+    "framework": "hopper",
+    "bytes": 3408,
+    "sha256": "5533bfbac030de9e0b0a195115a7ded1edfdf4bce9323bea8752e07bc6960af4",
+    "instructions": [
+      {
+        "name": "initialize",
+        "compute_units": 1454,
+        "ok": true
+      },
+      {
+        "name": "increment",
+        "compute_units": 328,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "case": "vault",
+    "framework": "hopper",
+    "bytes": 6456,
+    "sha256": "b14457f4f7028846da06e5c4674ec4908d1c741871601ade93defc813ea0c7d9",
+    "instructions": [
+      {
+        "name": "initialize",
+        "compute_units": 1362,
+        "ok": true
+      },
+      {
+        "name": "deposit",
+        "compute_units": 1242,
+        "ok": true
+      },
+      {
+        "name": "withdraw",
+        "compute_units": 87,
+        "ok": true
+      },
+      {
+        "name": "close",
+        "compute_units": 120,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "case": "treasury",
+    "framework": "hopper",
+    "bytes": 18536,
+    "sha256": "b4f682ab2589404845f8db81ce52c44ddc147f369179cb06ffec0c58904531b1",
+    "instructions": [
+      {
+        "name": "init_treasury",
+        "compute_units": 1396,
+        "ok": true
+      },
+      {
+        "name": "set_guardian",
+        "compute_units": 75,
+        "ok": true
+      },
+      {
+        "name": "set_paused",
+        "compute_units": 64,
+        "ok": true
+      },
+      {
+        "name": "deposit",
+        "compute_units": 1224,
+        "ok": true
+      },
+      {
+        "name": "add_member",
+        "compute_units": 1463,
+        "ok": true
+      },
+      {
+        "name": "update_member",
+        "compute_units": 126,
+        "ok": true
+      },
+      {
+        "name": "create_proposal",
+        "compute_units": 1545,
+        "ok": true
+      },
+      {
+        "name": "approve_proposal",
+        "compute_units": 173,
+        "ok": true
+      },
+      {
+        "name": "execute_proposal",
+        "compute_units": 219,
+        "ok": true
+      },
+      {
+        "name": "remove_member",
+        "compute_units": 189,
+        "ok": true
+      }
+    ]
+  }
+]

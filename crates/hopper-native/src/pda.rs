@@ -137,6 +137,53 @@ pub fn create_program_address(
     }
 }
 
+/// Whether `expected` is the address `seeds` derive under `program_id`,
+/// by the same derivation as [`create_program_address`], which refuses an
+/// address on the curve.
+///
+/// On chain the derived address is compared where the syscall wrote it.
+/// Returning it first, as `create_program_address` does, made the caller
+/// copy all 32 bytes to a second place before the comparison: 88 bytes of
+/// every program that creates an account at a derived address, measured
+/// 2026-12-13.
+#[inline(always)]
+pub fn verify_program_address_checked(
+    seeds: &[&[u8]],
+    program_id: &Address,
+    expected: &Address,
+) -> Result<(), ProgramError> {
+    #[cfg(target_os = "solana")]
+    {
+        validate_seeds(seeds, MAX_SEEDS)?;
+        let mut derived = core::mem::MaybeUninit::<Address>::uninit();
+        // SAFETY: the contract `create_program_address` relies on. `seeds`
+        // has the (pointer, length) layout the syscall reads, `program_id`
+        // is 32 readable bytes and `derived` 32 writable ones.
+        let rc = unsafe {
+            crate::syscalls::sol_create_program_address(
+                seeds.as_ptr() as *const u8,
+                seeds.len() as u64,
+                program_id.as_array().as_ptr(),
+                derived.as_mut_ptr() as *mut u8,
+            )
+        };
+        // SAFETY: a zero return means the syscall wrote the whole address,
+        // and the reference is only formed on that branch.
+        if rc == 0 && crate::address::address_eq(unsafe { derived.assume_init_ref() }, expected) {
+            Ok(())
+        } else {
+            Err(ProgramError::InvalidSeeds)
+        }
+    }
+    #[cfg(not(target_os = "solana"))]
+    {
+        match create_program_address(seeds, program_id) {
+            Ok(derived) if derived == *expected => Ok(()),
+            _ => Err(ProgramError::InvalidSeeds),
+        }
+    }
+}
+
 /// Find a program-derived address and its bump seed.
 ///
 /// Iterates bump seeds 255..=0 until a valid PDA is found.
@@ -690,5 +737,44 @@ mod tests {
     #[should_panic(expected = "at most 32 bytes")]
     fn const_pda_rejects_oversized_seeds() {
         program_address_const(&[&[0; 33]], 255, &Address::new_from_array([91; 32]));
+    }
+
+    #[test]
+    fn the_checked_verify_accepts_only_the_derived_off_curve_address() {
+        let id = Address::new_from_array([91; 32]);
+        let seed: &[u8] = b"ledger";
+        let (address, bump) = find_program_address(&[seed], &id);
+        let bump = [bump];
+        assert_eq!(
+            verify_program_address_checked(&[seed, &bump], &id, &address),
+            Ok(())
+        );
+        // Any other address, and any other program.
+        let other = Address::new_from_array([7; 32]);
+        assert_eq!(
+            verify_program_address_checked(&[seed, &bump], &id, &other),
+            Err(ProgramError::InvalidSeeds)
+        );
+        assert_eq!(
+            verify_program_address_checked(&[seed, &bump], &other, &address),
+            Err(ProgramError::InvalidSeeds)
+        );
+        // A bump whose hash lands on the curve derives nothing, so even
+        // that hash is refused.
+        let on_curve = (0..=u8::MAX)
+            .rev()
+            .find(|candidate| create_program_address(&[seed, &[*candidate]], &id).is_err())
+            .expect("some bump of this seed is on the curve");
+        let hash = Address::new_from_array(pda_hash(&[seed, &[on_curve]], None, &id));
+        assert_eq!(
+            verify_program_address_checked(&[seed, &[on_curve]], &id, &hash),
+            Err(ProgramError::InvalidSeeds)
+        );
+        // More seeds than an address takes.
+        let many: [&[u8]; MAX_SEEDS + 1] = [&[]; MAX_SEEDS + 1];
+        assert_eq!(
+            verify_program_address_checked(&many, &id, &address),
+            Err(ProgramError::InvalidSeeds)
+        );
     }
 }

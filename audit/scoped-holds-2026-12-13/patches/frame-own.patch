@@ -1,0 +1,123 @@
+--- a/frame-own
++++ b/frame-own
+@@ -755,12 +755,26 @@
+                 None
+             };
+             let from_frame = format_ident!("__hopper_from_frame_{}", h.fn_name);
+-            let frame_candidate = match &leaf_candidate_spec {
+-                Some(spec)
+-                    if !h.arg_types.is_empty()
+-                        && !key_forms.contains_key(&h.fn_name)
+-                        && h.instruction_policy.decode_error.is_none() =>
++            let framed_args = !h.arg_types.is_empty()
++                && !key_forms.contains_key(&h.fn_name)
++                && h.instruction_policy.decode_error.is_none();
++            // A handler with a frame of its own, a fixed payload and an
++            // exact account count is called with the checked input as one
++            // reference too: the call then moves one register where it
++            // rebuilt a program ID pointer and an account pointer.
++            let own_frame_spec = match (&leaf_candidate_spec, &h.binding) {
++                (None, ContextBinding::Typed { spec })
++                    if framed_args
++                        && handlers.len() > 1
++                        && !h.instruction_policy.shared_bind
++                        && h.remaining_accounts_max.is_none() =>
+                 {
++                    Some(spec)
++                }
++                _ => None,
++            };
++            let frame_candidate = match (&leaf_candidate_spec, own_frame_spec) {
++                (Some(spec), _) if framed_args => {
+                     let width = format_ident!("__hopper_payload_width_{}", h.fn_name);
+                     quote! {
+                         <#spec>::__HOPPER_SINGLE_CREATE
+@@ -769,12 +783,17 @@
+                             && ::hopper::__runtime::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED
+                     }
+                 }
++                (None, Some(spec)) => {
++                    let width = format_ident!("__hopper_payload_width_{}", h.fn_name);
++                    quote! {
++                        <#spec>::REQUIRED_ACCOUNT_COUNT == <#spec>::ACCOUNT_ROOM
++                            && #width.is_some()
++                            && ::hopper::__runtime::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED
++                    }
++                }
+                 _ => quote! { false },
+             };
+-            if !h.arg_types.is_empty()
+-                && !key_forms.contains_key(&h.fn_name)
+-                && h.instruction_policy.decode_error.is_none()
+-            {
++            if framed_args {
+                 out.push(syn::parse2(quote! {
+                     #[doc(hidden)]
+                     #[allow(non_upper_case_globals)]
+@@ -871,6 +890,66 @@
+                         }
+                     }
+                 })?);
++            } else if own_frame_spec.is_some() {
++                out.push(syn::parse2(quote! {
++                    #[inline(always)]
++                    /// # Safety
++                    ///
++                    /// `accounts` holds at least this instruction's
++                    /// required accounts and `data` is not empty. The
++                    /// count-exact entrypoint dispatches on `data[0]` and
++                    /// tests the loader's count before it calls here.
++                    #[doc(hidden)]
++                    pub(crate) unsafe fn #exact<'a>(
++                        program_id: &'a ::hopper::__runtime::Address,
++                        accounts: &'a [::hopper::__runtime::AccountView<'a>],
++                        data: &'a [u8],
++                    ) -> u64 {
++                        trait __HopperFramed {
++                            /// # Safety
++                            ///
++                            /// The contract of the enclosing helper.
++                            unsafe fn run<'b>(
++                                program_id: &'b ::hopper::__runtime::Address,
++                                accounts: &'b [::hopper::__runtime::AccountView<'b>],
++                                data: &'b [u8],
++                            ) -> u64;
++                        }
++                        struct __HopperFrameMode<const FRAMED: bool>;
++                        // The entrypoint's one-reference call is the frame.
++                        impl __HopperFramed for __HopperFrameMode<true> {
++                            #[inline(always)]
++                            // SAFETY: implements `run` under the enclosing
++                            // helper's contract.
++                            unsafe fn run<'b>(
++                                program_id: &'b ::hopper::__runtime::Address,
++                                accounts: &'b [::hopper::__runtime::AccountView<'b>],
++                                data: &'b [u8],
++                            ) -> u64 {
++                                #body
++                            }
++                        }
++                        impl __HopperFramed for __HopperFrameMode<false> {
++                            #[inline(never)]
++                            // SAFETY: implements `run` under the enclosing
++                            // helper's contract.
++                            unsafe fn run<'b>(
++                                program_id: &'b ::hopper::__runtime::Address,
++                                accounts: &'b [::hopper::__runtime::AccountView<'b>],
++                                data: &'b [u8],
++                            ) -> u64 {
++                                #body
++                            }
++                        }
++                        const __HOPPER_FRAMED: bool = #frame_candidate;
++                        // SAFETY: forwards this function's contract unchanged.
++                        unsafe {
++                            <__HopperFrameMode<__HOPPER_FRAMED> as __HopperFramed>::run(
++                                program_id, accounts, data,
++                            )
++                        }
++                    }
++                })?);
+             } else {
+                 out.push(syn::parse2(quote! {
+                     #[inline(never)]

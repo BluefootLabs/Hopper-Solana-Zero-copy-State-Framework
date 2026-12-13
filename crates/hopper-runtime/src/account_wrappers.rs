@@ -357,6 +357,11 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> core::ops::Deref for 
 /// Declare the field [`StateMut`] when the instruction closes the account or
 /// names it writable in a CPI, and [`Account`] when it resizes or migrates
 /// it.
+///
+/// A hold the entrypoint of a `profile = "tiny"` program takes for a
+/// handler lasts until the instruction ends, as a [`StateMut`] one does:
+/// dropping it does not make the account writable again in that
+/// instruction.
 pub struct State<'info, T: crate::layout::LayoutContract + crate::Pod> {
     guard: crate::borrow::Ref<'info, T>,
     view: &'info AccountView<'info>,
@@ -393,6 +398,17 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> State<'info, T> {
             guard: unsafe { view.load_prevalidated::<T>()? },
             view,
         })
+    }
+
+    /// Keep this hold until the instruction ends: see
+    /// [`StateMut::__hopper_scoped`].
+    #[doc(hidden)]
+    #[inline(always)]
+    pub fn __hopper_scoped(mut self, scoped: bool) -> Self {
+        if scoped {
+            self.guard.scope();
+        }
+        self
     }
 
     /// The underlying account view.
@@ -479,6 +495,34 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> core::ops::Deref for 
 ///
 /// Declare the field [`Account`] and take a scoped `get_mut()` instead when
 /// the instruction resizes or migrates the account.
+///
+/// # When the hold ends
+///
+/// A hold the entrypoint of a `profile = "tiny"` program takes for a
+/// handler lasts until the instruction ends. Dropping the field does not
+/// give the account back, so the program spends nothing on it when the
+/// handler returns and nothing when it refuses. Call
+/// [`release`](Self::release) to give the account back before then, for a
+/// CPI or an ordinary borrow. Do not count on a drop for that.
+///
+/// Some of those holds are still given back when the handler returns,
+/// because the program needs it or because it costs nothing:
+///
+/// - A field declared `close`, and a held account its lamports go to. The
+///   close runs after the handler and needs them free.
+/// - A field the bind resizes with `realloc`.
+/// - Every held field of a handler whose body calls `release`, `resize`
+///   or `resize_paid_by`, or never names its context.
+///
+/// In the last two the compiler removes the mark and the release together
+/// wherever nothing looks at the account in between, and that is cheaper
+/// than a mark that stays.
+///
+/// Every other hold ends when it is dropped: one you take yourself,
+/// through [`try_new`](Self::try_new) or a context's `bind`, one taken
+/// under `process_instruction`, which a program may call more than once,
+/// and every hold off chain, where a test may pass the same account to a
+/// second call.
 pub struct StateMut<'info, T: crate::layout::LayoutContract + crate::Pod> {
     guard: crate::borrow::RefMut<'info, T>,
     view: &'info AccountView<'info>,
@@ -518,6 +562,75 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
             guard: unsafe { view.load_mut_prevalidated::<T>()? },
             view,
         })
+    }
+
+    /// Keep this hold until the instruction ends.
+    ///
+    /// A hold that is dropped gives the account back: it restores the
+    /// account's borrow byte. When the instruction is about to end, that
+    /// store has no reader. The loader writes the borrow byte fresh for
+    /// every invocation and reads back only lamports, data and owner, so
+    /// whatever the byte says when the program returns is discarded, on
+    /// success and on failure alike.
+    ///
+    /// The bind a count-exact entrypoint makes for its handler takes its
+    /// holds this way, where giving them back was not already free: that
+    /// entrypoint dispatches one handler and returns.
+    /// Dropping such a hold does nothing, so the account stays borrowed
+    /// for the rest of the instruction, and a bind that fails half way
+    /// leaves the accounts it had taken as they are. The instruction is
+    /// failing; nothing reads them again. [`release`](Self::release) still
+    /// gives the account back at once, for a CPI.
+    ///
+    /// Only a program running on chain keeps a hold this way. Anywhere
+    /// else the argument is ignored, because a test may hand the same
+    /// account to a second call.
+    ///
+    /// The scope is kept in the guard this value already has, as the state
+    /// its drop already tests for. A hold that is never scoped is the code
+    /// it was before. A flag in this struct was tried first: it grew 13 of
+    /// 88 programs, by up to 872 bytes, and as a `bool` it lent its spare
+    /// values to the result a bind returns, which then stayed in memory
+    /// (49 more compute units on a counter update, measured 2026-12-13).
+    #[doc(hidden)]
+    #[inline(always)]
+    pub fn __hopper_scoped(mut self, scoped: bool) -> Self {
+        if scoped {
+            self.guard.scope();
+        }
+        self
+    }
+
+    /// The borrow byte of the held account: an account record starts with
+    /// it. Lending, a held transfer, a resize and `release` write it through
+    /// here, because a guard scoped to the instruction no longer knows where
+    /// it is.
+    ///
+    /// On chain it is found from the pointer the guard reads fields
+    /// through, a fixed distance after it. The hold was marked through the
+    /// same address, worked out from the same value, so the compiler sees
+    /// one pointer. Read back out of the account view it was a second
+    /// pointer the compiler could not prove equal, and a mark that a lend
+    /// overwrites stayed in `hopper_typed_calls_client`. Letting a guard
+    /// that still has its byte use its own was built too, and grew
+    /// `hopper_vault` by 72 bytes. Measured 2026-12-13.
+    #[inline(always)]
+    fn borrow_byte(&self) -> *mut u8 {
+        #[cfg(target_os = "solana")]
+        {
+            // SAFETY: the guard points at a `T` inside this account's data,
+            // `T::TYPE_OFFSET` bytes past its start. The data follows the
+            // record, whose first byte is the borrow byte, and all of it is
+            // one allocation: the loader's input.
+            unsafe {
+                (self.guard.as_ptr() as *mut u8)
+                    .sub(T::TYPE_OFFSET + core::mem::size_of::<hopper_native::RuntimeAccount>())
+            }
+        }
+        #[cfg(not(target_os = "solana"))]
+        {
+            self.view.account_ptr() as *mut u8
+        }
     }
 
     /// Hold a validated slot inside `ctx` with compile-time knowledge of
@@ -696,12 +809,16 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
     pub fn lend<R>(&mut self, f: impl FnOnce(&'info AccountView<'info>, &T) -> R) -> R {
         let view = self.view;
         let state: *const T = self.guard.as_ptr();
+        let byte = self.borrow_byte();
         // SAFETY: `state` is the pointer this hold validated. While the
         // borrow is parked no mutable borrow of the account can begin, a
         // callee cannot write an account it is passed read-only, and `self`
         // is borrowed mutably, so nothing writes the bytes behind the shared
         // reference while the closure holds it.
-        self.guard.lend_shared(|| f(view, unsafe { &*state }))
+        let read = || f(view, unsafe { &*state });
+        // SAFETY: `byte` is the borrow byte of the account this hold's
+        // guard borrowed.
+        unsafe { self.guard.lend_shared(byte, read) }
     }
 
     /// End the exclusive data borrow and return the underlying account view.
@@ -711,7 +828,17 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
     /// The CPI builder then checks the borrow state and write policy for the
     /// privileges requested by that call.
     #[inline(always)]
-    pub fn release(self) -> &'info AccountView<'info> {
+    #[cfg_attr(not(target_os = "solana"), allow(unused_mut))]
+    pub fn release(mut self) -> &'info AccountView<'info> {
+        #[cfg(target_os = "solana")]
+        {
+            // The store a drop would make, made here, so that a hold scoped
+            // to the instruction is given back as well.
+            // SAFETY: the byte is this account's borrow byte, and this
+            // value is the borrow it records.
+            unsafe { *self.borrow_byte() = hopper_native::NOT_BORROWED };
+            self.guard.detach();
+        }
         self.view
     }
 
@@ -769,9 +896,13 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
             // No arbitrary closure or user-selected callee runs while the
             // guard is suspended. System Transfer debits and credits only
             // lamports; it cannot invalidate the existing typed projection.
-            self.guard.suspend();
+            let byte = self.borrow_byte();
+            // SAFETY: `byte` is the borrow byte of the account this hold's
+            // guard borrowed.
+            unsafe { self.guard.suspend(byte) };
             let result = crate::cpi::invoke_system_transfer(from, self.view, lamports, signers);
-            if self.guard.resume().is_err() {
+            // SAFETY: the same byte.
+            if unsafe { self.guard.resume(byte) }.is_err() {
                 self.guard.detach();
                 hold_lost();
             }
@@ -891,9 +1022,14 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
         // borrow. It is given up for the one call, which runs no handler
         // code and no other program: it writes the account's length and
         // zeroes the bytes it adds.
-        self.guard.suspend();
+        let byte = self.borrow_byte();
+        // SAFETY: `byte` is the borrow byte of the account this hold's
+        // guard borrowed. The account's data does not move when its length
+        // changes, so it is the same byte afterwards.
+        unsafe { self.guard.suspend(byte) };
         let result = resize_released(self.view, new_len);
-        if self.guard.resume().is_err() {
+        // SAFETY: the same byte.
+        if unsafe { self.guard.resume(byte) }.is_err() {
             self.guard.detach();
             hold_lost();
         }
@@ -926,9 +1062,14 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
         // new length and the change of length together. Neither runs
         // handler code, and the only program called is System, which moves
         // lamports and cannot change this account's owner, data or length.
-        self.guard.suspend();
+        let byte = self.borrow_byte();
+        // SAFETY: `byte` is the borrow byte of the account this hold's
+        // guard borrowed. The account's data does not move when its length
+        // changes, so it is the same byte afterwards.
+        unsafe { self.guard.suspend(byte) };
         let result = resize_released_paid_by(self.view, new_len, payer);
-        if self.guard.resume().is_err() {
+        // SAFETY: the same byte.
+        if unsafe { self.guard.resume(byte) }.is_err() {
             self.guard.detach();
             hold_lost();
         }
@@ -968,9 +1109,12 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
             #[inline]
             fn drop(&mut self) {
                 let view = self.held.view;
+                let byte = self.held.borrow_byte();
                 let intact = view.owned_by(&self.owner)
                     && view.check_loadable::<T>().is_ok()
-                    && self.held.guard.resume().is_ok();
+                    // SAFETY: `byte` is the borrow byte of the account the
+                    // held value's guard borrowed.
+                    && unsafe { self.held.guard.resume(byte) }.is_ok();
                 if !intact {
                     // Whoever took the account in between owns its borrow
                     // byte now, so this guard must not release it.
@@ -982,7 +1126,10 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
 
         let view = self.view;
         let owner = view.read_owner();
-        self.guard.suspend();
+        let byte = self.borrow_byte();
+        // SAFETY: `byte` is the borrow byte of the account this hold's
+        // guard borrowed.
+        unsafe { self.guard.suspend(byte) };
         let _reclaim = Reclaim { held: self, owner };
         f(view)
     }
@@ -2435,6 +2582,53 @@ mod resolver_tests {
         assert_eq!(
             account.load::<VaultV1>().unwrap().balance,
             8u64.to_le_bytes()
+        );
+    }
+
+    #[test]
+    fn a_scoped_hold_is_an_ordinary_one_off_chain() {
+        // On chain a scoped hold is never given back by a drop. Off chain
+        // the scope is ignored, so a test can pass the account to a second
+        // call.
+        let (_backing, account) = stamped_vault(1);
+        {
+            let mut held = StateMut::<VaultV1>::try_new(&account, &PROGRAM_A)
+                .unwrap()
+                .__hopper_scoped(true);
+            held.balance = 3u64.to_le_bytes();
+            assert_eq!(
+                account.check_borrow(),
+                Err(crate::ProgramError::AccountBorrowFailed)
+            );
+            // Lending and taking back work the same on a scoped hold.
+            assert_eq!(held.lend(|_, state| state.balance), 3u64.to_le_bytes());
+            assert_eq!(
+                account.check_borrow(),
+                Err(crate::ProgramError::AccountBorrowFailed)
+            );
+        }
+        assert!(account.check_borrow_mut().is_ok());
+        {
+            let reader = State::<VaultV1>::try_new(&account, &PROGRAM_A)
+                .unwrap()
+                .__hopper_scoped(true);
+            assert_eq!(reader.balance, 3u64.to_le_bytes());
+            assert_eq!(
+                account.check_borrow_mut(),
+                Err(crate::ProgramError::AccountBorrowFailed)
+            );
+        }
+        assert!(account.check_borrow_mut().is_ok());
+
+        // `release` gives the account back at once, whatever the scope.
+        let held = StateMut::<VaultV1>::try_new(&account, &PROGRAM_A)
+            .unwrap()
+            .__hopper_scoped(true);
+        let released = held.release();
+        assert!(released.check_borrow_mut().is_ok());
+        assert_eq!(
+            released.load::<VaultV1>().unwrap().balance,
+            3u64.to_le_bytes()
         );
     }
 

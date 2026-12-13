@@ -231,16 +231,12 @@ pub fn verify_pda_address_checked(
     program_id: &Address,
     expected: &Address,
 ) -> Result<(), ProgramError> {
-    let derived = hopper_native::pda::create_program_address(
+    hopper_native::pda::verify_program_address_checked(
         seeds,
         crate::native_boundary::as_backend_address(program_id),
+        crate::native_boundary::as_backend_address(expected),
     )
-    .map_err(|_| ProgramError::InvalidSeeds)?;
-    if &derived == crate::native_boundary::as_backend_address(expected) {
-        Ok(())
-    } else {
-        Err(ProgramError::InvalidSeeds)
-    }
+    .map_err(ProgramError::from)
 }
 
 /// Find the bump under which `seeds` hash to `expected`, searching from

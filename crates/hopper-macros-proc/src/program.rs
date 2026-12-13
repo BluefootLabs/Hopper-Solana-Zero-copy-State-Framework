@@ -631,9 +631,25 @@ pub(crate) fn expand_program(
             let site = if h.instruction_policy.shared_bind {
                 0
             } else {
-                index as u32 + 1
+                // A handler that calls `release` gives an account back before
+                // it returns, and one that calls `resize` or `resize_paid_by`
+                // gives it up for the length of that call. Its holds stay the
+                // kind a drop gives back: every path out of it then restores
+                // the account, and the compiler can drop the pair of stores
+                // where nothing looks in between. Missing a call made
+                // somewhere else costs one store and changes nothing the
+                // program does. A handler that never names its context is
+                // treated the same way: it uses no hold at all.
+                // Bit 30 is the runtime's `DROPPED_HOLDS_SITE`.
+                (index as u32 + 1)
+                    | if handler_ends_a_hold(items, h) {
+                        1 << 30
+                    } else {
+                        0
+                    }
             };
-            let invocation = handler_invocation_form(h, key_forms.get(&h.fn_name), tiny, site);
+            let invocation =
+                handler_invocation_form(h, key_forms.get(&h.fn_name), tiny, site, false);
             // `pub(crate)` so the count-exact entrypoint emitted beside the
             // module (tiny profile) can name the helper directly.
             let item = syn::parse2(quote! {
@@ -649,6 +665,43 @@ pub(crate) fn expand_program(
             Ok::<_, syn::Error>((h.discriminator.clone(), helper, item))
         })
         .collect::<Result<_>>()?;
+    // The count-exact entrypoint dispatches one handler and returns, so the
+    // bind it makes may take holds that last the instruction. That is a
+    // property of who calls, and `process_instruction` can be called twice,
+    // so the entrypoint gets a copy of each helper whose site says so.
+    let entry_helpers: Vec<Item> = if tiny {
+        handlers
+            .iter()
+            .enumerate()
+            .map(|(index, h)| {
+                let helper = format_ident!("__hopper_entry_{}", h.fn_name);
+                let site = if h.instruction_policy.shared_bind {
+                    0
+                } else {
+                    (index as u32 + 1)
+                        | if handler_ends_a_hold(items, h) {
+                            1 << 30
+                        } else {
+                            0
+                        }
+                };
+                let invocation =
+                    handler_invocation_form(h, key_forms.get(&h.fn_name), tiny, site, true);
+                syn::parse2(quote! {
+                    #[doc(hidden)]
+                    #[inline(always)]
+                    pub(crate) fn #helper(
+                        ctx: &mut ::hopper::prelude::Context<'_>,
+                        data: &[u8],
+                    ) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
+                        #invocation
+                    }
+                })
+            })
+            .collect::<Result<_>>()?
+    } else {
+        Vec::new()
+    };
     // A program with one instruction has no second frame to keep apart, so
     // its helper folds into the entrypoint and the call, the return and the
     // argument moves between them go away. In multi-instruction tiny programs,
@@ -659,7 +712,7 @@ pub(crate) fn expand_program(
     let exact_helpers: Vec<Item> = if tiny {
         let mut out = Vec::with_capacity(handlers.len());
         for h in &handlers {
-            let helper = format_ident!("__hopper_dispatch_{}", h.fn_name);
+            let helper = format_ident!("__hopper_entry_{}", h.fn_name);
             let exact = format_ident!("__hopper_exact_{}", h.fn_name);
             let floor = exact_account_floor(h);
             if !h.arg_types.is_empty() && !key_forms.contains_key(&h.fn_name) {
@@ -1738,6 +1791,9 @@ pub(crate) fn expand_program(
         }
     }
 
+    for helper in entry_helpers {
+        items.push(helper);
+    }
     for (_, _, helper) in dispatch_helpers {
         items.push(helper);
     }
@@ -2120,6 +2176,57 @@ fn is_scalar_leaf_args(arg_types: &[Type]) -> bool {
             }),
             _ => false,
         })
+}
+
+/// The calls that give a hold up before the handler returns: `release`
+/// for good, the two resizes for the length of the call.
+const HOLD_ENDING_CALLS: [&str; 3] = ["release", "resize", "resize_paid_by"];
+
+/// Whether a handler's holds stay the kind a drop gives back: its body
+/// makes one of the hold-ending calls, or never names its context.
+///
+/// A resize is on the list by measurement. A handler that grows an account
+/// only when it has to gives the hold up on one path and not on the other,
+/// so the mark of a hold kept to the end is a store the growing path
+/// overwrites: 2 compute units on a growing mark and on a trim in
+/// `hopper_held_growth_fixture`, measured 2026-12-13.
+///
+/// A handler that never names its context wants the bind's checks and
+/// creations and nothing else. With a hold a drop gives back, the compiler
+/// removes the hold's two stores together where it can see the borrow
+/// check. A mark that is meant to stay it has to keep: 1 compute unit and
+/// 40 bytes on `open` in the same fixture, measured the same day.
+fn handler_ends_a_hold(items: &[Item], handler: &Handler) -> bool {
+    items.iter().any(|item| {
+        matches!(
+            item,
+            Item::Fn(f) if f.sig.ident == handler.fn_name
+                && (HOLD_ENDING_CALLS
+                    .iter()
+                    .any(|call| tokens_contain_ident(f.block.to_token_stream(), call))
+                    || !handler_names_its_context(f))
+        )
+    })
+}
+
+/// Whether a handler's body mentions its first parameter. A handler whose
+/// first parameter is not a plain name is taken to use it.
+fn handler_names_its_context(f: &syn::ItemFn) -> bool {
+    let Some(syn::FnArg::Typed(first)) = f.sig.inputs.first() else {
+        return true;
+    };
+    let syn::Pat::Ident(name) = &*first.pat else {
+        return true;
+    };
+    tokens_contain_ident(f.block.to_token_stream(), &name.ident.to_string())
+}
+
+fn tokens_contain_ident(ts: TokenStream, name: &str) -> bool {
+    ts.into_iter().any(|tt| match tt {
+        proc_macro2::TokenTree::Ident(id) => id == name,
+        proc_macro2::TokenTree::Group(g) => tokens_contain_ident(g.stream(), name),
+        _ => false,
+    })
 }
 
 fn tokens_contain_non_leaf_ident(ts: TokenStream) -> bool {
@@ -2810,7 +2917,7 @@ fn handler_return_type(output: &ReturnType) -> Option<Type> {
 
 #[cfg(test)]
 fn handler_invocation(handler: &Handler) -> TokenStream {
-    handler_invocation_form(handler, None, false, 1)
+    handler_invocation_form(handler, None, false, 1, false)
 }
 
 /// The body of one dispatch helper: decode, bind, call the handler.
@@ -2827,13 +2934,19 @@ fn handler_invocation_form(
     form: Option<&(Ident, usize)>,
     tiny: bool,
     site: u32,
+    scoped: bool,
 ) -> TokenStream {
     let fn_name = form.map_or(&handler.fn_name, |(name, _)| name);
     let ctx_args = handler.instruction_policy.ctx_args as usize;
     let site = proc_macro2::Literal::u32_unsuffixed(site);
     // The low bits identify the bind specialization. The high bit selects
     // one funded CPI body across contexts that create held accounts.
-    let site = if tiny {
+    // `scoped` is the count-exact entrypoint's own copy of the helper.
+    let site = if tiny && scoped {
+        quote! {
+            { #site | __HOPPER_CREATE_MODE | ::hopper::hopper_runtime::system::SCOPED_HOLDS_SITE }
+        }
+    } else if tiny {
         quote! { { #site | __HOPPER_CREATE_MODE } }
     } else {
         quote! { #site }
@@ -4440,7 +4553,10 @@ mod dispatch_table_tests {
                     }
                 },
             ));
+            // No handler here names its context, so each site also carries
+            // bit 30: holds a drop gives back.
             let site = |n: u32| {
+                let n = n | (1 << 30);
                 if tiny {
                     format!("{{{n}|__HOPPER_CREATE_MODE}}")
                 } else {
@@ -4499,8 +4615,10 @@ mod dispatch_table_tests {
                 }
             },
         ));
+        // Bit 30 rides along on the two sites that are not 0, because no
+        // handler here names its context.
         assert!(
-            out.contains("Mark::__hopper_bind_sited::<1>(ctx)?"),
+            out.contains("Mark::__hopper_bind_sited::<1073741825>(ctx)?"),
             "{out}"
         );
         assert!(
@@ -4512,7 +4630,7 @@ mod dispatch_table_tests {
             "{out}"
         );
         assert!(
-            out.contains("Mark::__hopper_bind_sited::<4>(ctx)?"),
+            out.contains("Mark::__hopper_bind_sited::<1073741828>(ctx)?"),
             "{out}"
         );
 
@@ -4531,6 +4649,86 @@ mod dispatch_table_tests {
         assert!(
             error.contains("`shared_bind` is about the checks"),
             "{error}"
+        );
+    }
+
+    #[test]
+    fn a_handler_that_releases_a_hold_asks_for_holds_a_drop_gives_back() {
+        let out = expand_normalized(
+            quote!(profile = "tiny"),
+            quote! {
+                mod till {
+                    #[instruction(0)]
+                    fn ring(ctx: Ctx<Ring>) -> ProgramResult {
+                        ctx.accounts.drawer.rung = 1;
+                        Ok(())
+                    }
+                    #[instruction(1)]
+                    fn pay_in(ctx: Ctx<PayIn>) -> ProgramResult {
+                        pay(ctx.accounts.drawer.release())
+                    }
+                    #[instruction(2)]
+                    fn widen(ctx: Ctx<Widen>) -> ProgramResult {
+                        ctx.accounts.drawer.resize(96)
+                    }
+                    #[instruction(3)]
+                    fn widen_paid(ctx: Ctx<WidenPaid>) -> ProgramResult {
+                        ctx.accounts.drawer.resize_paid_by(96, ctx.accounts.clerk)
+                    }
+                    #[instruction(4)]
+                    fn open(_ctx: Ctx<Open>) -> ProgramResult {
+                        Ok(())
+                    }
+                }
+            },
+        );
+        let compact: String = out.chars().filter(|c| !c.is_whitespace()).collect();
+        // So does a handler that never names its context.
+        assert!(
+            compact.contains("Open::__hopper_bind_sited::<{1073741829|__HOPPER_CREATE_MODE}>(ctx)"),
+            "{compact}"
+        );
+        // A handler that resizes carries bit 30 as well.
+        assert!(
+            compact
+                .contains("Widen::__hopper_bind_sited::<{1073741827|__HOPPER_CREATE_MODE}>(ctx)"),
+            "{compact}"
+        );
+        assert!(
+            compact.contains(
+                "WidenPaid::__hopper_bind_sited::<{1073741828|__HOPPER_CREATE_MODE}>(ctx)"
+            ),
+            "{compact}"
+        );
+        // The second handler's site carries bit 30.
+        assert!(
+            compact.contains("Ring::__hopper_bind_sited::<{1|__HOPPER_CREATE_MODE}>(ctx)"),
+            "{compact}"
+        );
+        assert!(
+            compact
+                .contains("PayIn::__hopper_bind_sited::<{1073741826|__HOPPER_CREATE_MODE}>(ctx)"),
+            "{compact}"
+        );
+        // The entrypoint's own copy of each helper also says that it runs
+        // one handler and returns. Whether a hold is then scoped is the
+        // bind's to decide from both bits.
+        let scope = "|::hopper::hopper_runtime::system::SCOPED_HOLDS_SITE}>(ctx)";
+        assert!(
+            compact.contains(&format!(
+                "Ring::__hopper_bind_sited::<{{1|__HOPPER_CREATE_MODE{scope}"
+            )),
+            "{compact}"
+        );
+        assert!(
+            compact.contains(&format!(
+                "PayIn::__hopper_bind_sited::<{{1073741826|__HOPPER_CREATE_MODE{scope}"
+            )),
+            "{compact}"
+        );
+        assert!(
+            compact.contains("match__hopper_entry_ring(&mutctx,data)"),
+            "{compact}"
         );
     }
 

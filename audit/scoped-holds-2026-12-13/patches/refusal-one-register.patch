@@ -1,0 +1,33 @@
+--- a/refusal-one-register
++++ b/refusal-one-register
+@@ -1424,10 +1424,28 @@
+ /// line, so the accepted path neither materializes an error code nor
+ /// carries the conversion.
+ #[doc(hidden)]
++#[inline(always)]
++pub fn entry_refusal(error: crate::ProgramError) -> u64 {
++    // One register carries the refusal to the converter. A builtin error
++    // is its tag, a small constant where the refusal is decided. A custom
++    // code rides under the top bit.
++    let packed = match error {
++        crate::ProgramError::Custom(code) => REFUSAL_CUSTOM | code as u64,
++        builtin => u64::from(builtin) >> 32,
++    };
++    entry_refusal_packed(packed)
++}
++
++const REFUSAL_CUSTOM: u64 = 1 << 63;
++
+ #[cold]
+ #[inline(never)]
+-pub fn entry_refusal(error: crate::ProgramError) -> u64 {
+-    error.into()
++fn entry_refusal_packed(packed: u64) -> u64 {
++    if packed & REFUSAL_CUSTOM != 0 {
++        crate::ProgramError::Custom(packed as u32).into()
++    } else {
++        packed << 32
++    }
+ }
+ 
+ /// The cold error conversion for a single-instruction, one-account dispatch.

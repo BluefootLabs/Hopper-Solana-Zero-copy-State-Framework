@@ -1,0 +1,103 @@
+--- a/barrier-call
++++ b/barrier-call
+@@ -218,61 +218,86 @@
+ // out of the hot-path instruction cache.
+ // Call sites become a single branch + call, keeping the inlined fast path tiny.
+ 
++/// Keep a refusal's code on the refusing branch.
++///
++/// Several checks that refuse with different codes otherwise share one exit,
++/// and the compiler loads each code before the checks that might need it,
++/// on the path that passes them. One store to a local that nothing reads
++/// gives the refusing branch a block of its own, and the code is loaded
++/// there.
++#[inline(always)]
++pub fn refusal_edge() {
++    #[cfg(target_os = "solana")]
++    refusal_mark();
++}
++
++#[cfg(target_os = "solana")]
++#[cold]
++#[inline(never)]
++fn refusal_mark() {
++    let mut edge = core::mem::MaybeUninit::<u8>::uninit();
++    // SAFETY: `edge` is a local byte, valid for this one-byte write.
++    unsafe { core::ptr::write_volatile(edge.as_mut_ptr(), 0) };
++}
++
+ impl ProgramError {
+     #[inline(always)]
+     pub fn err_data_too_small<T>() -> Result<T, Self> {
++        refusal_edge();
+         Err(ProgramError::AccountDataTooSmall)
+     }
+ 
+-    #[cold]
+-    #[inline(never)]
++    #[inline(always)]
+     pub fn err_invalid_data<T>() -> Result<T, Self> {
++        refusal_edge();
+         Err(ProgramError::InvalidAccountData)
+     }
+ 
+-    #[cold]
+-    #[inline(never)]
++    #[inline(always)]
+     pub fn err_missing_signer<T>() -> Result<T, Self> {
++        refusal_edge();
+         Err(ProgramError::MissingRequiredSignature)
+     }
+ 
+     #[inline(always)]
+     pub fn err_immutable<T>() -> Result<T, Self> {
++        refusal_edge();
+         Err(ProgramError::Immutable)
+     }
+ 
+-    #[cold]
+-    #[inline(never)]
++    #[inline(always)]
+     pub fn err_not_enough_keys<T>() -> Result<T, Self> {
++        refusal_edge();
+         Err(ProgramError::NotEnoughAccountKeys)
+     }
+ 
+-    #[cold]
+-    #[inline(never)]
++    #[inline(always)]
+     pub fn err_borrow_failed<T>() -> Result<T, Self> {
++        refusal_edge();
+         Err(ProgramError::AccountBorrowFailed)
+     }
+ 
+-    #[cold]
+-    #[inline(never)]
++    #[inline(always)]
+     pub fn err_overflow<T>() -> Result<T, Self> {
++        refusal_edge();
+         Err(ProgramError::ArithmeticOverflow)
+     }
+ 
+-    #[cold]
+-    #[inline(never)]
++    #[inline(always)]
+     pub fn err_invalid_argument<T>() -> Result<T, Self> {
++        refusal_edge();
+         Err(ProgramError::InvalidArgument)
+     }
+ 
+     #[inline(always)]
+     pub fn err_incorrect_program<T>() -> Result<T, Self> {
++        refusal_edge();
+         Err(ProgramError::IncorrectProgramId)
+     }
+ 
+-    #[cold]
+-    #[inline(never)]
++    #[inline(always)]
+     pub fn err_invalid_instruction_data<T>() -> Result<T, Self> {
++        refusal_edge();
+         Err(ProgramError::InvalidInstructionData)
+     }
+ }

@@ -2,14 +2,14 @@
 
 Published and fixture clients have run across loader upgrades. The weighbridge covers all
 13 instructions in its Anchor 1.2.0 IDL, including a variable-length Borsh
-ledger. Drift’s independently maintained token faucet covers all three legacy
+ledger. Drift's independently maintained token faucet covers all three legacy
 instructions, PDA signing and SPL Token CPIs with its published TypeScript
 SDK. We can name the operations and versions that work. A percentage for
 every Anchor, Quasar, Pina or Pinocchio application would need a defined
 population and a much broader migration study.
 [Drift client and upgrade](../audit/port-verification-2026-12-11/README.md)
 
-Whirlpool’s historical pool now has a state-changing upgrade test. An immutable external program set the fee through the original executable, restored the historical bytes, then set the same fee through Hopper. One Anchor account subscriber observed all three writes. Both executables preserved the pool on an excessive fee and a wrong authority. Coverage here is the fee-setting instruction. [Whirlpool inputs and receipts](../audit/whirlpool-fee-upgrade-2026-12-11/README.md)
+Whirlpool's historical pool now has a state-changing upgrade test. An immutable external program set the fee through the original executable, restored the historical bytes, then set the same fee through Hopper. One Anchor account subscriber observed all three writes. Both executables preserved the pool on an excessive fee and a wrong authority. Coverage here is the fee-setting instruction. [Whirlpool inputs and receipts](../audit/whirlpool-fee-upgrade-2026-12-11/README.md)
 
 Marinade's SDK 6.1.0 IDL and Anchor 0.28.0 event listeners also survived a private upgrade. An immutable Pinocchio caller paused and resumed the historical account on each side. All four events matched the expected bytes, signatures and slots. Both implementations changed only the pause byte and preserved all 2,616 account bytes on three refusals. [Fixture and ten transaction receipts](../audit/framework-cycle-2026-12-12/marinade/README.md)
 
@@ -32,17 +32,16 @@ ELF sizes, signers and peer verifier inputs. Hopper 0.6.0 remains unreleased.
 
 ## Remaining instruction gaps
 
-The [December 12-13 compiler comparison](../audit/framework-bump-2026-12-12/scorecard.md) includes Pinocchio's r2 entrypoint. Hopper leads or ties on 14 of 17 operations. Counter and vault creation lead at 1,455 and 1,363 CU. Default counter updates take 329 CU against Quasar master's 330 CU. With the same [deployment optimizations](../audit/framework-bump-2026-12-12/folded.md) for all peers, Hopper leads or ties on 15 of 17. Guardian pause ties at 64 CU.
+The [December 13 compiler comparison](../audit/scoped-holds-2026-12-13/scorecard.md) includes Pinocchio's r2 entrypoint. Hopper leads or ties on 15 of 17 operations. Counter and vault creation lead at 1,454 and 1,362 CU. Default counter updates take 328 CU against Quasar master's 330 CU, and guardian pause ties Quasar master at 64 CU. A hold the entrypoint takes now lasts the instruction, and a creation refuses a target that already signs, which together removed most of the code that never runs on an accepted call. [What changed and what was dropped](../audit/scoped-holds-2026-12-13/README.md)
 
 | Instruction | Hopper | Best pinned peer | Difference |
 | --- | ---: | ---: | ---: |
 | Macro hello vs log only | 112 CU | Pinocchio r2 105 | 7 CU |
-| Treasury pause as guardian | 65 CU | Quasar master 64 | 1 CU |
 | Treasury deposit | 1,224 CU | Quasar release 1,217 | 7 CU |
 
-The checked hello uses 112 CU and 736 bytes against 120 CU and 1,008 bytes for Pinocchio r2 with the same checks. Pinocchio r2's log-only hello and its counter, vault and treasury remain smaller than the four main Hopper programs. The [typed creation frame](../audit/framework-bump-2026-12-12/README.md) saved 40 bytes across the comparison programs without changing account layouts.
+The checked hello uses 112 CU and 736 bytes against 120 CU and 1,008 bytes for Pinocchio r2 with the same checks. Hopper's treasury is 18,496 bytes against 20,008 for Pinocchio r2. Pinocchio r2's log-only hello, counter and vault remain smaller than Hopper's, by 144, 208 and 464 bytes. The [typed creation frame](../audit/framework-bump-2026-12-12/README.md) saved 40 bytes across the comparison programs without changing account layouts.
 
-Default counter state uses 25 bytes and 1,064,880 rent-exempt lamports in the VM. Storing seeds lowers increment to 168 CU and uses 57 bytes and 1,287,600 lamports. The five default layouts each require 104,400 more lamports than the smallest peer.
+Default counter state uses 25 bytes and 1,064,880 rent-exempt lamports in the VM. Storing seeds lowers increment to 167 CU and uses 57 bytes and 1,287,600 lamports. The five default layouts each require 104,400 more lamports than the smallest peer.
 
 ## Earlier comparisons
 

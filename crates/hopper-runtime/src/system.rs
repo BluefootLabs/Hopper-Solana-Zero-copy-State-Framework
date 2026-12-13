@@ -234,6 +234,22 @@ pub struct CreateAccountAllowPrefund<'a, 'b> {
 #[doc(hidden)]
 pub const SHARED_CREATE_SITE: u32 = 1 << 31;
 
+/// Code-generation bit of a bind site whose holds are given back when
+/// they are dropped: its handler ends a hold itself, changes an account's
+/// length, or never names its context.
+#[doc(hidden)]
+pub const DROPPED_HOLDS_SITE: u32 = 1 << 30;
+
+/// Code-generation bit of the bind a count-exact entrypoint makes for the
+/// one handler it dispatches. Only that bind takes holds that last the
+/// instruction. The scanning `process_instruction` of the same program has
+/// sites without the bit, because it can be called more than once.
+#[doc(hidden)]
+pub const SCOPED_HOLDS_SITE: u32 = 1 << 29;
+
+// `#[program]` writes the second bit as a number.
+const _: () = assert!(DROPPED_HOLDS_SITE == 1 << 30);
+
 impl CreateAccountAllowPrefund<'_, '_> {
     #[inline]
     pub fn invoke(&self) -> ProgramResult {

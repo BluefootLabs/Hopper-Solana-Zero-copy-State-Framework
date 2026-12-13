@@ -166,6 +166,16 @@ impl<T: ?Sized> Ref<'_, T> {
     pub fn as_ptr(&self) -> *const T {
         self.ptr
     }
+
+    /// Keep this borrow for the rest of the instruction: dropping the
+    /// guard no longer counts it down. See [`RefMut::scope`].
+    #[inline(always)]
+    pub(crate) fn scope(&mut self) {
+        #[cfg(target_os = "solana")]
+        {
+            self.state = core::ptr::null_mut();
+        }
+    }
 }
 
 impl<'a, T> Ref<'a, T> {
@@ -404,58 +414,77 @@ impl<T: ?Sized> RefMut<'_, T> {
 pub(crate) const LENT: u8 = hopper_native::NOT_BORROWED - 1;
 
 impl<T: ?Sized> RefMut<'_, T> {
-    #[cfg(target_os = "solana")]
+    /// The borrow byte an operation that parks this borrow writes.
+    ///
+    /// On chain it is the one the caller names: the account's own, which
+    /// the wrapper that holds this guard can always find, where a guard
+    /// scoped to the instruction has forgotten it. Off chain the guard's
+    /// own lease is the byte.
     #[inline(always)]
-    fn borrow_byte(&self) -> *mut u8 {
-        self.state
-    }
-
-    #[cfg(not(target_os = "solana"))]
-    #[inline(always)]
-    fn borrow_byte(&self) -> *mut u8 {
-        self.guard.0
+    fn park_byte(&self, byte: *mut u8) -> *mut u8 {
+        #[cfg(target_os = "solana")]
+        {
+            byte
+        }
+        #[cfg(not(target_os = "solana"))]
+        {
+            let _ = byte;
+            self.guard.0
+        }
     }
 
     /// Run `f` with this exclusive borrow parked as a full shared count,
     /// then take it back. Taking it back cannot fail: see [`LENT`].
+    ///
+    /// # Safety
+    ///
+    /// `byte` is the borrow byte of the account this guard borrowed.
     #[inline(always)]
-    pub(crate) fn lend_shared<R>(&mut self, f: impl FnOnce() -> R) -> R {
-        struct Restore<'g, 'a, T: ?Sized>(&'g mut RefMut<'a, T>);
+    pub(crate) unsafe fn lend_shared<R>(&mut self, byte: *mut u8, f: impl FnOnce() -> R) -> R {
+        struct Restore<'g, 'a, T: ?Sized>(&'g mut RefMut<'a, T>, *mut u8);
 
         impl<T: ?Sized> Drop for Restore<'_, '_, T> {
             #[inline(always)]
             fn drop(&mut self) {
-                // SAFETY: the pointer is this guard's own borrow byte, which
-                // lives in the account header for the whole invocation.
+                // SAFETY: the pointer is the one `lend_shared` was called
+                // with: the borrow byte of the account this guard borrowed,
+                // which lives in the account header for the whole
+                // invocation.
                 unsafe {
-                    *self.0.borrow_byte() = 0;
+                    *self.0.park_byte(self.1) = 0;
                 }
                 #[cfg(not(target_os = "solana"))]
                 self.0.token.unlend();
             }
         }
 
-        // SAFETY: the pointer is this guard's own borrow byte, which lives
-        // in the account header for the whole invocation. The guard holds
-        // the exclusive borrow, so no shared guard exists that could count
+        // SAFETY: by this function's contract the pointer is the borrow
+        // byte of the account this guard borrowed, which lives in the
+        // account header for the whole invocation. The guard holds the
+        // exclusive borrow, so no shared guard exists that could count
         // this value down.
         unsafe {
-            *self.borrow_byte() = LENT;
+            *self.park_byte(byte) = LENT;
         }
         #[cfg(not(target_os = "solana"))]
         self.token.lend();
-        let _restore = Restore(self);
+        let _restore = Restore(self, byte);
         f()
     }
 
     /// Give the exclusive borrow up without dropping the guard. The guard
     /// must not be dereferenced until [`resume`](Self::resume) succeeds.
+    ///
+    /// # Safety
+    ///
+    /// `byte` is the borrow byte of the account this guard borrowed.
     #[inline(always)]
-    pub(crate) fn suspend(&mut self) {
-        // SAFETY: the pointer is this guard's own borrow byte, which lives
-        // in the account header for the whole invocation.
+    pub(crate) unsafe fn suspend(&mut self, byte: *mut u8) {
+        // SAFETY: by this function's contract the pointer is the borrow
+        // byte of the account this guard borrowed, which lives in the
+        // account header for the whole invocation.
         unsafe {
-            *self.borrow_byte() = hopper_native::NOT_BORROWED;
+            *self.park_byte(byte) = hopper_native::NOT_BORROWED;
         }
         #[cfg(not(target_os = "solana"))]
         self.token.suspend();
@@ -464,11 +493,16 @@ impl<T: ?Sized> RefMut<'_, T> {
     /// Take the exclusive borrow back after [`suspend`](Self::suspend).
     /// Refused when anything else borrowed the account in between and still
     /// holds it.
+    ///
+    /// # Safety
+    ///
+    /// `byte` is the borrow byte of the account this guard borrowed.
     #[inline(always)]
-    pub(crate) fn resume(&mut self) -> Result<(), ProgramError> {
-        let byte = self.borrow_byte();
-        // SAFETY: the pointer is this guard's own borrow byte, which lives
-        // in the account header for the whole invocation.
+    pub(crate) unsafe fn resume(&mut self, byte: *mut u8) -> Result<(), ProgramError> {
+        let byte = self.park_byte(byte);
+        // SAFETY: by this function's contract the pointer is the borrow
+        // byte of the account this guard borrowed, which lives in the
+        // account header for the whole invocation.
         if unsafe { *byte } != hopper_native::NOT_BORROWED {
             return Err(ProgramError::AccountBorrowFailed);
         }
@@ -480,6 +514,21 @@ impl<T: ?Sized> RefMut<'_, T> {
             *byte = 0;
         }
         Ok(())
+    }
+
+    /// Keep this borrow for the rest of the instruction: dropping the
+    /// guard no longer restores the account's borrow byte.
+    ///
+    /// On chain the guard forgets where the byte is, which is the state a
+    /// drop already tests for, so a guard that is never scoped compiles as
+    /// it did. Off chain this does nothing: a test may pass the same
+    /// account to a second call, and the host registry has to be told.
+    #[inline(always)]
+    pub(crate) fn scope(&mut self) {
+        #[cfg(target_os = "solana")]
+        {
+            self.state = core::ptr::null_mut();
+        }
     }
 
     /// Make dropping this guard a no-op. For a guard that was suspended and

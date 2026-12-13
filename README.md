@@ -92,17 +92,17 @@ the bump the caller sends, as the Pinocchio and Pina counters it is measured
 against do. Leave it out and `init` also checks the bump is the canonical
 one, so each authority has one counter.
 
-The December 11 development build fits the ten-instruction multisig treasury in **21,160 bytes**, 472 bytes below the pinned handwritten Pinocchio build. Initialization takes **1,401 CU**, 18 below Pina. Hopper leads eight of ten treasury instructions across six default builds, including Anchor 1.2.2 and v2 RC4. Quasar master leads guardian pause by 2 CU. Both measured Quasar branches lead admin pause by 1 CU. The release branch leads deposit by 10 CU. The four-instruction SOL vault builds to **7,200 bytes** and uses the fewest CU on all four instructions. [Treasury size and CU](audit/framework-baseline-2026-12-11/README.md) · [Programs, compiler settings and verification](audit/treasury-cu-2026-12-09/README.md)
+The December 13 development build fits the ten-instruction multisig treasury in **18,496 bytes**, the smallest measured build of that program and 1,512 bytes below Pinocchio with its r2 entrypoint. Initialization takes **1,396 CU**, 9 below that build. Hopper leads eight of ten treasury instructions against every measured release and development branch and ties guardian pause at 64 CU with Quasar master. Quasar's release branch leads deposit by 7 CU. The four-instruction SOL vault builds to **6,456 bytes** and uses the fewest CU on all four instructions. [Every row and peer](audit/scoped-holds-2026-12-13/scorecard.md) · [What changed on December 13](audit/scoped-holds-2026-12-13/README.md) · [Programs, compiler settings and verification](audit/treasury-cu-2026-12-09/README.md)
 
-The default counter updates in **335 CU**, 5 CU above Quasar master, with a 25-byte account (1,064,880 rent-exempt lamports). Storing the bump and authority brings updates to **170 CU** with 57 bytes (1,287,600 lamports). The default counter ELF is 4,000 bytes. Pina 0.26.0 builds to 4,256 bytes by default and 3,896 with SIMD-0312. [All instruction and rent measurements](audit/framework-baseline-2026-12-11/README.md) · [Counter layouts and earlier devnet transactions](audit/pda-search-2026-12-09/README.md)
+The default counter updates in **328 CU**, 2 CU below Quasar master, with a 25-byte account (1,064,880 rent-exempt lamports). Storing the bump and authority brings updates to **167 CU** with 57 bytes (1,287,600 lamports). The default counter ELF is 3,408 bytes. Pina 0.26.0 builds to 4,256 bytes by default and 3,896 with SIMD-0312, and Pinocchio with its r2 entrypoint to 3,200. [All instruction and rent measurements](audit/framework-baseline-2026-12-11/README.md) · [Counter layouts and earlier devnet transactions](audit/pda-search-2026-12-09/README.md)
 
 | PDA counter, sBPF v3 | Program size | Create | Update |
 |---|---:|---:|---:|
-| Hopper, seeds on the account, any bump, balance quoted | 3,624 B | 1,351 CU | 170 CU |
-| Hopper, seeds on the account, any bump | 3,800 B | 1,472 CU | 170 CU |
-| Hopper, seeds on the account, canonical bump | 4,208 B | 3,055 CU | 170 CU |
-| Hopper, address hashed | 4,000 B | 1,463 CU | 335 CU |
-| Hopper raw | 4,752 B | 1,477 CU | 336 CU |
+| Hopper, seeds on the account, any bump, balance quoted | 2,976 B | 1,342 CU | 167 CU |
+| Hopper, seeds on the account, any bump | 3,208 B | 1,464 CU | 167 CU |
+| Hopper, seeds on the account, canonical bump | 3,600 B | 3,047 CU | 167 CU |
+| Hopper, address hashed | 3,408 B | 1,454 CU | 328 CU |
+| Hopper raw | 4,728 B | 1,475 CU | 336 CU |
 | Pina 0.25.1, published | 5,384 B | 1,496 CU | 346 CU |
 | Pina 0.25.1 with SIMD-0312, published | 5,056 B | 1,505 CU | 346 CU |
 | Quasar, published | 12,040 B | 3,471 CU | 338 CU |
@@ -120,7 +120,7 @@ versions named, built as sBPF v3 with its toolchain.
 
 The update is the instruction a counter runs for the rest of its life, and
 it is the column [seeds stored on the account](docs/WRITING_HOPPER_PROGRAMS.md#seeds-on-the-account)
-change: 170 compute units, where the next lowest row is 335. Every check
+change: 167 compute units, where the next lowest row is 328. Every check
 is still made. The owner, the 16-byte header with its layout fingerprint,
 the borrow and the write gate are tested on that path, and the address is
 proven by comparing the signer with the authority the account has stored
@@ -129,7 +129,7 @@ Hopper's hashed one is 25.
 
 Creation is where the rows promise different things. Quasar and Anchor find
 the canonical bump on chain, and a Hopper layout that declares seeds
-requires it unless it says otherwise: 3,055 compute units here, against
+requires it unless it says otherwise: 3,047 compute units here, against
 3,471 and 3,557. This benchmark's authority has a canonical bump of 250, so
 the five bumps above it are each hashed and tested against the curve. An
 authority whose canonical bump is 255, which is half of them, skips all of
@@ -137,14 +137,14 @@ that: [on devnet](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-
 
 Pina and the hand-written Pinocchio program take whichever bump they are
 given, and create for 1,496 and 1,489. The three Hopper rows that
-do the same, with the same instruction data, create for less: 1,477 raw,
-1,463 with the framework and a hashed address, and 1,472 with the seeds
+do the same, with the same instruction data, create for less: 1,475 raw,
+1,454 with the framework and a hashed address, and 1,464 with the seeds
 stored. The framework rows also write the 16-byte header and pass the
 write gate, and the last one writes the 32-byte seed the update then never
 hashes. All three use the System instruction that lamports sent to the
 address beforehand cannot block, and all three are smaller than every
-published program. Told the balance by the caller, creation costs 1,351
-and the program is 3,664 bytes. That row takes eight more bytes of
+published program. Told the balance by the caller, creation costs 1,342
+and the program is 2,976 bytes. That row takes eight more bytes of
 instruction data than the others, so read its create next to the row below
 it.
 
@@ -435,7 +435,7 @@ vectors of structs directly from the instruction bytes.
 
 See the [replacement readiness roadmap](docs/REPLACEMENT_READINESS.md) for the migration command, public receipts and open comparisons.
 
-Drift’s published token-faucet SDK also ran across an in-place upgrade.
+Drift's published token-faucet SDK also ran across an in-place upgrade.
 Its original program minted 513 units on a local validator. With the same
 config, mint and recipient accounts, the same client minted seven more under
 Hopper and transferred authority back. A second run exercised all three

@@ -1549,6 +1549,7 @@ pub fn hopper_native::pda::verify_pda_from_stored_bump(account: &hopper_native::
 pub fn hopper_native::pda::verify_pda_strict(expected: &hopper_native::Address, seeds: &[&[u8]], program_id: &hopper_native::Address) -> core::result::Result<(), hopper_native::ProgramError>
 pub fn hopper_native::pda::verify_pda_with_bump(account: &hopper_native::AccountView<'_>, seeds: &[&[u8]], bump: u8, program_id: &hopper_native::Address) -> core::result::Result<(), hopper_native::ProgramError>
 pub fn hopper_native::pda::verify_program_address(seeds: &[&[u8]], program_id: &hopper_native::Address, expected: &hopper_native::Address) -> core::result::Result<(), hopper_native::ProgramError>
+pub fn hopper_native::pda::verify_program_address_checked(seeds: &[&[u8]], program_id: &hopper_native::Address, expected: &hopper_native::Address) -> core::result::Result<(), hopper_native::ProgramError>
 pub fn hopper_native::pod::WireShape::is_portable(&self) -> bool
 pub fn hopper_native::pod::read_unaligned_value<T: hopper_native::ValuePod>(bytes: &[u8], offset: usize) -> core::result::Result<T, hopper_native::ProgramError>
 pub fn hopper_native::raw::bytes_eq(a: &[u8], b: &[u8]) -> bool

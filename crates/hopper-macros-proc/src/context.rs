@@ -2788,9 +2788,10 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // address fails the transaction at the CPI with a privilege
             // escalation error instead of `InvalidSeeds`. The hash runs
             // only where the CPI cannot prove the address: an account
-            // that already signs (a self-CPI passing its own PDA), or one
-            // that already holds data (`init_if_needed`'s existing path,
-            // where no CPI happens). Measured 2026-09-21 on the
+            // that already signs, or one that already holds data
+            // (`init_if_needed`'s existing path, where no CPI happens).
+            // A plain `init` refuses both instead: see below. Measured
+            // 2026-09-21 on the
             // framework-comparison counter: one sha256 and its seed
             // staging off the `initialize` path. A custom `seeds::program`
             // is never CPI-proven, since the helper signs under this
@@ -2831,17 +2832,41 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         )?
                     };
                 },
+                BumpSpec::Stored(bump_expr) if cpi_proven && !cf.attr.init_if_needed => {
+                    // Plain `init`. The field has already refused an account
+                    // that holds data, so the one thing the creation CPI
+                    // cannot prove is an account that already signs: the
+                    // System Program then has its signature and never asks
+                    // for the one these seeds give. Such an account is
+                    // refused here. It is a keypair, or another program's
+                    // address, or this program's own address signed for in
+                    // a call to itself, and that last caller has no need to
+                    // sign, since this instruction signs the creation.
+                    // Deriving the address to tell them apart took 408
+                    // bytes of every program that creates one, measured
+                    // 2026-12-13.
+                    // Only the bump is read here, so only what it names
+                    // is bound.
+                    let bump_binds = sibling_binds(&[quote! { #bump_expr }], &ctx_ref);
+                    quote! {
+                        let __hopper_validated_bump: u8 = {
+                            #bump_binds
+                            let bump: u8 = #bump_expr;
+                            if ctx.account(#slot)?.is_signer() {
+                                return ::core::result::Result::Err(
+                                    ::hopper::__runtime::ProgramError::InvalidSeeds
+                                );
+                            }
+                            bump
+                        };
+                    }
+                }
                 BumpSpec::Stored(bump_expr) if cpi_proven => {
-                    // What the creation CPI cannot prove. `init_if_needed`
-                    // takes an account that already holds data, where no
-                    // CPI happens. Plain `init` never does: the field
-                    // refuses one where it is validated.
-                    let unproven = if cf.attr.init_if_needed {
-                        quote! {
-                            __hopper_pda_view.is_signer() || __hopper_pda_view.data_len() != 0
-                        }
-                    } else {
-                        quote! { __hopper_pda_view.is_signer() }
+                    // `init_if_needed` takes an account that already holds
+                    // data, where no CPI happens, so that case and a signer
+                    // are derived.
+                    let unproven = quote! {
+                        __hopper_pda_view.is_signer() || __hopper_pda_view.data_len() != 0
                     };
                     quote! {
                         let __hopper_validated_bump: u8 = {
@@ -8215,6 +8240,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 #bound_name<'ctx, 'a, __HOPPER_BASE>,
                 ::hopper::__runtime::ProgramError,
             > {
+                // An inner context's holds end with it.
+                #[allow(dead_code)]
+                const __HOPPER_SITE: u32 = 0;
                 #accounts_init_stmt
                 ::core::result::Result::Ok(#bound_name {
                     ctx,
@@ -11737,6 +11765,7 @@ fn accounts_binding_fragments(
         });
 
     let mut prior_borrow = !group_fields.is_empty();
+    let mut scoped_holds = false;
     let field_inits: Vec<TokenStream> = user_fields
         .iter()
         .map(|field| {
@@ -11823,12 +11852,58 @@ fn accounts_binding_fragments(
             if wrapper_takes_borrow(&kind) {
                 prior_borrow = true;
             }
+            // A hold the dispatcher's bind takes lasts until the
+            // instruction ends, so nothing gives it back.
+            // A held account the context closes after the handler has to
+            // be given back first, and so does a held account it pays the
+            // closed one's lamports to.
+            let closes = field.attr.close.is_some()
+                || user_fields.iter().any(|other| {
+                    other.attr.close.as_ref() == Some(&field.name) && field_is_held(&other.ty)
+                });
+            // A field the bind resizes is held through a borrow check the
+            // compiler reads in plain sight. Where the handler then calls
+            // nothing, the mark and the store a drop makes both go. Kept to
+            // the end, the mark would stay: 1 compute unit on both bind-time
+            // rows of `hopper_held_growth_fixture`, measured 2026-12-13.
+            let resized = field.attr.realloc.is_some();
+            let expr = match kind {
+                WrapperKind::Account {
+                    hold: Hold::Shared, ..
+                } if !closes && !resized => {
+                    scoped_holds = true;
+                    quote! { ::hopper::prelude::State::__hopper_scoped(#expr, __hopper_scoped) }
+                }
+                WrapperKind::Account {
+                    hold: Hold::Exclusive,
+                    ..
+                } if !closes && !resized => {
+                    scoped_holds = true;
+                    quote! { ::hopper::prelude::StateMut::__hopper_scoped(#expr, __hopper_scoped) }
+                }
+                _ => expr,
+            };
             quote! { #field_name: #expr }
         })
         .collect();
+    // Only the count-exact entrypoint's own dispatch asks for scoped holds:
+    // it runs one handler and returns, where a dispatch someone calls by
+    // hand may be followed by another over the same accounts. A handler
+    // that ends a hold itself asks for holds a drop gives back. Both are in
+    // the site, so this is decided when the program compiles and nothing
+    // is read to decide it.
+    let scoped_stmt = scoped_holds.then(|| {
+        quote! {
+            let __hopper_scoped: bool = (__HOPPER_SITE
+                & ::hopper::hopper_runtime::system::SCOPED_HOLDS_SITE)
+                != 0
+                && (__HOPPER_SITE & ::hopper::hopper_runtime::system::DROPPED_HOLDS_SITE) == 0;
+        }
+    });
 
     let init_stmt = if group_fields.is_empty() {
         quote! {
+            #scoped_stmt
             let __hopper_accounts: #accounts_ty = #name {
                 #(#field_inits),*
             };
@@ -11852,6 +11927,7 @@ fn accounts_binding_fragments(
         );
         let group_inits = group_fields.iter().map(groups::field_init);
         quote! {
+            #scoped_stmt
             #group_accounts
             let __hopper_accounts: #accounts_ty = #name {
                 #(#field_inits,)*
@@ -14457,6 +14533,64 @@ mod instruction_arg_tests {
     }
 
     #[test]
+    fn a_handler_s_holds_last_the_instruction_except_around_a_close() {
+        fn scoped(item: TokenStream) -> (usize, usize, bool) {
+            let text = expand_for_derive(item).unwrap().to_string();
+            let flat: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+            (
+                flat.matches("::hopper::prelude::State::__hopper_scoped(")
+                    .count(),
+                flat.matches("::hopper::prelude::StateMut::__hopper_scoped(")
+                    .count(),
+                flat.contains("let__hopper_scoped:bool="),
+            )
+        }
+        // A shared and an exclusive hold, each kept to the end.
+        let plain = quote! {
+            pub struct Post<'info> {
+                pub clerk: Signer<'info>,
+                pub rules: State<'info, Rules>,
+                pub ledger: StateMut<'info, Ledger>,
+                pub archive: Account<'info, Ledger>,
+            }
+        };
+        assert_eq!(scoped(plain), (1, 1, true));
+        // A field that is closed is given back first, and so is the held
+        // account its lamports go to. The third hold is kept.
+        let closing = quote! {
+            pub struct Settle<'info> {
+                pub clerk: Signer<'info>,
+                pub till: StateMut<'info, Till>,
+                #[account(close = till)]
+                pub ticket: StateMut<'info, Ticket>,
+                pub ledger: StateMut<'info, Ledger>,
+            }
+        };
+        assert_eq!(scoped(closing), (0, 1, true));
+        // A field the bind resizes keeps a hold a drop gives back. The
+        // shared hold beside it is kept to the end.
+        let resizing = quote! {
+            pub struct Widen<'info> {
+                #[account(mut)]
+                pub clerk: Signer<'info>,
+                #[account(realloc = 96, realloc_payer = clerk, realloc_zero = true)]
+                pub ledger: StateMut<'info, Ledger>,
+                pub rules: State<'info, Rules>,
+                pub system_program: Program<'info, System>,
+            }
+        };
+        assert_eq!(scoped(resizing), (1, 0, true));
+        // Nothing held, nothing to scope.
+        let unheld = quote! {
+            pub struct Glance<'info> {
+                pub clerk: Signer<'info>,
+                pub ledger: Account<'info, Ledger>,
+            }
+        };
+        assert_eq!(scoped(unheld), (0, 0, false));
+    }
+
+    #[test]
     fn creation_frames_distinguish_seeded_and_scoped_binds() {
         fn eligible(options: TokenStream, attrs: TokenStream) -> (bool, bool) {
             let item = quote! {
@@ -14748,15 +14882,14 @@ mod instruction_arg_tests {
             .find(".require_writable()?")
             .expect("init write guard");
         let empty = counter.find(".data_len()!=0").expect("init size guard");
-        let signer = counter
-            .find("__hopper_pda_view.is_signer()")
-            .expect("signer path");
+        let signer = counter.find(".is_signer()").expect("signer path");
         assert!(writable < empty && empty < signer, "{counter}");
         assert_eq!(counter.matches(".require_writable()?").count(), 1);
         assert!(!counter.contains("expect_signer_writable"), "{counter}");
         // Plain `init` refuses an account that holds data where the field
-        // is validated, so only a signer is left for the cold derivation,
-        // which reads the bump from its own copy.
+        // is validated, and one that already signs where its seeds are.
+        // The creation CPI proves every other address, so nothing is
+        // derived or hashed here.
         assert!(
             counter.contains(
                 "ifctx.account(__HOPPER_BASE+1usize)?.data_len()!=0{return::core::result::Result::Err(::hopper::__runtime::ProgramError::AccountAlreadyInitialized);}"
@@ -14764,21 +14897,14 @@ mod instruction_arg_tests {
             "an account that holds data is refused at validation: {counter}"
         );
         assert!(
-            counter.contains("if__hopper_pda_view.is_signer(){"),
-            "init field must derive only for a signer: {counter}"
+            counter.contains(
+                "ifctx.account(__HOPPER_BASE+1usize)?.is_signer(){return::core::result::Result::Err(::hopper::__runtime::ProgramError::InvalidSeeds);}"
+            ),
+            "an account that already signs is refused: {counter}"
         );
         assert!(
-            counter.contains("::core::slice::from_ref(&__hopper_cold_bump)"),
-            "the cold branch takes the address of its own copy of the bump: {counter}"
-        );
-        assert!(
-            counter.contains("::hopper::pda::verify_pda_address_cold("),
-            "the guarded hash must be the out-of-line twin: {counter}"
-        );
-        assert!(
-            !counter.contains("verify_pda_address(")
-                && !counter.contains("verify_pda_address_checked("),
-            "no inline hash on the CPI-proven path: {counter}"
+            !counter.contains("verify_pda_address") && !counter.contains("__hopper_cold_bump"),
+            "nothing is derived on the CPI-proven path: {counter}"
         );
 
         let other = compact(fn_window(&s, "__hopper_validate_other_and_bump"));

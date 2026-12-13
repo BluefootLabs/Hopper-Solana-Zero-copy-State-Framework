@@ -1,0 +1,20 @@
+--- a/inline-wider
++++ b/inline-wider
+@@ -736,7 +736,6 @@
+                 && h.remaining_accounts_max.is_none()
+                 && h.returns.is_none()
+                 && !h.receipt
+-                && is_scalar_leaf_args(&h.arg_types)
+                 && items.iter().any(|i| {
+                     matches!(
+                         i,
+@@ -861,7 +860,8 @@
+                         // The one-pointer adapter already owns a separate stack
+                         // frame, so the dispatcher can inline into that adapter.
+                         const __HOPPER_IS_LEAF: bool = <#spec>::__HOPPER_LEAF_BIND || (#frame_candidate)
+-                            || (#bind_only && <#spec>::__HOPPER_PLAIN_CREATE);
++                            || (#bind_only && <#spec>::__HOPPER_PLAIN_CREATE)
++                            || (<#spec>::__HOPPER_HELD_CREATES == 0 && !<#spec>::CLOSES_HELD);
+                         // SAFETY: forwards this function's contract unchanged.
+                         unsafe {
+                             <(

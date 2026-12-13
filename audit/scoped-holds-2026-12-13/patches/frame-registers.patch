@@ -1,0 +1,132 @@
+--- a/frame-registers-entry
++++ b/frame-registers-entry
+@@ -1204,6 +1204,70 @@
+                     // handed more than its declared maximum would otherwise
+                     // process a silently truncated batch, and a list below
+                     // the floor cannot be bound at all.
++                    $( $(
++                        if $from_frame
++                            && $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED
++                            && WIDEST > 1
++                            && BOUND == $floor
++                        {
++                            // The call passes what the entry already holds, each
++                            // in the register it arrived or was read into: the
++                            // input, the instruction, the account count and the
++                            // instruction length. The frame makes both tests of
++                            // this arm itself, in the order the arm makes them.
++                            const LEN: usize = match $width {
++                                ::core::option::Option::Some(n) => n + 1,
++                                ::core::option::Option::None => 0,
++                            };
++                            #[repr(C)]
++                            struct Frame<'a> {
++                                data: [u8; LEN],
++                                id: $crate::Address,
++                                accounts: [$crate::AccountView<'a>; BOUND],
++                            }
++                            const _: () = {
++                                assert!(core::mem::align_of::<Frame<'static>>() == 8);
++                                assert!(core::mem::offset_of!(Frame<'static>, id) == LEN);
++                                assert!(core::mem::offset_of!(Frame<'static>, accounts) == (LEN + 39) & !7);
++                            };
++                            #[inline(never)]
++                            unsafe fn dispatch_frame(
++                                input: *mut u8,
++                                ix_data: *const u8,
++                                total: usize,
++                                ix_len: usize,
++                            ) -> u64 {
++                                // SAFETY: the loader's input region is mapped,
++                                // so its address is not zero. Stating it keeps
++                                // the first argument, and with it every
++                                // argument in the register the entry has it in.
++                                unsafe { core::hint::assert_unchecked(!input.is_null()) };
++                                if total != BOUND {
++                                    if DEFER_EMPTY && ix_len == 0 {
++                                        return $crate::__hopper_entry_unknown!(INLINE_REFUSAL);
++                                    }
++                                    return $crate::entry_count_refusal(total > BOUND);
++                                }
++                                if ix_len != LEN {
++                                    if DEFER_EMPTY && ix_len == 0 {
++                                        return $crate::__hopper_entry_unknown!(INLINE_REFUSAL);
++                                    }
++                                    return $crate::entry_length_refusal($line);
++                                }
++                                // SAFETY: both dimensions just matched. The loader
++                                // aligns the data to eight bytes, and the checked
++                                // instruction, trailing ID, padding and canonical
++                                // pointer table have the offsets asserted above.
++                                // No reference includes the writable account records.
++                                let frame = unsafe { &*ix_data.cast::<Frame<'_>>() };
++                                // SAFETY: an exact account count and the complete
++                                // payload length, as the helper requires.
++                                unsafe { $helper(&frame.id, &frame.accounts, &frame.data) }
++                            }
++                            // SAFETY: the entrypoint's own contract, passed on.
++                            return unsafe { dispatch_frame(input, ix_data, total, ix_len) };
++                        }
++                    )? )?
+                     if total < $floor || total > BOUND {
+                         if DEFER_EMPTY && ix_len == 0 {
+                             return $crate::__hopper_entry_unknown!(INLINE_REFUSAL);
+@@ -1222,38 +1286,6 @@
+                             if $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED
+                                 && WIDEST > 1 && BOUND == $floor
+                             {
+-                                $(
+-                                    if $from_frame {
+-                                        // A shared reference keeps the checked loader fields
+-                                        // together across the out-of-line creation call.
+-                                        const LEN: usize = match $width {
+-                                            ::core::option::Option::Some(n) => n + 1,
+-                                            ::core::option::Option::None => 0,
+-                                        };
+-                                        #[repr(C)]
+-                                        struct Frame<'a> {
+-                                            data: [u8; LEN],
+-                                            id: $crate::Address,
+-                                            accounts: [$crate::AccountView<'a>; BOUND],
+-                                        }
+-                                        const _: () = {
+-                                            assert!(core::mem::align_of::<Frame<'static>>() == 8);
+-                                            assert!(core::mem::offset_of!(Frame<'static>, id) == LEN);
+-                                            assert!(core::mem::offset_of!(Frame<'static>, accounts) == (LEN + 39) & !7);
+-                                        };
+-                                        #[inline(never)]
+-                                        unsafe fn dispatch_frame<'a>(frame: &'a Frame<'a>) -> u64 {
+-                                            // SAFETY: the sole caller passed an exact account
+-                                            // count and checked the complete payload length.
+-                                            unsafe { $helper(&frame.id, &frame.accounts, &frame.data) }
+-                                        }
+-                                        // SAFETY: the loader aligns the data to eight bytes.
+-                                        // The checked instruction, trailing ID, padding and
+-                                        // canonical pointer table have the offsets above.
+-                                        // No reference includes the writable account records.
+-                                        return unsafe { dispatch_frame(&*ix_data.cast::<Frame<'_>>()) };
+-                                    }
+-                                )?
+                                 // SAFETY: both dimensions of this frame just
+                                 // matched. The loader places the program ID
+                                 // after the instruction and supplies exactly
+--- a/frame-registers-program
++++ b/frame-registers-program
+@@ -736,7 +736,6 @@
+                 && h.remaining_accounts_max.is_none()
+                 && h.returns.is_none()
+                 && !h.receipt
+-                && is_scalar_leaf_args(&h.arg_types)
+                 && items.iter().any(|i| {
+                     matches!(
+                         i,
+@@ -880,7 +879,8 @@
+                         // The one-pointer adapter already owns a separate stack
+                         // frame, so the dispatcher can inline into that adapter.
+                         const __HOPPER_IS_LEAF: bool = <#spec>::__HOPPER_LEAF_BIND || (#frame_candidate)
+-                            || (#bind_only && <#spec>::__HOPPER_PLAIN_CREATE);
++                            || (#bind_only && <#spec>::__HOPPER_PLAIN_CREATE)
++                            || (<#spec>::__HOPPER_HELD_CREATES == 0 && !<#spec>::CLOSES_HELD);
+                         // SAFETY: forwards this function's contract unchanged.
+                         unsafe {
+                             <(
