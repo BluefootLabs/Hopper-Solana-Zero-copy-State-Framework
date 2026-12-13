@@ -259,6 +259,14 @@ where
 ///
 /// This matches the Solana runtime's expected layout for CPI account infos.
 /// This requires direct pointer access into Hopper's runtime account memory.
+///
+/// The loader's record ends with a rent epoch and three flags: signer,
+/// writable, executable. A call reads none of them. The loader takes the
+/// address, the lamports, the data and the owner from the five fields in
+/// front, and takes signer and writable from the instruction's account
+/// metas, which it checks against what the caller itself was given. So the
+/// last sixteen bytes are room the record keeps and never writes: three
+/// instructions an account that every call used to spend.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct CpiAccount<'a> {
@@ -267,22 +275,23 @@ pub struct CpiAccount<'a> {
     data_len: u64,
     data: *const u8,
     owner: *const Address,
-    rent_epoch: u64,
-    is_signer: bool,
-    is_writable: bool,
-    executable: bool,
+    /// Where the loader's record has `rent_epoch`, `is_signer`,
+    /// `is_writable` and `executable`. Not read by the loader, not written
+    /// here.
+    unread: core::mem::MaybeUninit<[u64; 2]>,
     _account_view: PhantomData<&'a AccountView<'a>>,
 }
 
-// The flag bytes are copied as one word (see `From<&AccountView>` below):
-// the three `bool` fields must be adjacent, in header order, with a
-// padding byte after them for the fourth byte of the word.
+// The record's size and the offsets of the five fields the loader reads.
 const _: () = {
     use core::mem::{offset_of, size_of};
-    let signer = offset_of!(CpiAccount<'static>, is_signer);
-    assert!(offset_of!(CpiAccount<'static>, is_writable) == signer + 1);
-    assert!(offset_of!(CpiAccount<'static>, executable) == signer + 2);
-    assert!(signer + 4 <= size_of::<CpiAccount<'static>>());
+    assert!(size_of::<CpiAccount<'static>>() == 56);
+    assert!(offset_of!(CpiAccount<'static>, address) == 0);
+    assert!(offset_of!(CpiAccount<'static>, lamports) == 8);
+    assert!(offset_of!(CpiAccount<'static>, data_len) == 16);
+    assert!(offset_of!(CpiAccount<'static>, data) == 24);
+    assert!(offset_of!(CpiAccount<'static>, owner) == 32);
+    assert!(offset_of!(CpiAccount<'static>, unread) == 40);
 };
 
 impl<'a> From<&'a AccountView<'a>> for CpiAccount<'a> {
@@ -337,33 +346,19 @@ impl<'a> CpiAccount<'a> {
     #[inline(always)]
     unsafe fn from_recorded(view: &'a AccountView<'a>) -> Self {
         let raw = view.account_ptr();
-        let mut out = core::mem::MaybeUninit::<Self>::uninit();
-        let slot = out.as_mut_ptr();
-        // The loader writes `is_signer`, `is_writable` and `executable` as 0
-        // or 1 into header bytes 1..4, which are the byte values of `bool`,
-        // and the three fields sit together here in the same order, so one
-        // 4-byte copy moves all three (the fourth byte lands in this
-        // struct's padding). Turning each flag into a `bool` separately
-        // costs a branch per flag on SBF, which has no set-on-condition
-        // instruction.
         // SAFETY: `raw` is the view's live header; `addr_of!` takes field
         // addresses without forming references, and the native and runtime
-        // `Address` are both `#[repr(transparent)]` over `[u8; 32]`. Every
-        // field of `slot` is written before `assume_init`: the five pointers
-        // and two integers one by one, the three flags by the word copy,
-        // whose bytes are 0 or 1 as the loader wrote them, valid `bool`s.
+        // `Address` are both `#[repr(transparent)]` over `[u8; 32]`.
         unsafe {
-            core::ptr::addr_of_mut!((*slot).address)
-                .write(core::ptr::addr_of!((*raw).address) as *const Address);
-            core::ptr::addr_of_mut!((*slot).lamports).write(core::ptr::addr_of!((*raw).lamports));
-            core::ptr::addr_of_mut!((*slot).data_len).write(view.data_len() as u64);
-            core::ptr::addr_of_mut!((*slot).data).write(view.data_ptr_unchecked());
-            core::ptr::addr_of_mut!((*slot).owner)
-                .write(core::ptr::addr_of!((*raw).owner) as *const Address);
-            core::ptr::addr_of_mut!((*slot).rent_epoch).write(0);
-            let flags = core::ptr::read_unaligned((raw as *const u8).add(1) as *const u32);
-            (core::ptr::addr_of_mut!((*slot).is_signer) as *mut u32).write_unaligned(flags);
-            out.assume_init()
+            Self {
+                address: core::ptr::addr_of!((*raw).address) as *const Address,
+                lamports: core::ptr::addr_of!((*raw).lamports),
+                data_len: view.data_len() as u64,
+                data: view.data_ptr_unchecked(),
+                owner: core::ptr::addr_of!((*raw).owner) as *const Address,
+                unread: core::mem::MaybeUninit::uninit(),
+                _account_view: PhantomData,
+            }
         }
     }
 }

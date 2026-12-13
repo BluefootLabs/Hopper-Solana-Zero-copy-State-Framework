@@ -2154,28 +2154,51 @@ fn returns_unit_success(f: &ItemFn) -> bool {
         && matches!(call.args.first(), Some(Expr::Tuple(t)) if t.elems.is_empty())
 }
 
+/// Whether a handler's arguments are few and small enough for the handler
+/// to fold into the entrypoint: at most two, each a scalar or a scalar that
+/// may be absent.
+///
+/// `Option<u64>` is on the list by measurement. A handler that took one
+/// kept its own frame while the same handler written with a tag byte and a
+/// number folded, and the call between them was the whole difference: 75
+/// compute units against 66 for a set interval in
+/// `hopper_argument_forms_fixture`, 67 once it folds. Measured 2026-12-13.
 fn is_scalar_leaf_args(arg_types: &[Type]) -> bool {
-    arg_types.len() <= 2
-        && arg_types.iter().all(|ty| match ty {
-            Type::Path(tp) if tp.qself.is_none() => tp.path.segments.last().is_some_and(|seg| {
-                seg.arguments.is_empty()
-                    && matches!(
-                        seg.ident.to_string().as_str(),
-                        "bool"
-                            | "u8"
-                            | "i8"
-                            | "u16"
-                            | "i16"
-                            | "u32"
-                            | "i32"
-                            | "u64"
-                            | "i64"
-                            | "usize"
-                            | "isize"
-                    )
-            }),
-            _ => false,
-        })
+    arg_types.len() <= 2 && arg_types.iter().all(is_scalar_leaf_arg)
+}
+
+/// A scalar, or `Option` of one.
+fn is_scalar_leaf_arg(ty: &Type) -> bool {
+    let Some(seg) = plain_last_segment(ty) else {
+        return false;
+    };
+    match &seg.arguments {
+        syn::PathArguments::None => is_scalar_name(&seg.ident),
+        syn::PathArguments::AngleBracketed(inner) if seg.ident == "Option" => {
+            let mut types = inner.args.iter();
+            match (types.next(), types.next()) {
+                (Some(syn::GenericArgument::Type(value)), None) => plain_last_segment(value)
+                    .is_some_and(|seg| seg.arguments.is_empty() && is_scalar_name(&seg.ident)),
+                _ => false,
+            }
+        }
+        _ => false,
+    }
+}
+
+/// The last segment of a type written as a plain path.
+fn plain_last_segment(ty: &Type) -> Option<&syn::PathSegment> {
+    match ty {
+        Type::Path(tp) if tp.qself.is_none() => tp.path.segments.last(),
+        _ => None,
+    }
+}
+
+fn is_scalar_name(ident: &Ident) -> bool {
+    matches!(
+        ident.to_string().as_str(),
+        "bool" | "u8" | "i8" | "u16" | "i16" | "u32" | "i32" | "u64" | "i64" | "usize" | "isize"
+    )
 }
 
 /// The calls that give a hold up before the handler returns: `release`
@@ -4730,6 +4753,33 @@ mod dispatch_table_tests {
             compact.contains("match__hopper_entry_ring(&mutctx,data)"),
             "{compact}"
         );
+    }
+
+    #[test]
+    fn a_scalar_that_may_be_absent_folds_like_a_scalar() {
+        let small = |types: &[Type]| is_scalar_leaf_args(types);
+        let one = |ty: Type| small(&[ty]);
+        assert!(small(&[]));
+        assert!(one(syn::parse_quote!(u64)));
+        assert!(one(syn::parse_quote!(Option<u64>)));
+        assert!(one(syn::parse_quote!(core::option::Option<bool>)));
+        assert!(small(&[
+            syn::parse_quote!(u8),
+            syn::parse_quote!(Option<i64>)
+        ]));
+        // Not scalars: an address, text, a nested option, a qualified path.
+        assert!(!one(syn::parse_quote!(Address)));
+        assert!(!one(syn::parse_quote!(Option<Address>)));
+        assert!(!one(syn::parse_quote!(Option<Option<u64>>)));
+        assert!(!one(syn::parse_quote!(Option<&str>)));
+        assert!(!one(syn::parse_quote!(&str)));
+        assert!(!one(syn::parse_quote!(<T as Shape>::Unit)));
+        // Two at most.
+        assert!(!small(&[
+            syn::parse_quote!(u8),
+            syn::parse_quote!(u8),
+            syn::parse_quote!(u8)
+        ]));
     }
 
     #[test]

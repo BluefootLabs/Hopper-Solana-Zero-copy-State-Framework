@@ -1,8 +1,12 @@
 # Hopper program measurements
 
+## December 13: call records that hold what the loader reads
+
+A call's account record now writes the five fields the loader reads and leaves the rent epoch and the three flags alone, and a call that signs for nothing no longer loads a seed pointer. 7 of 17 comparison rows got cheaper and none dearer, and Hopper leads or ties [16 of 17](audit/call-records-2026-12-13/scorecard.md). Treasury deposit is 1,217 CU, level with Quasar's release branch. The four checked programs are 736, 3,360, 6,352 and 18,392 bytes. The treasury is 1,616 bytes under Pinocchio r2. Counter and vault are 160 and 360 bytes over it. The one row behind is the checked hello against a hello that only logs. Across all 88 workspace programs 58 shrank, by 10,368 bytes between them, and one grew by 1,584. [What changed, every row and the trials that were dropped](audit/call-records-2026-12-13/README.md)
+
 ## December 13: holds that last the instruction, and a smaller creation
 
-A hold the entrypoint takes is no longer given back when the handler returns or refuses, and a creation no longer carries a derivation for a target that already signs. 12 of 17 comparison rows got cheaper and none dearer, and Hopper leads or ties [15 of 17](audit/scoped-holds-2026-12-13/scorecard.md). Guardian pause is 64 CU, level with Quasar's development branch. The four checked programs are 736, 3,408, 6,456 and 18,496 bytes. The treasury is the smallest measured build of that program, 1,512 bytes under Pinocchio r2. Counter and vault are still 208 and 464 bytes over Pinocchio r2. Treasury deposit trails Quasar's release branch by 7 CU, and the checked hello trails a hello that only logs. Across all 88 workspace programs 11 shrank, by 5,696 bytes between them, and one grew by 40 bytes and 1 CU on one path. [What changed, every row and the trials that were dropped](audit/scoped-holds-2026-12-13/README.md)
+A hold the entrypoint takes is no longer given back when the handler returns or refuses, and a creation no longer carries a derivation for a target that already signs. 12 of 17 comparison rows got cheaper and none dearer, and Hopper led or tied [15 of 17](audit/scoped-holds-2026-12-13/scorecard.md). Guardian pause reached 64 CU, level with Quasar's development branch. The four checked programs were 736, 3,408, 6,456 and 18,496 bytes. The treasury became the smallest measured build of that program, 1,512 bytes under Pinocchio r2. Counter and vault were 208 and 464 bytes over Pinocchio r2. Treasury deposit trailed Quasar's release branch by 7 CU, and the checked hello trailed a hello that only logs. Across all 88 workspace programs 11 shrank, by 5,696 bytes between them, and one grew by 40 bytes and 1 CU on one path. [What changed, every row and the trials that were dropped](audit/scoped-holds-2026-12-13/README.md)
 
 The default counter updates in 328 CU with a 25-byte account. With its seeds stored it updates in 167 CU with 57 bytes.
 
@@ -70,9 +74,9 @@ instruction.
 | Local Mollusk run, 2026-12-13 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
 |---|---:|---:|---:|
 | Hello world | 111 CU, 3,160 B | 105 CU, 1,232 B | 112 CU, 1,376 B |
-| PDA counter, create | 1,490 CU | 1,475 CU | 1,454 CU |
+| PDA counter, create | 1,490 CU | 1,469 CU | 1,448 CU |
 | PDA counter, update | 1,720 CU | 336 CU | 328 CU |
-| PDA counter, program size | 6,520 B | 5,784 B | 4,392 B |
+| PDA counter, program size | 6,520 B | 5,736 B | 4,344 B |
 
 Five things changed since the November table, and the numbers are not
 comparable with it row for row.
@@ -106,9 +110,9 @@ comparable with it row for row.
   change it. A context that creates one account reads the Rent sysvar once
   and skips the cache, and the funding account of a create goes into the
   CPI without that record. The framework counter is 328 compute units to
-  update, 1,454 to create and 4,392 bytes. With `account-walk`, which
+  update, 1,448 to create and 4,344 bytes. With `account-walk`, which
   turns the table off for a runtime that does not write it, the sBPF v3
-  build is 335 to update and 4,120 bytes against 328 and 3,408. A
+  build is 335 to update and 4,072 bytes against 328 and 3,360. A
   program whose instructions take at most one account walks in every
   build, because its one record sits at a fixed offset.
 
@@ -125,11 +129,11 @@ rows next to pina's published table at pina commit `d09c6f379fbf`.
 
 | PDA counter, sBPF v3 | Program size | Create | Update |
 |---|---:|---:|---:|
-| Hopper, seeds on the account, any bump, balance quoted | 2,976 B | 1,342 CU | 167 CU |
-| Hopper, seeds on the account, any bump | 3,208 B | 1,464 CU | 167 CU |
-| Hopper, seeds on the account, canonical bump | 3,600 B | 3,047 CU | 167 CU |
-| Hopper, address hashed | 3,408 B | 1,454 CU | 328 CU |
-| Hopper raw | 4,728 B | 1,475 CU | 336 CU |
+| Hopper, seeds on the account, any bump, balance quoted | 2,928 B | 1,336 CU | 167 CU |
+| Hopper, seeds on the account, any bump | 3,160 B | 1,458 CU | 167 CU |
+| Hopper, seeds on the account, canonical bump | 3,560 B | 3,041 CU | 167 CU |
+| Hopper, address hashed | 3,360 B | 1,448 CU | 328 CU |
+| Hopper raw | 4,680 B | 1,469 CU | 336 CU |
 | Pina 0.25.1, published | 5,384 B | 1,496 CU | 346 CU |
 | Pina 0.25.1 with SIMD-0312, published | 5,056 B | 1,505 CU | 346 CU |
 | Quasar, published | 12,040 B | 3,471 CU | 338 CU |
@@ -152,7 +156,7 @@ Hopper's hashed one is 25.
 
 Creation is where the rows promise different things. Quasar and Anchor find
 the canonical bump on chain, and a Hopper layout that declares seeds
-requires it unless it says otherwise: 3,047 compute units here, against
+requires it unless it says otherwise: 3,041 compute units here, against
 3,471 and 3,557. This benchmark's authority has a canonical bump of 250, so
 the five bumps above it are each hashed and tested against the curve. An
 authority whose canonical bump is 255, which is half of them, skips all of
@@ -160,14 +164,14 @@ that: [on devnet](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-
 
 Pina and the hand-written Pinocchio program take whichever bump they are
 given, and create for 1,496 and 1,489. The three Hopper rows that
-do the same, with the same instruction data, create for less: 1,475 raw,
-1,454 with the framework and a hashed address, and 1,464 with the seeds
+do the same, with the same instruction data, create for less: 1,469 raw,
+1,448 with the framework and a hashed address, and 1,458 with the seeds
 stored. The framework rows also write the 16-byte header and pass the
 write gate, and the last one writes the 32-byte seed the update then never
 hashes. All three use the System instruction that lamports sent to the
 address beforehand cannot block, and all three are smaller than every
-published program. Told the balance by the caller, creation costs 1,342
-and the program is 2,976 bytes. That row takes eight more bytes of
+published program. Told the balance by the caller, creation costs 1,336
+and the program is 2,928 bytes. That row takes eight more bytes of
 instruction data than the others, so read its create next to the row below
 it.
 
@@ -441,9 +445,9 @@ measured by the same script, `scripts/bench-framework-comparison.py`. A bound ac
 | Local Mollusk run, 2026-12-13 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
 |---|---:|---:|---:|
 | Hello world | 111 CU, 3,160 B | 105 CU, 1,232 B | 112 CU, 1,376 B |
-| PDA counter, create | 1,490 CU | 1,475 CU | 1,454 CU |
+| PDA counter, create | 1,490 CU | 1,469 CU | 1,448 CU |
 | PDA counter, update | 1,720 CU | 336 CU | 328 CU |
-| PDA counter, program size | 6,520 B | 5,784 B | 4,392 B |
+| PDA counter, program size | 6,520 B | 5,736 B | 4,344 B |
 
 The raw counter is the same program as Pinocchio's: a 10-byte account, one
 account-creation CPI, and a full PDA derivation on every update. The framework

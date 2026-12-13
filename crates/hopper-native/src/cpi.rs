@@ -162,7 +162,8 @@ pub unsafe fn invoke_unchecked(
                 &c_instruction as *const _ as *const u8,
                 accounts.as_ptr() as *const u8,
                 accounts.len() as u64,
-                core::ptr::null(),
+                // Not read by the loader when the count is zero.
+                core::mem::MaybeUninit::uninit(),
                 0,
             );
         }
@@ -205,7 +206,7 @@ pub unsafe fn invoke_signed_unchecked(
                 &c_instruction as *const _ as *const u8,
                 accounts.as_ptr() as *const u8,
                 accounts.len() as u64,
-                signers_seeds.as_ptr() as *const u8,
+                core::mem::MaybeUninit::new(signers_seeds.as_ptr() as *const u8),
                 signers_seeds.len() as u64,
             );
         }

@@ -9,9 +9,9 @@ generated account checks, `#[program]` dispatch.
 | Local Mollusk run, 2026-12-13 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
 |---|---:|---:|---:|
 | Hello world | 111 CU, 3,160 B | 105 CU, 1,232 B | 112 CU, 1,376 B |
-| PDA counter, create | 1,490 CU | 1,475 CU | 1,454 CU |
+| PDA counter, create | 1,490 CU | 1,469 CU | 1,448 CU |
 | PDA counter, update | 1,720 CU | 336 CU | 328 CU |
-| PDA counter, program size | 6,520 B | 5,784 B | 4,392 B |
+| PDA counter, program size | 6,520 B | 5,736 B | 4,344 B |
 
 One Mollusk run per instruction, built as sBPF v0 with one release recipe
 (cargo-build-sbf 4.4.0 platform-tools v1.57). The Hopper programs are Hopper's

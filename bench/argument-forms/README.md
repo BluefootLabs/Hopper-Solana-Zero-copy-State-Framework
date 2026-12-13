@@ -23,33 +23,33 @@ not. `Some(40)` is `01 28 00 00 00 00 00 00 00` and `None` is nine zeros.
 
 ## Results
 
-sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15, measured 2026-12-05.
-Compute units for the whole instruction. The binary is 10,328 bytes.
+sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15, measured 2026-12-13.
+Compute units for the whole instruction. The binary is 8,256 bytes.
 
 | Name | `&str` | `BoundedStr<'_, 30>` | By hand |
 |---|---:|---:|---:|
-| empty | 134 | 135 | 129 |
-| 11 bytes | 272 | 273 | 267 |
-| 9 bytes, two of the characters multi-byte | 280 | 281 | 275 |
-| 30 bytes | 307 | 308 | 302 |
+| empty | 125 | 124 | 121 |
+| 11 bytes | 263 | 262 | 259 |
+| 9 bytes, two of the characters multi-byte | 271 | 270 | 267 |
+| 30 bytes | 298 | 297 | 294 |
 
 | Interval | `Option<u64>` | By hand |
 |---|---:|---:|
-| set | 85 | 84 |
-| cleared | 89 | 86 |
+| set | 67 | 66 |
+| cleared | 72 | 69 |
 
-The typed forms are a few units over the hand-written decoder: 5 for
-`&str`, 6 for `BoundedStr`, 1 for a set interval and 3 for a cleared one.
+The typed forms are a few units over the hand-written decoder: 4 for
+`&str`, 3 for `BoundedStr`, 1 for a set interval and 3 for a cleared one.
 A typed argument is decoded before the accounts are bound. The hand-written
-handler decodes after, and the order costs a few register moves. One unit
-of the 5 and two of the 6 are not decoding at all: they are where the
-handler sits in the dispatch. A cleared interval is 3 over because the
-hand-written handler stores the zero it has just tested, and the typed one
-stores `unwrap_or(0)`.
+handler decodes after, and the order costs a few register moves. A cleared
+interval is 3 over because the hand-written handler stores the zero it has
+just tested, and the typed one stores `unwrap_or(0)`.
 
-The gap was a unit or none when every row cost 40 more. Then all five
-handlers called one copy of their context's checks, and that call hid the
-order. The section after next has both builds.
+Both interval handlers are small enough to be folded into the entrypoint,
+so neither pays for a call. That was not always so. Until 2026-12-13 a
+handler that took `Option<u64>` kept a frame of its own while the one that
+took a tag byte and a number was folded, and the typed row read 75 against
+66. The nine units were the call, not the decoding.
 
 These rows compare two ways to write one Hopper program. No other framework
 was built for them.
@@ -76,17 +76,20 @@ copy between them:
 
 | | Own copy | `shared_bind` on all five |
 |---|---:|---:|
-| Program size | 10,328 B | 9,112 B |
-| `name`, 11 bytes, `&str` | 272 CU | 312 CU |
-| `name`, 11 bytes, by hand | 267 CU | 311 CU |
-| `interval`, set | 85 CU | 125 CU |
-| `interval`, set, by hand | 84 CU | 125 CU |
+| Program size | 8,256 B | 8,272 B |
+| `name`, 11 bytes, `&str` | 263 CU | 306 CU |
+| `name`, 11 bytes, by hand | 259 CU | 305 CU |
+| `interval`, set | 67 CU | 116 CU |
+| `interval`, set, by hand | 66 CU | 116 CU |
 
 A shared copy is a function. The handler writes its context to the stack,
-calls the checks and copies the bound accounts back out, and that is the 40
-units. The trade needs enough handlers on the context to pay for the
-function: with only `name_by_hand` and `interval_by_hand` marked the
-program was 10,384 bytes, 56 more than with nothing marked.
+calls the checks and copies the bound accounts back out, and that is 43 to
+50 units. In this program it no longer buys bytes either: the shared build
+is 16 bytes larger, where on 2026-12-05 it was 1,216 smaller. The checks
+have shrunk since, and five copies of them now weigh less than the code
+that calls one. With only `name_by_hand` and `interval_by_hand` marked the
+program was 8,840 bytes, 584 more than with nothing marked. Measure before
+reaching for `shared_bind`.
 
 ## What the suite checks
 
@@ -110,10 +113,10 @@ did not decode. `tests/check_logs.rs` loads both builds.
 
 | | Default | `check-logs` |
 |---|---:|---:|
-| Program size | 10,328 B | 12,808 B |
-| `interval`, set | 85 CU | 80 CU |
-| `name`, 11 bytes | 272 CU | 270 CU |
-| Refused, the keeper did not sign | 42 CU | 157 CU |
+| Program size | 8,256 B | 10,952 B |
+| `interval`, set | 67 CU | 66 CU |
+| `name`, 11 bytes | 263 CU | 262 CU |
+| Refused, the keeper did not sign | 30 CU | 148 CU |
 
 What the suite reads from the log, one line per refusal:
 
@@ -135,8 +138,7 @@ A keeper who cannot pay for the beacon gets the System program's own line,
 beacon: a call that fails ends the transaction where it stands.
 
 An instruction that passes logs nothing and costs no more than it does in
-the default build. A build without `check-logs` is byte for byte the build
-from before the feature existed.
+the default build.
 
 ```powershell
 $plain = 'target/hopper/argument-forms'

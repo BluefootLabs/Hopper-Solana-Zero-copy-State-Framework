@@ -888,7 +888,9 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
         // protection. It is not evidence that a real SVM CPI succeeded.
         #[cfg(not(target_os = "solana"))]
         {
-            self.lend_mut(|to| crate::cpi::invoke_system_transfer(from, to, lamports, signers))
+            self.lend_mut(|to| {
+                crate::cpi::invoke_system_transfer::<true>(from, to, lamports, signers)
+            })
         }
 
         #[cfg(target_os = "solana")]
@@ -900,7 +902,8 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
             // SAFETY: `byte` is the borrow byte of the account this hold's
             // guard borrowed.
             unsafe { self.guard.suspend(byte) };
-            let result = crate::cpi::invoke_system_transfer(from, self.view, lamports, signers);
+            let result =
+                crate::cpi::invoke_system_transfer::<true>(from, self.view, lamports, signers);
             // SAFETY: the same byte.
             if unsafe { self.guard.resume(byte) }.is_err() {
                 self.guard.detach();
@@ -1172,7 +1175,7 @@ fn resize_released_paid_by(
         let shortfall = needed.saturating_sub(account.lamports());
         if shortfall != 0 {
             if payer.owned_by(&crate::system::SYSTEM_PROGRAM_ID) {
-                crate::cpi::invoke_system_transfer(payer, account, shortfall, &[])?;
+                crate::cpi::invoke_system_transfer::<false>(payer, account, shortfall, &[])?;
             } else {
                 crate::lamports::transfer_lamports(payer, account, shortfall)?;
             }

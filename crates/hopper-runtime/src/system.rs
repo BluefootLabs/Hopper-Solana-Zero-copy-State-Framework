@@ -411,12 +411,12 @@ pub struct Transfer<'a> {
 impl Transfer<'_> {
     #[inline]
     pub fn invoke(&self) -> ProgramResult {
-        self.invoke_signed(&[])
+        crate::cpi::invoke_system_transfer::<false>(self.from, self.to, self.lamports, &[])
     }
 
     #[inline]
     pub fn invoke_signed(&self, signers: &[Signer<'_, '_>]) -> ProgramResult {
-        crate::cpi::invoke_system_transfer(self.from, self.to, self.lamports, signers)
+        crate::cpi::invoke_system_transfer::<true>(self.from, self.to, self.lamports, signers)
     }
 }
 

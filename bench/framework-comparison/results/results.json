@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-13 10:03 UTC",
+  "generated": "2026-12-13 22:20 UTC",
   "toolchain": {
     "cargo-build-sbf": "cargo-build-sbf 4.4.0 platform-tools v1.57",
     "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
@@ -15,7 +15,7 @@
     "hello": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
     "counter": "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS"
   },
-  "source_commit": "4c1006bf73afcece035e5f3753e085718d64f19c",
+  "source_commit": "7cb62eb4e8a437b22f5d959e975452c377bb296f",
   "source_tree_clean": false,
   "build_mode": "rebuilt",
   "lockfile_sha256": "c52869a0f131fdc2a84472b08b750ce2e5eb555f840870f8e52d3980fe659265",
@@ -104,10 +104,10 @@
   "counter": [
     {
       "label": "Hopper (substrate)",
-      "bytes": 5784,
+      "bytes": 5736,
       "so": "counter_hopper_substrate.so",
-      "elf_sha256": "1b5f4c1223c279e85fc8317b9f68e99a4689950e2ff35165728c6b55d1a7a135",
-      "initialize": 1475,
+      "elf_sha256": "fe331e2105394bedb038b979ce43105b535888fcc9d02b7c779b4c74feb7f879",
+      "initialize": 1469,
       "increment": 336,
       "account_size": 10,
       "minimum_lamports": 960480,
@@ -116,10 +116,10 @@
     },
     {
       "label": "Hopper (macro)",
-      "bytes": 4392,
+      "bytes": 4344,
       "so": "counter_hopper.so",
-      "elf_sha256": "b2275be9bc60646bf956009a63fe64ab9add6505be8b6818a6bf68512ececd73",
-      "initialize": 1454,
+      "elf_sha256": "0c338056b3ef9086f52387d7bfb662c45f2c89a80f7f32c9647f078c4c2414d9",
+      "initialize": 1448,
       "increment": 328,
       "account_size": 25,
       "minimum_lamports": 1064880,
@@ -128,10 +128,10 @@
     },
     {
       "label": "Hopper (substrate, sBPFv3)",
-      "bytes": 4728,
+      "bytes": 4680,
       "so": "counter_hopper_substrate.so",
-      "elf_sha256": "96e01da9e2562ec84a944610e97ffcb9b38a160e6255c7cbe44574f8c91eb2f8",
-      "initialize": 1475,
+      "elf_sha256": "52f8f07ccc05b8f30561021914d964260f5cb9a7bcde21d31c238ae1d0634355",
+      "initialize": 1469,
       "increment": 336,
       "account_size": 10,
       "minimum_lamports": 960480,
@@ -140,10 +140,10 @@
     },
     {
       "label": "Hopper (macro, sBPFv3)",
-      "bytes": 3408,
+      "bytes": 3360,
       "so": "counter_hopper.so",
-      "elf_sha256": "5533bfbac030de9e0b0a195115a7ded1edfdf4bce9323bea8752e07bc6960af4",
-      "initialize": 1454,
+      "elf_sha256": "f3ab711f5aa1cee927feb32d37431a91384a3419d7759f241c188c6734b7301c",
+      "initialize": 1448,
       "increment": 328,
       "account_size": 25,
       "minimum_lamports": 1064880,
@@ -152,10 +152,10 @@
     },
     {
       "label": "Hopper (macro, sBPFv3, account walk)",
-      "bytes": 4120,
+      "bytes": 4072,
       "so": "counter_hopper.so",
-      "elf_sha256": "eeb710d2ec66c4e110f57f46a8819ffc24e5cd1d09c9b3c1ee68dd3b02f9a2e9",
-      "initialize": 1479,
+      "elf_sha256": "a18c5c987e7e27b2bccdbbc534b539b4142af62ad282f422e4947d0b7f644145",
+      "initialize": 1473,
       "increment": 335,
       "account_size": 25,
       "minimum_lamports": 1064880,
@@ -164,10 +164,10 @@
     },
     {
       "label": "Hopper (macro, stored seeds, sBPFv3)",
-      "bytes": 3600,
+      "bytes": 3560,
       "so": "counter_hopper_seeded.so",
-      "elf_sha256": "5e7d5534b501b394018f17ccfa0cd4e665069f7d188ff797dc05eb4084499695",
-      "initialize": 3047,
+      "elf_sha256": "f14d775cb90680ae6da3fd1b6a6fd2719d1245dcc892e9b5c0a9e42b38380eb3",
+      "initialize": 3041,
       "increment": 167,
       "account_size": 57,
       "minimum_lamports": 1287600,
@@ -176,10 +176,10 @@
     },
     {
       "label": "Hopper (macro, stored seeds, any bump, sBPFv3)",
-      "bytes": 3208,
+      "bytes": 3160,
       "so": "counter_hopper_seeded_any.so",
-      "elf_sha256": "a302d2934c463b13a8021b96b1d05a06101a36562649b09afc4eaceb6bd06239",
-      "initialize": 1464,
+      "elf_sha256": "17a01cd9d76d4b4209dda1fb1ee057ac425a32bd70a823d60868bcb35a0414ce",
+      "initialize": 1458,
       "increment": 167,
       "account_size": 57,
       "minimum_lamports": 1287600,
@@ -188,10 +188,10 @@
     },
     {
       "label": "Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3)",
-      "bytes": 2976,
+      "bytes": 2928,
       "so": "counter_hopper_quoted.so",
-      "elf_sha256": "33df76f7cc3e8cca25bd502f9c27121b1b2d10312d07c8956eee623e7c81d692",
-      "initialize": 1342,
+      "elf_sha256": "7aaadb35da6880b3b9ff467601710cf450aebe544c2abdaddf1a2117e309805d",
+      "initialize": 1336,
       "increment": 167,
       "account_size": 57,
       "minimum_lamports": 1287600,
@@ -255,6 +255,6 @@
   "peer_grid": {
     "fixture_commit": "7e49c7dde4b2b0d937c02507296e8bee00a1e954",
     "flows": "flows.json",
-    "flows_sha256": "0b01ff0cb63d6391728e981c42a1a78e8791c6748bed9eda73068469a2f06aa5"
+    "flows_sha256": "ab5f1bfe09b85fec2bf3a900b0b44e36231ee6bf4f640ab357af32f43b347902"
   }
 }

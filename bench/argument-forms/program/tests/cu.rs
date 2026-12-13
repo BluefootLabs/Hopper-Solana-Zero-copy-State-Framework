@@ -161,18 +161,17 @@ fn a_name_arrives_as_a_string() {
         // The typed forms decode the bytes the hand-written handler
         // decodes. They do it before the accounts are bound and it does it
         // after, and with the checks folded into each handler that order
-        // is a few register moves: 5 units for `&str` and 6 for
-        // `BoundedStr`, one and two of them the handler's place in the
-        // dispatch.
+        // is a few register moves: 4 units for `&str` and 3 for
+        // `BoundedStr`.
         assert!(
-            cost[0] <= cost[2] + 5,
-            "&str {} > by hand {} + 5",
+            cost[0] <= cost[2] + 4,
+            "&str {} > by hand {} + 4",
             cost[0],
             cost[2]
         );
         assert!(
-            cost[1] <= cost[2] + 6,
-            "BoundedStr {} > by hand {} + 6",
+            cost[1] <= cost[2] + 3,
+            "BoundedStr {} > by hand {} + 3",
             cost[1],
             cost[2]
         );
@@ -259,7 +258,9 @@ fn an_interval_may_be_absent() {
     );
     // A present value is one unit above two hand-decoded arguments and an
     // absent one three: the hand-written handler stores the zero it has
-    // just tested, and the typed one stores `unwrap_or(0)`.
+    // just tested, and the typed one stores `unwrap_or(0)`. Both handlers
+    // are folded into the entrypoint. A typed one that keeps a frame of
+    // its own reads nine above, which is the call and not the decoding.
     assert!(
         typed_set <= hand_set + 1,
         "set {typed_set} > by hand {hand_set} + 1"

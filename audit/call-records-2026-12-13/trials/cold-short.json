@@ -1,0 +1,60 @@
+[
+  {
+    "case": "treasury",
+    "framework": "hopper",
+    "bytes": 18416,
+    "sha256": "4e21b3589591cc13512d4d66a960aa386b1ab08a1b5919afb98ec4019bd98971",
+    "instructions": [
+      {
+        "name": "init_treasury",
+        "compute_units": 1390,
+        "ok": true
+      },
+      {
+        "name": "set_guardian",
+        "compute_units": 75,
+        "ok": true
+      },
+      {
+        "name": "set_paused",
+        "compute_units": 64,
+        "ok": true
+      },
+      {
+        "name": "deposit",
+        "compute_units": 1217,
+        "ok": true
+      },
+      {
+        "name": "add_member",
+        "compute_units": 1456,
+        "ok": true
+      },
+      {
+        "name": "update_member",
+        "compute_units": 126,
+        "ok": true
+      },
+      {
+        "name": "create_proposal",
+        "compute_units": 1544,
+        "ok": true
+      },
+      {
+        "name": "approve_proposal",
+        "compute_units": 180,
+        "ok": true
+      },
+      {
+        "name": "execute_proposal",
+        "compute_units": 220,
+        "ok": true
+      },
+      {
+        "name": "remove_member",
+        "compute_units": 192,
+        "ok": true
+      }
+    ]
+  }
+]

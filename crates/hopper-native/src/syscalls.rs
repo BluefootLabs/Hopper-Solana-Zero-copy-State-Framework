@@ -222,12 +222,16 @@ define_syscall!(pub fn sol_remaining_compute_units() -> u64);
 define_syscall!(pub fn sol_log_data(data: *const u8, data_len: u64));
 
 /// Invoke a cross-program instruction (C ABI).
+///
+/// The loader reads `signers_seeds_addr` only when `signers_seeds_len` is
+/// not zero. The pointer is a `MaybeUninit` so a call that signs for
+/// nothing can leave its register as it is.
 #[cfg(target_os = "solana")]
 define_syscall!(pub fn sol_invoke_signed_c(
     instruction_addr: *const u8,
     account_infos_addr: *const u8,
     account_infos_len: u64,
-    signers_seeds_addr: *const u8,
+    signers_seeds_addr: core::mem::MaybeUninit<*const u8>,
     signers_seeds_len: u64
 ) -> u64);
 

@@ -70,12 +70,8 @@ pub unsafe fn invoke_unchecked(
     instruction: &InstructionView<'_, '_, '_, '_>,
     accounts: &[CpiAccount<'_>],
 ) -> ProgramResult {
-    // The signed form with no seeds is the unsigned invoke: the syscall
-    // reads the seed pointer only when the count is nonzero. One wrapper
-    // body serves both, so a program that invokes signed and unsigned links
-    // one syscall site instead of two.
     // SAFETY: the caller upholds the unchecked CPI contract; forwarded as is.
-    unsafe { invoke_signed_unchecked(instruction, accounts, &[]) }
+    unsafe { invoke_unsigned_unchecked(instruction, accounts) }
 }
 
 /// Invoke a signed CPI without borrow validation.
@@ -110,7 +106,7 @@ pub unsafe fn invoke_signed_unchecked(
                 &c_instruction as *const _ as *const u8,
                 accounts.as_ptr() as *const u8,
                 accounts.len() as u64,
-                signers_seeds.as_ptr() as *const u8,
+                MaybeUninit::new(signers_seeds.as_ptr() as *const u8),
                 signers_seeds.len() as u64,
             );
         }
@@ -119,6 +115,56 @@ pub unsafe fn invoke_signed_unchecked(
     #[cfg(not(target_os = "solana"))]
     {
         let _ = (instruction, accounts, signers_seeds);
+        Ok(())
+    }
+}
+
+/// Invoke a CPI that signs for nothing, without borrow validation.
+///
+/// The loader reads the seed pointer only when the seed count is not zero,
+/// so this call does not load one: one instruction less than the signed
+/// call handed an empty list. The choice has to be made where the caller is
+/// written. Left to a test of the list's length, the compiler keeps the
+/// pointer.
+///
+/// # Safety
+///
+/// The caller must ensure no account data borrows conflict with the CPI.
+#[inline(always)]
+pub(crate) unsafe fn invoke_unsigned_unchecked(
+    instruction: &InstructionView<'_, '_, '_, '_>,
+    accounts: &[CpiAccount<'_>],
+) -> ProgramResult {
+    #[cfg(target_os = "solana")]
+    {
+        let c_instruction = CInstruction {
+            program_id: instruction.program_id as *const Address,
+            accounts: instruction.accounts.as_ptr(),
+            accounts_len: instruction.accounts.len() as u64,
+            data: instruction.data.as_ptr(),
+            data_len: instruction.data.len() as u64,
+        };
+
+        // As in `invoke_signed_unchecked`, a return from the syscall is
+        // success.
+        // SAFETY: `c_instruction` and the account slice are live for the
+        // synchronous call and have the C layouts the syscall reads. With a
+        // seed count of zero the loader does not read the seed pointer.
+        // Aliasing and privilege are this function's contract.
+        unsafe {
+            hopper_native::syscalls::sol_invoke_signed_c(
+                &c_instruction as *const _ as *const u8,
+                accounts.as_ptr() as *const u8,
+                accounts.len() as u64,
+                MaybeUninit::uninit(),
+                0,
+            );
+        }
+        Ok(())
+    }
+    #[cfg(not(target_os = "solana"))]
+    {
+        let _ = (instruction, accounts);
         Ok(())
     }
 }
@@ -927,8 +973,11 @@ pub(crate) fn invoke_signed_builder_distinct<const ACCOUNTS: usize>(
 /// use the lamports-only record constructor for a caller-selected opcode
 /// or program. Both accounts need lamport permission, not the whole-data
 /// delegation required by an arbitrary writable CPI.
+///
+/// `SIGNED` says whether `signers` is passed on. A transfer that signs for
+/// nothing says `false` and hands in an empty list.
 #[inline(always)]
-pub(crate) fn invoke_system_transfer(
+pub(crate) fn invoke_system_transfer<const SIGNED: bool>(
     from: &AccountView<'_>,
     to: &AccountView<'_>,
     lamports: u64,
@@ -965,11 +1014,17 @@ pub(crate) fn invoke_system_transfer(
             // SAFETY: the recipient of System Transfer is only credited.
             unsafe { CpiAccount::lamports_only(to) },
         ];
-        // SAFETY: each meta is constructed from the corresponding view
-        // above. Both accounts passed exclusive-borrow and lamport
-        // checks. This fixed builtin cannot exercise data-write authority.
-        // The runtime verifies signer and writable privileges.
-        unsafe { invoke_signed_unchecked(&instruction, &records, signers) }
+        // Each meta is constructed from the corresponding view above. Both
+        // accounts passed exclusive-borrow and lamport checks. This fixed
+        // builtin cannot exercise data-write authority. The runtime
+        // verifies signer and writable privileges.
+        if SIGNED {
+            // SAFETY: the metas, checks and builtin described above.
+            unsafe { invoke_signed_unchecked(&instruction, &records, signers) }
+        } else {
+            // SAFETY: the metas, checks and builtin described above.
+            unsafe { invoke_unsigned_unchecked(&instruction, &records) }
+        }
     }
 }
 

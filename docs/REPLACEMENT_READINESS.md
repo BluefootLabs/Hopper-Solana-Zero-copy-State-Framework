@@ -32,14 +32,13 @@ ELF sizes, signers and peer verifier inputs. Hopper 0.6.0 remains unreleased.
 
 ## Remaining instruction gaps
 
-The [December 13 compiler comparison](../audit/scoped-holds-2026-12-13/scorecard.md) includes Pinocchio's r2 entrypoint. Hopper leads or ties on 15 of 17 operations. Counter and vault creation lead at 1,454 and 1,362 CU. Default counter updates take 328 CU against Quasar master's 330 CU, and guardian pause ties Quasar master at 64 CU. A hold the entrypoint takes now lasts the instruction, and a creation refuses a target that already signs, which together removed most of the code that never runs on an accepted call. [What changed and what was dropped](../audit/scoped-holds-2026-12-13/README.md)
+The [December 13 compiler comparison](../audit/call-records-2026-12-13/scorecard.md) includes Pinocchio's r2 entrypoint. Hopper leads or ties on 16 of 17 operations. Counter and vault creation lead at 1,448 and 1,356 CU. Treasury deposit ties Quasar's release branch at 1,217 CU, since a call's account record stopped writing the four fields the loader does not read. [What changed](../audit/call-records-2026-12-13/README.md) Default counter updates take 328 CU against Quasar master's 330 CU, and guardian pause ties Quasar master at 64 CU. A hold the entrypoint takes now lasts the instruction, and a creation refuses a target that already signs, which together removed most of the code that never runs on an accepted call. [What changed and what was dropped](../audit/scoped-holds-2026-12-13/README.md)
 
 | Instruction | Hopper | Best pinned peer | Difference |
 | --- | ---: | ---: | ---: |
 | Macro hello vs log only | 112 CU | Pinocchio r2 105 | 7 CU |
-| Treasury deposit | 1,224 CU | Quasar release 1,217 | 7 CU |
 
-The checked hello uses 112 CU and 736 bytes against 120 CU and 1,008 bytes for Pinocchio r2 with the same checks. Hopper's treasury is 18,496 bytes against 20,008 for Pinocchio r2. Pinocchio r2's log-only hello, counter and vault remain smaller than Hopper's, by 144, 208 and 464 bytes. The [typed creation frame](../audit/framework-bump-2026-12-12/README.md) saved 40 bytes across the comparison programs without changing account layouts.
+The checked hello uses 112 CU and 736 bytes against 120 CU and 1,008 bytes for Pinocchio r2 with the same checks. Hopper's treasury is 18,392 bytes against 20,008 for Pinocchio r2. Pinocchio r2's log-only hello, counter and vault remain smaller than Hopper's, by 144, 160 and 360 bytes. The [typed creation frame](../audit/framework-bump-2026-12-12/README.md) saved 40 bytes across the comparison programs without changing account layouts.
 
 Default counter state uses 25 bytes and 1,064,880 rent-exempt lamports in the VM. Storing seeds lowers increment to 167 CU and uses 57 bytes and 1,287,600 lamports. The five default layouts each require 104,400 more lamports than the smallest peer.
 

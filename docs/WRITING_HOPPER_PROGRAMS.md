@@ -1306,10 +1306,10 @@ instruction that passes runs the same checks and nothing else:
 
 | sBPF v3 | Without names | With `check-logs` |
 |---|---:|---:|
-| Beacon, program size | 10,328 B | 12,808 B |
-| Beacon, `interval` | 85 CU | 80 CU |
-| Beacon, `name`, 11 bytes | 272 CU | 270 CU |
-| Beacon, refused for a missing signature | 42 CU | 157 CU |
+| Beacon, program size | 8,256 B | 10,952 B |
+| Beacon, `interval` | 67 CU | 66 CU |
+| Beacon, `name`, 11 bytes | 263 CU | 262 CU |
+| Beacon, refused for a missing signature | 30 CU | 148 CU |
 | Escrow, program size | 41,384 B | 45,408 B |
 | Escrow, `make` | 6,972 CU | 6,925 CU |
 | Escrow, refused for a missing signature | 200 CU | 310 CU |

@@ -45,9 +45,9 @@ were measured again on December 13. [December 9 benchmarks](../audit/treasury-cu
 | Local Mollusk run, 2026-12-13 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
 |---|---:|---:|---:|
 | Hello world | 111 CU, 3,160 B | 105 CU, 1,232 B | 112 CU, 1,376 B |
-| PDA counter, create | 1,490 CU | 1,475 CU | 1,454 CU |
+| PDA counter, create | 1,490 CU | 1,469 CU | 1,448 CU |
 | PDA counter, update | 1,720 CU | 336 CU | 328 CU |
-| PDA counter, program size | 6,520 B | 5,784 B | 4,392 B |
+| PDA counter, program size | 6,520 B | 5,736 B | 4,344 B |
 
 Both Hopper counters check the PDA with one hash from the bump stored in the
 account, which is why their update costs about a fifth of the hand-written
@@ -62,11 +62,11 @@ sBPF v3 rows and pina's published Pina, Quasar, and Anchor rows;
 
 | PDA counter, sBPF v3 | Program size | Create | Update |
 |---|---:|---:|---:|
-| Hopper, seeds on the account, any bump, balance quoted | 2,976 B | 1,342 CU | 167 CU |
-| Hopper, seeds on the account, any bump | 3,208 B | 1,464 CU | 167 CU |
-| Hopper, seeds on the account, canonical bump | 3,600 B | 3,047 CU | 167 CU |
-| Hopper, address hashed | 3,408 B | 1,454 CU | 328 CU |
-| Hopper raw | 4,728 B | 1,475 CU | 336 CU |
+| Hopper, seeds on the account, any bump, balance quoted | 2,928 B | 1,336 CU | 167 CU |
+| Hopper, seeds on the account, any bump | 3,160 B | 1,458 CU | 167 CU |
+| Hopper, seeds on the account, canonical bump | 3,560 B | 3,041 CU | 167 CU |
+| Hopper, address hashed | 3,360 B | 1,448 CU | 328 CU |
+| Hopper raw | 4,680 B | 1,469 CU | 336 CU |
 | Pina 0.25.1, published | 5,384 B | 1,496 CU | 346 CU |
 | Pina 0.25.1 with SIMD-0312, published | 5,056 B | 1,505 CU | 346 CU |
 | Quasar, published | 12,040 B | 3,471 CU | 338 CU |
@@ -89,7 +89,7 @@ Hopper's hashed one is 25.
 
 Creation is where the rows promise different things. Quasar and Anchor find
 the canonical bump on chain, and a Hopper layout that declares seeds
-requires it unless it says otherwise: 3,047 compute units here, against
+requires it unless it says otherwise: 3,041 compute units here, against
 3,471 and 3,557. This benchmark's authority has a canonical bump of 250, so
 the five bumps above it are each hashed and tested against the curve. An
 authority whose canonical bump is 255, which is half of them, skips all of
@@ -97,14 +97,14 @@ that: [on devnet](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-
 
 Pina and the hand-written Pinocchio program take whichever bump they are
 given, and create for 1,496 and 1,489. The three Hopper rows that
-do the same, with the same instruction data, create for less: 1,475 raw,
-1,454 with the framework and a hashed address, and 1,464 with the seeds
+do the same, with the same instruction data, create for less: 1,469 raw,
+1,448 with the framework and a hashed address, and 1,458 with the seeds
 stored. The framework rows also write the 16-byte header and pass the
 write gate, and the last one writes the 32-byte seed the update then never
 hashes. All three use the System instruction that lamports sent to the
 address beforehand cannot block, and all three are smaller than every
-published program. Told the balance by the caller, creation costs 1,342
-and the program is 2,976 bytes. That row takes eight more bytes of
+published program. Told the balance by the caller, creation costs 1,336
+and the program is 2,928 bytes. That row takes eight more bytes of
 instruction data than the others, so read its create next to the row below
 it.
 
