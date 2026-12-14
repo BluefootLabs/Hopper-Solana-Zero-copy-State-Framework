@@ -39,6 +39,10 @@ b58decode, b58encode, derive, sha256 = (F[k] for k in ("b58decode", "b58encode",
 
 # The header every Hopper layout starts with.
 HEADER = 16
+# System instructions. Creation is the one that accepts an address that
+# already holds lamports: the new account first, then the payer.
+CREATE = 13
+TRANSFER = 2
 AMOUNT = 500_000
 GIFT = 1_000_000
 
@@ -133,9 +137,9 @@ def main() -> None:
     def inner_calls(tx: dict) -> list[dict]:
         return [ix for group in tx["meta"]["innerInstructions"] for ix in group["instructions"]]
 
-    def one_system_call(name: str, tx: dict, accounts: list[str], tag: int) -> None:
+    def one_system_call(name: str, tx: dict, accounts: list[str], tag: int) -> bytes:
         """The instruction made exactly one call, into the System program,
-        naming these accounts in this order."""
+        naming these accounts in this order. Returns the call's data."""
         keys_of = tx["transaction"]["message"]["accountKeys"]
         calls = inner_calls(tx)
         if len(calls) != 1:
@@ -146,6 +150,15 @@ def main() -> None:
         if keys_of[call["programIdIndex"]] != SYSTEM or named != accounts or wire[:4] != tag.to_bytes(4, "little"):
             raise RuntimeError(f"{name}: the call is not the System instruction expected")
         checks.append(f"{name}: one call into the System program, instruction {tag}, {len(named)} accounts")
+        return wire
+
+    def created_as(name: str, wire: bytes, space: int, owner: str) -> int:
+        """The creation call asked for this space under this owner.
+        Returns the lamports it asked for."""
+        asked = int.from_bytes(wire[12:20], "little")
+        if len(wire) != 52 or asked != space or wire[20:52] != b58decode(owner):
+            raise RuntimeError(f"{name}: the creation call does not ask for {space} bytes under the program")
+        return int.from_bytes(wire[4:12], "little")
 
     programs: dict[str, dict] = {}
     for case, path in elfs.items():
@@ -192,12 +205,13 @@ def main() -> None:
     programs["vault"].update({"vault": vault, "bump": bump})
     tx = send("vault-initialize", program_id, ["payer:sw", f"{vault}:w", SYSTEM], bytes([0, bump]))
     compare("vault", "initialize", tx, exact=False)
-    one_system_call("vault-initialize", tx, [payer, vault], 0)
+    wire = one_system_call("vault-initialize", tx, [vault, payer], CREATE)
+    funded = created_as("vault-initialize", wire, 65, program_id)
     created = account(vault, tx["slot"])
     if created is None or created["owner"] != program_id or len(base64.b64decode(created["data"][0])) != 65:
         raise RuntimeError("vault-initialize: the vault is missing, not the program's, or not 65 bytes")
     rent = created["lamports"]
-    if rent != rpc("getMinimumBalanceForRentExemption", [65]):
+    if rent != rpc("getMinimumBalanceForRentExemption", [65]) or funded != rent:
         raise RuntimeError("vault-initialize: the vault does not hold the rent-exempt minimum")
     checks.append(f"vault-initialize: 65 bytes, owned by the program, {rent} lamports, created by a call "
                   "signed with the vault's seeds")
@@ -205,7 +219,7 @@ def main() -> None:
     tx = send("vault-deposit", program_id, ["payer:sw", f"{vault}:w", SYSTEM],
               bytes([1]) + AMOUNT.to_bytes(8, "little"))
     compare("vault", "deposit", tx, exact=True)
-    one_system_call("vault-deposit", tx, [payer, vault], 2)
+    one_system_call("vault-deposit", tx, [payer, vault], TRANSFER)
     if lamports(vault, tx["slot"]) != rent + AMOUNT or word(vault, tx["slot"], HEADER) != AMOUNT \
             or word(vault, tx["slot"], HEADER + 8) != 1:
         raise RuntimeError("vault-deposit: the lamports, the balance or the deposit count is wrong")
@@ -242,11 +256,14 @@ def main() -> None:
     tx = send("treasury-init", program_id, ["payer:sw", f"{treasury}:w", SYSTEM],
               bytes([0, 1]) + b58decode(guardian) + bytes([bump]))
     compare("treasury", "init_treasury", tx, exact=False)
-    one_system_call("treasury-init", tx, [payer, treasury], 0)
+    wire = one_system_call("treasury-init", tx, [treasury, payer], CREATE)
+    funded = created_as("treasury-init", wire, 100, program_id)
     created = account(treasury, tx["slot"])
     if created is None or created["owner"] != program_id:
         raise RuntimeError("treasury-init: the treasury is missing or not the program's")
     rent = created["lamports"]
+    if rent != rpc("getMinimumBalanceForRentExemption", [100]) or funded != rent:
+        raise RuntimeError("treasury-init: the treasury does not hold the rent-exempt minimum")
     total = HEADER + 3 + 32 + 8
     checks.append(f"treasury-init: {len(base64.b64decode(created['data'][0]))} bytes, owned by the "
                   f"program, {rent} lamports")
@@ -254,7 +271,7 @@ def main() -> None:
     tx = send("treasury-deposit", program_id, ["payer:sw", f"{treasury}:w", SYSTEM],
               bytes([3]) + GIFT.to_bytes(8, "little"))
     compare("treasury", "deposit", tx, exact=True)
-    one_system_call("treasury-deposit", tx, [payer, treasury], 2)
+    one_system_call("treasury-deposit", tx, [payer, treasury], TRANSFER)
     if lamports(treasury, tx["slot"]) != rent + GIFT or word(treasury, tx["slot"], total) != GIFT:
         raise RuntimeError("treasury-deposit: the lamports or the recorded total is wrong")
     checks.append(f"treasury-deposit: {GIFT} lamports moved by a call that signs for nothing, total {GIFT}")
