@@ -1,5 +1,9 @@
 # Hopper program measurements
 
+## December 14: every checked call checks before it writes
+
+The body the round below gave to calls of six accounts or more now runs for every call, and the one call that measured worse in it, the token interface's `TransferChecked`, keeps the order it had under `cpi::invoke_signed_in_one_pass`. A `u64` through a generated typed call went from 1,578 CU to 1,515, two calls over a held account from 3,008 to 2,889, a transfer in the write gate suite from 668 to 541 and a token escrow `make` from 6,877 to 6,810. Across all 88 workspace programs 13 shrank, by 5,232 bytes between them, and none grew. In the compiled suites of the programs that changed, 84 compute unit figures fell, 169 are the same and 1 rose by 4, on a path that makes no call. The four comparison programs are byte for byte what they were, so every row below stands. [Every program and suite, the trials and the trace of the one dearer path](audit/narrow-calls-2026-12-14/README.md)
+
 ## December 13: wide calls that check before they write
 
 A call of six accounts or more now runs every check before it writes its first record, and the two Metaplex builders make each length of their call in its own function. `hopper_nft_mint`, the one program the round below grew, went from 25,888 bytes to 17,304, and its two calls from 2,182 and 1,821 CU to 2,066 and 1,502 against a stand-in at the Metaplex address. Across all 88 workspace programs 14 shrank, by 15,016 bytes between them, and none grew. In the compiled suites of the programs that changed, 34 compute unit figures fell and none rose. The four comparison programs are byte for byte what they were, so every row below stands. On public devnet the vault and treasury gave the test VM's figure on all six rows that were sent: 1,356, 1,235, 87 and 120 CU for the vault, 1,390 and 1,217 for the treasury. [What was wrong, every build measured and the refusal tests](audit/checked-calls-2026-12-13/README.md)

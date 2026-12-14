@@ -1,0 +1,237 @@
+[
+  {
+    "trial": "every-width",
+    "change": "Every call takes the checks-first body. Seven programs built.",
+    "programsBuilt": 7,
+    "programsSmaller": {
+      "hopper_runtime_choice.so": -112,
+      "hopper_runtime_gate_fixture.so": -40,
+      "hopper_runtime_lifecycle_fixture.so": -416,
+      "hopper_typed_calls_client.so": -704
+    },
+    "programsLarger": {
+      "hopper_token_outcomes_fixture.so": 680
+    },
+    "computeUnits": {
+      "ambient_gate_sbf": {
+        "cheaper": 14,
+        "same": 23,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "lifecycle_sbf": {
+        "cheaper": 4,
+        "same": 2,
+        "dearer": 1,
+        "largestIncrease": 4
+      },
+      "runtime_choice_sbf": {
+        "cheaper": 13,
+        "same": 1,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_outcomes_sbf": {
+        "cheaper": 0,
+        "same": 4,
+        "dearer": 10,
+        "largestIncrease": 48
+      },
+      "typed_calls_sbf": {
+        "cheaper": 2,
+        "same": 0,
+        "dearer": 0,
+        "largestIncrease": 0
+      }
+    }
+  },
+  {
+    "trial": "every-width-transfer-in-one-pass",
+    "change": "The same, with the token interface's TransferChecked left on the single pass. Nine programs built.",
+    "programsBuilt": 9,
+    "programsSmaller": {
+      "hopper_runtime_choice.so": -112,
+      "hopper_runtime_gate_fixture.so": -40,
+      "hopper_runtime_lifecycle_fixture.so": -416,
+      "hopper_typed_calls_client.so": -704
+    },
+    "programsLarger": {
+      "hopper_cicada.so": 584
+    },
+    "computeUnits": {
+      "ambient_gate_sbf": {
+        "cheaper": 14,
+        "same": 23,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "lifecycle_sbf": {
+        "cheaper": 4,
+        "same": 2,
+        "dearer": 1,
+        "largestIncrease": 4
+      },
+      "runtime_choice_sbf": {
+        "cheaper": 13,
+        "same": 1,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_outcomes_sbf": {
+        "cheaper": 0,
+        "same": 14,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "typed_calls_sbf": {
+        "cheaper": 2,
+        "same": 0,
+        "dearer": 0,
+        "largestIncrease": 0
+      }
+    }
+  },
+  {
+    "trial": "every-width-scan-inlined",
+    "change": "The same, with the repeated-writable scan always compiled into its caller. Fourteen programs built.",
+    "programsBuilt": 14,
+    "programsSmaller": {
+      "hopper_cicada.so": -32,
+      "hopper_escrow.so": -720,
+      "hopper_runtime_choice.so": -112,
+      "hopper_runtime_gate_fixture.so": -16,
+      "hopper_runtime_lifecycle_fixture.so": -416,
+      "hopper_token_2022_ata.so": -272,
+      "hopper_token_2022_vault.so": -256,
+      "hopper_typed_calls_client.so": -704
+    },
+    "programsLarger": {},
+    "computeUnits": {
+      "ambient_gate_sbf": {
+        "cheaper": 14,
+        "same": 23,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "lifecycle_sbf": {
+        "cheaper": 4,
+        "same": 2,
+        "dearer": 1,
+        "largestIncrease": 4
+      },
+      "nft_mint_sbf": {
+        "cheaper": 0,
+        "same": 2,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "runtime_choice_sbf": {
+        "cheaper": 13,
+        "same": 1,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_escrow_sbf": {
+        "cheaper": 47,
+        "same": 47,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_init_sbf": {
+        "cheaper": 4,
+        "same": 15,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_outcomes_sbf": {
+        "cheaper": 0,
+        "same": 14,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "typed_calls_sbf": {
+        "cheaper": 2,
+        "same": 0,
+        "dearer": 0,
+        "largestIncrease": 0
+      }
+    }
+  },
+  {
+    "trial": "kept",
+    "change": "The kept source, all 88 programs.",
+    "programsBuilt": 88,
+    "programsSmaller": {
+      "hopper_anchor_idl_caller.so": -328,
+      "hopper_cicada.so": -32,
+      "hopper_cicada_canonical_route_fixture.so": -1376,
+      "hopper_confidential_lab.so": -8,
+      "hopper_escrow.so": -720,
+      "hopper_runtime_choice.so": -112,
+      "hopper_runtime_gate_fixture.so": -16,
+      "hopper_runtime_lifecycle_fixture.so": -416,
+      "hopper_token_2022_ata.so": -272,
+      "hopper_token_2022_vault.so": -256,
+      "hopper_token_lab.so": -824,
+      "hopper_typed_calls_client.so": -704,
+      "hopper_typed_calls_scribe.so": -168
+    },
+    "programsLarger": {},
+    "computeUnits": {
+      "ambient_gate_sbf": {
+        "cheaper": 14,
+        "same": 23,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "lifecycle_sbf": {
+        "cheaper": 4,
+        "same": 2,
+        "dearer": 1,
+        "largestIncrease": 4
+      },
+      "mint_plan_sbf": {
+        "cheaper": 0,
+        "same": 65,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "nft_mint_sbf": {
+        "cheaper": 0,
+        "same": 2,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "runtime_choice_sbf": {
+        "cheaper": 13,
+        "same": 1,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_escrow_sbf": {
+        "cheaper": 47,
+        "same": 47,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_init_sbf": {
+        "cheaper": 4,
+        "same": 15,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_outcomes_sbf": {
+        "cheaper": 0,
+        "same": 14,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "typed_calls_sbf": {
+        "cheaper": 2,
+        "same": 0,
+        "dearer": 0,
+        "largestIncrease": 0
+      }
+    }
+  }
+]

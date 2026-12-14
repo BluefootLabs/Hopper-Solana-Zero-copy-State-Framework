@@ -22,20 +22,20 @@ approves by being a council with at least three seats.
 
 ## Results
 
-sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15, measured 2026-12-05.
-Compute units for the whole instruction. The binary is 7,512 bytes.
+sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15, measured 2026-12-14.
+Compute units for the whole instruction. The binary is 6,496 bytes.
 
 | What is passed | Fixed types | `OneOf` | By hand |
 |---|---:|---:|---:|
-| a wallet and its silo | 82 | 102 | 91 |
-| the council and its loft | 125 | 154 | 130 |
-| a wallet and its loft | | 117 | 96 |
-| the council and its silo | | 139 | 125 |
+| a wallet and its silo | 64 | 101 | 77 |
+| the council and its loft | 100 | 153 | 117 |
+| a wallet and its loft | | 116 | 82 |
+| the council and its silo | | 138 | 112 |
 
 The last two rows have no fixed column because no fixed instruction was
 written for them.
 
-The hand-written form is cheaper than the choice in every row, by 11 to 24
+The hand-written form is cheaper than the choice in every row, by 24 to 36
 units. It reads one discriminator byte and jumps, and it holds nothing: the
 council is loaded, tested and let go before the store is looked at. The
 choice binds each account as the wrapper its variant names, so the council
@@ -51,18 +51,21 @@ The fixture builds a library next to the program so its tests can reach the
 instruction builders, and cargo leaves out link-time optimization for such a
 crate. `#[program]` marks each handler `#[inline]`, so the handlers are
 folded into the dispatcher all the same, and the build costs these rows 1 to
-10 units. The same source built as a program alone
-(`crate-type = ["cdylib"]`) is 7,312 bytes:
+9 units. The same source built as a program alone
+(`crate-type = ["cdylib"]`) is 6,472 bytes:
 
 | What is passed | Fixed types | `OneOf` | By hand |
 |---|---:|---:|---:|
-| a wallet and its silo | 81 | 99 | 90 |
-| the council and its loft | 115 | 150 | 129 |
-| a wallet and its loft | | 113 | 95 |
-| the council and its silo | | 136 | 124 |
+| a wallet and its silo | 63 | 93 | 76 |
+| the council and its loft | 97 | 148 | 116 |
+| a wallet and its loft | | 107 | 81 |
+| the council and its silo | | 135 | 111 |
 
-There a choice costs 18 units over a fixed type when the first variant
-binds, and the hand-written form is 9 to 21 units under the choice.
+There a choice costs 30 units over a fixed type when the first variant
+binds, and the hand-written form is 17 to 32 units under the choice. The
+fixed types and the hand-written form have each lost 13 to 18 units
+since this table was first published on December 5, and the choice 1 to 6,
+so the choice costs more against them than it did.
 
 What those units buy:
 

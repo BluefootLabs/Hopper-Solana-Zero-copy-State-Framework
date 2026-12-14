@@ -127,7 +127,7 @@ Vault `4NoiLcC681WszVKUHcHhDVZwAGcVb1NkPrWyhXNqnwsx`, treasury `BqpyQgTP6kBxXFo6
 
 ## What is left
 
-The line at six leaves compute units on the table for narrower calls. With every width checking first, a generated typed call fell from 1,578 CU to 1,535, a transfer in the gate suite from 668 to 586, and a selected page write by 6. The same builds made the token transfer dearer on ten paths, by 5 CU in one form and 47 in another, and one lifecycle path by 4. A narrow call is not moved until a form is found that lowers those without raising any other. The builds and their figures are in [trials.json](trials.json).
+The line at six leaves compute units on the table for narrower calls. With every width checking first, a generated typed call fell from 1,578 CU to 1,535, a transfer in the gate suite from 668 to 586, and a selected page write by 6. The same builds made the token transfer dearer on ten paths, by 5 CU in one form and 47 in another, and one lifecycle path by 4. A narrow call is not moved until a form is found that lowers those without raising any other. [The round after this one](../narrow-calls-2026-12-14/README.md) found it for the token transfer and moved every width. The builds and their figures are in [trials.json](trials.json).
 
 ## What this does not show
 

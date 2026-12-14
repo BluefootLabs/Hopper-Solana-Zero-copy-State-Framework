@@ -114,7 +114,7 @@ and overflowing tail-prefix offsets before writing.
 Context<'a>: the canonical execution object for typed and raw handlers. The
 separate LazyContext surface defers loader parsing for lazy programs.
 
-CPI: invoke, invoke_signed, invoke_checked, invoke_signed_checked, plus the unsafe cpi::invoke_unchecked / cpi::invoke_signed_unchecked variants, whose `# Safety` contract requires the caller to rule out conflicting account-data borrows.
+CPI: invoke, invoke_signed, invoke_signed_in_one_pass (the same checks with each record written as its account passes), invoke_checked, invoke_signed_checked, plus the unsafe cpi::invoke_unchecked / cpi::invoke_signed_unchecked variants, whose `# Safety` contract requires the caller to rule out conflicting account-data borrows.
 
 In 0.4.3, host System-transfer emulation resolves deduplicated account infos by
 address even when reordered or accompanied by extra infos. Host mutable guards

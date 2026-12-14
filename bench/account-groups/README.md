@@ -27,32 +27,31 @@ titles of a run pay one wallet and no title pays the press.
 
 ## Results
 
-sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15, measured 2026-12-05.
-Compute units for the whole instruction. The binary is 22,312 bytes.
+sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15, measured 2026-12-14.
+Compute units for the whole instruction. The binary is 19,344 bytes.
 
 | Titles | `[Title; 3]` | Six fields | `InTurn` | `Rest` | By hand |
 |---:|---:|---:|---:|---:|---:|
-| none | | | 126 | 170 | 123 |
-| 1 | | | 243 | 327 | 235 |
-| 3 | 408 | 414 | 507 | 644 | 477 |
-| 6 | | | 936 | 1,151 | 885 |
+| none | | | 112 | 172 | 112 |
+| 1 | | | 226 | 330 | 218 |
+| 3 | 392 | 383 | 482 | 647 | 448 |
+| 6 | | | 899 | 1,154 | 838 |
 
 The array and the six fields take three titles and no other number, so they
 have one row.
 
-The array is the cheapest way to pay three: 6 units under a field for each
-account and 69 under the hand-written loop. The count is known when the
-program compiles, so the compiler unrolls the loop and the titles never
-leave the registers.
+A field for each account is the cheapest way to pay three, 9 units under
+the array, and the array is 56 under the hand-written loop. In both the
+count is known when the program compiles.
 
-Taken in turn, a run is 3 units over the hand-written loop with no titles
-and 8 to 51 over it with one to six. The work on a title is the same in
+Taken in turn, a run costs what the hand-written loop costs with no titles
+and 8 to 61 units more with one to six. The work on a title is the same in
 both. The typed form walks the wallets once before any title is bound, to
 compare the ones marked `distinct`, and then binds each title. The
 hand-written loop does both in one walk.
 
-`Rest` is behind every other column. It is 47 units over the hand-written
-loop with no titles and 266 over it with six. It binds every title before
+`Rest` is behind every other column. It is 60 units over the hand-written
+loop with no titles and 316 over it with six. It binds every title before
 the handler runs, the handler goes over them, and they are let go of when it
 returns. That is three walks where the other forms make one, with the titles
 kept in memory between them. What it buys is every title at once: a handler
@@ -62,19 +61,18 @@ handler that deals with one title and moves on should take them in turn.
 The fixture builds a library next to the program so its tests can reach the
 instruction builders, and cargo leaves out link-time optimization for such a
 crate. The same source built as a program alone
-(`crate-type = ["cdylib"]`) is 21,872 bytes:
+(`crate-type = ["cdylib"]`) is 18,448 bytes:
 
 | Titles | `[Title; 3]` | Six fields | `InTurn` | `Rest` | By hand |
 |---:|---:|---:|---:|---:|---:|
-| none | | | 126 | 170 | 123 |
-| 1 | | | 243 | 317 | 235 |
-| 3 | 409 | 418 | 507 | 630 | 477 |
-| 6 | | | 936 | 1,131 | 885 |
+| none | | | 110 | 162 | 111 |
+| 1 | | | 221 | 305 | 217 |
+| 3 | 393 | 366 | 475 | 610 | 447 |
+| 6 | | | 889 | 1,102 | 837 |
 
-There a `Rest` is 10 to 20 units cheaper with one to six titles and the same
-with none. The six fields cost 4 more and the array 1 more. Taken in turn
-and by hand, every row is where it was. The order of the five does not
-change.
+There a `Rest` is 10 to 52 units cheaper and a run taken in turn 2 to 10.
+The six fields cost 17 less and the array 1 more. By hand every row is 1
+less. The order of the five does not change.
 
 What the typed forms buy over the loop:
 

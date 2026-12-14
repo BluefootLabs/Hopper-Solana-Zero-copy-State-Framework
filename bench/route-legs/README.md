@@ -29,13 +29,13 @@ leg, so legs after the first carry one repeated account.
 
 ## Results
 
-sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15, measured 2026-12-10.
+sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15, measured 2026-12-14.
 
 | Router | Bytes | 1 leg of 8 | 6 legs of 8 | 3 legs of 16 | One more leg | Eight more accounts |
 |---|---:|---:|---:|---:|---:|---:|
-| Hopper, `cpi::forward` | 3,128 | 1,591 | 9,471 | 6,339 | 1,576 | 532 |
+| Hopper, `cpi::forward` | 3,104 | 1,567 | 9,327 | 6,195 | 1,552 | 508 |
 | Pinocchio | 4,608 | 1,715 | 10,099 | 6,979 | 1,676 | 637 |
-| Hopper, `DynCpi` | 4,784 | 2,554 | 15,244 | 14,290 | 2,538 | 2,220 |
+| Hopper, `DynCpi` | 4,752 | 2,522 | 15,057 | 14,100 | 2,507 | 2,188 |
 | Pinocchio, fixed arrays | 5,224 | 2,774 | 16,458 | 10,026 | 2,736 | 593 |
 
 Compute units for the whole instruction. "One more leg" is the difference
@@ -49,14 +49,16 @@ the call, which is most of a leg. What differs is the router's own work:
   pass. It compares no addresses, because each meta is built from the
   account beside it.
 - Pinocchio's call compares each meta's address with its account before it
-  builds the record. That is 100 CU a leg here.
+  builds the record. The two are 124 CU a leg apart here. They were 100
+  apart before Hopper's records dropped the four fields the loader does
+  not read.
 - The fixed-array router writes 48 metas and 48 references for an
   eight-account leg and clears 512 bytes for eight bytes of data. That is
-  1,160 CU a leg more than `cpi::forward`.
+  1,184 CU a leg more than `cpi::forward`.
 - `DynCpi` keeps one account record per address and refuses two writable
   metas for one account. To do that it compares every account it is
   given with the ones before it, so its cost grows faster than the leg:
-  one leg of sixteen costs 4,774 CU where `cpi::forward` costs 2,123.
+  one leg of sixteen costs 4,710 CU where `cpi::forward` costs 2,075.
   The next section is what it cost before it kept what it found.
 
 A relay is a small part of a real route. A swap inside a concentrated
@@ -73,7 +75,7 @@ The verifier checks that the called program sees that signature, that an
 account can be passed with less than it holds, and that a writable flag on a
 read-only account, a signer flag the seeds do not cover, a wrong bump and an
 unknown flag bit are all refused. One signed leg of four accounts costs
-1,399 CU.
+1,387 CU.
 
 ## Reproduce
 
@@ -114,16 +116,17 @@ record, which one pointer comparison settles.
 | `5c617851620d`: answers kept at insertion | 5,008 | 2,884 | 17,224 | 5,624 | 16,840 | 14,172 |
 | `74b77ec7def0`: one packed word per account | 4,680 | 2,732 | 16,312 | 5,264 | 15,760 | 13,204 |
 | `92fb64814e4f`: the caller's own list when nothing repeats | 4,936 | 2,609 | 15,574 | 5,013 | 15,007 | 12,697 |
-| Now: the two loops read without a bounds check | 4,752 | 2,554 | 15,244 | 4,774 | 14,290 | 11,706 |
+| The two loops read without a bounds check, December 10 | 4,752 | 2,554 | 15,244 | 4,774 | 14,290 | 11,706 |
+| The tree of December 14 | 4,752 | 2,522 | 15,057 | 4,710 | 14,100 | 11,578 |
 
-Each row is the same router source built at the commit named. The fourth
+Each row is the same router source built at the commit or on the day named. The fourth
 step cost bytes: the router was 256 bytes larger than at `74b77ec7def0`,
 because the path that builds a deduplicated list stays for the routes
 that need it. It bought 123 compute units on an eight-account leg. The
 last step takes 184 of those bytes back. The builder's two loops read
 their own tables without a bounds check, under the invariant every push
 keeps. An eight-account leg is 55 units cheaper for it and a
-thirty-two-account leg 991.
+thirty-two-account leg 991. The last row is 32 and 128 units under that.
 
 ```powershell
 git worktree add --detach ../hopper-cpi-baseline ec9d5210ee659a8bed57de2c8a8acfd6627ed79d
@@ -154,22 +157,22 @@ is the length the next call passes.
 
 | Calls x accounts | `invoke_with_data` | `with_prepared` |
 |---|---:|---:|
-| 1 x 8 | 2,492 | 2,663 |
-| 6 x 8 | 10,327 | 10,113 |
-| 12 x 8 | 19,729 | 19,053 |
-| 1 x 16 | 4,636 | 4,927 |
-| 6 x 16 | 15,131 | 14,677 |
-| 12 x 16 | 27,725 | 26,377 |
-| 1 x 32 | 11,224 | 11,755 |
-| 6 x 32 | 27,019 | 26,085 |
-| 12 x 32 | 45,973 | 43,281 |
+| 1 x 8 | 2,456 | 2,633 |
+| 6 x 8 | 10,141 | 9,958 |
+| 12 x 8 | 19,363 | 18,748 |
+| 1 x 16 | 4,560 | 4,865 |
+| 6 x 16 | 14,745 | 14,370 |
+| 12 x 16 | 26,967 | 25,776 |
+| 1 x 32 | 11,068 | 11,629 |
+| 6 x 32 | 26,233 | 25,474 |
+| 12 x 32 | 44,431 | 42,088 |
 
-Preparing costs 171 compute units up front at eight accounts and saves
-about 77 on every call after the first, so it pays from the fourth call.
-At thirty-two accounts it costs 531 and saves about 293 a call, and pays
-from the third. One call is cheaper without it. The prepared router is
-5,488 bytes against 4,368: 1,120 bytes for the second pass and the
-closure.
+Preparing costs 177 compute units up front at eight accounts and saves
+about 72 on every call after the first, so it pays from the fourth call.
+At thirty-two accounts it costs 561 and saves about 264 a call, and pays
+from the fourth as well. One call is cheaper without it. The prepared
+router is 5,880 bytes against 4,776: 1,104 bytes for the second pass and
+the closure. Measured 2026-12-14.
 
 ```powershell
 $out = 'target/hopper/route-legs'
@@ -197,8 +200,8 @@ passes the length the one before it left.
 The two context-plan variants bind the same composite context and prepare
 the same eight roles. `context-plan` names them through
 `Route::CPI_SLOTS`. `context-plan-indices` writes the same slots as
-numbers. Both routers are 7,136 bytes and cost the same: 2,595 compute
-units for one call, 10,045 for six and 18,985 for twelve. The names
+numbers. Both routers are 7,528 bytes and cost the same: 2,565 compute
+units for one call, 9,890 for six and 18,680 for twelve. The names
 compile away.
 
 ```powershell
@@ -221,7 +224,7 @@ one account in two writable roles and a missing signature.
 program whose contract takes one writable account in two positions. The
 `check-alias` venue requires exactly that: its third account must be the
 tally again, writable. The strict router refuses that route before the
-first call. The alias router makes six calls for 10,291 compute units.
+first call. The alias router makes six calls for 10,155 compute units.
 Given a route without the repeat, the venue refuses it.
 
 ```powershell
@@ -319,18 +322,18 @@ on a truncated final payload.
 ### What the wide and indexed routers cost
 
 sBPF v3, cargo-build-sbf 4.4.0 with platform-tools v1.57, Mollusk 0.15,
-measured 2026-12-10. Compute units for the whole instruction.
+measured 2026-12-14. Compute units for the whole instruction.
 
 | One call of | `invoke_signed_deduped_in` | `forward_in` | `forward_indexed_in` |
 |---|---:|---:|---:|
-| 8 accounts | 2,938 | 1,848 | 1,969 |
-| 64 accounts | 33,161 | 5,737 | 6,782 |
-| 80 accounts | 48,276 | 6,848 | 8,157 |
-| 96 accounts | 66,272 | 7,960 | 9,533 |
+| 8 accounts | 2,898 | 1,824 | 1,948 |
+| 64 accounts | 32,841 | 5,545 | 6,649 |
+| 80 accounts | 47,876 | 6,608 | 7,992 |
+| 96 accounts | 65,792 | 7,672 | 9,336 |
 
 Direct forwarding is the call to make when a leg is wide. The
 deduplicating call compares addresses pair by pair, and at 96 accounts
-that is most of its 66,272.
+that is most of its 65,792.
 
 An indexed route never cost less than the contiguous one in these runs,
 and it carries two bytes of instruction data per role. One call of 64
@@ -341,32 +344,32 @@ same accounts, not to save compute.
 
 | Same roles, called again | Rebuilt each call | Prepared once |
 |---|---:|---:|
-| 1 call of 8 | 2,149 | 2,256 |
-| 2 calls of 32 | 7,909 | 5,837 |
-| 6 calls of 32 | 23,113 | 14,101 |
-| 6 calls of 96 | 54,463 | 26,507 |
-| 12 calls of 96 | 108,619 | 48,941 |
+| 1 call of 8 | 2,143 | 2,248 |
+| 2 calls of 32 | 7,897 | 5,821 |
+| 6 calls of 32 | 23,077 | 14,053 |
+| 6 calls of 96 | 54,427 | 26,459 |
+| 12 calls of 96 | 108,547 | 48,845 |
 
-Preparing the topology costs 107 units on a single small call and pays
+Preparing the topology costs 105 units on a single small call and pays
 for itself by the second call of 32 roles.
 
 | Roles over three table slots | Full records | Compact records | Record bytes saved |
 |---|---:|---:|---:|
-| 8 | 1,991 | 2,086 | 280 |
-| 32 | 3,958 | 4,069 | 1,624 |
-| 64 | 6,580 | 6,713 | 3,416 |
-| 96 | 9,203 | 9,358 | 5,208 |
+| 8 | 1,970 | 2,075 | 280 |
+| 32 | 3,889 | 4,034 | 1,624 |
+| 64 | 6,447 | 6,646 | 3,416 |
+| 96 | 9,006 | 9,259 | 5,208 |
 
-Compact records trade 95 to 155 units for scratch memory.
+Compact records trade 105 to 253 units for scratch memory.
 
 | Router build | Bytes |
 |---|---:|
-| `wide-scratch` | 7,184 |
-| `wide-forward` | 4,992 |
-| `indexed-forward` | 4,976 |
-| `indexed-compact` | 5,360 |
-| `indexed-repeat` | 5,680 |
-| `indexed-prepared` | 6,232 |
+| `wide-scratch` | 7,136 |
+| `wide-forward` | 4,968 |
+| `indexed-forward` | 4,928 |
+| `indexed-compact` | 5,344 |
+| `indexed-repeat` | 5,664 |
+| `indexed-prepared` | 6,216 |
 
 The wide routers take their scratch from the heap with
 `try_reserve_exact` and refuse the route when the reservation fails. That

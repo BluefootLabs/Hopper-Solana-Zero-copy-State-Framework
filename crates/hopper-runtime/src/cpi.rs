@@ -181,33 +181,22 @@ fn names_the_account(view: &AccountView<'_>, address: &Address) -> bool {
     core::ptr::eq(view.address(), address) || address_eq(view.address(), address)
 }
 
-/// The account count from which [`invoke_signed`] runs every check before
-/// it writes a record.
+/// The body of [`invoke_signed`]: every check, then every record.
 ///
-/// A builder writes its metas from the views it passes, so its address
-/// tests compare an account with itself and its role flags are constants,
-/// and the compiler can drop both for as long as nothing has been stored
-/// through a pointer it cannot follow. Writing a record stores into the
-/// account. In the single pass that store sits between two accounts'
-/// checks, and each later check reads its meta and its view back from the
-/// stack: fourteen instructions an account for the address alone.
+/// A caller that writes its metas from the views it passes cannot fail the
+/// address test, and its role flags are constants. The compiler drops both
+/// for as long as nothing has been stored through a pointer it cannot
+/// follow. Writing a record stores into the account, so the records wait
+/// until every check has passed. [`invoke_signed_in_one_pass`] is the other
+/// order.
 ///
-/// With few accounts the single pass already folds, and checking first
-/// keeps every account's pointers alive for the second pass. The count is
-/// where the measurements crossed.
-const CHECKS_FIRST_FROM: usize = 6;
-
-/// [`invoke_signed`] for a call of [`CHECKS_FIRST_FROM`] accounts or more:
-/// every check, then every record.
-///
-/// The checks and their order are the single pass's. For each meta: the
-/// view names the meta's account, a required signer signed or a program
-/// address signs for it, a writable meta has a writable account, and the
-/// account's borrow state allows the access. Then the delegation sweep and
-/// the repeated-writable scan, as there. A record notes its account's
-/// length at entry, which is the same value whenever it is noted, so a
-/// call refused before the records leaves nothing behind that one refused
-/// halfway through the single pass did not.
+/// For each meta, in this order: the view names the meta's account, a
+/// required signer signed or a program address signs for it, a writable
+/// meta has a writable account, and the account's borrow state allows the
+/// access. Then the delegation sweep and the repeated-writable scan. A
+/// record notes its account's length at entry, which is the same value
+/// whenever it is noted, so a call refused before the records leaves
+/// nothing behind that one refused halfway through the other order did not.
 #[inline(always)]
 fn invoke_signed_checks_first<const ACCOUNTS: usize>(
     instruction: &InstructionView<'_, '_, '_, '_>,
@@ -248,8 +237,8 @@ fn invoke_signed_checks_first<const ACCOUNTS: usize>(
         i += 1;
     }
 
-    // Once per call and outside the per-account loop, as in the single
-    // pass.
+    // Once per call and outside the per-account loop, as in the other
+    // order.
     if crate::write_policy::lamport_gate_active() {
         for (meta, view) in metas.iter().zip(account_views.iter()) {
             if meta.is_writable {
@@ -257,7 +246,7 @@ fn invoke_signed_checks_first<const ACCOUNTS: usize>(
             }
         }
     }
-    validate_no_duplicate_writable(instruction, &account_views[..])?;
+    duplicate_writable_scan(metas, &account_views[..])?;
 
     let mut cpi_accounts: [MaybeUninit<CpiAccount<'_>>; ACCOUNTS] =
         // SAFETY: an array of `MaybeUninit<T>` is valid in any initialization
@@ -285,7 +274,19 @@ pub(crate) fn validate_no_duplicate_writable(
     instruction: &InstructionView<'_, '_, '_, '_>,
     account_views: &[&AccountView<'_>],
 ) -> ProgramResult {
-    let metas = instruction.accounts;
+    duplicate_writable_scan(instruction.accounts, account_views)
+}
+
+/// The scan of [`validate_no_duplicate_writable`], always compiled into
+/// its caller. Where the caller wrote the metas, their flags are constants
+/// and the pairs that cannot both be writable are gone. Left to the
+/// compiler it became a function of its own under the checks-first body,
+/// 368 bytes that every pair then went through.
+#[inline(always)]
+fn duplicate_writable_scan(
+    metas: &[InstructionAccount<'_>],
+    account_views: &[&AccountView<'_>],
+) -> ProgramResult {
     // One view per meta. Cutting the views to the metas' length gives both
     // lists one length, so the loop tests below cover every index. A list
     // of views that is too short is refused here, where it used to be
@@ -838,6 +839,10 @@ fn emulate_host_system(
 }
 
 /// Invoke a signed CPI with full validation.
+///
+/// Every check runs before the first account record is written. Where the
+/// metas are written from the views next to the call, the checks they
+/// cannot fail are not compiled.
 #[inline]
 pub fn invoke_signed<const ACCOUNTS: usize>(
     instruction: &InstructionView<'_, '_, '_, '_>,
@@ -849,14 +854,32 @@ pub fn invoke_signed<const ACCOUNTS: usize>(
         return result;
     }
 
-    if ACCOUNTS >= CHECKS_FIRST_FROM {
-        return invoke_signed_checks_first::<ACCOUNTS>(instruction, account_views, signers_seeds);
+    invoke_signed_checks_first::<ACCOUNTS>(instruction, account_views, signers_seeds)
+}
+
+/// [`invoke_signed`] with each account's record written as soon as its
+/// checks pass.
+///
+/// The checks, their order and every refusal are the same. The two differ
+/// only in what the compiler makes of them, and [`invoke_signed`] is the
+/// cheaper in most callers. The token interface's `TransferChecked` is the
+/// measured exception: 48 compute units and 680 bytes less in this order.
+/// Measure a call before moving it here.
+#[inline]
+pub fn invoke_signed_in_one_pass<const ACCOUNTS: usize>(
+    instruction: &InstructionView<'_, '_, '_, '_>,
+    account_views: &[&AccountView<'_>; ACCOUNTS],
+    signers_seeds: &[Signer<'_, '_>],
+) -> ProgramResult {
+    #[cfg(not(target_os = "solana"))]
+    if let Some(result) = emulate_host_system(instruction, &account_views[..], signers_seeds) {
+        return result;
     }
 
     let metas_len = instruction.accounts.len();
 
-    // Fused validate+build (default tier). `check_meta` runs the default
-    // tier's per-account contract, address identity, required-signer
+    // Fused validate+build. `check_meta` runs the default tier's
+    // per-account contract, address identity, required-signer
     // presence (or supplied PDA authority), writability coverage,
     // and borrow state, in the *same* pass that materializes each
     // `CpiAccount` scratch slot. `post_check` then runs the mutation-completeness
@@ -3143,10 +3166,11 @@ mod tests {
         CopiedAddress(usize),
     }
 
-    /// Make one call of `N` writable accounts with `fault` planted, through
-    /// [`invoke_signed`], and return what it said. `tag` keeps the
+    /// Make one call of `N` writable accounts with `fault` planted and
+    /// return what it said: through [`invoke_signed`], or through
+    /// [`invoke_signed_in_one_pass`] when `one_pass` is set. `tag` keeps the
     /// addresses of two calls apart.
-    fn call_with<const N: usize>(fault: Fault, tag: u8) -> ProgramResult {
+    fn call_with<const N: usize>(fault: Fault, tag: u8, one_pass: bool) -> ProgramResult {
         let program_id = Address::new_from_array([7; 32]);
         let mut backings = std::vec::Vec::new();
         let mut owned = std::vec::Vec::new();
@@ -3197,18 +3221,22 @@ mod tests {
             data: &[0u8],
             accounts: &metas,
         };
-        let result = invoke_signed::<N>(&instruction, &views, &[]);
+        let result = if one_pass {
+            invoke_signed_in_one_pass::<N>(&instruction, &views, &[])
+        } else {
+            invoke_signed::<N>(&instruction, &views, &[])
+        };
         drop(guard);
         drop(backings);
         result
     }
 
     #[test]
-    fn a_wide_call_refuses_what_a_short_one_refuses_in_the_same_order() {
-        // Five accounts take the single pass and six check first.
-        const SHORT: usize = CHECKS_FIRST_FROM - 1;
-        const WIDE: usize = CHECKS_FIRST_FROM;
-        assert_eq!(WIDE, 6);
+    fn both_orders_refuse_the_same_calls_in_the_same_order() {
+        // Two widths, each through the checks-first body and through the
+        // single pass.
+        const SHORT: usize = 5;
+        const WIDE: usize = 6;
 
         let mut faults = std::vec![Fault::None, Fault::Twice, Fault::ReadOnlyAndTwice];
         for at in [0, 2, SHORT - 1] {
@@ -3222,9 +3250,19 @@ mod tests {
             ]);
         }
         for (number, fault) in faults.into_iter().enumerate() {
-            let short = call_with::<SHORT>(fault, 0x60 + number as u8);
-            let wide = call_with::<WIDE>(fault, 0xA0 + number as u8);
+            let short = call_with::<SHORT>(fault, 0x60 + number as u8, false);
+            let wide = call_with::<WIDE>(fault, 0xA0 + number as u8, false);
             assert_eq!(short, wide, "{fault:?}");
+            assert_eq!(
+                call_with::<SHORT>(fault, 0x60 + number as u8, true),
+                short,
+                "{fault:?}"
+            );
+            assert_eq!(
+                call_with::<WIDE>(fault, 0xA0 + number as u8, true),
+                wide,
+                "{fault:?}"
+            );
             let expected = match fault {
                 Fault::None | Fault::CopiedAddress(_) => Ok(()),
                 Fault::OtherAddress(_) => Err(ProgramError::InvalidAccountData),
@@ -3240,7 +3278,7 @@ mod tests {
             assert_eq!(wide, expected, "{fault:?}");
         }
 
-        // The wide path by name, with a fault in its last account.
+        // The checks-first body by name, with a fault in its last account.
         let (_backings, owned): (std::vec::Vec<_>, std::vec::Vec<_>) = (0..WIDE)
             .map(|index| make_account([0xD0 + index as u8; 32]))
             .unzip();

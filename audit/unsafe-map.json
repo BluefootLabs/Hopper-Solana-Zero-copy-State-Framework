@@ -15345,7 +15345,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_checks_first#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 266,
+   "line": 255,
    "kind": "block",
    "function": "invoke_signed_checks_first",
    "type": null,
@@ -15364,7 +15364,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_checks_first#2",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 275,
+   "line": 264,
    "kind": "block",
    "function": "invoke_signed_checks_first",
    "type": null,
@@ -15383,7 +15383,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_checks_first#3",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 279,
+   "line": 268,
    "kind": "block",
    "function": "invoke_signed_checks_first",
    "type": null,
@@ -15402,7 +15402,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::emulate_host_system_create_account#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 600,
+   "line": 601,
    "kind": "block",
    "function": "emulate_host_system_create_account",
    "type": null,
@@ -15419,7 +15419,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::emulate_host_system_create_account_allow_prefund#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 653,
+   "line": 654,
    "kind": "block",
    "function": "emulate_host_system_create_account_allow_prefund",
    "type": null,
@@ -15436,7 +15436,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::emulate_host_system_create_account_allow_prefund#2",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 685,
+   "line": 686,
    "kind": "block",
    "function": "emulate_host_system_create_account_allow_prefund",
    "type": null,
@@ -15453,7 +15453,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::emulate_host_system_assign#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 777,
+   "line": 778,
    "kind": "block",
    "function": "emulate_host_system_assign",
    "type": null,
@@ -15470,7 +15470,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::dispatch_cpi_fixed#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 966,
+   "line": 989,
    "kind": "block",
    "function": "dispatch_cpi_fixed",
    "type": "ProgramResult",
@@ -15478,7 +15478,7 @@
    "justification": "an array of `MaybeUninit<T>` is valid in any initialization state, so materializing it uninitialized is sound; every element is written by the loop below before it is read, and on an early `?`-return the array is discarded unread (`CpiAccount` is `Copy`, so no drop runs on the partially-filled scratch).",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "invoke_signed",
+   "reached_through": "invoke_signed_borrow_checked",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -15487,7 +15487,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::dispatch_cpi_fixed#2",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 983,
+   "line": 1006,
    "kind": "block",
    "function": "dispatch_cpi_fixed",
    "type": "ProgramResult",
@@ -15495,7 +15495,7 @@
    "justification": "the loop above initialized all `ACCOUNTS` elements, and `MaybeUninit<T>` has the same layout as `T`, so reinterpreting the array as `[CpiAccount; ACCOUNTS]` reads only initialized memory.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "invoke_signed",
+   "reached_through": "invoke_signed_borrow_checked",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -15504,7 +15504,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::dispatch_cpi_fixed#3",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 990,
+   "line": 1013,
    "kind": "block",
    "function": "dispatch_cpi_fixed",
    "type": "ProgramResult",
@@ -15512,7 +15512,7 @@
    "justification": "`check_meta`/`post_check` validated the borrow state of each account view (writable metas exclusively borrowable, read-only metas shared-borrowable), so no live borrow conflicts with the runtime's access during the CPI, exactly the invariant `invoke_unchecked`/`invoke_signed_unchecked` require.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "invoke_signed",
+   "reached_through": "invoke_signed_borrow_checked",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
@@ -15521,7 +15521,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_builder#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1047,
+   "line": 1070,
    "kind": "block",
    "function": "invoke_signed_builder",
    "type": null,
@@ -15538,7 +15538,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_builder#2",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1056,
+   "line": 1079,
    "kind": "block",
    "function": "invoke_signed_builder",
    "type": null,
@@ -15555,7 +15555,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_builder#3",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1061,
+   "line": 1084,
    "kind": "block",
    "function": "invoke_signed_builder",
    "type": null,
@@ -15572,7 +15572,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_system_transfer#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1127,
+   "line": 1150,
    "kind": "block",
    "function": "invoke_system_transfer",
    "type": null,
@@ -15589,7 +15589,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_system_transfer#2",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1129,
+   "line": 1152,
    "kind": "block",
    "function": "invoke_system_transfer",
    "type": null,
@@ -15606,7 +15606,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_system_transfer#3",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1137,
+   "line": 1160,
    "kind": "block",
    "function": "invoke_system_transfer",
    "type": null,
@@ -15623,7 +15623,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_system_transfer#4",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1140,
+   "line": 1163,
    "kind": "block",
    "function": "invoke_system_transfer",
    "type": null,
@@ -15640,7 +15640,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_funded_create_at#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1161,
+   "line": 1184,
    "kind": "fn",
    "function": "invoke_signed_funded_create_at",
    "type": null,
@@ -15657,7 +15657,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_funded_create_at#2",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1180,
+   "line": 1203,
    "kind": "block",
    "function": "invoke_signed_funded_create_at",
    "type": null,
@@ -15674,7 +15674,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_funded_create_at#3",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1183,
+   "line": 1206,
    "kind": "block",
    "function": "invoke_signed_funded_create_at",
    "type": null,
@@ -15691,7 +15691,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_funded_create_at#4",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1187,
+   "line": 1210,
    "kind": "block",
    "function": "invoke_signed_funded_create_at",
    "type": null,
@@ -15708,7 +15708,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_bounded#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1281,
+   "line": 1304,
    "kind": "block",
    "function": "invoke_signed_bounded",
    "type": null,
@@ -15725,7 +15725,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_bounded#2",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1338,
+   "line": 1361,
    "kind": "block",
    "function": "invoke_signed_bounded",
    "type": null,
@@ -15742,7 +15742,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_bounded#3",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1345,
+   "line": 1368,
    "kind": "block",
    "function": "invoke_signed_bounded",
    "type": null,
@@ -15759,7 +15759,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_deduped#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1478,
+   "line": 1501,
    "kind": "block",
    "function": "invoke_signed_deduped",
    "type": null,
@@ -15781,7 +15781,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_deduped_in#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1502,
+   "line": 1525,
    "kind": "block",
    "function": "invoke_signed_deduped_in",
    "type": null,
@@ -15801,7 +15801,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::submit_deduped#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1518,
+   "line": 1541,
    "kind": "fn",
    "function": "submit_deduped",
    "type": null,
@@ -15818,7 +15818,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::submit_deduped#2",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1546,
+   "line": 1569,
    "kind": "block",
    "function": "submit_deduped",
    "type": null,
@@ -15835,7 +15835,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::submit_deduped#3",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1558,
+   "line": 1581,
    "kind": "block",
    "function": "submit_deduped",
    "type": null,
@@ -15852,7 +15852,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::submit_deduped#4",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1564,
+   "line": 1587,
    "kind": "block",
    "function": "submit_deduped",
    "type": null,
@@ -15869,7 +15869,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::submit_deduped_in#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1576,
+   "line": 1599,
    "kind": "fn",
    "function": "submit_deduped_in",
    "type": null,
@@ -15886,7 +15886,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::submit_deduped_in#2",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1607,
+   "line": 1630,
    "kind": "block",
    "function": "submit_deduped_in",
    "type": null,
@@ -15903,7 +15903,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::submit_deduped_in#3",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1611,
+   "line": 1634,
    "kind": "block",
    "function": "submit_deduped_in",
    "type": null,
@@ -15920,7 +15920,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::forward_meta#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1705,
+   "line": 1728,
    "kind": "block",
    "function": "forward_meta",
    "type": null,
@@ -15939,7 +15939,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::forward_emulate#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1749,
+   "line": 1772,
    "kind": "block",
    "function": "forward_emulate",
    "type": null,
@@ -15956,7 +15956,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::forward_submit#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1775,
+   "line": 1798,
    "kind": "block",
    "function": "forward_submit",
    "type": null,
@@ -15973,7 +15973,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::forward_submit#2",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1779,
+   "line": 1802,
    "kind": "block",
    "function": "forward_submit",
    "type": null,
@@ -15990,7 +15990,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::forward_call#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1815,
+   "line": 1838,
    "kind": "block",
    "function": "forward_call",
    "type": null,
@@ -16007,7 +16007,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::forward_call#2",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1844,
+   "line": 1867,
    "kind": "block",
    "function": "forward_call",
    "type": null,
@@ -16024,7 +16024,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::forward_call#3",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 1865,
+   "line": 1888,
    "kind": "block",
    "function": "forward_call",
    "type": null,
@@ -16041,7 +16041,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::forward_call_in#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 2004,
+   "line": 2027,
    "kind": "block",
    "function": "forward_call_in",
    "type": null,
@@ -16058,7 +16058,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::forward_call_in#2",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 2026,
+   "line": 2049,
    "kind": "block",
    "function": "forward_call_in",
    "type": null,
@@ -16075,7 +16075,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::forward_indexed_in#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 2083,
+   "line": 2106,
    "kind": "block",
    "function": "forward_indexed_in",
    "type": null,
@@ -16095,7 +16095,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::forward_indexed_in#2",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 2104,
+   "line": 2127,
    "kind": "block",
    "function": "forward_indexed_in",
    "type": null,
@@ -16115,7 +16115,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::forward_indexed_compact_in#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 2166,
+   "line": 2189,
    "kind": "block",
    "function": "forward_indexed_compact_in",
    "type": null,
@@ -16135,7 +16135,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::forward_indexed_compact_in#2",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 2187,
+   "line": 2210,
    "kind": "block",
    "function": "forward_indexed_compact_in",
    "type": null,
@@ -16155,7 +16155,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::forward_indexed_emulate#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 2212,
+   "line": 2235,
    "kind": "block",
    "function": "forward_indexed_emulate",
    "type": null,
@@ -16172,7 +16172,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::new#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 2295,
+   "line": 2318,
    "kind": "block",
    "function": "new",
    "type": "PreparedIndexedCpi",
@@ -16189,7 +16189,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_in#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 2391,
+   "line": 2414,
    "kind": "block",
    "function": "invoke_signed_in",
    "type": "PreparedIndexedCpi",
@@ -16210,7 +16210,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_in#2",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 2396,
+   "line": 2419,
    "kind": "block",
    "function": "invoke_signed_in",
    "type": "PreparedIndexedCpi",

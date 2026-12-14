@@ -190,9 +190,9 @@ with its code.
 | `crates/hopper-runtime/src/context.rs::as_mut_ptr#1` | 1063 | pub unsafe fn | specific | none |
 | `crates/hopper-runtime/src/cpi.rs::invoke_signed_unchecked#1` | 83 | pub unsafe fn | specific | through `forward_indexed_compact_in` |
 | `crates/hopper-runtime/src/cpi.rs::invoke_unsigned_unchecked#1` | 134 | pub unsafe fn | specific | through `invoke_signed` |
-| `crates/hopper-runtime/src/cpi.rs::invoke_signed_funded_create_at#1` | 1161 | pub unsafe fn | specific | through `invoke_signed_at` |
-| `crates/hopper-runtime/src/cpi.rs::submit_deduped#1` | 1518 | pub unsafe fn | specific | through `invoke_signed` |
-| `crates/hopper-runtime/src/cpi.rs::submit_deduped_in#1` | 1576 | pub unsafe fn | specific | through `invoke_signed_deduped_in` |
+| `crates/hopper-runtime/src/cpi.rs::invoke_signed_funded_create_at#1` | 1184 | pub unsafe fn | specific | through `invoke_signed_at` |
+| `crates/hopper-runtime/src/cpi.rs::submit_deduped#1` | 1541 | pub unsafe fn | specific | through `invoke_signed` |
+| `crates/hopper-runtime/src/cpi.rs::submit_deduped_in#1` | 1599 | pub unsafe fn | specific | through `invoke_signed_deduped_in` |
 | `crates/hopper-runtime/src/foreign.rs::ExternalOverlay#1` | 171 | pub unsafe trait | specific | none |
 | `crates/hopper-runtime/src/layout.rs::StoredSeeds#1` | 193 | pub unsafe trait | specific | none |
 | `crates/hopper-runtime/src/syscalls.rs::sol_log_data#1` | 69 | pub unsafe fn | specific | through `emit_event` |
