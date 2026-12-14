@@ -5,12 +5,7 @@ publish = ["crates-io"]
 edition = "2021"
 license = "Apache-2.0"
 authors = ["QuarksBlueFoot <quark@bluefoot.tech>"]
-description = """
-Off-chain SDK for the Hopper zero-copy state framework. Parses receipts,
-decodes account state through segment-aware partial reads, builds instructions
-from a ProgramManifest, and narrates Hopper state diffs for indexers and
-explorers using Hopper layout IDs, segment roles, receipts, and policies.
-"""
+description = "Off-chain SDK for the Hopper zero-copy state framework. Parses receipts, decodes account state through segment-aware partial reads, builds instructions from a ProgramManifest, and narrates Hopper state diffs for indexers and explorers using Hopper layout IDs, segment roles, receipts, and policies."
 repository = "https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework"
 homepage = "https://hopperzero.dev"
 documentation = "https://docs.rs/crate/hopper-sdk/0.6.0"

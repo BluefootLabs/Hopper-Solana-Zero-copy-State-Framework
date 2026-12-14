@@ -194,14 +194,6 @@ source-pinned comparisons with Pinocchio, Pina, Quasar, and Anchor v2.
 hopper = { package = "hopper-lang", version = "0.6.0", features = ["proc-macros"] }
 ```
 
-That is what crates.io has. The code on this page is 0.6, which is on `main`
-until it is published:
-
-```toml
-[dependencies]
-hopper = { package = "hopper-lang", git = "https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework", features = ["proc-macros"] }
-```
-
 ```rust
 use hopper::prelude::*;
 

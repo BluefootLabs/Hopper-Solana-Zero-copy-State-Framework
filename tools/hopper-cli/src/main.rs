@@ -893,7 +893,8 @@ fn cmd_client_gen(args: &[String]) {
             println!("{}", PyClientGen(&manifest));
         }
         "--go" => {
-            println!("{}", GoClientGen(&manifest));
+            // The Go text ends with its own newline, as `gofmt` leaves it.
+            print!("{}", GoClientGen(&manifest));
         }
         "--c" => {
             println!("{}", CClientGen(&manifest));

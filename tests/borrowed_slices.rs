@@ -478,7 +478,7 @@ fn sequence_metadata_follows_aliases_and_clients_keep_variable_width() {
         "def build_tally(weights: list[int], deltas: list[int], flags: list[bool], members: list[bytes], totals: list[int], steps: list[int], nudges: list[int]) -> bytes:"
     ));
     assert!(go.contains(
-        "\tWeights []uint64\n\tDeltas []int32\n\tFlags []bool\n\tMembers []Pubkey\n\tTotals [][16]byte\n\tSteps []uint16\n\tNudges []int8\n"
+        "\tWeights []uint64\n\tDeltas  []int32\n\tFlags   []bool\n\tMembers []Pubkey\n\tTotals  [][16]byte\n\tSteps   []uint16\n\tNudges  []int8\n"
     ));
     assert!(c.contains("    const uint64_t *weights; /* weights_count elements, at most 3 */\n"));
     assert!(
@@ -520,8 +520,8 @@ fn sequence_metadata_follows_aliases_and_clients_keep_variable_width() {
     assert!(ts.contains("  const data = new Uint8Array(1 + 2 + args.body.length);\n"));
     assert!(rust.contains("    pub body: Vec<u8>,\n"));
     assert!(python.contains("def build_attach(nonce: int, body: bytes) -> bytes:"));
-    assert!(go.contains("\tNonce uint16\n\tBody []byte\n"));
-    assert!(go.contains("\tdata := make([]byte, 3 + len(args.Body))\n"));
+    assert!(go.contains("\tNonce uint16\n\tBody  []byte\n"));
+    assert!(go.contains("\tdata := make([]byte, 3+len(args.Body))\n"));
     assert!(c.contains("    const uint8_t *body; /* body_len bytes, the rest of the instruction data */\n    size_t body_len;\n"));
     assert!(c.contains("    const size_t need = 3u + args->body_len;\n"));
     assert!(kotlin.contains("    val nonce: UShort,\n    val body: ByteArray\n"));
@@ -546,8 +546,8 @@ fn sequence_metadata_follows_aliases_and_clients_keep_variable_width() {
     assert!(!c.contains("return HOPPER_CLIENT_UNSUPPORTED_ENCODING;"));
     assert!(!kotlin.contains("UnsupportedOperationException"));
     assert!(go.contains("\tOrders [][10]byte\n"));
-    assert!(go.contains("\tBytes []byte\n\tNote string\n"));
-    assert!(go.contains("\tdata := make([]byte, 5 + len(args.Orders)*10)\n"));
+    assert!(go.contains("\tBytes []byte\n\tNote  string\n"));
+    assert!(go.contains("\tdata := make([]byte, 5+len(args.Orders)*10)\n"));
     assert!(c.contains(
         "    const uint8_t *orders; /* orders_count elements of 10 bytes, at most 4 */\n    size_t orders_count;\n"
     ));
@@ -1283,8 +1283,8 @@ fn arguments_behind_type_aliases_are_typed_in_every_client() {
     let go = hopper::hopper_schema::go_client::GoClientGen(&PROGRAM_MANIFEST).to_string();
     assert!(
         go.contains(
-            "\tPage uint32\n\tKeeper Pubkey\n\tSealed bool\n\tShift int64\n\tCap *uint64\n\t\
-             Since *uint32\n\tMarks []uint16\n\tPages []uint32\n"
+            "\tPage   uint32\n\tKeeper Pubkey\n\tSealed bool\n\tShift  int64\n\tCap    *uint64\n\t\
+             Since  *uint32\n\tMarks  []uint16\n\tPages  []uint32\n"
         ),
         "{go}"
     );

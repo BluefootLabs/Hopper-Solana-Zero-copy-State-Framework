@@ -251,7 +251,7 @@ fn every_client_types_the_fields_behind_the_aliases() {
     let go = format!("{}", GoClientGen(&PROGRAM_MANIFEST));
     assert!(
         go.contains(
-            "type Granary struct {\n\tStored uint64\n\tWarden Pubkey\n\tMoisture uint16\n\tSealed bool\n\tTicket [6]byte\n\tCapacity uint64\n}\n"
+            "type Granary struct {\n\tStored   uint64\n\tWarden   Pubkey\n\tMoisture uint16\n\tSealed   bool\n\tTicket   [6]byte\n\tCapacity uint64\n}\n"
         ),
         "{go}"
     );

@@ -1759,7 +1759,7 @@ mod tests {
         // The Go client carries no derivation. It asks for all four and
         // prints each plan beside the builder.
         let go = hopper_schema::go_client::GoClientGen(&program).to_string();
-        has(&go, "\tBasket Pubkey\n");
+        has(&go, "\tBasket     Pubkey\n");
         has(
             &go,
             "\t// PDA cask: literal \"cask\", account grower, arg batch as u16 big-endian, under account cellar\n",

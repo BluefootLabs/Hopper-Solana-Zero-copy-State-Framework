@@ -12,6 +12,7 @@ use core::fmt;
 
 mod addresses;
 mod groups;
+mod layout;
 
 use crate::roll::{self, Owner, Roll};
 use crate::{
@@ -23,6 +24,17 @@ use crate::{
 pub struct GoClientGen<'a>(pub &'a ProgramManifest);
 
 impl<'a> fmt::Display for GoClientGen<'a> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // The writers below do not align columns. The last pass gives the
+        // file the layout `gofmt` would, so `gofmt -l` leaves it alone.
+        f.write_str(&layout::canonical(&format!("{}", AsWritten(self.0))))
+    }
+}
+
+/// The client as the writers emit it, before the layout pass.
+struct AsWritten<'a>(&'a ProgramManifest);
+
+impl fmt::Display for AsWritten<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let prog = self.0;
         roll::settled(f, crate::reserved::GO_KEPT, |f, names| {
@@ -657,7 +669,7 @@ fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) ->
                     arg.name
                 )?;
                 writeln!(f, "\t}}")?;
-                sized.push_str(&format!(" + len(args.{field})"));
+                sized.push_str(&format!("+len(args.{field})"));
             }
             ArgEncoding::BoundedVec {
                 max_len,
@@ -668,13 +680,13 @@ fn write_dynamic_data(f: &mut fmt::Formatter<'_>, ix: &InstructionDescriptor) ->
                 writeln!(f, "\t\treturn Instruction{{}}, fmt.Errorf(\"%w: {} holds %d elements, the bound is {max_len}\", ErrArgumentTooLong, len(args.{field}))", arg.name)?;
                 writeln!(f, "\t}}")?;
                 if element_size == 1 {
-                    sized.push_str(&format!(" + len(args.{field})"));
+                    sized.push_str(&format!("+len(args.{field})"));
                 } else {
-                    sized.push_str(&format!(" + len(args.{field})*{element_size}"));
+                    sized.push_str(&format!("+len(args.{field})*{element_size}"));
                 }
             }
             // No count and no bound: the bytes themselves.
-            ArgEncoding::Rest => sized.push_str(&format!(" + len(args.{field})")),
+            ArgEncoding::Rest => sized.push_str(&format!("+len(args.{field})")),
         }
     }
     writeln!(f, "\tdata := make([]byte, {fixed}{sized})")?;
@@ -880,9 +892,9 @@ mod tests {
         let mut m = manifest();
         m.instructions = &IX;
         let out = GoClientGen(&m).to_string();
-        assert!(out.contains("\tEvery *uint64\n"), "{out}");
+        assert!(out.contains("\tEvery    *uint64\n"), "{out}");
         assert!(out.contains("\tDelegate *Pubkey\n"), "{out}");
-        assert!(out.contains("\tSlot byte\n"), "{out}");
+        assert!(out.contains("\tSlot     byte\n"), "{out}");
         assert!(
             out.contains("\tif args.Every != nil {\n\t\tdata[1] = 1\n\t\t"),
             "{out}"
@@ -965,7 +977,7 @@ mod tests {
         let mut m = manifest();
         m.instructions = &IX;
         let out = GoClientGen(&m).to_string();
-        assert!(out.contains("\tName string\n"), "{out}");
+        assert!(out.contains("\tName  string\n"), "{out}");
         assert!(out.contains("\tMarks [][8]byte\n"), "{out}");
         assert!(out.contains("\tRoute []byte\n"), "{out}");
         assert!(out.contains("\tOwner Pubkey\n"), "{out}");
@@ -977,7 +989,7 @@ mod tests {
         );
         assert!(
             out.contains(
-                "\tdata := make([]byte, 48 + len(args.Name) + len(args.Marks)*8 + len(args.Route))\n\tdata[0] = 4\n\tat := data[1:]\n\tif args.Every != nil {\n\t\tat[0] = 1\n"
+                "\tdata := make([]byte, 48+len(args.Name)+len(args.Marks)*8+len(args.Route))\n\tdata[0] = 4\n\tat := data[1:]\n\tif args.Every != nil {\n\t\tat[0] = 1\n"
             ),
             "{out}"
         );
@@ -1032,22 +1044,22 @@ mod tests {
             out.contains(
                 "type TallyArgs struct {\n\
                  \tWeights []uint64\n\
-                 \tDeltas []int32\n\
-                 \tFlags []bool\n\
+                 \tDeltas  []int32\n\
+                 \tFlags   []bool\n\
                  \tMembers []Pubkey\n\
-                 \tTotals [][16]byte\n\
-                 \tSteps []uint16\n\
-                 \tNudges []int8\n\
-                 \tRoute []byte\n\
-                 \tOrders [][10]byte\n}\n"
+                 \tTotals  [][16]byte\n\
+                 \tSteps   []uint16\n\
+                 \tNudges  []int8\n\
+                 \tRoute   []byte\n\
+                 \tOrders  [][10]byte\n}\n"
             ),
             "{out}"
         );
         assert!(
             out.contains(
-                "\tdata := make([]byte, 19 + len(args.Weights)*8 + len(args.Deltas)*4 + \
-                 len(args.Flags) + len(args.Members)*32 + len(args.Totals)*16 + \
-                 len(args.Steps)*2 + len(args.Nudges) + len(args.Route) + len(args.Orders)*10)\n"
+                "\tdata := make([]byte, 19+len(args.Weights)*8+len(args.Deltas)*4+\
+                 len(args.Flags)+len(args.Members)*32+len(args.Totals)*16+\
+                 len(args.Steps)*2+len(args.Nudges)+len(args.Route)+len(args.Orders)*10)\n"
             ),
             "{out}"
         );
@@ -1112,13 +1124,13 @@ mod tests {
         );
         assert!(
             out.contains(
-                "\tdata := make([]byte, 1 + len(args.Rest))\n\tdata[0] = 3\n\
+                "\tdata := make([]byte, 1+len(args.Rest))\n\tdata[0] = 3\n\
                  \tat := data[1:]\n\tcopy(at, args.Rest)\n"
             ),
             "{out}"
         );
         assert!(
-            out.contains("\tdata := make([]byte, 11 + len(args.Name) + len(args.Memo))\n"),
+            out.contains("\tdata := make([]byte, 11+len(args.Name)+len(args.Memo))\n"),
             "{out}"
         );
         assert!(
@@ -1400,7 +1412,7 @@ mod tests {
             ),
             "{out}"
         );
-        assert!(out.contains("\tBasket Pubkey\n"), "{out}");
+        assert!(out.contains("\tBasket     Pubkey\n"), "{out}");
 
         // With no recipe there is no plan to print, and a row's plan is
         // printed as before.
