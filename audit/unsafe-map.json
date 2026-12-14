@@ -2485,7 +2485,6 @@
    "tests": [
     "bench/anchor-idl/drift_faucet.rs",
     "bench/framework-comparison/programs/counter/hopper-substrate/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "crates/hopper-native/src/cpi.rs (test module)",
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
@@ -2513,7 +2512,6 @@
    "tests": [
     "bench/anchor-idl/drift_faucet.rs",
     "bench/framework-comparison/programs/counter/hopper-substrate/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "crates/hopper-native/src/cpi.rs (test module)",
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
@@ -2541,7 +2539,6 @@
    "tests": [
     "bench/anchor-idl/drift_faucet.rs",
     "bench/framework-comparison/programs/counter/hopper-substrate/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "crates/hopper-native/src/cpi.rs (test module)",
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
@@ -2586,7 +2583,6 @@
    "tests": [
     "bench/anchor-idl/drift_faucet.rs",
     "bench/framework-comparison/programs/counter/hopper-substrate/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "crates/hopper-native/src/cpi.rs (test module)",
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
@@ -2614,7 +2610,6 @@
    "tests": [
     "bench/anchor-idl/drift_faucet.rs",
     "bench/framework-comparison/programs/counter/hopper-substrate/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "crates/hopper-native/src/cpi.rs (test module)",
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
@@ -2642,7 +2637,6 @@
    "tests": [
     "bench/anchor-idl/drift_faucet.rs",
     "bench/framework-comparison/programs/counter/hopper-substrate/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "crates/hopper-native/src/cpi.rs (test module)",
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
@@ -4141,7 +4135,6 @@
    "tests": [
     "bench/anchor-idl/drift_faucet.rs",
     "bench/framework-comparison/programs/counter/hopper-substrate/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "crates/hopper-native/src/cpi.rs (test module)",
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
@@ -4285,7 +4278,6 @@
     "bench/borrowed-args/program/src/lib.rs",
     "bench/borrowed-slices/program/src/lib.rs",
     "bench/checked-cpi/program/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "bench/lazy-dispatch/pinocchio/src/lib.rs",
     "bench/one-of/program/src/lib.rs",
     "bench/route-legs/reference/src/lib.rs",
@@ -4293,7 +4285,8 @@
     "bench/route-legs/router/src/repeated.rs",
     "bench/route-legs/venue/src/lib.rs",
     "crates/hopper-core/tests/trust_tests.rs",
-    "crates/hopper-native/src/lazy.rs (test module)"
+    "crates/hopper-native/src/lazy.rs (test module)",
+    "crates/hopper-native/src/raw_input.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -4508,7 +4501,6 @@
    "justification_class": "specific",
    "tests": [
     "bench/anchor-idl/replacement/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "bench/runtime-gate/program/src/lib.rs",
     "tests/account_changes.rs"
    ],
@@ -4789,7 +4781,6 @@
     "bench/anchor-idl/caller/src/lib.rs",
     "bench/anchor-idl/drift_faucet.rs",
     "bench/anchor-idl/replacement/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "bench/function-lab/program/src/lib.rs",
     "bench/intent-mldsa/src/lib.rs",
     "bench/lifecycle/native/src/lib.rs",
@@ -4797,7 +4788,8 @@
     "bench/route-legs/venue/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
     "crates/hopper-core/tests/competitor_bug_classes.rs",
-    "crates/hopper-native/tests/borrow_aware_readers.rs"
+    "crates/hopper-native/tests/borrow_aware_readers.rs",
+    "crates/hopper-native/tests/cpi_borrow_preflight.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -4819,7 +4811,6 @@
     "bench/anchor-idl/caller/src/lib.rs",
     "bench/anchor-idl/drift_faucet.rs",
     "bench/anchor-idl/replacement/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "bench/function-lab/program/src/lib.rs",
     "bench/intent-mldsa/src/lib.rs",
     "bench/lifecycle/native/src/lib.rs",
@@ -4827,7 +4818,8 @@
     "bench/route-legs/venue/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
     "crates/hopper-core/tests/competitor_bug_classes.rs",
-    "crates/hopper-native/tests/borrow_aware_readers.rs"
+    "crates/hopper-native/tests/borrow_aware_readers.rs",
+    "crates/hopper-native/tests/cpi_borrow_preflight.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -4849,7 +4841,6 @@
     "bench/anchor-idl/caller/src/lib.rs",
     "bench/anchor-idl/drift_faucet.rs",
     "bench/anchor-idl/replacement/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "bench/function-lab/program/src/lib.rs",
     "bench/intent-mldsa/src/lib.rs",
     "bench/lifecycle/native/src/lib.rs",
@@ -4857,7 +4848,8 @@
     "bench/route-legs/venue/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
     "crates/hopper-core/tests/competitor_bug_classes.rs",
-    "crates/hopper-native/tests/borrow_aware_readers.rs"
+    "crates/hopper-native/tests/borrow_aware_readers.rs",
+    "crates/hopper-native/tests/cpi_borrow_preflight.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -4879,7 +4871,6 @@
     "bench/anchor-idl/caller/src/lib.rs",
     "bench/anchor-idl/drift_faucet.rs",
     "bench/anchor-idl/replacement/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "bench/function-lab/program/src/lib.rs",
     "bench/intent-mldsa/src/lib.rs",
     "bench/lifecycle/native/src/lib.rs",
@@ -4887,7 +4878,8 @@
     "bench/route-legs/venue/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
     "crates/hopper-core/tests/competitor_bug_classes.rs",
-    "crates/hopper-native/tests/borrow_aware_readers.rs"
+    "crates/hopper-native/tests/borrow_aware_readers.rs",
+    "crates/hopper-native/tests/cpi_borrow_preflight.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -4910,14 +4902,14 @@
     "bench/anchor-idl/replacement/src/lib.rs",
     "bench/borrowed-args/program/src/lib.rs",
     "bench/borrowed-slices/program/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "bench/function-lab/program/src/lib.rs",
     "bench/held-growth/program/src/lib.rs",
     "bench/lifecycle/native/src/lib.rs",
     "bench/route-legs/venue/src/lib.rs",
     "bench/runtime-gate/program/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
-    "crates/hopper-core/src/frame/mod.rs (test module)"
+    "crates/hopper-core/src/frame/mod.rs (test module)",
+    "crates/hopper-native/src/project.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -4940,14 +4932,14 @@
     "bench/anchor-idl/replacement/src/lib.rs",
     "bench/borrowed-args/program/src/lib.rs",
     "bench/borrowed-slices/program/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "bench/function-lab/program/src/lib.rs",
     "bench/held-growth/program/src/lib.rs",
     "bench/lifecycle/native/src/lib.rs",
     "bench/route-legs/venue/src/lib.rs",
     "bench/runtime-gate/program/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
-    "crates/hopper-core/src/frame/mod.rs (test module)"
+    "crates/hopper-core/src/frame/mod.rs (test module)",
+    "crates/hopper-native/src/project.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -4970,14 +4962,14 @@
     "bench/anchor-idl/replacement/src/lib.rs",
     "bench/borrowed-args/program/src/lib.rs",
     "bench/borrowed-slices/program/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "bench/function-lab/program/src/lib.rs",
     "bench/held-growth/program/src/lib.rs",
     "bench/lifecycle/native/src/lib.rs",
     "bench/route-legs/venue/src/lib.rs",
     "bench/runtime-gate/program/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
-    "crates/hopper-core/src/frame/mod.rs (test module)"
+    "crates/hopper-core/src/frame/mod.rs (test module)",
+    "crates/hopper-native/src/project.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -6114,7 +6106,6 @@
    "tests": [
     "bench/anchor-idl/drift_faucet.rs",
     "bench/framework-comparison/programs/counter/hopper-substrate/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "crates/hopper-native/src/cpi.rs (test module)",
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
@@ -6142,7 +6133,6 @@
    "tests": [
     "bench/anchor-idl/drift_faucet.rs",
     "bench/framework-comparison/programs/counter/hopper-substrate/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "crates/hopper-native/src/cpi.rs (test module)",
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
@@ -6170,7 +6160,6 @@
    "tests": [
     "bench/anchor-idl/drift_faucet.rs",
     "bench/framework-comparison/programs/counter/hopper-substrate/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "crates/hopper-native/src/cpi.rs (test module)",
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
@@ -8289,7 +8278,6 @@
    "justification": "`seeds` is a live `&[&[u8]]` whose SBF layout is the (pointer, length) array the syscall reads (the size is asserted above); `program_id` is 32 readable bytes and `result` 32 writable ones.",
    "justification_class": "specific",
    "tests": [
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "bench/framework-comparison/verifier/tests/canonical_pda_sbf.rs",
     "bench/framework-comparison/verifier/tests/pda_boundaries_sbf.rs",
     "bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs",
@@ -8317,7 +8305,6 @@
    "justification": "a zero return means the syscall wrote the whole address, and every byte pattern is a valid `Address`.",
    "justification_class": "specific",
    "tests": [
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "bench/framework-comparison/verifier/tests/canonical_pda_sbf.rs",
     "bench/framework-comparison/verifier/tests/pda_boundaries_sbf.rs",
     "bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs",
@@ -16754,7 +16741,6 @@
    "tests": [
     "bench/anchor-idl/drift_faucet.rs",
     "bench/framework-comparison/programs/counter/hopper-substrate/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "crates/hopper-native/src/cpi.rs (test module)",
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
@@ -20491,7 +20477,6 @@
    "tests": [
     "bench/anchor-idl/drift_faucet.rs",
     "bench/framework-comparison/programs/counter/hopper-substrate/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
     "crates/hopper-native/src/cpi.rs (test module)",
     "crates/hopper-native/tests/cpi_borrow_preflight.rs",
     "crates/hopper-runtime/src/cpi.rs (test module)",
@@ -21106,14 +21091,14 @@
     "bench/borrowed-args/program/src/lib.rs",
     "bench/borrowed-slices/program/src/lib.rs",
     "bench/checked-cpi/program/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
-    "bench/framework-comparison/reference/hello/src/lib.rs",
     "bench/framework-comparison/verifier/src/main.rs",
     "bench/framework-comparison/verifier/tests/ambient_gate_sbf.rs",
     "bench/framework-comparison/verifier/tests/anchor_idl_sbf.rs",
     "bench/framework-comparison/verifier/tests/anchor_replacement_sbf.rs",
     "bench/framework-comparison/verifier/tests/borrowed_args_sbf.rs",
-    "bench/framework-comparison/verifier/tests/borrowed_slices_sbf.rs"
+    "bench/framework-comparison/verifier/tests/borrowed_slices_sbf.rs",
+    "bench/framework-comparison/verifier/tests/byte_allowance_sbf.rs",
+    "bench/framework-comparison/verifier/tests/canonical_pda_sbf.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -21136,14 +21121,14 @@
     "bench/borrowed-args/program/src/lib.rs",
     "bench/borrowed-slices/program/src/lib.rs",
     "bench/checked-cpi/program/src/lib.rs",
-    "bench/framework-comparison/reference/counter/src/lib.rs",
-    "bench/framework-comparison/reference/hello/src/lib.rs",
     "bench/framework-comparison/verifier/src/main.rs",
     "bench/framework-comparison/verifier/tests/ambient_gate_sbf.rs",
     "bench/framework-comparison/verifier/tests/anchor_idl_sbf.rs",
     "bench/framework-comparison/verifier/tests/anchor_replacement_sbf.rs",
     "bench/framework-comparison/verifier/tests/borrowed_args_sbf.rs",
-    "bench/framework-comparison/verifier/tests/borrowed_slices_sbf.rs"
+    "bench/framework-comparison/verifier/tests/borrowed_slices_sbf.rs",
+    "bench/framework-comparison/verifier/tests/byte_allowance_sbf.rs",
+    "bench/framework-comparison/verifier/tests/canonical_pda_sbf.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
