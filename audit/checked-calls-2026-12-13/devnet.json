@@ -1,0 +1,109 @@
+{
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "rpc": "https://api.devnet.solana.com",
+  "source": "56c882188bf53404ffe599165052dde7bfcf9bc6",
+  "payer": "4sbBUbY71JFeA4kJckBmNnTADiFu4jtu84Gzev52ZEhn",
+  "programs": {
+    "vault": {
+      "id": "4NoiLcC681WszVKUHcHhDVZwAGcVb1NkPrWyhXNqnwsx",
+      "bytes": 6352,
+      "elfSha256": "c4e66ae75f9cc896908b96a9dcd12aa22f067cb6e001282e4efa7d4a4833d8de",
+      "deploySignature": "33rHnNJLhrQ9f61fWgtguK3b7meYquy7tkMrF5UpdnjonkDMwARuVBkMtz4Z7rMBTpxH7B2v8YkJkGpzFbREnXLn",
+      "vault": "7fSpj8faxXBzJrDD9YZtgCmKNNmbdGmJ1VBARroSbqhz",
+      "bump": 255
+    },
+    "treasury": {
+      "id": "BqpyQgTP6kBxXFo6ZLJAYK4w5m97xrFQrfShrQhrF69V",
+      "bytes": 18392,
+      "elfSha256": "8ca1c9a0f13963f6ec04cb26b8fcdcca14b70cdbf7fc0563b84f6daea67624bf",
+      "deploySignature": "56Jf1Vvhe8h6JwHWtHpcvhtiPt5jgQ5DAXn3HFFJX3pUKpXrSG4Lf1PrXBrec8JpG1aKSdt6BMDydu5JmyfDFBL",
+      "treasury": "EWmPWRVuFqjvQniJMJqySs7eFJkP9NScDLfhbogryGec",
+      "bump": 255
+    }
+  },
+  "transactions": [
+    {
+      "name": "vault-initialize",
+      "signature": "3TT3u1DkG8uKbgcbPkjJaxCu87veJt71FKWL5qpc7gKH6Zk1RwiiMVLQdaHN6UfdXPEaUokWfRxEnAasqty8tzuG",
+      "slot": 532855834,
+      "error": null,
+      "computeUnits": 1356,
+      "testVmComputeUnits": 1356
+    },
+    {
+      "name": "vault-deposit",
+      "signature": "2TASMfc9NCYGaZpESmtf7xETjYFvNNmDcgFPRD7REKhCtyhEX4Er1Rr6EFqdWyWKjF9aHQrfRvaxpdx2Auiyh917",
+      "slot": 532855843,
+      "error": null,
+      "computeUnits": 1235,
+      "testVmComputeUnits": 1235
+    },
+    {
+      "name": "vault-deposit-nothing",
+      "signature": "38a9WeJ2qunncTz446ofJ4ofD5Ki9wjjBkxJoN6s9Fxqim5avojhViRgFc5bLgJtTt8WALrxc6eZemRcjMaKgPTp",
+      "slot": 532855854,
+      "error": {
+        "InstructionError": [
+          0,
+          "InvalidArgument"
+        ]
+      },
+      "computeUnits": 84
+    },
+    {
+      "name": "vault-withdraw",
+      "signature": "3RGt3TWnRemTNbCuRD9ep9PuWChPwNuREd6XAjC7vtxRHSvzh2FBMXZjumyWgt6hVaMNrCfehyvQvjj3aKX6MdyU",
+      "slot": 532855866,
+      "error": null,
+      "computeUnits": 87,
+      "testVmComputeUnits": 87
+    },
+    {
+      "name": "vault-close",
+      "signature": "4sG56t4o39DrG8duC6e8Q5m9zvhCiTpdMKPfPD3Ktj4GogTFb6Hh5UWAhFvyuQxTx8inBwiFpDGQ7jvk9Y84btYr",
+      "slot": 532855919,
+      "error": null,
+      "computeUnits": 120,
+      "testVmComputeUnits": 120
+    },
+    {
+      "name": "treasury-init",
+      "signature": "TREqxHP3q4cHTdKXwSqA57dfA4AAE4rqGTfrCS4e1tV6BuMeqffAc15zNNpVFJWh1ZRU9B2CbLsPL2yufCSEzmR",
+      "slot": 532855930,
+      "error": null,
+      "computeUnits": 1390,
+      "testVmComputeUnits": 1390
+    },
+    {
+      "name": "treasury-deposit",
+      "signature": "gGskQny2WNFZJM6e5jYiMGsuze2GCJb7dvCyLbiG5jp8eZVzokJ5M7zHm49r96Pmvy7yFUP5p9Su3h9sxJJfZAR",
+      "slot": 532855940,
+      "error": null,
+      "computeUnits": 1217,
+      "testVmComputeUnits": 1217
+    }
+  ],
+  "checks": [
+    "before the run: both deployed programs equal the ELFs the run measured",
+    "vault initialize: 1356 CU, the test VM's figure",
+    "vault-initialize: one call into the System program, instruction 13, 2 accounts",
+    "vault-initialize: 65 bytes, owned by the program, 496975 lamports, created by a call signed with the vault's seeds",
+    "vault deposit: 1235 CU, the test VM's figure",
+    "vault-deposit: one call into the System program, instruction 2, 2 accounts",
+    "vault-deposit: 500000 lamports moved by a call that signs for nothing, balance 500000, one deposit",
+    "vault-deposit-nothing: refused with InvalidArgument, no call made, vault unchanged",
+    "vault withdraw: 87 CU, the test VM's figure",
+    "vault-withdraw: 500000 lamports back, balance 0",
+    "vault close: 120 CU, the test VM's figure",
+    "vault-close: the vault is gone",
+    "treasury init_treasury: 1390 CU, the test VM's figure",
+    "treasury-init: one call into the System program, instruction 13, 2 accounts",
+    "treasury-init: 100 bytes, owned by the program, 587100 lamports",
+    "treasury deposit: 1217 CU, the test VM's figure",
+    "treasury-deposit: one call into the System program, instruction 2, 2 accounts",
+    "treasury-deposit: 1000000 lamports moved by a call that signs for nothing, total 1000000",
+    "after the run: both deployed programs equal the ELFs the run measured"
+  ],
+  "computeUnitMismatches": [],
+  "finalSlot": 532855940
+}

@@ -1,6 +1,6 @@
 # Wide calls that check before they write
 
-December 13, 2026. [One program, ten builds](single-program.json) · [Every program, seven builds](trials.json) · [Suites before and after](suites.json) · [Checks](CHECKS.md)
+December 13, 2026. [One program, ten builds](single-program.json) · [Every program, seven builds](trials.json) · [Suites before and after](suites.json) · [Devnet](#on-devnet) · [Checks](CHECKS.md)
 
 The [call record change](../call-records-2026-12-13/README.md) of earlier the same day left one program larger than it found it. `hopper_nft_mint` grew by 1,584 bytes, and nothing measured its compute units. This round gives it a compiled suite, finds the cause and removes it. Every check a program made before, it makes now, in the same order.
 
@@ -107,10 +107,28 @@ The first build's compute units are from six of the nine suites. The others ran 
 
 The token transfer was also split by length, as the Metaplex builders were. It grew three programs and cost 19 to 22 CU, and was taken out. Writing its metas once in each branch grew two programs and cost 47.
 
+## On devnet
+
+The comparison vault and treasury of this tree were deployed to public devnet and every instruction of theirs that calls the System program was run, with [`scripts/test-vault-treasury-devnet.py`](../../scripts/test-vault-treasury-devnet.py). The two programs are the ones the [recorded run](../call-records-2026-12-13/flows.json) measured, byte for byte, read back from the cluster before and after. This is the first time the five-field record and the unset seed pointer ran on a cluster and not in a test VM.
+
+| Transaction | Result | Devnet CU | Test VM CU |
+| --- | --- | ---: | ---: |
+| [Vault, initialize](https://explorer.solana.com/tx/3TT3u1DkG8uKbgcbPkjJaxCu87veJt71FKWL5qpc7gKH6Zk1RwiiMVLQdaHN6UfdXPEaUokWfRxEnAasqty8tzuG?cluster=devnet) | finalized | 1,356 | 1,356 |
+| [Vault, deposit](https://explorer.solana.com/tx/2TASMfc9NCYGaZpESmtf7xETjYFvNNmDcgFPRD7REKhCtyhEX4Er1Rr6EFqdWyWKjF9aHQrfRvaxpdx2Auiyh917?cluster=devnet) | finalized | 1,235 | 1,235 |
+| [Vault, deposit of nothing](https://explorer.solana.com/tx/38a9WeJ2qunncTz446ofJ4ofD5Ki9wjjBkxJoN6s9Fxqim5avojhViRgFc5bLgJtTt8WALrxc6eZemRcjMaKgPTp?cluster=devnet) | refused, `InvalidArgument` | 84 | not a comparison row |
+| [Vault, withdraw](https://explorer.solana.com/tx/3RGt3TWnRemTNbCuRD9ep9PuWChPwNuREd6XAjC7vtxRHSvzh2FBMXZjumyWgt6hVaMNrCfehyvQvjj3aKX6MdyU?cluster=devnet) | finalized | 87 | 87 |
+| [Vault, close](https://explorer.solana.com/tx/4sG56t4o39DrG8duC6e8Q5m9zvhCiTpdMKPfPD3Ktj4GogTFb6Hh5UWAhFvyuQxTx8inBwiFpDGQ7jvk9Y84btYr?cluster=devnet) | finalized | 120 | 120 |
+| [Treasury, init_treasury](https://explorer.solana.com/tx/TREqxHP3q4cHTdKXwSqA57dfA4AAE4rqGTfrCS4e1tV6BuMeqffAc15zNNpVFJWh1ZRU9B2CbLsPL2yufCSEzmR?cluster=devnet) | finalized | 1,390 | 1,390 |
+| [Treasury, deposit](https://explorer.solana.com/tx/gGskQny2WNFZJM6e5jYiMGsuze2GCJb7dvCyLbiG5jp8eZVzokJ5M7zHm49r96Pmvy7yFUP5p9Su3h9sxJJfZAR?cluster=devnet) | finalized | 1,217 | 1,217 |
+
+Every figure the test VM gave is the cluster's figure. Each creation made one call into the System program, signed with the account's seeds, and the account came back with the space, owner and lamports the call asked for: 65 bytes and 496,975 lamports for the vault, 100 bytes and 587,100 for the treasury, the cluster's own minimum for each. Each deposit made one transfer that signs for nothing, and the lamports and the recorded total moved by the amount. The refused deposit made no call and left the vault as it was. [The receipt](devnet.json) has the program addresses, the 19 checks and the slots.
+
+Vault `4NoiLcC681WszVKUHcHhDVZwAGcVb1NkPrWyhXNqnwsx`, treasury `BqpyQgTP6kBxXFo6ZLJAYK4w5m97xrFQrfShrQhrF69V`, source `56c8821`.
+
 ## What is left
 
 The line at six leaves compute units on the table for narrower calls. With every width checking first, a generated typed call fell from 1,578 CU to 1,535, a transfer in the gate suite from 668 to 586, and a selected page write by 6. The same builds made the token transfer dearer on ten paths, by 5 CU in one form and 47 in another, and one lifecycle path by 4. A narrow call is not moved until a form is found that lowers those without raising any other. The builds and their figures are in [trials.json](trials.json).
 
 ## What this does not show
 
-The compute units are against a stand-in, not Metaplex. They measure the caller. Three of the 14 programs that changed have no compiled suite: `hopper_token_2022_ata`, `hopper_stablecoin_memo_pay` and `hopper_account_changes`. Their sizes are measured and their compute units are not. Four more have a suite of their own beside the program, and each [ran on both sets of programs](CHECKS.md#compiled-programs): cicada with its canonical route fixture, the Token-2022 vault, the token lab and the confidential transfer lab. Every figure the last two print fell or stayed.
+The Metaplex compute units are against a stand-in, not Metaplex. They measure the caller. The devnet run covers System calls of two accounts. No call of six accounts or more was sent to a cluster. Three of the 14 programs that changed have no compiled suite: `hopper_token_2022_ata`, `hopper_stablecoin_memo_pay` and `hopper_account_changes`. Their sizes are measured and their compute units are not. Four more have a suite of their own beside the program, and each [ran on both sets of programs](CHECKS.md#compiled-programs): cicada with its canonical route fixture, the Token-2022 vault, the token lab and the confidential transfer lab. Every figure the last two print fell or stayed.

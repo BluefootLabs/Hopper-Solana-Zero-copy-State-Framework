@@ -60,10 +60,16 @@ The suites of the comparison programs and of the fixtures ran on the final progr
 
 Each of the last four fixtures is the same program as before, and every line its suite prints is the same.
 
+## Devnet
+
+Public devnet, genesis `EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG`, Solana CLI 4.3.0, on source `56c8821`. Two programs deployed, 7 transactions sent and finalized, 19 checks, 0 failed. Six compute unit figures compared with the test VM, 0 differ. [The table](README.md#on-devnet) · [the receipt](devnet.json)
+
+An earlier run the same evening deployed two other copies of the programs and stopped after its first transaction, a vault creation that finalized at 1,356 CU. The stop was the runner's mistake: it expected System instruction 0 with the payer first, and the programs create with instruction 13, the new account first. The runner was corrected and the run above started again from fresh deployments.
+
 ## Unit tests
 
 `a_wide_call_refuses_what_a_short_one_refuses_in_the_same_order` in the runtime plants 21 faults in a call of five accounts and in one of six and compares the answers. It names the checks-first body, which is how the unsafe map counts that body's three unsafe blocks as reached by a test.
 
 ## Not run
 
-The Kani proofs and Miri were not rerun. `anchor_idl_sbf` was not run: its three programs did not change, and it needs a fourth program this round did not build. The comparison driver was not rerun, because the four Hopper programs it measures are byte for byte the ones it measured.
+The Kani proofs and Miri were not rerun. Nothing was sent to mainnet. `anchor_idl_sbf` was not run: its three programs did not change, and it needs a fourth program this round did not build. The comparison driver was not rerun, because the four Hopper programs it measures are byte for byte the ones it measured.
