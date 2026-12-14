@@ -28,7 +28,7 @@ log listener matched each confirmed transaction. The complete mint went from
 
 Start with the [working migration and reproduction commands](../bench/anchor-idl/README.md).
 The [treasury audit](../audit/treasury-cu-2026-12-09/README.md) includes the
-ELF sizes, signers and peer verifier inputs. Hopper 0.6.0 remains unreleased.
+ELF sizes, signers and peer verifier inputs.
 
 ## Remaining instruction gaps
 

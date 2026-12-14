@@ -1,8 +1,8 @@
 # Borrowed instruction arguments
 
-The current source tree connects borrowed wire layouts to generated program
-handlers, recursive value validation, and explicit payload boundaries. These additions are **unreleased**;
-use matching workspace crates until the next coordinated publication.
+Hopper 0.6 connects borrowed wire layouts to generated program
+handlers, recursive value validation, and explicit payload boundaries. Keep the
+framework, runtime, schema and proc macro crates on the same release.
 
 `#[hopper::args]` overlays fixed-size instruction bytes with an alignment-1 Rust
 struct. Checked parsers validate the fields while keeping the result borrowed

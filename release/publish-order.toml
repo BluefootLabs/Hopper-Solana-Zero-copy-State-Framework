@@ -19,10 +19,10 @@ packages = [
   "hopper-metaplex",
   "hopper-multisig",
   "hopper-staking",
-  "hopper-svm",
   "hopper-vesting",
   "hopper-finance",
   "hopper-schema",
+  "hopper-svm",
   "hopper-derive",
   "hopper-macros",
   "hopper-solana",
@@ -37,7 +37,7 @@ packages = [
 ]
 
 [version_overrides]
-grillo-manifest = "0.1.1"
-grillo-verifier = "0.1.1"
+grillo-manifest = "0.2.0"
+grillo-verifier = "0.2.0"
 hopper-builtins = "0.4.0"
-hopper-topology = "0.1.1"
+hopper-topology = "0.2.0"

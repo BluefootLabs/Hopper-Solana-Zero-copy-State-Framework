@@ -181,6 +181,8 @@ exclude = [
     "research/**",
     "tests/dx_parity_docs.rs",
     "tests/token_2022_docs.rs",
+    # Reads three Whirlpool account images kept under audit/.
+    "tests/declare_program_whirlpool.rs",
     # Compiled by replay-record-scheduler.py against a separate Agave checkout.
     "scripts/record-scheduler-replay.rs",
     # pina's pinocchio reference fixtures: standalone crates the framework
@@ -193,6 +195,10 @@ exclude = [
     # A program written with Anchor, which the anchor-idl caller reaches
     # through its IDL: a standalone crate with its own lockfile.
     "bench/anchor-idl/reference",
+    # The Drift faucet port: sources replay_upgrade.py copies into a project
+    # of their own, next to an account image it reads from the cluster.
+    "bench/anchor-idl/drift_config.rs",
+    "bench/anchor-idl/drift_faucet.rs",
 ]
 
 [lib]

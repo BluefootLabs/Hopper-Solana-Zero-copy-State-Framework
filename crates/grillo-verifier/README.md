@@ -85,11 +85,11 @@ their producer, verify a transaction signature, or bind them to a ledger
 message or program deployment. Complete supplied snapshots and declared
 lamport scope are required for a complete v0.1 observation scope; this is not
 proof of every effect of a ledger transaction. Install the `grillo` binary
-from the 0.1.1 package with its `cli` feature. Registry availability and
+from the 0.2.0 package with its `cli` feature. Registry availability and
 verification records are on the [release status page](https://hopperzero.dev/docs/release-status):
 
 ```sh
-cargo install grillo-verifier --version 0.1.1 --features cli --locked
+cargo install grillo-verifier --version 0.2.0 --features cli --locked
 
 grillo commit hopper.manifest.json             # per-instruction contract commitments
 grillo verify hopper.manifest.json bundle.json # changed ⊆ acquired ⊆ authorized

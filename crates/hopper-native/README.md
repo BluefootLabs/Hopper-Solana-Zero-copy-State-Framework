@@ -24,7 +24,7 @@ transaction encoding, or the absence of all copies. Raw views do not establish
 application authority. Use `hopper-lang` for generated typed account admission,
 or implement the required checks in your native handler.
 
-## Value validation (unreleased)
+## Value validation (0.6)
 
 `Pod::validate_value` provides an allocation-free hook for protocol representation
 checks. Arrays delegate to their elements; the default accepts every value,
@@ -170,7 +170,7 @@ not authorize a transfer or validate a signature payload.
 
 [Instruction inspection guide](https://hopperzero.dev/docs/instruction-introspection).
 
-## Epoch arithmetic (unreleased)
+## Epoch arithmetic (0.6)
 
 Epoch helpers saturate results outside the slot range and avoid dividing by
 zero for an invalid zero-length schedule, matching the SDK's defensive normal-epoch

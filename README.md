@@ -15,7 +15,7 @@ run than the same program written by hand with Pinocchio.
 
 This is a whole program, and it is the one in the benchmark below
 ([source](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/programs/counter/hopper-seeded-any/src/lib.rs)).
-It uses the 0.6 source on `main`; crates.io has 0.5.0.
+It builds against Hopper 0.6.0.
 
 ```rust
 #![cfg_attr(target_os = "solana", no_std)]
@@ -92,9 +92,9 @@ the bump the caller sends, as the Pinocchio and Pina counters it is measured
 against do. Leave it out and `init` also checks the bump is the canonical
 one, so each authority has one counter.
 
-The December 13 development build fits the ten-instruction multisig treasury in **18,392 bytes**, the smallest measured build of that program and 1,616 bytes below Pinocchio with its r2 entrypoint. Initialization takes **1,390 CU**, 15 below that build. Hopper leads eight of ten treasury instructions against every measured release and development branch, ties guardian pause at 64 CU with Quasar master and ties deposit at 1,217 CU with Quasar's release branch. The four-instruction SOL vault builds to **6,352 bytes** and uses the fewest CU on all four instructions. [Every row and peer](audit/call-records-2026-12-13/scorecard.md) · [What changed on December 13](audit/call-records-2026-12-13/README.md) · [and earlier that day](audit/scoped-holds-2026-12-13/README.md) · [Programs, compiler settings and verification](audit/treasury-cu-2026-12-09/README.md)
+The December 13 development build fits the ten-instruction multisig treasury in **18,392 bytes**, the smallest measured build of that program and 1,616 bytes below Pinocchio with its r2 entrypoint. Initialization takes **1,390 CU**, 15 below that build. Hopper leads eight of ten treasury instructions against every measured release and development branch, ties guardian pause at 64 CU with Quasar master and ties deposit at 1,217 CU with Quasar's release branch. The four-instruction SOL vault builds to **6,352 bytes** and uses the fewest CU on all four instructions. [Every row and peer](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/call-records-2026-12-13/scorecard.md) · [What changed on December 13](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/call-records-2026-12-13/README.md) · [and earlier that day](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/scoped-holds-2026-12-13/README.md) · [Programs, compiler settings and verification](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/treasury-cu-2026-12-09/README.md)
 
-The default counter updates in **328 CU**, 2 CU below Quasar master, with a 25-byte account (1,064,880 rent-exempt lamports). Storing the bump and authority brings updates to **167 CU** with 57 bytes (1,287,600 lamports). The default counter ELF is 3,360 bytes. Pina 0.26.0 builds to 4,256 bytes by default and 3,896 with SIMD-0312, and Pinocchio with its r2 entrypoint to 3,200. [All instruction and rent measurements](audit/framework-baseline-2026-12-11/README.md) · [Counter layouts and earlier devnet transactions](audit/pda-search-2026-12-09/README.md)
+The default counter updates in **328 CU**, 2 CU below Quasar master, with a 25-byte account (1,064,880 rent-exempt lamports). Storing the bump and authority brings updates to **167 CU** with 57 bytes (1,287,600 lamports). The default counter ELF is 3,360 bytes. Pina 0.26.0 builds to 4,256 bytes by default and 3,896 with SIMD-0312, and Pinocchio with its r2 entrypoint to 3,200. [All instruction and rent measurements](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/framework-baseline-2026-12-11/README.md) · [Counter layouts and earlier devnet transactions](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/pda-search-2026-12-09/README.md)
 
 | PDA counter, sBPF v3 | Program size | Create | Update |
 |---|---:|---:|---:|
@@ -111,7 +111,7 @@ The default counter updates in **328 CU**, 2 CU below Quasar master, with a 25-b
 
 The table above is the December 8 build (`c1605e1c`), which combines the
 specialized canonical bump check from December 7 with prevalidated `StateMut`
-holds and leaf context dispatch. [December 7 canonical counter and Go devnet evidence](audit/canonical-counter-go-2026-12-07/README.md)
+holds and leaf context dispatch. [December 7 canonical counter and Go devnet evidence](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/canonical-counter-go-2026-12-07/README.md)
 
 The Hopper framework rows are one counter. Every Hopper row takes its
 accounts from the table the loader writes, which is the default build. The
@@ -148,10 +148,8 @@ and the program is 2,928 bytes. That row takes eight more bytes of
 instruction data than the others, so read its create next to the row below
 it.
 
-**Hopper 0.5.0 is published.** Upgrade the framework, runtime, and native
-crates together; [the migration guide](docs/MIGRATION_0_5.md) lists the API
-changes and [0.5 validation](docs/RELEASE_0_5_VALIDATION.md) the tests and
-registry checks behind it. The workspace targets **0.6.0**, which adds
+**Hopper 0.6.0 is the current release.** Upgrade the framework, runtime, and
+native crates together. It adds
 [checked borrowed arguments](docs/BORROWED_ARGUMENTS.md) (declare a wire
 layout once, accept `&MyArgs` in a handler or parse it at a raw entrypoint,
 nested option and enum values checked without a copy),
@@ -165,19 +163,19 @@ created by `init`, seeds stored on the account, layouts written as plain
 structs, calls into other programs that return typed values, and error
 names in the manifest and the Anchor IDL projection.
 [Moving to 0.6](docs/MIGRATION_0_6.md) covers the program and client
-changes; these APIs are on `main` and not yet on crates.io.
+changes, and [moving to 0.5](docs/MIGRATION_0_5.md) the release before it.
 
 ## Start with ordinary Rust
 
-The next release adds recursively checked borrowed arguments and execution
-receipts that invalidate stale self-audit results when source inputs change.
+0.6 adds recursively checked borrowed arguments and execution receipts that
+invalidate stale self-audit results when source inputs change.
 See [release readiness](docs/RELEASE_READINESS.md) for verified gates and open
 requirements, and [framework boundaries](docs/FRAMEWORK_BOUNDARIES.md) for
 source-pinned comparisons with Pinocchio, Pina, Quasar, and Anchor v2.
 
 ```toml
 [dependencies]
-hopper = { package = "hopper-lang", version = "0.5.0", features = ["proc-macros"] }
+hopper = { package = "hopper-lang", version = "0.6.0", features = ["proc-macros"] }
 ```
 
 That is what crates.io has. The code on this page is 0.6, which is on `main`
@@ -407,7 +405,7 @@ its fixed account layouts. Read fields through `accounts::<Name>` and write
 them by name with `writes::<Name>`. The Drift faucet uses this for its config.
 Fixed events in `events::<Name>` emit the original discriminator and fields
 in one log segment, so an existing Anchor subscriber can keep listening.
-[Faucet example](bench/anchor-idl/README.md#write-an-imported-account-by-name) · [Live subscriber replay](audit/whirlpool-wire-2026-12-11/README.md)
+[Faucet example](bench/anchor-idl/README.md#write-an-imported-account-by-name) · [Live subscriber replay](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/whirlpool-wire-2026-12-11/README.md)
 
 The file can also be an Anchor IDL. Then the same call reaches a program
 written with Anchor, with the IDL's `address` as the `id`:
@@ -420,7 +418,7 @@ The
 runs against a compiled program written with Anchor, through the IDL
 Anchor builds for it.
 
-For an in-place port in the unreleased 0.6.0 checkout, `#[program(discriminators = "idl/original.json")]`
+For an in-place port in 0.6, `#[program(discriminators = "idl/original.json")]`
 lets each `#[instruction]` handler inherit its existing Anchor selector. Add
 `require_all_instructions` to report any missing handlers at compile time.
 An instruction can also translate argument-decoding and account-binding errors
@@ -439,7 +437,7 @@ Drift's published token-faucet SDK also ran across an in-place upgrade.
 Its original program minted 513 units on a local validator. With the same
 config, mint and recipient accounts, the same client minted seven more under
 Hopper and transferred authority back. A second run exercised all three
-Hopper handlers on public devnet. [Source, costs and transactions](audit/port-verification-2026-12-11/README.md)
+Hopper handlers on public devnet. [Source, costs and transactions](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/port-verification-2026-12-11/README.md)
 
 The IDL's accounts come with it.
 `ExternalAccount<'info, bridge::accounts::Ledger>` in a context checks the
@@ -488,7 +486,7 @@ signer with the stored authority. No hash runs.
 
 In the December 9 development build, updating the counter used 170 CU with
 stored seeds and 335 CU with a hash. Storing the authority increases the
-account from 25 to 57 bytes. [Counter measurements](audit/treasury-cu-2026-12-09/README.md)
+account from 25 to 57 bytes. [Counter measurements](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/treasury-cu-2026-12-09/README.md)
 
 The authority and the bump are not fields of `Counter`. They sit after its
 fields in the account, and `ctx.accounts.counter.seeds()?` reads them. A
@@ -519,7 +517,7 @@ about 120 compute units. The guide covers when that is safe.
 
 ## Declare more than accounts
 
-The three declarations below are in the 0.6 source on `main` and are not yet on crates.io.
+The three declarations below are new in 0.6.
 
 **Records, wherever they are stored.** A Solana transaction locks every account it writes, so where a program keeps a record decides which users can transact at the same time. Programs usually settle that once, by hand, in their PDA seeds. In Hopper you declare the records and name the ones a handler needs:
 
@@ -609,7 +607,7 @@ Host tools generate clients, inspect accounts, and collect evidence.
 [The execution model](docs/THE_HOPPER_MODEL.md) separates generated admission
 checks, handler logic, optional policies, and Solana's runtime enforcement.
 Hopper uses Rust and Cargo; its macros do not introduce a separate language or VM.
-Scalar handler arguments are decoded values; the unreleased `&MyArgs` integration
+Scalar handler arguments are decoded values; the `&MyArgs` integration of 0.6
 borrows a checked wire layout directly. Borrowed account state, borrowed
 argument APIs, and dynamic-field codecs each have their own copying behavior.
 
@@ -629,9 +627,9 @@ Compact accounts use an explicit discriminator and size contract. Bounded
 strings and vectors keep variable data controlled; segment borrows let handlers
 work with selected fields without copying an entire account.
 
-In the unreleased [tail lab](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-tail-lab/README.md), a note stores a label, reviewers, and a body in one account. A generated setter appends a unique reviewer using a borrowed address list. Another updates the label and body together while preserving the reviewers.
+In the [tail lab](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-tail-lab/README.md), a note stores a label, reviewers, and a body in one account. A generated setter appends a unique reviewer using a borrowed address list. Another updates the label and body together while preserving the reviewers.
 
-The unreleased source also provides [composable borrowed argument validation](docs/BORROWED_ARGUMENTS.md):
+Hopper 0.6 also provides [composable borrowed argument validation](docs/BORROWED_ARGUMENTS.md):
 checked parsers follow aliases, arrays, nested layouts, and present optional
 values. Choose exact-length payloads or an explicit borrowed tail, while keeping
 instruction arguments in their original buffer.
@@ -691,11 +689,10 @@ transactions verified direct and nested CPI return data.
 See [program measurements](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/BENCHMARKS.md) and
 [release status](https://hopperzero.dev/docs/release-status) for scope and artifacts.
 
-Hopper 0.5 includes the native and runtime borrow fixes, token builders and
-extension initialization, bounded token batches, and on-chain inspection APIs.
-Upgrade all crates exposing native or runtime types together. The macro crates
-also use the 0.5 line because their expansions target those APIs. `grillo-*` and
-`hopper-topology` use 0.1.1; unchanged `hopper-builtins` remains 0.4.0.
+Every framework crate is 0.6.0 in this release. Upgrade all crates exposing
+native or runtime types together. The macro crates are on the same line because
+their expansions target those APIs. `grillo-manifest`, `grillo-verifier` and
+`hopper-topology` are 0.2.0. `hopper-builtins` did not change and stays 0.4.0.
 
 Native instruction inspection passed 11 finalized devnet transactions, and
 [token receipt policies](docs/TOKEN_RECEIPTS.md) passed a separate 34-transaction

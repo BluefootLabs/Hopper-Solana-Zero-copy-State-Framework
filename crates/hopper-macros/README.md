@@ -5,7 +5,7 @@
 
 Declarative macros for the Hopper zero-copy state framework. All macro_rules!, no proc macros. You can build a full Hopper program without ever touching a derive or attribute macro.
 
-## Value validation (unreleased)
+## Value validation (0.6)
 
 `hopper_layout!` and `hopper_interface!` implement `Pod::validate_value` by
 checking each declared field. Nested arrays, enums, options, and layouts compose

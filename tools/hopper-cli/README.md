@@ -1,14 +1,14 @@
 # hopper-cli
 
-In the 0.6 workspace, a program with an account-key address argument exports its alternate instruction tag in the manifest. `hopper explain instruction <manifest> <tag>` identifies the handler and argument. Its generated TypeScript client can fit a multi-instruction draft to the selected Solana message limit before signing. [Fit a draft and inspect its instructions](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/CLIENT_GENERATION.md#pack-address-arguments)
+In 0.6, a program with an account-key address argument exports its alternate instruction tag in the manifest. `hopper explain instruction <manifest> <tag>` identifies the handler and argument. Its generated TypeScript client can fit a multi-instruction draft to the selected Solana message limit before signing. [Fit a draft and inspect its instructions](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/CLIENT_GENERATION.md#pack-address-arguments)
 
 Create, build, test, and inspect Hopper programs from the command line.
 
-In the 0.6 workspace, `hopper pack target/deploy/my_program.so my_program.deploy.so` writes a smaller sBPF v3 file for deployment. Give it a new output path and keep the compiler output for symbols and profiling. Run release verification on the exact file you intend to deploy. [Measurements and devnet receipts](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/sbpf-pack-2026-12-11)
+In 0.6, `hopper pack target/deploy/my_program.so my_program.deploy.so` writes a smaller sBPF v3 file for deployment. Give it a new output path and keep the compiler output for symbols and profiling. Run release verification on the exact file you intend to deploy. [Measurements and devnet receipts](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/sbpf-pack-2026-12-11)
 
 Use `hopper pack --compact-headers --fold-returns target/deploy/my_program.so my_program.deploy.so` to remove trailing empty ELF program headers and replace unconditional branches that lead to a return. Each option also works independently. Both preserve virtual instruction addresses. [Deployment size and compute measurements](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/framework-cycle-2026-12-12/deployment-scorecard.md)
 
-The 0.6 workspace's `hopper init --template quasar-port` generates a multisig with a bounded member list. To rename it or add a member, pass the writable multisig, a signing authority and enough additional signing members to meet its threshold. The generated README gives a 2-of-3 example.
+In 0.6, `hopper init --template quasar-port` generates a multisig with a bounded member list. To rename it or add a member, pass the writable multisig, a signing authority and enough additional signing members to meet its threshold. The generated README gives a 2-of-3 example.
 
 Export a consumer's dependency declaration with `hopper compile --emit manifest` and generate its TypeScript SDK with `hopper compile --emit ts`. A wallet can then resolve an entire chain of signed parent indices in its final draft. [Build the release registry and generate its clients](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/release-registry-2026-11-29/README.md#reproduce)
 
@@ -19,15 +19,15 @@ Generate clients for application integration, inspect account data, and review
 declared permissions before upgrades. Inspection over supplied files works
 offline; deployment and live account or transaction queries use RPC.
 
-The source workspace carries indexed state contracts and field rules through schema normalization and manifest publication. For a program with an indexed array, `hopper compile --emit ts <manifest>` generates `resolveIndexedRecord`. An indexed restock transition also generates `createRestockTransition`, which takes the merchant, catalog ID and quantity and derives the page. When Cargo features select a layout, pass the same features to the program build and to `hopper compile --emit manifest --package <name> --features <features>`. [Build a restock instruction](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-indexed-inventory/README.md)
+Hopper 0.6 carries indexed state contracts and field rules through schema normalization and manifest publication. For a program with an indexed array, `hopper compile --emit ts <manifest>` generates `resolveIndexedRecord`. An indexed restock transition also generates `createRestockTransition`, which takes the merchant, catalog ID and quantity and derives the page. When Cargo features select a layout, pass the same features to the program build and to `hopper compile --emit manifest --package <name> --features <features>`. [Build a restock instruction](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-indexed-inventory/README.md)
 
 When the ID is selected during execution, the generated `planIndexedWrites` builds writable account metas for the union of the possible pages and checks a page budget. Pass the same logical alternatives to the instruction so the program can enforce them. [Build a transaction for a provider-selected record](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-runtime-choice/README.md)
 
 For a handler with `#[records_mut]`, the generated `createSettleWithRecords` builder resolves the instruction's namespace accounts and includes each required writable page once. The exported bindings identify each ID argument and the layout field. [Build a ledger settlement](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-ledger/README.md)
 
-In the 0.6 workspace, `hopper compile --emit ts` also derives supported local and external PDAs from account roles and instruction arguments. When a handler uses indexed records, one builder supplies both the PDAs and the pages. [Build a classic SPL balance checkpoint](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-balance-checkpoint/README.md)
+In 0.6, `hopper compile --emit ts` also derives supported local and external PDAs from account roles and instruction arguments. When a handler uses indexed records, one builder supplies both the PDAs and the pages. [Build a classic SPL balance checkpoint](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-balance-checkpoint/README.md)
 
-For handlers using `#[records]`, the generated TypeScript builder derives each page under its declared producer and requests a write only when a selected record needs one. The inspector reports the expected program owner, the record’s declared mode and the supplied account privilege. [Quote client and validation examples](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-quote/README.md)
+For handlers using `#[records]`, the generated TypeScript builder derives each page under its declared producer and requests a write only when a selected record needs one. The inspector reports the expected program owner, the record's declared mode and the supplied account privilege. [Quote client and validation examples](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-quote/README.md)
 
 For ordered batches, `planIndexedRuns` takes a list of logical IDs and a row limit. It returns the account, number and slots for each run in input order. `indexedRecordId` recovers the signed logical ID from the number and slot. [Build an ordered quote](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/CLIENT_GENERATION.md#process-ordered-records-on-a-page)
 
@@ -38,7 +38,7 @@ When a consumer uses a verified value from an earlier instruction, the generated
 For a declared chain, include its Rust constant in the manifest's `facts` list. The TypeScript SDK exports `accountFacts` and `bindAccountFact` so wallets can bind their expected instructions using the program's roles and signed index offsets. [Generate and use a policy contract](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-derived-facts/README.md)
 
 
-In the unreleased workspace, `hopper compile --emit ts <manifest> --out-dir generated/shop` writes importable TypeScript modules into a new directory. A source-generated manifest includes `describeInstructionCalls(ix, programId)` in the client. Use it to inspect the keys passed into recognized cross-program calls and the conditions under which they appear. [Funded escrow walkthrough](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-escrow/README.md#inspect-a-settlement-before-signing)
+In 0.6, `hopper compile --emit ts <manifest> --out-dir generated/shop` writes importable TypeScript modules into a new directory. A source-generated manifest includes `describeInstructionCalls(ix, programId)` in the client. Use it to inspect the keys passed into recognized cross-program calls and the conditions under which they appear. [Funded escrow walkthrough](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-escrow/README.md#inspect-a-settlement-before-signing)
 
 The source-workspace SDK also exposes `describeInstructionCalls(ix, programId).outcomes`. A declared field outcome names the role, field, relation and argument. For a fixed-position operand the SDK returns a copy of its encoded bytes. [Read a deposit's contract](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-smoke/README.md#caller-specified-field-outcomes)
 
@@ -76,14 +76,14 @@ stops and names the recipe if it cannot translate one. Check bump policy
 and seed encoding against the original source. An IDL alone omits the
 program's bump expression.
 
-Use `--local-hopper` for the unreleased version.
+Use `--local-hopper <directory>` to build against a framework checkout.
 
 ## Install
 
-Install the 0.5.0 release:
+Install the 0.6.0 release:
 
 ```bash
-cargo install hopper-cli --version 0.5.0 --locked
+cargo install hopper-cli --version 0.6.0 --locked
 ```
 
 Registry availability is tracked on the [release status page](https://hopperzero.dev/docs/release-status).
@@ -98,7 +98,7 @@ In the framework checkout, `hopper build -p hopper-tail-lab --arch v3` builds th
 
 ## Commands
 
-The unreleased audit schema 2 binds required quality gates to execution
+Audit schema 2, new in 0.6, binds required quality gates to execution
 receipts. `audit-check` verifies the recorded command, date, exit code, output
 log, and current source inventory (including Markdown used by documentation
 tests), so editing, adding, or removing these inputs invalidates the
@@ -106,7 +106,7 @@ old result. Record a run with `scripts/record-quality-gate.py` from the
 repository. Receipts are local evidence, not independent review or signed CI
 attestations. See the [self-audit guide](https://hopperzero.dev/docs/self-audit).
 
-In the next release, `audit-check` refuses empty required-evidence or
+Since 0.6, `audit-check` refuses empty required-evidence or
 required-gate sets, ambiguous identifiers, empty commands, and malformed dates.
 Its current-gate count includes only fresh successful attestations. Run
 `hopper audit-check --strict --json` to use the readiness report as a CI gate;
@@ -323,7 +323,7 @@ Docs: <https://docs.rs/crate/hopper-cli>
 
 The generated SDK exports `scheduleTransactions` for ordered groups of compiled Solana transactions. It accounts for fee payers and resolved lookup addresses. The companion `index-fit` command accepts `objective: "dependencyDepth"` to fit indexed state against the same conflict-order model. [Schedule compiled messages](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/CLIENT_GENERATION.md#schedule-compiled-transactions)
 
-In the source workspace, `hopper compile --emit ts <manifest> --out-dir <directory>` emits ordinary instruction builders that supply the pages for named record handlers when remaining accounts are omitted. An explicit remaining-account array still selects the raw account list. Generated clients consume the compiled placement in the manifest, including packed slot tables. Use `captureRecordWorkload` on compiled messages to recover logical reads, writes and fixed account privileges for `hopper-topology index-fit`. [Client example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/CLIENT_GENERATION.md#capture-record-access-from-signed-messages)
+In 0.6, `hopper compile --emit ts <manifest> --out-dir <directory>` emits ordinary instruction builders that supply the pages for named record handlers when remaining accounts are omitted. An explicit remaining-account array still selects the raw account list. Generated clients consume the compiled placement in the manifest, including packed slot tables. Use `captureRecordWorkload` on compiled messages to recover logical reads, writes and fixed account privileges for `hopper-topology index-fit`. [Client example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/CLIENT_GENERATION.md#capture-record-access-from-signed-messages)
 
 ## Support
 

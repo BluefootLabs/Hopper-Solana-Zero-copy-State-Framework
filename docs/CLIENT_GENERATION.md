@@ -2,9 +2,9 @@
 
 In the 0.6 development workspace, the same manifest can generate a wallet instruction builder and an on-chain Rust verifier for the result of a prior call. [Import a verified result](INSTRUCTION_INTROSPECTION.md#import-a-verified-result-from-another-program)
 
-In the 0.6.0 source workspace, `createQuoteWithRecords` derives the account list for a handler that reads and writes indexed collections. `describeInstructionCalls` reports the expected owner (`ownerProgram`), record access (`writable`) and supplied page privilege (`pageWritable`). A read-only record can live on a writable page. The CLI reads source-call schemas v1 through v5. An optional account-key encoding selects v5. Local record groups with account-backed namespaces use v2. A pinned publisher upgrades the program contract to v3 and identifies every group’s owner. An address argument used as a namespace selects v4 and records which instruction argument supplies the address. [Order quote and client example](../examples/hopper-record-quote/README.md)
+In 0.6, `createQuoteWithRecords` derives the account list for a handler that reads and writes indexed collections. `describeInstructionCalls` reports the expected owner (`ownerProgram`), record access (`writable`) and supplied page privilege (`pageWritable`). A read-only record can live on a writable page. The CLI reads source-call schemas v1 through v5. An optional account-key encoding selects v5. Local record groups with account-backed namespaces use v2. A pinned publisher upgrades the program contract to v3 and identifies every group’s owner. An address argument used as a namespace selects v4 and records which instruction argument supplies the address. [Order quote and client example](../examples/hopper-record-quote/README.md)
 
-In the 0.6 source workspace, the generated TypeScript client can derive a wallet’s classic SPL token account and its writable checkpoint page in one call. `createCaptureInstruction({ id, minimum }, { wallet, mint }, programId)` follows the Rust context’s associated-token constraint and the handler’s `#[records]` declaration. The on-chain handler checks both addresses and the current token data. [Checkpoint example](../examples/hopper-balance-checkpoint/README.md)
+In 0.6, the generated TypeScript client can derive a wallet's classic SPL token account and its writable checkpoint page in one call. `createCaptureInstruction({ id, minimum }, { wallet, mint }, programId)` follows the Rust context’s associated-token constraint and the handler’s `#[records]` declaration. The on-chain handler checks both addresses and the current token data. [Checkpoint example](../examples/hopper-balance-checkpoint/README.md)
 
 The optional `hopper.address-recipes.v1` manifest section describes canonical PDAs using constant bytes, public keys, account roles and primitive integer arguments with explicit width and byte order. A PDA can belong to the executing program’s address space, a constant program ID, or a program ID supplied by an account role. The helper resolves dependencies before building the instruction. A recipe is written whatever the bump form: `bump`, `seeds = [..]` with no bump on a typed account, or `bump = <expr>`. It gives the canonical address, which is where `init` puts an account. A program that keeps an account at another bump takes it as an account the caller passes. Seed expressions the compiler cannot read use the base builder's account contract. Cycles or dependencies on optional roles retain the explicit builder. Supplying every named PDA preserves the original explicit builder. If an address is omitted, Hopper derives it from the available keys. An explicit remaining-account list, including an empty list, takes precedence over automatic record pages. The manifest extension guides clients outside the program’s interface commitment.
 
@@ -84,12 +84,12 @@ The address is the canonical one, as for every derived account. A context that c
 > - `hopper client gen --c <manifest.json>` -> C header-only client
 > - `hopper compile --emit rust-client <manifest.json>` -> Rust off-chain SDK
 
-In the unreleased 0.6 workspace, instruction builders use the complete one- to eight-byte discriminator from the manifest. This lets two handlers share a first byte and still produce distinct messages. Rust checks the full prefix when decoding. Every generated client writes strings, vectors, optional values and a trailing byte slice after that prefix: TypeScript, Python, Rust, Kotlin, Go and C.
+In 0.6, instruction builders use the complete one- to eight-byte discriminator from the manifest. This lets two handlers share a first byte and still produce distinct messages. Rust checks the full prefix when decoding. Every generated client writes strings, vectors, optional values and a trailing byte slice after that prefix: TypeScript, Python, Rust, Kotlin, Go and C.
 
 Hopper `0.3.1` generates TypeScript, Kotlin, Python,
 Go, C header-only, and off-chain Rust clients, plus Hopper public IDL,
-Codama-shaped JSON, and a lossless-only Solana IDL v0.1.0 projection. In the
-unreleased 0.6 workspace `--emit codama` writes a Codama IDL in its place:
+Codama-shaped JSON, and a lossless-only Solana IDL v0.1.0 projection. In
+0.6 `--emit codama` writes a Codama IDL in its place:
 [Codama IDL](#codama-idl). `compile --emit idl`
 emits Hopper's public subset; Solana IDL is the separate `schema export
 --anchor-idl <manifest> --program-id <pubkey>` path. That projection preserves
@@ -501,7 +501,7 @@ is, and the key is written only where the spelling does not. A returned
 value is one scalar or it is bytes, so `resolved` here is always a scalar's
 name.
 
-Every client in the unreleased workspace has a decoder for each instruction that returns a value. Hand it the return data of a simulation, after checking that this
+Every client in 0.6 has a decoder for each instruction that returns a value. Hand it the return data of a simulation, after checking that this
 program is the one that set it.
 
 | Client | Decoder | `u64` | `Address` | bytes |
@@ -1585,13 +1585,13 @@ Go generation emits a single stdlib-only package with:
 - `Build<Instruction>Instruction` helpers with discriminator-prefixed data
 - event structs and decoders keyed by event tag
 
-In the unreleased workspace, a Go accounts struct has a slice of keys for each typed account group. For example, `SwapAndCountAccounts.Pair` takes two `SheetKeys`, followed on the wire by the optional `RemainingAccounts []AccountMeta` field. The builder checks each count and preserves the order and privileges of trailing accounts. For a grouped `OneOf` whose variants differ in signer status, set the companion field such as `SignoffAs` to the manifest variant name. Both the explicit and resolved builders use these rules.
+In 0.6, a Go accounts struct has a slice of keys for each typed account group. For example, `SwapAndCountAccounts.Pair` takes two `SheetKeys`, followed on the wire by the optional `RemainingAccounts []AccountMeta` field. The builder checks each count and preserves the order and privileges of trailing accounts. For a grouped `OneOf` whose variants differ in signer status, set the companion field such as `SignoffAs` to the manifest variant name. Both the explicit and resolved builders use these rules.
 
 When a named `OneOf` account has variants with different signer requirements, set its `<Field>As` string to the manifest variant name. For example, `ApproverAs: "Harbormaster"` requests a signature while `ApproverAs: "Board"` passes the same slot without one. An empty selector on a named account preserves the manifest row's default signer flag. The program ID used to omit an optional account stays read-only and unsigned.
 
 A fixed-size return produces `Decode<Instruction>Return` and `<Instruction>ReturnLen`. Check the return's program ID before decoding. The decoder requires the exact wire length, reads supported scalars and addresses through their resolved types, and returns fixed byte arrays for opaque values and 128-bit integers.
 
-For instructions with a derivable account, the unreleased Go builder
+For instructions with a derivable account, the Go builder
 `BuildResolved<Instruction>Instruction`
 uses the same typed arguments to derive required accounts and encode the
 instruction. The shelf program derives the leaf from the authority, shelf
@@ -1607,7 +1607,7 @@ slots filled in. For an optional slot, pass its key or the executing program
 ID to omit it. An omitted slot carries no signer or writable privilege.
 `Build<Instruction>Instruction` accepts a fully specified account list.
 
-The unreleased Go client can return all required PDA bumps while resolving the accounts. When an instruction takes a bump argument, use the returned field and pass the resolved accounts to the explicit builder. Each required address is derived once.
+The Go client can return all required PDA bumps while resolving the accounts. When an instruction takes a bump argument, use the returned field and pass the resolved accounts to the explicit builder. Each required address is derived once.
 
 ```go
 accounts, bumps, err := ResolveInitializeAccountsWithBumps(programID, InitializeAccounts{Authority: authority}, InitializeArgs{})

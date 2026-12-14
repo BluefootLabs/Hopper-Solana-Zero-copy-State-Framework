@@ -6,17 +6,17 @@ Declare an account `StateMut<'info, T>` and the handler writes its fields direct
 
 ## Keep a reviewer list on chain
 
-A note can store its label, reviewers, and body in one account. In the 0.6 source checkout, the generated `push_unique_reviewer` checks the address list in place. A duplicate leaves the list and body untouched. The example handler also increments a revision on each successful call. Adding a new reviewer shifts the existing body once. [Build the tail lab](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/examples/hopper-tail-lab)
+A note can store its label, reviewers, and body in one account. In 0.6, the generated `push_unique_reviewer` checks the address list in place. A duplicate leaves the list and body untouched. The example handler also increments a revision on each successful call. Adding a new reviewer shifts the existing body once. [Build the tail lab](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/examples/hopper-tail-lab)
 
 ## Control which bytes an instruction can change
 
 A pause handler can declare writes to just the pause flag and revision. With `strict_writes`, the bound Hopper context checks the requested byte range when it grants a mutable borrow. The Sentinel example exercises both an allowed update and a refused request for the admin field. Direct native or unsafe code and the effects of downstream CPIs require their own review. [Compiled Sentinel example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/examples/hopper-sentinel)
 
-For variable-length state, the unreleased 0.6 note example updates its label and body together in the existing allocation. The generated setter preserves the reviewer list and checks the final size before changing bytes. [Dynamic tail guide](DYNAMIC_TAILS.md)
+For variable-length state, the note example updates its label and body together in the existing allocation. The generated setter preserves the reviewer list and checks the final size before changing bytes. [Dynamic tail guide](DYNAMIC_TAILS.md)
 
 ## Declare what programs usually write by hand
 
-These three are in the 0.6 source on `main` and are not yet on crates.io.
+These three are new in 0.6.
 
 - Records. Name the records a handler needs. Hopper finds and checks the page accounts that hold them and hands the handler mutable references. The layout that decides which transactions share a write lock is declared once and can be fitted to your own traffic before deployment. [Ledger example](../examples/hopper-record-ledger/README.md)
 - The interface. The manifest describes the calls a handler makes, the condition under which an optional account is needed, and the change a caller was promised. Generated clients build transactions from it. [Escrow walkthrough](../examples/hopper-escrow/README.md#inspect-a-settlement-before-signing)
@@ -123,5 +123,6 @@ guarantee for yours: measure the complete instruction you ship.
 - [Coming from Pinocchio](FROM_PINOCCHIO.md): the port, name by name.
 - [Moving a program to Hopper](PROGRAM_MIGRATION.md): from an Anchor-style
   program.
-- Hopper 0.5.0 is published; [moving to 0.5](MIGRATION_0_5.md) lists the API
-  changes and [moving to 0.6](MIGRATION_0_6.md) what the next release adds.
+- Hopper 0.6.0 is the current release; [moving to 0.6](MIGRATION_0_6.md) lists
+  what changes for a program and its clients, and [moving to 0.5](MIGRATION_0_5.md)
+  the release before it.

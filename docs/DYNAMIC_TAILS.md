@@ -148,11 +148,11 @@ outer Hopper tail prefix.
 
 ## Add a reviewer to a bounded list
 
-In the unreleased source, `TailNote::push_unique_reviewer(data, reviewer)` borrows the existing address list and reuses its checked length and position for insertion. It returns `Ok(true)` when it appends an address and `Ok(false)` for an existing reviewer, even when the list is full. A new address at capacity returns `AccountDataTooSmall`. On insertion the encoded body following the list shifts by one address. Generic vector elements use their declared tail codec.
+In 0.6, `TailNote::push_unique_reviewer(data, reviewer)` borrows the existing address list and reuses its checked length and position for insertion. It returns `Ok(true)` when it appends an address and `Ok(false)` for an existing reviewer, even when the list is full. A new address at capacity returns `AccountDataTooSmall`. On insertion the encoded body following the list shifts by one address. Generic vector elements use their declared tail codec.
 
 ## Remove a member from a bounded vector
 
-In the unreleased source, `remove_signer(data, &address)` returns `Ok(true)` for the first matching address and `Ok(false)` if the address is absent. Address lists are searched as borrowed slices. For variable-width element types, Hopper decodes each item once, records the first match, and validates the rest of the vector before changing any bytes. A malformed later item leaves the account untouched.
+In 0.6, `remove_signer(data, &address)` returns `Ok(true)` for the first matching address and `Ok(false)` if the address is absent. Address lists are searched as borrowed slices. For variable-width element types, Hopper decodes each item once, records the first match, and validates the rest of the vector before changing any bytes. A malformed later item leaves the account untouched.
 
 On success, later elements and following fields shift together, and the vector count and live payload length decrease. Bytes beyond the live payload occupy reserved capacity. A program that needs to erase data from that capacity must do so explicitly.
 
@@ -357,7 +357,7 @@ Bare `strict_writes` does not govern writable CPI delegation or lamport mutation
 
 ## Replace a label and its final payload together
 
-In the unreleased 0.6 workspace, a compact tail that begins with a bounded string and ends with `TailStr` or `TailBytes` generates a setter on its tail type. For a note containing a label, a reviewer list and a body, call it after binding the writable account and checking its authority.
+In 0.6, a compact tail that begins with a bounded string and ends with `TailStr` or `TailBytes` generates a setter on its tail type. For a note containing a label, a reviewer list and a body, call it after binding the writable account and checking its authority.
 
 ```rust
 let mut data = self.note.as_account().try_borrow_mut()?;

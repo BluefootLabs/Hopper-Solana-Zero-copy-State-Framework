@@ -1,8 +1,7 @@
-# Preparing for Hopper 0.6
+# Moving to Hopper 0.6
 
-The workspace targets 0.6.0. The published release remains 0.5.0 until the
-package train completes; use the release status before choosing a dependency.
-Upgrade the framework, runtime, schema and proc macros together.
+0.6.0 follows 0.5.0. Upgrade the framework, runtime, schema and proc macros
+together.
 
 ## Instruction contracts
 
@@ -845,6 +844,62 @@ the `lamports(...)` entry. `StateMut::receive_system_transfer` follows
 the same rule. Create, allocate, assign, the seeded transfer and every
 other writable CPI still need both, and `ambient_gate_sbf` runs each of
 them against a policy that lets the transfer through.
+
+### A dropped hold keeps its account
+
+This one is for `#[program(profile = "tiny")]`. A `State` or `StateMut` field
+the entrypoint binds now holds its account until the instruction ends. On
+chain, dropping the field no longer gives the account back, because nothing
+reads an account's borrow state after the program returns and restoring it
+cost every handler a store.
+
+A handler that dropped a held field to borrow the account again has to say
+so:
+
+```rust
+let account = ctx.accounts.mast.release();
+let mast = account.load::<Mast>()?;
+```
+
+Those are the two lines of `look_after_release` in the
+[fixture](../bench/scoped-holds/program/src/lib.rs).
+
+Without it the later borrow is refused with `AccountBorrowFailed`. Off chain
+a dropped hold still frees the account, so a host test alone will not show
+the difference. Run the handler in a compiled program.
+
+A field declared `close` is given back for the close as before. So is a
+field with `realloc`, and every hold of a handler that calls `release`,
+`resize` or `resize_paid_by`, or that never names its context.
+[The fixture that pins each case](../bench/scoped-holds/README.md)
+
+### `init` refuses a target that already signs
+
+An `init` at a derived address with a supplied bump compares the address
+where the creation call derives it. A target that arrives already signing is
+refused with `InvalidSeeds`. In 0.5 the address was derived a second time
+and the creation went ahead when it matched.
+
+A program that signs for its own address in a call to itself and then
+creates that account has to leave the signature out. `init_if_needed` is
+unchanged.
+
+### Direct calls into the loader
+
+Two things for code below the framework.
+
+`hopper_native::syscalls::sol_invoke_signed_c` takes its seed pointer as
+`MaybeUninit<*const u8>`. Wrap the pointer you passed in `MaybeUninit::new`.
+A call that signs for nothing can pass `MaybeUninit::uninit()`, since the
+loader reads the pointer only when the seed count is not zero.
+
+The runtime's `CpiAccount` keeps its 56 bytes and the offsets of its first
+five fields: address, lamports, data length, data and owner. The rent epoch
+and the three flags are gone, because the loader takes signer and writable
+from the instruction's account metas and never reads them from the record.
+Build a record with `CpiAccount::from(view)` as before. The native layer's
+`CpiAccount` is unchanged.
+[What the loader reads](../audit/call-records-2026-12-13/README.md)
 
 ## Verification scope
 

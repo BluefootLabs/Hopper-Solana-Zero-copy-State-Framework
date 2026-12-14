@@ -15,7 +15,7 @@ It provides account headers, ABI types, typed overlays, phased execution,
 borrowed collections, policy enforcement, mutation summaries, segment-level
 borrow checks, and cross-program interfaces.
 
-In the source workspace, `placement::PageGeometry` maps a logical `u64` ID to a page number and record slot without allocating. `id_at(number, slot)` recovers the ID and rejects out-of-range inputs. Compiled bank placements expose the same inverse. The state macro and the manifest-based client router share the mapping. [Indexed inventory](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-indexed-inventory/README.md) · [Ordered page updates](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-quote/README.md#process-orders-by-page)
+In 0.6, `placement::PageGeometry` maps a logical `u64` ID to a page number and record slot without allocating. `id_at(number, slot)` recovers the ID and rejects out-of-range inputs. Compiled bank placements expose the same inverse. The state macro and the manifest-based client router share the mapping. [Indexed inventory](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-indexed-inventory/README.md) · [Ordered page updates](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-quote/README.md#process-orders-by-page)
 
 Part of the **[Hopper](https://hopperzero.dev)** framework.
 
@@ -86,7 +86,7 @@ Cross-program reads: Read foreign accounts by layout fingerprint without dependi
 
 ## Indexed record placement
 
-The source workspace’s `placement::PageGeometry` maps a logical `u64` ID to a physical page and an array slot. `new(slots, lanes)` supports linear and alternating placements. `with_mask(slots, page_mask)` selects any subset of slot bits. `placement::BankMap` can instead flip the low page bit according to a compiled bit for each slot. The unchanged slot makes all three mappings reversible over the full ID space. Program and SDK address derivation include the typed layout ID. [Placement code](src/placement.rs) · [Fitting a layout](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-ledger/README.md#fit-a-ledger-layout-to-its-transactions)
+`placement::PageGeometry` maps a logical `u64` ID to a physical page and an array slot. `new(slots, lanes)` supports linear and alternating placements. `with_mask(slots, page_mask)` selects any subset of slot bits. `placement::BankMap` can instead flip the low page bit according to a compiled bit for each slot. The unchanged slot makes all three mappings reversible over the full ID space. Program and SDK address derivation include the typed layout ID. [Placement code](src/placement.rs) · [Fitting a layout](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-ledger/README.md#fit-a-ledger-layout-to-its-transactions)
 
 ## Quick example
 

@@ -49,8 +49,8 @@ let eth = keccak256(&[b"\x19Ethereum Signed Message:\n32", &sha])?;
 let receipt_digest = sha256(&[b"receipt", &eth])?;
 ```
 
-The unreleased runtime wrappers share the native boundary's 20,000-slice limit;
-0.5.0 runtime wrappers allow 16. Excess slices are rejected, never silently
+The 0.6 runtime wrappers share the native boundary's 20,000-slice limit;
+the 0.5.0 runtime wrappers allowed 16. Excess slices are rejected, never silently
 dropped. Stack, heap and compute budgets impose lower practical bounds. The
 [function lab](../bench/function-lab/README.md) checks 0 through 64 slices on
 compiled native and runtime paths. Host SHA-256, Keccak-256 and feature-enabled

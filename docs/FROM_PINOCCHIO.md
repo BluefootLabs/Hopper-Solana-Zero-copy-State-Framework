@@ -235,7 +235,7 @@ callee runs.
   with one SHA-256, about 150 CU, where the derivation syscall costs 1,500.
   It is the check both counters' updates make. For an address with
   no such binding, `verify_pda_address_checked` keeps the curve check.
-- **Instruction bytes without a copy.** In the unreleased 0.6 workspace,
+- **Instruction bytes without a copy.** In 0.6,
   `#[hopper::args]` declares a fixed wire layout once; a raw entrypoint parses
   it with `MyArgs::parse_exact_checked(payload)` and a `#[program]` handler
   accepts `args: &MyArgs`, the same checked borrowed bytes either way. See
@@ -250,7 +250,7 @@ callee runs.
 
 ## Boundaries to preserve
 
-For instruction bytes, the unreleased `#[hopper::args]` path lets you reuse one
+For instruction bytes, the `#[hopper::args]` path lets you reuse one
 fixed wire type across a manual entrypoint and a generated handler. Start with
 `MyArgs::parse_exact_checked(payload)`; a `#[hopper::program]` handler can instead
 accept `args: &MyArgs` and receive the same checked borrowed representation.
@@ -268,6 +268,6 @@ This does not select an account layout or grant access to account state. See
   their documented coverage. Raw and unchecked operations need separate review.
 
 For the published 0.5 API, see [migration](MIGRATION_0_5.md).
-The [readiness guide](RELEASE_READINESS.md) identifies unreleased additions.
+The [readiness guide](RELEASE_READINESS.md) records what was checked for each release.
 Run your program's successful and rejected transactions in an SVM and on
 devnet, then measure the complete workload.

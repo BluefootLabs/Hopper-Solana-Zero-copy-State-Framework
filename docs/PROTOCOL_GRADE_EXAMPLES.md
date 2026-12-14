@@ -23,7 +23,7 @@ A settlement debits a source and credits a recipient and a fee balance. For reco
 
 The placement stays fixed after deployment. A validation window lets developers test another mix of records before committing to it. In the ledger example, a third pair grouped even IDs in one transaction and odd IDs in another. Alternating pages suited that pair. The placement chosen from the original training window would make both transactions write both pages.
 
-Write the handler against a source, recipient and fee balance. The 0.6 source workspace can use a sample of signed messages to choose which balances share physical accounts before deployment. The generated SDK and on-chain loader use the same pinned placement.
+Write the handler against a source, recipient and fee balance. Hopper 0.6 can use a sample of signed messages to choose which balances share physical accounts before deployment. The generated SDK and on-chain loader use the same pinned placement.
 
 On an Agave 4.4.2 local validator, two independent three-balance settlements each used one page and shared zero writable keys with the fitted layout. The linear layout shared one key. Alternating the balances across two pages made both transactions write both pages. A second pair of settlements reproduced the result. Sharing a fee balance or fee payer still produced a conflict. The fitted layout used twice the linear layout’s page rent. [Workload, costs and reproduction](../examples/hopper-record-ledger/README.md#fit-a-ledger-layout-to-its-transactions) · [Signed transactions](../audit/settlement-placement-2026-11-29/settlements-localnet.json)
 
@@ -44,7 +44,7 @@ Eight venues can issue numbered tickets for one event without writing a common c
 
 In the local compiled-program test, eight issuers allocated all 64 serials exactly once. With distinct fee payers, zero of the 28 pairs of compiled messages shared an account that either message marked writable. Using a single fee sponsor restored all 28 conflicts. A purchase with a SOL transfer showed the same tradeoff. Paying a common treasury produced 28 conflicting pairs. Paying separate venue tills produced zero. Extra ranges require rent, and a venue can run out while another still has tickets. Cluster throughput remains unmeasured.
 
-The source workspace can generate the allocator from `hopper::serial_namespace!(tickets, state = TicketRange, disc = 93)`. On public devnet, two operators issued all 12 serials exactly once. When one range ran dry, both operators signed a refill that moved three unused serials into its existing account. The refill cost 1,146 CU and each issuance cost 700 CU. The two subsequent issue transactions had separate payers and shared no writable keys. [Devnet refill](https://explorer.solana.com/tx/tFt1pWFRB6PcCGfPB8k6q1uyzufGLbynbCvPD4nH8VaEnY1KNNvY47vqMZS5UFWXEqpXzRDDnJNrJqbcabmKhNT?cluster=devnet) · [Example and finalized evidence](../examples/hopper-ticket-ranges/README.md)
+Hopper 0.6 can generate the allocator from `hopper::serial_namespace!(tickets, state = TicketRange, disc = 93)`. On public devnet, two operators issued all 12 serials exactly once. When one range ran dry, both operators signed a refill that moved three unused serials into its existing account. The refill cost 1,146 CU and each issuance cost 700 CU. The two subsequent issue transactions had separate payers and shared no writable keys. [Devnet refill](https://explorer.solana.com/tx/tFt1pWFRB6PcCGfPB8k6q1uyzufGLbynbCvPD4nH8VaEnY1KNNvY47vqMZS5UFWXEqpXzRDDnJNrJqbcabmKhNT?cluster=devnet) · [Example and finalized evidence](../examples/hopper-ticket-ranges/README.md)
 
 Hopper Loom's `overlap` command identifies shared writers from two saved `getTransaction` responses for an application built with any Solana framework.
 
@@ -79,7 +79,7 @@ A wallet can record its balance after a transfer in the same Solana transaction.
 
 Write the settlement against three balances by name with `#[records_mut]`. The client derives the writable pages from the IDs. On public devnet, the same Rust handler processed settlements spanning one, two and three pages, and all 48 balances matched the expected result after the failure checks. [Build and reproduce the ledger](../examples/hopper-record-ledger/README.md) · [Three-page settlement](https://explorer.solana.com/tx/2tMUMXknYqTrSf3CPzzNQWSftseJDMpMRWKSvjgzcYwJ5AoqxJ3nt26s42Z1t4QmrstnPPPHTNjdoidVYgZRSieu?cluster=devnet)
 
-In the source workspace, a merchant can restock an item by catalog ID. Declare `#[transition(credit(page.stock[merchant, id]) = quantity)]` on a typed handler. Hopper generates the in-place credit, verifies the page and checks for overflow. The generated TypeScript call is `createRestockTransition({ id, quantity }, { merchant }, programId)`.
+In 0.6, a merchant can restock an item by catalog ID. Declare `#[transition(credit(page.stock[merchant, id]) = quantity)]` on a typed handler. Hopper generates the in-place credit, verifies the page and checks for overflow. The generated TypeScript call is `createRestockTransition({ id, quantity }, { merchant }, programId)`.
 
 Two devnet builds used this handler to add 7 and 11 units to adjacent items. The one-lane build put both writes on one page. The four-lane build opened an extra page for 1,381,760 lamports and removed the shared writable key when the transactions used different fee payers. The one-lane updates used 563 CU each, and the four-lane updates used 566 and 912 CU. A shared fee payer still introduces a conflict. [Inventory example and signed messages](../examples/hopper-indexed-inventory/README.md) · [Finalized four-lane restock](https://explorer.solana.com/tx/67UcXmpPAqG8Ek8KhwWfRGBxnyCz9MCd9tMLjQvQJJ16TaXq1t9P5s7xgMjN8ihY2XGHYyTktWuqhhkZYa6VfmB1?cluster=devnet)
 
@@ -175,9 +175,9 @@ Neither version authenticates the evidence producer, fetches or verifies a
 signature, queries RPC, or replays the ledger. A v0.2 PASS requires
 invocation-entry/exit observations; transaction-wide snapshots are
 inconclusive. Ledger-bound production is roadmap work, not implied by the
-current commitments. Both Grillo workspace packages are versioned 0.1.1 and
-were not observed on crates.io on 2026-09-06; v0.2 is an evidence/schema
-version, not a published crate release.
+current commitments. Both Grillo packages are version 0.2.0 in the
+Hopper 0.6.0 release. Effect ABI v0.2 is an evidence and schema version, not
+the crate version.
 
 ## Migration planner
 

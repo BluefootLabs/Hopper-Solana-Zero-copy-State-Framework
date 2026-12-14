@@ -1,13 +1,13 @@
 # First Five Minutes
 
-Build a Solana program that creates a config account and stores its authority. The published Hopper 0.5.0 minimal template includes the initializer and a host test for the account layout.
+Build a Solana program that creates a config account and stores its authority. The Hopper 0.6.0 minimal template includes the initializer and a host test for the account layout.
 
 ## Create, test and build
 
 With Rust, Cargo and the Solana SBF build tools installed, run the following in an empty project directory or its parent.
 
 ```sh
-cargo install hopper-cli --version 0.5.0 --locked
+cargo install hopper-cli --version 0.6.0 --locked
 hopper init my-config --template minimal --yes --no-git
 cd my-config
 hopper test

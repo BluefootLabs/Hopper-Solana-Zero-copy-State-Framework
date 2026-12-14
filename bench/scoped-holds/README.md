@@ -20,7 +20,7 @@ program spends nothing giving the account back.
 | `copy` | A shared hold read while another account is written. |
 | `strike` | A field declared `close` is given back for the close. Its neighbour stays held. |
 
-On the compiled program, sBPF v3, 11,936 bytes, as the test prints them:
+On the compiled program, sBPF v3, 11,872 bytes, as the test prints them:
 `hoist` 69 CU, `hoist_and_note` 123, `copy` 116, `strike` 212,
 `look_after_release` 86 and `look_after_handoff` 87.
 

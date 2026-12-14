@@ -131,4 +131,6 @@ The line at six leaves compute units on the table for narrower calls. With every
 
 ## What this does not show
 
+Running the suites on the programs from before the call record change showed a cost that round missed. 16 refusal paths of the token escrow example, all the same policy check that refuses before any call is made, cost 1 CU more since that change: 2,128 to 2,129, 1,916 to 1,917 and the like. The escrow's paths that make a call fell, a `make` from 6,923 CU to 6,877 across the two rounds. The round that changed the record ran the comparison programs and five other suites and not this one. Nothing was done about the 16.
+
 The Metaplex compute units are against a stand-in, not Metaplex. They measure the caller. The devnet run covers System calls of two accounts. No call of six accounts or more was sent to a cluster. Three of the 14 programs that changed have no compiled suite: `hopper_token_2022_ata`, `hopper_stablecoin_memo_pay` and `hopper_account_changes`. Their sizes are measured and their compute units are not. Four more have a suite of their own beside the program, and each [ran on both sets of programs](CHECKS.md#compiled-programs): cicada with its canonical route fixture, the Token-2022 vault, the token lab and the confidential transfer lab. Every figure the last two print fell or stayed.

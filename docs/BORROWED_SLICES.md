@@ -1,8 +1,8 @@
 # Borrow bounded batches
 
 `BoundedSlice<'a, T, N>` accepts a variable number of checked wire values
-without allocating or copying them into a capacity-sized array. It is an
-**unreleased** addition; use matching workspace crates.
+without allocating or copying them into a capacity-sized array. It is new
+in 0.6; keep the framework and runtime crates on the same release.
 
 Use it for instruction batches, bounded authority lists, or fixed-stride
 records. The input carries a little-endian `u16` count followed by that many

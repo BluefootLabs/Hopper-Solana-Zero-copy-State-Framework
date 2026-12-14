@@ -5,8 +5,14 @@ All notable changes to Hopper land here. The format follows
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 1.0 ships; pre-1.0 minor versions may break the API.
 
-## 0.6.0 (unreleased): checked wire contracts
+## 0.6.0 - 2026-12-14: checked wire contracts
 
+[Moving to 0.6](docs/MIGRATION_0_6.md) lists what changes for a program and its clients.
+
+- Publish `grillo-manifest`, `grillo-verifier` and `hopper-topology` as 0.2.0. `ArgEncodingContract` gained the `Rest` variant, which breaks a caller that matches the enum in full, and the other two expose types that moved with it. `scripts/api-lock.py --against-published --strict` names these versions and passes. `hopper-builtins` did not change, stays 0.4.0 and is not published again.
+- Add the three changes of December 13 to the migration guide: a dropped hold keeps its account in a `profile = "tiny"` program, `init` refuses a target that already signs, and `sol_invoke_signed_c` takes its seed pointer as `MaybeUninit`. [Runtime behavior](docs/MIGRATION_0_6.md#a-dropped-hold-keeps-its-account)
+- Describe 0.6 as a release in the README, the crate READMEs and the guides. Publish `hopper-svm` after `hopper-schema`, which it now depends on.
+- Found late: 16 refusal paths of the token escrow example cost 1 CU more since the call record change, for example 2,128 to 2,129. All 16 are one policy check that refuses before any call is made. Eighteen other escrow figures fell, by 6 to 61 CU. The round that changed the record did not run the escrow suite. [The rows](audit/checked-calls-2026-12-13/README.md#what-this-does-not-show)
 - Run every check of a call of six accounts or more before its first record is written. A builder writes its metas from the accounts it passes, so its address and role tests cannot fail, and the compiler drops them when no store sits between them. `hopper_nft_mint`, which the call record change below had grown by 1,584 bytes, is 17,304 bytes, down from 25,888. Its two Metaplex calls cost 2,066 and 1,502 CU, down from 2,182 and 1,821. Shorter calls compile as they did. [What was wrong and every build measured](audit/checked-calls-2026-12-13/README.md)
 - Scan a call for one account in two writable roles by record, not by address. On chain a repeated account is one record, which is the comparison the context checks already used.
 - Make each Metaplex call in a function for its own length. `CreateMetadataAccountV3` and `CreateMasterEditionV3` take rent as an optional account and built both lengths in one function.
@@ -498,8 +504,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
   Regenerate bounded-argument clients and handle the new `Result` return types.
 - Add a no-allocator Solana batch fixture, compiled VM checks, generated client
   execution tests, and a source-bound devnet runner.
-
-## Unreleased
 
 - Epoch helpers saturate normal-epoch arithmetic and handle a zero epoch
   length without division by zero. Boundary vectors execute through the

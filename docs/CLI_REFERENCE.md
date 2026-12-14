@@ -274,7 +274,7 @@ is not three numbers such as `0.6.0`, which is the form Codama holds, and a
 layout with two fields that share a byte.
 [What the IDL holds](CLIENT_GENERATION.md#codama-idl)
 
-In the unreleased source workspace, `hopper compile --emit ts <manifest> --out-dir generated/shop` writes the SDK as importable modules. Choose a new or empty directory. Source manifests exported from a `#[program]` can include a `sourceCalls` section. Its generated client exposes `describeInstructionCalls(instruction, expectedProgramId)` for inspecting candidate calls, branch conditions and unresolved Rust expressions. [Escrow example](../examples/hopper-escrow/README.md#inspect-a-settlement-before-signing)
+In 0.6, `hopper compile --emit ts <manifest> --out-dir generated/shop` writes the SDK as importable modules. Choose a new or empty directory. Source manifests exported from a `#[program]` can include a `sourceCalls` section. Its generated client exposes `describeInstructionCalls(instruction, expectedProgramId)` for inspecting candidate calls, branch conditions and unresolved Rust expressions. [Escrow example](../examples/hopper-escrow/README.md#inspect-a-settlement-before-signing)
 
 The result also lists `accountConditions` for recognized `hopper::guards::account_when(account, predicate)?` calls. Each entry identifies the role, the Rust predicate and the address supplied in this instruction, or `null` for an omitted role. The program evaluates the predicate on chain.
 

@@ -51,9 +51,9 @@ vectors can be borrowed, while other tail codecs return bounded owned values.
 Client encoding and token-program execution have their own costs.
 
 [Borrowed instruction arguments](BORROWED_ARGUMENTS.md) are a separate API.
-The unreleased checked parsers validate nested option/enum representations;
+The checked parsers of 0.6 validate nested option/enum representations;
 raw parsing and overlays do not acquire that validation automatically.
-The same unreleased layout can be a `&MyArgs` handler parameter: generated
+The same layout can be a `&MyArgs` handler parameter: generated
 dispatch borrows and validates it before binding the account context. Multiple
 fixed layouts and scalars can compose in declaration order. An explicit final
 `&[u8]` accepts the remaining bytes; the application validates its content.
@@ -227,7 +227,7 @@ a substitute for checking the transaction result and relevant account state.
 Use ordinary Rust, make account admission explicit, keep supported state views
 borrowed, and choose optional machinery when it solves a concrete problem.
 Measure complete instructions, including their validation and CPI. Keep
-published features, unreleased APIs, and fixture-specific evidence distinct.
+published features, APIs still on `main`, and fixture-specific evidence distinct.
 
 ## Where to Go Next
 

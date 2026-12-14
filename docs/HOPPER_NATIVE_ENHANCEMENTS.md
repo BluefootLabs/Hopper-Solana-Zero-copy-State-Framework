@@ -68,7 +68,7 @@ builder family on SPL Token and on Token-2022, `Batch` accepted by both,
 scaled pair refused at plan time). Bundles are under
 `audit/devnet-evidence-2026-09-28/`.
 
-The changelog's Unreleased section carries the measured numbers.
+The changelog's 0.6.0 section carries the measured numbers.
 
 ## Native 0.4.4 and runtime 0.4.5: instruction inspection
 

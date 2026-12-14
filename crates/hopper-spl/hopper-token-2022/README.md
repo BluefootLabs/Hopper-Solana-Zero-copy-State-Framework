@@ -105,7 +105,7 @@ explicit application resolution. Validate the list account's owner and PDA
 before trusting it. Resolution returns errors for reserved kinds and invalid
 seed bounds, and leaves the output buffer unchanged on failure.
 
-In the 0.6 source workspace, `list.execute_key_requirements()?` inspects the
+In 0.6, `list.execute_key_requirements()?` inspects the
 entire Execute list before an amount is known. If both `amount` and
 `account_data` are false, the five base keys, hook program and current list
 determine the extra keys. If `amount` is true, a PDA recipe reads at least one

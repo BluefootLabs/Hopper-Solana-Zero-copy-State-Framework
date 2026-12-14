@@ -1,6 +1,6 @@
 # hopper-derive
 
-In the 0.6 workspace, `declare_program!` generates named writers for supported
+In 0.6, `declare_program!` generates named writers for supported
 fixed-layout Anchor accounts and events. A port can write the original account
 layout and emit a log that its existing Anchor subscriber understands.
 [Fixed-layout writes and a working port](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/anchor-idl/README.md#write-an-imported-account-by-name)
@@ -20,19 +20,19 @@ The proc-macro layer is optional. Programs can also use Hopper's declarative
 macros and runtime APIs directly. Generated code lowers to Hopper's typed
 layout, validation, and dispatch surfaces.
 
-In the source workspace, indexed state layouts generate `visit_indexed_page` and `visit_indexed_page_mut`. Each checks the canonical account and opens one borrow. The handler receives the original logical ID and selected cell for each row in sequence. [Example handler](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-quote/README.md#process-orders-by-page)
+In 0.6, indexed state layouts generate `visit_indexed_page` and `visit_indexed_page_mut`. Each checks the canonical account and opens one borrow. The handler receives the original logical ID and selected cell for each row in sequence. [Example handler](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-quote/README.md#process-orders-by-page)
 
 The plural methods `visit_indexed_pages` and `visit_indexed_pages_mut` accept a bounded first-use page table and retain the checked borrow of each account across interleaved rows. [Interleaved handler and matched measurements](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-quote/README.md#visit-accounts-in-first-use-order)
 
-In the source workspace, `#[account_key_arg(shop, tag = 4)]` on a typed instruction accepts the same Rust `Address` from instruction data or a transaction account key. One address per handler can opt in. Reserve a distinct one-byte tag and room for one trailing account in the program's account limit. Both forms run the same handler and context checks. [Quote and signer examples](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-quote/README.md#pack-addresses-across-a-transaction)
+In 0.6, `#[account_key_arg(shop, tag = 4)]` on a typed instruction accepts the same Rust `Address` from instruction data or a transaction account key. One address per handler can opt in. Reserve a distinct one-byte tag and room for one trailing account in the program's account limit. Both forms run the same handler and context checks. [Quote and signer examples](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-quote/README.md#pack-addresses-across-a-transaction)
 
-The 0.6 source workspace exports address derivations from supported `associated_token` and `seeds` constraints. A generated TypeScript helper uses the same account roles, program and seed byte order that the Rust binder checks. [SPL and generic PDA examples](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-balance-checkpoint/README.md)
+Hopper 0.6 exports address derivations from supported `associated_token` and `seeds` constraints. A generated TypeScript helper uses the same account roles, program and seed byte order that the Rust binder checks. [SPL and generic PDA examples](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-balance-checkpoint/README.md)
 
-In the unreleased workspace, `#[outcome(credit(vault.balance) = expected_credit)]` checks an instruction argument against the change in a typed field. The macro keeps the original handler's errors and supports checking multiple fields together. [Syntax and execution scope](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-smoke/README.md#caller-specified-field-outcomes)
+In 0.6, `#[outcome(credit(vault.balance) = expected_credit)]` checks an instruction argument against the change in a typed field. The macro keeps the original handler's errors and supports checking multiple fields together. [Syntax and execution scope](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-smoke/README.md#caller-specified-field-outcomes)
 
 The source-workspace manifest printer also describes recognized CPI expressions in ordinary `#[program]` handlers. Escrow's refund keeps its branch condition and signer seed expressions in the client description. Calls through imported helpers appear as unresolved. [Source analysis and limits](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/ARCHITECTURE.md#values-known-at-signing-and-values-learned-during-execution)
 
-In the source workspace, `#[hopper::state(indexed(field = stock, lanes = 4))]` makes a fixed array addressable by logical ID. Use `indexed_page(merchant, id)` to initialize a page. An empty typed handler with `#[transition(credit(page.stock[merchant, id]) = quantity)]` compiles to an in-place checked credit on the canonical page. The context supplies the application's signer and account requirements. Use `update_indexed` for a handwritten mutation. [Inventory example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-indexed-inventory/README.md)
+In 0.6, `#[hopper::state(indexed(field = stock, lanes = 4))]` makes a fixed array addressable by logical ID. Use `indexed_page(merchant, id)` to initialize a page. An empty typed handler with `#[transition(credit(page.stock[merchant, id]) = quantity)]` compiles to an in-place checked credit on the canonical page. The context supplies the application's signer and account requirements. Use `update_indexed` for a handwritten mutation. [Inventory example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-indexed-inventory/README.md)
 
 Use `#[records_mut(Book.balances, source = issuer[from_id], recipient = issuer[to_id])]` on a typed handler to borrow both cells. The compiler checks the pages and distinct slots before the Rust body runs. [Multi-record guide](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-ledger/README.md)
 
@@ -40,7 +40,7 @@ Use `#[records(Orders.totals, previous = buyer[prior_id], mut total = buyer[orde
 
 If a namespace only names a set of records, pass its address as a handler argument. In `unit = arg(shop)[item]`, `shop: Address` travels in instruction data. The generated accessor still checks the catalog page against the publisher, shop, and item. Keep a signer account wherever the application needs authorization. [Use an address as a namespace](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-quote/README.md#pass-a-catalog-address-as-data)
 
-The unreleased source generates in-place editors for bounded account tails. For example, `TailNote::push_unique_reviewer` checks a borrowed address list and appends only when the reviewer is new. [Tail lab source and measurements](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/examples/hopper-tail-lab)
+Hopper 0.6 generates in-place editors for bounded account tails. For example, `TailNote::push_unique_reviewer` checks a borrowed address list and appends only when the reviewer is new. [Tail lab source and measurements](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/examples/hopper-tail-lab)
 
 State macros also generate `<State>Fields`, `from_fields`, and `set_fields`
 from the fixed-field declaration, using the same native inputs as positional
@@ -86,7 +86,7 @@ example and byte-policy guide.
 Full-account programs can set `#[program(split_account_scan = true)]` to
 keep the loader fallback's account array in a separate stack frame. This lets
 the account-table path inline the program bridge. The weighbridge fixture
-measures the CU and program-size tradeoff. [Weighbridge measurements](../../bench/anchor-idl/README.md#replaying-an-existing-anchor-client)
+measures the CU and program-size tradeoff. [Weighbridge measurements](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/anchor-idl/README.md#replaying-an-existing-anchor-client)
 
 Accept a declared layout directly as `&MyArgs` in a `#[hopper::program]`
 handler. The generated decoder borrows its fixed bytes, validates nested values,
@@ -213,7 +213,7 @@ initialization when the application requires a unique address per seed set.
 
 ```toml
 [dependencies]
-hopper = { package = "hopper-lang", version = "0.5.0", features = ["proc-macros"] }
+hopper = { package = "hopper-lang", version = "0.6.0", features = ["proc-macros"] }
 ```
 
 Docs: <https://docs.rs/crate/hopper-derive>
@@ -231,7 +231,7 @@ bump explicitly and later handlers must preserve the intended invariant.
 
 ## Pin an indexed placement
 
-In the source workspace, `#[state(disc = 98, indexed(field = balances, placement = "settlements.placement.json"))]` reads a topology plan relative to the crate root. The macro checks the schema, layout name, field, slot count and placement. It accepts a v1 slot-bit mask or a v2 packed table choosing between adjacent pages. Cargo tracks the file as a build input. A changed mapping produces a different typed layout ID. Existing contiguous lane declarations keep their address contract. [Worked ledger example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-ledger/README.md#fit-a-ledger-layout-to-its-transactions)
+In 0.6, `#[state(disc = 98, indexed(field = balances, placement = "settlements.placement.json"))]` reads a topology plan relative to the crate root. The macro checks the schema, layout name, field, slot count and placement. It accepts a v1 slot-bit mask or a v2 packed table choosing between adjacent pages. Cargo tracks the file as a build input. A changed mapping produces a different typed layout ID. Existing contiguous lane declarations keep their address contract. [Worked ledger example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-ledger/README.md#fit-a-ledger-layout-to-its-transactions)
 
 ## Bounded borrowed handler arguments (0.6)
 

@@ -153,7 +153,7 @@ The two programs are measured side by side in
 | `#[event]` | `#[hopper::event]` |
 | The IDL | The manifest, with an Anchor IDL projection and generated clients |
 
-In the unreleased 0.6.0 checkout, put the existing client's Anchor IDL beside the program and use
+In 0.6, put the existing client's Anchor IDL beside the program and use
 `#[program(discriminators = "idl/original.json")]`. Mark each ported handler
 with `#[instruction]`. Hopper looks up the handler by name at compile time.
 It supports one to eight discriminator bytes and reserves the selectors of

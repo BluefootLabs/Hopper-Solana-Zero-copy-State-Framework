@@ -2028,7 +2028,7 @@ checksum = "0cc23270f6e1808e30a928bdc84dea0b9b4136a8bc82338574f23baf47bbd280"
 
 [[package]]
 name = "grillo-manifest"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2036,7 +2036,7 @@ dependencies = [
 
 [[package]]
 name = "grillo-verifier"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "grillo-manifest",
  "serde",
@@ -3132,7 +3132,7 @@ dependencies = [
 
 [[package]]
 name = "hopper-topology"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "hopper-systems",
  "hopper-token-2022",

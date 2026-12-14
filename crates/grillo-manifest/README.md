@@ -73,9 +73,11 @@ source. Across Hopper-generated contexts and supported governed APIs, one
 authored `WRITE_RANGES` const feeds the manifest `writeRanges` and installed
 runtime `WritePolicy`. Direct Hopper Native access, unchecked CPI, arbitrary
 unsafe/FFI code, and dependencies are outside that enforcement boundary and
-must not be described as “published equals enforced” without separate review.
+must not be described as "published equals enforced" without separate review.
 
-This package is version 0.1.1. In Hopper's dependency-first release order,
+This package is version 0.2.0. It adds the `Rest` argument encoding to
+`ArgEncodingContract`, a new variant on an enum callers can match in full, which
+is why it is not 0.1.2. In Hopper's dependency-first release order,
 `grillo-manifest` precedes `grillo-verifier`. See the
 [release status](https://hopperzero.dev/docs/release-status) for registry
 availability and validation records.

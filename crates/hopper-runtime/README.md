@@ -5,7 +5,7 @@
 
 Canonical low-level runtime surface for [Hopper](https://hopperzero.dev). This is the runtime boundary for account memory, CPI, syscalls, validation, and zero-copy state access.
 
-In the 0.6 workspace, `ExternalAccount<SplMint>` and `ExternalAccount<SplTokenAccount>` check the classic Token Program owner, exact packed length, option tags and state flags. A typed view retains the checked data borrow. Callers can require initialization and compare the token authority and mint with the accounts supplied to their instruction. [Live SPL balance example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-balance-checkpoint/README.md)
+In 0.6, `ExternalAccount<SplMint>` and `ExternalAccount<SplTokenAccount>` check the classic Token Program owner, exact packed length, option tags and state flags. A typed view retains the checked data borrow. Callers can require initialization and compare the token authority and mint with the accounts supplied to their instruction. [Live SPL balance example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-balance-checkpoint/README.md)
 
 These Rust APIs execute inside your Solana program. Checked account borrows
 track live references; checked CPI rejects incompatible borrows. Shared reads
@@ -14,18 +14,21 @@ Release a mutable guard before invoking and load the result afterward. Raw and
 unsafe paths have separate caller obligations. Validation does not replace
 Solana's ownership, signer, writable-account, or PDA rules.
 
-In the 0.6 workspace, `State<'info, T>` and `StateMut<'info, T>` hold a
+In 0.6, `State<'info, T>` and `StateMut<'info, T>` hold a
 validated account's borrow for as long as the value lives and dereference to
 `T`. While a `StateMut` is alive every other borrow of the account is refused.
 `lend` parks the hold for a CPI that names the account read-only: the borrow
 byte reads as a full shared count, so the CPI check passes, no borrow can be
 added, and the hold resumes without a second check. `lend_mut` releases the
 account for a CPI that names it writable, then takes it back and re-checks the
-owner and the layout, aborting the transaction if either changed.
+owner and the layout, aborting the transaction if either changed. In a
+`profile = "tiny"` program a hold the entrypoint takes lasts until the
+instruction ends: dropping it on chain does not free the account, and
+`release()` does.
 
 For sequential access to a fixed-width field, `with_field_bytes` and `with_field_bytes_mut` lend only the requested bytes to a closure. The mutable form takes an exclusive account borrow, checks the write grant for that exact range, and releases the borrow on return. It needs no segment registry. Both forms record the range when `touch-map` is enabled. Validate the account's identity and wire layout first; a byte offset alone establishes neither. Keep using segment guards when a handler needs several live ranges at once. [Measured vault example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-parity-vault/README.md#four-handlers-versus-two)
 
-The unreleased framework facade can accept `&MyArgs` from a `#[hopper::args]`
+In 0.6 the framework facade accepts `&MyArgs` from a `#[hopper::args]`
 layout in a normal program handler. Argument representation checks run before
 account binding; the runtime's account and CPI checks still apply. This is a
 `hopper-lang`/`hopper-derive` authoring feature, and does not change the runtime
@@ -238,7 +241,7 @@ not authorize a transfer or validate a signature payload.
 
 [Instruction inspection guide](https://hopperzero.dev/docs/instruction-introspection).
 
-## Visit an ordered account table (0.6 source workspace)
+## Visit an ordered account table (0.6)
 
 `RemainingAccounts::visit_rows` admits each distinct account on its first row. An admission callback can retain a checked borrow or produce application state for that account, such as the amount available in an SPL token holding. A second callback processes every row in the signed order, including revisits. The visitor enforces the table capacity, first-use order, distinct identities and use of every supplied account. It allocates bounded stack storage and releases admitted values when the call returns. Propagate a failure to obtain transaction rollback. [Quote and SPL budget examples](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-quote/README.md#visit-accounts-in-first-use-order)
 

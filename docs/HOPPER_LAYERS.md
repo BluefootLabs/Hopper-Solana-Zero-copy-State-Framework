@@ -36,7 +36,7 @@ Framework mode centers these pieces:
 This path is published as `hopper-lang` and imported as `hopper`:
 
 ```toml
-hopper = { package = "hopper-lang", version = "0.5.0", features = ["proc-macros"] }
+hopper = { package = "hopper-lang", version = "0.6.0", features = ["proc-macros"] }
 ```
 
 See release status for registry availability. Use a local path when developing

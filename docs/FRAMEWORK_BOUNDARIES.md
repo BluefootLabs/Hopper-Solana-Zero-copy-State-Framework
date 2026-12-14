@@ -14,13 +14,13 @@ crate versions can differ.
 | Framework and revision | Boundary examined | Hopper counterpart and limit |
 | --- | --- | --- |
 | Pinocchio `d81610e9` | [Entrypoint parsing](https://github.com/anza-xyz/pinocchio/blob/d81610e9dafefe978c09a92aaa157686fd62d0fd/sdk/src/entrypoint/mod.rs) and [native authoring](https://github.com/anza-xyz/pinocchio/blob/d81610e9dafefe978c09a92aaa157686fd62d0fd/sdk/src/lib.rs) provide direct account views and eager or lazy input handling. | Use `hopper-native` for direct account access and checked CPI; use typed account bindings when generated admission checks help. [Migration examples](FROM_PINOCCHIO.md) describe the different types and contracts a port must preserve. |
-| Pina `901ffbe5` | [Account traits](https://github.com/pina-rs/pina/blob/901ffbe5f651d23a1c922c349453f15c50585e32/crates/pina/src/traits.rs) distinguish structural validation of a zero-copy companion from application validation, including fixed-representation initialization failure handling. | Hopper's unreleased `Pod::validate_value` composes representation checks through aliases, arrays, and nested fields. It does not run application authorization or account `#[check]` rules. |
+| Pina `901ffbe5` | [Account traits](https://github.com/pina-rs/pina/blob/901ffbe5f651d23a1c922c349453f15c50585e32/crates/pina/src/traits.rs) distinguish structural validation of a zero-copy companion from application validation, including fixed-representation initialization failure handling. | Hopper's `Pod::validate_value`, new in 0.6, composes representation checks through aliases, arrays, and nested fields. It does not run application authorization or account `#[check]` rules. |
 | Quasar `b0de7db4` | [AccountLoad](https://github.com/blueshift-gg/quasar/blob/b0de7db4cd271654a2dcf78807dd865e98e0b339/lang/src/account_load.rs) separates intrinsic checks from normal validation and checked duplicate-account loading. | Hopper has typed account validation, runtime borrow guards, and explicit raw escape hatches. Checked argument parsing establishes neither account uniqueness nor account provenance. |
 | Anchor v2 `7fa5b114` | [Account cursor](https://github.com/otter-sec/anchor/blob/7fa5b11408ae73e3669635d13610f2207e3dfce9/lang-v2/src/cursor.rs) tracks duplicate accounts, including remaining-account walks. Its [authoring guide](https://github.com/otter-sec/anchor/blob/7fa5b11408ae73e3669635d13610f2207e3dfce9/lang-v2/README.md) describes trait-based extension points, migration changes, and an unaudited alpha. | Hopper combines generated admission with runtime borrows, explicit wire layouts, and optional write contracts. Its internal verification does not replace independent review. |
 
 Quasar's [instruction guide](https://quasar-lang.com/docs/core-concepts/instructions)
 also documents generated argument views and borrowed dynamic inputs. Hopper's
-unreleased addition makes an explicitly declared argument type reusable between
+0.6 addition makes an explicitly declared argument type reusable between
 manual parsing and generated handlers. It is a concrete authoring choice, not
 a claim that borrowed decoding is exclusive to Hopper.
 
@@ -32,7 +32,7 @@ a claim that borrowed decoding is exclusive to Hopper.
 | Signed CPI | Checked invocation and token/System Program builders | Callee identity, account order, signer seeds, supported token extensions, outcome checks |
 | Existing account bytes | Explicit raw/foreign layout or a reviewed migration | Exact wire format; adding a Hopper header changes an existing account ABI |
 | Typed application handlers | `#[program]`, `#[derive(Accounts)]`, declared constraints | Authority and lifecycle rules, rejected transactions, account initialization |
-| Borrowed instruction payloads | Manual checked parsing or unreleased `&MyArgs` dispatch | Discriminator, fixed footprint, nested representations, explicit tail semantics |
+| Borrowed instruction payloads | Manual checked parsing or `&MyArgs` dispatch | Discriminator, fixed footprint, nested representations, explicit tail semantics |
 | Tooling and mutation contracts | Generated manifests, optional write policies, evidence checks | Actual enforcement scope and compatibility with the application's clients |
 
 Hopper owns its native runtime rather than wrapping Pinocchio. The advantage to
