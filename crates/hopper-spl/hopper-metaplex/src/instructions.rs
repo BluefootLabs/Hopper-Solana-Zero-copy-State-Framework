@@ -203,59 +203,80 @@ impl CreateMetadataAccountV3<'_> {
         tape.write_option_none()?; // collection_details: None
         let len = tape.len();
 
-        // Account list. The optional rent account is appended only if
-        // present so the on-chain program sees the right account count.
-        // Two branches because the metas array has a different length
-        // in each case and Rust arrays carry their length in the type.
-        if let Some(rent) = self.rent {
-            let metas = [
-                InstructionAccount::writable(self.metadata.address()),
-                InstructionAccount::readonly(self.mint.address()),
-                InstructionAccount::readonly_signer(self.mint_authority.address()),
-                InstructionAccount::writable_signer(self.payer.address()),
-                InstructionAccount::readonly_signer(self.update_authority.address()),
-                InstructionAccount::readonly(self.system_program.address()),
-                InstructionAccount::readonly(rent.address()),
-            ];
-            let views = [
-                self.metadata,
-                self.mint,
-                self.mint_authority,
-                self.payer,
-                self.update_authority,
-                self.system_program,
-                rent,
-            ];
-            let instruction = InstructionView {
-                program_id: &MPL_TOKEN_METADATA_PROGRAM_ID,
-                data: &buf[..len],
-                accounts: &metas,
-            };
-            hopper_runtime::cpi::invoke_signed(&instruction, &views, signers)
-        } else {
-            let metas = [
-                InstructionAccount::writable(self.metadata.address()),
-                InstructionAccount::readonly(self.mint.address()),
-                InstructionAccount::readonly_signer(self.mint_authority.address()),
-                InstructionAccount::writable_signer(self.payer.address()),
-                InstructionAccount::readonly_signer(self.update_authority.address()),
-                InstructionAccount::readonly(self.system_program.address()),
-            ];
-            let views = [
-                self.metadata,
-                self.mint,
-                self.mint_authority,
-                self.payer,
-                self.update_authority,
-                self.system_program,
-            ];
-            let instruction = InstructionView {
-                program_id: &MPL_TOKEN_METADATA_PROGRAM_ID,
-                data: &buf[..len],
-                accounts: &metas,
-            };
-            hopper_runtime::cpi::invoke_signed(&instruction, &views, signers)
+        // The optional rent account is appended only if present, so the
+        // on-chain program sees the right account count. Each length is a
+        // function of its own, below.
+        let data = &buf[..len];
+        match self.rent {
+            Some(rent) => self.call_with_rent(rent, data, signers),
+            None => self.call_without_rent(data, signers),
         }
+    }
+
+    // Two functions, one for each length of the account list, and neither
+    // inlined. Each writes its metas from the views it passes, so the
+    // call's address tests compare an account with itself and its role
+    // flags are constants, and the compiler drops both for as long as it
+    // can see the metas it wrote. As two branches of one function it
+    // joined their checks and read every meta back from the stack:
+    // fourteen instructions an account for the address alone.
+    #[inline(never)]
+    fn call_with_rent(
+        &self,
+        rent: &AccountView<'_>,
+        data: &[u8],
+        signers: &[Signer<'_, '_>],
+    ) -> ProgramResult {
+        let metas = [
+            InstructionAccount::writable(self.metadata.address()),
+            InstructionAccount::readonly(self.mint.address()),
+            InstructionAccount::readonly_signer(self.mint_authority.address()),
+            InstructionAccount::writable_signer(self.payer.address()),
+            InstructionAccount::readonly_signer(self.update_authority.address()),
+            InstructionAccount::readonly(self.system_program.address()),
+            InstructionAccount::readonly(rent.address()),
+        ];
+        let views = [
+            self.metadata,
+            self.mint,
+            self.mint_authority,
+            self.payer,
+            self.update_authority,
+            self.system_program,
+            rent,
+        ];
+        let instruction = InstructionView {
+            program_id: &MPL_TOKEN_METADATA_PROGRAM_ID,
+            data,
+            accounts: &metas,
+        };
+        hopper_runtime::cpi::invoke_signed(&instruction, &views, signers)
+    }
+
+    #[inline(never)]
+    fn call_without_rent(&self, data: &[u8], signers: &[Signer<'_, '_>]) -> ProgramResult {
+        let metas = [
+            InstructionAccount::writable(self.metadata.address()),
+            InstructionAccount::readonly(self.mint.address()),
+            InstructionAccount::readonly_signer(self.mint_authority.address()),
+            InstructionAccount::writable_signer(self.payer.address()),
+            InstructionAccount::readonly_signer(self.update_authority.address()),
+            InstructionAccount::readonly(self.system_program.address()),
+        ];
+        let views = [
+            self.metadata,
+            self.mint,
+            self.mint_authority,
+            self.payer,
+            self.update_authority,
+            self.system_program,
+        ];
+        let instruction = InstructionView {
+            program_id: &MPL_TOKEN_METADATA_PROGRAM_ID,
+            data,
+            accounts: &metas,
+        };
+        hopper_runtime::cpi::invoke_signed(&instruction, &views, signers)
     }
 }
 
@@ -310,63 +331,79 @@ impl CreateMasterEditionV3<'_> {
         tape.write_option_u64_le(self.max_supply)?;
         let len = tape.len();
 
-        if let Some(rent) = self.rent {
-            let metas = [
-                InstructionAccount::writable(self.edition.address()),
-                InstructionAccount::writable(self.mint.address()),
-                InstructionAccount::readonly_signer(self.update_authority.address()),
-                InstructionAccount::readonly_signer(self.mint_authority.address()),
-                InstructionAccount::writable_signer(self.payer.address()),
-                InstructionAccount::readonly(self.metadata.address()),
-                InstructionAccount::readonly(self.token_program.address()),
-                InstructionAccount::readonly(self.system_program.address()),
-                InstructionAccount::readonly(rent.address()),
-            ];
-            let views = [
-                self.edition,
-                self.mint,
-                self.update_authority,
-                self.mint_authority,
-                self.payer,
-                self.metadata,
-                self.token_program,
-                self.system_program,
-                rent,
-            ];
-            let instruction = InstructionView {
-                program_id: &MPL_TOKEN_METADATA_PROGRAM_ID,
-                data: &buf[..len],
-                accounts: &metas,
-            };
-            hopper_runtime::cpi::invoke_signed(&instruction, &views, signers)
-        } else {
-            let metas = [
-                InstructionAccount::writable(self.edition.address()),
-                InstructionAccount::writable(self.mint.address()),
-                InstructionAccount::readonly_signer(self.update_authority.address()),
-                InstructionAccount::readonly_signer(self.mint_authority.address()),
-                InstructionAccount::writable_signer(self.payer.address()),
-                InstructionAccount::readonly(self.metadata.address()),
-                InstructionAccount::readonly(self.token_program.address()),
-                InstructionAccount::readonly(self.system_program.address()),
-            ];
-            let views = [
-                self.edition,
-                self.mint,
-                self.update_authority,
-                self.mint_authority,
-                self.payer,
-                self.metadata,
-                self.token_program,
-                self.system_program,
-            ];
-            let instruction = InstructionView {
-                program_id: &MPL_TOKEN_METADATA_PROGRAM_ID,
-                data: &buf[..len],
-                accounts: &metas,
-            };
-            hopper_runtime::cpi::invoke_signed(&instruction, &views, signers)
+        let data = &buf[..len];
+        match self.rent {
+            Some(rent) => self.call_with_rent(rent, data, signers),
+            None => self.call_without_rent(data, signers),
         }
+    }
+
+    // One function for each length, as in `CreateMetadataAccountV3`.
+    #[inline(never)]
+    fn call_with_rent(
+        &self,
+        rent: &AccountView<'_>,
+        data: &[u8],
+        signers: &[Signer<'_, '_>],
+    ) -> ProgramResult {
+        let metas = [
+            InstructionAccount::writable(self.edition.address()),
+            InstructionAccount::writable(self.mint.address()),
+            InstructionAccount::readonly_signer(self.update_authority.address()),
+            InstructionAccount::readonly_signer(self.mint_authority.address()),
+            InstructionAccount::writable_signer(self.payer.address()),
+            InstructionAccount::readonly(self.metadata.address()),
+            InstructionAccount::readonly(self.token_program.address()),
+            InstructionAccount::readonly(self.system_program.address()),
+            InstructionAccount::readonly(rent.address()),
+        ];
+        let views = [
+            self.edition,
+            self.mint,
+            self.update_authority,
+            self.mint_authority,
+            self.payer,
+            self.metadata,
+            self.token_program,
+            self.system_program,
+            rent,
+        ];
+        let instruction = InstructionView {
+            program_id: &MPL_TOKEN_METADATA_PROGRAM_ID,
+            data,
+            accounts: &metas,
+        };
+        hopper_runtime::cpi::invoke_signed(&instruction, &views, signers)
+    }
+
+    #[inline(never)]
+    fn call_without_rent(&self, data: &[u8], signers: &[Signer<'_, '_>]) -> ProgramResult {
+        let metas = [
+            InstructionAccount::writable(self.edition.address()),
+            InstructionAccount::writable(self.mint.address()),
+            InstructionAccount::readonly_signer(self.update_authority.address()),
+            InstructionAccount::readonly_signer(self.mint_authority.address()),
+            InstructionAccount::writable_signer(self.payer.address()),
+            InstructionAccount::readonly(self.metadata.address()),
+            InstructionAccount::readonly(self.token_program.address()),
+            InstructionAccount::readonly(self.system_program.address()),
+        ];
+        let views = [
+            self.edition,
+            self.mint,
+            self.update_authority,
+            self.mint_authority,
+            self.payer,
+            self.metadata,
+            self.token_program,
+            self.system_program,
+        ];
+        let instruction = InstructionView {
+            program_id: &MPL_TOKEN_METADATA_PROGRAM_ID,
+            data,
+            accounts: &metas,
+        };
+        hopper_runtime::cpi::invoke_signed(&instruction, &views, signers)
     }
 }
 

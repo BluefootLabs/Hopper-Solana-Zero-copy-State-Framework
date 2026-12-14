@@ -1,5 +1,9 @@
 # Hopper program measurements
 
+## December 13: wide calls that check before they write
+
+A call of six accounts or more now runs every check before it writes its first record, and the two Metaplex builders make each length of their call in its own function. `hopper_nft_mint`, the one program the round below grew, went from 25,888 bytes to 17,304, and its two calls from 2,182 and 1,821 CU to 2,066 and 1,502 against a stand-in at the Metaplex address. Across all 88 workspace programs 14 shrank, by 15,016 bytes between them, and none grew. In the compiled suites of the programs that changed, 34 compute unit figures fell and none rose. The four comparison programs are byte for byte what they were, so every row below stands. [What was wrong, every build measured and the refusal tests](audit/checked-calls-2026-12-13/README.md)
+
 ## December 13: call records that hold what the loader reads
 
 A call's account record now writes the five fields the loader reads and leaves the rent epoch and the three flags alone, and a call that signs for nothing no longer loads a seed pointer. 7 of 17 comparison rows got cheaper and none dearer, and Hopper leads or ties [16 of 17](audit/call-records-2026-12-13/scorecard.md). Treasury deposit is 1,217 CU, level with Quasar's release branch. The four checked programs are 736, 3,360, 6,352 and 18,392 bytes. The treasury is 1,616 bytes under Pinocchio r2. Counter and vault are 160 and 360 bytes over it. The one row behind is the checked hello against a hello that only logs. Across all 88 workspace programs 58 shrank, by 10,368 bytes between them, and one grew by 1,584. [What changed, every row and the trials that were dropped](audit/call-records-2026-12-13/README.md)

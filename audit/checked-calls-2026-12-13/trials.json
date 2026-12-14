@@ -1,0 +1,463 @@
+[
+  {
+    "trial": "checks-first-out-of-line",
+    "change": "Every checked call, the borrow-checked tier included, runs its checks before its records. A meta's address is tested by pointer, and compared byte for byte in a function of its own when the pointers differ.",
+    "programsIdentical": 68,
+    "programsSmaller": 16,
+    "bytesRemoved": 18280,
+    "programsLarger": {
+      "hopper_confidential_lab.so": 80,
+      "hopper_router.so": 232,
+      "hopper_runtime_lifecycle_fixture.so": 40
+    },
+    "nftMintBytes": 16648,
+    "computeUnits": {
+      "mint_plan_sbf": {
+        "cheaper": 0,
+        "same": 65,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "nft_mint_sbf": {
+        "cheaper": 2,
+        "same": 0,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_escrow_sbf": {
+        "cheaper": 11,
+        "same": 83,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_init_sbf": {
+        "cheaper": 15,
+        "same": 4,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_outcomes_sbf": {
+        "cheaper": 0,
+        "same": 4,
+        "dearer": 10,
+        "largestIncrease": 5
+      },
+      "typed_calls_sbf": {
+        "cheaper": 2,
+        "same": 0,
+        "dearer": 0,
+        "largestIncrease": 0
+      }
+    }
+  },
+  {
+    "trial": "checks-first",
+    "change": "The same with the byte comparison inline, and the borrow-checked tier left as it was.",
+    "programsIdentical": 69,
+    "programsSmaller": 18,
+    "bytesRemoved": 17480,
+    "programsLarger": {},
+    "nftMintBytes": 18152,
+    "computeUnits": {
+      "ambient_gate_sbf": {
+        "cheaper": 2,
+        "same": 35,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "lifecycle_sbf": {
+        "cheaper": 2,
+        "same": 5,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "mint_plan_sbf": {
+        "cheaper": 0,
+        "same": 65,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "nft_mint_sbf": {
+        "cheaper": 2,
+        "same": 0,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "runtime_choice_sbf": {
+        "cheaper": 13,
+        "same": 1,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_escrow_sbf": {
+        "cheaper": 11,
+        "same": 83,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_init_sbf": {
+        "cheaper": 15,
+        "same": 4,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_outcomes_sbf": {
+        "cheaper": 0,
+        "same": 4,
+        "dearer": 10,
+        "largestIncrease": 5
+      },
+      "typed_calls_sbf": {
+        "cheaper": 2,
+        "same": 0,
+        "dearer": 0,
+        "largestIncrease": 0
+      }
+    }
+  },
+  {
+    "trial": "checks-first-scan-by-address",
+    "change": "The same, with the repeated-writable scan comparing addresses and not records.",
+    "programsIdentical": 71,
+    "programsSmaller": 11,
+    "bytesRemoved": 14744,
+    "programsLarger": {
+      "hopper_cicada.so": 72,
+      "hopper_confidential_lab.so": 24,
+      "hopper_stablecoin_memo_pay.so": 216,
+      "hopper_token_lab.so": 24,
+      "hopper_token_outcomes_fixture.so": 64
+    },
+    "nftMintBytes": 18296,
+    "computeUnits": {
+      "ambient_gate_sbf": {
+        "cheaper": 2,
+        "same": 35,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "lifecycle_sbf": {
+        "cheaper": 2,
+        "same": 5,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "mint_plan_sbf": {
+        "cheaper": 0,
+        "same": 65,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "nft_mint_sbf": {
+        "cheaper": 2,
+        "same": 0,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "runtime_choice_sbf": {
+        "cheaper": 13,
+        "same": 1,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_escrow_sbf": {
+        "cheaper": 0,
+        "same": 94,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_init_sbf": {
+        "cheaper": 6,
+        "same": 13,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_outcomes_sbf": {
+        "cheaper": 0,
+        "same": 4,
+        "dearer": 10,
+        "largestIncrease": 6
+      },
+      "typed_calls_sbf": {
+        "cheaper": 2,
+        "same": 0,
+        "dearer": 0,
+        "largestIncrease": 0
+      }
+    }
+  },
+  {
+    "trial": "checks-first-transfer-split",
+    "change": "checks-first, with the interface TransferChecked split into one function for each length.",
+    "programsIdentical": 69,
+    "programsSmaller": 15,
+    "bytesRemoved": 15704,
+    "programsLarger": {
+      "hopper_cicada.so": 1512,
+      "hopper_stablecoin_memo_pay.so": 256,
+      "hopper_token_outcomes_fixture.so": 88
+    },
+    "nftMintBytes": 18152,
+    "computeUnits": {
+      "ambient_gate_sbf": {
+        "cheaper": 2,
+        "same": 35,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "lifecycle_sbf": {
+        "cheaper": 2,
+        "same": 5,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "mint_plan_sbf": {
+        "cheaper": 0,
+        "same": 65,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "nft_mint_sbf": {
+        "cheaper": 2,
+        "same": 0,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "runtime_choice_sbf": {
+        "cheaper": 13,
+        "same": 1,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_escrow_sbf": {
+        "cheaper": 11,
+        "same": 83,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_init_sbf": {
+        "cheaper": 15,
+        "same": 4,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_outcomes_sbf": {
+        "cheaper": 0,
+        "same": 4,
+        "dearer": 10,
+        "largestIncrease": 22
+      },
+      "typed_calls_sbf": {
+        "cheaper": 2,
+        "same": 0,
+        "dearer": 0,
+        "largestIncrease": 0
+      }
+    }
+  },
+  {
+    "trial": "single-pass-pointer-test",
+    "change": "The single pass kept for every call, with the pointer test in it.",
+    "programsIdentical": 71,
+    "programsSmaller": 11,
+    "bytesRemoved": 8248,
+    "programsLarger": {
+      "hopper_anchor_idl_caller.so": 40,
+      "hopper_runtime_gate_fixture.so": 16,
+      "hopper_runtime_lifecycle_fixture.so": 40,
+      "hopper_token_2022_ata.so": 168,
+      "hopper_typed_calls_client.so": 56,
+      "hopper_typed_calls_scribe.so": 40
+    },
+    "nftMintBytes": 20592,
+    "computeUnits": {
+      "ambient_gate_sbf": {
+        "cheaper": 2,
+        "same": 35,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "lifecycle_sbf": {
+        "cheaper": 2,
+        "same": 5,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "mint_plan_sbf": {
+        "cheaper": 0,
+        "same": 65,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "nft_mint_sbf": {
+        "cheaper": 2,
+        "same": 0,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "runtime_choice_sbf": {
+        "cheaper": 0,
+        "same": 14,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_escrow_sbf": {
+        "cheaper": 11,
+        "same": 83,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_init_sbf": {
+        "cheaper": 11,
+        "same": 8,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_outcomes_sbf": {
+        "cheaper": 10,
+        "same": 4,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "typed_calls_sbf": {
+        "cheaper": 2,
+        "same": 0,
+        "dearer": 0,
+        "largestIncrease": 0
+      }
+    }
+  },
+  {
+    "trial": "every-width-in-the-kept-body",
+    "change": "The kept source with the line at zero accounts, so every call takes the checks-first body, and the interface TransferChecked writing its metas once in each branch.",
+    "programsIdentical": 69,
+    "programsSmaller": 16,
+    "bytesRemoved": 17416,
+    "programsLarger": {
+      "hopper_cicada.so": 400,
+      "hopper_token_outcomes_fixture.so": 544
+    },
+    "nftMintBytes": 17304,
+    "computeUnits": {
+      "ambient_gate_sbf": {
+        "cheaper": 14,
+        "same": 23,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "lifecycle_sbf": {
+        "cheaper": 4,
+        "same": 2,
+        "dearer": 1,
+        "largestIncrease": 4
+      },
+      "mint_plan_sbf": {
+        "cheaper": 0,
+        "same": 65,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "nft_mint_sbf": {
+        "cheaper": 2,
+        "same": 0,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "runtime_choice_sbf": {
+        "cheaper": 13,
+        "same": 1,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_escrow_sbf": {
+        "cheaper": 11,
+        "same": 83,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_init_sbf": {
+        "cheaper": 15,
+        "same": 4,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_outcomes_sbf": {
+        "cheaper": 0,
+        "same": 4,
+        "dearer": 10,
+        "largestIncrease": 47
+      },
+      "typed_calls_sbf": {
+        "cheaper": 2,
+        "same": 0,
+        "dearer": 0,
+        "largestIncrease": 0
+      }
+    }
+  },
+  {
+    "trial": "wide-calls-check-first",
+    "change": "Calls of six accounts or more check first. Shorter calls are as committed. Kept.",
+    "programsIdentical": 74,
+    "programsSmaller": 14,
+    "bytesRemoved": 15016,
+    "programsLarger": {},
+    "nftMintBytes": 17304,
+    "computeUnits": {
+      "ambient_gate_sbf": {
+        "cheaper": 0,
+        "same": 37,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "lifecycle_sbf": {
+        "cheaper": 0,
+        "same": 7,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "mint_plan_sbf": {
+        "cheaper": 0,
+        "same": 65,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "nft_mint_sbf": {
+        "cheaper": 2,
+        "same": 0,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "runtime_choice_sbf": {
+        "cheaper": 0,
+        "same": 14,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_escrow_sbf": {
+        "cheaper": 11,
+        "same": 83,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_init_sbf": {
+        "cheaper": 11,
+        "same": 8,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "token_outcomes_sbf": {
+        "cheaper": 10,
+        "same": 4,
+        "dearer": 0,
+        "largestIncrease": 0
+      },
+      "typed_calls_sbf": {
+        "cheaper": 0,
+        "same": 2,
+        "dearer": 0,
+        "largestIncrease": 0
+      }
+    }
+  }
+]

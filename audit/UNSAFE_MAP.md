@@ -11,13 +11,13 @@ one, with a SHA-256 of its code.
 
 ## Totals
 
-- Sites: 1,087 (330 more inside test and proof modules are not listed)
-- `specific`: a `SAFETY` comment or `# Safety` section written for the site: 1,008
+- Sites: 1,090 (331 more inside test and proof modules are not listed)
+- `specific`: a `SAFETY` comment or `# Safety` section written for the site: 1,011
 - `shared`: the `SAFETY` comment of a neighbouring site within three lines: 79
 - `unlabelled`: a comment directly above with no `SAFETY` label: 0
 - `boilerplate`: the sentence every unreasoned site carries: 0
 - `none`: no comment next to the site: 0
-- Enclosing function called by name from a test, proof, or fuzz target: 630 of 874 attributable
+- Enclosing function called by name from a test, proof, or fuzz target: 633 of 877 attributable
 - Not called by name, reached through a function a test calls: 227
 - Compiled for the VM only, so covered by the compiled-program suites and devnet, not by host tests: 29
 - Attributable, on the host, and not reached from any test: 0
@@ -40,7 +40,7 @@ names too common to attribute (`new`, `get`, `load`).
 
 | Crate | Sites | Specific | Shared | Unlabelled | Boilerplate | None | Public unsafe fn | Called from a test |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `hopper-runtime` | 484 | 464 | 20 | 0 | 0 | 0 | 85 | 274 |
+| `hopper-runtime` | 487 | 467 | 20 | 0 | 0 | 0 | 85 | 277 |
 | `hopper-native` | 373 | 325 | 48 | 0 | 0 | 0 | 43 | 255 |
 | `hopper-core` | 126 | 117 | 9 | 0 | 0 | 0 | 6 | 60 |
 | `hopper-macros-proc` | 47 | 47 | 0 | 0 | 0 | 0 | 5 | 4 |
@@ -59,7 +59,7 @@ names too common to attribute (`new`, `get`, `load`).
 | `crates/hopper-native/src/account_view.rs` | 74 | 0 | 15 |
 | `crates/hopper-native/src/raw_input.rs` | 74 | 0 | 1 |
 | `crates/hopper-runtime/src/account.rs` | 70 | 0 | 23 |
-| `crates/hopper-runtime/src/cpi.rs` | 53 | 0 | 44 |
+| `crates/hopper-runtime/src/cpi.rs` | 56 | 0 | 44 |
 | `crates/hopper-runtime/src/syscalls.rs` | 46 | 0 | 38 |
 | `crates/hopper-runtime/src/account_wrappers.rs` | 44 | 0 | 11 |
 | `crates/hopper-runtime/src/lib.rs` | 36 | 0 | 8 |
@@ -190,9 +190,9 @@ with its code.
 | `crates/hopper-runtime/src/context.rs::as_mut_ptr#1` | 1063 | pub unsafe fn | specific | none |
 | `crates/hopper-runtime/src/cpi.rs::invoke_signed_unchecked#1` | 83 | pub unsafe fn | specific | through `forward_indexed_compact_in` |
 | `crates/hopper-runtime/src/cpi.rs::invoke_unsigned_unchecked#1` | 134 | pub unsafe fn | specific | through `invoke_signed` |
-| `crates/hopper-runtime/src/cpi.rs::invoke_signed_funded_create_at#1` | 1047 | pub unsafe fn | specific | through `invoke_signed_at` |
-| `crates/hopper-runtime/src/cpi.rs::submit_deduped#1` | 1404 | pub unsafe fn | specific | through `invoke_signed` |
-| `crates/hopper-runtime/src/cpi.rs::submit_deduped_in#1` | 1462 | pub unsafe fn | specific | through `invoke_signed_deduped_in` |
+| `crates/hopper-runtime/src/cpi.rs::invoke_signed_funded_create_at#1` | 1161 | pub unsafe fn | specific | through `invoke_signed_at` |
+| `crates/hopper-runtime/src/cpi.rs::submit_deduped#1` | 1518 | pub unsafe fn | specific | through `invoke_signed` |
+| `crates/hopper-runtime/src/cpi.rs::submit_deduped_in#1` | 1576 | pub unsafe fn | specific | through `invoke_signed_deduped_in` |
 | `crates/hopper-runtime/src/foreign.rs::ExternalOverlay#1` | 171 | pub unsafe trait | specific | none |
 | `crates/hopper-runtime/src/layout.rs::StoredSeeds#1` | 193 | pub unsafe trait | specific | none |
 | `crates/hopper-runtime/src/syscalls.rs::sol_log_data#1` | 69 | pub unsafe fn | specific | through `emit_event` |

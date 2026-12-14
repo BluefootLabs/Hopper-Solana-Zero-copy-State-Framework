@@ -71,6 +71,8 @@ Bytes 40 to 55 of each account record handed to a call hold whatever the stack h
 
 Of the 88 workspace programs, 58 got smaller, by 10,368 bytes between them, and 29 are byte for byte what they were. `hopper_nft_mint` grew by 1,584 bytes, from 24,304 to 25,888. It makes two Metaplex calls of seven and nine accounts through the checked invoke, which builds the records in a loop. In the new program a function of 128 instructions is gone and another is 304 longer, which is what a loop laid out once for each account looks like. The same source built without the five-field record is 24,304 bytes again. Its compute units were not measured: no suite runs it against a Metaplex program. Nothing in the source asks for the longer layout and nothing was done to stop it.
 
+A round later the same day gave the program a compiled suite, found the cause and removed the growth: the program is 17,304 bytes. The cause was not the loop. Checks that a builder cannot fail were kept alive by the record stores between them. [Wide calls that check before they write](../checked-calls-2026-12-13/README.md)
+
 ## What was tried and dropped
 
 Each trial is the Hopper comparison programs, built with the comparison profile and replayed by the pinned observer. [The table script](trials.py) prints this from the files. Three trials were built for the treasury alone.

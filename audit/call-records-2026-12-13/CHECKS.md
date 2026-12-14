@@ -52,4 +52,4 @@ The assertion in the argument forms suite that failed before this work passes: a
 
 ## Not run
 
-The Kani proofs and Miri were not rerun, and nothing was sent to devnet. The five-field record and the unset seed pointer ran on Agave's loader through Mollusk and LiteSVM only. `hopper_nft_mint`, the one program that grew, has no compiled suite, so its compute units were not measured.
+The Kani proofs and Miri were not rerun, and nothing was sent to devnet. The five-field record and the unset seed pointer ran on Agave's loader through Mollusk and LiteSVM only. `hopper_nft_mint`, the one program that grew, has no compiled suite, so its compute units were not measured. [A later round](../checked-calls-2026-12-13/README.md) added the suite and removed the growth.

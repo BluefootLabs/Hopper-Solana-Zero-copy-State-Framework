@@ -1,0 +1,92 @@
+[
+  {
+    "trial": "before-the-record-change",
+    "change": "The tree before the five-field record.",
+    "bytes": 24304,
+    "sha256": "a5d1be490757edd9481d2709b5c2c8aed1b56dc5ee68ed62ec87611a6d0ba1bd",
+    "createMetadata": 2209,
+    "createMasterEdition": 1803,
+    "suitePassed": 2
+  },
+  {
+    "trial": "committed",
+    "change": "The tree with the five-field record, as committed.",
+    "bytes": 25888,
+    "sha256": "6fe64fe217631321919ae456a6d1e66aeb023cb54f736257d1bad9973822928a",
+    "createMetadata": 2182,
+    "createMasterEdition": 1821,
+    "suitePassed": 2
+  },
+  {
+    "trial": "bounded-call",
+    "change": "One meta list with a count known at run time, through the bounded call.",
+    "bytes": 9048,
+    "sha256": "5306d053c6c368ece5b80e86b576c98f850baed92eaa42945e3c2aabed8915bf",
+    "createMetadata": 2431,
+    "createMasterEdition": 2023,
+    "suitePassed": 2
+  },
+  {
+    "trial": "one-fixed-call",
+    "change": "One fixed-length call with the meta count known at run time.",
+    "bytes": 12328,
+    "sha256": "bc1cfe69ed57c557956602bb79042b35ad942375efd9f9a067c4d2229d6a3d1b",
+    "createMetadata": 2392,
+    "createMasterEdition": 2071,
+    "suitePassed": 2
+  },
+  {
+    "trial": "plain-loop",
+    "change": "The single pass written as a loop without closures.",
+    "bytes": 25792,
+    "sha256": "bbdb37811af4be2acd22dd6e4861e830611257fd501182bed661e19c120d2636",
+    "createMetadata": 2180,
+    "createMasterEdition": 1820,
+    "suitePassed": 2
+  },
+  {
+    "trial": "checks-first",
+    "change": "Every check before the first record. Builders unchanged.",
+    "bytes": 24168,
+    "sha256": "98e4624e94dd0d6673c87a2fec8d91c52ba8b22adc0b167c106980e8e1a878d2",
+    "createMetadata": 2189,
+    "createMasterEdition": 1498,
+    "suitePassed": 2
+  },
+  {
+    "trial": "checks-first-one-list",
+    "change": "The same, with each builder writing one meta list for both lengths.",
+    "bytes": 25888,
+    "sha256": "edcbf4f63307cd1a01322e0fc6451ba231cbbb1e5fd446a2181395dfd60b713d",
+    "createMetadata": 2201,
+    "createMasterEdition": 1652,
+    "suitePassed": 2
+  },
+  {
+    "trial": "checks-first-split",
+    "change": "The same, with each builder split into one function for each length.",
+    "bytes": 18328,
+    "sha256": "8d11fd5439f1456fa59bafc79b54fb33c7731c33e6c7d77d739e725be0b2f4a6",
+    "createMetadata": 2069,
+    "createMasterEdition": 1653,
+    "suitePassed": 2
+  },
+  {
+    "trial": "pointer-test",
+    "change": "Checks first with the pointer test. Builders unchanged.",
+    "bytes": 19624,
+    "sha256": "21e49e59d746af56ddb694ebee46d39b8338bb20f6be34641f853dab49c1724c",
+    "createMetadata": 2133,
+    "createMasterEdition": 1498,
+    "suitePassed": 2
+  },
+  {
+    "trial": "pointer-test-split",
+    "change": "Checks first, the pointer test and the split builders.",
+    "bytes": 16648,
+    "sha256": "f426cbf177b7480a0d3f71c6680c8e13beedd8043ef9ec804bdb4c78ff955aa4",
+    "createMetadata": 2066,
+    "createMasterEdition": 1502,
+    "suitePassed": 2
+  }
+]

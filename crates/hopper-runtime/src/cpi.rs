@@ -171,6 +171,114 @@ pub(crate) unsafe fn invoke_unsigned_unchecked(
 
 // ---------------------------------------------------------------------
 
+/// Whether a meta's address is the view's account.
+///
+/// A meta written from its view carries the view's own address pointer,
+/// and one pointer test settles it. Only a meta whose address came from
+/// somewhere else, a stored key or a constant, is compared byte for byte.
+#[inline(always)]
+fn names_the_account(view: &AccountView<'_>, address: &Address) -> bool {
+    core::ptr::eq(view.address(), address) || address_eq(view.address(), address)
+}
+
+/// The account count from which [`invoke_signed`] runs every check before
+/// it writes a record.
+///
+/// A builder writes its metas from the views it passes, so its address
+/// tests compare an account with itself and its role flags are constants,
+/// and the compiler can drop both for as long as nothing has been stored
+/// through a pointer it cannot follow. Writing a record stores into the
+/// account. In the single pass that store sits between two accounts'
+/// checks, and each later check reads its meta and its view back from the
+/// stack: fourteen instructions an account for the address alone.
+///
+/// With few accounts the single pass already folds, and checking first
+/// keeps every account's pointers alive for the second pass. The count is
+/// where the measurements crossed.
+const CHECKS_FIRST_FROM: usize = 6;
+
+/// [`invoke_signed`] for a call of [`CHECKS_FIRST_FROM`] accounts or more:
+/// every check, then every record.
+///
+/// The checks and their order are the single pass's. For each meta: the
+/// view names the meta's account, a required signer signed or a program
+/// address signs for it, a writable meta has a writable account, and the
+/// account's borrow state allows the access. Then the delegation sweep and
+/// the repeated-writable scan, as there. A record notes its account's
+/// length at entry, which is the same value whenever it is noted, so a
+/// call refused before the records leaves nothing behind that one refused
+/// halfway through the single pass did not.
+#[inline(always)]
+fn invoke_signed_checks_first<const ACCOUNTS: usize>(
+    instruction: &InstructionView<'_, '_, '_, '_>,
+    account_views: &[&AccountView<'_>; ACCOUNTS],
+    signers_seeds: &[Signer<'_, '_>],
+) -> ProgramResult {
+    let metas = instruction.accounts;
+    if ACCOUNTS < metas.len() {
+        return Err(ProgramError::NotEnoughAccountKeys);
+    }
+    let pda_signs = signer_authority_supplied(signers_seeds);
+
+    // A plain loop and no closures: this is inlined into the builder that
+    // makes the call, and a per-account closure there can be compiled as a
+    // function of its own, with what it captured passed through the stack.
+    let mut i = 0;
+    while i < metas.len() {
+        let actual = account_views[i];
+        let expected = &metas[i];
+
+        if !names_the_account(actual, expected.address) {
+            return Err(ProgramError::InvalidAccountData);
+        }
+
+        if expected.is_signer && !actual.is_signer() && !pda_signs {
+            return Err(ProgramError::MissingRequiredSignature);
+        }
+
+        if expected.is_writable && !actual.is_writable() {
+            return Err(ProgramError::Immutable);
+        }
+
+        if expected.is_writable {
+            actual.check_borrow_mut()?;
+        } else {
+            actual.check_borrow()?;
+        }
+        i += 1;
+    }
+
+    // Once per call and outside the per-account loop, as in the single
+    // pass.
+    if crate::write_policy::lamport_gate_active() {
+        for (meta, view) in metas.iter().zip(account_views.iter()) {
+            if meta.is_writable {
+                crate::write_policy::check_lamport_delegation(view.address())?;
+            }
+        }
+    }
+    validate_no_duplicate_writable(instruction, &account_views[..])?;
+
+    let mut cpi_accounts: [MaybeUninit<CpiAccount<'_>>; ACCOUNTS] =
+        // SAFETY: an array of `MaybeUninit<T>` is valid in any initialization
+        // state, and every element is written by the loop below before it
+        // is read.
+        unsafe { MaybeUninit::uninit().assume_init() };
+    let mut i = 0;
+    while i < ACCOUNTS {
+        cpi_accounts[i] = MaybeUninit::new(CpiAccount::from(account_views[i]));
+        i += 1;
+    }
+    // SAFETY: the loop above initialized all `ACCOUNTS` elements, and
+    // `MaybeUninit<T>` has the same layout as `T`.
+    let accounts: &[CpiAccount<'_>; ACCOUNTS] =
+        unsafe { &*(cpi_accounts.as_ptr() as *const [CpiAccount<'_>; ACCOUNTS]) };
+
+    // SAFETY: every meta's account passed its address, privilege and
+    // borrow checks above, which is the contract of the unchecked call.
+    unsafe { invoke_signed_unchecked(instruction, accounts.as_slice(), signers_seeds) }
+}
+
 /// Reject duplicate writable accounts before invoking CPI.
 #[inline]
 pub(crate) fn validate_no_duplicate_writable(
@@ -193,7 +301,9 @@ pub(crate) fn validate_no_duplicate_writable(
         if metas[i].is_writable {
             let mut j = i + 1;
             while j < metas.len() {
-                if metas[j].is_writable && address_eq(views[i].address(), views[j].address()) {
+                // One account named twice arrives as one record, so on
+                // chain this is a pointer test.
+                if metas[j].is_writable && crate::context::same_record(views[i], views[j]) {
                     return Err(ProgramError::AccountBorrowFailed);
                 }
                 j += 1;
@@ -737,6 +847,10 @@ pub fn invoke_signed<const ACCOUNTS: usize>(
     #[cfg(not(target_os = "solana"))]
     if let Some(result) = emulate_host_system(instruction, &account_views[..], signers_seeds) {
         return result;
+    }
+
+    if ACCOUNTS >= CHECKS_FIRST_FROM {
+        return invoke_signed_checks_first::<ACCOUNTS>(instruction, account_views, signers_seeds);
     }
 
     let metas_len = instruction.accounts.len();
@@ -3002,6 +3116,161 @@ mod tests {
                 ProgramError::AccountBorrowFailed
             );
         }
+    }
+
+    // -- A wide call checks first: same refusals, same order ---------------
+
+    /// One fault to plant in a call of `N` accounts.
+    #[derive(Clone, Copy, Debug)]
+    enum Fault {
+        None,
+        /// The meta at this index names an address no view has.
+        OtherAddress(usize),
+        /// The meta at this index asks for a signature its account lacks.
+        Unsigned(usize),
+        /// The meta at this index is writable and its account is not.
+        ReadOnly(usize),
+        /// The account at this index is borrowed when the call is made.
+        Borrowed(usize),
+        /// The last meta names the first account, both writable.
+        Twice,
+        /// A read-only account at 0 and the first account named twice.
+        ReadOnlyAndTwice,
+        /// One account both unsigned and read-only where its meta asks for
+        /// both.
+        UnsignedAndReadOnly(usize),
+        /// The meta's address is a copy of the account's, at another place.
+        CopiedAddress(usize),
+    }
+
+    /// Make one call of `N` writable accounts with `fault` planted, through
+    /// [`invoke_signed`], and return what it said. `tag` keeps the
+    /// addresses of two calls apart.
+    fn call_with<const N: usize>(fault: Fault, tag: u8) -> ProgramResult {
+        let program_id = Address::new_from_array([7; 32]);
+        let mut backings = std::vec::Vec::new();
+        let mut owned = std::vec::Vec::new();
+        for index in 0..N {
+            let mut key = [tag; 32];
+            key[0] = index as u8;
+            let (backing, view) = make_account(key);
+            let raw = view.account_ptr() as *mut RuntimeAccount;
+            let read_only = matches!(
+                fault,
+                Fault::ReadOnly(at) | Fault::UnsignedAndReadOnly(at) if at == index
+            ) || (matches!(fault, Fault::ReadOnlyAndTwice) && index == 0);
+            if read_only {
+                // SAFETY: `raw` is this test's own live record.
+                unsafe { (*raw).is_writable = 0 };
+            }
+            backings.push(backing);
+            owned.push(view);
+        }
+        let other = Address::new_from_array([0xEE; 32]);
+        let copies: std::vec::Vec<Address> = owned.iter().map(|view| *view.address()).collect();
+        let mut metas: std::vec::Vec<InstructionAccount<'_>> = owned
+            .iter()
+            .map(|view| InstructionAccount::writable(view.address()))
+            .collect();
+        match fault {
+            Fault::OtherAddress(at) => metas[at] = InstructionAccount::writable(&other),
+            Fault::Unsigned(at) | Fault::UnsignedAndReadOnly(at) => {
+                metas[at] = InstructionAccount::writable_signer(owned[at].address())
+            }
+            Fault::Twice | Fault::ReadOnlyAndTwice => {
+                metas[N - 1] = InstructionAccount::writable(owned[0].address())
+            }
+            Fault::CopiedAddress(at) => metas[at] = InstructionAccount::writable(&copies[at]),
+            Fault::None | Fault::ReadOnly(_) | Fault::Borrowed(_) => {}
+        }
+        let mut views: std::vec::Vec<&AccountView<'_>> = owned.iter().collect();
+        if matches!(fault, Fault::Twice | Fault::ReadOnlyAndTwice) {
+            views[N - 1] = &owned[0];
+        }
+        let views: [&AccountView<'_>; N] = views.try_into().ok().unwrap();
+        let guard = match fault {
+            Fault::Borrowed(at) => Some(owned[at].try_borrow_mut().unwrap()),
+            _ => None,
+        };
+        let instruction = InstructionView {
+            program_id: &program_id,
+            data: &[0u8],
+            accounts: &metas,
+        };
+        let result = invoke_signed::<N>(&instruction, &views, &[]);
+        drop(guard);
+        drop(backings);
+        result
+    }
+
+    #[test]
+    fn a_wide_call_refuses_what_a_short_one_refuses_in_the_same_order() {
+        // Five accounts take the single pass and six check first.
+        const SHORT: usize = CHECKS_FIRST_FROM - 1;
+        const WIDE: usize = CHECKS_FIRST_FROM;
+        assert_eq!(WIDE, 6);
+
+        let mut faults = std::vec![Fault::None, Fault::Twice, Fault::ReadOnlyAndTwice];
+        for at in [0, 2, SHORT - 1] {
+            faults.extend([
+                Fault::OtherAddress(at),
+                Fault::Unsigned(at),
+                Fault::ReadOnly(at),
+                Fault::Borrowed(at),
+                Fault::UnsignedAndReadOnly(at),
+                Fault::CopiedAddress(at),
+            ]);
+        }
+        for (number, fault) in faults.into_iter().enumerate() {
+            let short = call_with::<SHORT>(fault, 0x60 + number as u8);
+            let wide = call_with::<WIDE>(fault, 0xA0 + number as u8);
+            assert_eq!(short, wide, "{fault:?}");
+            let expected = match fault {
+                Fault::None | Fault::CopiedAddress(_) => Ok(()),
+                Fault::OtherAddress(_) => Err(ProgramError::InvalidAccountData),
+                // The signature is asked for before the writable flag.
+                Fault::Unsigned(_) | Fault::UnsignedAndReadOnly(_) => {
+                    Err(ProgramError::MissingRequiredSignature)
+                }
+                // A read-only account is refused where it stands, before
+                // the scan for an account named twice.
+                Fault::ReadOnly(_) | Fault::ReadOnlyAndTwice => Err(ProgramError::Immutable),
+                Fault::Borrowed(_) | Fault::Twice => Err(ProgramError::AccountBorrowFailed),
+            };
+            assert_eq!(wide, expected, "{fault:?}");
+        }
+
+        // The wide path by name, with a fault in its last account.
+        let (_backings, owned): (std::vec::Vec<_>, std::vec::Vec<_>) = (0..WIDE)
+            .map(|index| make_account([0xD0 + index as u8; 32]))
+            .unzip();
+        let other = Address::new_from_array([0xEF; 32]);
+        let mut metas: std::vec::Vec<InstructionAccount<'_>> = owned
+            .iter()
+            .map(|view| InstructionAccount::writable(view.address()))
+            .collect();
+        let views: std::vec::Vec<&AccountView<'_>> = owned.iter().collect();
+        let views: [&AccountView<'_>; WIDE] = views.try_into().ok().unwrap();
+        let program_id = Address::new_from_array([7; 32]);
+        let accepted = InstructionView {
+            program_id: &program_id,
+            data: &[0u8],
+            accounts: &metas,
+        };
+        assert_eq!(
+            invoke_signed_checks_first::<WIDE>(&accepted, &views, &[]),
+            Ok(())
+        );
+        metas[WIDE - 1] = InstructionAccount::writable(&other);
+        let refused = InstructionView {
+            program_id: &program_id,
+            data: &[0u8],
+            accounts: &metas,
+        };
+        assert_eq!(
+            invoke_signed_checks_first::<WIDE>(&refused, &views, &[]),
+            Err(ProgramError::InvalidAccountData)
+        );
     }
 }
 
