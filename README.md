@@ -718,8 +718,7 @@ for earlier package lineage.
 - [Token-2022, including confidential transfers](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/TOKEN_2022_GUIDE.md)
 - [Moving to 0.5](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/MIGRATION_0_5.md)
 
-Hopper is licensed under [Apache-2.0](LICENSE). `grillo-manifest`,
-`grillo-verifier` and `hopper-builtins` are MIT OR Apache-2.0. Copyright Boobies
-Interactive LLC, doing business as [Bluefoot Labs](https://www.bluefootlabs.xyz/).
+Hopper is licensed under [Apache-2.0](LICENSE), every crate of it. Copyright
+Boobies Interactive LLC, doing business as [Bluefoot Labs](https://www.bluefootlabs.xyz/).
 The names are covered by the [trademark policy](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/TRADEMARKS.md).
 See [security reporting](SECURITY.md) before disclosing a vulnerability.

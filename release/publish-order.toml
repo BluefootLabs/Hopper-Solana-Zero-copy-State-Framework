@@ -39,5 +39,5 @@ packages = [
 [version_overrides]
 grillo-manifest = "0.2.0"
 grillo-verifier = "0.2.0"
-hopper-builtins = "0.4.0"
+hopper-builtins = "0.4.1"
 hopper-topology = "0.2.0"

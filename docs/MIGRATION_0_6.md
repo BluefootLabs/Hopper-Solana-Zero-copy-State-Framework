@@ -903,11 +903,12 @@ Build a record with `CpiAccount::from(view)` as before. The native layer's
 
 ### The license
 
-From 0.6.0 every framework crate is Apache-2.0. `hopper-lang` and
-`hopper-native` were MIT OR Apache-2.0 through 0.5.0, and those versions keep
-the terms they were published with. `grillo-manifest`, `grillo-verifier` and
-`hopper-builtins` stay MIT OR Apache-2.0. Each package now carries its license
-text and a NOTICE file. If you redistribute Hopper, keep the NOTICE. The
+From this release every published crate is Apache-2.0. `hopper-lang`,
+`hopper-native`, `grillo-manifest`, `grillo-verifier` and `hopper-builtins`
+were MIT OR Apache-2.0, and the versions already published keep the terms
+they were published with. `hopper-builtins` is 0.4.1. It carries the license
+and the sBPF v3 syscall keys that 0.4.0 on crates.io does not have. Each
+package now carries its license text and a NOTICE file. If you redistribute Hopper, keep the NOTICE. The
 names are covered by the [trademark policy](../TRADEMARKS.md).
 
 ## Verification scope
