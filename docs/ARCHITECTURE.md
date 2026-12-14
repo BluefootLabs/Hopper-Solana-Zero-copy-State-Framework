@@ -155,7 +155,7 @@ The consumer makes no call into the issuer and needs no extra account to carry t
 
 ## Open questions
 
-Two placements can agree on every item quantity and every program error while requiring different deposits from the payer. Hopper's inventory comparison runs compiled versions against the same operations and measures both. A general declaration of the outcomes a caller can rely on, cost bounds included, is research and not a feature. So is equivalence of two programs beyond their declared fields. [Experiment and framework design](../research/framework-study-2026-11-28.md#a-framework-wide-hypothesis-worth-testing)
+Two placements can agree on every item quantity and every program error while requiring different deposits from the payer. Hopper's inventory comparison runs compiled versions against the same operations and measures both. A general declaration of the outcomes a caller can rely on, cost bounds included, is research and not a feature. So is equivalence of two programs beyond their declared fields.
 
 ## Concurrency and policies
 

@@ -20,6 +20,12 @@ checks all 28 builds against the recorded instruction CU, executable size,
 account bytes and rent. Its verifier inputs and observations go into
 `flows.json`. [Peer revision and scorecard](../../audit/framework-baseline-2026-12-11/README.md)
 
-Reference fixture attribution is retained in `reference/NOTICE.md`. Historical
+The cross-check rows rebuild pina's hand-written Pinocchio hello and counter.
+They are pina's code, Apache-2.0, and are not kept in this repository. Copy
+`benchmarks/framework-comparison/programs/hello/pinocchio` and
+`counter/pinocchio` from [pina](https://github.com/pina-rs/pina) at commit
+`aa81c8d1d5816bb932832adce1c5550cd74b6782` into `reference/hello` and
+`reference/counter` here, unchanged, or pass `--reference-dir`. Pass
+`--no-reference` to leave the two rows out. Historical
 measurement data remains research evidence. Product measurements and their
 scope are documented in [BENCHMARKS.md](../../BENCHMARKS.md).

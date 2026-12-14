@@ -120,10 +120,7 @@ For borrowed account and instruction sequences, indexed reads can use the
 validated byte extent to skip preceding elements. In a two-instruction program,
 reading the last of 128 one-byte votes fell from 2,189 to 1,047 CU. With 127
 weighted votes preceding it, the same operation fell from 2,697 to 2,572 CU.
-Both figures compare Hopper with the previous Hopper revision. The study
-includes the peer implementations, Solana feature activations, all 21 measured
-inputs and the independent migration and developer trials still needed.
-[Source study and measurements](../research/borrowed-sequences-2026-12-11.md)
+Both figures compare Hopper with the previous Hopper revision.
 
 ### From a Drift scaffold to a working port
 
@@ -162,7 +159,7 @@ mint completed all three operations. Both refusals preserved state.
 3. Close the three CU gaps above and reduce program and state sizes with the same account, borrow and write checks.
    Rebuild the pinned peers and replay all the other measured instructions.
    Compare CPI return handling against the current `anchor-next` branch
-   alongside its RC4 release. [Source refresh](../research/borrowed-sequences-2026-12-11.md#december-11-source-refresh)
+   alongside its RC4 release.
 
 The faucet now reads and writes its four config fields by name from one IDL.
 The port rebuilt to the same 15,408 bytes as its handwritten initializer. Its

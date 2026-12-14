@@ -185,8 +185,9 @@ exclude = [
     "tests/declare_program_whirlpool.rs",
     # Compiled by replay-record-scheduler.py against a separate Agave checkout.
     "scripts/record-scheduler-replay.rs",
-    # pina's pinocchio reference fixtures: standalone crates the framework
-    # comparison rebuilds as its cross-check, never part of this workspace.
+    # pina's pinocchio reference fixtures, kept locally and not in this
+    # repository: standalone crates the framework comparison rebuilds as its
+    # cross-check, never part of this workspace.
     "bench/framework-comparison/reference/hello",
     "bench/framework-comparison/reference/counter",
     # The Pinocchio router the route-leg measurement compares against: a

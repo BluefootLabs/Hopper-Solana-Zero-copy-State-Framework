@@ -21,8 +21,8 @@ Rows marked `pina published` are copied from pina's
 `d09c6f379fbf`, with the versions pina names. They were built
 with pina's toolchain, not this one. The rebuilt Pinocchio reference row,
 when present, is the cross-check: it is pina's hand-written Pinocchio
-program (vendored unmodified at pina commit `aa81c8d1d581`, see
-`reference/NOTICE.md`) built and measured here, so the gap between it and
+program (unmodified, from pina commit `aa81c8d1d581`, see the fixture
+note in `../README.md`) built and measured here, so the gap between it and
 the published Pinocchio row is the toolchain delta to keep in mind when
 reading the Hopper rows.
 

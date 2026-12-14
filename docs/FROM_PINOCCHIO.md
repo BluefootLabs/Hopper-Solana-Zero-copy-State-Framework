@@ -160,8 +160,7 @@ the account from being created.
 This is the program the table measures:
 [`bench/framework-comparison/programs/counter/hopper-substrate`](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/programs/counter/hopper-substrate/src/lib.rs).
 The Pinocchio program it sits next to is pina's hand-written counter,
-vendored unmodified in
-[`bench/framework-comparison/reference/counter`](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/reference/counter/src/lib.rs).
+[as pina had it at the measured commit](https://github.com/pina-rs/pina/blob/aa81c8d1d5816bb932832adce1c5550cd74b6782/benchmarks/framework-comparison/programs/counter/pinocchio/src/lib.rs).
 
 ## Name by name
 

@@ -26,7 +26,8 @@ Usage:
 
 `--reference-dir` points at a directory holding pina's own pinocchio fixtures
 (`hello/` and `counter/`, each a detached crate) and builds and measures them
-with the identical recipe. That cross-check is how the verifier is proven to
+with the identical recipe. The fixtures are pina's and are not kept in this
+repository: bench/framework-comparison/README.md says where they come from. That cross-check is how the verifier is proven to
 reproduce pina's published pinocchio numbers on this toolchain before any
 Hopper number is trusted.
 
@@ -403,8 +404,8 @@ def render_markdown(results: dict[str, object]) -> str:
         f"`{PINA_PUBLISHED_COMMIT[:12]}`, with the versions pina names. They were built",
         "with pina's toolchain, not this one. The rebuilt Pinocchio reference row,",
         "when present, is the cross-check: it is pina's hand-written Pinocchio",
-        "program (vendored unmodified at pina commit `aa81c8d1d581`, see",
-        "`reference/NOTICE.md`) built and measured here, so the gap between it and",
+        "program (unmodified, from pina commit `aa81c8d1d581`, see the fixture",
+        "note in `../README.md`) built and measured here, so the gap between it and",
         "the published Pinocchio row is the toolchain delta to keep in mind when",
         "reading the Hopper rows.",
         "",
@@ -669,6 +670,12 @@ def main() -> int:
         return check_doc_tables(Path(args.out))
     if args.no_reference:
         args.reference_dir = None
+    elif not (Path(args.reference_dir) / "counter" / "Cargo.toml").is_file():
+        raise SystemExit(
+            f"pina's pinocchio fixtures are not in {args.reference_dir}. "
+            "bench/framework-comparison/README.md says where to copy them from; "
+            "--no-reference leaves the cross-check rows out."
+        )
 
     source_commit = run(["git", "rev-parse", "HEAD"], cwd=REPO).strip()
     source_status = run(["git", "status", "--porcelain"], cwd=REPO)

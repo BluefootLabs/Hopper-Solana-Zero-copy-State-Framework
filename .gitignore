@@ -93,7 +93,11 @@ docs/THE_MOAT.md
 AUDIT.md
 ROADMAP.md
 
+# Notes kept locally
+/research/
+
 # Third-party source drops
+bench/framework-comparison/reference/
 quasar-master/
 quasar-master.zip
 pinocchio-main.zip
