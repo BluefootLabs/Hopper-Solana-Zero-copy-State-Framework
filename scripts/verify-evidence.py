@@ -56,6 +56,8 @@ NOT_ARCHIVED = {
 # against it. A copy that is present is verified like any other file.
 WITHDRAWN = {
     "audit/native-introspection-2026-09-27": ["research/review-scope.txt"],
+    "audit/borrowed-slices-2026-10-08": ["source-inputs.tar.gz"],
+    "audit/release-candidate-0-6-2026-10-09": ["source-inputs.tar.gz"],
 }
 
 

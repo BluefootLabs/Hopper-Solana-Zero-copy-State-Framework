@@ -96,6 +96,8 @@ ROADMAP.md
 # Notes kept locally
 /research/
 audit/native-introspection-2026-09-27/research/review-scope.txt
+audit/borrowed-slices-2026-10-08/source-inputs.tar.gz
+audit/release-candidate-0-6-2026-10-09/source-inputs.tar.gz
 
 # Third-party source drops
 bench/framework-comparison/reference/
