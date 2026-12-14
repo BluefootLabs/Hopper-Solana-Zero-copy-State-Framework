@@ -1,6 +1,6 @@
 # Client Generation
 
-In the 0.6 development workspace, the same manifest can generate a wallet instruction builder and an on-chain Rust verifier for the result of a prior call. [Import a verified result](INSTRUCTION_INTROSPECTION.md#import-a-verified-result-from-another-program)
+In 0.6, the same manifest can generate a wallet instruction builder and an on-chain Rust verifier for the result of a prior call. [Import a verified result](INSTRUCTION_INTROSPECTION.md#import-a-verified-result-from-another-program)
 
 In 0.6, `createQuoteWithRecords` derives the account list for a handler that reads and writes indexed collections. `describeInstructionCalls` reports the expected owner (`ownerProgram`), record access (`writable`) and supplied page privilege (`pageWritable`). A read-only record can live on a writable page. The CLI reads source-call schemas v1 through v5. An optional account-key encoding selects v5. Local record groups with account-backed namespaces use v2. A pinned publisher upgrades the program contract to v3 and identifies every group’s owner. An address argument used as a namespace selects v4 and records which instruction argument supplies the address. [Order quote and client example](../examples/hopper-record-quote/README.md)
 

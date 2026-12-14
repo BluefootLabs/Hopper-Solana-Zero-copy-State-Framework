@@ -118,7 +118,7 @@ Public-goods support and donations can be sent to `solanadevdao.sol` /
 
 ## License
 
-Apache-2.0. See [LICENSE-APACHE](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/LICENSE-APACHE).
+Apache-2.0. See [LICENSE](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/LICENSE).
 
 ## Native execution hardening
 

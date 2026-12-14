@@ -7,7 +7,7 @@ Reporting security issues responsibly matters.
 
 **Please do not open public GitHub issues for security findings.** Instead:
 
-- Email **security@bluefootlabs.com** with a description, reproduction
+- Email **quark@bluefoot.tech** with a description, reproduction
   steps, and any proof-of-concept code.
 - Or DM [@moonmanquark](https://x.com/moonmanquark) on X for an initial
   contact and we'll move to a secure channel.

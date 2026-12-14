@@ -1,12 +1,5 @@
 # hopper-derive
 
-In 0.6, `declare_program!` generates named writers for supported
-fixed-layout Anchor accounts and events. A port can write the original account
-layout and emit a log that its existing Anchor subscriber understands.
-[Fixed-layout writes and a working port](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/anchor-idl/README.md#write-an-imported-account-by-name)
-
-The 0.6 development workspace supports `declare_program!(issuer, "interfaces/issuer.json", facts { RULE });`. It generates a verifier, named roles and borrowed wire bodies from the vendored interface. [Using an imported contract](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#import-a-verified-result-from-another-program)
-
 [![Crates.io](https://img.shields.io/crates/v/hopper-derive.svg)](https://crates.io/crates/hopper-derive)
 [![Docs.rs](https://img.shields.io/docsrs/hopper-derive)](https://docs.rs/hopper-derive)
 
@@ -20,6 +13,15 @@ The proc-macro layer is optional. Programs can also use Hopper's declarative
 macros and runtime APIs directly. Generated code lowers to Hopper's typed
 layout, validation, and dispatch surfaces.
 
+## Recent additions
+
+In 0.6, `declare_program!` generates named writers for supported
+fixed-layout Anchor accounts and events. A port can write the original account
+layout and emit a log that its existing Anchor subscriber understands.
+[Fixed-layout writes and a working port](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/anchor-idl/README.md#write-an-imported-account-by-name)
+
+Hopper 0.6 supports `declare_program!(issuer, "interfaces/issuer.json", facts { RULE });`. It generates a verifier, named roles and borrowed wire bodies from the vendored interface. [Using an imported contract](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#import-a-verified-result-from-another-program)
+
 In 0.6, indexed state layouts generate `visit_indexed_page` and `visit_indexed_page_mut`. Each checks the canonical account and opens one borrow. The handler receives the original logical ID and selected cell for each row in sequence. [Example handler](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-quote/README.md#process-orders-by-page)
 
 The plural methods `visit_indexed_pages` and `visit_indexed_pages_mut` accept a bounded first-use page table and retain the checked borrow of each account across interleaved rows. [Interleaved handler and matched measurements](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-quote/README.md#visit-accounts-in-first-use-order)
@@ -30,7 +32,7 @@ Hopper 0.6 exports address derivations from supported `associated_token` and `se
 
 In 0.6, `#[outcome(credit(vault.balance) = expected_credit)]` checks an instruction argument against the change in a typed field. The macro keeps the original handler's errors and supports checking multiple fields together. [Syntax and execution scope](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-smoke/README.md#caller-specified-field-outcomes)
 
-The source-workspace manifest printer also describes recognized CPI expressions in ordinary `#[program]` handlers. Escrow's refund keeps its branch condition and signer seed expressions in the client description. Calls through imported helpers appear as unresolved. [Source analysis and limits](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/ARCHITECTURE.md#values-known-at-signing-and-values-learned-during-execution)
+The manifest printer also describes recognized CPI expressions in ordinary `#[program]` handlers. Escrow's refund keeps its branch condition and signer seed expressions in the client description. Calls through imported helpers appear as unresolved. [Source analysis and limits](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/ARCHITECTURE.md#values-known-at-signing-and-values-learned-during-execution)
 
 In 0.6, `#[hopper::state(indexed(field = stock, lanes = 4))]` makes a fixed array addressable by logical ID. Use `indexed_page(merchant, id)` to initialize a page. An empty typed handler with `#[transition(credit(page.stock[merchant, id]) = quantity)]` compiles to an in-place checked credit on the canonical page. The context supplies the application's signer and account requirements. Use `update_indexed` for a handwritten mutation. [Inventory example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-indexed-inventory/README.md)
 

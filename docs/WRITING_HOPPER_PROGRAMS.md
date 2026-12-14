@@ -1011,7 +1011,7 @@ and `hopper manager accounts list` match on the same bytes.
 given. Compact layouts cannot declare seeds: without the fingerprint there
 is nothing to show where an account came from.
 
-In the December 9 development build, updating the canonical stored-seed
+In the December 9 build, updating the canonical stored-seed
 counter used 170 CU and a 57-byte account. Checking the address by hashing
 used 335 CU and a 25-byte account. [Counter measurements](../audit/treasury-cu-2026-12-09/README.md)
 [The compiled tests](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs)

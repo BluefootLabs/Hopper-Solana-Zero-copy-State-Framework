@@ -1,9 +1,5 @@
 # hopper-systems
 
-The 0.6 development workspace can check how an account changed within a transaction. Use `check::BalanceChanges` for known transfer instructions, `fold_account_writes` for an application's own interpreter, or `AccountObservation<T>` to compare verified fields across an opaque call. [Compare an account across instructions](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#compare-an-account-across-instructions)
-
-In the 0.6 development workspace, a checked account fact can publish its wire layout and the earlier instructions it depends on. A separate program can use the same definition to verify and borrow the result through the Instructions sysvar. [Import a program contract](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#import-a-verified-result-from-another-program)
-
 [![Crates.io](https://img.shields.io/crates/v/hopper-systems.svg)](https://crates.io/crates/hopper-systems)
 [![Docs.rs](https://img.shields.io/docsrs/hopper-systems)](https://docs.rs/hopper-systems)
 
@@ -15,19 +11,7 @@ It provides account headers, ABI types, typed overlays, phased execution,
 borrowed collections, policy enforcement, mutation summaries, segment-level
 borrow checks, and cross-program interfaces.
 
-In 0.6, `placement::PageGeometry` maps a logical `u64` ID to a page number and record slot without allocating. `id_at(number, slot)` recovers the ID and rejects out-of-range inputs. Compiled bank placements expose the same inverse. The state macro and the manifest-based client router share the mapping. [Indexed inventory](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-indexed-inventory/README.md) · [Ordered page updates](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-quote/README.md#process-orders-by-page)
-
 Part of the **[Hopper](https://hopperzero.dev)** framework.
-
-The development workspace includes `check::AccountFact<T, N>`. A consumer can borrow a typed assertion from an earlier top-level instruction and check that the assertion's source accounts stayed protected through its own outer instruction. This also works for a consumer invoked through CPI. [Account fact guide](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#use-a-verified-value-across-programs)
-
-With `DerivedAccountFact::with_chain`, a consumer can also borrow the original signed arguments after checking the intermediate decisions. A release registry uses `chain.parent.body` to read the exact digest that two signers endorsed. [Typed borrow across programs](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-release-registry/README.md)
-
-Use `derived_from_both` when an instruction requires two earlier decisions. The issuing handler passes its borrowed argument struct to `with_inputs`. A later consumer can borrow the two branches with `with_chain`. The same original statement may appear under both reviews. [Two-builder registry](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-release-registry/README.md#require-two-builders)
-
-When the decision requires two executions of the same review contract over one particular statement, `reviewed_together` verifies their common origin once and returns it alongside both reviews. [Shared statement and manual control](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/quorum-facts-2026-11-29/README.md)
-
-Use `with_roles` when an issuer needs an account only for its signed identity. Use `derived_from` when the issuer consumes another fact. The same final write check covers every ancestor named in the signed instructions. [Follow a policy decision](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#carry-a-policy-decision-across-programs)
 
 These are optional Rust building blocks used inside a Solana program. Segment
 leases govern local borrows; Solana still locks whole writable accounts.
@@ -36,6 +20,24 @@ delegation, not arbitrary downstream code. Receipts summarize the supplied
 scope and recorded checks; they are not independent proofs of business
 correctness. Plain framework handlers do not automatically run a phased frame,
 install a write policy, or emit a state receipt.
+
+## Recent additions
+
+Hopper 0.6 can check how an account changed within a transaction. Use `check::BalanceChanges` for known transfer instructions, `fold_account_writes` for an application's own interpreter, or `AccountObservation<T>` to compare verified fields across an opaque call. [Compare an account across instructions](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#compare-an-account-across-instructions)
+
+In 0.6, a checked account fact can publish its wire layout and the earlier instructions it depends on. A separate program can use the same definition to verify and borrow the result through the Instructions sysvar. [Import a program contract](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#import-a-verified-result-from-another-program)
+
+In 0.6, `placement::PageGeometry` maps a logical `u64` ID to a page number and record slot without allocating. `id_at(number, slot)` recovers the ID and rejects out-of-range inputs. Compiled bank placements expose the same inverse. The state macro and the manifest-based client router share the mapping. [Indexed inventory](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-indexed-inventory/README.md) · [Ordered page updates](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-quote/README.md#process-orders-by-page)
+
+Hopper 0.6 includes `check::AccountFact<T, N>`. A consumer can borrow a typed assertion from an earlier top-level instruction and check that the assertion's source accounts stayed protected through its own outer instruction. This also works for a consumer invoked through CPI. [Account fact guide](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#use-a-verified-value-across-programs)
+
+With `DerivedAccountFact::with_chain`, a consumer can also borrow the original signed arguments after checking the intermediate decisions. A release registry uses `chain.parent.body` to read the exact digest that two signers endorsed. [Typed borrow across programs](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-release-registry/README.md)
+
+Use `derived_from_both` when an instruction requires two earlier decisions. The issuing handler passes its borrowed argument struct to `with_inputs`. A later consumer can borrow the two branches with `with_chain`. The same original statement may appear under both reviews. [Two-builder registry](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-release-registry/README.md#require-two-builders)
+
+When the decision requires two executions of the same review contract over one particular statement, `reviewed_together` verifies their common origin once and returns it alongside both reviews. [Shared statement and manual control](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/quorum-facts-2026-11-29/README.md)
+
+Use `with_roles` when an issuer needs an account only for its signed identity. Use `derived_from` when the issuer consumes another fact. The same final write check covers every ancestor named in the signed instructions. [Follow a policy decision](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#carry-a-policy-decision-across-programs)
 
 ## What's here
 

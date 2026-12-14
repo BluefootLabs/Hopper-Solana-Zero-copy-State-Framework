@@ -901,6 +901,15 @@ Build a record with `CpiAccount::from(view)` as before. The native layer's
 `CpiAccount` is unchanged.
 [What the loader reads](../audit/call-records-2026-12-13/README.md)
 
+### The license
+
+From 0.6.0 every framework crate is Apache-2.0. `hopper-lang` and
+`hopper-native` were MIT OR Apache-2.0 through 0.5.0, and those versions keep
+the terms they were published with. `grillo-manifest`, `grillo-verifier` and
+`hopper-builtins` stay MIT OR Apache-2.0. Each package now carries its license
+text and a NOTICE file. If you redistribute Hopper, keep the NOTICE. The
+names are covered by the [trademark policy](../TRADEMARKS.md).
+
 ## Verification scope
 
 The [release dossier](RELEASE_READINESS.md) records outstanding checks and the

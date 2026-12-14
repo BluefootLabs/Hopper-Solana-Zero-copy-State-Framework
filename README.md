@@ -1,19 +1,45 @@
 # Hopper
 
-[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](LICENSE-MIT)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 ![no_std](https://img.shields.io/badge/no__std-yes-green.svg)
 
 **The zero-copy framework for Solana.** Write accounts and handlers the way
 you would in Anchor. Hopper checks every account before your handler runs and
-hands it the state in place, and the counter below is smaller and cheaper to
-run than the same program written by hand with Pinocchio.
+hands it the state in place.
+
+```sh
+cargo add hopper-lang@0.6.0 --rename hopper --features proc-macros
+```
+
+| PDA counter, sBPF v3 | Program size | Create | Update |
+|---|---:|---:|---:|
+| Hopper, seeds on the account, any bump, balance quoted | 2,928 B | 1,336 CU | 167 CU |
+| Hopper, seeds on the account, any bump | 3,160 B | 1,458 CU | 167 CU |
+| Hopper, seeds on the account, canonical bump | 3,560 B | 3,041 CU | 167 CU |
+| Hopper, address hashed | 3,360 B | 1,448 CU | 328 CU |
+| Hopper raw | 4,680 B | 1,469 CU | 336 CU |
+| Pina 0.25.1, published | 5,384 B | 1,496 CU | 346 CU |
+| Pina 0.25.1 with SIMD-0312, published | 5,056 B | 1,505 CU | 346 CU |
+| Quasar, published | 12,040 B | 3,471 CU | 338 CU |
+| Anchor v2 rc.4, published | 9,408 B | 3,557 CU | 640 CU |
+| Pinocchio 0.12.0 by hand, published | 6,504 B | 1,489 CU | 1,719 CU |
+
+The second row is [the counter on this page](#the-whole-program): 3,160 bytes,
+and 167 compute units to update, against 1,719 for the same counter written by
+hand with Pinocchio. Hopper rows were measured in this repository on December
+13, 2026. Published rows are pina's own measurements of each framework at the
+versions named. [Every row explained](#the-counter-row-by-row) ·
+[Four programs and 17 instructions against every framework](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/call-records-2026-12-13/scorecard.md)
 
 [Build your first program](docs/FIRST_FIVE_MINUTES.md) ·
 [Coming from Anchor](docs/PROGRAM_MIGRATION.md) ·
 [Coming from Pinocchio](docs/FROM_PINOCCHIO.md) ·
-[The SOL vault](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-vault/README.md)
+[The SOL vault](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-vault/README.md) ·
+[Built to be audited](#built-to-be-audited)
 
-This is a whole program, and it is the one in the benchmark below
+## The whole program
+
+This is a whole program, and it is the second row of the table above
 ([source](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/programs/counter/hopper-seeded-any/src/lib.rs)).
 It builds against Hopper 0.6.0.
 
@@ -92,26 +118,10 @@ the bump the caller sends, as the Pinocchio and Pina counters it is measured
 against do. Leave it out and `init` also checks the bump is the canonical
 one, so each authority has one counter.
 
-The December 13 development build fits the ten-instruction multisig treasury in **18,392 bytes**, the smallest measured build of that program and 1,616 bytes below Pinocchio with its r2 entrypoint. Initialization takes **1,390 CU**, 15 below that build. Hopper leads eight of ten treasury instructions against every measured release and development branch, ties guardian pause at 64 CU with Quasar master and ties deposit at 1,217 CU with Quasar's release branch. The four-instruction SOL vault builds to **6,352 bytes** and uses the fewest CU on all four instructions. [Every row and peer](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/call-records-2026-12-13/scorecard.md) · [What changed on December 13](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/call-records-2026-12-13/README.md) · [and earlier that day](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/scoped-holds-2026-12-13/README.md) · [Programs, compiler settings and verification](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/treasury-cu-2026-12-09/README.md)
+## The counter, row by row
 
-The default counter updates in **328 CU**, 2 CU below Quasar master, with a 25-byte account (1,064,880 rent-exempt lamports). Storing the bump and authority brings updates to **167 CU** with 57 bytes (1,287,600 lamports). The default counter ELF is 3,360 bytes. Pina 0.26.0 builds to 4,256 bytes by default and 3,896 with SIMD-0312, and Pinocchio with its r2 entrypoint to 3,200. [All instruction and rent measurements](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/framework-baseline-2026-12-11/README.md) · [Counter layouts and earlier devnet transactions](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/pda-search-2026-12-09/README.md)
-
-| PDA counter, sBPF v3 | Program size | Create | Update |
-|---|---:|---:|---:|
-| Hopper, seeds on the account, any bump, balance quoted | 2,928 B | 1,336 CU | 167 CU |
-| Hopper, seeds on the account, any bump | 3,160 B | 1,458 CU | 167 CU |
-| Hopper, seeds on the account, canonical bump | 3,560 B | 3,041 CU | 167 CU |
-| Hopper, address hashed | 3,360 B | 1,448 CU | 328 CU |
-| Hopper raw | 4,680 B | 1,469 CU | 336 CU |
-| Pina 0.25.1, published | 5,384 B | 1,496 CU | 346 CU |
-| Pina 0.25.1 with SIMD-0312, published | 5,056 B | 1,505 CU | 346 CU |
-| Quasar, published | 12,040 B | 3,471 CU | 338 CU |
-| Anchor v2 rc.4, published | 9,408 B | 3,557 CU | 640 CU |
-| Pinocchio 0.12.0 by hand, published | 6,504 B | 1,489 CU | 1,719 CU |
-
-The table above is the December 8 build (`c1605e1c`), which combines the
-specialized canonical bump check from December 7 with prevalidated `StateMut`
-holds and leaf context dispatch. [December 7 canonical counter and Go devnet evidence](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/canonical-counter-go-2026-12-07/README.md)
+The Hopper rows in the table at the top are the December 13 build.
+[December 7 canonical counter and Go devnet evidence](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/canonical-counter-go-2026-12-07/README.md)
 
 The Hopper framework rows are one counter. Every Hopper row takes its
 accounts from the table the loader writes, which is the default build. The
@@ -148,8 +158,14 @@ and the program is 2,928 bytes. That row takes eight more bytes of
 instruction data than the others, so read its create next to the row below
 it.
 
+The default counter updates in **328 CU**, 2 CU below Quasar master, with a 25-byte account (1,064,880 rent-exempt lamports). Storing the bump and authority brings updates to **167 CU** with 57 bytes (1,287,600 lamports). The default counter ELF is 3,360 bytes. Pina 0.26.0 builds to 4,256 bytes by default and 3,896 with SIMD-0312, and Pinocchio with its r2 entrypoint to 3,200. [All instruction and rent measurements](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/framework-baseline-2026-12-11/README.md) · [Counter layouts and earlier devnet transactions](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/pda-search-2026-12-09/README.md)
+
+The December 13 build fits the ten-instruction multisig treasury in **18,392 bytes**, the smallest measured build of that program and 1,616 bytes below Pinocchio with its r2 entrypoint. Initialization takes **1,390 CU**, 15 below that build. Hopper leads eight of ten treasury instructions against every measured release and development branch, ties guardian pause at 64 CU with Quasar master and ties deposit at 1,217 CU with Quasar's release branch. The four-instruction SOL vault builds to **6,352 bytes** and uses the fewest CU on all four instructions. [Every row and peer](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/call-records-2026-12-13/scorecard.md) · [What changed on December 13](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/call-records-2026-12-13/README.md) · [and earlier that day](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/scoped-holds-2026-12-13/README.md) · [Programs, compiler settings and verification](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/treasury-cu-2026-12-09/README.md)
+
 **Hopper 0.6.0 is the current release.** Upgrade the framework, runtime, and
-native crates together. It adds
+native crates together: every framework crate is 0.6.0, `grillo-manifest`,
+`grillo-verifier` and `hopper-topology` are 0.2.0, and `hopper-builtins`, which
+did not change, stays 0.4.0. The release adds
 [checked borrowed arguments](docs/BORROWED_ARGUMENTS.md) (declare a wire
 layout once, accept `&MyArgs` in a handler or parse it at a raw entrypoint,
 nested option and enum values checked without a copy),
@@ -484,7 +500,7 @@ so the stored bytes are the seeds of the address. `Increment` checks the owner a
 fingerprint, which show your program created the account, then compares the
 signer with the stored authority. No hash runs.
 
-In the December 9 development build, updating the counter used 170 CU with
+In the December 9 build, updating the counter used 170 CU with
 stored seeds and 335 CU with a hash. Storing the authority increases the
 account from 25 to 57 bytes. [Counter measurements](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/treasury-cu-2026-12-09/README.md)
 
@@ -689,11 +705,6 @@ transactions verified direct and nested CPI return data.
 See [program measurements](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/BENCHMARKS.md) and
 [release status](https://hopperzero.dev/docs/release-status) for scope and artifacts.
 
-Every framework crate is 0.6.0 in this release. Upgrade all crates exposing
-native or runtime types together. The macro crates are on the same line because
-their expansions target those APIs. `grillo-manifest`, `grillo-verifier` and
-`hopper-topology` are 0.2.0. `hopper-builtins` did not change and stays 0.4.0.
-
 Native instruction inspection passed 11 finalized devnet transactions, and
 [token receipt policies](docs/TOKEN_RECEIPTS.md) passed a separate 34-transaction
 run. Those dated results and the later token-lab runs document specific fixtures;
@@ -715,5 +726,8 @@ for earlier package lineage.
 - [Token-2022, including confidential transfers](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/TOKEN_2022_GUIDE.md)
 - [Moving to 0.5](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/MIGRATION_0_5.md)
 
-Framework code is licensed under MIT OR Apache-2.0 unless a component states
-otherwise. See [security reporting](SECURITY.md) before disclosing a vulnerability.
+Hopper is licensed under [Apache-2.0](LICENSE). `grillo-manifest`,
+`grillo-verifier` and `hopper-builtins` are MIT OR Apache-2.0. Copyright Boobies
+Interactive LLC, doing business as [Bluefoot Labs](https://www.bluefootlabs.xyz/).
+The names are covered by the [trademark policy](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/TRADEMARKS.md).
+See [security reporting](SECURITY.md) before disclosing a vulnerability.

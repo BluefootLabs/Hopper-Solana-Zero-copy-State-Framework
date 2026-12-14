@@ -9,9 +9,14 @@ definitions into manifests, IDLs, and a Codama IDL that clients,
 CLIs, and explorers can consume. It also handles version diffing and migration
 planning between layout versions.
 
-In the 0.6 development workspace, the optional `fact-json` feature validates an exported account fact's provenance tree and portable wire layouts. Both the TypeScript client generator and the Rust program importer use this validator. [Contract format in use](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#import-a-verified-result-from-another-program)
+`no_std`. Manifest types do not require `std`; client generators use `alloc`
+for their output buffers and strings.
 
-The workspace manifest exporter includes an `indexes` array when a state layout declares an indexed field. It records the field, addressing scheme, slots per page and lane count. `hopper-topology index-route` combines these with the exported layout ID to derive a canonical page for a logical ID. [Exported inventory manifest](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/indexed-state-2026-11-28/inventory-manifest.json)
+## Recent additions
+
+In 0.6, the optional `fact-json` feature validates an exported account fact's provenance tree and portable wire layouts. Both the TypeScript client generator and the Rust program importer use this validator. [Contract format in use](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#import-a-verified-result-from-another-program)
+
+The manifest exporter includes an `indexes` array when a state layout declares an indexed field. It records the field, addressing scheme, slots per page and lane count. `hopper-topology index-route` combines these with the exported layout ID to derive a canonical page for a logical ID. [Exported inventory manifest](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/indexed-state-2026-11-28/inventory-manifest.json)
 
 TypeScript instruction builders encode into a fresh byte array and give the Solana web3.js constructor a `Buffer` view of that allocation. This also applies to generated compute-budget instructions.
 
@@ -22,9 +27,6 @@ With a contract rooted at the consumer, `linkAccountFacts` uses the final unsign
 For a decision with two inputs, the SDK accepts a tree such as `[publish, [reviewA, memo], [reviewB, memo]]`. Both references can point to the same memo instruction in the draft. The contract specifies the expected input count and signed index fields at each step. [Wallet example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#require-two-independent-reviews)
 
 In 0.6, instruction builders use the complete one- to eight-byte discriminator from the manifest. This lets two handlers share a first byte and still produce distinct messages. Rust checks the full prefix when decoding. Every generated client writes strings, vectors, optional values and a trailing byte slice after that prefix: TypeScript, Python, Rust, Kotlin, Go and C. [Generator and wire checks](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/scripts/test-borrowed-slice-clients.py)
-
-`no_std`. Manifest types do not require `std`; client generators use `alloc`
-for their output buffers and strings.
 
 In 0.6, borrowed `#[hopper::args]` handler parameters carry
 their fixed byte width into the manifest. Client generators represent the

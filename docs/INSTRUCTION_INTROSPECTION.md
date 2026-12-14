@@ -81,7 +81,7 @@ different APIs from the low-level `require_*_instruction` ID checks above.
 
 ## Use a verified value across programs
 
-In the 0.6 development workspace, `hopper::sysvar::AccountFact<T, N>` lets a program borrow a value that another program verified earlier in the same transaction. The producer publishes the value as an instruction argument and returns success only after checking it against its accounts. Consumers receive the Instructions sysvar and their own application accounts. The transaction carries the producer's argument once.
+In 0.6, `hopper::sysvar::AccountFact<T, N>` lets a program borrow a value that another program verified earlier in the same transaction. The producer publishes the value as an instruction argument and returns success only after checking it against its accounts. Consumers receive the Instructions sysvar and their own application accounts. The transaction carries the producer's argument once.
 
 ```rust
 const BALANCE: AccountFact<Balance, 4> = AccountFact::new(ISSUER, &[0]);
@@ -135,7 +135,7 @@ The builder checks the instruction shapes and looks for an eligible position. Th
 
 ## Borrow the original signed statement
 
-In the 0.6 development workspace, a registry can require two people to endorse a release and a policy program to approve it. The maintainer and builder sign one transaction containing an SPL Memo with the package, sequence and digest. The reviewer checks the statement against a live policy. The registry then borrows the approved sequence and digest from that same memo and writes them to its own entry. The reviewer and registry each receive just the Instructions sysvar and their own account.
+In 0.6, a registry can require two people to endorse a release and a policy program to approve it. The maintainer and builder sign one transaction containing an SPL Memo with the package, sequence and digest. The reviewer checks the statement against a live policy. The registry then borrows the approved sequence and digest from that same memo and writes them to its own entry. The reviewer and registry each receive just the Instructions sysvar and their own account.
 
 ```rust
 REVIEW.with_chain(ctx.accounts.instructions.as_account(), review_at, |chain| {
@@ -163,7 +163,7 @@ In the single-policy build archived on November 29, four releases fit in a singl
 
 ## Require two independent reviews
 
-In the 0.6 development workspace, an instruction can require two earlier decisions. Each input can itself have earlier inputs. For example, a package registry requires two policies to approve a release, checks that the builders are distinct and records the digest on which they agree.
+In 0.6, an instruction can require two earlier decisions. Each input can itself have earlier inputs. For example, a package registry requires two policies to approve a release, checks that the builders are distinct and records the digest on which they agree.
 
 Use `derived_from_both` on the instruction that consumes the reviews. Give it the Instructions sysvar role and the offset of each review index in the borrowed argument layout. In this example `ReviewPair` contains two `WireU16` fields. `REVIEW` describes a policy decision that already depends on a signed memo.
 
@@ -213,7 +213,7 @@ if net < minimum_credit {
 
 The classic interpreter recognizes checked transfers, mints and burns. A self-transfer contributes zero. The System Program interpreter recognizes plain SOL transfers. Both return signed `i128` values and refuse an unrecognized writer. A zero result can mean that no instruction touched the address. The interval excludes fees and the current outer instruction, including its CPIs. For a different property, `fold_account_writes` accepts an application's own instruction interpreter and accumulation rule. The interpreter must establish each effect from the executing program, account roles and signed data.
 
-**When a writer is opaque**, declare the relation you need at its endpoints. In the 0.6 development workspace, an observation inside a `#[hopper::program]` module takes a projection (here `read_phase`, which checks ownership and reads a phase byte), two shared references to that projection's fixed-layout result, and any signed arguments:
+**When a writer is opaque**, declare the relation you need at its endpoints. In 0.6, an observation inside a `#[hopper::program]` module takes a projection (here `read_phase`, which checks ownership and reads a phase byte), two shared references to that projection's fixed-layout result, and any signed arguments:
 
 ```rust
 #[observation(read_phase, probe = 10, begin = [11, 1], end = 12)]

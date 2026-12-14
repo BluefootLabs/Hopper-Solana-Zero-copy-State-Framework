@@ -15,4 +15,4 @@ into this workspace and archived.
 
 Support: `solanadevdao.sol` / `F42ZovBoRJZU4av5MiESVwJWnEx8ZQVFkc1RM29zMxNT`.
 
-License: MIT OR Apache-2.0.
+License: Apache-2.0.
