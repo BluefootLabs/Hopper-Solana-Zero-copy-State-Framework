@@ -162,13 +162,22 @@ not require an alternate feature-built program.
 
 ## Publication train evidence
 
-The current [0.5 validation](RELEASE_0_5_VALIDATION.md) and
+The [0.6 validation](RELEASE_0_6_VALIDATION.md) and
+[its record](../audit/registry-publication-0.6.0-2026-12-14/README.md) cover
+the December 14 upload of all 29 packages from clean commit
+`8a8ff82ec5e3485eec4ff40160341e02d5b627e7`: registry archive checksums, a
+program built from the registry alone, and the installed CLI.
+`python scripts/check-published-archives.py audit/registry-publication-0.6.0-2026-12-14/registry.json`
+downloads the archives and compares them again.
+
+Before it, the [0.5 validation](RELEASE_0_5_VALIDATION.md) and
 [publication receipt](../audit/token-boundaries-2026-09-30/publication/publish-train.json)
-supersede the old 0.3 publication requirement. The October 1 archive records
+superseded the old 0.3 publication requirement. The October 1 archive records
 28 new versions from clean commit `0a8827e177f225574f2285a58875d50e8059ffe7`,
 registry archive checksums, and a registry-only consumer. Unchanged
-`hopper-builtins` remains 0.4.0 in the 29-package train. Unreleased working-tree
-changes still need their own version plan and final release evidence.
+`hopper-builtins` stayed 0.4.0 in that train and became 0.4.1 with 0.6.0.
+Unreleased working-tree changes still need their own version plan and final
+release evidence.
 
 The [September 23 publication archive](../audit/registry-publication-2026-09-23/README.md)
 records all 29 indexed packages, downloaded archive checksums, per-package

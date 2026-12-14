@@ -1,13 +1,19 @@
 # Release readiness
 
-Hopper 0.5.0 is published. The checked borrowed-argument APIs and receipt-backed
-readiness checks are unreleased. This page describes the current working tree;
-it does not attest a clean committed release candidate.
+Hopper 0.6.0 is published. All 29 packages went to crates.io on December 14,
+2026 from commit `8a8ff82ec5e3485eec4ff40160341e02d5b627e7`, tag `v0.6.0`.
+[Hopper 0.6 validation](RELEASE_0_6_VALIDATION.md) records what was checked on
+that commit and what was checked again from the registry.
 
-The next package train targets **0.6.0**, including breaking generated-client
-behavior described in the [migration guide](MIGRATION_0_6.md). Package manifests
-and dependency floors are prepared; this is not a registry publication claim.
-October 9 changes preserve owned-container and scalar aliases, add checked
+Two requirements this page sets for a release were still open on that day: an
+independent review and a clean hosted SBF CI run. 0.6.0 was published without
+them. [Remaining release requirements](#remaining-release-requirements) has
+both.
+
+The sections below are the dated record that led to the release. Where one
+calls a change unreleased, read it as of its date: those changes are in 0.6.0.
+The [migration guide](MIGRATION_0_6.md) covers the breaking generated-client
+behavior. October 9 changes preserve owned-container and scalar aliases, add checked
 Python bounded builders, and make C/Go/Kotlin refuse unsupported bounded inputs.
 
 The October 8 working changes add checked borrowed batches and repair Rust
@@ -97,11 +103,12 @@ continues to apply. A passing internal check cannot close this requirement.
 failed to start because GitHub reported an account billing lock. The required
 Agave 2.3.13 and 4.2.1-forward lane artifacts still need to be produced from the
 final clean source and archived. Existing local v0/v3 execution and devnet
-receipts do not replace those exact attestations.
+receipts do not replace those exact attestations. The three workflows started
+for the 0.6.0 release commit stopped the same way within three seconds.
 
-The next package version and publication must follow the public API comparison
-and package train against the final source. No new version is published by this
-readiness refresh.
+The public API comparison and the package train both ran against the release
+source before the upload. The [0.6 validation](RELEASE_0_6_VALIDATION.md) has
+their results. The paragraph below was written in October, before either ran.
 
 The October 2 default-feature API locks differed from verified publication commit
 `0a8827e177f225574f2285a58875d50e8059ffe7` by one default trait method,

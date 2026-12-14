@@ -1,0 +1,18 @@
+[package]
+name = "counter-hopper-seeded-any"
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "The seeded counter fixture built against Hopper 0.6.0 from crates.io only."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+hopper = { package = "hopper-lang", version = "=0.6.0", features = ["proc-macros"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ['cfg(target_os, values("solana"))'] }
+
+[workspace]

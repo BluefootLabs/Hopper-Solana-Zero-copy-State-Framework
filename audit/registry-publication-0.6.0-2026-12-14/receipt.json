@@ -1,0 +1,143 @@
+{
+  "release": {
+    "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7",
+    "tag": "v0.6.0",
+    "published": "2026-12-14",
+    "packages": 29
+  },
+  "toolchain": {
+    "rustc": "1.96.0 (ac68faa20 2026-05-25)",
+    "cargo": "1.96.0 (30a34c682 2026-05-25)",
+    "cargo-build-sbf": "4.4.0",
+    "platform-tools": "v1.57"
+  },
+  "checks": [
+    {
+      "name": "workspace tests",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7",
+      "command": "cargo test --workspace --locked --no-fail-fast",
+      "result": {
+        "suites": 359,
+        "passed": 3590,
+        "failed": 0,
+        "ignored": 447
+      }
+    },
+    {
+      "name": "format",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7",
+      "command": "cargo fmt --all --check",
+      "result": "clean"
+    },
+    {
+      "name": "clippy",
+      "commit": "8befd19f",
+      "command": "cargo clippy --workspace --all-targets --locked -- -D warnings",
+      "result": "clean"
+    },
+    {
+      "name": "public API against the registry",
+      "commit": "8befd19f",
+      "command": "python scripts/api-lock.py --against-published --strict",
+      "result": "every version is at least the one the comparison asks for"
+    },
+    {
+      "name": "Miri",
+      "commit": "a2f69f66",
+      "command": "scripts/miri-core.sh",
+      "toolchain": "rustc 1.98.0-nightly, Tree Borrows",
+      "result": {
+        "passed": 70,
+        "failed": 0
+      }
+    },
+    {
+      "name": "Kani",
+      "commit": "a2f69f66",
+      "toolchain": "cargo-kani 0.67.0, rustc 1.96.0",
+      "lanes": [
+        {
+          "command": "cargo kani -p hopper-runtime",
+          "verified": 8,
+          "failed": 0
+        },
+        {
+          "command": "cargo kani -p hopper-native",
+          "verified": 1264,
+          "failed": 0
+        },
+        {
+          "command": "cargo kani -p hopper-token",
+          "verified": 45,
+          "failed": 0
+        },
+        {
+          "command": "cargo kani -p hopper-token-2022",
+          "verified": 15,
+          "failed": 0
+        },
+        {
+          "command": "cargo kani -p hopper-associated-token",
+          "verified": 3,
+          "failed": 0
+        },
+        {
+          "command": "cargo kani -p hopper-metaplex",
+          "verified": 11,
+          "failed": 0
+        }
+      ],
+      "result": {
+        "verified": 1346,
+        "failed": 0
+      }
+    },
+    {
+      "name": "package check",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7",
+      "command": "python scripts/check-publish-train.py --out target/hopper/release/publish-train.json",
+      "result": {
+        "packages": 29,
+        "cleanTree": true
+      }
+    }
+  ],
+  "sourcesBetweenCommits": "From a2f69f66 to the release commit, the workspace's Rust sources, manifests and lock file differ by one comment in the root Cargo.toml.",
+  "registryConsumer": {
+    "source": "bench/framework-comparison/programs/counter/hopper-seeded-any/src/lib.rs at the release commit",
+    "sourceGitBlob": "dbfc73f9270e6598b7f03144519726e4ee9c8fd3",
+    "dependency": "hopper-lang =0.6.0 from crates.io, features proc-macros",
+    "command": "cargo build-sbf --tools-version v1.57 --lto --arch v3",
+    "profile": {
+      "lto": "fat",
+      "codegen-units": 1,
+      "opt-level": 3,
+      "overflow-checks": false
+    },
+    "lockSha256": "4be137dc746092804747bdccc768de5c3de1b7b354913e6a37de76460ebc26ba",
+    "elfBytes": 3160,
+    "elfSha256": "17a01cd9d76d4b4209dda1fb1ee057ac425a32bd70a823d60868bcb35a0414ce",
+    "sameAs": "bench/framework-comparison/results/results.json, the row measured at 1,458 and 167 compute units"
+  },
+  "registryCli": {
+    "command": "cargo install hopper-cli --version 0.6.0 --locked --root <empty directory>",
+    "version": "hopper 0.6.0",
+    "clientsEqualToTheWorkspaceCli": [
+      "py",
+      "ts",
+      "rust",
+      "kt",
+      "c",
+      "go"
+    ]
+  },
+  "hostedCi": {
+    "ran": false,
+    "runs": [
+      49351157212,
+      49351156646,
+      49351156627
+    ],
+    "message": "The job was not started because your account is locked due to a billing issue."
+  }
+}

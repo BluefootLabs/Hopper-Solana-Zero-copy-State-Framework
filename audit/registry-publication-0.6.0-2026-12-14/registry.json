@@ -1,0 +1,240 @@
+{
+  "published": "2026-12-14",
+  "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7",
+  "tag": "v0.6.0",
+  "note": "sha256 is the downloaded archive, the checksum in the crates.io index and the archive packaged from the clean commit before the upload: all three were equal for every package.",
+  "packages": [
+    {
+      "name": "grillo-manifest",
+      "version": "0.2.0",
+      "bytes": 60074,
+      "files": 21,
+      "sha256": "a50bb88a533bc65afa9d713360e360ba0e09181255810b1b8ea7b50e8abe4ee3",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-builtins",
+      "version": "0.4.1",
+      "bytes": 11452,
+      "files": 8,
+      "sha256": "45278a6fb4c820e791fd28b46568cac5c5aa2e03c6cd69d598ba33ce73a0cd2f",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-native",
+      "version": "0.6.0",
+      "bytes": 205796,
+      "files": 61,
+      "sha256": "cb19acf0fd3929e99ff1159b6658ccb4ab386c50aa7934a30135b0f2f6374850",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-runtime",
+      "version": "0.6.0",
+      "bytes": 586109,
+      "files": 87,
+      "sha256": "38185a3471f2cac0b8ba7f16d458f2361760ab12f398e5ecea81e911c4e0a9d4",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-anchor",
+      "version": "0.6.0",
+      "bytes": 7840,
+      "files": 9,
+      "sha256": "5fc0579f6be4f97c3c053726d15693dcd8da6bb979f1b05aae3e7d5df2bf3a45",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-system",
+      "version": "0.6.0",
+      "bytes": 5975,
+      "files": 8,
+      "sha256": "2b3663cf844a8da140ab9b5cb0cfc2c4544817339f0439327d1454765a5d777f",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-systems",
+      "version": "0.6.0",
+      "bytes": 229320,
+      "files": 88,
+      "sha256": "5da6c7b9b3d363ee7e8da27f4f7f4b75b4023ce86a10b4fc0ead5cc415d6e864",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-token",
+      "version": "0.6.0",
+      "bytes": 14021,
+      "files": 9,
+      "sha256": "d9c84fdb8d97881794e3b58baa3e3bcb4b2ec5c18efabe99cdfbc30d184352e6",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-distribute",
+      "version": "0.6.0",
+      "bytes": 8723,
+      "files": 10,
+      "sha256": "bb4c17caaf306cc4960ba3efc298f708aa0f506ad644c0d8d7b288eeadeff160",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-lending",
+      "version": "0.6.0",
+      "bytes": 7503,
+      "files": 10,
+      "sha256": "d85e9999a9267cee62c781b04f2fc75a3ab37817949851c10874c3031ee011ec",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-memo",
+      "version": "0.6.0",
+      "bytes": 7813,
+      "files": 8,
+      "sha256": "6efc10a249658553d0a9edb40fb8c51121373ecbc59780d0c7e8138aca9ecbe0",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-metaplex",
+      "version": "0.6.0",
+      "bytes": 16053,
+      "files": 12,
+      "sha256": "057343e2772a9922523fca09a914c6b103d42956bdfe778000511b7f2ea9baca",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-multisig",
+      "version": "0.6.0",
+      "bytes": 6394,
+      "files": 9,
+      "sha256": "a6792ec462b2e4d025b3a8477977215ce46fb64b0b961628e74fe0a370a8f579",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-staking",
+      "version": "0.6.0",
+      "bytes": 7742,
+      "files": 10,
+      "sha256": "5358298d6cae5b17c6ab860114401a49976bc7cf6a8d56ae91a2bceef35ce7b7",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-vesting",
+      "version": "0.6.0",
+      "bytes": 7668,
+      "files": 10,
+      "sha256": "4d0aeaa0b119ab8d59c0278fd1e2a911612894767f54f9d8b617fd37c215a73d",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-finance",
+      "version": "0.6.0",
+      "bytes": 10366,
+      "files": 11,
+      "sha256": "92d6b2bc81f03a175c41f6c08ed25e80a92c335febf2eb61dbf69fc43f600ca8",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-schema",
+      "version": "0.6.0",
+      "bytes": 355391,
+      "files": 36,
+      "sha256": "96a95c0add6fbc92848f127c4a78d43f3bffa94e4487bc525de4c240d3017abe",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-svm",
+      "version": "0.6.0",
+      "bytes": 20342,
+      "files": 9,
+      "sha256": "0d47345a5d1da09afe5e826384cd223655a037baa352342cda653d1daa939edc",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-derive",
+      "version": "0.6.0",
+      "bytes": 460541,
+      "files": 47,
+      "sha256": "1d0609e51310b78b1491eea1d200e626119b932a9f1eec99b95ec0d2d1d79c54",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-macros",
+      "version": "0.6.0",
+      "bytes": 24914,
+      "files": 8,
+      "sha256": "6e43bcc8a8e15747d67baec40ebd28b5ee7f79b4672e03a72a542b74dc64b932",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-solana",
+      "version": "0.6.0",
+      "bytes": 44030,
+      "files": 29,
+      "sha256": "19df27bbab2143f318d930f691ce1682dedc8c32859363f91ae608cdb4a17a7d",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-associated-token",
+      "version": "0.6.0",
+      "bytes": 7715,
+      "files": 9,
+      "sha256": "1d6ca963bdcad6297afec74c23c92325bc9459e473cb72730c3a6a473bcbb6f0",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-token-2022",
+      "version": "0.6.0",
+      "bytes": 29538,
+      "files": 11,
+      "sha256": "b9e74e59e09b3a760c8b892ff8fc9248eab5ea60a024d05fd1beb9a628048bb7",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-topology",
+      "version": "0.2.0",
+      "bytes": 58924,
+      "files": 25,
+      "sha256": "ffe965c397ca4aba244ac9e1e13c334e8c8b019513b55513c155c7733ad95260",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-manager",
+      "version": "0.6.0",
+      "bytes": 12963,
+      "files": 11,
+      "sha256": "3d2029832998ba49aba623e3112efd0d28bc0327d0dacb3182a5fd5dfaf0cae4",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-sdk",
+      "version": "0.6.0",
+      "bytes": 32923,
+      "files": 13,
+      "sha256": "5866c4ea1bd69dc882ca6ff38b6de9316fa76c14e8149256ab7bbc051b4c629a",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-lang",
+      "version": "0.6.0",
+      "bytes": 1142046,
+      "files": 401,
+      "sha256": "efdf8aec0554c62bd133f4725e1825ee9f510142b38b5975d81bd05976f26310",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "grillo-verifier",
+      "version": "0.2.0",
+      "bytes": 49016,
+      "files": 20,
+      "sha256": "7b1e9173ecdf57255a1dff3636700169a558bcb73365b4b7086bf845f858b640",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    },
+    {
+      "name": "hopper-cli",
+      "version": "0.6.0",
+      "bytes": 458148,
+      "files": 66,
+      "sha256": "5be5bae98f99ccaa6fe7abbd31d2d6ddf2fa25b64ddccbf6d245d246da3b4472",
+      "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7"
+    }
+  ]
+}

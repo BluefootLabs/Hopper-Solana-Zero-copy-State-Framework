@@ -4,7 +4,8 @@ Start here for the current Hopper framework surface:
 
 - [Preparing for 0.6](MIGRATION_0_6.md) - checked wire metadata and generated-client compatibility.
 
-- [Hopper 0.5 validation](RELEASE_0_5_VALIDATION.md) - tested source, token operations, on-chain evidence, and release status.
+- [Hopper 0.6 validation](RELEASE_0_6_VALIDATION.md) - the published packages, registry checksums, a program built from the registry alone, and what the release does not have.
+- [Hopper 0.5 validation](RELEASE_0_5_VALIDATION.md) - the release before it: tested source, token operations and on-chain evidence.
 - [Moving to 0.5](MIGRATION_0_5.md) - upgrade the framework, runtime, and native crates together.
 - [Release readiness](RELEASE_READINESS.md) - current gates, receipts, and remaining release requirements.
 - [Framework boundaries](FRAMEWORK_BOUNDARIES.md) - source-pinned comparisons with Pinocchio, Pina, Quasar, and Anchor v2.

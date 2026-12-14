@@ -5,6 +5,10 @@ All notable changes to Hopper land here. The format follows
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 1.0 ships; pre-1.0 minor versions may break the API.
 
+## Unreleased
+
+- Record the 0.6.0 upload. All 29 archives on crates.io are the ones packaged from the release commit, byte for byte. The seeded counter built from the registry alone is the 3,160 byte program the comparison measured, with the same SHA-256, and the CLI installed from the registry writes the same clients as the one built here. `scripts/check-published-archives.py` downloads the archives and compares them again. [Hopper 0.6 validation](docs/RELEASE_0_6_VALIDATION.md)
+
 ## 0.6.0 - 2026-12-14: checked wire contracts
 
 [Moving to 0.6](docs/MIGRATION_0_6.md) lists what changes for a program and its clients.

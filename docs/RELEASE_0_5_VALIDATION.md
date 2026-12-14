@@ -1,5 +1,9 @@
 # Hopper 0.5 validation
 
+Hopper 0.6.0 replaced this release on December 14, 2026.
+[Hopper 0.6 validation](RELEASE_0_6_VALIDATION.md) is the current page. This
+one is kept as the record of 0.5.0.
+
 Hopper 0.5 coordinates the framework, native runtime, token builders, and CLI
 on one API line. Two borrow-safety fixes change public signatures; upgrade
 the Hopper crates together using the [migration guide](MIGRATION_0_5.md).
