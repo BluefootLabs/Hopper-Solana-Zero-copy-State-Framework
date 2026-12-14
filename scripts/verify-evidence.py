@@ -51,6 +51,13 @@ NOT_ARCHIVED = {
     "audit/devnet-evidence-2026-09-28/devnet-audit-round7": _DUMPS,
 }
 
+# Files taken out of the repository after their bundle was sealed. The
+# SHA-256 stays in the bundle's SHA256SUMS, so a kept copy still checks
+# against it. A copy that is present is verified like any other file.
+WITHDRAWN = {
+    "audit/native-introspection-2026-09-27": ["research/review-scope.txt"],
+}
+
 
 def git(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=False)
@@ -83,6 +90,7 @@ def main() -> int:
     problems: list[str] = []
     files = 0
     gaps = 0
+    withdrawn = 0
     for sums_path in sums_paths:
         bundle = sums_path.rsplit("/", 1)[0]
         sums = read(sums_path)
@@ -90,6 +98,7 @@ def main() -> int:
             problems.append(f"{bundle}: SHA256SUMS unreadable")
             continue
         allowed = set(NOT_ARCHIVED.get(bundle, []))
+        taken_out = set(WITHDRAWN.get(bundle, []))
         for line in sums.decode("utf-8").splitlines():
             if not line.strip():
                 continue
@@ -99,6 +108,8 @@ def main() -> int:
             if data is None:
                 if name in allowed:
                     gaps += 1
+                elif name in taken_out:
+                    withdrawn += 1
                 else:
                     problems.append(f"{bundle}/{name}: listed but missing")
                 continue
@@ -114,7 +125,7 @@ def main() -> int:
         print(problem)
     where = "staged blobs" if args.index else "files"
     print(f"{len(sums_paths)} bundles, {files} {where} verified, {gaps} recorded as never archived, "
-          f"{len(problems)} problems")
+          f"{withdrawn} withdrawn, {len(problems)} problems")
     return 1 if problems else 0
 
 

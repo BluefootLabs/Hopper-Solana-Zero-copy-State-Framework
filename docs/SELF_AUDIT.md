@@ -287,7 +287,9 @@ variants. It names 0.5.0 for every crate that exposes the runtime's types.
   transaction logs, and program dumps can be checked from a clone;
   `.gitattributes` stores the bundles byte for byte. Fifteen early bundles
   hashed program dumps they never archived; the script names those files,
-  whose hashes stay in their bundles, and fails on any other gap.
+  whose hashes stay in their bundles, and fails on any other gap. One file
+  was withdrawn from a sealed bundle on December 14, 2026 and is named the
+  same way.
 - Kani proofs cover the loader-input parser, and five fuzz targets cover
   the parsers and overlays (`fuzz/fuzz_targets`).
 
